@@ -222,6 +222,10 @@ func _dress_model(look: Dictionary) -> void:
 		FoeBodies.dress(_model, look.parts)
 	if look.has("shape"):
 		BodyShape.apply(_model, look.shape)
+	# Version 433 (re-review of v428, fix 4): a boss turns its face up to the camera, last
+	# after the shape, so the player sees eyes, not the top of a crown (face_camera.gd).
+	if soft_flash:
+		load("res://scripts/face_camera.gd").add_to(_model)
 
 
 func _find_anim(n: Node) -> AnimationPlayer:
@@ -404,7 +408,7 @@ const FLASH_TIME := 0.07
 ## The hero's red flush lasts longer (version 403), so a hit is seen on the hero.
 const HERO_FLASH_TIME := 0.16
 const FLASH_GAP := 0.25
-const SOFT_FLASH_GAP := 0.5
+const SOFT_FLASH_GAP := 0.3   # (v434, fix 6 of the v428 re-review: 0.5, and fainter, read as no flash at all)
 
 func hit() -> void:
 	if _dead or _held:
@@ -440,7 +444,7 @@ func _hit_punch(now: int) -> void:
 		_base_scale = _model.scale
 	if _punch_tw and _punch_tw.is_valid():
 		_punch_tw.kill()
-	var k := 0.06 if soft_flash else 0.16
+	var k := 0.09 if soft_flash else 0.16
 	_model.scale = _base_scale * Vector3(1.0 + k, 1.0 - k, 1.0 + k)
 	_punch_tw = create_tween()
 	_punch_tw.tween_property(_model, "scale", _base_scale, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -649,7 +653,7 @@ func _set_flash(on: bool) -> void:
 		_flash_mat = U.unlit(Color(0.5, 0.26, 0.08)).duplicate() as StandardMaterial3D
 		_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		_soft_flash_mat = _flash_mat.duplicate()
-		_soft_flash_mat.albedo_color = Color(0.24, 0.13, 0.05)
+		_soft_flash_mat.albedo_color = Color(0.42, 0.34, 0.24)
 		_soft_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	if _hero_flash_mat == null:
 		# Version 216 (review 2 fix #4): a red edge round the hero, painted over (not added

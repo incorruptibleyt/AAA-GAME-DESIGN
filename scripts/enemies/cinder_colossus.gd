@@ -47,6 +47,13 @@ func _setup() -> void:
 	look.parts = "magma"
 	make_visual(look)
 	_dress()
+	# v434 (fix 4 of the v428 re-review): it stoops, so its face turns further up to the
+	# camera than other bosses' (it showed its face in 12% of a fight, 58% at the usual turn).
+	var skel := Art._find_skeleton(visual)
+	if skel:
+		for c in skel.get_children():
+			if "max_turn" in c:
+				c.max_turn = deg_to_rad(62.0)
 
 
 ## Black horns and a crown of fire on its skull (like its Cinder Skeletons, but bigger).

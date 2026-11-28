@@ -633,6 +633,10 @@ func _ward_block() -> void:
 	_ward_hits -= 1
 	Game.note_progress()
 	Fx.sparks(center(), col)
+	# v434 (re-review of v428, fix 6): a hit on the bubble says so: a flash in the ward's
+	# colour and BLOCKED over the skeleton (it showed nothing but a few sparks).
+	Fx.impact(center(), col, 1.5)
+	DamageNumber.word(self, "BLOCKED", col)
 	if _bar:
 		_bar.reveal()
 	if _ward_hits > 0:
@@ -868,7 +872,7 @@ func on_block(_at: Vector3) -> void:
 	pass
 
 
-## Can't be hit (or targeted) while still climbing out of the floor.
+## How far out the body reaches for blows and shots (a boss adds body_extra, v432).
 func body_r() -> float:
 	return radius + (body_extra if is_boss else 0.0)
 
@@ -896,6 +900,7 @@ func fit_body() -> void:
 const SightLib = preload("res://scripts/sight.gd")
 
 
+## Can't be hit (or targeted) while still climbing out of the floor.
 func can_be_hit() -> bool:
 	return not dead and ready_to_fight()
 
@@ -1112,6 +1117,7 @@ func phase_two(col: Color, move := "", move_name := "") -> void:
 
 
 var _big_hit_at := -10000
+var _impact_at := -10000   # (v434: the last boss hit flash)
 var _vis_scale := Vector3.ZERO
 var _scale_tw: Tween
 
@@ -1400,6 +1406,18 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	# Bosses never flinch, and fast weak shots can't lock a skeleton in place.
 	# Version 122: a boss shows a big hit (8% of its health or more): a quick size punch and
 	# a burst of sparks, at most every 0.4 s.
+	# v434 (re-review of v428, fix 6, "a boss hit shows"): every hit on a boss pops a white
+	# flash where it lands (on its side towards the hero), at most about 8 a second.
+	if not dead and is_boss and amount < Actor.KILL and Time.get_ticks_msec() - _impact_at > 120:
+		_impact_at = Time.get_ticks_msec()
+		var toward := direction * -1.0
+		toward.y = 0.0
+		var at := center() + (toward.normalized() * minf(body_r(), 1.6) if toward.length_squared() > 0.0001 else Vector3.ZERO)
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			at += (cam.global_position - at).normalized() * minf(body_r(), 1.2)   # (in front of the body, not inside it)
+		Fx.impact(at, Color(1.0, 0.96, 0.85), 1.7 if crit else 1.3, 0.07)
+		Fx.hit_star(at, 2.2 if crit else 1.6)
 	if not dead and is_boss and amount >= max_health * 0.08 and Time.get_ticks_msec() - _big_hit_at > 400:
 		_big_hit_at = Time.get_ticks_msec()
 		_punch_scale(1.08, 0.06, 0.18)

@@ -44,7 +44,7 @@ const SHOT_TAIL := {"arrow": Color(1.0, 0.45, 0.55), "bone": Color(1.0, 0.5, 0.6
 	"moon": Color(1.0, 0.2, 0.15), "sand": Color(1.0, 0.72, 0.3), "crystal": Color(0.7, 0.4, 1.0),
 	"ink": Color(0.5, 0.35, 1.0), "gear": Color(1.0, 0.6, 0.2), "star": Color(0.75, 0.8, 1.0),
 	"dart": Color(1.0, 0.75, 0.35), "snow": Color(0.7, 0.9, 1.0),
-	"crown": Color(1.0, 0.7, 0.2), "magma": Color(1.0, 0.4, 0.05), "skull": Color(0.45, 1.0, 0.8),
+	"crown": Color(1.0, 0.3, 0.22), "magma": Color(1.0, 0.4, 0.05), "skull": Color(0.45, 1.0, 0.8),
 	"hex": Color(0.7, 0.4, 1.0), "wisp": Color(0.3, 0.85, 1.0), "trident": Color(0.2, 0.85, 0.85),
 	"bat": Color(1.0, 0.15, 0.2), "quill": Color(0.6, 0.5, 1.0)}
 ## v391 (review v388 fix 3, "enemy shots cut to 4 danger shapes"): a skeleton's shot is one
@@ -75,8 +75,11 @@ static func danger_mat(style: String) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = _danger_shader
 		m.set_shader_parameter("col", DANGER)
-		m.set_shader_parameter("kind", SHOT_KIND[SKELETON_SHAPE.get(style, style)])
-		m.set_shader_parameter("glowc", SHOT_TAIL.get(style, DANGER))
+		var sk: String = SKELETON_SHAPE.get(style, style)
+		# v434 (re-review of v428, fix 5): a skeleton's shard or ember is the shared hot
+		# comet now (kind 0), its glow the danger pink; the place's colour is in its trail only.
+		m.set_shader_parameter("kind", 0 if sk in ["ice", "moon"] else SHOT_KIND[sk])
+		m.set_shader_parameter("glowc", DANGER if SKELETON_SHAPE.has(style) else SHOT_TAIL.get(style, DANGER))
 		m.render_priority = 1
 		_danger_mats[style] = m
 	return _danger_mats[style]
@@ -197,14 +200,29 @@ void fragment() {
 	float g = 1.0 - smoothstep(0.62, 1.0, r);
 	vec3 dark = vec3(0.05, 0.0, 0.03);
 	if (kind == 0) {
-		float ang0 = atan(q.y, q.x);
-		float sw = 0.5 + 0.5 * sin(ang0 * 2.0 - TIME * 10.0 + r * 10.0);
-		float core = 1.0 - smoothstep(0.1, 0.34, r);
-		vec3 body = mix(col.rgb, vec3(1.0, 0.62, 0.78), sw * 0.45 * (1.0 - smoothstep(0.2, 0.55, r)));
-		body = mix(body, vec3(1.0, 0.97, 0.98), core);
-		vec3 c0 = mix(dark, body, inner);
-		ALBEDO = mix(col.rgb, c0, ring);
-		ALPHA = max(ring, g * g * 0.65);
+		// v434 (re-review of v428, fix 5, "one danger look"): every plain undead shot is a hot
+		// comet pointing the way it flies: a white-hot head, red-pink body thinning to a point
+		// behind, a near-black line and the danger-pink rim round it, a soft pink glow. (The
+		// round orb read as a badge; the v425 cut gems read as loot.)
+		vec2 Q0 = q * 0.82;
+		vec2 u0 = vec2(Q0.x * fdir.y - Q0.y * fdir.x, dot(Q0, fdir));
+		vec2 h0 = u0 - vec2(0.0, 0.16);
+		float t0 = clamp(-h0.y / 0.98, 0.0, 1.0);
+		float flick = 0.025 * sin(TIME * 18.0 + u0.y * 9.0) * t0;
+		float d0 = h0.y > 0.0 ? length(h0) - 0.34 : abs(u0.x + flick) - 0.34 * (1.0 - t0) * (1.0 - 0.25 * t0);
+		d0 = max(d0, -0.82 - u0.y);
+		float heat = 1.0 - smoothstep(0.0, 0.3, length(h0 * vec2(1.0, 0.7)));
+		vec3 body = mix(col.rgb * 0.85, vec3(1.0, 0.45, 0.35), 1.0 - smoothstep(0.1, 0.5, t0));
+		body = mix(body, vec3(1.0, 0.97, 0.9), heat);
+		float fill0 = 1.0 - smoothstep(-0.012, 0.012, d0);
+		float line0 = 1.0 - smoothstep(0.03, 0.05, d0);
+		float rim0 = 1.0 - smoothstep(0.09, 0.115, d0);
+		float edge0 = 1.0 - smoothstep(0.8, 1.0, length(q));
+		float halo0 = exp(-max(d0, 0.0) * 4.5) * 0.9 * edge0;
+		vec3 c0 = mix(glowc.rgb, col.rgb, rim0);
+		c0 = mix(c0, dark, line0);
+		ALBEDO = mix(c0, body, fill0);
+		ALPHA = max(max(rim0, halo0), fill0) * edge0;
 	} else {
 		// Version 370: the pink edge stays, the middle is the shot's own shape. `u` is
 		// the card turned so +y is the way the shot flies; `d` is how far outside the
@@ -321,8 +339,10 @@ void fragment() {
 			// (a crown badge before).
 			float wk = u.y > 0.1 ? 0.3 * (0.66 - u.y) / 0.56 : 0.3 * (u.y + 0.58) / 0.68;
 			d = max((abs(u.x) - wk) * 0.85, -0.58 - u.y);
-			mc = mix(vec3(0.95, 0.6, 0.1), vec3(1.0, 0.96, 0.66), 1.0 - smoothstep(0.0, 0.07, abs(u.x)));
-			mc = mix(vec3(1.0, 0.12, 0.12), mc, smoothstep(0.07, 0.09, length(u - vec2(0.0, 0.02))));
+			// (v434, fix 5 of the v428 re-review: a white-hot blade on a red glow; the gold one
+			// with a gem read as a coin or loot to pick up)
+			mc = mix(vec3(1.0, 0.45, 0.4), vec3(1.0, 0.97, 0.93), 1.0 - smoothstep(0.0, 0.09, abs(u.x)));
+			mc = mix(vec3(0.6, 0.0, 0.08), mc, smoothstep(0.07, 0.09, length(u - vec2(0.0, 0.02))));
 		} else if (kind == 16) {
 			// Magma (the Cinder Colossus, v387): molten rock, yellow-hot inside, a thin cracked
 			// crust round the edge (black rock with thin cracks read as a rune badge).
@@ -575,80 +595,6 @@ void fragment() {
 	return _put(parent, _flat, _rim_mat, Vector3(width, 1.0, length), pos)
 
 
-## Version 425: the small solid shapes of skeleton shots, 1 m long along -Z (the way it flies).
-static var _shot_meshes := {}
-
-static func _shot_mesh(shape: String) -> ArrayMesh:
-	if _shot_meshes.has(shape):
-		return _shot_meshes[shape]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	match shape:
-		"arrow":   # a broad head, a shaft and two fins
-			_spike(st, Vector3(0, 0, -0.95), Vector3(0, 0, -0.35), 0.34, 4)
-			_spike(st, Vector3(0, 0, 0.8), Vector3(0, 0, -0.4), 0.11, 4)
-			for sx in [-1.0, 1.0]:
-				_spike(st, Vector3(sx * 0.3, 0, 0.88), Vector3(0, 0, 0.45), 0.08, 3)
-		"ice":   # a long two-pointed shard
-			_spike(st, Vector3(0, 0, -0.9), Vector3(0, 0, -0.05), 0.4, 6)
-			_spike(st, Vector3(0, 0, 0.65), Vector3(0, 0, -0.05), 0.4, 6)
-		_:   # an ember: a cut gem, round from every side
-			for v: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-				_spike(st, v * 0.62, Vector3.ZERO, 0.62, 4)
-	var m := st.commit()
-	_shot_meshes[shape] = m
-	return m
-
-
-## A pyramid from a ring of `sides` points round `base` (radius `w`) to the point `tip`;
-## `cap` closes the ring's other side to that point too (or leaves it open when ZERO).
-static func _spike(st: SurfaceTool, tip: Vector3, base: Vector3, w: float, sides: int, cap := Vector3.INF) -> void:
-	var ax := (tip - base).normalized()
-	var u := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized()
-	var v := ax.cross(u)
-	for i in sides:
-		var a0 := TAU * (i + 0.5) / sides
-		var a1 := TAU * (i + 1.5) / sides
-		var p0 := base + (u * cos(a0) + v * sin(a0)) * w
-		var p1 := base + (u * cos(a1) + v * sin(a1)) * w
-		var tris := [[tip, p0, p1]]
-		if cap != Vector3.INF:
-			tris.append([cap, p1, p0])
-		var mid := (tip + (cap if cap != Vector3.INF else base)) * 0.5
-		for t: Array in tris:
-			var n: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
-			if n.dot((t[0] + t[1] + t[2]) / 3.0 - mid) < 0.0:
-				n = -n
-				t = [t[0], t[2], t[1]]
-			for j in [0, 2, 1]:   # (Godot's front faces wind clockwise)
-				st.set_normal(n)
-				st.add_vertex(t[j])
-
-
-static func _shot_body(style: String, col: Color, shape: String) -> StandardMaterial3D:
-	var key := "body_" + style
-	if not _mats.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = col.lerp(Color.WHITE, 0.25)
-		m.roughness = 0.35
-		m.emission_enabled = true
-		m.emission = col
-		m.emission_energy_multiplier = 1.4 if shape == "moon" else 0.55
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_mats[key] = m
-	return _mats[key]
-
-
-static func _shot_ink() -> StandardMaterial3D:
-	if not _mats.has("shot_ink"):
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(0.1, 0.0, 0.04)
-		m.cull_mode = BaseMaterial3D.CULL_FRONT
-		_mats["shot_ink"] = m
-	return _mats["shot_ink"]
-
-
 ## A soft pool of coloured light on the floor under a shot.
 static func floor_mat(col: Color) -> StandardMaterial3D:
 	var key := col.to_html()
@@ -687,14 +633,10 @@ static func danger(p: Projectile, r: float, height: float, style := "") -> Node3
 	# like the room and in the place's own colour, inside a dark shell: an arrow, a shard (bone,
 	# ice, crystal, sand), or a glowing ember. The flat picture with the same pink rim on every
 	# floor read as a sticker. The comet tail and the red light on the floor still say danger.
-	var shape: String = SKELETON_SHAPE.get(style, "")
-	if shape in ["arrow", "ice", "moon"]:
-		var mesh := _shot_mesh(shape)
-		var body := _put(look, mesh, _shot_body(style, tail, shape), Vector3.ONE * r * 3.0)
-		body.set_meta("shot_body", true)
-		_put(look, mesh, _shot_ink(), Vector3.ONE * r * 3.0 * 1.16)
-	else:
-		_put(look, _card, danger_mat(style), Vector3(d, d, 1.0))
+	# v434 (re-review of v428, fix 5): those solid gems read as loot to pick up. Every
+	# undead shot is one of the danger shapes again (the hot comet, the arrow, the flame, a
+	# boss's own), all with the same white-hot middle, dark line and pink rim.
+	_put(look, _card, danger_mat(style), Vector3(d, d, 1.0))
 	if style in FLAMING:
 		# Version 379: fire flies as a streak of flame, a long bright trail and a glow round
 		# its head that lights what it passes, instead of a little picture.
@@ -702,7 +644,9 @@ static func danger(p: Projectile, r: float, height: float, style := "") -> Node3
 		_put(p, _flat, hero_mat(K_TAIL, Color(1.0, 0.85, 0.4, 0.8)), Vector3(r * 1.0, 1.0, r * 6.0), Vector3(0, 0, r * 2.6))
 		_put(look, _card, hero_mat(K_GLOW, Color(tail.r, tail.g * 0.8, tail.b, 0.7), true), Vector3(d * 1.25, d * 1.25, 1.0))
 	else:
-		_put(p, _flat, hero_mat(K_TAIL, Color(tail.r, tail.g, tail.b, 0.85)), Vector3(r * 1.9, 1.0, r * 6.5), Vector3(0, 0, r * 3.0))
+		# a short trail: danger pink at the shot, the place's colour (or the boss's) behind
+		_put(p, _flat, hero_mat(K_TAIL, Color(tail.r, tail.g, tail.b, 0.6)), Vector3(r * 1.7, 1.0, r * 5.0), Vector3(0, 0, r * 3.4))
+		_put(p, _flat, hero_mat(K_TAIL, Color(DANGER.r, DANGER.g, DANGER.b, 0.9)), Vector3(r * 1.3, 1.0, r * 2.8), Vector3(0, 0, r * 1.7))
 	_put(p, _flat, floor_mat(Color(1.0, 0.15, 0.4, 0.55)), Vector3(r * 5.0, 1.0, r * 5.0), Vector3(0, 0.05 - height, 0))
 	return look
 
@@ -725,7 +669,6 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.5)), Vector3(size * 5.0, 1.0, size * 6.0), Vector3(0, 0, size * 4.2))   # (v425: its wake)
 			_put(p, _flat, base_mat(K_WAVE, tint), Vector3(size * 8.4, 1.0, size * 4.2), Vector3(0, 0, size * 0.5))
 			_put(p, _flat, hero_mat(K_WAVE, Color(col.r, col.g, col.b, 0.8)), Vector3(size * 7.0, 1.0, size * 3.4), Vector3(0, 0, size * 0.9))
-			_solid(p, "crescent", tint, size * 4.0, Vector3(0, 0, size * 0.2))
 			glow = 2.6
 		"axe":
 			_put(p, _flat, base_mat(K_AXE, tint), Vector3(size * 4.8, 1.0, size * 4.8))
@@ -734,10 +677,11 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.45)), Vector3(size * 2.8, 1.0, size * 6.0), Vector3(0, 0, size * 3.6))
 			glow = 2.0
 		"orb":
-			_solid(p, "orb", tint, size * 1.9)
-			_put(p, _card, base_mat(K_ORB, tint, true), Vector3(size * 5.0, size * 5.0, 1.0))
-			_put(p, _card, hero_mat(K_ORB, Color(col.r, col.g, col.b, 0.5), true), Vector3(size * 4.2, size * 4.2, 1.0))
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.7)), Vector3(size * 2.8, 1.0, size * 7.0), Vector3(0, 0, size * 3.8))
+			# (v434: no solid ball with a ring, which read as a poker chip from above; a small
+			# bright orb with a long streak behind it)
+			_put(p, _card, base_mat(K_ORB, tint, true), Vector3(size * 3.4, size * 3.4, 1.0))
+			_put(p, _card, hero_mat(K_ORB, Color(col.r, col.g, col.b, 0.5), true), Vector3(size * 3.4, size * 3.4, 1.0))
+			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.7)), Vector3(size * 2.2, 1.0, size * 9.5), Vector3(0, 0, size * 5.0))
 			glow = 0.0
 		"shard":
 			# (The Rogue's knives: a thin white streak before version 402.)
@@ -756,111 +700,16 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 		_:
 			# (v425, re-review of v420 fix 6: a fatter bolt with a trail in the hero's colour;
 			# a thin sliver was lost among the sparks)
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.6)), Vector3(size * 3.4, 1.0, size * 12.0), Vector3(0, 0, size * 9.5))
-			_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 6.8, 1.0, size * 12.5), Vector3(0, 0, size * 12.5 * 0.4))
-			_put(p, _flat, hero_mat(K_BOLT, Color(col.r, col.g, col.b, 0.8)), Vector3(size * 3.2, 1.0, size * 10.0), Vector3(0, 0, size * 10.0 * 0.41))
-			_solid(p, "bolt", tint, size * 6.0, Vector3(0, 0, size * 1.5))
+			# (v434, re-review of v428 fix 5: slim and stretched the way it flies; the solid
+			# bolt with fins read as a flying crossbow)
+			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.8)), Vector3(size * 2.0, 1.0, size * 16.0), Vector3(0, 0, size * 12.0))
+			_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 2.8, 1.0, size * 14.0), Vector3(0, 0, size * 14.0 * 0.4))
+			_put(p, _flat, hero_mat(K_BOLT, Color(col.r, col.g, col.b, 0.8)), Vector3(size * 1.8, 1.0, size * 11.0), Vector3(0, 0, size * 11.0 * 0.41))
 	# (No pool of light on the floor under hero shots: a Mage with Twin Shots and Fan of Shots
 	# has dozens in the air, and each pool was one more thing to draw. Undead shots keep theirs.)
 	if glow <= 0.0:
 		return null
 	return _put(p, _card, hero_mat(K_GLOW, glow_col, true), Vector3(size * glow, size * glow, 1.0))
-
-
-## v427 (re-review of v420, fix 6, bolder pass): every hero shot has a solid body inside its
-## light, lit like the room, in the hero's colour inside a dark shell: the Knight's wave is a
-## curved steel-and-colour blade, the Rogue's bolt a real bolt with fins, the Mage's orb a
-## ball with a ring round it. (The flat glowing shapes alone read the same on every hero.)
-static func _solid(p: Node3D, shape: String, col: Color, s: float, pos := Vector3.ZERO) -> void:
-	var mesh := _hero_mesh(shape)
-	var body := _put(p, mesh, _hero_body(col), Vector3.ONE * s, pos)
-	body.set_meta("shot_body", true)
-	_put(p, mesh, _shot_ink(), Vector3.ONE * s * 1.14, pos)
-
-
-static func _hero_body(col: Color) -> StandardMaterial3D:
-	var key := "hero_body_" + col.to_html()
-	if not _mats.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = col.lerp(Color.WHITE, 0.12)
-		m.roughness = 0.3
-		m.metallic = 0.25
-		m.emission_enabled = true
-		m.emission = col
-		m.emission_energy_multiplier = 0.55
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_mats[key] = m
-	return _mats[key]
-
-
-static func _hero_mesh(shape: String) -> ArrayMesh:
-	var key := "hero_" + shape
-	if _shot_meshes.has(key):
-		return _shot_meshes[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	match shape:
-		"crescent":   # a curved blade, bowed forward, thick in the middle and sharp at the tips
-			var n := 10
-			var r := 0.62
-			var c := Vector3(0, 0, 0.32)
-			var outer: Array[Vector3] = []
-			var inner: Array[Vector3] = []
-			for i in n + 1:
-				var a := lerpf(-1.15, 1.15, float(i) / n)
-				var w := 0.3 * pow(cos(a * 1.25), 0.8) + 0.02
-				outer.append(c + Vector3(sin(a) * r, 0, -cos(a) * r))
-				inner.append(c + Vector3(sin(a) * (r - w), 0, -cos(a) * (r - w) + w * 0.35))
-			var h := Vector3(0, 0.09, 0)
-			for i in n:
-				var mid := (outer[i] + inner[i + 1]) * 0.5
-				_face(st, [outer[i] + h, outer[i + 1] + h, inner[i + 1] + h, inner[i] + h], mid)
-				_face(st, [outer[i] - h, outer[i + 1] - h, inner[i + 1] - h, inner[i] - h], mid)
-				_face(st, [outer[i] + h, outer[i + 1] + h, outer[i + 1] - h, outer[i] - h], mid)
-				_face(st, [inner[i] + h, inner[i + 1] + h, inner[i + 1] - h, inner[i] - h], mid)
-		"bolt":   # a crossbow bolt: a sharp head, a shaft and three fins
-			_spike(st, Vector3(0, 0, -1.0), Vector3(0, 0, -0.55), 0.2, 4, Vector3(0, 0, -0.45))
-			_spike(st, Vector3(0, 0, 0.75), Vector3(0, 0, -0.5), 0.07, 4)
-			for k in 3:
-				var a := TAU * k / 3.0 + 0.3
-				var out := Vector3(cos(a), sin(a), 0) * 0.2
-				_face(st, [Vector3(0, 0, 0.35), Vector3(0, 0, 0.78), out + Vector3(0, 0, 0.82)], Vector3(0, 0, 0.6) - out)
-		_:   # the orb: a cut ball with a ring round its middle
-			var sides := 8
-			for v: Vector3 in [Vector3.UP, Vector3.DOWN]:
-				_spike(st, v * 0.5, Vector3.ZERO, 0.5, sides)
-			for i in sides:
-				var a0 := TAU * i / sides
-				var a1 := TAU * (i + 1) / sides
-				var o0 := Vector3(cos(a0), 0.0, sin(a0))
-				var o1 := Vector3(cos(a1), 0.0, sin(a1))
-				var t := Vector3(0, 0.05, 0)
-				_face(st, [o0 * 0.78 + t, o1 * 0.78 + t, o1 * 0.58 + t, o0 * 0.58 + t], Vector3(0, -1, 0))
-				_face(st, [o0 * 0.78 - t, o1 * 0.78 - t, o1 * 0.58 - t, o0 * 0.58 - t], Vector3(0, 1, 0))
-				_face(st, [o0 * 0.78 + t, o1 * 0.78 + t, o1 * 0.78 - t, o0 * 0.78 - t], Vector3.ZERO)
-	var m := st.commit()
-	_shot_meshes[key] = m
-	return m
-
-
-## A flat face (3 or 4 points) wound so it faces away from `inside`.
-static func _face(st: SurfaceTool, pts: Array, inside: Vector3) -> void:
-	var tris := [[pts[0], pts[1], pts[2]]]
-	if pts.size() == 4:
-		tris.append([pts[0], pts[2], pts[3]])
-	for tr: Array in tris:
-		var a: Vector3 = tr[0]
-		var b: Vector3 = tr[1]
-		var c: Vector3 = tr[2]
-		var nrm := (b - a).cross(c - a).normalized()
-		if nrm.dot((a + b + c) / 3.0 - inside) < 0.0:
-			nrm = -nrm
-			var sw := b
-			b = c
-			c = sw
-		for v: Vector3 in [a, c, b]:   # (Godot's front faces wind clockwise)
-			st.set_normal(nrm)
-			st.add_vertex(v)
 
 
 static var _axe_scene: PackedScene

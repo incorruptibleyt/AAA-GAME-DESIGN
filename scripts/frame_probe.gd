@@ -34,6 +34,12 @@ var deck_sum := 0.0   # share of the screen past the near wall ABOVE the buttons
 var deck_big := 0     # samples with more than 5% of it
 var mid := 0          # hero's feet in the middle third (33% to 67%)
 var crowd := 0        # an ordinary enemy between the camera and the hero
+var num_n := 0        # damage numbers seen
+var num_under := 0    # ... drawn up under the top HUD (score box, multiplier, boss bar)
+var face_n := 0       # boss samples with a head bone
+var face_ok := 0      # ... where the face points within 55 degrees of the camera
+var face_sum := 0.0   # degrees
+var face_by := {}     # boss name -> [samples, ok, sum]
 var crowd_mark := 0         # samples where the camera jumped more than 0.6 m in a fifth of a second
 
 
@@ -86,6 +92,7 @@ func _sample() -> void:
 	if fy >= 0.333 and fy <= 0.667:
 		mid += 1
 	var top := Game.hud.fight_top()
+	_numbers(cam, top)
 	if head.y < top:
 		under_top += 1
 		_save("under_top")
@@ -141,6 +148,7 @@ func _sample() -> void:
 		if e == null or not is_instance_valid(e) or e.dead or not e.is_visible_in_tree():
 			continue
 		any_boss = true
+		_face(e, cam)
 		var parts := body_parts(e)
 		var blocked := 0
 		for y: float in [0.3, 1.0, 1.7]:
@@ -169,6 +177,49 @@ func _sample() -> void:
 		if ins:
 			inside += 1
 			_save("inside_boss")
+
+
+## Damage numbers whose middle is up under the top HUD.
+func _numbers(cam: Camera3D, top: float) -> void:
+	for c in Game.world.get_children():
+		var dn := c as DamageNumber
+		if dn == null or not dn.visible or dn.modulate.a < 0.4:
+			continue
+		num_n += 1
+		var at := cam.unproject_position(dn.global_position)
+		if at.y < top:
+			num_under += 1
+			_save("number_under_hud")
+			if num_under <= 6:
+				print("FRAMEPROBE number under: '%s' at %.0f top %.0f band %.0f age %.2f proc %s pos %s follow %s" % [dn.text, at.y, top, Game.hud.top_band(), dn._age, dn.is_processing(), str(dn.global_position), str(dn._follow)])
+
+
+## How far the boss's face points from the camera, as drawn (the FaceCamera modifier on its
+## skeleton measures it; on a build without the turn, the hook adds one with weight 0).
+func _face(e: Enemy, _cam: Camera3D) -> void:
+	if e.visual == null:
+		return
+	var s := Art._find_skeleton(e.visual)
+	if s == null:
+		return
+	var deg := -1.0
+	for c in s.get_children():
+		if "seen" in c and c.get("seen") != null:
+			deg = float(c.get("seen"))
+	if deg < 0.0:
+		return
+	face_n += 1
+	face_sum += deg
+	var nm := String(e.get_script().resource_path.get_file().get_basename())
+	var row: Array = face_by.get(nm, [0, 0, 0.0])
+	row[0] += 1
+	row[2] += deg
+	if deg < 55.0:
+		face_ok += 1
+		row[1] += 1
+	elif deg > 80.0:
+		_save("face_away_" + nm)
+	face_by[nm] = row
 
 
 ## The pieces of an enemy's visible body (its meshes, not its effects or floor marks).
@@ -316,6 +367,13 @@ func report(when: String) -> void:
 		when, n, feet_sum / n, pc.call(mid, n), 100.0 * deck_sum / n, pc.call(deck_big, n), pc.call(crowd, n), pc.call(band, n), pc.call(under_top, n), pc.call(on_buttons, n), 100.0 * dead_sum / n,
 		pc.call(dead_big, n), jerk, boss_n, pc.call(covered, boss_n), pc.call(covered_mark, covered), pc.call(inside, boss_n),
 		hud_n, overlaps.size()])
+	print("FRAMEPROBE numbers %s: %d seen, under the top HUD %s" % [when, num_n, pc.call(num_under, num_n)])
+	if face_n > 0:
+		var parts := []
+		for k: String in face_by:
+			var r: Array = face_by[k]
+			parts.append("%s %d%% avg %.0f" % [k, int(100.0 * r[1] / maxf(r[0], 1)), r[2] / maxf(r[0], 1)])
+		print("FRAMEPROBE faces %s: face to camera %s of %d, avg %.0f deg; %s" % [when, pc.call(face_ok, face_n), face_n, face_sum / face_n, ", ".join(parts)])
 	if true:
 		var keys := overlaps.keys()
 		keys.sort_custom(func(a, b): return overlaps[a] > overlaps[b])

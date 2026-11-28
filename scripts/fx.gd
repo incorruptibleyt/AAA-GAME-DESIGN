@@ -641,7 +641,7 @@ static func dust(pos: Vector3, count := 14) -> void:
 
 
 ## A quick flash of light where a shot lands: pops big, then shrinks away (0.14 s).
-static func impact(pos: Vector3, color: Color, size := 1.0) -> void:
+static func impact(pos: Vector3, color: Color, size := 1.0, hold := 0.0) -> void:
 	var world := Game.world
 	if world == null:
 		return
@@ -681,8 +681,83 @@ static func impact(pos: Vector3, color: Color, size := 1.0) -> void:
 	var tw := f.create_tween()
 	f.set_meta("tw", tw)
 	tw.tween_property(f, "scale", Vector3(size, size, 1.0), 0.05).set_ease(Tween.EASE_OUT)
+	if hold > 0.0:
+		tw.tween_interval(hold)   # (v434: a boss hit's flash stays a moment longer, so it is seen)
 	tw.tween_property(f, "scale", Vector3(0.01, 0.01, 1.0), 0.09).set_ease(Tween.EASE_IN)
 	tw.tween_callback(f.hide)
+
+## v434 (re-review of v428, fix 6, "a boss hit shows"): a white star with an ink edge that
+## pops where a hit lands on a boss, drawn over everything. A soft added glow was lost on
+## the bright bosses (the Crystal Tyrant's pink, the Colossus's lava).
+static var _star_mats: Array = []
+static var _stars: Array = []
+const MAX_STARS := 4
+
+static func hit_star(pos: Vector3, size := 1.0) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	if _star_mats.is_empty():
+		var sh := Shader.new()
+		sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;
+uniform float turn = 0.0;
+varying vec2 q;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
+		vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	q = VERTEX.xy * 2.0;
+}
+void fragment() {
+	float a = atan(q.y, q.x) + turn;
+	float r = length(q);
+	float edge = mix(0.36, 0.95, pow(abs(cos(a * 3.0)), 5.0)) * mix(0.8, 1.0, abs(sin(a * 6.0 + 1.0)));
+	float d = r - edge;
+	float fill = 1.0 - smoothstep(-0.02, 0.0, d);
+	float ink = 1.0 - smoothstep(0.06, 0.09, d);
+	vec3 c = mix(vec3(1.0, 0.86, 0.35), vec3(1.0, 1.0, 0.96), 1.0 - smoothstep(0.1, 0.5, r / max(edge, 0.01)));
+	ALBEDO = mix(vec3(0.06, 0.02, 0.04), c, fill);
+	ALPHA = ink;
+}
+"""
+		for t in [0.0, 0.6, 1.3]:
+			var m := ShaderMaterial.new()
+			m.shader = sh
+			m.set_shader_parameter("turn", t)
+			m.render_priority = 110
+			_star_mats.append(m)
+	var f: MeshInstance3D = null
+	for n in _stars:
+		if is_instance_valid(n) and not (n as MeshInstance3D).visible:
+			f = n
+			break
+	if f == null:
+		_stars = _stars.filter(func(n): return is_instance_valid(n))
+		if _stars.size() >= MAX_STARS:
+			return
+		if _impact_quad == null:
+			_impact_quad = QuadMesh.new()
+		f = MeshInstance3D.new()
+		f.mesh = _impact_quad
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(f)
+		_stars.append(f)
+	f.material_override = _star_mats[randi() % _star_mats.size()]
+	f.visible = true
+	f.global_position = pos
+	f.scale = Vector3(size * 0.5, size * 0.5, 1.0)
+	var old: Tween = f.get_meta("tw") if f.has_meta("tw") else null
+	if old and old.is_valid():
+		old.kill()
+	var tw := f.create_tween()
+	f.set_meta("tw", tw)
+	tw.tween_property(f, "scale", Vector3(size, size, 1.0), 0.04).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.06)
+	tw.tween_property(f, "scale", Vector3(0.01, 0.01, 1.0), 0.08).set_ease(Tween.EASE_IN)
+	tw.tween_callback(f.hide)
+
 
 static var _impact_quad: QuadMesh
 static var _impacts: Array = []   # every hit flash made, shown or waiting

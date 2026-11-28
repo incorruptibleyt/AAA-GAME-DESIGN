@@ -112,6 +112,8 @@ static func run(core := false, from := 0) -> bool:
 				if e._bar:
 					e._bar.reveal()
 				DamageNumber.hit(e, 1234567890.0, kinds[i] == "K")
+				if i == 0:
+					Fx.hit_star(spots[i] + Vector3.UP, 1.0)   # (v434: a boss hit's star)
 				foes.append(e))
 	var heroes: Array[CharacterVisual] = []
 	# Version 218: the heroes first (their hit flash is the first thing a run needs).

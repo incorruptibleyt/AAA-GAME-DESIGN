@@ -81,6 +81,17 @@ static func hit(who: Actor, amount: float, crit: bool) -> void:
 	_add(who, "hit", amount, TAKEN if mine else Color.WHITE, "-" if mine else "", crit)
 
 
+## v434 (re-review of v428, fix 6): a short word over a skeleton instead of a number
+## ("BLOCKED" when a ward bubble takes the hit), in `col`, a little smaller.
+static func word(who: Actor, text: String, col: Color) -> void:
+	_add(who, "word", 0.0, col, "", false)
+	var n: Variant = _live.get("%dword" % who.get_instance_id())
+	if is_instance_valid(n):
+		(n as DamageNumber).text = text
+		(n as DamageNumber)._size = 0.8
+		(n as DamageNumber)._off = OFFSET + Vector3(-0.75, 1.3, 0)   # (over the skeleton, above its numbers)
+
+
 static func healed(who: Actor, amount: float) -> void:
 	_add(who, "heal", amount, Color(0.45, 0.95, 1.0), "+", false)   # cyan (was green: red/green pair)
 
@@ -153,6 +164,7 @@ static func _add(who: Actor, kind: String, amount: float, col: Color, prefix: St
 		# (v403: the hero's own number is never lifted out of the way: it stays on the hero)
 		n._lift = 0.0 if who.team == Actor.Team.HERO else _free_lift(n._base + n._off)
 		n.position = n._base + n._off + Vector3(0, n._lift, 0)
+		n._keep_below_hud()   # (v434: placed under the HUD from its first frame, not the next)
 		n._key = key
 		_live[key] = n
 	if crit:
@@ -270,24 +282,33 @@ func _keep_below_hud() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or Game.hud == null or not Game.hud.visible:
 		return
-	var band := Game.hud.top_band() + 24.0 * scale.y
 	var at := cam.unproject_position(global_position)
-	if at.y < band:
-		# How many pixels down the screen one step towards the camera's bottom edge moves it.
-		var per := cam.unproject_position(global_position + Vector3(0, 0, 1)).y - at.y
-		if per > 1.0:
-			global_position.z += (band - at.y) / per
+	# v434 (re-review of v428, fix 6): the whole number stays under the top HUD (the boss bar
+	# too), measured by its real height on screen; a hurt number on a hero near the top used
+	# to sit behind the score box.
+	var per_m := absf(cam.unproject_position(global_position + cam.global_transform.basis.y).y - at.y)
+	var half := float(font_size) * pixel_size * scale.y * per_m * 0.5
+	var band := maxf(Game.hud.top_band(), Game.hud.fight_top()) + half + 4.0
+	# How many pixels down the screen one step towards the camera's bottom edge moves it.
+	var per := cam.unproject_position(global_position + Vector3(0, 0, 1)).y - at.y
+	if at.y < band and per > 1.0:
+		global_position.z += (band - at.y) / per
+	# v434 (fix 6): nor over DASH and the special at the bottom (a BLOCKED sat on DASH).
+	var br: Rect2 = Game.hud.button_rect()
+	var wide := float(text.length()) * 0.3 * absf(cam.unproject_position(global_position + Vector3(1, 0, 0)).x - at.x) * scale.x
+	if br.size != Vector2.ZERO and per > 1.0 and at.x + wide > br.position.x and at.y + half > br.position.y:
+		global_position.z -= (at.y + half - br.position.y + 4.0) / per
 	# v391 (critic of fix 3): never past the sides of the screen either (a boss by the wall
 	# had its number cut in half). Half the number's width plus a margin stays inside.
 	var w := get_viewport().get_visible_rect().size.x
 	var px := cam.unproject_position(global_position + Vector3(1, 0, 0)).x - at.x
 	if px <= 1.0:
 		return
-	var half := float(text.length()) * 0.3 * px * scale.x + w * 0.06
-	if at.x < half:
-		global_position.x += (half - at.x) / px
-	elif at.x > w - half:
-		global_position.x -= (at.x - (w - half)) / px
+	var half_w := float(text.length()) * 0.3 * px * scale.x + w * 0.06
+	if at.x < half_w:
+		global_position.x += (half_w - at.x) / px
+	elif at.x > w - half_w:
+		global_position.x -= (at.x - (w - half_w)) / px
 
 
 ## Freed with the world (or anything else): forget it.
