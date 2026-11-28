@@ -43,6 +43,12 @@ func center() -> Vector3:
 	return global_position + Vector3.UP * center_height
 
 
+## How far out the body reaches for blows and shots (a boss's drawn body is wider than its
+## walking circle: Enemy adds body_extra, measured from its model, v432).
+func body_r() -> float:
+	return radius
+
+
 func can_be_hit() -> bool:
 	return not dead
 

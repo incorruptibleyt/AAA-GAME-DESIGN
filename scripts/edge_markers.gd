@@ -34,7 +34,9 @@ func _add_point(cam: Camera3D, p: Vector3, view: Vector2, mid: Vector2, inner: R
 	if cam.is_position_behind(p):
 		return
 	var s := cam.unproject_position(p)
-	if Rect2(Vector2.ZERO, view).has_point(s):
+	# (Version 431, re-review of v428 fix 2: one under the top bar or the boss bar counts as
+	# off the screen too, it can't be seen there)
+	if Rect2(Vector2(0.0, inner.position.y - MARGIN), view - Vector2(0.0, inner.position.y - MARGIN)).has_point(s):
 		return
 	# Walk from the screen middle towards the point and stop at the margin.
 	var d := (s - mid)
@@ -47,6 +49,10 @@ func _add_point(cam: Camera3D, p: Vector3, view: Vector2, mid: Vector2, inner: R
 			at.x = _buttons.position.x - 24.0
 		else:
 			at.y = _buttons.position.y - 24.0
+	# (Version 431: arrows closer than an arrow's width make one arrow, not a pile)
+	for i in range(0, _arrows.size(), 2):
+		if _arrows[i].distance_squared_to(at) < 30.0 * 30.0:
+			return
 	_arrows.append(at)
 	_arrows.append(d.normalized())
 

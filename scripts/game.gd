@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-28j"
+const BUILD := "2026-11-28k"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1670,24 +1670,21 @@ func keyboard_move() -> Vector2:
 ## thirds of it keeps the skeletons big on a phone; the camera follows the hero instead.
 ## Version 336 (visual review fix 1): 4.0, was 4.4, so everyone is a tenth bigger on a phone.
 const VIEW_HALF_WIDTH := 4.0
-## The hero sits this far above the middle of the screen, away from the thumb.
-## Version 381 (visual review of 375, fix 6, "the bottom third of the fight is empty"):
-## now a little below the middle (was 0.9 above), so more of the room ahead shows.
-const HERO_ABOVE_CENTRE := -0.3
-## Version 220: share of the screen at the top the hero is kept out of (the top HUD).
-const TOP_SAFE := 0.22
-const NEAR_EXTRA := 3.0   # v219: was 1.5; v423: 3.0, so NEAR_FEET_PX (not this) sets the limit on phones
-## Version 387 (visual review of v383, fix 8, "dead floor at the bottom"): NEAR_EXTRA showed
-## 2.9 m past the near wall on every phone, a fifth of the screen with no fight in it. Now
-## the camera stops once a hero against the near wall stands this far (layout pixels) above
-## the bottom of the screen: clear of DASH and the special, the same on every phone shape.
-## Version 423 (re-review of v420, fix 2, "a safe zone for the fight"): 288 (was 185), the
-## hero's feet never below 70% of the screen: at 185 a hero by the near wall stood with their
-## ring touching DASH and the special, under the player's thumbs.
-const NEAR_FEET_PX := 288.0
-## The lowest the hero's feet go in a boss fight while the camera leans toward the boss
-## (share of the screen from the top): the same 70% line (was 0.74).
-const HERO_LOWEST := 0.70
+## Version 430 (re-review of v428, fix 1): the fight camera's framing, as shares of the
+## screen's height (0 top, 1 bottom). The camera aims to keep the hero's feet at FRAME_AIM,
+## and never lets them go above FRAME_HIGH (under the top bar: v428 critics, "pinned under
+## the score panel") or below FRAME_LOW, nor nearer than FRAME_ABOVE_DECK to the top of the
+## DASH and special buttons (v423: "the ring touching DASH"). FRAME_DECK is where the
+## buttons start when there are none on the screen. These replace HERO_ABOVE_CENTRE,
+## TOP_SAFE, NEAR_EXTRA, NEAR_FEET_PX, HERO_LOWEST and FOE_HERO_LOW.
+const FRAME_AIM := 0.56
+const FRAME_HIGH := 0.36
+const FRAME_LOW := 0.75
+const FRAME_LEAN_LOW := 0.62
+const FRAME_BOSS_LOW := 0.66
+const FRAME_ABOVE_DECK := 0.085
+const FRAME_DECK := 0.83
+const HERO_HEAD := 1.9
 ## The title screen's lobby camera looks down at this angle (the fight camera is steeper),
 ## so the hero is seen from the front, and makes the hero this tall (a share of the free space).
 const LOBBY_PITCH := 24.0
@@ -1932,45 +1929,49 @@ func _room_focus() -> Vector3:
 	var p := deg_to_rad(CAMERA_PITCH)
 	var half_v := deg_to_rad(CAMERA_FOV) * 0.5
 	var d := _cam_distance()
-	var bottom := d * (cos(p) - sin(p) / tan(p + half_v))
 	var top := d * (cos(p) - sin(p) / tan(p - half_v))
-	# Version 142: the camera follows 1.5 m further toward the near wall, so a hero standing
-	# against it sits above the DASH and special buttons instead of under them.
-	var hi := Room.HALF_L + 0.6 + NEAR_EXTRA - bottom
-	var vis_h := get_viewport().get_visible_rect().size.y
-	if vis_h > 0.0:
-		var a_feet := p + atan((0.5 - NEAR_FEET_PX / vis_h) * 2.0 * tan(half_v))
-		hi = minf(hi, Room.HALF_L - 0.4 - (d * cos(p) - d * sin(p) / tan(a_feet)))
+	# Version 430 (re-review of v428, fix 1, "one framing rule"): the camera used to stack
+	# eight rules from eight fixes (v142 to v423), each pushing the problem to another edge of
+	# the screen. Now it is worked out in one order, from the HUD's real edges:
+	#  1. aim: the hero's feet a little below the middle of the screen (FRAME_AIM),
+	#  2. the room: never further toward the near wall than puts that wall at the top of
+	#     the button deck (the floor past it would sit behind DASH and the special), never
+	#     past the far end as before,
+	#  3. leans: toward the farthest skeleton ahead, and toward a boss, so they come in under
+	#     the top bar,
+	#  4. last, and always winning: the hero's head under the top bar (or the boss bar), the
+	#     feet no higher than FRAME_HIGH and no lower than FRAME_LOW, above the buttons.
+	var vis := get_viewport().get_visible_rect().size
+	var deck := FRAME_DECK
+	var head_min := 0.12
+	if hud != null and vis.y > 0.0:
+		var br: Rect2 = hud.button_rect()
+		if br.size != Vector2.ZERO:
+			deck = br.position.y / vis.y
+		head_min = (hud.fight_top() + 10.0) / vis.y
+	var feet_low := minf(FRAME_LOW, deck - FRAME_ABOVE_DECK)
+	var hz := hero.global_position.z
+	var z := _focus_for(hz, 0.0, FRAME_AIM)
 	var lo := -Room.HALF_L - 2.5 - top
-	var z := (lo + hi) * 0.5 if lo > hi else clampf(hero.global_position.z + HERO_ABOVE_CENTRE, lo, hi)
-	# Version 220 (v219 review): the wall clamp let a hero by the far wall sit under the top
-	# HUD (health, boss bar) in boss fights. The camera now follows far enough that the hero
-	# stays below the top 22% of the screen, even if a strip past the far wall shows.
-	var a_min := p - atan((0.5 - TOP_SAFE) * 2.0 * tan(half_v))
-	z = minf(z, hero.global_position.z - (d * cos(p) - d * sin(p) / tan(a_min)))
-	# Version 296 (deep review fix 4): in a boss fight the camera also leans towards the boss,
-	# so its body stays below the top bar (it stood under the score and its own health bar),
-	# as long as the hero stays above the bottom 26% of the screen (DASH and the special).
-	# Version 368 (visual review of 366, fix 2): the camera also leans toward the skeletons
-	# ahead of the hero, so they come in below the top bar instead of under the health bar,
-	# and the hero sits lower, with the empty floor behind them out of the picture. The same
-	# limit as for bosses keeps the hero above the DASH and special buttons. The lean eases in
-	# and out (_foe_k), and follows the farthest skeleton slowly (_foe_far), so a kill never
-	# jerks the camera.
-	var a_bot := p + atan((HERO_LOWEST - 0.5) * 2.0 * tan(half_v))
-	var keep_hero := hero.global_position.z - (d * cos(p) - d * sin(p) / tan(a_bot))
+	var hi := _focus_for(Room.HALF_L + 0.6, 0.0, deck)
+	# (a tall phone sees more than the room's length: the near wall stays at the deck and the
+	# spare screen goes to the far end, where the tall far wall fills it)
+	z = hi if lo > hi else clampf(z, lo, hi)
+	# (a lean never takes the hero's feet below FRAME_LEAN_LOW, FRAME_BOSS_LOW with a boss:
+	# leaning to the band's bottom kept the hero low on the screen most of the time)
 	if _foe_k > 0.0 and not _intro_focus:
-		# (The hero's feet stay above 64% of the screen here: lower, and a tip covered them.)
-		var a_low := p + atan((FOE_HERO_LOW - 0.5) * 2.0 * tan(half_v))
-		var low_hero := hero.global_position.z - (d * cos(p) - d * sin(p) / tan(a_low))
-		var lean := maxf(minf(z, _foe_far - (d * cos(p) - d * sin(p) / tan(a_min))), minf(z, low_hero))
-		z = lerpf(z, lean, _foe_k)
+		var foe_z := maxf(minf(z, _focus_for(_foe_far, 0.0, head_min + 0.04)), minf(z, _focus_for(hz, 0.0, FRAME_LEAN_LOW)))
+		z = lerpf(z, foe_z, _foe_k)
 	var far_boss := INF
 	for b in _bosses:
 		if is_instance_valid(b) and not b.dead:
 			far_boss = minf(far_boss, b.global_position.z - maxf(2.0, b.center_height * 1.1))   # its head and shoulders too (v394: the tall Star Eater's too)
 	if far_boss != INF and not _intro_focus:
-		z = maxf(minf(z, far_boss - (d * cos(p) - d * sin(p) / tan(a_min))), minf(z, keep_hero))
+		z = maxf(minf(z, _focus_for(far_boss, 0.0, head_min + 0.04)), minf(z, _focus_for(hz, 0.0, FRAME_BOSS_LOW)))
+	# 4. the hero's band, last
+	var z_low := _focus_for(hz, 0.0, feet_low)   # (a smaller aim puts the hero lower on the screen)
+	var z_high := minf(_focus_for(hz, 0.0, FRAME_HIGH), _focus_for(hz, HERO_HEAD, head_min))
+	z = (z_low + z_high) * 0.5 if z_low > z_high else clampf(z, z_low, z_high)
 	var vp := get_viewport().get_visible_rect().size
 	var seen := VIEW_HALF_WIDTH * maxf(1.0, vp.x / maxf(vp.y, 1.0) / WIDEST)   # (v388: wider on a wide screen)
 	var x_room := maxf(0.0, Room.HALF_W + 0.6 - seen)
@@ -1992,6 +1993,32 @@ func _room_focus() -> Vector3:
 		var lim := VIEW_HALF_WIDTH * BOSS_LEAN_HERO
 		x = clampf(x, hero.global_position.x - lim, hero.global_position.x + lim)
 	return _keep_hero(Vector3(clampf(x, -x_room, x_room), 0, z))
+
+
+## Version 430: where the camera's aim must be (along the room) for a point `h` metres up at
+## `z` to show `y` of the way down the screen (0 top, 1 bottom). A farther aim (smaller)
+## shows the point lower down.
+func _focus_for(z: float, h: float, y: float) -> float:
+	var lo := z - 40.0
+	var hi := z + 40.0
+	for i in 28:
+		var m := (lo + hi) * 0.5
+		if _screen_y(m, z, h) > y:
+			lo = m
+		else:
+			hi = m
+	return (lo + hi) * 0.5
+
+
+## How far down the screen (0 top, 1 bottom) a point `h` metres up at `z` shows with the
+## camera's aim at `focus` (the fight camera, no close-up).
+func _screen_y(focus: float, z: float, h: float) -> float:
+	var p := deg_to_rad(CAMERA_PITCH)
+	var d := _cam_distance()
+	var cam_h := d * sin(p)
+	var cam_z := focus + d * cos(p)
+	var a := atan2(cam_h - h, cam_z - z)   # below the horizon
+	return 0.5 + tan(a - p) / (2.0 * tan(deg_to_rad(CAMERA_FOV) * 0.5))
 
 
 func _place_camera() -> void:
@@ -2027,7 +2054,6 @@ var _boss_pull := 1.0
 ## Version 368: the farthest skeleton ahead of the hero (its head), followed slowly, and how
 ## much the camera leans toward it (see _room_focus).
 const FOE_HEAD := 1.5
-const FOE_HERO_LOW := 0.69   # v381: was 0.64; the empty floor under the hero was wasted
 var _foe_far := 0.0
 var _foe_k := 0.0
 

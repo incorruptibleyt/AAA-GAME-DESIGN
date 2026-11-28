@@ -1298,29 +1298,11 @@ func _build_hud() -> void:
 	_boss_hp.offset_top = -2
 	_boss_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT   # (v413: off the middle, where Phase 2's tick runs)
 	_boss_hp.offset_right = -10
-	# Version 121: a notch at half health shows from the start where Phase 2 begins, and a
-	# white flash lights the bar when it does.
-	# v389 (review v388 fix 1): a small gold diamond under the bar's middle marks Phase 2; a
-	# line from edge to edge ran through the HP number there.
-	# A dark edge round it keeps it seen over a bright boss (the Star Eater's gold crown).
-	for d: Array in [[8.0, Color(0.1, 0.02, 0.03)], [5.0, Color(1.0, 0.86, 0.5)]]:
-		var r: float = d[0]
-		var notch := ColorRect.new()
-		notch.color = d[1]
-		notch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		notch.anchor_left = 0.5
-		notch.anchor_right = 0.5
-		notch.anchor_top = 1.0
-		notch.anchor_bottom = 1.0
-		notch.offset_left = -r
-		notch.offset_right = r
-		notch.offset_top = 5.0 - r
-		notch.offset_bottom = 5.0 + r
-		notch.pivot_offset = Vector2(r, r)
-		notch.rotation = PI / 4.0
-		bar_holder.add_child(notch)
-	# (v413: and a tick right across the bar at half, where Phase 2 begins)
-	for d: Array in [[3.0, Color(0.1, 0.02, 0.03)], [1.5, Color(1.0, 0.86, 0.5)]]:
+	# Version 121: a notch at half health shows from the start where Phase 2 begins.
+	# Version 431 (re-review of v428, fix 2): only inside the bar now, a dark cut with a pale
+	# line in it. The v389 diamond under the bar and the v413 tick ran from the boss's name
+	# down past the bar, "a pin through the name".
+	for d: Array in [[3.0, Color(0.1, 0.02, 0.03, 0.9)], [1.0, Color(1.0, 0.95, 0.8)]]:
 		var w: float = d[0]
 		var tick := ColorRect.new()
 		tick.color = d[1]
@@ -1330,8 +1312,8 @@ func _build_hud() -> void:
 		tick.anchor_bottom = 1.0
 		tick.offset_left = -w
 		tick.offset_right = w
-		tick.offset_top = -3.0
-		tick.offset_bottom = 3.0
+		tick.offset_top = 5.0
+		tick.offset_bottom = -5.0
 		bar_holder.add_child(tick)
 	_boss_flash = ColorRect.new()
 	_boss_flash.color = Color(1, 1, 1, 0)
@@ -1682,6 +1664,7 @@ func _build_danger() -> void:
 	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	full(vig)
 	add_child(vig)
+	add_child(FightDeck.new())   # v430 (re-review of v428, fix 1)
 	var g := Gradient.new()
 	g.set_color(0, Color(0.7, 0, 0, 0))
 	g.set_color(1, Color(0.7, 0, 0, 0.75))
@@ -4866,8 +4849,12 @@ func _process(delta: float) -> void:
 	_chain_box.position.y = CHAIN_TOP + (64.0 if _boss_box.visible else 0.0)
 	# Version 404: in a boss fight the coins sit in the boss plate's top left corner (under
 	# the plate they were hidden), beside the boss's name.
+	# Version 431 (re-review of v428, fix 2): in a boss fight the coins step aside (they sat
+	# jammed into the plate's corner beside the boss's name) and come back after it.
 	if _coins_box:
-		_coins_box.position = Vector2(40, 58) if _boss_box.visible else Vector2(64, 54)
+		_coins_box.position = Vector2(64, 54)
+		_coins_box.modulate.a = move_toward(_coins_box.modulate.a, 0.0 if _boss_box.visible else 1.0, delta * 4.0)
+		_coins_box.visible = _coins_box.modulate.a > 0.01
 	# Hidden behind the pause menu, where it would cross "Paused".
 	var meter := Game.chain_unlocked() and Game.state in [Game.State.PLAYING, Game.State.UPGRADE]
 	# With no chain going it stays faint (it sits over the far end of the room).
@@ -5101,6 +5088,18 @@ func set_boss_name(n: String) -> void:
 	_boss_trail.anchor_right = 1.0
 	_trail_last = 1.0
 	_boss_name.label_settings.font_color = Color(1, 0.8, 0.6)
+	# Version 431 (re-review of v428, fix 2): the boss's bar is filled in its own colour
+	# (it was the same red as the hero's health bar just above it).
+	var col := Color(0.75, 0.1, 0.12)
+	if is_instance_valid(Game.boss):
+		var bc: Color = Game.boss.boss_color()
+		col = Color.from_hsv(bc.h, clampf(bc.s * 1.1, 0.55, 0.9), 0.78)
+	var sb := _boss_fill.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb != null:
+		sb = sb.duplicate()
+		sb.bg_color = col
+		sb.border_color = col.darkened(0.4)
+		_boss_fill.add_theme_stylebox_override("panel", sb)
 
 
 func hide_boss() -> void:
@@ -8902,25 +8901,43 @@ class HeroBehindMark extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 
+	const SightLib = preload("res://scripts/sight.gd")
+	var _check := 0.0
+	var _hidden := false
+
+	## Version 432 (re-review of v428, fix 3): whether a boss, or a skeleton close by, stands
+	## between the camera and the hero, worked out from their meshes (Sight). v424 guessed
+	## from a window behind the boss and missed the Crystal Tyrant's spread spikes and the
+	## Colossus's arms; a crowd of skeletons on the hero got no mark at all.
 	static func hidden_by_boss(h: Hero) -> bool:
-		for b in Game._bosses:
-			if not is_instance_valid(b):
-				continue
-			var e := b as Enemy
+		var cam := h.get_viewport().get_camera_3d()
+		if cam == null:
+			return false
+		var eye := cam.global_position
+		for a: Actor in Actor.all:
+			var e := a as Enemy
 			if e == null or e.dead or not e.is_visible_in_tree():
 				continue
-			var dz := e.global_position.z - h.global_position.z   # > 0: the hero is farther from the camera
-			var tall := e.center_height * 2.0 * maxf(e.visual.scale.y if e.visual else 1.0, 1.0)
-			if dz > -0.4 and dz < tall * 0.85 and absf(e.global_position.x - h.global_position.x) < e.radius + e.body_extra + 0.7:
+			if not e.is_boss and e.global_position.distance_squared_to(h.global_position) > 9.0:
+				continue
+			# (a skeleton hides the hero when it covers two of the three points; a boss with one,
+			# its body is big enough that the rest is hard to find)
+			if SightLib.hides(e, eye, h) >= (1 if e.is_boss else 2):
 				return true
 		return false
 
 	func _process(delta: float) -> void:
 		var h := Game.hero
 		var want := 0.0
-		if Game.state == Game.State.PLAYING and h != null and is_instance_valid(h) and not h.dead and not Game._bosses.is_empty():
-			want = 1.0 if hidden_by_boss(h) else 0.0
-		_on = move_toward(_on, want, delta * (8.0 if want > _on else 4.0))
+		_check -= delta
+		if Game.state == Game.State.PLAYING and h != null and is_instance_valid(h) and not h.dead:
+			if _check <= 0.0:
+				_check = 0.1
+				_hidden = hidden_by_boss(h)
+			want = 1.0 if _hidden else 0.0
+		else:
+			_hidden = false
+		_on = move_toward(_on, want, delta * (8.0 if want > _on else 3.0))
 		if _on > 0.0 or _drawn:
 			queue_redraw()
 
@@ -8952,3 +8969,41 @@ class HeroBehindMark extends Control:
 		edge.append(tip)
 		draw_polyline(edge, ink, 8.0, true)
 		draw_colored_polygon(tri, bright)
+
+
+## Version 430 (re-review of v428, fix 1, "dead floor under the buttons"): in a fight a
+## dark band rises behind DASH and the special, from a little above the buttons to the
+## bottom of the screen, so the strip of floor past the near wall there reads as the control
+## deck, not as empty floor. The camera keeps the room's near wall at its top (_room_focus).
+class FightDeck extends TextureRect:
+	var _on := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var g := Gradient.new()
+		g.set_color(0, Color(0.02, 0.015, 0.035, 0.0))
+		g.set_color(1, Color(0.02, 0.015, 0.035, 0.78))
+		g.add_point(0.4, Color(0.02, 0.015, 0.035, 0.42))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill_from = Vector2(0, 0)
+		t.fill_to = Vector2(0, 1)
+		t.width = 4
+		t.height = 64
+		texture = t
+		stretch_mode = TextureRect.STRETCH_SCALE
+		expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		modulate.a = 0.0
+
+	func _process(delta: float) -> void:
+		var hud := get_parent() as Hud
+		var r: Rect2 = hud.button_rect() if hud != null else Rect2()
+		var want := 1.0 if Game.state == Game.State.PLAYING and r.size != Vector2.ZERO else 0.0
+		_on = move_toward(_on, want, delta * 3.0)
+		modulate.a = _on
+		visible = _on > 0.0
+		if r.size != Vector2.ZERO:
+			var vs := get_viewport().get_visible_rect().size
+			position = Vector2(0, r.position.y - 70.0)
+			size = Vector2(vs.x, vs.y - position.y)
+

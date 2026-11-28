@@ -869,6 +869,33 @@ func on_block(_at: Vector3) -> void:
 
 
 ## Can't be hit (or targeted) while still climbing out of the floor.
+func body_r() -> float:
+	return radius + (body_extra if is_boss else 0.0)
+
+
+## Version 432 (re-review of v428, fix 3): a boss's body_extra is measured from its own
+## model (Sight.body_reach) the first time the hero comes near, and again if it grows, so the
+## hero is pushed out where the drawn body ends instead of a guessed circle inside it.
+func fit_body() -> void:
+	var s := visual.scale.x if visual else 1.0
+	if absf(float(get_meta("fit_s", -1.0)) - s) < 0.02:
+		return
+	# (not while it rises out of the floor or before its body is built: tried again in 0.5 s)
+	var now := Time.get_ticks_msec()
+	if now < int(get_meta("fit_t", 0)) or (visual != null and visual.position.y < -0.05):
+		return
+	set_meta("fit_t", now + 500)
+	var r: float = SightLib.body_reach(self)
+	if r <= 0.0:
+		return
+	set_meta("fit_s", s)
+	body_extra = clampf(r - radius, body_extra, 2.2)
+	print("[boss] %s body reach %.2f m (walk circle %.2f, extra %.2f)" % [get_script().get_global_name(), r, radius, body_extra])
+
+
+const SightLib = preload("res://scripts/sight.gd")
+
+
 func can_be_hit() -> bool:
 	return not dead and ready_to_fight()
 

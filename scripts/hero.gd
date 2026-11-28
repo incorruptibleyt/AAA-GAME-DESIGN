@@ -374,8 +374,11 @@ func move_by(delta_move: Vector3, delta: float) -> void:
 		if not is_instance_valid(b):
 			continue
 		var e := b as Enemy
-		if e == null or e.dead or not e.can_be_hit() or not e.is_visible_in_tree():
+		if e == null or e.dead or not e.is_visible_in_tree():
 			continue
+		# (v432: also while it can't be hurt, so the hero never walks into its body; a dash
+		# still passes through, see above)
+		e.fit_body()
 		var d := global_position - e.global_position
 		d.y = 0.0
 		var m := e.radius + e.body_extra + radius
@@ -385,7 +388,14 @@ func move_by(delta_move: Vector3, delta: float) -> void:
 		var dist := sqrt(sq)
 		var dir := d / dist if dist > 0.001 else Vector3(0, 0, 1)
 		var step := dir * (m - dist)
+		var was := global_position
 		global_position = Room.current.resolve_move(global_position, step, radius) if Room.current else global_position + step
+		# (v432: a hero against a wall can't be pushed out, and the boss walked on over them;
+		# then the boss is the one moved back)
+		var left := step.length() - (global_position - was).length()
+		if left > 0.05:
+			var back := -dir * left
+			e.global_position = Room.current.resolve_move(e.global_position, back, e.radius) if Room.current else e.global_position + back
 
 
 ## For the Grave Pact curse: a dash in the last 1.5 seconds.
@@ -736,7 +746,7 @@ func _slam(reach: float, mult: float, push: float) -> void:
 	for a: Actor in Actor.all.duplicate():
 		if a.team != Team.UNDEAD or not a.can_be_hit():
 			continue
-		if a.global_position.distance_to(global_position) < reach + a.radius:
+		if a.global_position.distance_to(global_position) < reach + a.body_r():
 			_special_hit(a, damage * mult, global_position, push)
 			if not a.dead and a is Enemy:
 				(a as Enemy).chill(2.5)
@@ -1258,7 +1268,7 @@ func _auto_attack(delta: float) -> void:
 	# shot: 3-11% fewer shots at 30 FPS on cheap phones (audit fix 3).
 	_shot_timer = maxf(_shot_timer, -0.1) + 1.0 / shots_per_second
 	to.y = 0.0
-	if melee_reach > 0.0 and to.length() < melee_reach + target.radius:
+	if melee_reach > 0.0 and to.length() < melee_reach + target.body_r():
 		_swing(to.normalized())
 	else:
 		_shoot(to.normalized())
@@ -1396,12 +1406,12 @@ func _swing(fwd: Vector3) -> void:
 		var d := a.global_position - global_position
 		d.y = 0.0
 		var dist := d.length()
-		if dist > reach + a.radius:
+		if dist > reach + a.body_r():
 			continue
 		var dn := d / maxf(dist, 0.001)
 		var ahead := dn.dot(fwd)
 		# (Anything pressed right against him is hit whichever side it is on.)
-		if dist > a.radius + radius + 0.2 and ahead < cos_half and not (rear_bolts > 0 and ahead < -back_cos):
+		if dist > a.body_r() + radius + 0.2 and ahead < cos_half and not (rear_bolts > 0 and ahead < -back_cos):
 			continue
 		# Version 272: a Geode Guard's shield turns the blade from the front too.
 		if a is Enemy and (a as Enemy).blocks_shot(dn):

@@ -575,7 +575,7 @@ func _home() -> bool:
 func _touches(a: Actor, target: int, from: Vector3, next: Vector3) -> bool:
 	if _blunt or a.team != target or not a.can_be_hit() or _hit.has(a):
 		return false
-	var reach := a.radius + radius
+	var reach := a.body_r() + radius
 	var dist_sq := _flat_dist_sq(a.global_position, from, next) if owner_team == Actor.Team.HERO \
 			else Vector2(a.global_position.x - next.x, a.global_position.z - next.z).length_squared()
 	return dist_sq <= reach * reach

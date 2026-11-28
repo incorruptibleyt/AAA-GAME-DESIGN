@@ -327,6 +327,13 @@ func _ready() -> void:
 		elif a.begins_with("shots="):
 			shots_dir = a.substr(6)
 			DirAccess.make_dir_recursive_absolute(shots_dir)
+	# The framing probe (robot only, FRAMEPROBE=1): counts, every fifth of a second of a
+	# fight, where the hero sits against the HUD, how much of the screen is past the walls,
+	# whether a boss hides the hero, and HUD words drawn over other HUD words.
+	if OS.get_environment("FRAMEPROBE") != "" and ResourceLoader.exists("res://scripts/frame_probe.gd"):
+		var probe: Node = load("res://scripts/frame_probe.gd").new()
+		probe.set("out_dir", shots_dir)
+		add_child(probe)
 
 
 ## `endback`: Android Back on the end screen, then what the title offers.
