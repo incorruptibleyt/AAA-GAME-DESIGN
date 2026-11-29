@@ -445,8 +445,8 @@ def build(render, style, out, opts):
                 a2 = ang + rnd.uniform(-0.7, 0.7)
                 x += math.cos(a2) * ln / seg; y += math.sin(a2) * ln / seg
                 pts.append((x, y))
-            dd.line(pts, fill=255, width=int(s * 0.016), joint="curve")
-            dh.line(pts, fill=255, width=int(s * 0.006), joint="curve")
+            dd.line(pts, fill=255, width=int(s * 0.016 * float(os.environ.get("CRACKW", "1"))), joint="curve")
+            dh.line(pts, fill=255, width=int(s * 0.006 * float(os.environ.get("CRACKW", "1"))), joint="curve")
             # a short branch
             bx, by = pts[seg // 2]
             dd.line((bx, by, bx + math.cos(ang + 1.0) * ln * 0.3, by + math.sin(ang + 1.0) * ln * 0.3), fill=255, width=int(s * 0.012))
@@ -494,13 +494,28 @@ def build(render, style, out, opts):
         dl = ImageDraw.Draw(lay)
         for sp_ in opts["snap"].split(";"):
             sx, sy = (float(v) * s for v in sp_.split(","))
+            if os.environ.get("SNAPSTYLE") == "shard":
+                # chunky cartoon burst: tapered shards in 3 tones with an ink outline
+                L = float(os.environ.get("SNAPL", "1")) * s
+                angs = [0, 180, 35, 145, 215, 325, 90, 270, 60, 120, 240, 300]
+                lens = [0.17, 0.17, 0.11, 0.11, 0.1, 0.1, 0.08, 0.07, 0.06, 0.06, 0.06, 0.06]
+                for layer_, (scale_, col_) in enumerate(((1.25, OUTLINE + (255,)), (1.0, (255, 120, 30, 255)), (0.62, (255, 215, 90, 255)), (0.3, (255, 255, 235, 255)))):
+                    for a_, l_ in zip(angs, lens):
+                        a_ = math.radians(a_ + rnd.uniform(-8, 8) * (layer_ == 0) * 0)
+                        r1 = l_ * L * (scale_ if scale_ < 1.1 else 1.0) + (0.012 * s if scale_ > 1.1 else 0)
+                        hw = float(os.environ.get("SNAPHW", "0.022")) * s * min(scale_, 1.25) * (l_ / 0.17) ** 0.5
+                        nx, ny = -math.sin(a_), math.cos(a_)
+                        dl.polygon([(sx + nx * hw, sy + ny * hw), (sx + math.cos(a_) * r1, sy + math.sin(a_) * r1), (sx - nx * hw, sy - ny * hw)], fill=col_)
+                    cr_ = 0.03 * s * scale_
+                    dl.ellipse((sx - cr_, sy - cr_, sx + cr_, sy + cr_), fill=col_)
+                continue
             for _ in range(int(os.environ.get("SNAPN", "16"))):
                 ang = rnd.uniform(0, 2 * math.pi)
                 r0 = rnd.uniform(10, 30)
                 r1 = r0 + rnd.uniform(40, 130) * float(os.environ.get("SNAPL", "1"))
                 w = int(rnd.choice((4, 5, 6)) * float(os.environ.get("SNAPW", "1")))
                 dl.line((sx + math.cos(ang) * r0, sy + math.sin(ang) * r0, sx + math.cos(ang) * r1, sy + math.sin(ang) * r1), fill=(255, 210, 110, 255), width=w)
-            cr_ = float(os.environ.get("SNAPCORE", "26"))
+            cr_ = float(os.environ.get("SNAPCORE", "26"))  # streak style core
             dl.ellipse((sx - cr_, sy - cr_, sx + cr_, sy + cr_), fill=(255, 245, 210, 255))
         img.alpha_composite(lay.filter(ImageFilter.GaussianBlur(10)).point(lambda v: v) if False else glow(lay.getchannel("A"), s, ((10, 1.6, (255, 140, 40)), (30, 1.0, (255, 90, 20)))))
         img.alpha_composite(lay)
