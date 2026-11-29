@@ -770,7 +770,7 @@ void fragment() {
 	var tw := f.create_tween()
 	f.set_meta("tw", tw)
 	tw.tween_property(f, "scale", Vector3(size, size, 1.0), 0.04).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.06)
+	tw.tween_interval(0.06 if size < 2.0 else 0.16)   # (v437, fix 5: a boss's big star holds a little longer, it was gone before anyone saw it)
 	tw.tween_property(f, "scale", Vector3(0.01, 0.01, 1.0), 0.08).set_ease(Tween.EASE_IN)
 	tw.tween_callback(f.hide)
 

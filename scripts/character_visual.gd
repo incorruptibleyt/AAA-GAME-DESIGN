@@ -28,8 +28,8 @@ var _meshes: Array[GeometryInstance3D] = []
 ## colours, but count as the hero for the see-through silhouette. (A long mantle covered the
 ## hero's body, so the silhouette drew the body through it, a ghost over the cape.)
 var _marked: Array[GeometryInstance3D] = []
-static var _flash_mat: StandardMaterial3D
-static var _soft_flash_mat: StandardMaterial3D
+static var _flash_mat: Material
+static var _soft_flash_mat: Material
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
 ## Version 213: the hero's hit flash is a red glow (HERO_FLASH), not white.
@@ -413,11 +413,11 @@ func play_named(n: String) -> bool:
 ## A boss (soft_flash) is struck nearly every frame in a fight, and a solid white flash four
 ## times a second looked like flickering, so a boss gets a faint glow added over
 ## its colours (it lifts bone, it does not white it out), at most twice a second.
-const FLASH_TIME := 0.07
+const FLASH_TIME := 0.11   # (v437: was 0.07, a few frames that never showed)
 ## The hero's red flush lasts longer (version 403), so a hit is seen on the hero.
 const HERO_FLASH_TIME := 0.16
 const FLASH_GAP := 0.25
-const SOFT_FLASH_GAP := 0.3   # (v434, fix 6 of the v428 re-review: 0.5, and fainter, read as no flash at all)
+const SOFT_FLASH_GAP := 0.2   # (v437: was 0.3) (v434, fix 6 of the v428 re-review: 0.5, and fainter, read as no flash at all)
 
 func hit() -> void:
 	if _dead or _held:
@@ -659,11 +659,23 @@ func _set_flash(on: bool) -> void:
 		# painting them solid white: a crowd hit by a volley turned into one white blob.
 		# Version 386 (visual review of v383, fix 5): a warm hot-orange tint, not near-white:
 		# added to pale bone, white made a hit skull one bright blob with no face.
-		_flash_mat = U.unlit(Color(0.5, 0.26, 0.08)).duplicate() as StandardMaterial3D
-		_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_soft_flash_mat = _flash_mat.duplicate()
-		_soft_flash_mat.albedo_color = Color(0.42, 0.34, 0.24)
-		_soft_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		# v437 (12-critic review fix 5, "every enemy hit shows"): the faint orange add, a few
+		# frames long, never showed in a still; critics saw "only a number". A hit now lights
+		# the body's whole edge a hot white (the face inside keeps its shape, only lifted a
+		# little), held a touch longer (FLASH_TIME), so each hit reads at a glance.
+		var fsh := Shader.new()
+		fsh.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;\n" \
+			+ "uniform vec3 col = vec3(1.0, 0.9, 0.72);\nuniform float fill = 0.22;\nuniform float edge = 1.0;\n" \
+			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
+			+ "\tALBEDO = col * (fill + edge * smoothstep(0.35, 0.8, rim));\n}\n"
+		var fm := ShaderMaterial.new()
+		fm.shader = fsh
+		_flash_mat = fm
+		var sm := ShaderMaterial.new()
+		sm.shader = fsh
+		sm.set_shader_parameter("fill", 0.26)   # (a boss: a little more over the body, its pale crystal or bone ate the edge alone)
+		sm.set_shader_parameter("edge", 1.0)
+		_soft_flash_mat = sm
 	if _hero_flash_mat == null:
 		# Version 216 (review 2 fix #4): a red edge round the hero, painted over (not added
 		# to) the outfit, so a blue hero doesn't turn purple like an elite skeleton.
@@ -673,7 +685,7 @@ func _set_flash(on: bool) -> void:
 		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never;\n" \
 			+ "uniform float white = 0.0;\n" \
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tALBEDO = mix(vec3(1.0, 0.16, 0.1), vec3(1.0), white);\n\tALPHA = clamp(pow(rim, 1.6) * 1.2 + 0.42 + white * 0.2, 0.0, 0.9);\n}\n"
+			+ "\tALBEDO = mix(vec3(1.0, 0.16, 0.1), vec3(1.0), white);\n\tALPHA = clamp(pow(rim, 1.4) * 1.5 + 0.2 + white * 0.2, 0.0, 0.92);\n}\n"   # (v437: 0.42 red over the body read as a red jelly blob; a hot red edge round the hero now)
 		_hero_flash_mat = ShaderMaterial.new()
 		_hero_flash_mat.shader = sh
 	var hit_mat: Material = _hero_flash_mat if hero_flash else (_soft_flash_mat if soft_flash else _flash_mat)

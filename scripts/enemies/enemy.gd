@@ -1484,8 +1484,17 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		var cam := get_viewport().get_camera_3d()
 		if cam:
 			at += (cam.global_position - at).normalized() * minf(body_r(), 1.2)   # (in front of the body, not inside it)
-		Fx.impact(at, Color(1.0, 0.96, 0.85), 1.7 if crit else 1.3, 0.07)
-		Fx.hit_star(at, 2.2 if crit else 1.6)
+		# (v437, fix 5: the star was a tenth of the Tyrant; it grows with the boss's body now)
+		var big := clampf(body_r() * 1.4, 1.6, 4.2)
+		Fx.impact(at, Color(1.0, 0.96, 0.85), big * (1.25 if crit else 1.0), 0.07)
+		Fx.hit_star(at, big * (1.35 if crit else 1.0))
+	elif not dead and not is_boss and crit and amount < Actor.KILL:
+		# (v437, fix 5: a critical hit on a skeleton pops a small star too, so crits show)
+		var cam2 := get_viewport().get_camera_3d()
+		var at2 := center()
+		if cam2:
+			at2 += (cam2.global_position - at2).normalized() * radius
+		Fx.hit_star(at2, 1.1)
 	if not dead and is_boss and amount >= max_health * 0.08 and Time.get_ticks_msec() - _big_hit_at > 400:
 		_big_hit_at = Time.get_ticks_msec()
 		_punch_scale(1.08, 0.06, 0.18)

@@ -421,10 +421,17 @@ func _falling_star(spot: Vector3, seconds: float) -> void:
 	var s := MeshInstance3D.new()
 	s.mesh = _star_mesh()
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# v437 (12-critic review fix 4): a falling star was a cream-gold star like a pickup (the
+	# same as the boss-hit star). It falls red-hot now, inside the danger card every enemy shot
+	# wears, so it reads as something to get out from under.
+	if not _meshes.has("star_hot"):
+		_meshes["star_hot"] = U.mat(Color(1.0, 0.3, 0.35), 0.3, 2.2)
+	s.material_override = _meshes["star_hot"]
 	_room().add_child(s)
 	var from := spot + Vector3(randf_range(-2.5, 2.5), 11.0, -4.0)
 	s.global_position = from
 	s.scale = Vector3.ONE * 1.6
+	ShotLook.danger_card(s, 1.15)
 	var tw := s.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(s, "global_position", spot + Vector3.UP * 0.4, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

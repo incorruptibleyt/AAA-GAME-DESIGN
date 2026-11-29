@@ -58,6 +58,8 @@ const SKELETON_SHAPE := {"arrow": "arrow", "dart": "arrow", "bone": "ice", "ice"
 ## What a Bone Spitter spits in each place (in the order of Floors.THEMES).
 ## Shots that are fire and fly as streaks of flame.
 const FLAMING := ["fire", "magma"]
+## v437: boss shots whose own middle read as a pickup; they fly as the shared hot comet.
+const BOSS_COMET := ["magma"]
 const PLACE_SHOT := ["bone", "ice", "fire", "water", "spore", "moon", "snow", "sand", "crystal", "ink", "gear", "star"]
 
 
@@ -78,8 +80,11 @@ static func danger_mat(style: String) -> ShaderMaterial:
 		var sk: String = SKELETON_SHAPE.get(style, style)
 		# v434 (re-review of v428, fix 5): a skeleton's shard or ember is the shared hot
 		# comet now (kind 0), its glow the danger pink; the place's colour is in its trail only.
-		m.set_shader_parameter("kind", 0 if sk in ["ice", "moon"] else SHOT_KIND[sk])
-		m.set_shader_parameter("glowc", DANGER if SKELETON_SHAPE.has(style) else SHOT_TAIL.get(style, DANGER))
+		# v437 (12-critic review fix 4, "boss shots look like rewards"): a boss's shot is in the
+		# same danger language too: its glow is the danger pink (it was the boss's own colour),
+		# and the Colossus's magma, read as orange candy flowers, is the hot comet.
+		m.set_shader_parameter("kind", 0 if sk in ["ice", "moon"] or style in BOSS_COMET else SHOT_KIND[sk])
+		m.set_shader_parameter("glowc", DANGER)
 		m.render_priority = 1
 		_danger_mats[style] = m
 	return _danger_mats[style]
@@ -619,6 +624,13 @@ static func _put(parent: Node3D, mesh: Mesh, mat: Material, size: Vector3, pos :
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
+
+
+## v437 (fix 4): the danger card (white-hot middle, dark line, pink rim) on any thrown or
+## falling thing that is not a Projectile (the Star Eater's falling stars), `d` across.
+static func danger_card(parent: Node3D, d: float) -> MeshInstance3D:
+	_shaders()
+	return _put(parent, _card, danger_mat(""), Vector3(d, d, 1.0))
 
 
 ## Builds an undead orb on `p` (which faces the way it flies). `r` is about the size it
