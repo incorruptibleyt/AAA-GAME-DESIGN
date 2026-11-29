@@ -962,7 +962,8 @@ class FoeMedal extends Control:
 	func _ready() -> void:
 		if _mask == null:
 			_mask = Shader.new()
-			_mask.code = "shader_type canvas_item;\nvoid fragment() {\n\tfloat r = length(UV - vec2(0.5));\n\tCOLOR = texture(TEXTURE, UV);\n\tCOLOR.a *= 1.0 - smoothstep(0.47, 0.5, r);\n}\n"
+			# (v437: the face drawn a little smaller and lower in the round, so her crown is whole)
+			_mask.code = "shader_type canvas_item;\nvoid fragment() {\n\tfloat r = length(UV - vec2(0.5));\n\tvec2 uv = (UV - vec2(0.5)) * 1.18 + vec2(0.5, 0.43);\n\tCOLOR = texture(TEXTURE, clamp(uv, vec2(0.0), vec2(1.0)));\n\tCOLOR.a *= 1.0 - smoothstep(0.47, 0.5, r);\n}\n"
 		var pic := TextureRect.new()
 		pic.texture = _tex
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -984,7 +985,7 @@ class FoeMedal extends Control:
 		sb.draw_center = false
 		sb.border_color = _ring
 		sb.set_border_width_all(7)
-		sb.set_corner_radius_all(60)
+		sb.set_corner_radius_all(90)   # (v437: round at the bigger 146 px size too)
 		sb.shadow_color = Color(0, 0, 0, 0.55)
 		sb.shadow_size = 6
 		sb.shadow_offset = Vector2(0, 4)
@@ -1002,6 +1003,6 @@ class FoeMedal extends Control:
 		ib.draw_center = false
 		ib.border_color = Color(0.08, 0.02, 0.03)
 		ib.set_border_width_all(3)
-		ib.set_corner_radius_all(64)
+		ib.set_corner_radius_all(94)
 		ink.add_theme_stylebox_override("panel", ib)
 		add_child(ink)

@@ -618,6 +618,7 @@ void fragment() {
 	_fade.color = Color(0, 0, 0, 1)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.z_index = 3   # (v437: over the coin count, z 2, which floated alone on the black between rooms)
 	add_child(_fade)
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_apply_safe_area()
@@ -4772,7 +4773,7 @@ func _fly_to_tray(i: int) -> void:
 	tw.tween_property(b, "modulate:a", 0.0, 0.22)
 	tw.tween_property(_cards_have, "modulate:a", 1.0, 0.16)
 	tw.tween_property(fly, "global_position", to - fly.size * 0.5, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(fly, "scale", Vector2(0.62 / 1.85, 0.62 / 1.85) * 1.1, 0.34).set_ease(Tween.EASE_IN)
+	tw.tween_property(fly, "scale", Vector2(0.62 / 1.85, 0.62 / 1.85), 0.34).set_ease(Tween.EASE_OUT)   # (v437: shrinks early, so it never lands as a big disc over the YOUR BLESSINGS words)
 	tw.chain().tween_callback(func():
 		Sfx.play("chest_tick", 0.8, 1.5)
 		if is_instance_valid(fly):
@@ -8958,19 +8959,13 @@ class HeroBehindMark extends Control:
 		if _on <= 0.0 or h == null or not is_instance_valid(h) or cam == null:
 			return
 		var col: Color = h.xray_tint
-		col = Color.from_hsv(col.h, minf(col.s, 0.8), 1.0)
+		col = CharacterVisual.hero_ink(col)
 		var ink := Color(0.03, 0.02, 0.06, 0.9 * _on)
 		var bright := Color(col.r, col.g, col.b, _on)
-		var feet := cam.unproject_position(h.global_position)
 		var head := cam.unproject_position(h.global_position + Vector3.UP * 2.1)
 		var t := Time.get_ticks_msec() * 0.001
-		# the ring at the feet, flattened like the floor ring
-		var pts := PackedVector2Array()
-		for i in 33:
-			var a := TAU * i / 32.0
-			pts.append(feet + Vector2(cos(a) * 34.0, sin(a) * 15.0))
-		draw_polyline(pts, ink, 10.0, true)
-		draw_polyline(pts, bright, 5.0, true)
+		# (v437, 12-critic review fix 2: the flat ring drawn here sat across the hero's belly
+		# like a band; the hero's own floor ring, kept off the hero's body, marks the feet now)
 		# the arrow over the head, bobbing
 		var tip := head + Vector2(0, -10.0 - 6.0 * absf(sin(t * 5.0)))
 		var tri := PackedVector2Array([tip, tip + Vector2(-17, -20), tip + Vector2(-6, -20), tip + Vector2(-6, -34),

@@ -63,6 +63,12 @@ var _outline_set := {}
 var team_line := false
 const TEAM_INK := Color(0.72, 0.96, 1.0)
 const TEAM_WIDTH := 0.0052   # v336: was 0.004, lost on busy floors
+const TEAM_WIDTH_RUN := 0.0064   # v437: thicker, in the hero's own colour (hero_ink)
+
+
+## The hero's "this is you" colour for lines and rings: their own hue, strong, full bright.
+static func hero_ink(c: Color) -> Color:
+	return Color.from_hsv(c.h, clampf(c.s, 0.55, 0.8), 1.0)
 ## Version 305: while the hero can't be hurt after a hit, they flicker pale instead of
 ## vanishing (the blink used to hide the whole model, leaving only a dark ring).
 var _blink_off := false
@@ -796,7 +802,8 @@ void fragment() {
 	// colour), so a knight behind a boss still looks like the knight, not a gold coin.
 	if (has_tex > 0.5) {
 		vec3 own = texture(tex, UV).rgb;
-		own = mix(own, col.rgb, 0.22) * mix(0.95, 1.25, smoothstep(0.4, 0.6, up));
+		// (v437: less washed and less lifted, so it reads as the solid hero, not a pale ghost)
+		own = mix(own, col.rgb, 0.1) * mix(0.85, 1.08, smoothstep(0.4, 0.6, up));
 		body = own;
 	}
 	ALBEDO = mix(body, rimc.rgb, step(0.82, rim) * rimc.a);
@@ -815,7 +822,9 @@ void fragment() {
 	if own != null:
 		ghost.set_shader_parameter("tex", own)
 		ghost.set_shader_parameter("has_tex", 1.0)
-	ghost.set_shader_parameter("rimc", Color(1.0, 1.0, 1.0, 0.95) if xray_rim.a <= 0.0 else xray_rim)
+	# (v437, fix 2: a white edge on the hidden figure still read as glass to a blind critic; the
+	# edge is the hero's own strong colour now, the same as the line round the visible hero)
+	ghost.set_shader_parameter("rimc", Color(hero_ink(xray_color), 1.0) if xray_rim.a <= 0.0 else xray_rim)
 	head.next_pass = ghost
 	ghost.next_pass = inner   # the flash and outline follow unchanged
 	# v390 (review v388 fix 2, always see your hero): the outline itself is drawn on top of
@@ -888,13 +897,18 @@ func _with_outline(inner: Material) -> Material:
 		return _outlined[inner]
 	var m := outline_material()
 	if line_ink.a > 0.0:
-		m.set_shader_parameter("ink", line_ink)
-		m.set_shader_parameter("ink2", line_ink.lerp(Color.WHITE, 0.45))
-		m.set_shader_parameter("width", OUTLINE_WIDTH * 1.5)
+		# (v437, 12-critic review: a bright, wide line read as a flat lime paint smear on hard-
+		# edged parts like the miner helmet; a deep shade of the colour reads as a rim)
+		m.set_shader_parameter("ink", line_ink.darkened(0.45))
+		m.set_shader_parameter("ink2", line_ink.darkened(0.15))
+		m.set_shader_parameter("width", OUTLINE_WIDTH * 1.2)
 	if team_line and _aura.is_empty():
-		m.set_shader_parameter("ink", TEAM_INK)
-		m.set_shader_parameter("ink2", TEAM_INK)
-		m.set_shader_parameter("width", TEAM_WIDTH)
+		# (v437, 12-critic review fix 2: the pale cyan line plus the cyan ring read as glass or
+		# a halo; a thick line in the hero's own strong colour reads as a solid cartoon rim)
+		var ink := hero_ink(xray_color)
+		m.set_shader_parameter("ink", ink)
+		m.set_shader_parameter("ink2", ink.lightened(0.3))
+		m.set_shader_parameter("width", TEAM_WIDTH_RUN)
 	if not _aura.is_empty():
 		var ink: Color = _aura.ink
 		m.set_shader_parameter("ink", ink)

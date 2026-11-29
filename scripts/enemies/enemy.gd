@@ -272,7 +272,7 @@ func make_elite(pick := "") -> void:
 	init_health(max_health * (WARD_HEALTH if elite_move == "ward" else ELITE_HEALTH))
 	contact_damage *= 1.3
 	knockback_scale *= 0.5
-	radius *= 1.15
+	radius *= 1.3   # (v437: was 1.15 under a 1.38x body, so it stood half inside the hero)
 	drop_chance = maxf(drop_chance, 0.5)
 	# Version 404 (re-review of v400, fix 4): a third bigger (was 1.22), and its edges glow
 	# in its own kind's colour, wider, so a Fury, Splitter or Burst reads from across the room
@@ -406,7 +406,9 @@ func _elite_tick(delta: float) -> void:
 		var cr := _parts.crown as Node3D
 		# leaned back toward the camera's slant so it reads side-on as a crown (from above it
 		# was a ring), turning slowly on its own axis whichever way the elite faces
-		cr.global_basis = Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.UP, Time.get_ticks_msec() * 0.0009) * Basis.from_scale(Vector3.ONE * 1.0)
+		# (v437, fix 2: right by the hero the crown shrinks away, so it never sits on the hero)
+		var near_k := 1.0 - 0.5 * HealthBar.near_hero(global_position)
+		cr.global_basis = Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.UP, Time.get_ticks_msec() * 0.0009) * Basis.from_scale(Vector3.ONE * near_k)
 		cr.position.y = float(cr.get_meta("base_y", 3.0)) + sin(Time.get_ticks_msec() * 0.0025 + get_instance_id()) * 0.07
 	if _parts.has("plates"):   # (v395) the Warded elite's shield plates are up while its bubble is
 		(_parts.plates as Node3D).visible = _bubble != null and _bubble.visible
@@ -544,7 +546,7 @@ func _fade_tag(delta: float) -> void:
 			_tag_tick.offset = Vector2(base, (_tag_y + 20.0) * 0.5 * 32.0 / gap)
 	# Version 386 (fix 3): see-through right by the hero, so a crowd's tags don't bury it.
 	# (v424: it stays over the head and fades as the hero comes close, so it never covers them)
-	_tag.modulate.a = _tag_a * (1.0 - 0.3 * HealthBar.near_hero(global_position))   # (only a little: over the head it is off the hero)
+	_tag.modulate.a = _tag_a * (1.0 - 0.55 * HealthBar.near_hero(global_position))   # (v437: was 0.3; next to the hero the name gives way)
 	_tag.outline_modulate.a = _tag.modulate.a
 	if _tag_pill:
 		_tag_pill.modulate.a = _tag.modulate.a
@@ -1268,6 +1270,53 @@ func _cancel_attacks() -> void:
 	_swipe = null
 
 
+## v437 (12-critic review fix 3, "boss faces under the boss bar"): how high the top of this
+## boss's head is over its feet, as drawn (its meshes, measured every half second; a rising
+## or rearing boss changes). The camera keeps this point well under the boss bar.
+var _head_top := -1.0
+var _head_at := -10.0
+
+func head_top() -> float:
+	var now := Time.get_ticks_msec() * 0.001
+	if _head_top < 0.0 or now - _head_at > 0.5:
+		_head_at = now
+		var top := center_height * 2.0
+		var cap := center_height * 3.2 + 0.6   # (not a thrown rock or a spell high overhead)
+		if visual != null:
+			for mi in visual.find_children("*", "MeshInstance3D", true, false):
+				var m := mi as MeshInstance3D
+				if m.mesh == null or not m.is_visible_in_tree() or m.has_meta("fx") or m.top_level:
+					continue
+				var box := m.global_transform * m.get_aabb()
+				if box.size.length() < 14.0:
+					top = maxf(top, box.end.y - global_position.y)
+		_head_top = clampf(top, 0.5, cap)
+	return _head_top
+
+
+## v437 (12-critic review fix 3, "a boss turned away is a faceless heap"): a boss turns to
+## where it walks or charges, but never more than BOSS_TURN_MAX from the camera, so with its
+## head turned up (face_camera.gd) the face is what the player sees, even mid-charge. Its
+## attacks aim by their own directions, not by the way the body faces.
+const BOSS_TURN_MAX := deg_to_rad(68.0)
+
+func face(dir: Vector3, sharpness: float, delta: float) -> void:
+	if not is_boss:
+		super(dir, sharpness, delta)
+		return
+	dir.y = 0.0
+	if dir.length_squared() < 0.0001:
+		return
+	var goal := atan2(-dir.x, -dir.z)
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var to_cam := (cam.global_position - global_position) if cam != null else Vector3(0, 0, 1)
+	to_cam.y = 0.0
+	if to_cam.length_squared() > 0.0001:
+		var front := atan2(-to_cam.x, -to_cam.z)
+		goal = front + clampf(wrapf(goal - front, -PI, PI), -BOSS_TURN_MAX, BOSS_TURN_MAX)
+	rotation.y = lerp_angle(rotation.y, goal, 1.0 - exp(-sharpness * delta))
+
+
 func _separate() -> void:
 	# Version 126 (audit #6): in a big crowd each skeleton makes room every other frame (half
 	# of them on even frames, half on odd), which halves this all-against-all check.
@@ -1286,6 +1335,19 @@ func _separate() -> void:
 		if sq < m * m and sq > 0.0001:
 			var dist := sqrt(sq)
 			push += d / dist * (m - dist) * 0.5
+	# v437 (12-critic review fix 2, "hero buried under elites"): a skeleton never stands inside
+	# the hero's body; it is pushed out to the hero's edge (still close enough to hit, see
+	# _touch), so a pile stands round the hero instead of on them. Bosses keep their own rules.
+	var h := Game.hero
+	if not is_boss and h != null and is_instance_valid(h) and not h.dead:
+		var dh := global_position - h.global_position
+		dh.y = 0.0
+		var mh := radius + h.radius
+		var sqh := dh.length_squared()
+		if sqh < mh * mh:
+			var dist_h := sqrt(sqh)
+			var away := dh / dist_h if dist_h > 0.0001 else Vector3(cos(get_instance_id()), 0.0, sin(get_instance_id()))
+			push += away * (mh - dist_h)
 	if push != Vector3.ZERO:
 		global_position = Room.current.resolve_move(global_position, push, radius) if Room.current else global_position + push
 

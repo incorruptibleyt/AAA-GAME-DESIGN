@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-28m"
+const BUILD := "2026-11-29a"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1823,15 +1823,14 @@ func _lobby_face_clear() -> void:
 	if cam == null or sk == null or _lobby < 0.95:
 		return
 	var vp := get_viewport().get_visible_rect().size
-	if vp.y < vp.x * 1.9:   # (a 16:9 phone already shows his face whole)
-		_lobby_boss_s = 0.7
-		return
+	# (v437, 12-critic review: on every phone shape now; on 16:9 and wide phones the logo hid
+	# his eyes too, so only his fangs showed under it)
 	var hb := sk.find_bone("head")
 	if hb < 0:
 		return
 	var feet := cam.unproject_position(_lobby_boss.global_position)
 	var head := cam.unproject_position(sk.global_transform * sk.get_bone_global_pose(hb).origin)
-	var want := hud.title_hero_space().position.y + vp.y * 0.075   # (his eyes just under the logo)
+	var want := hud.title_hero_space().position.y + vp.y * 0.105   # (his eyes clear of the logo; the head bone sits at his jaw)
 	if feet.y - head.y < 4.0 or feet.y <= want:
 		return
 	var s := clampf(_lobby_boss_s * (feet.y - want) / (feet.y - head.y), 0.42, 0.7)
@@ -1962,12 +1961,15 @@ func _room_focus() -> Vector3:
 	if _foe_k > 0.0 and not _intro_focus:
 		var foe_z := maxf(minf(z, _focus_for(_foe_far, 0.0, head_min + 0.04)), minf(z, _focus_for(hz, 0.0, FRAME_LEAN_LOW)))
 		z = lerpf(z, foe_z, _foe_k)
-	var far_boss := INF
+	# (v437, 12-critic review fix 3: the top of the boss's real head, as drawn, well under the
+	# boss bar; the old guess, a floor point behind the boss, left the King's eyes and the
+	# Pharaoh's crown under the bar)
+	var boss_z := INF
 	for b in _bosses:
 		if is_instance_valid(b) and not b.dead:
-			far_boss = minf(far_boss, b.global_position.z - maxf(2.0, b.center_height * 1.1))   # its head and shoulders too (v394: the tall Star Eater's too)
-	if far_boss != INF and not _intro_focus:
-		z = maxf(minf(z, _focus_for(far_boss, 0.0, head_min + 0.04)), minf(z, _focus_for(hz, 0.0, FRAME_BOSS_LOW)))
+			boss_z = minf(boss_z, _focus_for(b.global_position.z, (b as Enemy).head_top(), head_min + BOSS_HEAD_GAP))
+	if boss_z != INF and not _intro_focus:
+		z = maxf(minf(z, boss_z), minf(z, _focus_for(hz, 0.0, FRAME_BOSS_LOW)))
 	# 4. the hero's band, last
 	var z_low := _focus_for(hz, 0.0, feet_low)   # (a smaller aim puts the hero lower on the screen)
 	var z_high := minf(_focus_for(hz, 0.0, FRAME_HIGH), _focus_for(hz, HERO_HEAD, head_min))
@@ -2047,6 +2049,12 @@ func _snap_camera() -> void:
 ## Version 305 (Supercell review fix 2): in a boss fight the camera stands 12% further back,
 ## so the boss, the hero and the warnings fit together under the top bars (eased in and out).
 const BOSS_PULL := 1.12
+## v437 (12-critic review fix 3): how far under the boss bar the top of the boss's head stays
+## (a share of the screen: about 140 pixels on a 1920 phone), and how far back the camera may
+## step, past BOSS_PULL, when the boss and the hero won't both fit (a tall boss at the far end).
+const BOSS_HEAD_GAP := 0.075
+const BOSS_PULL_MAX := 1.34
+var _boss_pull_goal := BOSS_PULL
 ## Version 394: how far the camera leans sideways toward the boss (0 none, 1 centred on it).
 const BOSS_SIDE_LEAN := 0.6   # (v405: was 0.45)
 const BOSS_LEAN_HERO := 0.5   # (v405: was 0.4; the Skeleton King by a side wall was half off)
@@ -2071,7 +2079,28 @@ func _far_foe_z() -> float:
 
 
 func _update_camera(real_delta: float) -> void:
-	var pull_goal := BOSS_PULL if state == State.PLAYING and boss_fight_on() else 1.0
+	var pull_goal := 1.0
+	if state == State.PLAYING and boss_fight_on():
+		# (v437, fix 3: the camera looks where the boss's head is drawn; if it is still under
+		# the bar, as the hero's band won, it steps back a little more, slowly, and comes back
+		# once the head is well clear)
+		var cam := get_viewport().get_camera_3d()
+		var vis_h := get_viewport().get_visible_rect().size.y
+		if cam != null and hud != null and vis_h > 0.0 and not _intro_focus:
+			var worst := INF
+			for b in _bosses:
+				if is_instance_valid(b) and not b.dead and b.is_visible_in_tree():
+					var top: Vector3 = b.global_position + Vector3.UP * (b as Enemy).head_top()
+					if not cam.is_position_behind(top):
+						worst = minf(worst, cam.unproject_position(top).y)
+			var want := hud.fight_top() + BOSS_HEAD_GAP * vis_h
+			if worst < want:
+				_boss_pull_goal = move_toward(_boss_pull_goal, BOSS_PULL_MAX, real_delta * 0.6)
+			elif worst > want + 0.07 * vis_h:
+				_boss_pull_goal = move_toward(_boss_pull_goal, BOSS_PULL, real_delta * 0.12)
+		pull_goal = _boss_pull_goal
+	else:
+		_boss_pull_goal = BOSS_PULL
 	_boss_pull = lerpf(_boss_pull, pull_goal, 1.0 - exp(-2.5 * real_delta))
 	var lobby := state == State.TITLE and hud.title_visible() and hero != null
 	_lobby = lerpf(_lobby, 1.0 if lobby else 0.0, 1.0 - exp(-5.0 * real_delta))

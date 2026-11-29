@@ -2199,6 +2199,7 @@ var _find_ring: MeshInstance3D
 var _find_k := 0.0
 var _find_t := 0.0
 static var _find_tex: ImageTexture
+static var _find_sh: Shader
 const FIND_NEAR := 2.6
 const FIND_BOSS := 4.5
 const FIND_SIZE := 1.9
@@ -2214,8 +2215,25 @@ func _build_find_ring() -> void:
 				var halo := clampf(1.0 - absf(d - 0.84) / 0.2, 0.0, 1.0) * 0.4
 				img.set_pixel(x, y, Color(1, 1, 1, maxf(rim, halo)))
 		_find_tex = ImageTexture.create_from_image(img)
-	var m := U.unlit(Color(CharacterVisual.TEAM_INK, 1.0), _find_tex).duplicate() as StandardMaterial3D
-	m.no_depth_test = true
+	# v437 (12-critic review fix 2): the ring was pale cyan and drawn over the hero's own body
+	# (read as a glass disc or a halo across the chest). It is in the hero's own colour now,
+	# and the hero's stencil mark (character_visual.gd _with_xray) keeps it off every pixel of
+	# the hero: it shows over skeletons and floor around the feet only.
+	if _find_sh == null:
+		_find_sh = Shader.new()
+		_find_sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled;
+stencil_mode read, compare_not_equal, 2;
+uniform vec4 col : source_color = vec4(1.0);
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float k = 1.0;
+void fragment() { ALBEDO = col.rgb; ALPHA = texture(tex, UV).a * k; }
+"""
+	var m := ShaderMaterial.new()
+	m.shader = _find_sh
+	m.set_shader_parameter("col", CharacterVisual.hero_ink(xray_tint))
+	m.set_shader_parameter("tex", _find_tex)
 	m.render_priority = 20
 	_find_ring = U.floor_quad(self, Vector2(FIND_SIZE, FIND_SIZE), m, Vector3(0, 0.08, 0))
 	_find_ring.visible = false
@@ -2239,7 +2257,7 @@ func _update_find_ring(delta: float) -> void:
 	if _find_ring.visible:
 		_find_t += delta
 		var beat := 0.85 + 0.15 * sin(_find_t * 6.0)
-		(_find_ring.material_override as StandardMaterial3D).albedo_color.a = _find_k * beat
+		(_find_ring.material_override as ShaderMaterial).set_shader_parameter("k", _find_k * beat)
 		_find_ring.scale = Vector3.ONE * (1.0 + 0.05 * sin(_find_t * 6.0))
 
 
