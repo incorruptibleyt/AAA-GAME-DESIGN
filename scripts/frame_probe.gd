@@ -422,7 +422,12 @@ static func title_face(game: Node) -> String:
 	var r := logo.get_global_rect()
 	var letters_bottom := r.position.y + r.size.y * 0.86
 	var ok := eye.y > letters_bottom + 4.0 and eye.x > 0.0 and eye.x < vs.x
-	return "TITLEFACE %s eye %.0f,%.0f logo bottom %.0f screen %.0fx%.0f" % ["PASS" if ok else "FAIL", eye.x, eye.y, letters_bottom, vs.x, vs.y]
+	# v451 (review of 446, fix 5): all of him, not only his eyes: inside the screen's sides
+	# and his crown's tip under the logo's letters.
+	var kr: Rect2 = g.lobby_king_rect() if g.has_method("lobby_king_rect") else Rect2()
+	var whole := kr.size.x > 0.0 and kr.position.x >= 0.0 and kr.end.x <= vs.x and (kr.position.y > letters_bottom or kr.end.x < r.position.x or kr.position.x > r.end.x)
+	ok = ok and whole
+	return "TITLEFACE %s eye %.0f,%.0f king %.0f-%.0f top %.0f logo bottom %.0f screen %.0fx%.0f" % ["PASS" if ok else "FAIL", eye.x, eye.y, kr.position.x, kr.end.x, kr.position.y, letters_bottom, vs.x, vs.y]
 
 
 func _mark_on() -> bool:

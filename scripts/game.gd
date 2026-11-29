@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-29n"
+const BUILD := "2026-11-29o"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1706,7 +1706,9 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 	var vp := get_viewport().get_visible_rect().size
 	var space: Rect2 = hud.title_hero_space()
 	var tan_half := tan(deg_to_rad(CAMERA_FOV) * 0.5)
-	var px := clampf(space.size.y * LOBBY_FILL, vp.y * 0.16, vp.y * 0.42)
+	# (v451, review of 446 fix 5: and never taller than 0.46 of the screen's WIDTH: on a tall
+	# phone the hero filled the tall gap and the King beside them fell off the screen's edge)
+	var px := clampf(minf(space.size.y * LOBBY_FILL, vp.x * 0.46), vp.y * 0.16, vp.y * 0.42)
 	var d := 1.9 * cos(pitch) * vp.y / (2.0 * tan_half * px)
 	var b := Basis.from_euler(Vector3(-pitch, 0, 0))
 	var centre := hero.global_position + Vector3(0, 0.95, 0)
@@ -1720,7 +1722,7 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 	if not box.is_empty():
 		# (Version 398: a tenth of the space stays free, most of it under the logo; a tall
 		# phone's hero stood with their horns in the logo and bare floor under their feet.)
-		var room := Vector2(vp.x * 0.94, space.size.y * 0.93)
+		var room := Vector2(vp.x * 0.94, minf(space.size.y * 0.93, vp.x * 0.5))   # (v451: the width cap, as for px above)
 		for step in 2:
 			var ext := _lobby_extent(box, pos, b, vp, tan_half)
 			if ext.size.x <= 0.0:
@@ -1731,7 +1733,11 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 				pos = centre + b.z * (d * k) + b.y * (below * k)
 				d *= k
 				continue
-			var shift := (ext.get_center().y - (space.get_center().y + space.size.y * 0.035)) / vp.y * 2.0 * d * tan_half
+			# (v451: on a tall phone the hero, capped by the width, is smaller than the gap; they
+			# stand in its lower part so the King upstage has the top part, under the logo, and
+			# need not step forward onto the hero's head)
+			var spare := maxf(space.size.y * 0.93 - ext.size.y, 0.0)
+			var shift := (ext.get_center().y - (space.get_center().y + space.size.y * 0.035 + spare * 0.4)) / vp.y * 2.0 * d * tan_half
 			pos -= b.y * shift
 			break
 	return pos
@@ -1793,6 +1799,7 @@ var _lobby_boss_s := 0.7
 ## v441: how far he steps toward us (lower on the screen) when shrinking alone can't bring
 ## his face under the logo (the Rogue's title on 16:9 and wide phones).
 var _lobby_boss_dz := 0.0
+var _lobby_cover_t := 0
 var _lobby_hid: Array[Node3D] = []
 var _lobby_hid_room: Node
 
@@ -1838,15 +1845,103 @@ func _lobby_face_clear() -> void:
 	var want := hud.title_hero_space().position.y + vp.y * 0.105   # (his eyes clear of the logo; the head bone sits at his jaw)
 	if feet.y - head.y < 4.0:
 		return
-	if feet.y > want:
-		var s := clampf(_lobby_boss_s * (feet.y - want) / (feet.y - head.y), 0.42, 0.7)
-		_lobby_boss_s = lerpf(_lobby_boss_s, s, 0.25)
+	# Version 451 (review of 446, fix 5): all of him, crown to boots, in the picture: the
+	# crown's tip under the logo's letters and his shoulders inside the screen's edge (on a
+	# tall phone his crown spikes sat in the logo's "N" and the edge cut him in half).
+	var kr := lobby_king_rect()
+	var lr: Rect2 = hud.title_logo().get_global_rect() if hud.title_logo() else Rect2()
+	var crown_in_logo := kr.size.y > 0.0 and lr.size.y > 0.0 and kr.position.y < lr.position.y + lr.size.y * 0.86 + 4.0 \
+		and kr.end.x > lr.position.x and kr.position.x < lr.end.x
+	var off_side := kr.size.x > 0.0 and kr.end.x > vp.x * 0.97
+	var high := head.y < want or crown_in_logo
+	if feet.y > want and (high or off_side or _lobby_boss_s < 0.7):
+		var s := clampf(_lobby_boss_s * (feet.y - want) / (feet.y - head.y), 0.35, 0.7)
+		if off_side or crown_in_logo:
+			s = minf(s, _lobby_boss_s - 0.02)
+		# (he may shrink a little further for his crown than for his face: 0.35, not 0.42)
+		_lobby_boss_s = lerpf(_lobby_boss_s, clampf(s, 0.35, 0.7), 0.25)
 	# (v441, road to 9.5: when shrinking to the floor still leaves his face behind the logo,
 	# he steps toward us, which brings him lower on the screen; back again when well clear)
-	if head.y < want and (_lobby_boss_s <= 0.43 or feet.y <= want):
+	if high and (_lobby_boss_s <= 0.36 or feet.y <= want):
 		_lobby_boss_dz = minf(_lobby_boss_dz + 0.12, 2.6)
-	elif head.y > want + vp.y * 0.08 and _lobby_boss_dz > 0.0:
+	elif head.y > want + vp.y * 0.08 and not crown_in_logo and _lobby_boss_dz > 0.0:
 		_lobby_boss_dz = maxf(_lobby_boss_dz - 0.04, 0.0)
+	_lobby_cover_t += 1
+	if _lobby_cover_t % 15 == 0:
+		_lobby_uncover(cam, sk.global_transform * sk.get_bone_global_pose(hb).origin + Vector3.UP * sk.global_transform.basis.y.length() * 0.3)
+
+
+## v451: where the title's King is drawn on the screen, crown to boots (his meshes' corners).
+func lobby_king_rect() -> Rect2:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _lobby_boss == null or not _lobby_boss.visible:
+		return Rect2()
+	var r := Rect2()
+	var first := true
+	var pts: Array[Vector3] = []
+	# (a skinned body's box is its rest pose, arms straight out: its bones are used instead,
+	# grown by a little for the flesh round them; pieces worn on it, the crown, use their box)
+	var sk := Art._find_skeleton(_lobby_boss)
+	if sk:
+		var grow := sk.global_transform.basis.x.length() * 0.12
+		for i in sk.get_bone_count():
+			var o := sk.global_transform * sk.get_bone_global_pose(i).origin
+			pts.append_array([o + Vector3(grow, 0, 0), o - Vector3(grow, 0, 0)])
+	for m in _lobby_boss.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree() or mi.skin != null or mi.get_parent() == sk:
+			continue
+		var bb := mi.global_transform * mi.get_aabb()
+		if bb.size.length() > 6.0:
+			continue
+		for i in 8:
+			pts.append(bb.get_endpoint(i))
+	for c in pts:
+		if cam.is_position_behind(c):
+			continue
+		var p := cam.unproject_position(c)
+		r = Rect2(p, Vector2.ZERO) if first else r.expand(p)
+		first = false
+	return r
+
+
+## v451: on the title, a small prop between us and the King's face (the new player's skull
+## altar and its candles) steps aside like the pillars do, only while the title shows.
+func _lobby_uncover(cam: Camera3D, face: Vector3) -> void:
+	if Room.current == null:
+		return
+	var eye := cam.unproject_position(face)
+	var face_d := cam.global_position.distance_to(face)
+	for c in Room.current.get_children():
+		var n := c as Node3D
+		if n == null or not n.visible or n in _lobby_hid or n == hero:
+			continue
+		var bb := AABB()
+		var any := false
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			var b := mi.global_transform * mi.get_aabb()
+			bb = b if not any else bb.merge(b)
+			any = true
+		if (n is MeshInstance3D) and (n as MeshInstance3D).mesh != null:
+			var b0 := n.global_transform * (n as MeshInstance3D).get_aabb()
+			bb = b0 if not any else bb.merge(b0)
+			any = true
+		if not any or bb.size.x > 4.0 or bb.size.z > 4.0 or bb.size.y < 0.3:
+			continue
+		if cam.global_position.distance_to(bb.get_center()) > face_d - 0.5:
+			continue
+		if absf(bb.get_center().x - hero.global_position.x) < 0.9 and absf(bb.get_center().z - hero.global_position.z) < 0.9:
+			continue
+		var r := Rect2()
+		for i in 8:
+			var p := cam.unproject_position(bb.get_endpoint(i))
+			r = Rect2(p, Vector2.ZERO) if i == 0 else r.expand(p)
+		if r.grow(6.0).has_point(eye):
+			n.visible = false
+			_lobby_hid.append(n)
 
 
 var _lobby_pts := PackedVector3Array()
