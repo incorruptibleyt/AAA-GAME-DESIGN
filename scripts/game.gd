@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-29d"
+const BUILD := "2026-11-29e"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1772,7 +1772,7 @@ func _lobby_looming(on: bool) -> void:
 	_lobby_red.visible = vis
 	_lobby_pillars(vis)
 	if vis:
-		_lobby_boss.global_position = hero.global_position + Vector3(LOBBY_BOSS_AT.x, 0, LOBBY_BOSS_AT.z)
+		_lobby_boss.global_position = hero.global_position + Vector3(LOBBY_BOSS_AT.x, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz)
 		_lobby_boss.scale = Vector3.ONE * _lobby_boss_s
 		_lobby_face_clear()
 		# (his greatsword, held low, ran across in front of the hero: it stays in its sheath here)
@@ -1789,6 +1789,9 @@ func _lobby_looming(on: bool) -> void:
 
 const LOBBY_BOSS_AT := Vector3(1.5, 0, -3.7)   # (v436: upstage, to one side: he stood straight behind the hero and the two read as one shape)
 var _lobby_boss_s := 0.7
+## v441: how far he steps toward us (lower on the screen) when shrinking alone can't bring
+## his face under the logo (the Rogue's title on 16:9 and wide phones).
+var _lobby_boss_dz := 0.0
 var _lobby_hid: Array[Node3D] = []
 var _lobby_hid_room: Node
 
@@ -1832,10 +1835,17 @@ func _lobby_face_clear() -> void:
 	var feet := cam.unproject_position(_lobby_boss.global_position)
 	var head := cam.unproject_position(sk.global_transform * sk.get_bone_global_pose(hb).origin)
 	var want := hud.title_hero_space().position.y + vp.y * 0.105   # (his eyes clear of the logo; the head bone sits at his jaw)
-	if feet.y - head.y < 4.0 or feet.y <= want:
+	if feet.y - head.y < 4.0:
 		return
-	var s := clampf(_lobby_boss_s * (feet.y - want) / (feet.y - head.y), 0.42, 0.7)
-	_lobby_boss_s = lerpf(_lobby_boss_s, s, 0.25)
+	if feet.y > want:
+		var s := clampf(_lobby_boss_s * (feet.y - want) / (feet.y - head.y), 0.42, 0.7)
+		_lobby_boss_s = lerpf(_lobby_boss_s, s, 0.25)
+	# (v441, road to 9.5: when shrinking to the floor still leaves his face behind the logo,
+	# he steps toward us, which brings him lower on the screen; back again when well clear)
+	if head.y < want and (_lobby_boss_s <= 0.43 or feet.y <= want):
+		_lobby_boss_dz = minf(_lobby_boss_dz + 0.12, 2.6)
+	elif head.y > want + vp.y * 0.08 and _lobby_boss_dz > 0.0:
+		_lobby_boss_dz = maxf(_lobby_boss_dz - 0.04, 0.0)
 
 
 var _lobby_pts := PackedVector3Array()
@@ -2024,6 +2034,54 @@ func _screen_y(focus: float, z: float, h: float) -> float:
 	return 0.5 + tan(a - p) / (2.0 * tan(deg_to_rad(CAMERA_FOV) * 0.5))
 
 
+## Version 441 (rebuild 2): where a world point shows on the screen (0..1 each way) with the
+## fight camera aimed at `focus` (no close-up, no shake). Same maths as the camera itself.
+func _screen_at(focus: Vector3, at: Vector3) -> Vector2:
+	var p := deg_to_rad(CAMERA_PITCH)
+	var d := _cam_distance()
+	var back := Vector3(0, sin(p), cos(p))
+	var up := Vector3(0, cos(p), -sin(p))
+	var r := at - (focus + back * d)
+	var depth := -r.dot(back)
+	if depth < 0.05:
+		return Vector2(0.5, -1.0)
+	var vp := get_viewport().get_visible_rect().size
+	var tv := tan(deg_to_rad(CAMERA_FOV) * 0.5)
+	var th := tv * vp.x / maxf(vp.y, 1.0)
+	return Vector2(0.5 + r.x / (depth * th * 2.0), 0.5 - r.dot(up) / (depth * tv * 2.0))
+
+
+## The least step back (BOSS_PULL..BOSS_PULL_MAX) at which every living boss's head is under
+## the boss bar (BOSS_HEAD_GAP clear) and inside the screen's sides, framed as _room_focus
+## would frame it. The most when none fits.
+func _solve_pull() -> float:
+	var vis := get_viewport().get_visible_rect().size
+	if vis.y <= 0.0 or hero == null:
+		return BOSS_PULL
+	var want := hud.fight_top() / vis.y + BOSS_HEAD_GAP
+	var keep := _boss_pull
+	var best := BOSS_PULL_MAX
+	var pull := BOSS_PULL
+	while pull <= BOSS_PULL_MAX + 0.001:
+		_boss_pull = pull
+		var f := _room_focus()
+		var ok := true
+		for b in _bosses:
+			if not is_instance_valid(b) or b.dead or not b.is_visible_in_tree():
+				continue
+			var e := b as Enemy
+			var s := _screen_at(f, e.global_position + Vector3.UP * e.head_top())
+			if s.y < want or s.x < 0.07 or s.x > 0.93:
+				ok = false
+				break
+		if ok:
+			best = pull
+			break
+		pull += 0.03
+	_boss_pull = keep
+	return best
+
+
 func _place_camera() -> void:
 	if DoorHall.showing():
 		DoorHall.current.pose(_camera)   # v374: the two doors, in the passage beyond the room
@@ -2054,7 +2112,9 @@ const BOSS_PULL := 1.12
 ## (a share of the screen: about 140 pixels on a 1920 phone), and how far back the camera may
 ## step, past BOSS_PULL, when the boss and the hero won't both fit (a tall boss at the far end).
 const BOSS_HEAD_GAP := 0.075
-const BOSS_PULL_MAX := 1.34
+const BOSS_PULL_MAX := 1.55   # (v441: was 1.34; the Lich far off and the hero near both fit)
+## v441: set when a boss entrance ends: the fight's framing starts at once, not eased into.
+var _snap_pull := false
 var _boss_pull_goal := BOSS_PULL
 ## Version 394: how far the camera leans sideways toward the boss (0 none, 1 centred on it).
 const BOSS_SIDE_LEAN := 0.6   # (v405: was 0.45)
@@ -2085,24 +2145,22 @@ func _update_camera(real_delta: float) -> void:
 		# (v437, fix 3: the camera looks where the boss's head is drawn; if it is still under
 		# the bar, as the hero's band won, it steps back a little more, slowly, and comes back
 		# once the head is well clear)
-		var cam := get_viewport().get_camera_3d()
-		var vis_h := get_viewport().get_visible_rect().size.y
-		if cam != null and hud != null and vis_h > 0.0 and not _intro_focus:
-			var worst := INF
-			for b in _bosses:
-				if is_instance_valid(b) and not b.dead and b.is_visible_in_tree():
-					var top: Vector3 = b.global_position + Vector3.UP * (b as Enemy).head_top()
-					if not cam.is_position_behind(top):
-						worst = minf(worst, cam.unproject_position(top).y)
-			var want := hud.fight_top() + BOSS_HEAD_GAP * vis_h
-			if worst < want:
-				_boss_pull_goal = move_toward(_boss_pull_goal, BOSS_PULL_MAX, real_delta * 0.6)
-			elif worst > want + 0.07 * vis_h:
-				_boss_pull_goal = move_toward(_boss_pull_goal, BOSS_PULL, real_delta * 0.12)
+		# Version 441 (road to 9.5, rebuild 2: one camera director): the step back is solved
+		# each frame (the least pull that shows every boss's head under the boss bar and on
+		# the screen, with the hero in their band), not felt for slowly from the last frame:
+		# the slow feel left the King's and the Lich's faces under the bar for the first
+		# seconds of the fight, and the Lich off the screen.
+		if hud != null and not _intro_focus:
+			_boss_pull_goal = _solve_pull()
 		pull_goal = _boss_pull_goal
 	else:
 		_boss_pull_goal = BOSS_PULL
-	_boss_pull = lerpf(_boss_pull, pull_goal, 1.0 - exp(-2.5 * real_delta))
+	# (out quickly, so a face never waits under the bar; back in slowly, so it doesn't pump)
+	_boss_pull = lerpf(_boss_pull, pull_goal, 1.0 - exp(-(7.0 if pull_goal > _boss_pull else 1.2) * real_delta))
+	if _snap_pull:
+		_snap_pull = false
+		_boss_pull = pull_goal
+		_cam_focus = _focus_goal()
 	var lobby := state == State.TITLE and hud.title_visible() and hero != null
 	_lobby = lerpf(_lobby, 1.0 if lobby else 0.0, 1.0 - exp(-5.0 * real_delta))
 	if _lobby < 0.002:
@@ -4232,6 +4290,7 @@ func _end_intro(sigil: Node3D) -> void:
 			e.release_up()
 	_intro_focus = false
 	_intro_wide = false
+	_snap_pull = true   # (v441: the fight's own framing from its first frame)
 	if state == State.TRANSITION:   # (not after a quit to the title mid-entrance)
 		hud.fade_hud(true)
 	if is_instance_valid(sigil):
