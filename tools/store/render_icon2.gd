@@ -5,9 +5,9 @@ extends SceneTree
 ##   eyepos=0.17,1.66,0.38 headspace linkscale=1.6 hide=Skeleton_Warrior_ArmLeft,Skeleton_Warrior_ArmRight
 ##   linkcol=0.3,0.27,0.3 glow=0.0
 ##   chain=-1.3,2.0,-0.3;-0.6,1.65,0.05;-0.22,1.40,0.12;0.05,1.33,0.13;0.4,1.05,0.45;0.8,0.6,0.75;1.3,0.0,1.1
-##   (+ only=chain and only=eyes renders), then with FLAMECLEAR=1 FLAMEHOT=1 FLAMESTEP=60 FLAMEDROP=30:
-##   icon_compose2.py full.png teal <dir> chain=chain.png eyes=eyes.png eyecol=255,220,80 chainfire=1.75
-##     rays=12 chainline=13 hotseams=11
+##   (+ only=chain and only=eyes renders), then (final, red-hot chain, no flame walls) with HEATR=0.32 HEATMIN=0:
+##   icon_compose2.py full.png teal <dir> chain=chain.png eyes=eyes.png eyecol=255,220,80 rays=12
+##     chainline=13 hotseams=13 heat=0.47,0.62 embers=45 chainglow=22
 ## Icon renderer, second generation (the November 29 icon redesign). Renders one character
 ## up close on a transparent background; tools/store/icon_compose2.py adds the backdrop,
 ## glow and outline. Runs under a display:
@@ -230,6 +230,14 @@ func _path_chain(world: Node3D, path: String, sc: float, xf: Transform3D) -> voi
 		var p0 := curve.sample_baked(i * step)
 		var p1 := curve.sample_baked((i + 1) * step)
 		_link(world, p0, p1, i, mesh, m, sc)
+		if a.has("chainlight") and i % 3 == 1:
+			# the burning chain lights what is round it (warm bounce on skull and crown)
+			var l := OmniLight3D.new()
+			world.add_child(l)
+			l.position = p0 + Vector3(0, 0, 0.15)
+			l.light_color = Color(1.0, 0.5, 0.15)
+			l.light_energy = float(a["chainlight"])
+			l.omni_range = 1.4
 
 
 func _vec(t: String) -> Vector3:

@@ -200,20 +200,78 @@ def chain_fire(seen, s, amount=1.0, seed=5, body=None):
         y = int(ys[band].min()) + int(os.environ.get("FLAMEDROP", "14"))
         if body is not None and body[max(0, y - 40), x]:
             continue
+        h = rnd.uniform(float(os.environ.get("FLAMEHMIN", "70")), float(os.environ.get("FLAMEHMAX", "130"))) * amount
+        if body is not None and os.environ.get("FLAMEFREE"):
+            # only where the whole flame rises in front of open background, never over the face
+            x0, x1 = max(0, x - 45), min(s, x + 45)
+            if body[max(0, int(y - h)):y, x0:x1].any():
+                continue
         if x > s * 0.55 and y < s * 0.62 and os.environ.get("FLAMECLEAR"):
             continue   # keep the right crown spike clear
         last = x
-        h = rnd.uniform(70, 130) * amount
-        w = rnd.uniform(22, 32) * min(1.4, amount)
+        w = rnd.uniform(float(os.environ.get("FLAMEWMIN", "22")), float(os.environ.get("FLAMEWMAX", "32"))) * min(1.4, amount)
         bend = rnd.uniform(-0.25, 0.25)
-        do.polygon(teardrop(x, y, w, h, bend), fill=FLAME[0])
-        dm.polygon(teardrop(x, y, w * 0.68, h * 0.72, bend), fill=FLAME[1])
-        dc.polygon(teardrop(x, y, w * 0.38, h * 0.42, bend), fill=FLAME[2])
+        tongues = [(0, 1.0, 1.0, bend)]
+        if os.environ.get("FLAMECLUSTER"):
+            # a main tongue with two smaller ones leaning out: a classic cartoon fire shape
+            tongues = [(-0.6 * w, 0.62, 0.62, bend - 0.35), (0.6 * w, 0.55, 0.6, bend + 0.35), (0, 1.0, 1.0, bend)]
+        for ox, hs, ws, bd in tongues:
+            do.polygon(teardrop(x + ox, y, w * ws, h * hs, bd), fill=FLAME[0])
+        for ox, hs, ws, bd in tongues:
+            dm.polygon(teardrop(x + ox, y, w * ws * 0.68, h * hs * 0.72, bd), fill=FLAME[1])
+        for ox, hs, ws, bd in tongues:
+            dc.polygon(teardrop(x + ox, y, w * ws * 0.38, h * hs * 0.42, bd), fill=FLAME[2])
     out = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    if os.environ.get("FLAMELINE"):
+        # dark edge round the fire so it reads by value, not only by hue
+        edge = outer.getchannel("A").point(lambda v: 255 if v > 60 else 0).filter(ImageFilter.MaxFilter(int(os.environ["FLAMELINE"])))
+        ln = Image.new("RGBA", (s, s), (40, 10, 8, 0))
+        ln.putalpha(edge.filter(ImageFilter.GaussianBlur(1.5)).point(lambda v: int(v * 0.85)))
+        out.alpha_composite(ln)
     out.alpha_composite(outer.filter(ImageFilter.GaussianBlur(16)))
     out.alpha_composite(outer.filter(ImageFilter.GaussianBlur(2)))
     out.alpha_composite(mid.filter(ImageFilter.GaussianBlur(2)))
     out.alpha_composite(core.filter(ImageFilter.GaussianBlur(2)))
+    return out
+
+
+def fire_field(seen, s, height=180, seed=11):
+    """A sheet of fire rising off the chain: the chain's shape smeared upward with a wobble,
+    broken into tongues by stretched noise, coloured white-hot at the root to red at the tips."""
+    m = (np.array(seen.filter(ImageFilter.GaussianBlur(3))) / 255.0).astype(np.float32)
+    rng = np.random.default_rng(seed)
+    n = 40
+    f = np.zeros_like(m)
+    for k in range(1, n + 1):
+        dy = int(k * height / n)
+        dx = int(10 * math.sin(k * 0.45))
+        sh = np.roll(np.roll(m, -dy, axis=0), dx, axis=1)
+        f = np.maximum(f, sh * (1 - k / n) ** 1.1)
+    # tongues: coarse noise stretched tall
+    small = rng.random((s // 64 + 2, s // 14 + 2)).astype(np.float32)
+    noise = np.array(Image.fromarray((small * 255).astype(np.uint8)).resize((s, s), Image.BICUBIC)) / 255.0
+    f = f * (0.35 + 0.95 * noise)
+    f = np.clip(f, 0, 1)
+    rgba = np.zeros((s, s, 4), np.float32)
+    stops = [(0.12, (200, 40, 10)), (0.3, (255, 110, 20)), (0.5, (255, 190, 50)), (0.72, (255, 245, 190))]
+    a = np.zeros_like(f)
+    for lo, col in stops:
+        on = f > lo
+        for i in range(3):
+            rgba[..., i] = np.where(on, col[i], rgba[..., i])
+        a = np.where(on, 1.0, a)
+    rgba[..., 3] = a * 255
+    img = Image.fromarray(rgba.astype(np.uint8), "RGBA").filter(ImageFilter.GaussianBlur(2.2))
+    # dark edge so the fire reads by value too
+    edge = img.getchannel("A").point(lambda v: 255 if v > 90 else 0).filter(ImageFilter.MaxFilter(7))
+    out = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    glowl = Image.new("RGBA", (s, s), (255, 120, 30, 0))
+    glowl.putalpha(edge.filter(ImageFilter.GaussianBlur(22)).point(lambda v: int(v * 0.6)))
+    out.alpha_composite(glowl)
+    ln = Image.new("RGBA", (s, s), (50, 12, 8, 0))
+    ln.putalpha(edge.filter(ImageFilter.GaussianBlur(1.2)))
+    out.alpha_composite(ln)
+    out.alpha_composite(img)
     return out
 
 
@@ -226,12 +284,32 @@ def build(render, style, out, opts):
     if "sparks" in opts:
         sc = tuple(int(v) for v in opts["sparks"].split(",")) if "," in opts.get("sparks", "") else (255, 190, 80)
         img.alpha_composite(sparks(s, sc))
+    if "chainglow" in opts and "chain" in opts:
+        # a hot orange haze round the chain, behind the figure (the chain burns, no flame walls)
+        _o, _sg = seen_mask(opts["chain"], ch, s)
+        img.alpha_composite(glow(_sg.filter(ImageFilter.MaxFilter(9)), s, ((26, 1.3, (255, 110, 30)), (60, 0.9, (255, 80, 20)))))
+        rnd = random.Random(4)
+        pts = np.argwhere(np.array(_sg) > 128)
+        sp = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        dsp = ImageDraw.Draw(sp)
+        for _ in range(int(opts["chainglow"] or 18)):
+            y0, x0 = pts[rnd.randrange(len(pts))]
+            y0 -= rnd.uniform(30, 160)
+            r = rnd.uniform(6, 12)
+            dsp.ellipse((x0 - r, y0 - r, x0 + r, y0 + r), fill=(255, 200, 90, 255))
+        img.alpha_composite(sp.filter(ImageFilter.GaussianBlur(7)))
+        img.alpha_composite(sp.filter(ImageFilter.GaussianBlur(1.5)))
+    if "firefield" in opts and "chain" in opts:
+        _o, _seen = seen_mask(opts["chain"], ch, s)
+        img.alpha_composite(fire_field(_seen, s, float(opts["firefield"] or 180)))
     img.alpha_composite(fig)
     if "chain" in opts:
         only, seen = seen_mask(opts["chain"], ch, s)
         if "chainfire" in opts:
             body = (np.array(ch.getchannel("A")) > 128) & ~(np.array(seen) > 128)
-            img.alpha_composite(chain_fire(seen, s, float(opts.get("chainfire") or 1.0), body=body))
+            fire = chain_fire(seen, s, float(opts.get("chainfire") or 1.0), body=body)
+            if not os.environ.get("FLAMEFRONT"):
+                img.alpha_composite(fire)
         img.alpha_composite(glow(seen, s, ((6, 0.9, (255, 200, 90)), (22, 0.8, (255, 120, 40)))))
         if "chainline" in opts:
             # a dark line round the chain so it stays apart from the flames and the crown
@@ -245,6 +323,40 @@ def build(render, style, out, opts):
         crisp = ch.copy()
         crisp.putalpha(seen)
         img.alpha_composite(crisp)
+        if "heat" in opts:
+            # the links glow from inside: hottest at the King's jaw, cooling toward the ends
+            core = seen.filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(4))
+            hx, hy = (float(v) for v in opts["heat"].split(","))
+            yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
+            d = np.hypot(xx - hx * s, yy - hy * s) / s
+            fall = np.clip(1.0 - d / float(os.environ.get("HEATR", "0.6")), float(os.environ.get("HEATMIN", "0.25")), 1.0)
+            amt = (np.array(core) / 255.0) * fall * 0.85
+            hot = Image.new("RGBA", (s, s), (255, 120, 30, 0))
+            hot.putalpha(Image.fromarray((amt * 255).astype(np.uint8)))
+            img.alpha_composite(hot)
+            hot2 = Image.new("RGBA", (s, s), (255, 220, 120, 0))
+            hot2.putalpha(Image.fromarray((np.clip(amt - 0.45, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)))
+            img.alpha_composite(hot2)
+        if "embers" in opts:
+            # ember cracks: short hot strokes inside the links, away from their edges
+            core = seen.filter(ImageFilter.MinFilter(15))
+            rnd = random.Random(21)
+            cr = Image.new("L", (s, s), 0)
+            dcr = ImageDraw.Draw(cr)
+            pts = np.argwhere(np.array(core) > 128)
+            if len(pts):
+                for _ in range(int(opts["embers"] or 60)):
+                    y0, x0 = pts[rnd.randrange(len(pts))]
+                    ang = rnd.uniform(0, math.pi)
+                    ln = rnd.uniform(14, 30)
+                    dcr.line((x0, y0, x0 + math.cos(ang) * ln, y0 + math.sin(ang) * ln), fill=255, width=8)
+            cr = ImageChops.multiply(cr, core)
+            for col, rad in (((255, 90, 20), 6), ((255, 170, 60), 2), ((255, 240, 180), 0)):
+                g = Image.new("RGBA", (s, s), col + (0,))
+                g.putalpha(cr.filter(ImageFilter.GaussianBlur(rad)) if rad else cr.filter(ImageFilter.MinFilter(3)))
+                img.alpha_composite(g)
+        if "chainfire" in opts and os.environ.get("FLAMEFRONT"):
+            img.alpha_composite(fire)   # flames lick up in front of the links' top edge
         if "hotseams" in opts:
             # red-hot rims on dark iron: a glowing band just inside every edge of the chain
             # drop thin slivers (chain bits peeking between teeth) so no orange smear on the mouth
