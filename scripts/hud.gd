@@ -2267,12 +2267,20 @@ func show_doors(doors: Array, boss_next := false) -> void:
 		inner.offset_top = r.size.y * (0.1 if long else 0.15) if hall else 62.0   # (v410: was 0.19; clear of the hero's head)
 		inner.offset_bottom = -30.0
 		inner.add_theme_constant_override("separation", 7 if long else 12)
-		(inner.get_child(0).get_child(0) as BlessingIcon).zoom = 1.3 if long else 1.6
+		# v456 (review of 446, fix 10): in the hall the words come first, at the top of the
+		# doorway, and the badge under them: the hero's head and horns, standing in front of
+		# the doors, covered the words' last line ("(you have 0)").
+		var plate_node := _door_plates_node(inner)
+		var icon_node := inner.get_child(0) if inner.get_child(0) != plate_node else inner.get_child(1)
+		inner.move_child(plate_node, 0 if hall else 1)
+		(icon_node.get_child(0) as BlessingIcon).zoom = (1.15 if long else 1.35) if hall else (1.3 if long else 1.6)
+		if hall:
+			inner.offset_top = r.size.y * 0.05
 		(inner as VBoxContainer).alignment = BoxContainer.ALIGNMENT_BEGIN
 		_door_arches[i].color = d.color
 		_door_arches[i].press = 0.0
 		_door_arches[i].lit = -0.2 * i   # the light comes on behind each door in turn
-		(inner.get_child(0).get_child(0) as BlessingIcon).show_icon(d.icon, d.family, d.color)
+		(icon_node.get_child(0) as BlessingIcon).show_icon(d.icon, d.family, d.color)
 		var t := _door_names[i]
 		t.text = d.title
 		_door_plates[i].border_color = Color((d.color as Color).lightened(0.2), 0.55)
@@ -2319,6 +2327,14 @@ func show_doors(doors: Array, boss_next := false) -> void:
 		cw.tween_property(_doors_curtain, "color:a", 0.0, 0.3)
 	_doors_box.visible = true
 	_doors_age = 0.0
+
+
+## The door's word plate among `inner`'s children (v456: the plate and badge swap places).
+static func _door_plates_node(inner: Control) -> Control:
+	for c in inner.get_children():
+		if c is PanelContainer:
+			return c
+	return inner.get_child(1)
 
 
 func doors_visible() -> bool:
@@ -3626,7 +3642,8 @@ func _build_armory() -> void:
 	col.add_child(_shop_sub)
 	var tabs := []
 	# Version 312: a fourth tab, the Legend Vault (legends.gd); the four share the width.
-	for tab in [["upgrades", "UPGRADES"], ["vault", "VAULT"], ["bazaar", "BAZAAR"], ["legends", "LEGENDS"]]:
+	# (v456 copy pass: the blessings tab said VAULT, beside the LEGEND VAULT of looks)
+	for tab in [["upgrades", "UPGRADES"], ["vault", "BLESSINGS"], ["bazaar", "BAZAAR"], ["legends", "LEGENDS"]]:
 		var tb := button(tab[1], 17)
 		tb.custom_minimum_size = Vector2(114, 64)
 		var id: String = tab[0]
@@ -8050,6 +8067,9 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 	if v:
 		_end_box.move_child(_payout, -1)
 		_payout.reset(Game.coins - Game.run_coins if victory and not offer and Game.run_coins > 0 else -1)
+		# (v456, review of 446 fix 10: the coins fly at once, not after the score and three
+		# tiles have counted, 2.5 s in)
+		_pay_wait = PAY_AFTER if victory and not offer and Game.run_coins > 0 else -1.0
 	else:
 		_payout.land_all()
 	if not v:
@@ -8663,7 +8683,28 @@ func _tally_text(upto: int, k: float) -> String:
 	return "\n".join(out)
 
 
+var _pay_wait := -1.0
+const PAY_AFTER := 0.45
+
+
+## v456: pays the run's coins from the COINS tile into the purse PAY_AFTER seconds in.
+func _update_pay(delta: float) -> void:
+	if _pay_wait < 0.0 or not _end_box.visible:
+		return
+	_pay_wait -= delta
+	if _pay_wait > 0.0:
+		return
+	_pay_wait = -1.0
+	for i in _tally.size():
+		if _tally[i].begins_with("Coins this run") and _tile_of.has(i):
+			var tile := ((_end_tile_vals[int(_tile_of[i])][0] as Label).get_parent().get_parent()) as Control
+			# (from the tile's top edge, so its own digits stay clear while they count)
+			_payout.pay(tile.global_position + Vector2(tile.size.x * 0.5, 0.0), Game.run_coins)
+			return
+
+
 func _update_tally(delta: float) -> void:
+	_update_pay(delta)
 	if _tally_i < 0 or not _end_box.visible:
 		return
 	while _tally_i < _tally.size() and _tally[_tally_i].strip_edges() == "":
@@ -8681,9 +8722,6 @@ func _update_tally(delta: float) -> void:
 		Sfx.play("tick", 0.35, 1.0 + _tally_t)
 	if _tally_t >= dur:
 		_show_tally(_tally_text(_tally_i + 1, 0.0))
-		if counts and _tile_of.has(_tally_i) and _tally[_tally_i].begins_with("Coins this run"):
-			var tile := ((_end_tile_vals[int(_tile_of[_tally_i])][0] as Label).get_parent().get_parent()) as Control
-			_payout.pay(tile.global_position + tile.size * 0.5, Game.run_coins)
 		if counts:
 			Sfx.play("coin", 0.5, 1.25)
 			if Game.vibration:

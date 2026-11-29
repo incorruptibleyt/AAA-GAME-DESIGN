@@ -462,7 +462,8 @@ func _card(it: Dictionary) -> Button:
 		v.add_child(Hud.label("CRYPT RACE", 14, RACE))
 	elif it.has("road"):
 		v.add_child(Hud.label("BONE ROAD", 14, ROAD))
-	var state := "WEARING" if worn else ("TAP TO WEAR" if got else ("TAP TO TRY ON" if paid or special else "LEVEL %d" % it.level))
+	# (v456 copy pass: "TAP TO WEAR" stood on all 40 cards; an owned look just says nothing)
+	var state := "WEARING" if worn else ("" if got else ("TAP TO TRY ON" if paid or special else "LEVEL %d" % it.level))
 	v.add_child(Hud.label(state, 15, Hud.GOLD if worn else (Color(0.45, 0.85, 0.5) if got else (Color(1.0, 0.8, 0.5) if paid else DIM))))
 	# Version 226: a card with more lines than fit grows taller instead of letting the last
 	# line fall out below it (a long name on two lines, or several tags).

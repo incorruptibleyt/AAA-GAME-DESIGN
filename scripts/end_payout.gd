@@ -69,9 +69,13 @@ func pay(from: Vector2, amount: int) -> void:
 	for i in n:
 		var share := left if i == n - 1 else amount / n
 		left -= share
-		var burst := from + Vector2(randf_range(-130, 130), randf_range(-160, -50))
-		_flying.append({"a": from, "b": burst, "c": to, "t": -i * 0.05, "dur": 0.8,
-			"amt": share, "r": randf_range(15.0, 21.0)})
+		# (v456, review of 446 fix 10: a stream along the tiles' top edge to the screen's left
+		# edge, then up the edge into the purse, so no word or digit is covered on the way;
+		# they flew straight across "has fallen" and the COINS digits)
+		var y0 := from.y + randf_range(-5, 5)
+		var edge := Vector2(size.x * 0.035, y0)
+		_flying.append({"a": Vector2(from.x + randf_range(-30, 30), y0), "l": edge, "c": to, "t": -i * 0.045, "dur": 0.85,
+			"amt": share, "r": randf_range(13.0, 17.0)})
 	_ticks = 0
 	Sfx.play("coin", 0.6, 1.1)
 
@@ -119,13 +123,14 @@ func _draw() -> void:
 		if c.t < 0.0:
 			continue
 		var f: float = c.t / c.dur
-		# Out of the tile fast, a moment's hang, then swept into the purse.
+		# Along the tiles to the edge, then up the edge into the purse (v456).
 		var p: Vector2
-		if f < 0.3:
-			p = (c.a as Vector2).lerp(c.b, ease(f / 0.3, 0.4))
+		if f < 0.35:
+			p = (c.a as Vector2).lerp(c.l, ease(f / 0.35, 0.6))
 		else:
-			var g := ease((f - 0.3) / 0.7, 2.2)
-			var mid: Vector2 = (c.b as Vector2).lerp(c.c, 0.5) + Vector2(0, -60)
-			p = (c.b as Vector2).lerp(mid, g).lerp(mid.lerp(c.c, g), g)
+			var g := ease((f - 0.35) / 0.65, 1.4)
+			var l: Vector2 = c.l
+			var mid := Vector2(l.x - 12.0, lerpf(l.y, (c.c as Vector2).y, 0.5))
+			p = l.lerp(mid, g).lerp(mid.lerp(c.c, g), g)
 		var r: float = c.r * (1.0 - 0.35 * maxf(f - 0.6, 0.0) / 0.4)
 		Hud.draw_coin(self, p, r)

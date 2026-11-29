@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-29s"
+const BUILD := "2026-11-29t"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5425,7 +5425,9 @@ func _open_records() -> void:
 		["Best score", Hud.thousands(int(cfg.get_value("stats", "best_score", 0)))],
 		["Deepest floor", str(int(cfg.get_value("stats", "best_floor", 1))) if played else "-"],
 		["Bosses defeated", Hud.thousands(int(cfg.get_value("stats", "wins", 0)))],
-		["Runs played", Hud.thousands(roundi(record(cfg, "runs")))],
+		# (v456 copy pass: "Runs played 0" beside "Bosses defeated 23": the runs record began
+		# after the wins count; never fewer runs than wins)
+		["Runs played", Hud.thousands(maxi(roundi(record(cfg, "runs")), int(cfg.get_value("stats", "wins", 0))))],
 		["Skeletons destroyed", Hud.thousands(roundi(record(cfg, "kills")))],
 		["Time in the crypt", _long_time(record(cfg, "time"))],
 		["Best combo", "x%d" % combo if combo > 0 else "-"],
@@ -7874,7 +7876,7 @@ func next_goal() -> String:
 		# (Version 398: one short line. It was two lines, "NEXT: turn on a Curse in MODES,
 		# then beat the floor 5 boss to win the title Cursed", the longest thing on the title.)
 		if int(reward.level) <= 1:
-			return "NEXT: beat floor %d with a Curse on (MODES)" % Store.FREE_FLOORS
+			return "NEXT: beat floor %d with a Curse on (in MODES)" % Store.FREE_FLOORS
 		return "NEXT: beat floor %d on Curse Level %d (MODES)" % [Store.FREE_FLOORS, int(reward.level)]
 	if not cheapest.is_empty():
 		return "NEXT: %d more coins for %s" % [int(cheapest.cost) - coins, cheapest.name]
