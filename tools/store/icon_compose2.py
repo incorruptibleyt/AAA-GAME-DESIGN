@@ -1,0 +1,287 @@
+"""Builds a Bone Chain app icon from render_icon2.gd pictures (the November 29 redesign).
+
+    python3 tools/store/icon_compose2.py <render.png> <style> <out folder> [chain=<only=chain render>]
+        [eyes=<only=eyes render>] [eyecol=r,g,b] [flames] [sparks] [outline=14] [rays=14]
+
+style: hell, royal, frost, gold, toxic, crimson, night.
+Writes icon-1024/512/192.png and the Android adaptive layers (fg/bg/mono 432).
+"""
+import math
+import os
+import random
+import sys
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+STYLES = {
+    # centre, middle, edge, ray
+    "hell": ((255, 196, 80), (226, 64, 24), (70, 8, 18), (255, 220, 150)),
+    "crimson": ((255, 120, 90), (178, 20, 50), (40, 4, 22), (255, 180, 160)),
+    "royal": ((214, 120, 255), (112, 40, 196), (36, 10, 72), (240, 200, 255)),
+    "frost": ((150, 250, 255), (20, 150, 200), (6, 30, 70), (210, 255, 255)),
+    "gold": ((255, 240, 140), (250, 170, 30), (130, 50, 10), (255, 255, 210)),
+    "toxic": ((210, 255, 120), (60, 170, 60), (10, 50, 30), (230, 255, 190)),
+    "night": ((90, 120, 255), (40, 30, 140), (10, 6, 40), (170, 190, 255)),
+    "teal": ((110, 255, 220), (10, 140, 150), (4, 32, 48), (200, 255, 240)),
+}
+OUTLINE = (18, 8, 22)
+
+
+def backdrop(size, style, cy=0.42, nrays=14):
+    c0, c1, c2, ray = STYLES[style]
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    cx, cyp = size * 0.5, size * cy
+    t = np.clip(np.hypot(xx - cx, yy - cyp) / (size * 0.78), 0, 1)
+    img = np.zeros((size, size, 3), np.float32)
+    k1 = np.clip(t / 0.45, 0, 1)
+    k1 = k1 * k1 * (3 - 2 * k1)
+    k2 = np.clip((t - 0.45) / 0.55, 0, 1)
+    k2 = k2 * k2 * (3 - 2 * k2)
+    for i in range(3):
+        inner = c0[i] + (c1[i] - c0[i]) * k1
+        outer = c1[i] + (c2[i] - c1[i]) * k2
+        img[..., i] = np.where(t < 0.45, inner, outer)
+    if nrays:
+        ang = np.arctan2(yy - cyp, xx - cx)
+        on = (np.floor((ang + math.pi) / (2 * math.pi) * nrays * 2) % 2 == 0).astype(np.float32)
+        fade = np.clip(1 - np.hypot(xx - cx, yy - cyp) / (size * 0.75), 0, 1)
+        m = on * fade * 0.22
+        for i in range(3):
+            img[..., i] = img[..., i] * (1 - m) + ray[i] * m
+    out = Image.fromarray(img.clip(0, 255).astype(np.uint8), "RGB").filter(ImageFilter.GaussianBlur(2))
+    return out.convert("RGBA")
+
+
+def outlined(ch, px):
+    a = ch.getchannel("A").point(lambda v: 255 if v > 40 else 0)
+    grown = a
+    step = 9
+    for _ in range(max(1, px // (step // 2))):
+        grown = grown.filter(ImageFilter.MaxFilter(step))
+    grown = grown.filter(ImageFilter.GaussianBlur(1.5))
+    out = Image.new("RGBA", ch.size, (0, 0, 0, 0))
+    shadow = Image.new("RGBA", ch.size, (0, 0, 0, 0))
+    shadow.putalpha(grown.filter(ImageFilter.GaussianBlur(px * 1.6)).point(lambda v: int(v * 0.7)))
+    out.alpha_composite(shadow, (0, int(px * 0.6)))
+    line = Image.new("RGBA", ch.size, OUTLINE + (255,))
+    line.putalpha(grown)
+    out.alpha_composite(line)
+    out.alpha_composite(ch)
+    return out
+
+
+def sparks(size, col, seed=7, n=26):
+    rnd = random.Random(seed)
+    layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for _ in range(n):
+        x, y = rnd.uniform(0, size), rnd.uniform(size * 0.1, size)
+        r = rnd.uniform(4, 11)
+        d.ellipse((x - r, y - r, x + r, y + r), fill=col + (int(rnd.uniform(140, 255)),))
+    glow = layer.filter(ImageFilter.GaussianBlur(10))
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.alpha_composite(glow)
+    out.alpha_composite(glow)
+    out.alpha_composite(layer.filter(ImageFilter.GaussianBlur(1.2)))
+    return out
+
+
+def seen_mask(only_path, ch, s):
+    """Where the only=... render shows in the full render (same pixels = not hidden)."""
+    only = Image.open(only_path).convert("RGBA").resize((s, s), Image.LANCZOS)
+    diff = ImageChops.difference(only.convert("RGB"), ch.convert("RGB")).convert("L")
+    return only, ImageChops.multiply(only.getchannel("A"), diff.point(lambda v: 255 if v < 30 else 0))
+
+
+def glow(mask, s, layers):
+    out = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    for radius, strength, col in layers:
+        g = Image.new("RGBA", (s, s), col + (0,))
+        g.putalpha(mask.filter(ImageFilter.GaussianBlur(radius)).point(lambda v: min(255, int(v * strength))))
+        out.alpha_composite(g)
+    return out
+
+
+def blobs(mask):
+    """Centres and sizes of the separate bright blobs in a mask (simple flood fill)."""
+    a = np.array(mask) > 128
+    seen = np.zeros_like(a)
+    res = []
+    h, w = a.shape
+    ys, xs = np.nonzero(a)
+    for y0, x0 in zip(ys, xs):
+        if seen[y0, x0]:
+            continue
+        stack = [(y0, x0)]
+        seen[y0, x0] = True
+        pts = []
+        while stack:
+            y, x = stack.pop()
+            pts.append((y, x))
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                ny, nx = y + dy, x + dx
+                if 0 <= ny < h and 0 <= nx < w and a[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True
+                    stack.append((ny, nx))
+        if len(pts) > 30:
+            p = np.array(pts)
+            res.append((p[:, 1].mean(), p[:, 0].mean(), math.sqrt(len(pts) / math.pi)))
+    return res
+
+
+def flames(s, eyes, col, lean=0.0, length=3.2):
+    """Soul-fire licking up from each eye: a few tapered tongues, hot core, soft glow."""
+    layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    core = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    dc = ImageDraw.Draw(core)
+    rnd = random.Random(3)
+    for (x, y, r) in eyes:
+        for k in range(4):
+            off = (k - 1.5) * r * 0.45
+            ln = r * length * rnd.uniform(0.7, 1.15)
+            wd = r * rnd.uniform(0.55, 0.8)
+            tipx = x + off * 0.6 + lean * ln + rnd.uniform(-0.3, 0.3) * r
+            tipy = y - ln
+            pts = [(x + off - wd, y), (x + off + wd, y), (tipx + wd * 0.1, tipy + ln * 0.4), (tipx, tipy), (tipx - wd * 0.1, tipy + ln * 0.4)]
+            d.polygon(pts, fill=col + (200,))
+            pts2 = [(x + off * 0.5 - wd * 0.5, y), (x + off * 0.5 + wd * 0.5, y), (x + off * 0.5 + (tipx - x) * 0.6, y - ln * 0.6)]
+            dc.polygon(pts2, fill=(255, 255, 230, 230))
+    out = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    out.alpha_composite(layer.filter(ImageFilter.GaussianBlur(18)))
+    out.alpha_composite(layer.filter(ImageFilter.GaussianBlur(5)))
+    out.alpha_composite(core.filter(ImageFilter.GaussianBlur(4)))
+    return out
+
+
+def teardrop(cx, by, w, h, bend):
+    """A flame tongue: round at the bottom, tapering to a curved tip."""
+    pts = []
+    for k in range(25):
+        t = k / 24.0
+        y = by - h * t
+        half = w * (math.sin(math.pi * min(1.0, t * 1.6 + 0.25)) if t < 0.35 else (1 - t) ** 1.3 * 1.25)
+        off = bend * h * t * t
+        pts.append((cx + off - half, y))
+    for k in range(24, -1, -1):
+        t = k / 24.0
+        y = by - h * t
+        half = w * (math.sin(math.pi * min(1.0, t * 1.6 + 0.25)) if t < 0.35 else (1 - t) ** 1.3 * 1.25)
+        off = bend * h * t * t
+        pts.append((cx + off + half, y))
+    return pts
+
+
+def chain_fire(seen, s, amount=1.0, seed=5, body=None):
+    """Flame tongues rising off the top edge of the chain, so it reads as burning."""
+    a = np.array(seen) > 128
+    top = a & ~np.roll(a, 6, axis=0)
+    ys, xs = np.nonzero(top)
+    rnd = random.Random(seed)
+    outer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    mid = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    core = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    do, dm, dc = ImageDraw.Draw(outer), ImageDraw.Draw(mid), ImageDraw.Draw(core)
+    if len(xs) == 0:
+        return outer
+    order = np.argsort(xs)
+    last = -999
+    for i in order:
+        x, y = int(xs[i]), int(ys[i])
+        if x - last < float(os.environ.get("FLAMESTEP", "80")):
+            continue
+        # the topmost edge pixel in this column band
+        band = (xs > x - 10) & (xs < x + 10)
+        y = int(ys[band].min()) + int(os.environ.get("FLAMEDROP", "14"))
+        if body is not None and body[max(0, y - 40), x]:
+            continue
+        last = x
+        h = rnd.uniform(70, 130) * amount
+        w = rnd.uniform(22, 32) * min(1.4, amount)
+        bend = rnd.uniform(-0.25, 0.25)
+        do.polygon(teardrop(x, y, w, h, bend), fill=(235, 60, 20, 230))
+        dm.polygon(teardrop(x, y, w * 0.68, h * 0.72, bend), fill=(255, 150, 30, 240))
+        dc.polygon(teardrop(x, y, w * 0.38, h * 0.42, bend), fill=(255, 245, 180, 255))
+    out = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    out.alpha_composite(outer.filter(ImageFilter.GaussianBlur(16)))
+    out.alpha_composite(outer.filter(ImageFilter.GaussianBlur(2)))
+    out.alpha_composite(mid.filter(ImageFilter.GaussianBlur(2)))
+    out.alpha_composite(core.filter(ImageFilter.GaussianBlur(2)))
+    return out
+
+
+def build(render, style, out, opts):
+    os.makedirs(out, exist_ok=True)
+    s = 1024
+    ch = Image.open(render).convert("RGBA").resize((s, s), Image.LANCZOS)
+    fig = outlined(ch, int(opts.get("outline", 14)))
+    img = backdrop(s, style, float(opts.get("cy", 0.42)), int(opts.get("rays", 14)))
+    if "sparks" in opts:
+        sc = tuple(int(v) for v in opts["sparks"].split(",")) if "," in opts.get("sparks", "") else (255, 190, 80)
+        img.alpha_composite(sparks(s, sc))
+    img.alpha_composite(fig)
+    if "chain" in opts:
+        only, seen = seen_mask(opts["chain"], ch, s)
+        if "chainfire" in opts:
+            body = (np.array(ch.getchannel("A")) > 128) & ~(np.array(seen) > 128)
+            img.alpha_composite(chain_fire(seen, s, float(opts.get("chainfire") or 1.0), body=body))
+        img.alpha_composite(glow(seen, s, ((6, 0.9, (255, 200, 90)), (22, 0.8, (255, 120, 40)))))
+        if "chainline" in opts:
+            # a dark line round the chain so it stays apart from the flames and the crown
+            line = Image.new("RGBA", (s, s), OUTLINE + (0,))
+            line.putalpha(seen.filter(ImageFilter.MaxFilter(int(opts["chainline"] or 9))).filter(ImageFilter.GaussianBlur(1.2)))
+            img.alpha_composite(line)
+        crisp = ch.copy()
+        crisp.putalpha(seen)
+        img.alpha_composite(crisp)
+    if "eyes" in opts:
+        ecol = tuple(int(v) for v in opts.get("eyecol", "255,230,90").split(","))
+        only, seen = seen_mask(opts["eyes"], ch, s)
+        if "flames" in opts:
+            img.alpha_composite(flames(s, blobs(seen), ecol, float(opts.get("lean", 0.0)), float(opts.get("flen", 3.2))))
+        img.alpha_composite(glow(seen, s, ((8, 3.0, (255, 255, 235)), (20, 2.2, ecol), (50, 1.2, ecol))))
+        crisp = only.copy()
+        crisp.putalpha(seen)
+        img.alpha_composite(crisp)
+        hot = Image.new("RGBA", (s, s), (255, 255, 245, 0))
+        hot.putalpha(seen.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(3)))
+        img.alpha_composite(hot)
+    vign = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(vign).rectangle((0, 0, s - 1, s - 1), outline=255, width=6)
+    vign = vign.filter(ImageFilter.GaussianBlur(30)).point(lambda v: int(v * 0.55))
+    img = Image.composite(Image.new("RGBA", (s, s), (10, 4, 14, 255)), img, vign)
+    rgb = img.convert("RGB")
+    rgb.save(os.path.join(out, "icon-1024.png"))
+    rgb.resize((512, 512), Image.LANCZOS).save(os.path.join(out, "icon-512.png"))
+    rgb.resize((192, 192), Image.LANCZOS).save(os.path.join(out, "icon-192.png"))
+    a = 432
+    inner = 288
+    fg = Image.new("RGBA", (a, a), (0, 0, 0, 0))
+    fg.alpha_composite(img.resize((inner, inner), Image.LANCZOS), ((a - inner) // 2, (a - inner) // 2))
+    fg.save(os.path.join(out, "adaptive-fg-432.png"))
+    Image.new("RGB", (a, a), STYLES[style][2]).save(os.path.join(out, "adaptive-bg-432.png"))
+    # themed icon: the figure's shape with the eyes and the open mouth cut out
+    shape = fig.getchannel("A").point(lambda v: 255 if v > 128 else 0)
+    holes = Image.new("L", (s, s), 0)
+    if "eyes" in opts:
+        holes = ImageChops.lighter(holes, seen_mask(opts["eyes"], ch, s)[1].filter(ImageFilter.MaxFilter(9)))
+    lum = ch.convert("L")
+    mouth = ImageChops.multiply(lum.point(lambda v: 255 if v < 26 else 0), ch.getchannel("A").point(lambda v: 255 if v > 200 else 0))
+    holes = ImageChops.lighter(holes, mouth.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(7)))
+    shape = ImageChops.subtract(shape, holes)
+    mono = Image.new("RGBA", (a, a), (0, 0, 0, 0))
+    m = 264
+    shape = shape.resize((m, m), Image.LANCZOS).point(lambda v: 255 if v > 128 else 0)
+    white = Image.new("RGBA", (m, m), (255, 255, 255, 255))
+    white.putalpha(shape)
+    mono.alpha_composite(white, ((a - m) // 2, (a - m) // 2))
+    mono.save(os.path.join(out, "adaptive-mono-432.png"))
+
+
+if __name__ == "__main__":
+    opts = {}
+    for x in sys.argv[4:]:
+        k, _, v = x.partition("=")
+        opts[k] = v
+    build(sys.argv[1], sys.argv[2], sys.argv[3], opts)
