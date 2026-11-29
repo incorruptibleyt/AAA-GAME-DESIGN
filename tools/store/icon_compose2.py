@@ -281,6 +281,15 @@ def build(render, style, out, opts):
     ch = Image.open(render).convert("RGBA").resize((s, s), Image.LANCZOS)
     fig = outlined(ch, int(opts.get("outline", 14)))
     img = backdrop(s, style, float(opts.get("cy", 0.42)), int(opts.get("rays", 14)))
+    if "vig" in opts:
+        # darker corners so the light skull separates from the background
+        v = float(opts["vig"] or 0.55)
+        yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
+        r = np.clip((np.hypot(xx - s * 0.5, yy - s * 0.42) / (s * 0.72) - 0.35) / 0.65, 0, 1)
+        k = 1 - v * r * r
+        a = np.asarray(img).astype(np.float32)
+        a[..., :3] *= k[..., None]
+        img = Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
     if "sparks" in opts:
         sc = tuple(int(v) for v in opts["sparks"].split(",")) if "," in opts.get("sparks", "") else (255, 190, 80)
         img.alpha_composite(sparks(s, sc))

@@ -146,6 +146,10 @@ func _lights(world: Node3D, kind: String) -> void:
 		"toxic":
 			rim_a = Color(0.5, 1.0, 0.3)
 			rim_b = Color(0.2, 0.9, 0.6)
+		"split":
+			# warm rim on the chain side, cool teal rim on the other edge
+			rim_a = Color(1.0, 0.7, 0.3)
+			rim_b = Color(0.3, 0.95, 1.0)
 		"gold":
 			rim_a = Color(1.0, 0.8, 0.3)
 			rim_b = Color(1.0, 0.55, 0.2)
@@ -277,7 +281,8 @@ func _crown(sk: Node3D) -> void:
 	rim.mesh = rm
 	rim.material_override = dark_gold
 	rim.position.y = -0.11
-	crown.add_child(rim)
+	if not a.has("norim"):
+		crown.add_child(rim)
 	var ball := SphereMesh.new()
 	ball.radius = 0.055
 	ball.height = 0.11
