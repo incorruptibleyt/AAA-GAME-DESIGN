@@ -51,6 +51,7 @@ var tag_clash := 0    # ... where two tags overlap on screen
 var tag_on_hero := 0  # ... where a tag sits on the hero's body
 var fade_n := 0       # checks of a full black fade
 var fade_leak := 0    # ... with something bright drawn over it
+var _black_k := 0
 var _fade_t := 0.0
 var _warm_quiet := 0.5   # (and at the start: the first picture read can be the launch screen's last)
 
@@ -369,17 +370,35 @@ func _tags(cam: Camera3D, hero_box: Rect2) -> void:
 
 ## Gate: nothing bright drawn over a full black fade (the coin count once floated on it).
 func _fade_check() -> void:
-	if Game.hud == null or Game.hud._fade == null or not Game.hud._fade.visible or Game.hud._fade.color.a < 0.9 or Game.loading != "" or _warm_quiet > 0.0:
+	if Game.hud == null or Game.loading != "" or _warm_quiet > 0.0:
+		return
+	# Version 447: any full black cover counts, not only the HUD's own fade: the door hall's
+	# curtain (a coin count floated alone on it, which this check could not see), and every
+	# fifth check, any frame that is nearly all black whatever drew it.
+	var h = Game.hud
+	var covered: bool = h._fade != null and h._fade.visible and h._fade.color.a >= 0.9
+	if not covered and h._doors_curtain != null and h._doors_box.visible and h._doors_curtain.color.a >= 0.9:
+		covered = true
+	_black_k += 1
+	if not covered and _black_k % 5 != 0:
 		return
 	var img := get_viewport().get_texture().get_image()
 	if img == null:
 		return
-	fade_n += 1
 	var bright := 0
+	var dark := 0
+	var all := 0
 	for y in range(0, img.get_height(), 6):
 		for x in range(0, img.get_width(), 6):
-			if img.get_pixel(x, y).get_luminance() > 0.15:
+			var l := img.get_pixel(x, y).get_luminance()
+			all += 1
+			if l > 0.15:
 				bright += 1
+			elif l < 0.04:
+				dark += 1
+	if not covered and dark < all * 0.97:
+		return
+	fade_n += 1
 	if bright > 12:
 		fade_leak += 1
 		_save("fade_leak")

@@ -2206,6 +2206,9 @@ func _build_doors() -> void:
 	_doors_curtain = ColorRect.new()
 	_doors_curtain.color = Color(0.01, 0.005, 0.02, 0.0)
 	_doors_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Version 447 (review of 446, fix 1): over the coin count (z 2) too, which floated alone on
+	# the black as the hall came up, the way it once did on the room fade (v437).
+	_doors_curtain.z_index = 3
 	full(_doors_curtain)
 	_doors_box.add_child(_doors_curtain)
 
@@ -2307,11 +2310,13 @@ func show_doors(doors: Array, boss_next := false) -> void:
 			tw.tween_property(inner, "modulate:a", 1.0, 0.35)
 		else:
 			inner.modulate.a = 1.0
-	_doors_curtain.color.a = 1.0 if hall else 0.0
+	# Version 447: the hall comes up out of a deep dusk, not a whole black screen (a still
+	# taken on the cut was nothing but black).
+	_doors_curtain.color.a = 0.8 if hall else 0.0
 	if hall:
 		var cw := _doors_curtain.create_tween()
 		cw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		cw.tween_property(_doors_curtain, "color:a", 0.0, 0.35)
+		cw.tween_property(_doors_curtain, "color:a", 0.0, 0.3)
 	_doors_box.visible = true
 	_doors_age = 0.0
 
@@ -5622,8 +5627,10 @@ var _perfect_tw: Tween
 func callout_at_hero(text: String, col := Color(0.6, 0.95, 1.0), big := false) -> void:
 	# Version 423 (fix 2: one banner at a time): a word over the hero clears the room banner
 	# ("Room 3") at once, instead of the two big words stacked in the middle of the screen.
-	if _banner_time > 0.25:
-		_banner_time = 0.25
+	# Version 447 (review of 446, fix 1): gone at once (at 0.25 s it still showed at 60%
+	# beside the word, two captions in one picture).
+	if _banner_time > 0.1:
+		_banner_time = 0.1
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or Game.hero == null:
 		callout(text, col)
