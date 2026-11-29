@@ -667,8 +667,16 @@ func enrage(col: Color) -> void:
 	if _tint_mat == null:
 		_tint_mat = rim
 	else:
+		# Version 450 (review of 446, fix 4): the rim goes on the END of the overlay's chain.
+		# Set as the first pass's next_pass it cut off the rest of the chain: the Cinder
+		# Colossus's glowing lava cracks (a later pass of its charring) went out in phase 2 and
+		# it turned into a black shape.
 		var m: Material = _tint_mat.duplicate()
-		m.next_pass = rim
+		var last := m
+		while last.next_pass != null:
+			last.next_pass = last.next_pass.duplicate()
+			last = last.next_pass
+		last.next_pass = rim
 		_tint_mat = m
 	_set_flash(false)
 

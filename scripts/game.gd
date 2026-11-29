@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-29m"
+const BUILD := "2026-11-29n"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1982,6 +1982,12 @@ func _room_focus() -> Vector3:
 			boss_z = minf(boss_z, _focus_for(b.global_position.z, (b as Enemy).head_top(), head_min + BOSS_HEAD_GAP))
 	if boss_z != INF and not _intro_focus:
 		z = maxf(minf(z, boss_z), minf(z, _focus_for(hz, 0.0, FRAME_BOSS_LOW)))
+		# Version 450 (review of 446, fix 4): a boss nearer the camera than the hero (the Lich
+		# blinked to the near end, the Colossus chasing up the room) keeps its face above the
+		# thumb buttons too: the aim moves toward it, as far as the hero's band below allows.
+		for b in _bosses:
+			if is_instance_valid(b) and not b.dead and b.global_position.z > hz + 1.0:
+				z = maxf(z, _focus_for(b.global_position.z, (b as Enemy).head_top() * 0.85, deck - 0.08))
 	# 4. the hero's band, last
 	var z_low := _focus_for(hz, 0.0, feet_low)   # (a smaller aim puts the hero lower on the screen)
 	var z_high := minf(_focus_for(hz, 0.0, FRAME_HIGH), _focus_for(hz, HERO_HEAD, head_min))
