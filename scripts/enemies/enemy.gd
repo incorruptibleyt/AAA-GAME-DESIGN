@@ -1491,15 +1491,20 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 			at += (cam.global_position - at).normalized() * minf(body_r(), 1.2)   # (in front of the body, not inside it)
 		# (v437, fix 5: the star was a tenth of the Tyrant; it grows with the boss's body now)
 		var big := clampf(body_r() * 1.4, 1.6, 4.2)
-		Fx.impact(at, Color(1.0, 0.96, 0.85), big * (1.25 if crit else 1.0), 0.07)
-		Fx.hit_star(at, big * (1.35 if crit else 1.0))
+		# (v443, rebuild 4: no inked star sticker over the face; the boss's body pops white and
+		# a burst of light in the shot's colour flares where the shot lands, at chest height)
+		at.y = lerpf(global_position.y, at.y, 0.7)
+		Fx.impact(at, Color(1.0, 0.96, 0.85), big * (1.1 if crit else 0.85), 0.05)
+		Fx.hit_burst(at, big * (1.3 if crit else 1.1), _hit_spark_col())
+		Fx.sparks(at, _hit_spark_col())
 	elif not dead and not is_boss and crit and amount < Actor.KILL:
 		# (v437, fix 5: a critical hit on a skeleton pops a small star too, so crits show)
 		var cam2 := get_viewport().get_camera_3d()
 		var at2 := center()
 		if cam2:
 			at2 += (cam2.global_position - at2).normalized() * radius
-		Fx.hit_star(at2, 1.1)
+		Fx.impact(at2, Color(1.0, 0.92, 0.6), 1.9, 0.05)   # (v443: a bright burst, not a star sticker)
+		Game.hit_stop(0.03)   # (and a blink of a pause, so a critical hit is felt)
 	if not dead and is_boss and amount >= max_health * 0.08 and Time.get_ticks_msec() - _big_hit_at > 400:
 		_big_hit_at = Time.get_ticks_msec()
 		_punch_scale(1.08, 0.06, 0.18)
@@ -1512,6 +1517,14 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 			_swipe.cancel()
 			_swipe = null
 			_contact_cooldown = 0.4
+
+
+## The hero's shot colour, for the sparks of a hit (bright, so they show on any boss).
+func _hit_spark_col() -> Color:
+	var h := Game.hero
+	if h != null and is_instance_valid(h):
+		return (h.shot_tint as Color).lightened(0.35)
+	return Color(1.0, 0.85, 0.5)
 
 
 static var _deaths_frame := -1

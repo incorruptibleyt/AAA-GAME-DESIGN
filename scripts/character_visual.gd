@@ -30,6 +30,12 @@ var _meshes: Array[GeometryInstance3D] = []
 var _marked: Array[GeometryInstance3D] = []
 static var _flash_mat: Material
 static var _soft_flash_mat: Material
+## Version 443 (road to 9.5, rebuild 4, "hits land"): the first blink of every hit is a
+## white pop over the whole body (POP_TIME), then the hot edge fades out as before.
+static var _pop_mat: Material
+static var _soft_pop_mat: Material
+const POP_TIME := 0.05
+var _popping := false
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
 const FOE_CHIN := deg_to_rad(30.0)
@@ -441,6 +447,7 @@ func hit() -> void:
 		return
 	_last_flash_ms = now
 	_flash = HERO_FLASH_TIME if hero_flash else FLASH_TIME
+	_popping = not hero_flash
 	_set_flash(true)
 	# Version 218 (review 4): the hero's hit starts white for 0.04 s, so it isn't told by
 	# red alone (red bats, red Shades and red bars all around in the Blood Moon).
@@ -600,7 +607,11 @@ func _process(delta: float) -> void:
 		if hero_flash and _hero_flash_mat and _flash < HERO_FLASH_TIME - 0.04 and not (Floors.hot() or Floors.blood_moon()):
 			_hero_flash_mat.set_shader_parameter("white", 0.0)   # v218: white, then red
 		if _flash <= 0.0:
+			_popping = false
 			_set_flash(false)
+		elif _popping and _flash < FLASH_TIME - POP_TIME:
+			_popping = false
+			_set_flash(true)   # (the pop is over: the hot edge, fading)
 
 	if _anim:
 		# Return to idle/run once a one-shot (attack, hit) finishes.
@@ -689,6 +700,18 @@ func _set_flash(on: bool) -> void:
 		sm.set_shader_parameter("fill", 0.26)   # (a boss: a little more over the body, its pale crystal or bone ate the edge alone)
 		sm.set_shader_parameter("edge", 1.0)
 		_soft_flash_mat = sm
+		var pm := ShaderMaterial.new()
+		pm.shader = fsh
+		pm.set_shader_parameter("col", Vector3(1.0, 1.0, 0.95))
+		pm.set_shader_parameter("fill", 0.5)   # (a blind critic: at 0.72 the face washed out)
+		pm.set_shader_parameter("edge", 0.6)
+		_pop_mat = pm
+		var spm := ShaderMaterial.new()
+		spm.shader = fsh
+		spm.set_shader_parameter("col", Vector3(1.0, 1.0, 0.95))
+		spm.set_shader_parameter("fill", 0.3)   # (a boss: lifted, not whited: at 0.42 the Tyrant's bones glowed through its crystals like an X-ray)
+		spm.set_shader_parameter("edge", 0.8)
+		_soft_pop_mat = spm
 	if _hero_flash_mat == null:
 		# Version 216 (review 2 fix #4): a red edge round the hero, painted over (not added
 		# to) the outfit, so a blue hero doesn't turn purple like an elite skeleton.
@@ -701,7 +724,7 @@ func _set_flash(on: bool) -> void:
 			+ "\tALBEDO = mix(vec3(1.0, 0.16, 0.1), vec3(1.0), white);\n\tALPHA = clamp(pow(rim, 1.4) * 1.5 + 0.2 + white * 0.2, 0.0, 0.92);\n}\n"   # (v437: 0.42 red over the body read as a red jelly blob; a hot red edge round the hero now)
 		_hero_flash_mat = ShaderMaterial.new()
 		_hero_flash_mat.shader = sh
-	var hit_mat: Material = _hero_flash_mat if hero_flash else (_soft_flash_mat if soft_flash else _flash_mat)
+	var hit_mat: Material = _hero_flash_mat if hero_flash else ((_soft_pop_mat if soft_flash else _pop_mat) if _popping else (_soft_flash_mat if soft_flash else _flash_mat))
 	if on and _body_overlay and _tint_mat != null:
 		# Version 387 (visual review of v383, fix 7): a body drawn by its overlay (the Star
 		# Eater's night sky, the Cinder Skeleton's charring) keeps it when hit, with the flash

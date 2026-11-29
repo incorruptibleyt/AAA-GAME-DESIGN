@@ -775,6 +775,84 @@ void fragment() {
 	tw.tween_callback(f.hide)
 
 
+## Version 443 (road to 9.5, rebuild 4, "hits land"): the burst where a shot strikes a boss.
+## The inked star read as force but also as a flat sticker over the boss's face (blind
+## critic); this is light, not a cut-out: eight thin rays in the shot's colour round a white
+## core, added over the body, so the boss shows through it. Gone in about a fifth of a second.
+static var _burst_sh: Shader
+static var _burst_mats := {}
+static var _bursts: Array = []
+
+static func hit_burst(pos: Vector3, size: float, col: Color) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	if _burst_sh == null:
+		_burst_sh = Shader.new()
+		_burst_sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;
+uniform float turn = 0.0;
+uniform vec4 col : source_color = vec4(1.0, 0.8, 0.4, 1.0);
+varying vec2 q;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
+		vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	q = VERTEX.xy * 2.0;
+}
+void fragment() {
+	float a = atan(q.y, q.x) + turn;
+	float r = length(q);
+	float rays = pow(abs(cos(a * 4.0)), 14.0) * (1.0 - smoothstep(0.1, 1.0, r));
+	float rays2 = pow(abs(cos(a * 4.0 + 0.39)), 30.0) * (1.0 - smoothstep(0.05, 0.6, r));
+	float core = 1.0 - smoothstep(0.0, 0.3, r);
+	ALBEDO = col.rgb * (rays * 1.8 + rays2 * 1.2) + vec3(1.0, 0.98, 0.92) * core * 1.4;
+}
+"""
+	var key := col.to_html()
+	if not _burst_mats.has(key):
+		var mats_set: Array = []
+		for t in [0.0, 0.25, 0.55]:
+			var m := ShaderMaterial.new()
+			m.shader = _burst_sh
+			m.set_shader_parameter("turn", t)
+			m.set_shader_parameter("col", col)
+			m.render_priority = 110
+			mats_set.append(m)
+		_burst_mats[key] = mats_set
+	var f: MeshInstance3D = null
+	for n in _bursts:
+		if is_instance_valid(n) and not (n as MeshInstance3D).visible:
+			f = n
+			break
+	if f == null:
+		_bursts = _bursts.filter(func(n): return is_instance_valid(n))
+		if _bursts.size() >= MAX_STARS:
+			return
+		if _impact_quad == null:
+			_impact_quad = QuadMesh.new()
+		f = MeshInstance3D.new()
+		f.mesh = _impact_quad
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(f)
+		_bursts.append(f)
+	var mats: Array = _burst_mats[key]
+	f.material_override = mats[randi() % mats.size()]
+	f.visible = true
+	f.global_position = pos
+	f.scale = Vector3(size * 0.45, size * 0.45, 1.0)
+	var old: Tween = f.get_meta("tw") if f.has_meta("tw") else null
+	if old and old.is_valid():
+		old.kill()
+	var tw := f.create_tween()
+	f.set_meta("tw", tw)
+	tw.tween_property(f, "scale", Vector3(size, size, 1.0), 0.05).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.08)
+	tw.tween_property(f, "scale", Vector3(size * 1.15, size * 0.02, 1.0), 0.07).set_ease(Tween.EASE_IN)
+	tw.tween_callback(f.hide)
+
+
 static var _impact_quad: QuadMesh
 static var _impacts: Array = []   # every hit flash made, shown or waiting
 const MAX_IMPACTS := 10
