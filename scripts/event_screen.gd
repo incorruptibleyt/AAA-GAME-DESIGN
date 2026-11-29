@@ -118,20 +118,29 @@ func _build_main() -> void:
 	_run_btn.custom_minimum_size = Vector2(440, 86)
 	_run_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_run_btn.pressed.connect(func(): _confirm(_run_btn, run_pressed.emit))
-	play.add_child(_run_btn)
+	# (v436: room above and below for the Queen's big medal, which reaches out of the button)
+	var room := MarginContainer.new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for side in ["top", "bottom"]:
+		room.add_theme_constant_override("margin_" + side, 0 if Events.frost() else 24)
+	room.add_child(_run_btn)
+	play.add_child(room)
 	# v427 (re-review of v420, fix 10): the Blood Queen herself on the way in, her face in a
 	# crimson medal on the button's end (the event's foe was nowhere on its own screen).
 	if not Events.frost() and ResourceLoader.exists(QUEEN_PIC):
 		var medal := FoeMedal.new(load(QUEEN_PIC), Color(0.9, 0.12, 0.14))
-		medal.position = Vector2(2, -8)
-		medal.size = Vector2(102, 102)
+		# (v436, re-review of v428 fix 10: bigger, breaking out of the button, so she reads as
+		# the event's foe and not a button icon.)
+		medal.position = Vector2(-18, -30)
+		medal.size = Vector2(146, 146)
 		_run_btn.add_child(medal)
 		_run_btn.custom_minimum_size.x = 470
 		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var sb := _run_btn.get_theme_stylebox(st)
 			if sb:
 				sb = sb.duplicate()
-				sb.content_margin_left = 100
+				sb.content_margin_left = 122
 				sb.content_margin_right = 14
 				_run_btn.add_theme_stylebox_override(st, sb)
 	_run_sub = Hud.label("", 16, GOLD)

@@ -2190,7 +2190,7 @@ func _door_press(i: int, on: bool) -> void:
 ## doors: Doors.describe() of each door. `boss_next`: the boss waits behind them.
 func show_doors(doors: Array, boss_next := false) -> void:
 	DamageNumber.clear_all()
-	_doors_next.text = "The boss waits beyond either one" if boss_next else "Both lead on to the next room"
+	_doors_next.text = "The boss waits behind either door" if boss_next else "Pick a door: each one leads deeper"   # (v436 copy pass)
 	var screen := get_viewport().get_visible_rect().size
 	# Where each doorway is: in the hall the camera shows (DoorHall), or two drawn arches
 	# side by side in the middle of a dark screen.
@@ -3101,7 +3101,7 @@ func _build_end() -> void:
 	_end_get_pass = get_pass
 	get_pass.pressed.connect(func(): pass_pressed.emit())
 	offer.add_child(_centered(get_pass))
-	var to_title := button("BACK TO TITLE  (RUN SAVED)", 22, Color(0.1, 0.08, 0.12, 0.9), Color(0.6, 0.55, 0.6, 0.5))
+	var to_title := button("SAVE AND QUIT", 22, Color(0.1, 0.08, 0.12, 0.9), Color(0.6, 0.55, 0.6, 0.5))
 	to_title.pressed.connect(func(): title_pressed.emit())
 	offer.add_child(_centered(to_title))
 	_end_offer_back = to_title
@@ -6509,7 +6509,9 @@ func refresh_rewards() -> void:
 	var cfg := Game._load_save()
 	var ni := BoneRoad.next_index(cfg)
 	# (v408: the road's tile shows the prize at its next step)
-	var road_kind := str(BoneRoad.STEPS[ni].kind) if ni < BoneRoad.STEPS.size() else "coins"
+	# (v436, re-review of v428 fix 9: the Bone Road's tile is its heap of bones, not the
+	# same coins as every other reward; the next prize is on the road itself)
+	var road_kind := "bones"
 	if str(_rw_tiles.road.get("kind", "")) != road_kind:
 		_rw_tiles.road.kind = road_kind
 		_tile_pic("road", LookShots.prize_rect(road_kind, 120))
@@ -7015,7 +7017,8 @@ func _fill_shop(rows: Array, coins: int) -> void:
 	if vault:
 		buy.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.cost) < int(b.cost))
 	var all := buy.size() + have.size()
-	if not spare.is_empty():
+	var maxed := not vault and buy.is_empty() and not have.is_empty()
+	if not spare.is_empty() and not maxed:
 		_armory_rows.add_child(_shop_head("SPARE COINS", "Every upgrade is maxed"))
 		for r: Dictionary in spare:
 			_armory_rows.add_child(_shop_card(r, coins))
@@ -7027,8 +7030,9 @@ func _fill_shop(rows: Array, coins: int) -> void:
 		# Version 408 (re-review of v400, fix 8: "a veteran's Upgrades tab is seven grey MAX
 		# pills"): every upgrade maxed folds into one trophy strip, and the room it frees shows
 		# what the coins can buy now: the Bazaar's look of the day and the next Legend look.
-		_armory_rows.add_child(_shop_head("MAXED", "%d / %d" % [have.size(), all]))
-		_armory_rows.add_child(_trophy_strip(have))
+		# Version 436 (re-review of v428, fix 9: "the Armory leads with the featured look"): the
+		# look of the day comes first now, then the next Legend look and the spare-coin Bone
+		# Drop, and the maxed upgrades fold to the bottom (a veteran opened on the MAX strip).
 		var star := {}
 		var legend := {}
 		for r: Dictionary in rows:
@@ -7042,6 +7046,12 @@ func _fill_shop(rows: Array, coins: int) -> void:
 			_armory_rows.add_child(_bazaar_feature(star, coins))
 		if not legend.is_empty():
 			_armory_rows.add_child(_legend_row(legend, coins))
+		if not spare.is_empty():
+			_armory_rows.add_child(_shop_head("SPARE COINS", "Every upgrade is maxed"))
+			for r: Dictionary in spare:
+				_armory_rows.add_child(_shop_card(r, coins))
+		_armory_rows.add_child(_shop_head("MAXED", "%d / %d" % [have.size(), all]))
+		_armory_rows.add_child(_trophy_strip(have))
 		return
 	if not have.is_empty():
 		_armory_rows.add_child(_shop_head("IN YOUR RUNS" if vault else "MAXED", "%d / %d" % [have.size(), all]))
@@ -7920,7 +7930,7 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 		_hide_phase()
 		refresh_looks_badge()   # NEW LOOKS and UPGRADE, with this run's coins counted
 	_end_offer.visible = v and offer
-	_end_offer_back.text = "BACK TO TITLE  (RUN SAVED)"   # (the Free Dive's says set_offer_back)
+	_end_offer_back.text = "SAVE AND QUIT"   # (the Free Dive's says set_offer_back; v436 copy pass: was "BACK TO TITLE  (RUN SAVED)")
 	if offer and Store.instance:
 		# v218 (review 4): one priced button ("GET THE CRYPT PASS" had no price).
 		# Play's own price in the player's currency; the US price only on the test build.

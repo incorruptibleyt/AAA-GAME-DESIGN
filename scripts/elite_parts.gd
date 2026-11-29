@@ -108,12 +108,21 @@ void fragment() {
 		s = max(s, 1.0 - smoothstep(0.015, 0.03, abs(r - 0.62)));
 		s = max(s, 1.0 - smoothstep(0.015, 0.03, abs(r - 0.9)));
 	}
-	ALBEDO = mix(pool, mix(col.rgb, vec3(1.0), 0.25 * s), smoothstep(0.0, 0.3, s));
-	ALPHA = max(g * g * 0.5, s * 0.9);
+	// v436 (re-review of v428, fix 8): every elite stands in a solid ring of its colour with
+	// a dark line round it, so it reads on any floor even before you know the sign
+	// (blind check: thinner, lighter and drawn under the hero's own ring, or a crowd of
+	// elites hid the hero)
+	float ring = 1.0 - smoothstep(0.018, 0.034, abs(r - 0.8));
+	float inkr = (1.0 - smoothstep(0.008, 0.02, abs(r - 0.84))) * (1.0 - ring);
+	vec3 c = mix(pool, mix(col.rgb, vec3(1.0), 0.25 * s), smoothstep(0.0, 0.3, s));
+	c = mix(c, col.rgb, ring);
+	ALBEDO = mix(c, vec3(0.05, 0.02, 0.06), inkr);
+	ALPHA = max(max(g * g * 0.5, s * 0.9), max(ring * 0.75, inkr * 0.6));
 }
 """
 	var m := ShaderMaterial.new()
 	m.shader = _shader
+	m.render_priority = -3   # (v436: under the hero's ring and every other floor mark)
 	var key := "fury" if move == "fury_hot" else move
 	m.set_shader_parameter("pool", POOL)
 	m.set_shader_parameter("kind", KIND.get(key, 0))

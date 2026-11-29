@@ -178,7 +178,7 @@ func _framing() -> Array:
 
 func _framing_far() -> Array:
 	if _duo:   # (v397: a finisher's skeleton stands beside the hero: both in the picture)
-		return [Vector3(0.85, 1.6, 7.0), Vector3(0.85, 0.95, 0)]   # (v407: the skeleton was cut by the edge)
+		return [Vector3(0.62, 1.55, 6.3), Vector3(0.62, 0.95, 0)]   # (v407: the skeleton was cut by the edge; v436: centred on the pair, nearer)
 	if steps:   # (v407: from higher up, on the line of steps walking out towards the camera)
 		return [Vector3(0, 3.6, 5.5), Vector3(0, 0.78, 0.8)]   # (the Barbarian's horns kept in)
 	if _wide:

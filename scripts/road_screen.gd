@@ -183,7 +183,11 @@ func _row(cfg: ConfigFile, i: int, b: int) -> Control:
 	h.add_theme_constant_override("separation", 8)
 	panel.add_child(h)
 	# Version 363 (visual review v357 fix 5): a picture of the prize, not just its name.
-	h.add_child(LookShots.prize_rect({"drop": "drop", "lucky": "lucky"}.get(str(s.kind), "coins"), 62, not reached))
+	# (v436: bigger coin prizes their own props: a purse, then a chest of coins)
+	var pk: String = {"drop": "drop", "lucky": "lucky"}.get(str(s.kind), "coins")
+	if pk == "coins":
+		pk = "hoard" if int(s.n) >= 180 else "purse" if int(s.n) >= 80 else "coins"
+	h.add_child(LookShots.prize_rect(pk, 62, not reached))
 	var texts := VBoxContainer.new()
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL

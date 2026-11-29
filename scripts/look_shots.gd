@@ -430,6 +430,143 @@ func _take_prize(k: String, kind: String) -> void:
 				c.rotation = Vector3(0, 0.45, 0)
 				thing.add_child(c)
 				_cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.15, 0) - Vector3(0, 0.2, 0.75)), Vector3(0, 0.2, 0.75))
+			"bones":
+				# Version 436 (re-review of v428, fix 9: "every reward is a coin pile or a chest"):
+				# the Bone Road's own picture, a heap of skulls and long bones (its currency).
+				# A skull over two crossed long bones, as on a pirate's flag: big dark eyes, so it
+				# reads as bones even at the size of a road row.
+				var ivory := StandardMaterial3D.new()
+				ivory.albedo_color = Color(0.93, 0.88, 0.74)
+				ivory.roughness = 0.6
+				var dark := StandardMaterial3D.new()
+				dark.albedo_color = Color(0.08, 0.05, 0.06)
+				dark.roughness = 0.9
+				for sd in [-1.0, 1.0]:
+					var bone := Node3D.new()
+					bone.position = Vector3(0, 0.36, -0.12)
+					bone.rotation = Vector3(0, 0, sd * 0.8)
+					thing.add_child(bone)
+					var shaft := MeshInstance3D.new()
+					shaft.mesh = Props._cone(0.045, 0.045, 0.9, 8)
+					shaft.material_override = ivory
+					bone.add_child(shaft)
+					for e in [-0.45, 0.45]:
+						for kx in [-0.045, 0.045]:
+							var knob := MeshInstance3D.new()
+							knob.mesh = Props._sphere()
+							knob.material_override = ivory
+							knob.scale = Vector3.ONE * 0.065
+							knob.position = Vector3(kx, e, 0)
+							bone.add_child(knob)
+				var skull := MeshInstance3D.new()
+				skull.mesh = Props._sphere()
+				skull.material_override = ivory
+				skull.scale = Vector3(0.25, 0.23, 0.23)
+				skull.position = Vector3(0, 0.42, 0.05)
+				thing.add_child(skull)
+				var jaw := MeshInstance3D.new()
+				var jm := BoxMesh.new()
+				jm.size = Vector3(0.26, 0.12, 0.2)
+				jaw.mesh = jm
+				jaw.material_override = ivory
+				jaw.position = Vector3(0, 0.24, 0.1)
+				thing.add_child(jaw)
+				for ex in [-0.085, 0.085]:
+					var eye := MeshInstance3D.new()
+					eye.mesh = Props._sphere()
+					eye.material_override = dark
+					eye.scale = Vector3(0.065, 0.075, 0.04)
+					eye.position = Vector3(ex, 0.43, 0.25)
+					thing.add_child(eye)
+				var nose := MeshInstance3D.new()
+				nose.mesh = Props._sphere()
+				nose.material_override = dark
+				nose.scale = Vector3(0.025, 0.035, 0.02)
+				nose.position = Vector3(0, 0.33, 0.27)
+				thing.add_child(nose)
+				for tx in [-0.06, -0.02, 0.02, 0.06]:
+					var tooth := MeshInstance3D.new()
+					var tb := BoxMesh.new()
+					tb.size = Vector3(0.012, 0.05, 0.01)
+					tooth.mesh = tb
+					tooth.material_override = dark
+					tooth.position = Vector3(tx, 0.25, 0.205)
+					thing.add_child(tooth)
+				_cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.36, 0) - Vector3(0, 0.55, 1.75)), Vector3(0, 0.55, 1.75))
+			"purse", "hoard":
+				# Version 436: a bigger heap of coins its own prop: a tied leather purse with coins
+				# spilling out (80 to 160), an open chest brimming with them (180 and up).
+				var wood := StandardMaterial3D.new()
+				wood.albedo_color = Color(0.42, 0.24, 0.12) if kind == "hoard" else Color(0.5, 0.3, 0.16)
+				wood.roughness = 0.85
+				if kind == "purse":
+					var bag := MeshInstance3D.new()
+					bag.mesh = Props._sphere()
+					bag.material_override = wood
+					bag.scale = Vector3(0.3, 0.27, 0.28)
+					bag.position = Vector3(0, 0.27, 0)
+					thing.add_child(bag)
+					var neck := MeshInstance3D.new()
+					neck.mesh = Props._cone(0.13, 0.07, 0.16, 10)
+					neck.material_override = wood
+					neck.position = Vector3(0, 0.58, 0)
+					thing.add_child(neck)
+					var tie := MeshInstance3D.new()
+					var tm := TorusMesh.new()
+					tm.inner_radius = 0.065
+					tm.outer_radius = 0.1
+					tie.mesh = tm
+					tie.material_override = mat
+					tie.position = Vector3(0, 0.52, 0)
+					thing.add_child(tie)
+					for i in 6:
+						var c := MeshInstance3D.new()
+						c.mesh = cm
+						c.material_override = mat
+						c.position = Vector3(0.18 + 0.1 * (i % 3), 0.03 + 0.04 * (i / 3), 0.2 + 0.06 * (i % 2))
+						c.rotation = Vector3(-PI / 2.0 + 0.3 * (i % 2), i * 1.1, 0)
+						thing.add_child(c)
+					thing.rotation = Vector3(0, -0.35, 0)
+				else:
+					var box := MeshInstance3D.new()
+					var bm2 := BoxMesh.new()
+					bm2.size = Vector3(0.78, 0.38, 0.5)
+					box.mesh = bm2
+					box.material_override = wood
+					box.position = Vector3(0, 0.19, 0)
+					thing.add_child(box)
+					for x in [-0.3, 0.3]:   # gold bands
+						var band := MeshInstance3D.new()
+						var bb := BoxMesh.new()
+						bb.size = Vector3(0.07, 0.4, 0.52)
+						band.mesh = bb
+						band.material_override = mat
+						band.position = Vector3(x, 0.19, 0)
+						thing.add_child(band)
+					var lid := MeshInstance3D.new()
+					var lm2 := BoxMesh.new()
+					lm2.size = Vector3(0.78, 0.07, 0.5)
+					lid.mesh = lm2
+					lid.material_override = wood
+					lid.position = Vector3(0, 0.5, -0.36)
+					lid.rotation = Vector3(-1.2, 0, 0)
+					thing.add_child(lid)
+					var rng2 := RandomNumberGenerator.new()
+					rng2.seed = 11
+					for i in 22:   # the mound of coins over the brim
+						var c := MeshInstance3D.new()
+						c.mesh = cm
+						c.material_override = mat
+						var u := rng2.randf_range(-1.0, 1.0)
+						var w := rng2.randf_range(-1.0, 1.0)
+						c.position = Vector3(u * 0.32, 0.4 + 0.14 * (1.0 - u * u) * (1.0 - w * w), w * 0.2)
+						c.scale = Vector3.ONE * 1.25
+						c.rotation = Vector3(-PI / 2.0 + rng2.randf_range(-0.5, 0.5), rng2.randf() * TAU, 0)
+						thing.add_child(c)
+					thing.rotation = Vector3(0, 0.3, 0)
+				# (from higher up for the chest, so the coins over its brim show)
+				var eye_at := Vector3(0, 1.35, 1.45) if kind == "hoard" else Vector3(0, 0.95, 1.7)
+				_cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.3, 0) - eye_at), eye_at)
 			"goals":
 				# Version 421: Today's Goals, a little slate with three ticks (it was the same gold
 				# coin as the Bone Road's tile beside it).
@@ -573,7 +710,7 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 				"wisp": [Vector3(0.45, 1.5, 2.8), Vector3(0.4, 1.05, 0)],
 				"raven": [Vector3(0.55, 2.05, 2.5), Vector3(0.45, 1.65, 0)],
 				"mimic": [Vector3(0.7, 1.15, 2.4), Vector3(0.6, 0.45, 0)],
-				"wyrm": [Vector3(1.0, 2.1, 3.3), Vector3(0.85, 1.55, 0)],
+				"wyrm": [Vector3(1.15, 2.2, 3.9), Vector3(1.0, 1.6, 0)],   # (v436: the Wyrm is bigger and wider out)
 				# (Version 397: wider, on the skeleton the finisher bursts out of.)
 				"gold_rush": [Vector3(1.4, 1.7, 4.0), Vector3(1.3, 0.62, 0)],
 				"soul_harvest": [Vector3(1.3, 1.7, 4.0), Vector3(1.2, 0.68, 0)],

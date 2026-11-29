@@ -295,7 +295,7 @@ func _build_lobby() -> void:
 		hv.add_child(Hud.label("•  " + line, 16, TEXT, HORIZONTAL_ALIGNMENT_LEFT))
 	_l_stats = Hud.label("", 16, DIM)
 	col.add_child(_l_stats)
-	col.add_child(Hud.label("Rivals are bots for now (marked BOT). Online races come next.", 16, DIM))
+	col.add_child(Hud.label("Your rivals are practice bots, each marked BOT.", 16, DIM))
 	_l_note = Hud.label("", 17, RIVAL)
 	col.add_child(_l_note)
 

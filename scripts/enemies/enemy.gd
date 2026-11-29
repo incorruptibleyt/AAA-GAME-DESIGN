@@ -277,10 +277,16 @@ func make_elite(pick := "") -> void:
 	# Version 404 (re-review of v400, fix 4): a third bigger (was 1.22), and its edges glow
 	# in its own kind's colour, wider, so a Fury, Splitter or Burst reads from across the room
 	# (all five had the same faint purple edge).
-	visual.scale *= 1.32
+	# Version 436 (re-review of v428, fix 8, "elites by body, not only a crown"): bigger still
+	# (1.32 before), a bold outline in its kind's colour round the whole body (the dark
+	# ink line the hero and bosses wear, pulsing toward white), and a solid ring of that
+	# colour round its floor sign.
+	visual.scale *= 1.38
 	# Version 372 (visual review fix 5): no purple wash. A purple glow round its edges and a
 	# purple pool with the kind's sign on the floor, and the kind's own pieces (EliteParts).
 	var own: Color = ELITE_MOVES[elite_move].col if ELITE_MOVES.has(elite_move) else Color(0.78, 0.38, 1.0)
+	visual.line_ink = own
+	visual.outline_me = true
 	visual.set_rim(Color(own, 0.85), 2.3)
 	_pool = U.floor_quad(self, Vector2(EliteParts.SIGN, EliteParts.SIGN), EliteParts.sign_mat(elite_move), Vector3(0, 0.05, 0))
 	_parts = EliteParts.dress(self, elite_move)

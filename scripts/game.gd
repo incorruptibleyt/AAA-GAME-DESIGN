@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-28l"
+const BUILD := "2026-11-28m"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1786,7 +1786,7 @@ func _lobby_looming(on: bool) -> void:
 		_lobby_red.global_position = _lobby_boss.global_position + Vector3(0.4, 2.4, -1.3)   # (behind him: a red edge round his shape)
 
 
-const LOBBY_BOSS_AT := Vector3(1.0, 0, -3.3)
+const LOBBY_BOSS_AT := Vector3(1.5, 0, -3.7)   # (v436: upstage, to one side: he stood straight behind the hero and the two read as one shape)
 var _lobby_boss_s := 0.7
 var _lobby_hid: Array[Node3D] = []
 var _lobby_hid_room: Node
@@ -4980,7 +4980,7 @@ func _win() -> void:
 			pcfg.set_value("shown", "pass_card_win", true)
 			write_save(pcfg)
 			hud.show_pass_card(true, pass_hero_def())
-	hud.show_end_title(not _daily_done and not _free_end and not _event_done and not _dive_done, "TITLE" if quick else "TITLE  (RUN SAVED)")
+	hud.show_end_title(not _daily_done and not _free_end and not _event_done and not _dive_done, "TITLE" if quick else "SAVE AND QUIT")   # (v436 copy pass: was "TITLE  (RUN SAVED)")
 	hud.show_end_loop(_loop_choice, _bank_bonus(), Loops.loop_of(floor_num) + 1)
 	if _daily_done:
 		hud.set_end_goal(_daily_goal())

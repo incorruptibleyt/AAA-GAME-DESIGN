@@ -661,7 +661,11 @@ const SHIELD_GHOST_SIZE := 2.6   # metres across (v406 was about 4.4)
 
 func _shield_slam() -> void:
 	visual.attack()
-	_shield_ghost()
+	# Version 436 (re-review of v428, fix 7: "a real slam shockwave instead of the shield
+	# disc"): no great shield in the sky; the Knight hops and drives the shield into the
+	# floor, and the shockwave is a crisp ring with dust thrown out along the ground and
+	# chunks of floor flung up (_slam).
+	_hop()
 	Game.finisher(global_position, 0.35, 0.3, Color(1, 0.95, 0.7), 0.12)
 	_invulnerable = maxf(_invulnerable, 1.2)
 	_slam(slam_reach, 3.0, 14.0)
@@ -727,6 +731,16 @@ func _shield_ghost() -> void:
 	tw.tween_callback(root.queue_free)
 
 
+## Version 436: the Knight jumps a little and comes down hard (the model only, the body
+## stays where it is).
+func _hop() -> void:
+	if visual == null:
+		return
+	var tw := visual.create_tween()
+	tw.tween_property(visual, "position:y", 0.7, 0.09).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(visual, "position:y", 0.0, 0.07).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+
 ## A solid colour no light changes (v406: the shield and the meteor's chunks).
 static func _flat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -739,10 +753,15 @@ func _slam(reach: float, mult: float, push: float) -> void:
 	# Version 386 (visual review of v383, fix 5): a thick wave in the hero's colour, a pop of
 	# light, a quick tint over the screen and cracks torn in the floor (a thin see-through
 	# ring before, which no picture of the fight could find).
-	Fx.slam_wave(global_position, bolt_color, reach, 0.3)   # (v406: quicker, the shield is the picture now)
+	# Version 436: the thick wave read as a yellow haze over the room: now a crisp white ring
+	# racing out with one in the hero's colour behind it, dust thrown flat along the ground
+	# and chunks of floor flung up, over the cracks.
+	Fx.shockwave(global_position, Color(1.0, 0.97, 0.88), reach * 1.05, 0.32)
+	Fx.shockwave(global_position, bolt_color, reach * 0.8, 0.45)
+	Fx.dust_ring(global_position, Color(0.78, 0.72, 0.66, 0.75), reach * 0.9)
 	Fx.floor_cracks(global_position, bolt_color, minf(reach * 0.65, 2.8), 1.5)
 	Fx.impact(center(), bolt_color.lerp(Color.WHITE, 0.35), 2.2)
-	Fx.dust(global_position, 30)
+	_debris(global_position, false)
 	for a: Actor in Actor.all.duplicate():
 		if a.team != Team.UNDEAD or not a.can_be_hit():
 			continue
@@ -780,9 +799,14 @@ static var _meteor_mesh: SphereMesh
 func _meteor(spot: Vector3) -> void:
 	if Room.current == null:
 		return
-	var shadow := U.floor_quad(Room.current, Vector2(1.0, 1.0), U.unlit(Color(0.05, 0.02, 0.02, 0.85), U.soft_circle()).duplicate(), spot + Vector3.UP * 0.1)
-	var warn := U.floor_quad(Room.current, Vector2(4.4, 4.4), U.unlit(Color(1, 0.6, 0.2, 0.8), U.ring()).duplicate(), spot + Vector3.UP * 0.12)
-	shadow.scale = Vector3(2.0, 1.0, 2.0)
+	# Version 436 (re-review of v428, fix 7: "a shadow ring before it lands"): the rock's own
+	# shadow, a hard dark disc, grows on the spot as it falls, and a bright target ring
+	# closes in on it, so you see where it will hit before it does (a soft orange glow
+	# before, which read as a lit floor).
+	var shadow := U.floor_quad(Room.current, Vector2(1.0, 1.0), U.unlit(Color(0.04, 0.01, 0.01, 0.9), U.soft_circle()).duplicate(), spot + Vector3.UP * 0.14)   # (over the ring's fill)
+	var warn := U.floor_quad(Room.current, Vector2(3.0, 3.0), U.unlit(Color(1, 0.78, 0.35, 0.95), U.ring()).duplicate(), spot + Vector3.UP * 0.12)
+	shadow.scale = Vector3(1.4, 1.0, 1.4)
+	warn.scale = Vector3(1.8, 1.0, 1.8)
 	var rock := Node3D.new()
 	Room.current.add_child(rock)
 	if _meteor_mesh == null:
@@ -811,7 +835,8 @@ func _meteor(spot: Vector3) -> void:
 			return
 		rock.global_position = from.lerp(spot + Vector3.UP * 0.4, pow(t, 1.6))
 		body.rotation += Vector3(0.25, 0.4, 0.1)
-		shadow.scale = Vector3.ONE * lerpf(2.0, 5.0, t)
+		shadow.scale = Vector3.ONE * lerpf(1.4, 3.0, t)
+		warn.scale = Vector3.ONE * lerpf(1.8, 0.95, t)
 		if t - last[0] > 0.08:
 			last[0] = t
 			Fx.trail(rock.global_position + Vector3.UP * 0.4, Color(1.0, 0.55, 0.15)), 0.0, 1.0, METEOR_FALL)
@@ -842,21 +867,21 @@ func _meteor(spot: Vector3) -> void:
 
 ## Version 406 (fix 6): chunks of the meteor's rock, glowing at one end, thrown out in
 ## arcs from where it lands, and gone.
-func _debris(spot: Vector3) -> void:
+func _debris(spot: Vector3, hot_rock := true) -> void:
 	if Room.current == null:
 		return
 	# (v406 critic: small dark chunks read as dirt specks on brown floors: twice the size,
 	# lighter grey stone, half of each glowing hot, and a dark edge round every chunk)
 	# (v411 re-review: the light stone read as beige sugar cubes: dark basalt now, split by a
 	# glowing seam and a hot corner, so it reads as burning rock on any floor)
-	var rock := U.mat(Color(0.17, 0.13, 0.12), 0.95)
-	var hot := _flat(Color(1.0, 0.62, 0.16))
+	var rock := U.mat(Color(0.17, 0.13, 0.12), 0.95) if hot_rock else U.mat(Color(0.25, 0.24, 0.27), 0.95)
+	var hot := _flat(Color(1.0, 0.62, 0.16)) if hot_rock else U.mat(Color(0.14, 0.13, 0.15), 0.95)   # (v436: plain dark stone for a slam)
 	var ink := _flat(Color(0.05, 0.03, 0.03))
 	ink.cull_mode = BaseMaterial3D.CULL_FRONT   # (only its back faces: an edge round the chunk)
 	for i in 8:
 		var ch := Node3D.new()
 		Room.current.add_child(ch)
-		var s := randf_range(0.42, 0.66)
+		var s := randf_range(0.42, 0.66) * (1.0 if hot_rock else 0.6)
 		var o := U.box(ch, Vector3(s, s * 0.8, s * 1.1) * 1.18, ink)
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var b := U.box(ch, Vector3(s, s * 0.8, s * 1.1), rock)
@@ -938,7 +963,99 @@ var _spin_waves := 0
 static var _blades_mat: ShaderMaterial
 var _blades: MeshInstance3D
 
+## Version 436 (re-review of v428, fix 7: "real spinning axes in the whirlwind"): the painted
+## crescents read as a paper fan. Now three copies of the axe the Barbarian really holds (any
+## look's axe) whirl round him at waist height, laid flat, blades out; the painted trails on
+## the floor stay under them. Falls back to the painted blades if no axe is found.
+const WHIRL_AXES := 3
+const WHIRL_AXE_R := 1.95
+const WHIRL_AXE_LEN := 1.75   # metres, handle to head
+var _axes: Node3D
+
+
+func _axe_source() -> MeshInstance3D:
+	if visual == null:
+		return null
+	for pat in ["*Axe*", "*axe*"]:
+		for n in visual.find_children(pat, "MeshInstance3D", true, false):
+			if (n as MeshInstance3D).is_visible_in_tree() and (n as MeshInstance3D).mesh != null:
+				return n
+	for b in visual.find_children("*", "BoneAttachment3D", true, false):
+		if str((b as BoneAttachment3D).bone_name) == "handslot.r":
+			for n in b.find_children("*", "MeshInstance3D", true, false):
+				if (n as MeshInstance3D).is_visible_in_tree() and (n as MeshInstance3D).mesh != null:
+					return n
+	return null
+
+
+func _axes_show(on: bool) -> bool:
+	if not on:
+		if _axes:
+			_axes.visible = false
+		return true
+	if _axes == null:
+		var src := _axe_source()
+		if src == null:
+			return false
+		_axes = Node3D.new()
+		_axes.name = "WhirlAxes"
+		add_child(_axes)
+		_axes.position = Vector3.UP * 0.95
+		var ab := src.mesh.get_aabb()
+		var sz := ab.size
+		# its longest side is the handle: lay that out along +X (away from the Barbarian,
+		# head outward), its thinnest side up, so from above you see the whole axe
+		var ax := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+		var lens := [sz.x, sz.y, sz.z]
+		var order := [0, 1, 2]
+		order.sort_custom(func(a: int, b: int): return lens[a] > lens[b])
+		var long_v: Vector3 = ax[order[0]]
+		var wide_v: Vector3 = ax[order[1]]
+		var thin_v: Vector3 = ax[order[2]]
+		# a basis that takes the mesh's long axis to +X, its wide axis to -Z, its thin axis to +Y
+		var to_mesh := Basis(long_v, thin_v, -wide_v)   # columns: where X, Y, Z of the axe come from
+		if to_mesh.determinant() < 0.0:   # (a turn, never a mirror)
+			to_mesh = Basis(long_v, thin_v, wide_v)
+		var b := to_mesh.inverse()
+		var k := WHIRL_AXE_LEN / maxf(lens[order[0]], 0.01)
+		b = b.scaled(Vector3.ONE * k)
+		# the head is the end farther from the grip (the mesh's origin)
+		var head_out := 1.0 if ab.get_center().dot(long_v) >= 0.0 else -1.0
+		for i in WHIRL_AXES:
+			var arm := Node3D.new()
+			_axes.add_child(arm)
+			arm.rotation.y = TAU * i / WHIRL_AXES
+			var mi := MeshInstance3D.new()
+			mi.mesh = src.mesh
+			for j in src.mesh.get_surface_count():
+				mi.set_surface_override_material(j, src.get_active_material(j))
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var flip := Basis(Vector3.UP, PI) if head_out < 0.0 else Basis.IDENTITY
+			var bb := flip * b
+			# the grip sits at WHIRL_AXE_R - half the axe, so the axe spans out to the edge
+			mi.transform = Transform3D(Basis(Vector3.RIGHT, -0.35) * bb, Vector3(WHIRL_AXE_R - WHIRL_AXE_LEN * 0.45, 0, 0))
+			arm.add_child(mi)
+			# two fading after-images behind each axe, in the hero's colour, so a still frame
+			# shows them sweeping round (blind check of v436: alone they looked frozen)
+			for g in 2:
+				var ghost := MeshInstance3D.new()
+				ghost.mesh = src.mesh
+				var gm := U.unlit(Color(shot_tint.lerp(Color.WHITE, 0.35), 0.42 - 0.2 * g)).duplicate() as StandardMaterial3D
+				gm.no_depth_test = false
+				ghost.material_override = gm
+				ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var turn := Basis(Vector3.UP, -0.3 * (g + 1))
+				ghost.transform = Transform3D(turn, Vector3.ZERO) * mi.transform
+				arm.add_child(ghost)
+	_axes.visible = true
+	return true
+
+
 func _blades_show(on: bool) -> void:
+	if _axes_show(on) and on:
+		if _blades:
+			_blades.visible = false
+		return
 	if not on:
 		if _blades:
 			_blades.visible = false
@@ -1032,6 +1149,8 @@ func _whirlwind(delta: float) -> void:
 	_spin_left -= delta
 	_storm_show(_spin_left > 0.0 and not dead)
 	visual.rotation.y += delta * 22.0
+	if _axes and _axes.visible:
+		_axes.rotation.y += delta * 14.0
 	_spin_tick -= delta
 	if _spin_tick <= 0.0:
 		_spin_tick = 0.16

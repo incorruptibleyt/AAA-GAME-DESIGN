@@ -154,6 +154,16 @@ func _init() -> void:
 	_prize = Hud.label("", 28, Hud.GOLD)
 	_prize.custom_minimum_size = Vector2(0, 70)   # was 110: the rarity and prize read as one
 	col.add_child(_prize)
+	# Version 436 (re-review of v428, fix 10: "one cheap offer layout for 25k..1M"): a look on
+	# sale you can't afford yet shows how far your coins have come, as a bar.
+	_save_bar = Hud.TileBar.new()
+	_save_bar.custom_minimum_size = Vector2(340, 18)
+	_save_bar.col = Hud.GOLD
+	_save_bar.visible = false
+	var sbox := CenterContainer.new()
+	sbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sbox.add_child(_save_bar)
+	col.add_child(sbox)
 	_action = Hud.button("TAP TO OPEN", 30, Color(0.3, 0.2, 0.06, 0.97), Hud.GOLD)
 	_action.custom_minimum_size = Vector2(340, 86)
 	_action.pressed.connect(_tap)
@@ -345,6 +355,9 @@ func reveal_feats(list: Array) -> void:
 
 ## The Bone Bazaar's look on show: the hero wearing it, its name and price, BUY and BACK.
 ## o: {name, kind, look, hero, preview, price, owned, afford}
+var _save_bar: Hud.TileBar
+
+
 func show_offer(o: Dictionary) -> void:
 	_offer = o
 	_feat_mode = false
@@ -383,6 +396,7 @@ func show_offer(o: Dictionary) -> void:
 	_wear.visible = true
 	_offer_buttons()
 	_action.text = "BACK"
+	_action.modulate = Color(0.8, 0.76, 0.84)   # (v436: BUY is the big bright one, BACK steps back)
 	_show_later(false)
 	_odds_btn.visible = false
 	Sfx.play("click")
@@ -398,8 +412,11 @@ func _offer_buttons() -> void:
 		_prize.text = "Yours! Every hero wears it." if _offer.get("worn", false) else "Yours! Wear it, and every hero has it."
 	else:
 		_prize.text = "Yours! Wear it any time on the Style screen." if owned else \
-				("Buy it once, keep it for good." if afford else "You need %s more coins." % Hud.thousands(int(_offer.price) - Game.coins))
+				("Buy it once, keep it for good." if afford else "%s more coins to go. Every run earns coins." % Hud.thousands(int(_offer.price) - Game.coins))
 	_prize.label_settings.font_color = Color(0.7, 1, 0.7) if owned else (Color(0.9, 0.88, 0.95) if afford else Color(0.75, 0.7, 0.68))
+	_save_bar.visible = not owned and not afford and int(_offer.price) > 0
+	if _save_bar.visible:
+		_save_bar.set_ratio(float(Game.coins) / float(int(_offer.price)))
 
 
 ## Bought: coins fly out of the purse, and BUY turns into WEAR IT.
@@ -449,6 +466,8 @@ func _next_feat() -> void:
 	_wear.disabled = false
 	_wear.text = "WEAR IT"
 	_action.text = "NEXT" if not _feat_queue.is_empty() else "DONE"
+	_action.modulate = Color.WHITE
+	_save_bar.visible = false
 	_show_later(false)
 	_odds_btn.visible = false
 	Sfx.play("victory", 0.8)
@@ -510,6 +529,8 @@ func _ready_next() -> void:
 	_prize.label_settings.font_color = Color(0.8, 0.78, 0.85)
 	_prize.label_settings.font_size = 22
 	_action.text = "TAP TO OPEN"
+	_action.modulate = Color.WHITE
+	_save_bar.visible = false
 	_show_later(true)
 	_update_pity()
 	_art.queue_redraw()
@@ -717,6 +738,8 @@ func _reveal() -> void:
 	_count.text = "%d more waiting" % _left if _left > 0 else "All opened!"
 	_update_pity()
 	_action.text = "OPEN NEXT" if _left > 0 else "DONE"
+	_action.modulate = Color.WHITE
+	_save_bar.visible = false
 	_show_later(_left > 0)
 	Sfx.play("victory" if _shown_tier >= 3 else ("upgrade" if _shown_tier >= 1 else "coin"), 0.7)
 	if _result.get("kind", "") == "coins":

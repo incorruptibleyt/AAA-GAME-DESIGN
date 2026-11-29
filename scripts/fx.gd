@@ -14,10 +14,10 @@ static var _bursts_now := 0
 
 ## `shape`: "glow" (a soft light added to what's behind it), "soft" (a soft puff painted
 ## over it), "dot" (a crisp round spark) or "glint" (a four-pointed star). See _shaped.
-static func _burst(pos: Vector3, count: int, color: Color, size: float, speed: float, life: float, gravity: float, capped := false, shape := "glow") -> void:
+static func _burst(pos: Vector3, count: int, color: Color, size: float, speed: float, life: float, gravity: float, capped := false, shape := "glow") -> CPUParticles3D:
 	var world := Game.world
 	if world == null:
-		return
+		return null
 	if capped:
 		var frame := Engine.get_process_frames()
 		if frame != _burst_frame:
@@ -25,7 +25,7 @@ static func _burst(pos: Vector3, count: int, color: Color, size: float, speed: f
 			_bursts_now = 0
 		_bursts_now += 1
 		if _bursts_now > BURSTS_PER_FRAME:
-			return
+			return null
 	_burst_material()
 
 	var p := _take_burst(world)
@@ -45,8 +45,24 @@ static func _burst(pos: Vector3, count: int, color: Color, size: float, speed: f
 	p.color = color
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.15
+	p.flatness = 0.0   # (dust_ring lays its emitter flat; pooled emitters are shared)
 	p.position = pos
 	p.restart()
+	return p
+
+
+## Version 436 (re-review of v428, fix 7): a ring of dust thrown out flat along the ground
+## from `pos` to about `radius` metres, the visible front of a slam's shockwave.
+static func dust_ring(pos: Vector3, color: Color, radius: float, count := 40, life := 0.45) -> void:
+	var p := _burst(pos, count, color, 1.3, radius / life * 1.25, life, 0.0, false, "soft")
+	if p:
+		p.direction = Vector3.RIGHT
+		p.flatness = 1.0
+		p.initial_velocity_min = radius / life * 1.0
+		p.damping_min = 0.0
+		p.damping_max = 0.5
+		p.position = pos + Vector3.UP * 0.35
+		p.restart()
 
 
 ## Finished bursts wait here to be used again, instead of a new emitter (and a free a moment

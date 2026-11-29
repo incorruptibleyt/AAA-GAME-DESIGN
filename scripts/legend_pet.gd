@@ -1439,8 +1439,8 @@ func _nearest_enemy(reach: float) -> Node3D:
 const WYRM_SIZES := [0.72, 0.8, 0.88, 1.0, 1.08, 1.08, 1.0, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.45, 0.39, 0.34]
 const WYRM_CHEST := 3   # (the first vertebra with ribs; the wings grow from it)
 ## On a pedestal: its size, and how far to the hero's side its loop lies.
-const WYRM_STAGE := 1.15
-const WYRM_STAGE_X := -0.78
+const WYRM_STAGE := 1.55   # (v436: 1.15 was a small purple scribble by the helmet)
+const WYRM_STAGE_X := -0.98
 const WYRM_BONE := Color(0.93, 0.9, 0.82)
 const WYRM_OLD := Color(0.7, 0.65, 0.56)
 const WYRM_DARK := Color(0.05, 0.025, 0.08)

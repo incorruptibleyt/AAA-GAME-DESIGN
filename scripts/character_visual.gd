@@ -44,6 +44,9 @@ static var _rim_shader: Shader
 static var outlines := true
 ## Set before build(): this character gets the outline.
 var outline_me := false
+## Version 436 (re-review of v428, fix 8): an elite's outline in its kind's colour (alpha 0
+## for the plain dark ink). Set with outline_me, then set_rim or set_tint to redraw.
+var line_ink := Color(0, 0, 0, 0)
 static var _outline_shader: Shader
 const OUTLINE_INK := Color(0.07, 0.035, 0.1)
 ## Outline width as a share of the screen height (about 3 pixels on a 1200-pixel screen).
@@ -884,6 +887,10 @@ func _with_outline(inner: Material) -> Material:
 	if _outlined.has(inner):
 		return _outlined[inner]
 	var m := outline_material()
+	if line_ink.a > 0.0:
+		m.set_shader_parameter("ink", line_ink)
+		m.set_shader_parameter("ink2", line_ink.lerp(Color.WHITE, 0.45))
+		m.set_shader_parameter("width", OUTLINE_WIDTH * 1.5)
 	if team_line and _aura.is_empty():
 		m.set_shader_parameter("ink", TEAM_INK)
 		m.set_shader_parameter("ink2", TEAM_INK)

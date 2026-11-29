@@ -143,12 +143,16 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.0, 0.07, d2 - d1);
 	vec3 facet = mix(vec3(0.36, 0.11, 0.68), vec3(0.86, 0.64, 1.0), fract(h * 7.31));
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
-	ALBEDO = facet;
 	ROUGHNESS = 0.16;
 	METALLIC = 0.25;
 	SPECULAR = 0.9;
-	EMISSION = facet * 0.32 + vec3(0.92, 0.75, 1.0) * edge * 0.55 + vec3(0.72, 0.42, 1.0) * rim * 0.45;
-	ALPHA = crystal * 0.96;
+	// (v435: the bone between the crystals stained a dusky violet, so no pale tan skeleton
+	// shows through its crystal body)
+	vec3 stain = vec3(0.4, 0.27, 0.58);
+	ALBEDO = mix(stain, facet, crystal);
+	EMISSION = (facet * 0.32 + vec3(0.92, 0.75, 1.0) * edge * 0.55 + vec3(0.72, 0.42, 1.0) * rim * 0.45) * crystal
+		+ (stain * 0.25 + vec3(0.6, 0.35, 0.95) * rim * 0.5) * (1.0 - crystal);
+	ALPHA = mix(0.8, 0.96, crystal);
 }
 """
 	var m := ShaderMaterial.new()
@@ -168,7 +172,16 @@ static func _mat(key: String) -> Material:
 			"eye": _meshes[k] = U.unlit(Color(1.0, 0.2, 0.75))   # (v405: hot magenta in a dark socket on the pale face)
 			"geode": _meshes[k] = U.mat(Color(0.93, 0.88, 1.0), 0.2, 0.15)   # (pale, against its purple body)
 			"socket": _meshes[k] = U.mat(Color(0.06, 0.02, 0.1), 0.6)
+			"eye_hot": _meshes[k] = U.unlit(Color(1.0, 0.86, 0.97))   # (v435: the white-hot heart of each eye)
 			"skull": _meshes[k] = U.mat(Color(0.58, 0.34, 0.96), 0.1, 0.45)   # v424: lilac crystal, lit from inside
+			"pool":
+				var p := StandardMaterial3D.new()
+				p.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				p.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				p.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+				p.albedo_texture = U.soft_circle()
+				p.albedo_color = Color(0.55, 0.3, 0.9, 0.5)
+				_meshes[k] = p
 			"glow":
 				var g := StandardMaterial3D.new()
 				g.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -181,6 +194,111 @@ static func _mat(key: String) -> Material:
 				g.albedo_color = Color(0.8, 0.5, 1.0, 0.55)
 				_meshes[k] = g
 	return _meshes[k]
+
+
+## Version 435 (Jesse: "crystal tyrant looks cheap"): its crystals were smooth-shaded sticks
+## of one flat pink, like plastic. Now each is a cut gem: flat facets, dark violet at the root
+## going pale and glowing toward the point, a bright line along every edge, some facets
+## catching the light. One shader for every crystal it wears (and its skull); the shade of
+## each crystal rides in its vertex colour's alpha, the edges in UV.x (side facets) and in
+## the colour's rgb (three-cornered facets), the length in UV.y (0 root, 1 point).
+static func _gem_mat() -> ShaderMaterial:
+	if _meshes.has("gem_mat"):
+		return _meshes["gem_mat"]
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode cull_back;
+varying vec3 mn;
+void vertex() { mn = NORMAL; }
+void fragment() {
+	float h = fract(sin(dot(floor(mn * 5.0 + 0.5), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	float t = UV.y;
+	float s = COLOR.a;
+	vec3 deep = vec3(0.28, 0.1, 0.54);
+	vec3 pale = vec3(0.9, 0.74, 1.0);
+	vec3 body = mix(deep, pale, clamp(0.08 + 0.6 * t + 0.32 * s + (h - 0.5) * 0.34, 0.0, 1.0));
+	float e = min(min(UV.x, 1.0 - UV.x), min(COLOR.r, min(COLOR.g, COLOR.b)));
+	float edge = 1.0 - smoothstep(0.0, 0.07, e);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	ALBEDO = body * 0.65;
+	ROUGHNESS = 0.07;
+	SPECULAR = 1.0;
+	METALLIC = 0.15;
+	// (the edge lines faint at the root and bright toward the point, where light would catch
+	// a cut crystal: all one weight they read as a wire frame)
+	EMISSION = body * (0.16 + 0.6 * t * t) + vec3(1.0, 0.88, 1.0) * edge * (0.04 + 0.6 * t * t)
+		+ vec3(0.8, 0.55, 1.0) * rim * 0.75 + body * step(0.86, h) * 0.3;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	_meshes["gem_mat"] = m
+	return m
+
+
+## One flat facet into `st` (Godot's front faces wind clockwise): `pts` round it in order,
+## turned to face away from `inside`; `uv` and `bary` (the edge markers) one per corner.
+static func _facet(st: SurfaceTool, pts: Array, uv: Array, bary: Array, shade: float, inside: Vector3) -> void:
+	var n: Vector3 = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
+	var mid := Vector3.ZERO
+	for p: Vector3 in pts:
+		mid += p / pts.size()
+	if n.dot(mid - inside) < 0.0:   # (turn it to face outward)
+		pts = pts.duplicate()
+		uv = uv.duplicate()
+		bary = bary.duplicate()
+		pts.reverse()
+		uv.reverse()
+		bary.reverse()
+		n = -n
+	for tri in ([[0, 1, 2]] if pts.size() == 3 else [[0, 1, 2], [0, 2, 3]]):
+		for k in [tri[0], tri[2], tri[1]]:
+			var b: Vector3 = bary[k]
+			st.set_normal(n)
+			st.set_uv(uv[k])
+			st.set_color(Color(b.x, b.y, b.z, shade))
+			st.add_vertex(pts[k])
+
+
+## One gem crystal into `st`: a six-sided shaft from `base` along `dir`, `ln` long and `r`
+## round (a little narrower at its root), and a point on top; `shade` 0 deep violet .. 1 pale.
+static func _xtal(st: SurfaceTool, base: Vector3, dir: Vector3, ln: float, r: float, shade: float, sides := 6) -> void:
+	var up := dir.normalized()
+	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+	var fwd := side.cross(up)
+	var tip := r * 1.9
+	var top := base + up * ln
+	var apex := top + up * tip
+	var tv := ln / (ln + tip)
+	var turn := fposmod(base.x * 7.3 + base.y * 3.1 + base.z * 5.7, 1.0) * TAU / sides   # each turned its own way
+	var lo := []
+	var hi := []
+	for i in sides:
+		var a := turn + TAU * i / sides
+		var o := side * cos(a) + fwd * sin(a)
+		lo.append(base + o * r * 0.9)
+		hi.append(top + o * r)
+	var none := Vector3.ONE
+	for i in sides:
+		var j := (i + 1) % sides
+		var mid := base + up * ln * 0.5
+		_facet(st, [lo[i], lo[j], hi[j], hi[i]], [Vector2(0, 0), Vector2(1, 0), Vector2(1, tv), Vector2(0, tv)], [none, none, none, none], shade, mid)
+		_facet(st, [hi[i], hi[j], apex], [Vector2(0.5, tv), Vector2(0.5, tv), Vector2(0.5, 1.0)], [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)], shade, top)
+
+
+## Crystals [base, dir, length, radius, shade] baked into one gem mesh.
+static func _cluster(key: String, list: Array) -> ArrayMesh:
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c: Array in list:
+		_xtal(st, c[0], c[1], c[2], c[3], c[4])
+	var am := st.commit()
+	am.surface_set_material(0, _gem_mat())
+	_meshes[key] = am
+	return am
 
 
 ## Version 424: a skull cut from one crystal, flat facets (each its own shade in the light):
@@ -203,7 +321,9 @@ static func _crystal_skull_mesh() -> ArrayMesh:
 				var k := clampf(-p.y / 0.3, 0.0, 1.0)
 				p.x *= 1.0 - 0.32 * k
 				p.z *= 1.0 - (0.15 if p.z > 0.0 else 0.5) * k
-			p.z = minf(p.z, 0.27)   # a flat face
+			# v435: the face two planes meeting at a ridge down the middle (one flat plate read
+			# as a mask over its mouth)
+			p.z = minf(p.z, 0.29 - 0.12 * absf(p.x) / 0.33)
 			row.append(p)
 		pts.append(row)
 	var st := SurfaceTool.new()
@@ -218,71 +338,99 @@ static func _crystal_skull_mesh() -> ArrayMesh:
 				var n: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0])
 				if n.length_squared() < 1e-10:
 					continue
-				n = n.normalized()
-				if n.dot((tri[0] + tri[1] + tri[2]) / 3.0) < 0.0:
-					n = -n
-					tri = [tri[0], tri[2], tri[1]]
-				for j2 in [0, 2, 1]:   # (Godot's front faces wind clockwise)
-					st.set_normal(n)
-					st.add_vertex(tri[j2])
+				# (v435: cut-gem facets, each edged, paler toward the crown of the head)
+				# (no edge lines across the flat face, where many facets lie in one plane)
+				var v := 0.45 + 0.4 * clampf(((tri[0] + tri[1] + tri[2]) / 3.0).y / 0.3, -1.0, 1.0)
+				var flat := false
+				for p: Vector3 in tri:
+					flat = flat or absf(p.z - (0.29 - 0.12 * absf(p.x) / 0.33)) < 0.0005
+				var bary := [Vector3.ONE, Vector3.ONE, Vector3.ONE] if flat else [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]
+				_facet(st, tri, [Vector2(0.5, v), Vector2(0.5, v), Vector2(0.5, v)], bary, 0.35, Vector3.ZERO)
 	var am := st.commit()
+	am.surface_set_material(0, _gem_mat())
 	_meshes["skull_mesh"] = am
 	return am
+
+
+## Its shoulder crystals (chest-bone space, for BossBodies._tyrant): two great ones a side,
+## thrown back (v413), cut gems now (v435) where they were smooth pink cones.
+static func shoulder_mesh() -> ArrayMesh:
+	var list := []
+	for side in [-1.0, 1.0]:
+		for k in 2:
+			var b := Basis.from_euler(Vector3(-0.7 + 0.2 * k, 0.3 * k, -side * (0.6 + 0.3 * k)))
+			var ln := 0.85 - 0.2 * k
+			var r := 0.17 - 0.03 * k
+			var mid := Vector3(side * (0.5 + 0.08 * k), 0.12 + ln * 0.5, -0.3 + 0.1 * k)   # (U.cone turned round its middle)
+			var up := b * Vector3.UP
+			list.append([mid - up * ln * 0.5, up, ln * 0.75, r * 0.8, 0.2 if k == 0 else 0.7])
+	return _cluster("shoulders", list)
+
+
+## Version 435: its brows and jaw (face space, +Z the face, the eyes at y 0.5): a crystal
+## brow over each eye slanting down to the nose, a lower jaw of short dark crystals jutting
+## forward under the maw, and pale fangs hanging over it.
+static func _face_mesh() -> ArrayMesh:
+	var list := []
+	for sx in [-1.0, 1.0]:
+		list.append([Vector3(sx * 0.03, 0.56, 0.27), Vector3(sx * 1.0, 0.42, -0.25), 0.17, 0.035, 0.85])
+		list.append([Vector3(sx * 0.2, 0.64, 0.2), Vector3(sx * 0.7, 1.0, -0.3), 0.1, 0.03, 0.7])
+	for k in 3:
+		var x := (k - 1) * 0.12
+		list.append([Vector3(x, 0.26, 0.08), Vector3(x * 1.2, -0.45, 1.0), 0.12, 0.075, 0.05])
+	for k in 4:
+		var x := (k - 1.5) * 0.075
+		list.append([Vector3(x, 0.32, 0.23), Vector3(x * 0.6, -1.0, 0.2), 0.05, 0.026, 0.95])
+	return _cluster("face", list)
 
 
 ## The crown (head-bone space, +Z the face; the skull reaches 0.92 up): crystals bursting
 ## out of the top of its skull in a ring, leaning out, the one over its brow the tallest.
 static func _crown_mesh() -> ArrayMesh:
-	if _meshes.has("crown"):
-		return _meshes["crown"]
-	var parts := []
+	var list := []
 	for i in 7:
 		var a := PI * 0.5 + TAU * i / 7.0   # i = 0 over the brow (+Z)
 		var out := Vector3(cos(a), 0.0, sin(a))
 		var front := 0.5 + 0.5 * out.z
-		var base := Vector3(0, 0.76, -0.02) + out * 0.27
-		var ln := 0.2 + 0.24 * front
-		Props._prism(parts, base, out * 0.6 + Vector3.UP, ln, 0.06 + 0.025 * front, _mat("pale" if i % 2 == 0 else "crystal"))
+		var base := Vector3(0, 0.74, -0.02) + out * 0.25
+		list.append([base, out * 0.6 + Vector3.UP, 0.2 + 0.24 * front, 0.06 + 0.025 * front, 0.75 if i % 2 == 0 else 0.4])
 	# A short one straight up in the middle.
-	Props._prism(parts, Vector3(0, 0.84, -0.04), Vector3(0.05, 1, -0.1), 0.24, 0.07, _mat("crystal"))
-	_meshes["crown"] = Props._bake(parts)
-	return _meshes["crown"]
+	list.append([Vector3(0, 0.82, -0.04), Vector3(0.05, 1, -0.1), 0.24, 0.07, 0.5])
+	return _cluster("crown", list)
 
 
 ## The ridge on its back (chest-bone space, +Z its front, its back at z -0.36): great
 ## crystals fanning up and back from between its shoulders, the middle one the tallest,
 ## smaller ones round their roots, and two jutting from each shoulder.
 static func _ridge_mesh() -> ArrayMesh:
-	if _meshes.has("ridge"):
-		return _meshes["ridge"]
-	var parts := []
+	var list := []
 	var big := [[0.0, 0.6, 0.095], [0.18, 0.48, 0.085], [-0.18, 0.5, 0.085], [0.34, 0.34, 0.07], [-0.34, 0.36, 0.07]]
 	for b: Array in big:
 		var x: float = b[0]
-		Props._prism(parts, Vector3(x, 0.24, -0.3), Vector3(x * 1.4, 1.0, -0.7), b[1], b[2], _mat("crystal" if absf(x) < 0.25 else "deep"))
+		list.append([Vector3(x, 0.22, -0.3), Vector3(x * 1.4, 1.0, -0.7), b[1], b[2], 0.45 if absf(x) < 0.25 else 0.15])
 	for i in 6:
 		var x := -0.4 + i * 0.16
-		Props._prism(parts, Vector3(x, 0.1, -0.33), Vector3(x * 1.8, 0.5, -1.0), 0.16, 0.045, _mat("pale"))
+		list.append([Vector3(x, 0.08, -0.32), Vector3(x * 1.8, 0.5, -1.0), 0.16, 0.045, 0.8])
 	for sd in [-1.0, 1.0]:
-		Props._prism(parts, Vector3(sd * 0.36, 0.38, -0.02), Vector3(sd * 1.0, 1.0, -0.2), 0.24, 0.06, _mat("crystal"))
-		Props._prism(parts, Vector3(sd * 0.4, 0.32, 0.1), Vector3(sd * 1.0, 0.45, 0.35), 0.16, 0.045, _mat("pale"))
-	_meshes["ridge"] = Props._bake(parts)
-	return _meshes["ridge"]
+		list.append([Vector3(sd * 0.36, 0.36, -0.02), Vector3(sd * 1.0, 1.0, -0.2), 0.24, 0.06, 0.45])
+		list.append([Vector3(sd * 0.4, 0.3, 0.1), Vector3(sd * 1.0, 0.45, 0.35), 0.16, 0.045, 0.8])
+	return _cluster("ridge", list)
 
 
-## Its right fist, a lump of raw amethyst: crystals jutting every way out of a knot of rock.
+## Its right fist, a lump of raw amethyst: crystals jutting every way out of a knot of dark
+## crystal (v435: the knot was a ball of black rock, and the whole read as a mace).
 static func _fist_mesh() -> ArrayMesh:
-	if _meshes.has("fist"):
-		return _meshes["fist"]
-	var parts := []
-	parts.append([Props._sphere(), Props._xf(Vector3(0, 0.05, 0), Vector3(0.22, 0.2, 0.22)), _mat("rock")])
+	var list := []
+	var at := Vector3(0, 0.05, 0)
+	# The knot: short fat crystals of the deepest violet, crowded together.
+	for d: Vector3 in [Vector3(0, 1, 0.2), Vector3(0.8, -0.3, 0.4), Vector3(-0.8, -0.2, 0.3), Vector3(0.1, -0.5, -0.9), Vector3(0, -1, 0.3)]:
+		list.append([at - d.normalized() * 0.1, d, 0.14, 0.12, 0.0])
 	var dirs := [Vector3(0, 1, 0), Vector3(1, 0.4, 0.2), Vector3(-1, 0.5, 0.1), Vector3(0.2, 0.3, 1), Vector3(-0.3, 0.2, -1),
 		Vector3(0.7, -0.6, 0.5), Vector3(-0.6, -0.7, -0.4), Vector3(0.6, 0.8, -0.6)]
 	for i in dirs.size():
 		var d: Vector3 = dirs[i].normalized()
-		Props._prism(parts, Vector3(0, 0.05, 0) + d * 0.12, d, 0.22 + 0.14 * float(i % 3 == 0), 0.07 + 0.02 * float(i % 2 == 0), _mat("crystal" if i % 2 == 0 else "pale"))
-	_meshes["fist"] = Props._bake(parts)
-	return _meshes["fist"]
+		list.append([at + d * 0.1, d, 0.22 + 0.14 * float(i % 3 == 0), 0.07 + 0.02 * float(i % 2 == 0), 0.45 if i % 2 == 0 else 0.8])
+	return _cluster("fist", list)
 
 
 ## A runaway cart (rolling along +Z, its length, its lantern at the front): the mine's own
@@ -343,29 +491,28 @@ func _dress() -> void:
 		face.position = Vector3(0, 0.08, 0.05)
 		# Version 424 (re-review of v420, fix 4): a real crystal skull (a faceted amethyst
 		# dome, cheekbones and a jaw), not the pale six-sided gem the critics called a white box.
+		# Version 435 (Jesse: "looks cheap"): cut like a gem, and a face that glares: the round
+		# black goggles and the flat plate over its mouth gone for slanted burning eyes under
+		# crystal brows, and a jaw of crystals round a glowing maw.
 		var skull := MeshInstance3D.new()
 		skull.mesh = _crystal_skull_mesh()
-		skull.material_override = _mat("skull")
+		skull.material_override = _gem_mat()
 		skull.position = Vector3(0, 0.52, 0.0)
 		face.add_child(skull)
-		BossBodies._gem(face, Vector3(0, 0.2, 0.17), Vector3(0.34, 0.16, 0.26), _mat("skull"), 6, Vector3(0, PI / 6.0, 0))   # the jaw
+		var brows := MeshInstance3D.new()
+		brows.mesh = _face_mesh()
+		brows.material_override = _gem_mat()
+		face.add_child(brows)
 		for sx in [-1.0, 1.0]:
-			var sock := U.sphere(face, 0.1, _mat("socket"), Vector3(sx * 0.13, 0.5, 0.3))
-			sock.scale = Vector3(1.2, 1.0, 0.7)
-		BossBodies._shard(face, Vector3(0, 0.37, 0.33), Vector3(0, 0.44, 0.335), 0.08, _mat("socket"), 3)   # the nose
-		for k in 3:   # crystal fangs under the face
-			var fx := (k - 1) * 0.14
-			BossBodies._shard(face, Vector3(fx, 0.2, 0.3), Vector3(fx * 1.1, -0.06 + 0.04 * absf(k - 1), 0.36), 0.07, FoeBodies._m("amethyst"), 4)
+			var slant := Vector3(0, 0, PI * 0.5 + sx * 0.36)
+			BossBodies._gem(face, Vector3(sx * 0.125, 0.5, 0.25), Vector3(0.11, 0.28, 0.1), _mat("socket"), 6, slant)
+			BossBodies._gem(face, Vector3(sx * 0.125, 0.5, 0.3), Vector3(0.055, 0.22, 0.04), _mat("eye"), 6, slant)
+			BossBodies._gem(face, Vector3(sx * 0.12, 0.5, 0.325), Vector3(0.026, 0.11, 0.03), _mat("eye_hot"), 6, slant)
+		BossBodies._shard(face, Vector3(0, 0.37, 0.3), Vector3(0, 0.44, 0.31), 0.07, _mat("socket"), 3)   # the nose
+		# the maw: a dark slot with the glow of the crystal inside it
+		BossBodies._gem(face, Vector3(0, 0.275, 0.2), Vector3(0.07, 0.3, 0.1), _mat("socket"), 6, Vector3(0, 0, PI * 0.5))
+		BossBodies._gem(face, Vector3(0, 0.275, 0.235), Vector3(0.025, 0.22, 0.03), _mat("eye"), 6, Vector3(0, 0, PI * 0.5))
 		FeatHeads.bake(face, "boss tyrant face")
-		# Eyes in the dark sockets.
-		for sx in [-1.0, 1.0]:
-			var eye := MeshInstance3D.new()
-			eye.mesh = Props._sphere()
-			eye.material_override = _mat("eye")
-			eye.scale = Vector3(0.085, 0.065, 0.03)
-			eye.position = Vector3(sx * 0.13, 0.5, 0.37)
-			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			face.add_child(eye)
 	if skel and skel.find_bone("chest") >= 0:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
@@ -385,6 +532,19 @@ func _dress() -> void:
 		fist.mesh = _fist_mesh()
 		fist.scale = Vector3.ONE * 0.8
 		_fist.add_child(fist)
+	# v435: its left hand crystal-crusted too (a bare round knob read as a bubble), and a
+	# violet glow on the floor under it, so its dark crystal body stands off the mine floor.
+	if skel and skel.find_bone("handslot.l") >= 0:
+		var lh := BoneAttachment3D.new()
+		skel.add_child(lh)
+		lh.bone_name = "handslot.l"
+		var claw := MeshInstance3D.new()
+		claw.mesh = _fist_mesh()
+		claw.scale = Vector3.ONE * 0.55
+		claw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lh.add_child(claw)
+	var pool := U.floor_quad(self, Vector2(5.2, 5.2), _mat("pool"), Vector3.UP * 0.04)
+	pool.name = "GlowPool"
 	# The ripple's crystals: one mesh drawn many times, in the room's space.
 	_spikes = MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
