@@ -136,17 +136,17 @@ const GRAND := {
 const GLOWS := {
 	"emerald": {"name": "Emerald", "fx": "flow", "shape": "hex", "ring": Color(0.3, 1.0, 0.55), "bolt": Color(0.55, 1.0, 0.7)},
 	"azure": {"name": "Azure", "fx": "wave", "shape": "ripple", "ring": Color(0.4, 0.68, 1.0), "bolt": Color(0.62, 0.84, 1.0)},
-	"ember": {"name": "Ember", "fx": "flame", "ring": Color(1.0, 0.52, 0.16), "bolt": Color(1.0, 0.68, 0.28)},
-	"frost": {"name": "Frost", "fx": "frost", "ring": Color(0.4, 0.94, 1.0), "bolt": Color(0.62, 1.0, 1.0)},
+	"ember": {"name": "Ember", "fx": "flame", "shape": "star6", "ring": Color(1.0, 0.52, 0.16), "bolt": Color(1.0, 0.68, 0.28)},
+	"frost": {"name": "Frost", "fx": "frost", "shape": "spikes", "ring": Color(0.4, 0.94, 1.0), "bolt": Color(0.62, 1.0, 1.0)},
 	"gold": {"name": "Gold", "fx": "stars", "shape": "star5", "ring": Color(1.0, 0.82, 0.3), "bolt": Color(1.0, 0.9, 0.55)},
 	"violet": {"name": "Violet", "fx": "runes", "shape": "square", "ring": Color(0.58, 0.45, 1.0), "bolt": Color(0.84, 0.66, 1.0)},
-	"silver": {"name": "Silver", "fx": "beads", "ring": Color(0.86, 0.9, 1.0), "bolt": Color(1.0, 1.0, 1.0)},
+	"silver": {"name": "Silver", "fx": "beads", "shape": "scallop", "ring": Color(0.86, 0.9, 1.0), "bolt": Color(1.0, 1.0, 1.0)},
 	"lime": {"name": "Lime", "fx": "storm", "shape": "triangle", "ring": Color(0.72, 1.0, 0.3), "bolt": Color(0.86, 1.0, 0.55)},
 	# Version 132, the Legend road (Mastery 11, 16 and 18): glows that shimmer between two
 	# colours on the hero's edges ("ring2"), bright like Feat glows.
 	"diamond": {"name": "Diamond", "fx": "flow", "shape": "rhombus", "ring": Color(0.95, 0.97, 1.0), "ring2": Color(0.3, 0.9, 1.0), "bolt": Color(0.92, 1.0, 1.0)},
 	"mythic": {"name": "Mythic", "fx": "storm", "shape": "star8", "ring": Color(0.92, 0.4, 1.0), "ring2": Color(0.3, 0.92, 1.0), "bolt": Color(0.92, 0.7, 1.0)},
-	"legend": {"name": "Legend", "fx": "rays", "ring": Color(1.0, 0.5, 0.18), "ring2": Color(1.0, 0.86, 0.32), "bolt": Color(1.0, 0.82, 0.45)},
+	"legend": {"name": "Legend", "fx": "rays", "shape": "sun", "ring": Color(1.0, 0.5, 0.18), "ring2": Color(1.0, 0.86, 0.32), "bolt": Color(1.0, 0.82, 0.45)},
 }
 
 ## Master auras: looks only one hero has, one at each of Mastery levels 8, 9 and 10. An aura
@@ -320,7 +320,7 @@ const EXTRA := {
 		"snow_globe": {"name": "Snow Globe", "ink": Color(0.78, 0.9, 1.0), "ink2": Color(1.0, 0.82, 0.45), "spark": Color(1.0, 1.0, 1.0), "motif": "globe", "shine": true, "event": "frostfall"},
 		"polar_night": {"name": "Polar Night", "ink": Color(0.3, 1.0, 0.7), "ink2": Color(0.68, 0.45, 1.0), "spark": Color(0.6, 1.0, 0.85), "motif": "aurora", "shine": true, "event": "frostfall", "passroad": true},
 		"wisp": {"name": "Will-o'-Wisp", "ink": Color(0.35, 0.75, 1.0), "ink2": Color(0.6, 1.0, 0.95), "spark": Color(0.6, 0.9, 1.0), "motif": "fireflies", "bazaar": 1500},
-		"golden_souls": {"name": "Golden Souls", "ink": Color(1.0, 0.66, 0.2), "ink2": Color(0.55, 0.9, 1.0), "spark": Color(1.0, 0.86, 0.5), "motif": "souls", "bazaar": 1500},
+		"golden_souls": {"name": "Golden Souls", "ink": Color(1.0, 0.66, 0.2), "ink2": Color(1.0, 0.9, 0.5), "spark": Color(1.0, 0.86, 0.5), "motif": "souls", "bazaar": 1500},
 		# Crypt Race auras: a comet's tail of teal glints streaming behind the hero, and the Bone
 		# King league's own, violet and gold, with the shine.
 		"comet": {"name": "Comet", "ink": Color(0.3, 0.9, 1.0), "ink2": Color(0.9, 1.0, 1.0), "spark": Color(0.55, 0.95, 1.0), "motif": "comet", "race": 500},
@@ -717,6 +717,7 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 			style.outfit.own = true
 			style.outfit.own_a = xo.a
 			style.outfit.own_b = xo.b
+		style.outfit.key = str(p.get("outfit", ""))   # its own shapes too (v445, OutfitShapes.MORE)
 	elif is_pass(p.get("outfit", "")):
 		var on: String = PASS_OUTFIT.gold_on.get(id, "a")
 		style.outfit = {"a": PASS_OUTFIT.gold if on == "a" else PASS_OUTFIT.obsidian,
