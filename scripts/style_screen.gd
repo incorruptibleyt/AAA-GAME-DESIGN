@@ -659,6 +659,8 @@ class Swatch extends Control:
 	var pic_grow := Vector2.ZERO
 	var _pic: TextureRect
 	var _asked := ""
+	var _wait_t := 0.0
+	const WAIT_MAX := 6.0
 
 	func _ask_picture(id: String) -> void:
 		if id == "":
@@ -679,6 +681,8 @@ class Swatch extends Control:
 		_pic.offset_right = 0
 		_pic.texture = null
 		picture = false
+		_wait_t = 0.0
+		set_process(true)
 		var me := LookShots.shot_key(id, slot, key)
 		_asked = me
 		LookShots.want(id, slot, key, func(tex: Texture2D):
@@ -691,12 +695,16 @@ class Swatch extends Control:
 	func _draw() -> void:
 		var c := size * 0.5
 		var r := minf(size.x, size.y) * 0.42
-		if picture:
+		var waiting := not picture and _asked != "" and _wait_t < WAIT_MAX and LookShots.working()
+		if picture or waiting:
 			# Under the picture: a soft round spot of light in the look's own colour.
+			# (v454, review of 446 fix 8: and only that, breathing, while the picture is made:
+			# the drawn symbols showed first and read as grey placeholder discs)
 			var tint := a if slot in ["outfit", "glow", "aura"] else Color(0.75, 0.7, 0.9)
+			var lift := 1.0 if picture else 1.6 + 0.8 * sin(_wait_t * 4.0)
 			for i in 6:
 				var k := 1.0 - i / 6.0
-				draw_circle(c + Vector2(0, 4), r * (0.55 + 0.6 * k), Color(tint, 0.05))
+				draw_circle(c + Vector2(0, 4), r * (0.55 + 0.6 * k), Color(tint, 0.05 * lift))
 			return
 		match slot:
 			"outfit":
@@ -973,6 +981,10 @@ class Swatch extends Control:
 		draw_colored_polygon(pts, Color(1.0, 0.95, 0.75, 0.3 * (1.0 - absf(f))))
 
 	func _process(delta: float) -> void:
+		if not picture and _asked != "" and _wait_t < WAIT_MAX:
+			_wait_t += delta   # (v454: the waiting glow breathes; after WAIT_MAX the drawn symbol)
+			queue_redraw()
+			return
 		if picture or not (aura.get("cycle", false) or aura.has("ink2") or shine or a2 != null or shape in ["crypt_crown", "pattern", "storm_halo", "star_circlet", "flame_crown", "candle_crown"]):
 			set_process(false)   # only a pulsing aura's swatch is redrawn every frame
 			return

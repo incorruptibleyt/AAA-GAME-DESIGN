@@ -89,6 +89,12 @@ static func prewarm(jobs: Array, wait := 1.5) -> void:
 	_me._pre_wait = wait
 
 
+## v454 (review of 446, fix 8): pictures are still being made (a card shows a soft glow
+## while it waits, not the drawn symbol, which read as a grey placeholder disc).
+static func working() -> bool:
+	return _me != null and _me._blank < 3
+
+
 static func shot_key(id: String, slot: String, key: String) -> String:
 	return "%s_%s_%s" % [id, slot, key if key != "" else "classic"]
 
@@ -744,7 +750,7 @@ func _held_box(v: CharacterVisual) -> AABB:
 	var wide := false
 	for n in v.find_children("2H_*", "MeshInstance3D", true, false):
 		wide = wide or (n as Node3D).is_visible_in_tree()
-	var grow := 0.5 if wide else 0.32   # (v415: tighter, so the weapon fills its card)
+	var grow := 0.42 if wide else 0.2   # (v415: tighter, so the weapon fills its card; v454: tighter again, knives were specks)
 	var box := AABB(pts[0], Vector3.ZERO)
 	for p in pts:
 		box = box.expand(p)
@@ -786,7 +792,7 @@ static func _in_hand(n: Node) -> bool:
 func _frame_box(box: AABB) -> Array:
 	var c := box.get_center()
 	var reach := maxf(maxf(box.size.x, box.size.y), 0.45)
-	var dist := reach * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)) * 1.04 + box.size.z * 0.5
+	var dist := reach * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)) * 0.96 + box.size.z * 0.5   # (v454: was 1.04)
 	return [c + Vector3(0.0, dist * 0.18, dist), c]
 
 

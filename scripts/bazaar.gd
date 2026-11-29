@@ -17,6 +17,45 @@ const DROP_PRICE := {2: 700, 3: 1100, 4: 1500}
 const BANDS := [[0, 700], [701, 1100], [1101, 99999]]
 
 
+## Version 454 (review of 446, fix 8): what each look on sale is, in a line, under its name
+## (an offer said "Buy it once, keep it for good." whatever it sold).
+const SAYS := {
+	"toxic": "Glass tanks of glowing poison on your back, tubes to the shoulders.",
+	"prism": "Tall pastel crystals growing off your shoulders and back.",
+	"abyssal": "Tentacles over the shoulders and an angler's glowing lure overhead.",
+	"tidecaller": "Scallop-shell pauldrons and sea coral growing up your back.",
+	"sunforged": "Stacked gold-riveted plates, molten seams and a forge hammer on your back.",
+	"plaguebone": "A plague doctor's collar, crow feathers and a smoking censer.",
+	"nightbloom": "Vines over the shoulders, night lilies glowing violet.",
+	"antlers": "Great branching antlers.",
+	"phantom_horns": "Ghostly horns curling up from your head.",
+	"bone_crown": "A carved bone mask over your face.",
+	"eclipse": "A ring of dark eclipse light under you, and shots to match.",
+	"venom": "A three-leaf ring of venom green, and violet shots.",
+	"abyss": "A watching eye in a deep blue ring, and sea-green shots.",
+	"candle": "A ring of candle flames under you, and warm white shots.",
+	"sulfur": "A turning cog of yellow runes, and bright yellow shots.",
+	"spectral": "A broken ring of ghost runes, and pale green shots.",
+	"sapphire": "A blue ring set with gold beads, and blue shots.",
+	"gilded": "Your weapon remade in gleaming gold.",
+	"voidsteel": "Your weapon remade in black void steel.",
+	"snowfall": "Snow falling round you as you run.",
+	"bubbles": "Green bubbles rising round you as you run.",
+	"fireflies": "Fireflies dancing round you as you run.",
+	"wisp": "Blue will-o'-wisps drifting after you.",
+	"golden_souls": "Golden souls rising round you as you run.",
+}
+
+
+## The line that says what look [slot, key] is, for its offer.
+static func says(slot: String, key: String) -> String:
+	if SAYS.has(key):
+		return str(SAYS[key])
+	return {"outfit": "A new outfit, with shapes of its own.", "head": "A new look for your head.",
+		"hold": "A new weapon.", "glow": "A new ring under you, and shots to match.",
+		"aura": "A new trail behind you as you run."}.get(slot, "")
+
+
 static func owns(cfg: ConfigFile, slot: String, key: String) -> bool:
 	return bool(cfg.get_value(OWNED, slot + "/" + key, false))
 

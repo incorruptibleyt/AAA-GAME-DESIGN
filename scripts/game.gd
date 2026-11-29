@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-29q"
+const BUILD := "2026-11-29r"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -7563,7 +7563,7 @@ func _bazaar_preview(slot: String, key: String) -> void:
 	var price := Bazaar.price(slot, key)
 	hud.show_offer({"name": HeroStyle.item_name(id, slot, key), "kind": Bazaar.slot_name(slot), "look": [slot, key],
 		"hero": id, "preview": _bazaar_def(cfg, id, slot, key), "price": price,
-		"owned": Bazaar.has(cfg, slot, key), "afford": coins >= price})
+		"owned": Bazaar.has(cfg, slot, key), "afford": coins >= price, "text": Bazaar.says(slot, key)})
 
 
 ## Hero `id` wearing Bazaar look [slot, key] over their own looks, for its picture.

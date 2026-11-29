@@ -211,7 +211,9 @@ func _zoomed(slot: String) -> Array:
 			# (v439, 12-critic review fix 9: from 3.9 m a weapon swinging round in the spin
 			# filled the screen, a giant flat crossbow at the camera; now the hero and the
 			# weapon in their hand both stay inside the arch)
-			return [Vector3(-0.1, 1.3, 5.3), Vector3(-0.2, 1.0, 0)]
+			# (v454, review of 446 fix 8: the weapon at the hip was cut off under the chest:
+			# the camera looks lower and stands back, head to knees, the weapon in the middle)
+			return [Vector3(-0.15, 1.15, 5.9), Vector3(-0.25, 0.76, 0)]
 		"aura":
 			return [Vector3(0, 2.0, 5.0), Vector3(0, 0.8, 0)]
 	if _tall:
