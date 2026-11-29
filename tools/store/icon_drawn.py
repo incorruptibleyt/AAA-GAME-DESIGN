@@ -119,6 +119,9 @@ def build():
         s.append('<rect width="1024" height="1024" fill="url(#vig)"/>')
         s.append(f'<ellipse cx="512" cy="{my}" rx="330" ry="170" fill="#ff6a1a" opacity="0.32" filter="url(#b34)"/>')
 
+    if "onlybg" in opt:
+        s.append("</svg>")
+        return "\n".join(s)
     sc = float(opt.get("scale", 0.9))
     s.append(f'<g filter="url(#sil)"><g transform="translate(512 560) scale({sc}) translate(-512 -560)">')
     s.append(back)

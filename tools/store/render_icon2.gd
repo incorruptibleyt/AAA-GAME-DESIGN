@@ -23,6 +23,8 @@ extends SceneTree
 ##   ring=y,tilt,scale                the old chain ellipse round the chest
 ##   chain=x,y,z;x,y,z;...            a chain along this path (world units), linkscale=
 ##   lights=king|hell|frost|toxic|gold
+##   pos=x,y,z  move the main model; extra=Key@x,y,z@yaw@Anim@t@weaponR@weaponL|...  more characters
+##   prop=res://path.glb@x,y,z@yaw@scale|...  dungeon props
 ##   only=chain|eyes                  render just the chain or just the eyes (for glow masks)
 
 const LINK := Color(1.0, 0.62, 0.2)
@@ -30,6 +32,7 @@ const LINK := Color(1.0, 0.62, 0.2)
 var a := {}
 var _chain_nodes: Array[Node3D] = []
 var _eye_nodes: Array[Node3D] = []
+var _extra_nodes: Array[Node3D] = []
 
 
 func _initialize() -> void:
@@ -69,6 +72,32 @@ func _initialize() -> void:
 		Art.attach_to_bone(sk, slot, w)
 	if a.has("crown"):
 		_crown(sk)
+	if a.has("pos"):
+		sk.position = _vec(a["pos"])
+	if a.has("mscale"):
+		sk.scale = Vector3.ONE * float(a["mscale"])
+	# extra characters: extra=Key@x,y,z@yawdeg@Anim@t@weapon|...
+	if a.has("extra"):
+		for e in String(a["extra"]).split("|"):
+			var f := e.split("@")
+			var n := _model(world, f[0], deg_to_rad(float(f[2])), f[3] if f.size() > 3 else "Idle", float(f[4]) if f.size() > 4 else 0.0)
+			n.position = _vec(f[1])
+			_extra_nodes.append(n)
+			if f.size() > 5 and f[5] != "":
+				Art.attach_to_bone(n, "handslot.r", f[5])
+			if f.size() > 6 and f[6] != "":
+				Art.attach_to_bone(n, "handslot.l", f[6])
+	# props: prop=res://path.glb@x,y,z@yawdeg@scale|...
+	if a.has("prop"):
+		for e in String(a["prop"]).split("|"):
+			var f := e.split("@")
+			var ps := load(f[0]) as PackedScene
+			var n := ps.instantiate() as Node3D
+			world.add_child(n)
+			_extra_nodes.append(n)
+			n.position = _vec(f[1])
+			n.rotation.y = deg_to_rad(float(f[2]) if f.size() > 2 else 0.0)
+			n.scale = Vector3.ONE * (float(f[3]) if f.size() > 3 else 1.0)
 	if a.has("hide"):
 		Art.hide_parts(sk, Array(String(a["hide"]).split(",")))
 	await process_frame
@@ -105,6 +134,8 @@ func _initialize() -> void:
 	var only: String = a.get("only", "")
 	if only != "":
 		sk.visible = false
+		for n in _extra_nodes:
+			n.visible = false
 		for n in _chain_nodes:
 			n.visible = only == "chain"
 		for n in _eye_nodes:
