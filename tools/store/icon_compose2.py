@@ -26,6 +26,10 @@ STYLES = {
     "teal": ((110, 255, 220), (10, 140, 150), (4, 32, 48), (200, 255, 240)),
 }
 OUTLINE = (18, 8, 22)
+FLAME = [(235, 60, 20, 230), (255, 150, 30, 240), (255, 245, 180, 255)]
+if os.environ.get("FLAMEHOT"):
+    # yellow-white fire, so it stays apart from a bronze chain
+    FLAME = [(255, 120, 20, 225), (255, 205, 60, 245), (255, 255, 225, 255)]
 
 
 def backdrop(size, style, cy=0.42, nrays=14):
@@ -196,13 +200,15 @@ def chain_fire(seen, s, amount=1.0, seed=5, body=None):
         y = int(ys[band].min()) + int(os.environ.get("FLAMEDROP", "14"))
         if body is not None and body[max(0, y - 40), x]:
             continue
+        if x > s * 0.55 and y < s * 0.62 and os.environ.get("FLAMECLEAR"):
+            continue   # keep the right crown spike clear
         last = x
         h = rnd.uniform(70, 130) * amount
         w = rnd.uniform(22, 32) * min(1.4, amount)
         bend = rnd.uniform(-0.25, 0.25)
-        do.polygon(teardrop(x, y, w, h, bend), fill=(235, 60, 20, 230))
-        dm.polygon(teardrop(x, y, w * 0.68, h * 0.72, bend), fill=(255, 150, 30, 240))
-        dc.polygon(teardrop(x, y, w * 0.38, h * 0.42, bend), fill=(255, 245, 180, 255))
+        do.polygon(teardrop(x, y, w, h, bend), fill=FLAME[0])
+        dm.polygon(teardrop(x, y, w * 0.68, h * 0.72, bend), fill=FLAME[1])
+        dc.polygon(teardrop(x, y, w * 0.38, h * 0.42, bend), fill=FLAME[2])
     out = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     out.alpha_composite(outer.filter(ImageFilter.GaussianBlur(16)))
     out.alpha_composite(outer.filter(ImageFilter.GaussianBlur(2)))
@@ -230,11 +236,27 @@ def build(render, style, out, opts):
         if "chainline" in opts:
             # a dark line round the chain so it stays apart from the flames and the crown
             line = Image.new("RGBA", (s, s), OUTLINE + (0,))
-            line.putalpha(seen.filter(ImageFilter.MaxFilter(int(opts["chainline"] or 9))).filter(ImageFilter.GaussianBlur(1.2)))
+            grown = seen.filter(ImageFilter.MaxFilter(int(opts["chainline"] or 9)))
+            # only where the chain meets background or flames, never over the face it crosses
+            fig_a = ch.getchannel("A").point(lambda v: 255 if v > 128 else 0)
+            body_m = ImageChops.subtract(fig_a, seen).filter(ImageFilter.MaxFilter(3))
+            line.putalpha(ImageChops.subtract(grown, body_m).filter(ImageFilter.GaussianBlur(1.2)))
             img.alpha_composite(line)
         crisp = ch.copy()
         crisp.putalpha(seen)
         img.alpha_composite(crisp)
+        if "hotseams" in opts:
+            # red-hot rims on dark iron: a glowing band just inside every edge of the chain
+            # drop thin slivers (chain bits peeking between teeth) so no orange smear on the mouth
+            solid = seen.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.MaxFilter(9))
+            inner = solid.filter(ImageFilter.MinFilter(int(opts["hotseams"] or 9)))
+            band = ImageChops.subtract(solid, inner).filter(ImageFilter.GaussianBlur(2.5))
+            band = ImageChops.multiply(band, solid)
+            for col, k in (((255, 90, 20), 1.0), ((255, 200, 80), 0.7)):
+                g = Image.new("RGBA", (s, s), col + (0,))
+                g.putalpha(band.point(lambda v, k=k: min(255, int(v * k))))
+                img.alpha_composite(g)
+                band = band.filter(ImageFilter.MinFilter(3))
     if "eyes" in opts:
         ecol = tuple(int(v) for v in opts.get("eyecol", "255,230,90").split(","))
         only, seen = seen_mask(opts["eyes"], ch, s)

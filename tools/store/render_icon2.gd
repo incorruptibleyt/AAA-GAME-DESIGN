@@ -1,12 +1,13 @@
 extends SceneTree
-## Winning icon (Nov 29 redesign, "King bites the burning chain"):
+## Final icon (Nov 29 redesign after the polish pass, "King bites the red-hot iron chain"):
 ##   crown crowns=0.64 crowny=0.8 spikes=3 spikeh=1.2 jaw=40 headtilt=16 yaw=0 cam=0,1.05,6 tgt=0,1.48,0
-##   fov=18.5 lights=gold rim=3 key=2.9 bone=1.2,1.12,1.0 brows=1.79,0.40,-24,0.26 eyes=1,0.9,0.3,0.075
+##   fov=18.5 lights=gold rim=3 key=3.1 bone=1.3,1.22,1.08 brows=1.79,0.40,-24,0.26 eyes=1,0.9,0.3,0.075
 ##   eyepos=0.17,1.66,0.38 headspace linkscale=1.6 hide=Skeleton_Warrior_ArmLeft,Skeleton_Warrior_ArmRight
-##   linkcol=0.8,0.42,0.14 glow=0.3
-##   chain=-1.3,2.0,-0.3;-0.6,1.65,0.05;-0.22,1.40,0.18;0.05,1.33,0.19;0.4,1.05,0.45;0.8,0.6,0.75;1.3,0.0,1.1
-##   (+ only=chain and only=eyes renders), then with FLAMESTEP=60 FLAMEDROP=30:
-##   icon_compose2.py full.png teal <dir> chain=chain.png eyes=eyes.png eyecol=255,220,80 chainfire=1.4 rays=12
+##   linkcol=0.3,0.27,0.3 glow=0.0
+##   chain=-1.3,2.0,-0.3;-0.6,1.65,0.05;-0.22,1.40,0.12;0.05,1.33,0.13;0.4,1.05,0.45;0.8,0.6,0.75;1.3,0.0,1.1
+##   (+ only=chain and only=eyes renders), then with FLAMECLEAR=1 FLAMEHOT=1 FLAMESTEP=60 FLAMEDROP=30:
+##   icon_compose2.py full.png teal <dir> chain=chain.png eyes=eyes.png eyecol=255,220,80 chainfire=1.75
+##     rays=12 chainline=13 hotseams=11
 ## Icon renderer, second generation (the November 29 icon redesign). Renders one character
 ## up close on a transparent background; tools/store/icon_compose2.py adds the backdrop,
 ## glow and outline. Runs under a display:
