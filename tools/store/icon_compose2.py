@@ -348,8 +348,8 @@ def build(render, style, out, opts):
                 for _ in range(int(opts["embers"] or 60)):
                     y0, x0 = pts[rnd.randrange(len(pts))]
                     ang = rnd.uniform(0, math.pi)
-                    ln = rnd.uniform(14, 30)
-                    dcr.line((x0, y0, x0 + math.cos(ang) * ln, y0 + math.sin(ang) * ln), fill=255, width=8)
+                    ln = rnd.uniform(8, 22)
+                    dcr.line((x0, y0, x0 + math.cos(ang) * ln, y0 + math.sin(ang) * ln), fill=255, width=4)
             cr = ImageChops.multiply(cr, core)
             for col, rad in (((255, 90, 20), 6), ((255, 170, 60), 2), ((255, 240, 180), 0)):
                 g = Image.new("RGBA", (s, s), col + (0,))

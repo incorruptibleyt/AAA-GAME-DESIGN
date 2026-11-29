@@ -7,7 +7,7 @@ extends SceneTree
 ##   chain=-1.3,2.0,-0.3;-0.6,1.65,0.05;-0.22,1.40,0.12;0.05,1.33,0.13;0.4,1.05,0.45;0.8,0.6,0.75;1.3,0.0,1.1
 ##   (+ only=chain and only=eyes renders), then (final, red-hot chain, no flame walls) with HEATR=0.32 HEATMIN=0:
 ##   icon_compose2.py full.png teal <dir> chain=chain.png eyes=eyes.png eyecol=255,220,80 rays=12
-##     chainline=13 hotseams=13 heat=0.47,0.62 embers=45 chainglow=22
+##     chainline=13 hotseams=13 heat=0.47,0.62 embers=70 chainglow=22
 ## Icon renderer, second generation (the November 29 icon redesign). Renders one character
 ## up close on a transparent background; tools/store/icon_compose2.py adds the backdrop,
 ## glow and outline. Runs under a display:
