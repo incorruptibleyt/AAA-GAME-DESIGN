@@ -34,7 +34,7 @@ static var _soft_flash_mat: Material
 ## white pop over the whole body (POP_TIME), then the hot edge fades out as before.
 static var _pop_mat: Material
 static var _soft_pop_mat: Material
-const POP_TIME := 0.05
+const POP_TIME := 0.08   # (v453, review of 446 fix 7: was 0.05, missed in most stills)
 var _popping := false
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
@@ -432,7 +432,7 @@ func play_named(n: String) -> bool:
 ## A boss (soft_flash) is struck nearly every frame in a fight, and a solid white flash four
 ## times a second looked like flickering, so a boss gets a faint glow added over
 ## its colours (it lifts bone, it does not white it out), at most twice a second.
-const FLASH_TIME := 0.11   # (v437: was 0.07, a few frames that never showed)
+const FLASH_TIME := 0.14   # (v437: was 0.07, a few frames that never showed; v453: 0.11, the longer pop)
 ## The hero's red flush lasts longer (version 403), so a hit is seen on the hero.
 const HERO_FLASH_TIME := 0.16
 const FLASH_GAP := 0.25
@@ -708,11 +708,17 @@ func _set_flash(on: bool) -> void:
 		sm.set_shader_parameter("fill", 0.26)   # (a boss: a little more over the body, its pale crystal or bone ate the edge alone)
 		sm.set_shader_parameter("edge", 1.0)
 		_soft_flash_mat = sm
+		# v453 (review of 446, fix 7): a skeleton's pop is PAINTED hot amber over its body,
+		# white at the edge (it was a white light added on, which a pale bone or frost
+		# skeleton, already near white, never showed). The shading inside still shows through.
+		var psh := Shader.new()
+		psh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
+			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
+			+ "\tfloat e = smoothstep(0.4, 0.85, rim);\n" \
+			+ "\tALBEDO = mix(vec3(1.0, 0.6, 0.12), vec3(1.0, 0.96, 0.82), e);\n" \
+			+ "\tALPHA = 0.5 + 0.45 * e;\n}\n"
 		var pm := ShaderMaterial.new()
-		pm.shader = fsh
-		pm.set_shader_parameter("col", Vector3(1.0, 1.0, 0.95))
-		pm.set_shader_parameter("fill", 0.5)   # (a blind critic: at 0.72 the face washed out)
-		pm.set_shader_parameter("edge", 0.6)
+		pm.shader = psh
 		_pop_mat = pm
 		var spm := ShaderMaterial.new()
 		spm.shader = fsh

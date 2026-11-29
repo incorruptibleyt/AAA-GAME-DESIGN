@@ -121,6 +121,8 @@ static func run(core := false, from := 0) -> bool:
 				if i == 0:
 					Fx.hit_burst(spots[i] + Vector3.UP, 1.0, hero.shot_tint.lightened(0.35))   # (v443: a boss hit's burst)
 					ShotLook.danger_outline_set(ShotLook.danger_outline(holder, Vector2(1.2, 1.2), true), 1.0)   # (v452: the danger edge on harmful zones)
+					if e.visual and not e.is_boss:
+						e.visual.hit()   # (v453: a skeleton's painted amber hit pop)
 				foes.append(e))
 	var heroes: Array[CharacterVisual] = []
 	# Version 218: the heroes first (their hit flash is the first thing a run needs).

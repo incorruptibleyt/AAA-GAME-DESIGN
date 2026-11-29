@@ -567,7 +567,7 @@ func use_special() -> void:
 	match hero_id:
 		"knight": lasts = 0.45 + (AFTERSHOCK_DELAY if perks.has("aftershock") else 0.0)
 		"barbarian": lasts = _spin_time_now()
-		"mage": lasts = 0.15 * maxf(0.0, meteor_count - 1) + METEOR_FALL + 0.1
+		"mage": lasts = 0.15 * maxf(0.0, meteor_count - 1) + METEOR_WARN + METEOR_FALL + 0.1
 		_: lasts = 0.22 * maxf(0.0, volley_rings - 1) + 0.8
 	_payoff_begin(lasts)
 	match hero_id:
@@ -801,6 +801,7 @@ func _meteors() -> void:
 # read as an orange disc. Now it comes in from just above the screen at a steeper slant,
 # bigger, and takes a little longer, so you watch the rock come down.
 const METEOR_FALL := 0.62
+const METEOR_WARN := 0.3   # v453: the shadow spreads this long before the rock appears
 const METEOR_FROM := Vector3(-1.6, 5.6, -1.4)   # where it falls from, seen from the landing spot
 static var _meteor_mesh: SphereMesh
 static var _meteor_glow: ShaderMaterial
@@ -852,6 +853,17 @@ func _meteor(spot: Vector3) -> void:
 	rock.global_position = from
 	var tw := rock.create_tween()
 	var last := [0.0]
+	# v453 (review of 446, fix 7, "the Meteor is never seen falling"): first its shadow
+	# spreads on the spot and the ring closes in (METEOR_WARN), and only then the rock comes
+	# down, so a glance at any moment of the cast shows where it will land.
+	rock.visible = false
+	shadow.scale = Vector3.ONE * 0.3
+	warn.scale = Vector3.ONE * 2.2
+	tw.tween_method(func(t: float):
+		if is_instance_valid(shadow) and is_instance_valid(warn):
+			shadow.scale = Vector3.ONE * lerpf(0.3, 1.4, ease(t, 0.5))
+			warn.scale = Vector3.ONE * lerpf(2.2, 1.8, t), 0.0, 1.0, METEOR_WARN)
+	tw.tween_callback(func(): rock.visible = true)
 	tw.tween_method(func(t: float):
 		if not is_instance_valid(rock):
 			return
@@ -869,7 +881,7 @@ func _meteor(spot: Vector3) -> void:
 		# Version 386: a thick wave of fire and a cracked, burnt crater that stays a moment.
 		Fx.slam_wave(spot, Color(1.0, 0.5, 0.15), 2.8, 0.45)
 		Fx.floor_crater(spot, Color(1.0, 0.55, 0.15), 2.5, 3.4)   # v393: a crater, not the slam's cracks
-		Fx.impact(spot + Vector3.UP * 0.6, Color(1.0, 0.7, 0.3), 3.2)
+		Fx.impact(spot + Vector3.UP * 0.6, Color(1.0, 0.7, 0.3), 2.4)   # (v453: was 3.2, one white blob over the Mage)
 		Fx.magic(spot + Vector3.UP * 0.5, Color(1, 0.6, 0.2), 20)
 		Fx.sparks(spot + Vector3.UP * 0.4, Color(1.0, 0.7, 0.3))
 		Fx.dust(spot, 12)
