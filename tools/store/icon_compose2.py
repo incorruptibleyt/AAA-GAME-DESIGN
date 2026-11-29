@@ -24,6 +24,8 @@ STYLES = {
     "toxic": ((210, 255, 120), (60, 170, 60), (10, 50, 30), (230, 255, 190)),
     "night": ((90, 120, 255), (40, 30, 140), (10, 6, 40), (170, 190, 255)),
     "teal": ((110, 255, 220), (10, 140, 150), (4, 32, 48), (200, 255, 240)),
+    "dungeon": ((60, 150, 150), (14, 52, 62), (4, 10, 16), (120, 210, 200)),
+    "ember": ((255, 140, 60), (110, 30, 16), (16, 6, 8), (255, 190, 120)),
 }
 OUTLINE = (18, 8, 22)
 FLAME = [(235, 60, 20, 230), (255, 150, 30, 240), (255, 245, 180, 255)]
@@ -279,6 +281,24 @@ def build(render, style, out, opts):
     os.makedirs(out, exist_ok=True)
     s = 1024
     ch = Image.open(render).convert("RGBA").resize((s, s), Image.LANCZOS)
+    if "bonebox" in opts:
+        # grey gloved fists read as rocks: turn low-saturation greys inside the boxes into bone
+        arr = np.asarray(ch).astype(np.float32)
+        r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+        mx = np.maximum(np.maximum(r, g), b); mn = np.minimum(np.minimum(r, g), b)
+        sat = (mx - mn) / np.maximum(mx, 1)
+        yy, xx = np.mgrid[0:s, 0:s]
+        box = np.zeros((s, s), bool)
+        for bx in opts["bonebox"].split(";"):
+            x0, y0, x1, y1 = (float(v) * s for v in bx.split(","))
+            box |= (xx >= x0) & (xx <= x1) & (yy >= y0) & (yy <= y1)
+        if "chain" in opts:
+            box &= ~(np.array(Image.open(opts["chain"]).convert("RGBA").resize((s, s)).getchannel("A")) > 60)
+        m = box & (sat < 0.22) & (arr[..., 3] > 0)
+        lum = (r * 0.3 + g * 0.59 + b * 0.11) * 1.45
+        for i, k in enumerate((1.0, 0.9, 0.74)):
+            arr[..., i] = np.where(m, lum * k, arr[..., i])
+        ch = Image.fromarray(arr.clip(0, 255).astype(np.uint8), "RGBA")
     if "robe" in opts:
         # quiet the red tunic (below a line) so it doesn't fight the hot chain: deep plum, darker
         arr = np.asarray(ch).astype(np.float32)
@@ -411,6 +431,33 @@ def build(render, style, out, opts):
         hot = Image.new("RGBA", (s, s), (255, 255, 245, 0))
         hot.putalpha(seen.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(3)))
         img.alpha_composite(hot)
+    if "cracks" in opts:
+        # glowing cracks on the skull: jagged lines, dark edge, hot core (start x,y ; angle ; length in 0-1)
+        rnd = random.Random(17)
+        lay_d = Image.new("L", (s, s), 0); lay_h = Image.new("L", (s, s), 0)
+        dd = ImageDraw.Draw(lay_d); dh = ImageDraw.Draw(lay_h)
+        for cr in opts["cracks"].split(";"):
+            f = [float(v) for v in cr.split(",")]
+            x, y, ang, ln = f[0] * s, f[1] * s, math.radians(f[2]), f[3] * s
+            pts = [(x, y)]
+            seg = 6
+            for i in range(seg):
+                a2 = ang + rnd.uniform(-0.7, 0.7)
+                x += math.cos(a2) * ln / seg; y += math.sin(a2) * ln / seg
+                pts.append((x, y))
+            dd.line(pts, fill=255, width=int(s * 0.016), joint="curve")
+            dh.line(pts, fill=255, width=int(s * 0.006), joint="curve")
+            # a short branch
+            bx, by = pts[seg // 2]
+            dd.line((bx, by, bx + math.cos(ang + 1.0) * ln * 0.3, by + math.sin(ang + 1.0) * ln * 0.3), fill=255, width=int(s * 0.012))
+            dh.line((bx, by, bx + math.cos(ang + 1.0) * ln * 0.3, by + math.sin(ang + 1.0) * ln * 0.3), fill=255, width=int(s * 0.004))
+        body = ch.getchannel("A").point(lambda v: 255 if v > 200 else 0).filter(ImageFilter.MinFilter(9))
+        lay_d = ImageChops.multiply(lay_d, body); lay_h = ImageChops.multiply(lay_h, body)
+        dk = Image.new("RGBA", (s, s), (30, 10, 10, 0)); dk.putalpha(lay_d.filter(ImageFilter.GaussianBlur(1)))
+        img.alpha_composite(dk)
+        img.alpha_composite(glow(lay_h, s, ((5, 1.4, (255, 120, 30)), (14, 0.7, (255, 80, 20)))))
+        hc = Image.new("RGBA", (s, s), (255, 220, 120, 0)); hc.putalpha(lay_h)
+        img.alpha_composite(hc)
     if "mouthglow" in opts:
         # a fiery glow deep inside the open mouth (box x0,y0,x1,y1 in 0-1)
         x0, y0, x1, y1 = (float(v) * s for v in opts["mouthglow"].split(","))
