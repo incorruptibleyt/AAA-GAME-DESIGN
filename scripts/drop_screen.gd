@@ -429,6 +429,10 @@ func _offer_buttons() -> void:
 	else:
 		_prize.text = "Yours! Wear it any time on the Style screen." if owned else \
 				("Buy it once, keep it for good." if afford else ("Every run earns coins." if int(_offer.price) > 0 else ""))   # (v439: the bar under it shows how far)
+		# (v446, road to 9.5 rebuild 7: a Vault look you don't own yet says what it does, in
+		# its own words, not filler; the bar under it still shows how far your coins have come)
+		if legend and not owned and str(_offer.get("text", "")) != "":
+			_prize.text = str(_offer.text)
 	_prize.label_settings.font_color = Color(0.7, 1, 0.7) if owned else (Color(0.9, 0.88, 0.95) if afford else Color(0.75, 0.7, 0.68))
 	_save_bar.visible = not owned and not afford and int(_offer.price) > 0
 	if _save_bar.visible:

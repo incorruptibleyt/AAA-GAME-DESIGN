@@ -348,6 +348,7 @@ var end_hide_best := false
 ## up with ticks and a little buzz, the way Archero and Brawl Stars hand out rewards.
 var _tally: PackedStringArray = []
 var _tally_i := -1          # the line counting up now (-1: not started or done)
+var _payout: Control         # v446: the win screen's coins flying into the purse (end_payout.gd)
 var _tally_t := 0.0
 var _tally_wait := false    # waiting for the score to finish counting
 ## Version 388 (v383 review fix 10): after a boss win the end screen is a reward moment: the
@@ -3001,6 +3002,8 @@ func _centered(c: Control) -> Control:
 func _build_end() -> void:
 	_end_box = overlay(Color(0.02, 0, 0.02, 0.75))
 	add_child(_end_box)
+	_payout = preload("res://scripts/end_payout.gd").new()
+	_end_box.add_child(_payout)
 	var col := VBoxContainer.new()
 	full(col)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -8035,6 +8038,13 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 		_end_hero.emote(end_hero_def.get("emote", ["Cheer"]))
 	_end_tiles.visible = v and victory and not offer
 	end_hero_def = {}
+	# (v446: after a win the purse shows, top left, the coins you had before this run; the
+	# COINS tile pays this run's into it once it has counted up)
+	if v:
+		_end_box.move_child(_payout, -1)
+		_payout.reset(Game.coins - Game.run_coins if victory and not offer and Game.run_coins > 0 else -1)
+	else:
+		_payout.land_all()
 	if not v:
 		end_hide_best = false
 		_drops.visible = false   # (never left over a run that's starting)
@@ -8664,6 +8674,9 @@ func _update_tally(delta: float) -> void:
 		Sfx.play("tick", 0.35, 1.0 + _tally_t)
 	if _tally_t >= dur:
 		_show_tally(_tally_text(_tally_i + 1, 0.0))
+		if counts and _tile_of.has(_tally_i) and _tally[_tally_i].begins_with("Coins this run"):
+			var tile := ((_end_tile_vals[int(_tile_of[_tally_i])][0] as Label).get_parent().get_parent()) as Control
+			_payout.pay(tile.global_position + tile.size * 0.5, Game.run_coins)
 		if counts:
 			Sfx.play("coin", 0.5, 1.25)
 			if Game.vibration:

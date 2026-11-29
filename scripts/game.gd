@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-29i"
+const BUILD := "2026-11-29j"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -7498,7 +7498,7 @@ func _legend_preview(id: String) -> void:
 	HeroStyle.crown_grand(def, legend)   # (version 315: a grand set's crown)
 	var price := int(d.price)
 	hud.show_offer({"name": d.name, "kind": str(Legends.SLOT_NAMES.get(str(d.slot), "")).capitalize(),
-		"look": ["legend", id], "hero": hero_id, "preview": def, "price": price, "legend": true,
+		"look": ["legend", id], "hero": hero_id, "preview": def, "price": price, "legend": true, "text": str(d.get("text", "")),
 		"worn": Legends.is_worn(cfg, id), "owned": Legends.owns(cfg, id), "afford": coins >= price})
 
 

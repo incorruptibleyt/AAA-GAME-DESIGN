@@ -52,6 +52,7 @@ var tag_on_hero := 0  # ... where a tag sits on the hero's body
 var fade_n := 0       # checks of a full black fade
 var fade_leak := 0    # ... with something bright drawn over it
 var _fade_t := 0.0
+var _warm_quiet := 0.5   # (and at the start: the first picture read can be the launch screen's last)
 
 
 func _ready() -> void:
@@ -65,6 +66,9 @@ func _process(delta: float) -> void:
 	if _print_t >= 15.0:
 		_print_t = 0.0
 		report("so far")
+	# (the launch's "Waking the dead..." bar is meant to be there; the picture read here is the
+	# last drawn frame, so the check waits a moment after the warm-up ends)
+	_warm_quiet = 0.3 if Warmup.busy else maxf(_warm_quiet - delta, 0.0)
 	_fade_t += delta
 	if _fade_t >= 0.03:
 		_fade_t = 0.0
@@ -365,7 +369,7 @@ func _tags(cam: Camera3D, hero_box: Rect2) -> void:
 
 ## Gate: nothing bright drawn over a full black fade (the coin count once floated on it).
 func _fade_check() -> void:
-	if Game.hud == null or Game.hud._fade == null or not Game.hud._fade.visible or Game.hud._fade.color.a < 0.9 or Game.loading != "":
+	if Game.hud == null or Game.hud._fade == null or not Game.hud._fade.visible or Game.hud._fade.color.a < 0.9 or Game.loading != "" or _warm_quiet > 0.0:
 		return
 	var img := get_viewport().get_texture().get_image()
 	if img == null:

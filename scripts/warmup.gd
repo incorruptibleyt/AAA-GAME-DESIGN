@@ -26,6 +26,9 @@ static var last_core := false
 ## and whether this session has already shown the full one (it shows once a session).
 static var last_stop := 0
 static var full_tried := false
+## True while the launch screen's warm-up runs (its "Waking the dead..." bar is meant to
+## show over the black: the robot's fade check leaves it alone).
+static var busy := false
 
 
 ## Which warm-up this launch needs: true for the short one (see FIRST_FOES).
@@ -89,6 +92,7 @@ static func run(core := false, from := 0) -> bool:
 	# take many seconds to prepare it all, and one frame that long looks frozen (Android may
 	# even offer to close the app). Between batches a loading bar shows how far it has got.
 	var bar := _Bar.new()
+	busy = true
 	Game.add_child(bar)
 	var steps: Array[Callable] = []
 
@@ -478,6 +482,7 @@ static func run(core := false, from := 0) -> bool:
 		if is_instance_valid(c):
 			c.queue_free()
 	bar.queue_free()
+	busy = false
 	AudioServer.set_bus_mute(bus, muted)
 	last_ms = Time.get_ticks_msec() - started
 	last_core = core
