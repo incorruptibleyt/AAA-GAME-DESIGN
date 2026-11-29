@@ -177,6 +177,10 @@ func _lights(world: Node3D, kind: String) -> void:
 		"toxic":
 			rim_a = Color(0.5, 1.0, 0.3)
 			rim_b = Color(0.2, 0.9, 0.6)
+		"splitr":
+			# cool teal rim on the right edge, warm on the left (chain) side
+			rim_a = Color(0.35, 0.95, 1.0)
+			rim_b = Color(1.0, 0.6, 0.25)
 		"split":
 			# warm rim on the chain side, cool teal rim on the other edge
 			rim_a = Color(1.0, 0.7, 0.3)

@@ -279,6 +279,20 @@ def build(render, style, out, opts):
     os.makedirs(out, exist_ok=True)
     s = 1024
     ch = Image.open(render).convert("RGBA").resize((s, s), Image.LANCZOS)
+    if "robe" in opts:
+        # quiet the red tunic (below a line) so it doesn't fight the hot chain: deep plum, darker
+        arr = np.asarray(ch).astype(np.float32)
+        r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+        y0 = float(opts["robe"] or 0.6) * s
+        rows = (np.arange(s)[:, None] >= y0)
+        m = rows & (r > g * 1.7) & (r > b * 1.35) & (arr[..., 3] > 0)
+        if "chain" in opts:
+            m &= ~(np.array(Image.open(opts["chain"]).convert("RGBA").resize((s, s)).getchannel("A")) > 60)
+        lum = r * 0.3 + g * 0.59 + b * 0.11
+        arr[..., 0] = np.where(m, lum * 0.95, r)
+        arr[..., 1] = np.where(m, lum * 0.45, g)
+        arr[..., 2] = np.where(m, lum * 0.85, b)
+        ch = Image.fromarray(arr.clip(0, 255).astype(np.uint8), "RGBA")
     fig = outlined(ch, int(opts.get("outline", 14)))
     img = backdrop(s, style, float(opts.get("cy", 0.42)), int(opts.get("rays", 14)))
     if "vig" in opts:
@@ -335,10 +349,12 @@ def build(render, style, out, opts):
         if "heat" in opts:
             # the links glow from inside: hottest at the King's jaw, cooling toward the ends
             core = seen.filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(4))
-            hx, hy = (float(v) for v in opts["heat"].split(","))
             yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
-            d = np.hypot(xx - hx * s, yy - hy * s) / s
-            fall = np.clip(1.0 - d / float(os.environ.get("HEATR", "0.6")), float(os.environ.get("HEATMIN", "0.25")), 1.0)
+            fall = np.zeros((s, s), np.float32)
+            for hp in opts["heat"].split(";"):
+                hx, hy = (float(v) for v in hp.split(","))
+                d = np.hypot(xx - hx * s, yy - hy * s) / s
+                fall = np.maximum(fall, np.clip(1.0 - d / float(os.environ.get("HEATR", "0.6")), float(os.environ.get("HEATMIN", "0.25")), 1.0))
             amt = (np.array(core) / 255.0) * fall * 0.85
             hot = Image.new("RGBA", (s, s), (255, 120, 30, 0))
             hot.putalpha(Image.fromarray((amt * 255).astype(np.uint8)))
@@ -346,6 +362,11 @@ def build(render, style, out, opts):
             hot2 = Image.new("RGBA", (s, s), (255, 220, 120, 0))
             hot2.putalpha(Image.fromarray((np.clip(amt - 0.45, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)))
             img.alpha_composite(hot2)
+            if "heatcore" in opts:
+                # white-hot where the heat is strongest
+                hot3 = Image.new("RGBA", (s, s), (255, 250, 215, 0))
+                hot3.putalpha(Image.fromarray((np.clip((amt - 0.62) * 3.2, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2)))
+                img.alpha_composite(hot3)
         if "embers" in opts:
             # ember cracks: short hot strokes inside the links, away from their edges
             core = seen.filter(ImageFilter.MinFilter(15))
@@ -390,6 +411,79 @@ def build(render, style, out, opts):
         hot = Image.new("RGBA", (s, s), (255, 255, 245, 0))
         hot.putalpha(seen.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(3)))
         img.alpha_composite(hot)
+    if "mouthglow" in opts:
+        # a fiery glow deep inside the open mouth (box x0,y0,x1,y1 in 0-1)
+        x0, y0, x1, y1 = (float(v) * s for v in opts["mouthglow"].split(","))
+        lum = np.asarray(ch.convert("L")).astype(np.float32)
+        al = np.asarray(ch.getchannel("A")) > 200
+        yy, xx = np.mgrid[0:s, 0:s]
+        m = (lum < 40) & al & (xx >= x0) & (xx <= x1) & (yy >= y0) & (yy <= y1)
+        mm = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(5))
+        inner = mm.filter(ImageFilter.GaussianBlur(14))
+        g = Image.new("RGBA", (s, s), (255, 110, 30, 0))
+        g.putalpha(ImageChops.multiply(inner.point(lambda v: min(255, v * 2)), mm.filter(ImageFilter.MaxFilter(3))))
+        img.alpha_composite(g)
+        g2 = Image.new("RGBA", (s, s), (255, 220, 120, 0))
+        g2.putalpha(ImageChops.multiply(mm.filter(ImageFilter.MinFilter(15)).filter(ImageFilter.GaussianBlur(10)), mm))
+        img.alpha_composite(g2)
+    if "smoke" in opts:
+        # soft smoke curling up from hot points
+        rnd = random.Random(9)
+        sm = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        dsm = ImageDraw.Draw(sm)
+        for sp_ in opts["smoke"].split(";"):
+            sx, sy = (float(v) * s for v in sp_.split(","))
+            for i in range(14):
+                t = i / 13.0
+                x = sx + math.sin(t * 5.0 + rnd.uniform(-0.4, 0.4)) * 40 * t + rnd.uniform(-10, 10)
+                y = sy - t * 260
+                r = 22 + t * 60
+                dsm.ellipse((x - r, y - r, x + r, y + r), fill=(70, 60, 70, int(110 * (1 - t) ** 1.2)))
+        img.alpha_composite(sm.filter(ImageFilter.GaussianBlur(18)))
+    if "snap" in opts:
+        # spark bursts where a chain snaps: bright streaks flying outward
+        rnd = random.Random(13)
+        lay = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        dl = ImageDraw.Draw(lay)
+        for sp_ in opts["snap"].split(";"):
+            sx, sy = (float(v) * s for v in sp_.split(","))
+            for _ in range(int(os.environ.get("SNAPN", "16"))):
+                ang = rnd.uniform(0, 2 * math.pi)
+                r0 = rnd.uniform(10, 30)
+                r1 = r0 + rnd.uniform(40, 130) * float(os.environ.get("SNAPL", "1"))
+                w = int(rnd.choice((4, 5, 6)) * float(os.environ.get("SNAPW", "1")))
+                dl.line((sx + math.cos(ang) * r0, sy + math.sin(ang) * r0, sx + math.cos(ang) * r1, sy + math.sin(ang) * r1), fill=(255, 210, 110, 255), width=w)
+            cr_ = float(os.environ.get("SNAPCORE", "26"))
+            dl.ellipse((sx - cr_, sy - cr_, sx + cr_, sy + cr_), fill=(255, 245, 210, 255))
+        img.alpha_composite(lay.filter(ImageFilter.GaussianBlur(10)).point(lambda v: v) if False else glow(lay.getchannel("A"), s, ((10, 1.6, (255, 140, 40)), (30, 1.0, (255, 90, 20)))))
+        img.alpha_composite(lay)
+    if "bigembers" in opts:
+        # a few big glowing embers lifting off the hot part of the chain (no fine sparks)
+        n = int(opts["bigembers"].split("@")[0] or 9)
+        rnd = random.Random(5)
+        lay = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        dl = ImageDraw.Draw(lay)
+        src = []
+        if "chain" in opts and "heat" in opts:
+            _o, _sg = seen_mask(opts["chain"], ch, s)
+            pts = np.argwhere(np.array(_sg) > 128)
+            hs = [tuple(float(v) * s for v in hp.split(",")) for hp in opts["heat"].split(";")]
+            rad = float(os.environ.get("EMBR", "0.22")) * s
+            src = [p for p in pts[:: max(1, len(pts) // 4000)] if min(math.hypot(p[1] - hx, p[0] - hy) for hx, hy in hs) < rad]
+        body = np.array(ch.getchannel("A")) > 128
+        tries = 0
+        while n > 0 and src and tries < 2000:
+            tries += 1
+            y0, x0 = src[rnd.randrange(len(src))]
+            x = x0 + rnd.uniform(-50, 50)
+            y = y0 - rnd.uniform(30, 150)
+            if not (0 <= int(y) < s and 0 <= int(x) < s) or body[int(y), int(x)] and "embersover" not in opts:
+                continue
+            r = rnd.uniform(6, 11)
+            dl.ellipse((x - r, y - r, x + r, y + r), fill=(255, 225, 140, 255))
+            n -= 1
+        img.alpha_composite(glow(lay.getchannel("A"), s, ((12, 1.4, (255, 130, 30)), (26, 0.8, (255, 90, 20)))))
+        img.alpha_composite(lay)
     vign = Image.new("L", (s, s), 0)
     ImageDraw.Draw(vign).rectangle((0, 0, s - 1, s - 1), outline=255, width=6)
     vign = vign.filter(ImageFilter.GaussianBlur(30)).point(lambda v: int(v * 0.55))
