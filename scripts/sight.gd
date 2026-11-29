@@ -18,7 +18,7 @@ static func body_parts(e: Node3D) -> Array:
 		for c in nd.get_children():
 			stack.append(c)
 		var m := nd as MeshInstance3D
-		if m == null or m.mesh == null or not m.is_visible_in_tree():
+		if m == null or m.mesh == null or not m.is_visible_in_tree() or m.layers == 0:   # (v442: not the hidden bars WorldMarks draws flat)
 			continue
 		var bb := m.global_transform * m.get_aabb()
 		if bb.end.y < 0.15 or bb.size.y < 0.05:   # floor rings, shadows

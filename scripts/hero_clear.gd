@@ -1,0 +1,89 @@
+extends Node
+## Version 442 (road to 9.5, rebuild 3, "the hero is always found"): any skeleton standing
+## between the camera and the hero turns see-through, so the hero shows in their real
+## colours through it (the old answer drew the hidden hero over the crowd as a flat figure,
+## which critics kept reading as a pale ghost or a jumble). Bosses keep the drawn figure:
+## a half-gone boss reads as broken.
+
+const Sight = preload("res://scripts/sight.gd")
+const NEAR := 4.5          # only skeletons this close to the hero (metres) are tested
+const HOLD := 0.3          # stays see-through this long after it stops covering the hero
+const STEP_TIME := 0.06    # one fade step (3 steps in or out)
+
+var _held := {}            # enemy -> seconds left see-through
+var _t := 0.0
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _t < STEP_TIME:
+		return
+	var dt := _t
+	_t = 0.0
+	var h := Game.hero
+	var cam := get_viewport().get_camera_3d()
+	var on := {}
+	if h != null and is_instance_valid(h) and not h.dead and cam != null and Game.loading == "":
+		var hb := _box(cam, h.global_position, 1.85, 0.5)
+		# (a skeleton shoulder to shoulder with the hero hides an arm or the face with its own
+		# arm or blade, so "in front" is generous: up to half a metre behind the hero's middle)
+		var hd := pow(cam.global_position.distance_to(h.global_position + Vector3.UP * 0.9) + 0.5, 2.0)
+		for a in Actor.all:
+			var en := a as Enemy
+			if en == null or en.is_boss or en.dead or en.visual == null or not en.is_visible_in_tree():
+				continue
+			if en.global_position.distance_squared_to(h.global_position) > NEAR * NEAR:
+				continue
+			if cam.global_position.distance_squared_to(en.global_position + Vector3.UP * 0.9) >= hd:
+				continue
+			if hb.intersects(_drawn_box(cam, en)):
+				on[en] = true
+	for en in on:
+		_held[en] = HOLD
+	for en in _held.keys():
+		if not is_instance_valid(en) or en.dead or en.visual == null:
+			if is_instance_valid(en) and en.visual != null:
+				en.visual.set_thin(0)
+			_held.erase(en)
+			continue
+		var v: CharacterVisual = en.visual
+		if on.has(en):
+			v.set_thin(v.see_through + 1, Sight.body_parts(en) + _hung_parts(en))
+		else:
+			_held[en] -= dt
+			if _held[en] <= 0.0:
+				v.set_thin(v.see_through - 1)
+				if v.see_through == 0:
+					_held.erase(en)
+
+
+## Pieces hung on the skeleton itself rather than its body (an elite's crown, halo, signs).
+static func _hung_parts(en: Enemy) -> Array:
+	var out: Array = []
+	for c in en.get_children():
+		if c == en.visual or not (c is Node3D):
+			continue
+		for m in (c as Node).find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			if mi.mesh != null and mi.is_visible_in_tree() and mi.layers != 0 and (mi.global_transform * mi.get_aabb()).end.y > 0.15:
+				out.append(mi)
+	return out
+
+
+## Where a skeleton's meshes (body, weapon, hat; not its floor marks) cover the screen.
+static func _drawn_box(cam: Camera3D, en: Enemy) -> Rect2:
+	var r := Rect2()
+	for m: MeshInstance3D in Sight.body_parts(en):
+		var bb := m.global_transform * m.get_aabb()
+		for i in 8:
+			var p := cam.unproject_position(bb.get_endpoint(i))
+			r = Rect2(p, Vector2.ZERO) if r.size == Vector2.ZERO and r.position == Vector2.ZERO else r.expand(p)
+	return r
+
+
+## A body's box on screen: from its feet up `tall` metres, `wide` times its height across.
+static func _box(cam: Camera3D, at: Vector3, tall: float, wide: float) -> Rect2:
+	var feet := cam.unproject_position(at)
+	var head := cam.unproject_position(at + Vector3.UP * tall)
+	var px := maxf(feet.y - head.y, 8.0)
+	return Rect2(Vector2(feet.x - px * wide * 0.5, head.y), Vector2(px * wide, px))

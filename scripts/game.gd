@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-29e"
+const BUILD := "2026-11-29f"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -827,6 +827,7 @@ func _setup() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	add_child(preload("res://scripts/world_marks.gd").new())   # (v440: elite names, bars and numbers, flat over the world)
+	add_child(preload("res://scripts/hero_clear.gd").new())   # (v442: skeletons in front of the hero turn see-through)
 	hud.card_picked.connect(_on_card_picked)
 	hud.reroll_pressed.connect(_on_reroll)
 	hud.door_picked.connect(_on_door_picked)

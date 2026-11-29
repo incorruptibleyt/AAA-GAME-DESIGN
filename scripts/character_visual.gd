@@ -68,9 +68,13 @@ const TEAM_WIDTH := 0.0052   # v336: was 0.004, lost on busy floors
 const TEAM_WIDTH_RUN := 0.0064   # v437: thicker, in the hero's own colour (hero_ink)
 
 
-## The hero's "this is you" colour for lines and rings: their own hue, strong, full bright.
-static func hero_ink(c: Color) -> Color:
-	return Color.from_hsv(c.h, clampf(c.s, 0.55, 0.8), 1.0)
+## The hero's "this is you" colour for lines and rings.
+## Version 442 (road to 9.5, rebuild 3): one colour for every hero, a hot lime no place or
+## boss wears (the hero's own hue lost a purple Mage among the Crystal Tyrant's
+## purple crystals and a blue Rogue on the blue Abyss). `c` is kept for callers.
+const YOU := Color(0.55, 1.0, 0.2)
+static func hero_ink(_c: Color) -> Color:
+	return YOU
 ## Version 305: while the hero can't be hurt after a hit, they flicker pale instead of
 ## vanishing (the blink used to hide the whole model, leaving only a dark ring).
 var _blink_off := false
@@ -731,6 +735,132 @@ func _set_flash(on: bool) -> void:
 	for m in _marked:
 		if is_instance_valid(m):
 			m.material_overlay = _xray_mark if xray and not _dead else null
+	if see_through > 0:
+		# (v442: a see-through skeleton drops its ink line and glow, keeps a hit's flash)
+		for m in _meshes:
+			if is_instance_valid(m):
+				m.material_overlay = hit_mat if on else null
+
+
+## Version 442 (road to 9.5, rebuild 3, "the hero is always found"): a skeleton standing
+## in front of the hero fades to see-through in a few steps (hero_clear.gd), so the hero shows
+## through it in their own colours. 0 = solid, THIN_ALPHA.size() - 1 = most see-through.
+## Only plain materials fade; a part with a custom shader keeps its look.
+var see_through := 0
+const THIN_ALPHA := [1.0, 0.55, 0.32, 0.18]
+static var _thin_mats := {}
+var _solid := {}   # mesh -> [material_override, surface overrides...] before fading
+
+
+var _thin_list: Array = []
+
+## `parts`: every piece to fade (an elite's crown and signs hang off the body, outside this
+## visual's own meshes), taken when the fade starts; empty = this visual's own meshes.
+func set_thin(step: int, parts: Array = []) -> void:
+	step = clampi(step, 0, THIN_ALPHA.size() - 1)
+	if step == see_through or (_dead and step > 0):
+		return
+	if see_through == 0:
+		_thin_list = parts if not parts.is_empty() else Array(_meshes)
+	see_through = step
+	for g in _thin_list:
+		var m := g as MeshInstance3D
+		if m == null or not is_instance_valid(m) or m.mesh == null:
+			continue
+		if not _solid.has(m):
+			var keep := [m.material_override]
+			for i in m.mesh.get_surface_count():
+				keep.append(m.get_surface_override_material(i))
+			_solid[m] = keep
+		var was: Array = _solid[m]
+		if was[0] != null:
+			m.material_override = was[0] if step == 0 else _thin_mat(was[0], step)
+			continue
+		for i in mini(m.mesh.get_surface_count(), was.size() - 1):
+			var base: Material = was[i + 1] if was[i + 1] != null else m.mesh.surface_get_material(i)
+			m.set_surface_override_material(i, was[i + 1] if step == 0 else _thin_mat(base, step))
+	if step == 0:
+		_solid.clear()
+		_thin_list = []
+	_set_flash(false)
+
+
+static func _thin_mat(base: Material, step: int) -> Material:
+	var key := [base, step]
+	var sm := base as ShaderMaterial
+	if sm != null:
+		# (the skeletons' own bone and skull shaders, Art._bone_material: a copy that fades)
+		if not _thin_mats.has(key):
+			var thin_sh := _thin_shader(sm.shader)
+			if thin_sh == null:
+				return base
+			var t := sm.duplicate() as ShaderMaterial
+			t.shader = thin_sh
+			t.set_shader_parameter("thin_a", float(THIN_ALPHA[step]))
+			t.next_pass = null
+			_thin_mats[key] = t
+		return _thin_mats[key]
+	var b := base as BaseMaterial3D
+	if b == null:
+		return base
+	if not _thin_mats.has(key):
+		var t := b.duplicate() as BaseMaterial3D
+		if t.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED or t.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+			t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		t.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		t.albedo_color.a = b.albedo_color.a * float(THIN_ALPHA[step])
+		t.next_pass = null
+		_thin_mats[key] = t
+	return _thin_mats[key]
+
+
+static var _thin_shaders := {}
+
+## A spatial shader's see-through copy: no depth written, its alpha scaled by thin_a.
+static func _thin_shader(src: Shader) -> Shader:
+	if src == null:
+		return null
+	if _thin_shaders.has(src):
+		return _thin_shaders[src]
+	var code := src.code
+	var f := code.find("void fragment()")
+	if not code.strip_edges().begins_with("shader_type spatial;") or f < 0:
+		_thin_shaders[src] = null
+		return null
+	var depth := 0
+	var end := -1
+	for i in range(code.find("{", f), code.length()):
+		var ch := code[i]
+		if ch == "{":
+			depth += 1
+		elif ch == "}":
+			depth -= 1
+			if depth == 0:
+				end = i
+				break
+	if end < 0:
+		_thin_shaders[src] = null
+		return null
+	var body := code.substr(f, end - f)
+	var set_a := "\tALPHA *= thin_a;\n" if body.contains("ALPHA") else "\tALPHA = thin_a;\n"
+	code = code.substr(0, end) + set_a + code.substr(end)
+	var rm := code.find("render_mode ")
+	if rm >= 0:
+		var line_end := code.find(";", rm)
+		var line := code.substr(rm, line_end - rm)
+		var keep := []
+		for part in line.substr(12).split(","):
+			if not part.strip_edges().begins_with("depth_draw"):
+				keep.append(part.strip_edges())
+		keep.append("depth_draw_never")
+		code = code.substr(0, rm) + "render_mode " + ", ".join(keep) + code.substr(line_end)
+	else:
+		code = code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_draw_never;")
+	code = code.replace("shader_type spatial;", "shader_type spatial;\nuniform float thin_a = 1.0;")
+	var sh := Shader.new()
+	sh.code = code
+	_thin_shaders[src] = sh
+	return sh
 
 
 ## `inner` (may be null) after the stencil mark that says "the hero is seen here".

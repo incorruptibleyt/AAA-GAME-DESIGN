@@ -1627,6 +1627,7 @@ func phase_banner(move: String, col := Color(1.0, 0.3, 0.2)) -> void:
 	_phase_sub.text = ("NEW ATTACK: " + move.to_upper()) if move != "" else ""
 	(_phase_box.get_child(0).get_theme_stylebox("panel") as StyleBoxFlat).border_color = col
 	_phase_title.label_settings.outline_color = col.darkened(0.55)
+	_place_phase_box()
 	_phase_box.visible = true
 	_phase_box.modulate.a = 1.0
 	_phase_box.scale = Vector2(1.6, 1.6)
@@ -1640,6 +1641,32 @@ func phase_banner(move: String, col := Color(1.0, 0.3, 0.2)) -> void:
 	_boss_flash.color.a = 0.85 * Game.flash_scale   # v219 review: the Flashes setting covers it
 	create_tween().tween_property(_boss_flash, "color:a", 0.0, 0.25)
 	_boss_name.label_settings.font_color = Color(1.0, 0.35, 0.3)
+
+
+## Version 442 (road to 9.5, rebuild 3): the banner never lands on the hero. Its usual
+## place (a little above the middle) is kept when the hero is clear of it; otherwise it
+## goes just above the buttons, or else just under the boss bar.
+func _place_phase_box() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var tall := _phase_box.offset_bottom - _phase_box.offset_top
+	var hero := Rect2()
+	var cam := get_viewport().get_camera_3d()
+	var h := Game.hero
+	if cam != null and h != null and is_instance_valid(h) and not cam.is_position_behind(h.global_position):
+		var feet := cam.unproject_position(h.global_position)
+		var head := cam.unproject_position(h.global_position + Vector3.UP * 1.9)
+		var px := maxf(feet.y - head.y, 10.0)
+		hero = Rect2(feet.x - px * 0.5, head.y - px * 0.35, px, px * 1.5)
+	var br := button_rect()
+	var low := (br.position.y if br.size != Vector2.ZERO else vs.y * 0.83) - tall - 8.0
+	var tops: Array = [vs.y * 0.5 - 330.0, low, fight_top() + 8.0]
+	var pick: float = tops[0]
+	for y: float in tops:
+		if hero.size == Vector2.ZERO or not Rect2(0, y, vs.x, tall).intersects(hero):
+			pick = y
+			break
+	_phase_box.offset_top = pick - vs.y * 0.5
+	_phase_box.offset_bottom = _phase_box.offset_top + tall
 
 
 ## A soft dark vignette round the screen edges, under everything else on the HUD (it
@@ -8993,6 +9020,18 @@ class HeroBehindMark extends Control:
 				return true
 		return false
 
+	## Version 442 (road to 9.5, rebuild 3): three or more skeletons round the hero show the
+	## arrow too, hidden or not, so in a pile the eye goes straight to the hero.
+	static func _crowded(h: Hero) -> bool:
+		var n := 0
+		for a: Actor in Actor.all:
+			var e := a as Enemy
+			if e != null and not e.dead and e.is_visible_in_tree() and e.global_position.distance_squared_to(h.global_position) < 6.25:
+				n += 1
+				if n >= 3:
+					return true
+		return false
+
 	func _process(delta: float) -> void:
 		var h := Game.hero
 		var want := 0.0
@@ -9000,7 +9039,7 @@ class HeroBehindMark extends Control:
 		if Game.state == Game.State.PLAYING and h != null and is_instance_valid(h) and not h.dead:
 			if _check <= 0.0:
 				_check = 0.1
-				_hidden = hidden_by_boss(h)
+				_hidden = hidden_by_boss(h) or _crowded(h)
 			want = 1.0 if _hidden else 0.0
 		else:
 			_hidden = false

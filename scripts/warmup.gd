@@ -111,6 +111,8 @@ static func run(core := false, from := 0) -> bool:
 					(e as BloodQueen)._ghost(1.0)   # her Eclipse shadow (version 221)
 				if e._bar:
 					e._bar.reveal()
+				if e.visual and not e.is_boss:
+					e.visual.set_thin(1)   # (v442: the see-through look of a skeleton in front of the hero)
 				DamageNumber.hit(e, 1234567890.0, kinds[i] == "K")
 				if i == 0:
 					Fx.hit_star(spots[i] + Vector3.UP, 1.0)   # (v434: a boss hit's star)

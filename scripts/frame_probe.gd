@@ -88,7 +88,7 @@ func _exit_tree() -> void:
 func _fight_on() -> bool:
 	if Game.state != Game.State.PLAYING or get_tree().paused or Game.hero == null or Game.hero.dead:
 		return false
-	if DoorHall.showing() or Game._intro_focus or Game._lobby > 0.0:
+	if DoorHall.showing() or Game._intro_focus or Game._snap_pull or Game._lobby > 0.0:   # (_snap_pull: the one frame an entrance ends on, before the fight camera takes over)
 		return false
 	return Game._camera != null
 
@@ -138,6 +138,10 @@ func _sample() -> void:
 			continue
 		if en.global_position.distance_squared_to(h.global_position) > 9.0:
 			continue
+		if en.visual != null and en.visual.get("see_through") != null and int(en.visual.see_through) >= 2:
+			if int(en.visual.see_through) >= 3:
+				_save("see_through")   # (pictures of it, for checking by eye)
+			continue   # (v442: see-through, the hero shows through it)
 		var hits := 0
 		for y: float in [0.5, 1.2]:
 			for part: MeshInstance3D in body_parts(en):
@@ -249,7 +253,7 @@ static func body_parts(e: Node3D) -> Array:
 		for c in nd.get_children():
 			stack.append(c)
 		var m := nd as MeshInstance3D
-		if m == null or not m.is_visible_in_tree() or m.mesh == null:
+		if m == null or not m.is_visible_in_tree() or m.mesh == null or m.layers == 0:
 			continue
 		var bb := m.global_transform * m.get_aabb()
 		if bb.end.y < 0.15 or bb.size.y < 0.05:   # floor rings, shadows
