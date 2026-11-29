@@ -14,6 +14,7 @@ var _tick := 0.0
 var _mat: StandardMaterial3D
 var _rim_mat: StandardMaterial3D
 var _core_mat: StandardMaterial3D
+var _edge: MeshInstance3D   # v452: the danger edge (the Colossus's fire only, not the Mage's)
 ## Version 239 (the Mage's Burning Ground): a patch of the hero's fire. It burns skeletons,
 ## never the hero, and wears the Mage's violet at its edge so it can't be read as danger.
 var friendly := false
@@ -37,6 +38,7 @@ static func spawn(pos: Vector3, r: float, seconds: float) -> void:
 	U.floor_quad(f, Vector2(r * 2.1, r * 2.1), f._mat)
 	f._core_mat = U.unlit(Color(1, 0.9, 0.6, 0.0), U.soft_circle()).duplicate()
 	U.floor_quad(f, Vector2(r * 1.2, r * 1.2), f._core_mat, Vector3(0, 0.006, 0))
+	f._edge = ShotLook.danger_outline(f, Vector2(r * 2.1, r * 2.1), true, 0.09, 0.02)
 
 
 ## The Mage's Burning Ground: burns skeletons standing in it at `dps` (and for a second after
@@ -71,6 +73,7 @@ func _process(delta: float) -> void:
 	_mat.albedo_color.a = 0.8 * k * fade
 	_rim_mat.albedo_color.a = (0.9 if friendly else 0.75) * k * fade
 	_core_mat.albedo_color.a = (0.6 + 0.35 * sin(_age * 9.0)) * k * fade
+	ShotLook.danger_outline_set(_edge, k * fade)
 	if randf() < delta * (8.0 if friendly else 5.0):
 		Fx.magic(global_position + Vector3(randf_range(-radius, radius) * 0.6, 0.2, randf_range(-radius, radius) * 0.6), _spark if friendly and randf() < 0.5 else Color(1, 0.5, 0.15), 2)
 	_tick -= delta

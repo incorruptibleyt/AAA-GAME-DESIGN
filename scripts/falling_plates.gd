@@ -20,6 +20,7 @@ const STAR := Color(0.75, 0.85, 1.0)
 static var all: Array[FallingPlates] = []
 static var _hole_mat: ShaderMaterial
 
+var _edge: MeshInstance3D
 var _plate: Node3D
 var _crack_mat: ShaderMaterial
 static var _crack_shader: Shader
@@ -111,6 +112,7 @@ func _build() -> void:
 	# The hole under it: the void, full of stars, seen through the floor.
 	_hole = U.floor_quad(self, Vector2(CELL * 0.98, CELL * 0.98), _hole_mat, Vector3(0, 0.012, 0))
 	_hole.visible = false
+	_edge = ShotLook.danger_outline(self, Vector2(CELL * 0.98, CELL * 0.98), false, 0.09, 0.06)   # v452: the danger edge once it gives way
 	_plate = Node3D.new()
 	add_child(_plate)
 	var stone := U.mat(Color(0.24, 0.23, 0.32), 0.6)
@@ -148,6 +150,7 @@ func _process(delta: float) -> void:
 	match _state:
 		0:
 			_crack_mat.set_shader_parameter("heat", 0.0)
+			ShotLook.danger_outline_set(_edge, 0.0)
 			if playing and Game.fight_on() and _stepped():
 				_state = 1
 				_t = 0.0
@@ -160,6 +163,7 @@ func _process(delta: float) -> void:
 			var k := _t / GIVE
 			_plate.position = Vector3(randf_range(-1, 1) * 0.03 * k, -0.04 * k, randf_range(-1, 1) * 0.03 * k)
 			_crack_mat.set_shader_parameter("heat", k)
+			ShotLook.danger_outline_set(_edge, 0.5 + 0.5 * k)
 			if _t >= GIVE:
 				_state = 2
 				_t = 0.0
@@ -171,6 +175,7 @@ func _process(delta: float) -> void:
 				tw.parallel().tween_property(_plate, "rotation", Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)), 0.5)
 		2:
 			_t += delta
+			ShotLook.danger_outline_set(_edge, 1.0)
 			if playing:
 				_swallow()
 			if _t >= GONE:
@@ -181,6 +186,7 @@ func _process(delta: float) -> void:
 		3:
 			_t += delta
 			var k := minf(_t / RISE, 1.0)
+			ShotLook.danger_outline_set(_edge, 1.0 - k)
 			_plate.position = Vector3(0, lerpf(-1.2, 0.0, ease(k, 0.4)), 0)
 			if playing:
 				_swallow()   # still a hole until it is back up

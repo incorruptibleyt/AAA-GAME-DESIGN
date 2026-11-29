@@ -70,7 +70,8 @@ func _build() -> void:
 		spikes.position.y = -0.65
 		row.add_child(spikes)
 		# The far row starts to glow DELAY seconds in, the next STAGGER later, and so on.
-		_rows.append({"z": z, "t": REST - DELAY - i * STAGGER, "glow": glow_mat, "spikes": spikes, "hit": false})
+		var edge_o := ShotLook.danger_outline(row, Vector2(w - 0.1, DEPTH + 0.1), false, 0.1, 0.04)   # v452: the danger edge
+		_rows.append({"z": z, "t": REST - DELAY - i * STAGGER, "glow": glow_mat, "spikes": spikes, "hit": false, "edge": edge_o})
 
 
 func _process(delta: float) -> void:
@@ -85,6 +86,7 @@ func _process(delta: float) -> void:
 		if _done:
 			spikes.position.y = move_toward(spikes.position.y, -0.65, delta * 3.0)
 			glow.albedo_color.a = move_toward(glow.albedo_color.a, 0.0, delta * 2.0)
+			ShotLook.danger_outline_set(r.edge, 0.0)
 			continue
 		r.t += delta
 		if r.t < 0.0:
@@ -93,13 +95,16 @@ func _process(delta: float) -> void:
 		if k < REST:
 			spikes.position.y = move_toward(spikes.position.y, -0.65, delta * 3.0)
 			glow.albedo_color.a = 0.0
+			ShotLook.danger_outline_set(r.edge, 0.0)
 			r.hit = false
 		elif k < REST + WARN:
 			var w := (k - REST) / WARN
 			glow.albedo_color.a = 0.3 + 0.3 * sin(w * 22.0) + 0.2 * w
 			spikes.position.y = -0.5
+			ShotLook.danger_outline_set(r.edge, 0.55 + 0.45 * w)
 		else:
 			glow.albedo_color.a = 0.3
+			ShotLook.danger_outline_set(r.edge, 1.0)
 			spikes.position.y = move_toward(spikes.position.y, 0.0, delta * 14.0)
 			if not r.hit and spikes.position.y > -0.25:
 				r.hit = true

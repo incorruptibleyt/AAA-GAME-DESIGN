@@ -99,7 +99,8 @@ void fragment() {
 	float band = smoothstep(inner - 0.02, inner + 0.06, d) * (1.0 - smoothstep(0.94, 1.0, d));
 	float edge = 1.0 - smoothstep(0.0, 0.05, abs(d - 0.96));
 	float ripple = 0.65 + 0.35 * sin(d * 60.0 - TIME * 8.0);
-	ALBEDO = col.rgb * band * ripple * 0.9 + vec3(1.0) * edge * 0.8;
+	// (v452, review of 446 fix 6: its leading edge is the danger pink, as on every harmful zone)
+	ALBEDO = col.rgb * band * ripple * 0.9 + vec3(1.0, 0.12, 0.38) * edge * 1.5;
 	ALPHA = 1.0;
 	ALBEDO *= fade;
 }

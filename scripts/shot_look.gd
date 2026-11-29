@@ -106,6 +106,94 @@ static func mark_danger(n: Node) -> void:
 		mark_danger(c)
 
 
+## Version 452 (review of 446, fix 6, "every harmful thing wears the danger look"): the danger
+## edge for a FLAT harmful zone (a spike tile, a fire crack, a gas cloud, a bandage's strip,
+## a ring of frost): a pink line round its shape on the floor with a dark line outside it, so
+## it shows on pale and on pink floors alike. Its owner sets how strong it is each frame with
+## danger_outline_set (0 hides it; it throbs on its own). `size` is the zone's full width and
+## depth; `oval` draws an oval instead of a box. Each outline has its own material.
+static func danger_outline(parent: Node3D, size: Vector2, oval := false, width := 0.09, y := 0.05) -> MeshInstance3D:
+	var key := "%s_%.2f_%.2f_%.2f" % ["o" if oval else "r", size.x, size.y, width]
+	if not _outline_meshes.has(key):
+		_outline_meshes[key] = _outline_mesh(size, oval, width)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _outline_meshes[key]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = false
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.render_priority = 2
+	m.albedo_color = Color(1, 1, 1, 0)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(0, y, 0)
+	mi.visible = false
+	parent.add_child(mi)
+	return mi
+
+
+## How strong the danger outline `mi` is now (0-1); it throbs faster as `a` nears 1.
+static func danger_outline_set(mi: MeshInstance3D, a: float) -> void:
+	if mi == null:
+		return
+	a = clampf(a, 0.0, 1.0)
+	mi.visible = a > 0.01
+	if not mi.visible:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var throb := 0.8 + 0.2 * sin(t * (6.0 + 6.0 * a))
+	(mi.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, a * throb)
+
+
+static var _outline_meshes := {}
+
+
+static func _outline_mesh(size: Vector2, oval: bool, width: float) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var ink := Color(0.08, 0.0, 0.03, 0.85)
+	var pink := Color(DANGER.r * 1.15, DANGER.g * 1.15, DANGER.b * 1.15, 1.0)
+	var hw := size * 0.5
+	# Bands, outside in: dark ink, then the pink line.
+	var bands := [[0.0, width * 0.4, ink], [width * 0.4, width * 1.4, pink]]
+	var n := 40 if oval else 4
+	for band: Array in bands:
+		var o: float = band[0]
+		var i: float = band[1]
+		var col: Color = band[2]
+		for k in n:
+			var p0: Array = _outline_pt(hw, oval, k, n, o, i)
+			var p1: Array = _outline_pt(hw, oval, (k + 1) % n, n, o, i)
+			v.append_array([p0[0], p1[0], p1[1], p0[0], p1[1], p0[1]])
+			for q in 6:
+				c.append(col)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_COLOR] = c
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
+
+## The outer and inner points of corner (or step) `k` of `n`, `o` and `i` in from the edge.
+static func _outline_pt(hw: Vector2, oval: bool, k: int, n: int, o: float, i: float) -> Array:
+	if oval:
+		var a := TAU * k / n
+		var d := Vector2(cos(a), sin(a))
+		var po := Vector2(d.x * maxf(hw.x - o, 0.01), d.y * maxf(hw.y - o, 0.01))
+		var pi := Vector2(d.x * maxf(hw.x - i, 0.01), d.y * maxf(hw.y - i, 0.01))
+		return [Vector3(po.x, 0, po.y), Vector3(pi.x, 0, pi.y)]
+	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	var s: Vector2 = corners[k]
+	var po2 := Vector2(s.x * maxf(hw.x - o, 0.01), s.y * maxf(hw.y - o, 0.01))
+	var pi2 := Vector2(s.x * maxf(hw.x - i, 0.01), s.y * maxf(hw.y - i, 0.01))
+	return [Vector3(po2.x, 0, po2.y), Vector3(pi2.x, 0, pi2.y)]
+
+
 static func danger_mat(style: String) -> ShaderMaterial:
 	_shaders()
 	if not SHOT_KIND.has(style):

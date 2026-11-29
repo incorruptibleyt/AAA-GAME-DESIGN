@@ -9,6 +9,7 @@ extends Node3D
 const SWELL := 0.6
 const PINK := Color(1.0, 0.42, 0.82)
 
+var _edge: MeshInstance3D
 var radius := 1.3
 var life := 3.0
 var damage := 5.0
@@ -51,6 +52,7 @@ func _build() -> void:
 	U.floor_quad(self, Vector2(radius * 2.25, radius * 2.25), _rim_mat, Vector3(0, -0.004, 0))
 	_floor_mat = U.unlit(Color(PINK.r, PINK.g, PINK.b, 0.0), U.soft_circle()).duplicate()
 	U.floor_quad(self, Vector2(radius * 2.1, radius * 2.1), _floor_mat)
+	_edge = ShotLook.danger_outline(self, Vector2(radius * 2.1, radius * 2.1), true, 0.09, 0.02)   # v452: the danger edge
 	# The puffs: soft round billboards, added so overlapping ones glow brighter in the middle.
 	_puff_mat = U.unlit(Color(1.0, 0.55, 0.88, 0.0), U.soft_circle(), true).duplicate()
 	_puff_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -82,6 +84,7 @@ func _process(delta: float) -> void:
 	_floor_mat.albedo_color.a = 0.42 * k * fade
 	_rim_mat.albedo_color.a = 0.8 * k * fade
 	_puff_mat.albedo_color.a = 0.32 * k * fade
+	ShotLook.danger_outline_set(_edge, k * fade)
 	var grow := ease(k, 0.4)
 	for i in _puffs.size():
 		var p := _puffs[i]

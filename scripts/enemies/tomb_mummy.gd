@@ -138,8 +138,9 @@ static func _mat(key: String) -> Material:
 				g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				_meshes[k] = g
 			"rope":
-				# The thrown bandage: linen with seams across it and a glowing turquoise edge
-				# (the curse in it), so it reads over any floor.
+				# The thrown bandage: linen with seams across it and a glowing edge (the curse
+				# in it), so it reads over any floor. v452 (review of 446, fix 6): the edge is
+				# the danger pink now (it was turquoise, and read as a dark teal strip).
 				var sh := Shader.new()
 				sh.code = """
 shader_type spatial;
@@ -150,7 +151,8 @@ void fragment() {
 	float edge = smoothstep(0.34, 0.48, abs(UV.x - 0.5));
 	ALBEDO = mix(vec3(0.9, 0.86, 0.74), vec3(0.3, 0.22, 0.14), seam * 0.75);
 	ROUGHNESS = 0.9;
-	EMISSION = vec3(0.3, 0.95, 0.85) * (edge * 1.4 + 0.12);
+	ALBEDO = mix(ALBEDO, vec3(1.0, 0.12, 0.38), edge * 0.8);
+	EMISSION = vec3(1.0, 0.12, 0.38) * (edge * 1.6 + 0.06);
 }
 """
 				var m := ShaderMaterial.new()

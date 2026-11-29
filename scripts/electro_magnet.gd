@@ -102,6 +102,7 @@ func _coil(pos: Vector3, side: float) -> Dictionary:
 	# A ring on the floor where it shocks: dark at rest, blue when on.
 	var ring_mat := U.unlit(Color(0.1, 0.18, 0.3, 0.6), U.ring()).duplicate() as StandardMaterial3D
 	U.floor_quad(holder, Vector2(SHOCK_R * 2.1, SHOCK_R * 2.1), ring_mat, Vector3(0, 0.035, 0))
+	var edge := ShotLook.danger_outline(holder, Vector2(SHOCK_R * 2.0, SHOCK_R * 2.0), true, 0.09, 0.05)   # v452: the danger edge where it shocks
 	var light := OmniLight3D.new()
 	light.light_color = BLUE
 	light.omni_range = 4.0
@@ -109,7 +110,7 @@ func _coil(pos: Vector3, side: float) -> Dictionary:
 	light.visible = false   # a light at zero energy still costs a pass on phones
 	light.position = Vector3(0, 1.6, 0)
 	holder.add_child(light)
-	return {"pos": pos, "mat": mat, "ring": ring_mat, "light": light, "glow": glow}
+	return {"pos": pos, "mat": mat, "ring": ring_mat, "light": light, "glow": glow, "edge": edge}
 
 
 func _process(delta: float) -> void:
@@ -133,6 +134,7 @@ func _process(delta: float) -> void:
 			# Humming: it flickers, faster and faster.
 			var f := 0.5 + 0.5 * sin(_t * (20.0 + warn * 40.0))
 			mat.albedo_color.a = 0.25 * f
+			ShotLook.danger_outline_set(c.edge, 0.4 + 0.4 * f)
 			light.light_energy = 0.6 * f
 			light.visible = true
 			if warn <= delta:
@@ -148,6 +150,7 @@ func _process(delta: float) -> void:
 		return
 	mat.albedo_color.a = 0.55 + 0.15 * sin(_t * 30.0)
 	(c.ring as StandardMaterial3D).albedo_color = Color(BLUE.r, BLUE.g, BLUE.b, 0.9)
+	ShotLook.danger_outline_set(c.edge, 1.0)
 	light.light_energy = 2.2 + 0.6 * sin(_t * 23.0)
 	light.visible = true
 	if randf() < delta * 10.0:
@@ -167,6 +170,7 @@ func _switch_off(c: Dictionary) -> void:
 		live = null
 	(c.mat as StandardMaterial3D).albedo_color.a = 0.0
 	(c.ring as StandardMaterial3D).albedo_color = Color(0.1, 0.18, 0.3, 0.6)
+	ShotLook.danger_outline_set(c.edge, 0.0)
 	(c.light as OmniLight3D).light_energy = 0.0
 	(c.light as OmniLight3D).visible = false
 

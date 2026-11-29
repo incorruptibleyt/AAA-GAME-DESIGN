@@ -20,6 +20,7 @@ const SHELTER := 2.6         # metres behind cover that the wave doesn't reach
 ## The room's tide, if there is one (for the test robot).
 static var current: TideSurge = null
 
+var _edge: MeshInstance3D
 var front := INF             # where the crest is (z), INF when there is no wave
 var _t := 0.0
 var _hit := {}
@@ -84,6 +85,9 @@ func _build() -> void:
 	fsh.code = FOAM
 	foam.shader = fsh
 	U.floor_quad(_crest, Vector2(Room.HALF_W * 2.0, 1.0), foam, Vector3(0, 0.05, 0.55))
+	# v452 (review of 446, fix 6): the danger edge along the wave's foot, as on every harmful zone.
+	_edge = ShotLook.danger_outline(_crest, Vector2(Room.HALF_W * 2.0 - 0.2, 0.7), false, 0.1, 0.07)
+	_edge.position.z = 0.25
 
 
 func _process(delta: float) -> void:
@@ -122,6 +126,7 @@ func _roll(delta: float) -> void:
 	front += SPEED * delta
 	_crest.position = Vector3(0, 0, front)
 	_crest_mat.set_shader_parameter("travel", front)
+	ShotLook.danger_outline_set(_edge, 1.0)
 	if randf() < delta * 20.0:
 		Fx.magic(Vector3(randf_range(-Room.HALF_W, Room.HALF_W), 0.8, front), Color(0.9, 1.0, 1.0), 4)
 	for a: Actor in Actor.all.duplicate():

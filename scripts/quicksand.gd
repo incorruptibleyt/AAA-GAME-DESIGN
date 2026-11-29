@@ -20,6 +20,7 @@ const DELAY := 1.2         # the sand only starts to pull once the skeletons hav
 static var all: Array[Quicksand] = []
 static var _mat: ShaderMaterial
 
+var _edge: MeshInstance3D
 var _age := 0.0
 var _sunk := {}            # actor -> seconds in the middle
 var _relics: Node3D        # the bones turning round in the sand
@@ -91,6 +92,8 @@ func _build() -> void:
 		_mat.shader = sh
 	var disc := U.floor_quad(self, Vector2(RADIUS * 2.3, RADIUS * 2.3), _mat, Vector3(0, 0.025, 0))
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# v452 (review of 446, fix 6): the danger edge round the middle that swallows.
+	_edge = ShotLook.danger_outline(self, Vector2(CORE * 2.0 + 0.3, CORE * 2.0 + 0.3), true, 0.08, 0.05)
 	# A broken ring of sandstone kerb round the rim, so a pit reads as a pit at a glance.
 	var kerb := U.mat(Color(0.55, 0.42, 0.28), 0.9)
 	var n := 11
@@ -132,7 +135,9 @@ func _process(delta: float) -> void:
 	for c: Node3D in _relics.get_children():
 		c.rotation.y += delta * 0.3
 	if _age < DELAY or Game.state != Game.State.PLAYING:
+		ShotLook.danger_outline_set(_edge, 0.0)
 		return
+	ShotLook.danger_outline_set(_edge, 1.0 if not _sunk.is_empty() else 0.6)
 	var hero := Game.hero
 	if hero and not hero.dead and not hero.is_dashing():
 		_drag(hero, PULL, delta)

@@ -24,6 +24,7 @@ const STEP := 0.34          # metres between the flames of the wall
 static var all: Array[FireSeam] = []
 static var _said := false
 
+var _edge: MeshInstance3D
 var length := 6.0
 var heat := 0.0             # 0 calm, rising to 1 through the warning, 1 + while burning
 var burning := false
@@ -125,6 +126,8 @@ func _build() -> void:
 		var f := Fx.flame(self, Vector2(0.9, 1.0), Vector3(x, 0, randf_range(-0.06, 0.06)))
 		f.visible = false
 		_flames.append(f)
+	# v452 (review of 446, fix 6): the danger edge round where the wall will stand.
+	_edge = ShotLook.danger_outline(self, Vector2(length + 0.2, HALF_W * 2.0 + 0.2), false, 0.1, 0.06)
 	_light = OmniLight3D.new()
 	_light.light_color = HOT
 	_light.omni_range = length * 0.6 + 1.5
@@ -182,6 +185,7 @@ func _process(delta: float) -> void:
 func _show(k: float) -> void:
 	heat = k
 	_mat.set_shader_parameter("heat", minf(k, 1.0))
+	ShotLook.danger_outline_set(_edge, 0.45 + 0.55 * k if k < 1.0 else clampf((1.0 + BURN - k) / 0.3, 0.0, 1.0))
 	var t := Time.get_ticks_msec() / 1000.0
 	if k < 1.0:
 		_light.light_energy = 0.9 * k * (0.7 + 0.3 * sin(t * 25.0))
@@ -214,6 +218,7 @@ func _calm() -> void:
 	burning = false
 	warning = false
 	_mat.set_shader_parameter("heat", 0.0)
+	ShotLook.danger_outline_set(_edge, 0.0)
 	_light.light_energy = 0.0
 	_light.visible = false
 	for f in _flames:
