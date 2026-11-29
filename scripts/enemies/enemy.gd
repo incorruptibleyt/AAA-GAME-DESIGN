@@ -358,6 +358,7 @@ func make_elite(pick := "") -> void:
 	_tag_tick.modulate = Color(info.col, 1.0)
 	_tag_tick.visible = false
 	_tag.add_child(_tag_tick)
+	preload("res://scripts/world_marks.gd").hide_3d(_tag)   # (v440: the name is drawn flat by WorldMarks)
 	if elite_move == "ward":
 		_ward_hits = WARD_HITS
 		# (v372: clear in the middle, bright at the edge, so the skeleton inside still shows)

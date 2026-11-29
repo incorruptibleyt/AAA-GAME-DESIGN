@@ -27,6 +27,7 @@ static func attach(a: Actor) -> HealthBar:
 	bar._fill.position.x = -bar._width * 0.5
 	bar._fill.sorting_offset = 1.0
 	bar.visible = false
+	preload("res://scripts/world_marks.gd").hide_3d(bar)   # (v440: drawn flat by WorldMarks)
 	return bar
 
 

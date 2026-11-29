@@ -1,0 +1,271 @@
+extends CanvasLayer
+## (no class_name: loaded by path, see WM in game.gd, damage_number.gd, health_bar.gd, enemy.gd)
+## Version 440 (road to 9.5, Phase 1 rebuild 1: one label layer).
+## Every mark that belongs to something in the fight (elite names, skeleton health bars,
+## damage numbers and words) is drawn here, flat on the screen, above the 3D world and
+## below the HUD. Before, each was its own 3D sign: they sank behind horns and heads, piled
+## on top of each other, sat on the hero and faded grey. The 3D signs still do their own
+## timing and placing (they are kept, unseen: render layer 0); this layer reads them each
+## frame and lays them out together:
+##  - nothing is drawn under the top HUD or over DASH and the special,
+##  - nothing but the hero's own number is drawn on the hero,
+##  - no two marks overlap: a mark that would steps up (or down, or aside) to a free spot,
+##    in order of importance (hero > boss > elite name > number > health bar),
+##  - an elite's name pill (shown only the first time its kind is met) always reads.
+
+const LAYER := 5   # above the world, below the HUD (10)
+const NUM_PX := 30.0      # a number's size at scale 1 (screen points; the screen is 540 wide)
+const NUM_EDGE := 7       # its ink edge
+const BAR_H := 7.0
+const PAD := 3.0
+
+static var me: CanvasLayer
+## Robot (frame probe): marks this frame that found no free spot and were drawn anyway,
+## and marks drawn over the hero (other than the hero's own number).
+var forced := 0
+var on_hero := 0
+var drawn := 0
+var _why_n := 0
+
+var _canvas: Control
+var _font: Font
+var _named := {}   # enemy id -> msec its name first showed
+
+
+func _init() -> void:
+	layer = LAYER
+	me = self
+	_canvas = Control.new()
+	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.draw.connect(_draw_marks)
+	add_child(_canvas)
+	_font = Hud.UI_FONT
+
+
+func _process(_delta: float) -> void:
+	_canvas.queue_redraw()
+
+
+## Hides a 3D sign from the camera (its logic keeps running; this layer draws it).
+static func hide_3d(n: Node) -> void:
+	var vi := n as VisualInstance3D
+	if vi != null:
+		vi.layers = 0
+	for c in n.get_children():
+		hide_3d(c)
+
+
+class Mark:
+	var kind := ""        # "hero", "boss", "tag", "num", "bar"
+	var at := Vector2.ZERO
+	var size := Vector2.ZERO
+	var rect := Rect2()
+	var alpha := 1.0
+	var text := ""
+	var col := Color.WHITE
+	var px := 22.0
+	var fill := 1.0
+	var icon: Texture2D
+	var short := false
+
+
+func _draw_marks() -> void:
+	forced = 0
+	on_hero = 0
+	drawn = 0
+	if Game.world == null or Game.hud == null or not Game.hud.visible:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or Game._lobby > 0.5 or Game.loading != "":
+		return   # (the warm-up's test numbers and names stay unseen)
+	var vs := get_viewport().get_visible_rect().size
+	var marks: Array = []
+	_gather_numbers(cam, marks)
+	_gather_tags(cam, marks)
+	_gather_bars(cam, marks)
+	if marks.is_empty():
+		return
+	var order := {"hero": 0, "boss": 1, "tag": 2, "num": 3, "bar": 4}
+	marks.sort_custom(func(a: Mark, b: Mark) -> bool: return order[a.kind] < order[b.kind])
+	# keep-out zones
+	var top := Game.hud.fight_top() + 2.0   # (the top bar, or the boss bar; not top_band, which is the old, deeper lane for numbers)
+	var zones: Array = [Rect2(0, 0, vs.x, top)]
+	var br: Rect2 = Game.hud.button_rect()
+	if br.size != Vector2.ZERO:
+		zones.append(br.grow(4.0))
+	var hero_box := _hero_box(cam)
+	var placed: Array = []
+	for m: Mark in marks:
+		var keep_out: Array = zones.duplicate()
+		if m.kind != "hero" and hero_box.size != Vector2.ZERO:
+			keep_out.append(hero_box)
+		if m.at.y < top - 4.0 or m.at.y > vs.y or m.at.x < -20.0 or m.at.x > vs.x + 20.0:
+			continue   # its owner is off the screen or up under the top bar (the edge arrows point to it)
+		var spot: Variant = _find_spot(m, keep_out, placed, vs)
+		if spot == null:
+			if m.kind == "bar":
+				continue   # a bar with nowhere to go waits for the next frame
+			forced += 1
+			if OS.has_environment("FRAMEPROBE") and _why_n < 12:
+				_why_n += 1
+				print("MARKS forced %s '%s' at %s size %s top %.0f buttons %s hero %s placed %d" % [m.kind, m.text, str(m.at.round()), str(m.size.round()), top, str(br), str(hero_box), placed.size()])
+			m.rect = Rect2(m.at - m.size * 0.5, m.size)
+			if hero_box.size != Vector2.ZERO and m.rect.intersects(hero_box):
+				continue   # never a faded mark over the hero: it waits for a free spot
+			m.alpha *= 0.45
+		else:
+			m.rect = spot
+		if m.kind != "hero" and hero_box.size != Vector2.ZERO and m.rect.intersects(hero_box):
+			on_hero += 1
+		placed.append(m.rect.grow(PAD))
+		_paint(m)
+		drawn += 1
+
+
+## The first free spot for a mark: where it wants to be, else a step up, two up, a step
+## down, a step left or right. Null when every one is taken.
+func _find_spot(m: Mark, keep_out: Array, placed: Array, vs: Vector2) -> Variant:
+	var h := m.size.y + PAD * 2.0
+	var w := m.size.x * 0.6 + PAD * 2.0
+	var tries: Array = [Vector2.ZERO, Vector2(0, -h), Vector2(0, -h * 2.0), Vector2(0, h), Vector2(-w, 0), Vector2(w, 0), Vector2(0, -h * 3.0)]
+	if m.kind == "hero":
+		tries = [Vector2.ZERO, Vector2(0, -h), Vector2(-w, 0), Vector2(w, 0)]
+	for t: Vector2 in tries:
+		var r := Rect2(m.at + t - m.size * 0.5, m.size)
+		# inside the screen, with a margin
+		r.position.x = clampf(r.position.x, 6.0, vs.x - r.size.x - 6.0)
+		if r.position.y < 0.0 or r.end.y > vs.y:
+			continue
+		var ok := true
+		for z: Rect2 in keep_out:
+			if z.intersects(r):
+				ok = false
+				break
+		if ok:
+			for p: Rect2 in placed:
+				if p.intersects(r):
+					ok = false
+					break
+		if ok:
+			return r
+	return null
+
+
+func _hero_box(cam: Camera3D) -> Rect2:
+	var h := Game.hero
+	if h == null or not is_instance_valid(h) or h.dead or cam.is_position_behind(h.global_position):
+		return Rect2()
+	var feet := cam.unproject_position(h.global_position)
+	var head := cam.unproject_position(h.global_position + Vector3.UP * 1.9)
+	var tall := maxf(feet.y - head.y, 10.0)
+	# (with the 'you are here' arrow over the head, and the ring at the feet)
+	return Rect2(Vector2(feet.x - tall * 0.42, head.y - tall * 0.3), Vector2(tall * 0.84, tall * 1.38))
+
+
+func _gather_numbers(cam: Camera3D, out: Array) -> void:
+	for c in Game.world.get_children():
+		var dn := c as DamageNumber
+		if dn == null or not dn.visible or dn.modulate.a < 0.03 or dn.text == "" or dn.get_viewport() != get_viewport():
+			continue
+		if cam.is_position_behind(dn.global_position):
+			continue
+		var m := Mark.new()
+		var mine := dn._follow != null and is_instance_valid(dn._follow) and dn._follow.team == Actor.Team.HERO
+		m.kind = "hero" if mine else ("boss" if dn._boss else "num")
+		m.text = dn.text
+		m.col = Color(dn.modulate, 1.0)
+		# solid until the last quarter of its life, then a quick fade (never a grey ghost)
+		m.alpha = clampf(dn.modulate.a * 1.6, 0.0, 1.0)
+		m.px = clampf(NUM_PX * dn.scale.x, 14.0, 46.0)
+		m.at = cam.unproject_position(dn.global_position)
+		var tw := _font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px)).x
+		m.size = Vector2(tw + NUM_EDGE, m.px * 1.05)
+		out.append(m)
+
+
+func _gather_tags(cam: Camera3D, out: Array) -> void:
+	var now := Time.get_ticks_msec()
+	for a in Actor.all:
+		var en := a as Enemy
+		if en == null or en.dead or en._tag == null or not en._tag.visible or en.get_viewport() != get_viewport():
+			continue
+		if cam.is_position_behind(en._tag.global_position):
+			continue
+		var id := en.get_instance_id()
+		if not _named.has(id):
+			_named[id] = now
+		var m := Mark.new()
+		m.kind = "tag"
+		if en._bar != null and en._bar.visible:
+			m.fill = clampf(en.health / en.max_health, 0.0, 1.0)
+		else:
+			m.fill = -1.0
+		m.text = en._tag.text
+		m.col = Color(en._tag.modulate, 1.0)
+		m.alpha = 1.0   # (the 3D tag faded under top_band; here the keep-out zones place it)
+		m.icon = en._tag_icon.texture if en._tag_icon != null and en._tag_icon.visible else null
+		m.short = false   # (an elite's tag only shows the first time its kind is met, so the name stays)
+		m.px = 17.0
+		m.at = cam.unproject_position(en._tag.global_position)
+		var tw := 0.0 if m.short else _font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px)).x
+		var icon_w := 20.0 if m.icon != null else 0.0
+		m.size = Vector2(tw + icon_w + (26.0 if not m.short else 10.0), 27.0)
+		out.append(m)
+	if _named.size() > 200:
+		_named.clear()
+
+
+func _gather_bars(cam: Camera3D, out: Array) -> void:
+	for a in Actor.all:
+		var en := a as Enemy
+		if en == null or en.dead or en._bar == null or not en._bar.visible or en.get_viewport() != get_viewport():
+			continue
+		if en._tag != null and en._tag.visible:
+			continue   # (an elite with its name up shows its health along the name pill)
+		var b: HealthBar = en._bar
+		if cam.is_position_behind(b.global_position):
+			continue
+		var m := Mark.new()
+		m.kind = "bar"
+		m.at = cam.unproject_position(b.global_position)
+		var right := cam.unproject_position(b.global_position + cam.global_transform.basis.x * b._width * 0.5)
+		var w := clampf((right.x - m.at.x) * 2.0, 26.0, 70.0)
+		m.size = Vector2(w + 4.0, BAR_H + 4.0)
+		m.fill = clampf(en.health / en.max_health, 0.0, 1.0)
+		m.alpha = b._keep
+		out.append(m)
+
+
+func _paint(m: Mark) -> void:
+	var r := m.rect
+	match m.kind:
+		"bar":
+			var ink := Color(Hud.INK, 0.85 * m.alpha)
+			_canvas.draw_rect(r, ink)
+			var inner := r.grow(-2.0)
+			_canvas.draw_rect(Rect2(inner.position, Vector2(inner.size.x * m.fill, inner.size.y)), Color(1.0, 0.25, 0.22, m.alpha))
+		"tag":
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.05, 0.03, 0.08, 0.9 * m.alpha)
+			sb.border_color = Color(m.col, 0.95 * m.alpha)
+			sb.set_border_width_all(2)
+			sb.set_corner_radius_all(int(r.size.y * 0.5))
+			_canvas.draw_style_box(sb, r)
+			if m.fill >= 0.0:   # its health, a strip along the bottom of the pill
+				var strip := Rect2(r.position.x + r.size.y * 0.35, r.end.y - 6.0, r.size.x - r.size.y * 0.7, 4.0)
+				_canvas.draw_rect(strip, Color(Hud.INK, m.alpha))
+				_canvas.draw_rect(Rect2(strip.position, Vector2(strip.size.x * m.fill, strip.size.y)), Color(1.0, 0.25, 0.22, m.alpha))
+			var x := r.position.x + (5.0 if m.short else 9.0)
+			if m.icon != null:
+				var s := 18.0
+				_canvas.draw_texture_rect(m.icon, Rect2(Vector2(x, r.get_center().y - s * 0.5), Vector2(s, s)), false, Color(1, 1, 1, m.alpha))
+				x += 21.0
+			if not m.short:
+				var base := r.get_center().y + m.px * 0.36
+				_canvas.draw_string_outline(_font, Vector2(x, base), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), 5, Color(Hud.INK, m.alpha))
+				_canvas.draw_string(_font, Vector2(x, base), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), Color(m.col, m.alpha))
+		_:
+			var base := Vector2(r.position.x + NUM_EDGE * 0.5, r.get_center().y + m.px * 0.36)
+			_canvas.draw_string_outline(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE, Color(Hud.INK, m.alpha))
+			_canvas.draw_string(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), Color(m.col, m.alpha))

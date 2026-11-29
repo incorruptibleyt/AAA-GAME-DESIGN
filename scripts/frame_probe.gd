@@ -41,6 +41,17 @@ var face_ok := 0      # ... where the face points within 55 degrees of the camer
 var face_sum := 0.0   # degrees
 var face_by := {}     # boss name -> [samples, ok, sum]
 var crowd_mark := 0         # samples where the camera jumped more than 0.6 m in a fifth of a second
+# Pass gates (the road-to-9.5 plan, Nov 29 2026): each is a yes/no a player would see.
+var bface_n := 0      # boss samples with a head bone
+var bface_ok := 0     # ... with the boss's eyes on screen, below the top HUD and above the buttons
+var bface_by := {}    # boss name -> [samples, ok, first-3-seconds samples, first-3-seconds ok]
+var _boss_since := {} # boss id -> msec first seen
+var tag_n := 0        # samples with 1+ elite tag showing
+var tag_clash := 0    # ... where two tags overlap on screen
+var tag_on_hero := 0  # ... where a tag sits on the hero's body
+var fade_n := 0       # checks of a full black fade
+var fade_leak := 0    # ... with something bright drawn over it
+var _fade_t := 0.0
 
 
 func _ready() -> void:
@@ -54,6 +65,10 @@ func _process(delta: float) -> void:
 	if _print_t >= 15.0:
 		_print_t = 0.0
 		report("so far")
+	_fade_t += delta
+	if _fade_t >= 0.03:
+		_fade_t = 0.0
+		_fade_check()
 	if _t < EVERY:
 		return
 	_t = 0.0
@@ -135,6 +150,7 @@ func _sample() -> void:
 	if in_crowd:
 		crowd += 1
 		_save("hidden_in_crowd")
+	_tags(cam, body)
 	var cp := cam.global_position
 	if _cam_last != Vector3.INF and cp.distance_to(_cam_last) > 0.6 and Game._shake < 0.05:
 		jerk += 1
@@ -149,6 +165,7 @@ func _sample() -> void:
 			continue
 		any_boss = true
 		_face(e, cam)
+		_face_pos(e, cam, top, br, vs)
 		var parts := body_parts(e)
 		var blocked := 0
 		for y: float in [0.3, 1.0, 1.7]:
@@ -259,6 +276,126 @@ static func _blocks(m: MeshInstance3D, a: Vector3, b: Vector3) -> bool:
 		return true
 	var inv := m.global_transform.affine_inverse()
 	return not tm.intersect_segment(inv * a, inv * b).is_empty()
+
+
+## Gate: the boss's eyes on screen, below the top HUD (boss bar) and above the thumb buttons.
+func _face_pos(e: Enemy, cam: Camera3D, top: float, br: Rect2, vs: Vector2) -> void:
+	if e.visual == null:
+		return
+	var sk := Art._find_skeleton(e.visual)
+	if sk == null:
+		return
+	var hb := sk.find_bone("head")
+	if hb < 0:
+		return
+	var head_w := sk.global_transform * sk.get_bone_global_pose(hb).origin
+	var up := (sk.global_transform.basis.y.length()) * 0.3
+	if cam.is_position_behind(head_w):
+		return
+	var eye := cam.unproject_position(head_w + Vector3.UP * up)
+	var low := vs.y * 0.83 if br.size == Vector2.ZERO else br.position.y
+	var ok := eye.y > top + 6.0 and eye.y < low and eye.x > vs.x * 0.04 and eye.x < vs.x * 0.96
+	var id := e.get_instance_id()
+	if not _boss_since.has(id):
+		_boss_since[id] = Time.get_ticks_msec()
+	var early := Time.get_ticks_msec() - int(_boss_since[id]) < 3000
+	var nm := String(e.get_script().resource_path.get_file().get_basename())
+	var row: Array = bface_by.get(nm, [0, 0, 0, 0])
+	row[0] += 1
+	bface_n += 1
+	if ok:
+		row[1] += 1
+		bface_ok += 1
+	else:
+		_save("boss_face_off_" + nm)
+	if early:
+		row[2] += 1
+		if ok:
+			row[3] += 1
+	bface_by[nm] = row
+
+
+## Gate: elite name tags clashing with each other or sitting on the hero.
+func _tags(cam: Camera3D, hero_box: Rect2) -> void:
+	if ResourceLoader.exists("res://scripts/world_marks.gd"):
+		var me = load("res://scripts/world_marks.gd").me
+		if me != null and is_instance_valid(me):
+			if int(me.drawn) > 0:
+				tag_n += 1
+				if int(me.forced) > 0:
+					tag_clash += 1
+					_save("mark_forced")
+				if int(me.on_hero) > 0:
+					tag_on_hero += 1
+					_save("mark_on_hero")
+			return
+	var pts: Array = []
+	for a in Actor.all:
+		var en := a as Enemy
+		if en == null or en.dead or en._tag == null or not en._tag.is_visible_in_tree() or en._tag.modulate.a < 0.3:
+			continue
+		if cam.is_position_behind(en._tag.global_position):
+			continue
+		pts.append(cam.unproject_position(en._tag.global_position))
+	if pts.is_empty():
+		return
+	tag_n += 1
+	var vs := get_viewport().get_visible_rect().size
+	var w := vs.x * 0.15
+	var hh := vs.x * 0.045
+	var clash := false
+	for i in pts.size():
+		for j in range(i + 1, pts.size()):
+			var d: Vector2 = (pts[i] - pts[j]).abs()
+			if d.x < w and d.y < hh:
+				clash = true
+	if clash:
+		tag_clash += 1
+		_save("tag_clash")
+	for p: Vector2 in pts:
+		if Rect2(p - Vector2(w, hh) * 0.5, Vector2(w, hh)).intersects(hero_box):
+			tag_on_hero += 1
+			_save("tag_on_hero")
+			break
+
+
+## Gate: nothing bright drawn over a full black fade (the coin count once floated on it).
+func _fade_check() -> void:
+	if Game.hud == null or Game.hud._fade == null or not Game.hud._fade.visible or Game.hud._fade.color.a < 0.9 or Game.loading != "":
+		return
+	var img := get_viewport().get_texture().get_image()
+	if img == null:
+		return
+	fade_n += 1
+	var bright := 0
+	for y in range(0, img.get_height(), 6):
+		for x in range(0, img.get_width(), 6):
+			if img.get_pixel(x, y).get_luminance() > 0.15:
+				bright += 1
+	if bright > 12:
+		fade_leak += 1
+		_save("fade_leak")
+
+
+## The title's King: are his eyes below the logo's letters (and on screen)? One line per call.
+static func title_face(game: Node) -> String:
+	var g = game
+	if g._lobby_boss == null or not g._lobby_boss.is_visible_in_tree():
+		return "TITLEFACE no-king"
+	var cam: Camera3D = g.get_viewport().get_camera_3d()
+	var sk := Art._find_skeleton(g._lobby_boss)
+	var logo: Control = g.hud.title_logo()
+	if cam == null or sk == null or logo == null:
+		return "TITLEFACE missing"
+	var hb := sk.find_bone("head")
+	var head_w := sk.global_transform * sk.get_bone_global_pose(hb).origin
+	var up := sk.global_transform.basis.y.length() * 0.3
+	var eye := cam.unproject_position(head_w + Vector3.UP * up)
+	var vs: Vector2 = g.get_viewport().get_visible_rect().size
+	var r := logo.get_global_rect()
+	var letters_bottom := r.position.y + r.size.y * 0.86
+	var ok := eye.y > letters_bottom + 4.0 and eye.x > 0.0 and eye.x < vs.x
+	return "TITLEFACE %s eye %.0f,%.0f logo bottom %.0f screen %.0fx%.0f" % ["PASS" if ok else "FAIL", eye.x, eye.y, letters_bottom, vs.x, vs.y]
 
 
 func _mark_on() -> bool:
@@ -374,6 +511,13 @@ func report(when: String) -> void:
 			var r: Array = face_by[k]
 			parts.append("%s %d%% avg %.0f" % [k, int(100.0 * r[1] / maxf(r[0], 1)), r[2] / maxf(r[0], 1)])
 		print("FRAMEPROBE faces %s: face to camera %s of %d, avg %.0f deg; %s" % [when, pc.call(face_ok, face_n), face_n, face_sum / face_n, ", ".join(parts)])
+	var bparts := []
+	for k: String in bface_by:
+		var r2: Array = bface_by[k]
+		bparts.append("%s %d%% (start %d%%)" % [k, int(100.0 * r2[1] / maxf(r2[0], 1)), int(100.0 * r2[3] / maxf(r2[2], 1))])
+	print("GATES %s: hero_hidden %s | boss_face_clear %s [%s] | marks_clash %s | marks_on_hero %s | fade_leak %d/%d | numbers_under_hud %s | hud_overlaps %d" % [
+		when, pc.call(crowd, n), pc.call(bface_ok, bface_n) if bface_n > 0 else "n/a", ", ".join(bparts), pc.call(tag_clash, tag_n) if tag_n > 0 else "n/a",
+		pc.call(tag_on_hero, tag_n) if tag_n > 0 else "n/a", fade_leak, fade_n, pc.call(num_under, num_n), overlaps.size()])
 	if true:
 		var keys := overlaps.keys()
 		keys.sort_custom(func(a, b): return overlaps[a] > overlaps[b])

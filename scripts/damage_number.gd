@@ -135,6 +135,7 @@ static func _add(who: Actor, kind: String, amount: float, col: Color, prefix: St
 			n.outline_render_priority = 119
 			n.fixed_size = false
 			Game.world.add_child(n)
+			preload("res://scripts/world_marks.gd").hide_3d(n)   # (v440: drawn flat by WorldMarks)
 			n.tree_exiting.connect(n._gone)
 		n.modulate = col
 		n.outline_modulate = Hud.INK
