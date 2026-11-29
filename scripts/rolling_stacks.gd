@@ -169,6 +169,7 @@ func _look(width: float, cx := 0.0) -> void:
 	_case.position = Vector3(0, 0, _z)
 	var body := MeshInstance3D.new()
 	body.mesh = Props.bookcase_column()
+	ShotLook.mark_danger(body)   # (v444: a rolling bookcase hurts: the danger pink edge)
 	body.position.y = 0.12
 	body.scale = Vector3(1.0, 0.92, 1.0)
 	_case.add_child(body)

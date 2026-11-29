@@ -558,14 +558,17 @@ func _dress() -> void:
 static func warm(parent: Node3D, at: Vector3) -> void:
 	var press := MeshInstance3D.new()
 	press.mesh = _press_mesh()
+	ShotLook.mark_danger(press)
 	parent.add_child(press)
 	press.position = at + Vector3(-1.2, 0, 0)
 	var saw := MeshInstance3D.new()
 	saw.mesh = _saw_mesh()
+	ShotLook.mark_danger(saw)   # (v444: warm the danger edge too)
 	parent.add_child(saw)
 	saw.position = at + Vector3(1.2, 0.6, 0)
 	var ingot := MeshInstance3D.new()
 	ingot.mesh = _ingot_mesh()
+	ShotLook.mark_danger(ingot)
 	parent.add_child(ingot)
 	ingot.position = at + Vector3(0, 0, 1.2)
 	var belt := MeshInstance3D.new()
@@ -577,6 +580,7 @@ static func warm(parent: Node3D, at: Vector3) -> void:
 	belt.position = at + Vector3(0, 0.04, -1.2)
 	var pend := MeshInstance3D.new()
 	pend.mesh = _pendulum_mesh()
+	ShotLook.mark_danger(pend)
 	parent.add_child(pend)
 	pend.position = at + Vector3(0, PEND_LEN, -2.0)
 
@@ -756,6 +760,7 @@ func _presses() -> void:
 func _hang_press(p: Vector3, warn: float) -> Node3D:
 	var n := MeshInstance3D.new()
 	n.mesh = _press_mesh()
+	ShotLook.mark_danger(n)   # (v444)
 	n.visible = false
 	_room().add_child(n)
 	n.global_position = p + Vector3.UP * 7.0
@@ -851,6 +856,7 @@ func _throw_saws() -> void:
 		var node := Node3D.new()
 		var m := MeshInstance3D.new()
 		m.mesh = _saw_mesh()
+		ShotLook.mark_danger(m)   # (v444: the danger pink edge)
 		node.add_child(m)
 		_glow(node, SAW_R * 2.6)
 		_room().add_child(node)
@@ -1037,6 +1043,7 @@ func _drop_ingot(lane: Dictionary) -> void:
 	var d := float(lane.dir)
 	var n := MeshInstance3D.new()
 	n.mesh = _ingot_mesh()
+	ShotLook.mark_danger(n)   # (v444)
 	_room().add_child(n)
 	var x := -d * (Room.HALF_W - 0.6)
 	n.global_position = Vector3(x, 0.05, float(lane.z) + randf_range(-0.25, 0.25))
@@ -1126,6 +1133,7 @@ func _pendulum() -> void:
 		pivot.global_position = Vector3(0, PEND_PIVOT, z)
 		var m := MeshInstance3D.new()
 		m.mesh = _pendulum_mesh()
+		ShotLook.mark_danger(m)   # (v444)
 		pivot.add_child(m)
 		var side := 1.0 if i % 2 == 0 else -1.0
 		pivot.rotation.z = side * PEND_REACH * 1.1   # pulled back at the side while it warns

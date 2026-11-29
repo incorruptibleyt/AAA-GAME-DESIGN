@@ -12,6 +12,7 @@ class_name ShotLook
 ## coming at you.
 
 const DANGER := Color(1.0, 0.12, 0.38)
+const HERO_LOOK := 1.5
 
 ## Which hero shot each hero throws.
 const HERO_KIND := {"rogue": "bolt", "knight": "wave", "barbarian": "axe", "mage": "orb"}
@@ -69,6 +70,42 @@ static func place_shot() -> String:
 
 
 ## The orb's card for a style ("" = the plain orb).
+## Version 444 (road to 9.5, rebuild 5, "one effects language"): everything that hurts the
+## hero wears the danger pink. A moving trap or a boss's thrown hazard (a saw, an ingot, a
+## press, a pendulum, a rolling bookcase) gets this edge over its own look: a hot pink rim
+## that throbs, the same pink as every enemy shot.
+static var _danger_edge: ShaderMaterial
+
+static func danger_edge() -> ShaderMaterial:
+	if _danger_edge == null:
+		var sh := Shader.new()
+		sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;
+uniform vec4 col : source_color = vec4(1.0, 0.12, 0.38, 1.0);
+// (painted over, not added: added pink vanished on the Foundry's orange-hot iron)
+void fragment() {
+	float rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float throb = 0.85 + 0.15 * sin(TIME * 9.0);
+	ALBEDO = col.rgb * 1.15;
+	ALPHA = clamp(0.1 + 0.95 * smoothstep(0.3, 0.75, rim), 0.0, 1.0) * throb;
+}
+"""
+		_danger_edge = ShaderMaterial.new()
+		_danger_edge.shader = sh
+		_danger_edge.set_shader_parameter("col", DANGER)
+	return _danger_edge
+
+
+## Puts the danger edge over every mesh under `n` (see danger_edge).
+static func mark_danger(n: Node) -> void:
+	var g := n as GeometryInstance3D
+	if g != null and not (g is GPUParticles3D) and not (g is CPUParticles3D):
+		g.material_overlay = danger_edge()
+	for c in n.get_children():
+		mark_danger(c)
+
+
 static func danger_mat(style: String) -> ShaderMaterial:
 	_shaders()
 	if not SHOT_KIND.has(style):
@@ -672,6 +709,9 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 	# size, and the light added on top is weaker, so the shot no longer bleaches to white.
 	if tint.a <= 0.0:
 		tint = col
+	# Version 444 (rebuild 5): a hero's shot is drawn half as big again as before (its hit
+	# size is unchanged): critics could not find the hero's own shots in a busy fight.
+	size *= HERO_LOOK
 	var glow_col := Color(tint.r, tint.g, tint.b, 0.5)
 	var glow := 3.2
 	match kind:
