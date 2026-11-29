@@ -55,7 +55,7 @@ const STAGE_H := 250.0
 const STAGE_MIN := 130.0
 ## On a tall phone the pedestal takes the spare height (v398; the page sat in the middle
 ## with empty bands above and below, the hero no bigger than on a short phone).
-const STAGE_MAX := 400.0
+const STAGE_MAX := 560.0   # (v455: 400; with the details folded away the hero takes the room)
 
 
 func _init() -> void:
@@ -137,14 +137,41 @@ func _init() -> void:
 		Sfx.play("click")
 		feats.emit(_row().id))
 	mrow.add_child(feats_b)
+	# Version 455 (review of 446, fix 9, "hero large, stats secondary"): how they play, their
+	# numbers, their special and their own blessings fold into one DETAILS strip, closed at
+	# first, so the hero on the pedestal takes the room (about twice as tall as before).
+	_more = Hud.button("", 17, Color(0.1, 0.08, 0.13, 0.95), Color(1, 0.85, 0.55, 0.5))
+	_more.custom_minimum_size = Vector2(0, 54)
+	_more.pressed.connect(func():
+		Sfx.play("click")
+		_details.visible = not _details.visible
+		_more_text()
+		_fit_soon())
+	col.add_child(_more)
+	_details = VBoxContainer.new()
+	_details.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_details.add_theme_constant_override("separation", 6)
+	_details.visible = false
+	col.add_child(_details)
 	_text = Hud.label("", 17, TEXT)
-	col.add_child(_text)
-	col.add_child(_build_stats())
-	col.add_child(_build_special())
+	_details.add_child(_text)
+	_details.add_child(_build_stats())
+	_details.add_child(_build_special())
 	_only = Hud.label("", 15, DIM)
-	col.add_child(_only)
-	col.add_child(_build_blessings())
+	_details.add_child(_only)
+	_details.add_child(_build_blessings())
 	col.add_child(_build_buttons())
+
+
+var _more: Button
+var _details: VBoxContainer
+
+
+func _more_text() -> void:
+	if _more == null:
+		return
+	var sp := str(Heroes.get_hero(_row().id).get("special", "")) if not _rows.is_empty() else ""
+	_more.text = ("HIDE DETAILS" if _details.visible else "SPECIAL: %s  ·  STATS  ·  BLESSINGS" % sp.to_upper())
 
 
 func _build_stage() -> Control:
@@ -432,6 +459,7 @@ func _refresh() -> void:
 	_special_title.text = "SPECIAL  ·  " + def.special
 	_special_text.text = def.special_text
 	_only.text = "Only the %s can find these blessings:" % def.title
+	_more_text()
 	var own := Upgrades.LIST.filter(func(u: Dictionary): return u.get("hero", "") == r.id)
 	for i in _icons.size():
 		var has := i < own.size()
