@@ -1440,7 +1440,7 @@ const WYRM_SIZES := [0.72, 0.8, 0.88, 1.0, 1.08, 1.08, 1.0, 0.92, 0.84, 0.76, 0.
 const WYRM_CHEST := 3   # (the first vertebra with ribs; the wings grow from it)
 ## On a pedestal: its size, and how far to the hero's side its loop lies.
 const WYRM_STAGE := 1.55   # (v436: 1.15 was a small purple scribble by the helmet)
-const WYRM_STAGE_X := -0.98
+const WYRM_STAGE_X := -1.22   # (v439: -0.98 hid it behind the pauldron)
 const WYRM_BONE := Color(0.93, 0.9, 0.82)
 const WYRM_OLD := Color(0.7, 0.65, 0.56)
 const WYRM_DARK := Color(0.05, 0.025, 0.08)
@@ -1912,7 +1912,8 @@ func _wyrm_path(c: float) -> Vector3:
 	if _staged:
 		# (version 332: a tall loop beside the hero, rearing up and diving round, never across
 		# them: its old ring round the hero lay over their body)
-		return Vector3(WYRM_STAGE_X + 0.28 * sin(c), 1.5 + 0.42 * cos(c), 0.15 - 0.35 * sin(c))
+		# (v439: further out and a little nearer the camera, clear of the shoulder plates)
+		return Vector3(WYRM_STAGE_X + 0.24 * sin(c), 1.6 + 0.4 * cos(c), 0.4 - 0.3 * sin(c))
 	# (its ring is pushed 0.6 m towards the camera: the camera looks down from behind at 58
 	# degrees, so a skull 2 m up on the near side was drawn over the hero's body)
 	var a := _anchor.global_position

@@ -137,6 +137,11 @@ static func _m(key: String) -> Material:
 		match key:
 			"crack": _mats[key] = U.unlit(Color(0.78, 1.0, 0.12))   # (v414: lime, no hero's colour; it was pink by the Mage's violet)
 			"crack_hot": _mats[key] = U.unlit(Color(0.97, 1.0, 0.8))
+			"crack_ink": _mats[key] = U.unlit(Color(0.06, 0.08, 0.02))   # (v439: the crack's dark lips, so it reads as a crack, not a lime smear)
+			"keg": _mats[key] = U.mat(Color(0.42, 0.22, 0.1), 0.85)
+			"keg_band": _mats[key] = U.mat(Color(0.16, 0.12, 0.1), 0.5, 0.4)
+			"fuse": _mats[key] = U.unlit(Color(1.0, 0.95, 0.6))
+			"twin_eye": _mats[key] = U.unlit(Color(0.82, 1.0, 0.2))
 			"spike": _mats[key] = U.mat(Color(0.96, 0.93, 0.86), 0.5, 0.2)   # (v414: bone white, gold was the Knight's)
 			"spike_root": _mats[key] = U.mat(Color(0.5, 0.3, 0.12), 0.7)
 			"horn": _mats[key] = U.mat(Color(0.3, 0.07, 0.05), 0.5)
@@ -222,6 +227,22 @@ static func _crown_mesh(r: float, low: float, high: float, base := 0.0, closed :
 	return m
 
 
+## Version 439: how high the elite's tallest piece (hat, helmet, horns) reaches over its feet.
+static func top_of(e: Enemy) -> float:
+	var top := e.center_height * 2.0
+	var high := top
+	for mi in (e.visual.find_children("*", "MeshInstance3D", true, false) if e.is_inside_tree() else []):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or not m.is_visible_in_tree():
+			continue
+		var box := m.global_transform * m.get_aabb()
+		if box.size.length() < 12.0:
+			high = maxf(high, box.end.y - e.global_position.y)
+	return minf(high, top + 1.1)
+
+
+## (no longer worn since v439: the critics read it as a separate thing floating under the top
+## bar and piling on the hero; each kind's own body part says it instead)
 static func crown(e: Enemy, move: String) -> Node3D:
 	var col: Color = Enemy.ELITE_MOVES[move].col if Enemy.ELITE_MOVES.has(move) else POOL
 	var top := e.center_height * 2.0
@@ -279,7 +300,7 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 			var pts: Array[Vector3] = []
 			for i in 9:
 				var t := -1.25 + 2.5 * i / 8.0   # brow (-z) over the top to the nape
-				pts.append(Vector3((0.09 if i % 2 == 0 else -0.09) * (1.0 if i > 0 and i < 8 else 0.0), 0.5 + 0.62 * cos(t), 0.62 * sin(t)))
+				pts.append(Vector3((0.05 if i % 2 == 0 else -0.05) * (1.0 if i > 0 and i < 8 else 0.0), 0.5 + 0.62 * cos(t), 0.62 * sin(t)))   # (v439: a gentler zigzag)
 			pts.append(pts[3] + Vector3(0.3, -0.12, 0.05))
 			pts.append(pts[5] + Vector3(-0.3, -0.14, 0.0))
 			var pairs := [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [3, 9], [5, 10]]
@@ -291,8 +312,10 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 				var along := d.normalized()
 				var side := along.cross((mid - Vector3(0, 0.5, 0)).normalized()).normalized()
 				var bs := Basis(side, along, side.cross(along).normalized())
-				for k in 2:
-					var seg := U.box(h, Vector3(0.22 - 0.11 * k, d.length() + 0.05, 0.09 + 0.02 * k), _m("crack" if k == 0 else "crack_hot"))   # (v414: wider, it read from the play camera as a thin line)
+				# Version 439 (12-critic review fix 7): dark lips either side of a glowing core,
+				# so it reads as a skull split open (the flat lime band read as a paint smear).
+				for k in 3:
+					var seg := U.box(h, Vector3([0.3, 0.17, 0.07][k], d.length() + 0.05, [0.08, 0.1, 0.12][k]), _m(["crack_ink", "crack", "crack_hot"][k]))
 					seg.transform = Transform3D(bs, mid)
 			FeatHeads.bake(h, "elite split")
 			_keep(h)
@@ -300,11 +323,13 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 			# shoulder, a second skull half its size with a glowing seam between them: the
 			# Splitter reads as "two in one" without its name tag.
 			var tw := _spot(e, skel, "chest", top * 0.6)
-			var sk := U.sphere(tw, 0.36, _m("twin"), Vector3(0.56, 0.44, 0.02))
+			# (v439: a bigger twin, 0.36 before, with lime eyes burning, so it reads as a second head)
+			var sk := U.sphere(tw, 0.46, _m("twin"), Vector3(0.62, 0.52, 0.02))
 			sk.scale = Vector3(1.0, 0.95, 1.05)
-			U.box(tw, Vector3(0.2, 0.14, 0.2), _m("twin"), Vector3(0.52, 0.2, 0.12))   # its jaw
+			U.box(tw, Vector3(0.26, 0.17, 0.24), _m("twin"), Vector3(0.58, 0.24, 0.14))   # its jaw
 			for side: float in [-1.0, 1.0]:
-				U.sphere(tw, 0.075, _m("twin_dark"), Vector3(0.52 + side * 0.11, 0.44, 0.27))
+				U.sphere(tw, 0.12, _m("twin_dark"), Vector3(0.58 + side * 0.15, 0.54, 0.32))
+				U.sphere(tw, 0.065, _m("twin_eye"), Vector3(0.58 + side * 0.15, 0.54, 0.4))
 			var seam := U.box(tw, Vector3(0.07, 0.5, 0.36), _m("crack"), Vector3(0.27, 0.36, 0.0))
 			seam.rotation.z = 0.25
 			var seam2 := U.box(tw, Vector3(0.03, 0.44, 0.38), _m("crack_hot"), Vector3(0.27, 0.36, 0.0))
@@ -321,6 +346,16 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 				OutfitShapes._ray(c, 0.15, 0.8, _m("spike"), from, dir)   # (v414: longer still, a ring of spikes seen from above)
 				OutfitShapes._ray(c, 0.08, 0.3, _m("flame"), from + dir * 0.6, dir)   # (burning tips: they are about to fly)
 				U.sphere(c, 0.13, _m("spike_root"), from)
+			# Version 439 (12-critic review fix 7): a powder keg strapped to its back with a
+			# lit fuse: "this one goes off" from anywhere in the room.
+			var keg := U.cylinder(c, 0.34, 0.66, _m("keg"), Vector3(0, 0.08, -0.52))
+			keg.rotation.x = 0.35
+			for y: float in [0.16, 0.58]:
+				var band := U.cylinder(c, 0.36, 0.08, _m("keg_band"), Vector3(0, 0.08 + y * 0.94, -0.52 - y * 0.34))
+				band.rotation.x = 0.35
+			U.cylinder(c, 0.035, 0.32, _m("keg_band"), Vector3(0, 0.7, -0.74))
+			U.sphere(c, 0.11, _m("fuse"), Vector3(0, 1.04, -0.74))
+			U.sphere(c, 0.17, _m("flame"), Vector3(0, 1.08, -0.74))
 			FeatHeads.bake(c, "elite burst")
 			_keep(c)
 		"fury":
@@ -330,8 +365,12 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 			for side: float in [-1.0, 1.0]:
 				var dir := Vector3(side * 0.8, 0.6, -0.1).normalized()
 				var from := Vector3(side * 0.36, 0.55, 0.0)
-				OutfitShapes._ray(h, 0.22, 0.64, _m("horn"), from, dir, 0.12)   # (v395: a third bigger)
-				OutfitShapes._ray(h, 0.12, 0.5, _m("horn_tip"), from + dir * 0.64, (dir + Vector3(0, 0.7, 0)).normalized())
+				# (v439: a third bigger again, the tips on fire: horns you know it by from above)
+				OutfitShapes._ray(h, 0.28, 0.86, _m("horn"), from, dir, 0.15)
+				var tipd := (dir + Vector3(0, 0.7, 0)).normalized()
+				OutfitShapes._ray(h, 0.15, 0.62, _m("horn_tip"), from + dir * 0.86, tipd)
+				OutfitShapes._ray(h, 0.17, 0.6, _m("flame"), from + dir * 0.86 + tipd * 0.45, Vector3(0, 1, 0))
+				OutfitShapes._ray(h, 0.08, 0.42, _m("flame_hot"), from + dir * 0.86 + tipd * 0.47, Vector3(0, 1, 0))
 			FeatHeads.bake(h, "elite fury horns")
 			_keep(h)
 			var c := _spot(e, skel, "chest", top * 0.6)

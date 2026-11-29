@@ -151,9 +151,12 @@ const THEMES := [
 	# curving off to the side, amethyst glowing in the cracks, timber props holding up the
 	# walls, crystal clusters, carts of crystals and boarded-up tunnels. Violet in the dark,
 	# warm lanterns, dust falling from the roof.
-	{"name": "Amethyst Mine", "wisp": Color(0.72, 0.9, 1.0), "floor": Color(1.0, 1.0, 1.0),
+	# (v439, 12-critic review fix 10: "purple on purple", the Crystal Tyrant and the violet
+	# skeletons sank into the room: a warmer floor and a warm lamp-coloured key light now, so
+	# violet things stand out against sandy rock)
+	{"name": "Amethyst Mine", "wisp": Color(0.72, 0.9, 1.0), "floor": Color(1.08, 1.0, 0.9),
 		"grout": Color(0.04, 0.035, 0.05), "grime": Color(0.3, 0.29, 0.29), "grime_amount": 0.7,
-		"patch_tint": Color(0.9, 0.88, 0.95), "patch_rough": 0.8, "spores": Color(0.72, 0.32, 1.0, 1.0),   # (the amethyst glow, room.gd)
+		"patch_tint": Color(0.98, 0.92, 0.84), "patch_rough": 0.8, "spores": Color(0.72, 0.32, 1.0, 1.0),   # (the amethyst glow, room.gd)
 		"wall": Color(0.16, 0.14, 0.18), "trim": Color(0.26, 0.17, 0.1),
 		"ambient": Color(0.2, 0.21, 0.27), "fog": Color(0.04, 0.035, 0.06), "background": Color(0.016, 0.012, 0.03),
 		"moon": Color(0.82, 0.84, 1.0), "torch": Color(1.0, 0.64, 0.34), "torch_energy": 1.5, "pool": 0.6,
@@ -166,7 +169,7 @@ const THEMES := [
 		# Version 261: its own cover (props.gd add_cover): great geodes split open, amethyst
 		# glowing inside, for crates; heaps of ore with a pickaxe and a lantern for barrels.
 		"cover": "mine",
-		"floor_style": 8, "props": "mine", "pillar": "rock", "light": [1.3, 1.6, 0.0, 0.0]},
+		"floor_style": 8, "props": "mine", "pillar": "rock", "light": [1.25, 1.65, 0.5, 0.15]},
 	# Version 249 (review fix 4): the Whispering Library, floor 8 (the Crypt Pass), the Lich's
 	# own floor, which until now was the Frozen Ossuary relit ("Aurora Ossuary"). The Lich's
 	# library of forbidden books: a herringbone parquet floor with worn rugs and a brass circle

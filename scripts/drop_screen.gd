@@ -157,8 +157,11 @@ func _init() -> void:
 	# Version 436 (re-review of v428, fix 10: "one cheap offer layout for 25k..1M"): a look on
 	# sale you can't afford yet shows how far your coins have come, as a bar.
 	_save_bar = Hud.TileBar.new()
-	_save_bar.custom_minimum_size = Vector2(340, 18)
+	# (v439, 12-critic review fix 9: at 1,000,000 it was an 18 px dot on an unseen trough;
+	# now a taller bar with a rim, a little fill always showing, and the numbers on it)
+	_save_bar.custom_minimum_size = Vector2(420, 34)
 	_save_bar.col = Hud.GOLD
+	_save_bar.edge = Color(1.0, 0.8, 0.4, 0.55)
 	_save_bar.visible = false
 	var sbox := CenterContainer.new()
 	sbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -288,6 +291,7 @@ func open_screen(waiting: int, is_casket := false) -> void:
 	_offer = {}
 	_look.show_back = false
 	_look.front_turn = 0.0
+	_look.fit_weapon = false
 	_look.hide_shield = false
 	_look.steps = false
 	_feat_mode = false
@@ -308,6 +312,7 @@ func close() -> void:
 	_show_look(false)
 	_look.show_back = false
 	_look.front_turn = 0.0
+	_look.fit_weapon = false
 	_look.hide_shield = false
 	_look.steps = false
 	_odds.visible = false
@@ -336,6 +341,7 @@ func _on_wear() -> void:
 		_wear.text = "WEARING!" if _offer.worn else "TAKEN OFF"
 	else:
 		_wear.text = "WEARING!"
+	_lock_wear(false)
 	_wear.disabled = true
 	Sfx.play("upgrade")
 
@@ -356,6 +362,9 @@ func reveal_feats(list: Array) -> void:
 ## The Bone Bazaar's look on show: the hero wearing it, its name and price, BUY and BACK.
 ## o: {name, kind, look, hero, preview, price, owned, afford}
 var _save_bar: Hud.TileBar
+
+
+const WEAPON_TURN := -0.3
 
 
 func show_offer(o: Dictionary) -> void:
@@ -389,8 +398,15 @@ func show_offer(o: Dictionary) -> void:
 	# on nobody).
 	_look.show_back = slot == "wings" and not seated
 	_look.front_turn = 1.0 if slot == "grand" and not seated else 0.0
+	if not legend and o.look.size() >= 1 and str(o.look[0]) == "hold":
+		# (v439, 12-critic review fix 9: a weapon for sale pointed straight at the camera,
+		# a huge flat blade; the hero turns so it is seen side-on in their hand)
+		_look.front_turn = WEAPON_TURN
+	_look.fit_weapon = not legend and o.look.size() >= 1 and str(o.look[0]) == "hold"
 	_look.back_angle = 0.9 if slot == "grand" else HeroStage.BACK   # (v407: grand from three-quarters behind: the mantle spread, not a sliver)
-	_look.hide_shield = legend   # (v407: the shield hid the look on sale)
+	# (v407: the shield hid the look on sale; v439: a Bazaar outfit or hat too, where the
+	# knight's shield stood right over the face and chest it was selling)
+	_look.hide_shield = legend or (o.look.size() >= 1 and str(o.look[0]) != "hold")
 	_look.steps = slot == "steps"
 	_show_look(true)
 	_wear.visible = true
@@ -407,16 +423,48 @@ func _offer_buttons() -> void:
 	var afford: bool = _offer.get("afford", false)
 	var legend: bool = _offer.get("legend", false)
 	_wear.disabled = not owned and not afford
-	_wear.text = ("TAKE IT OFF" if legend and _offer.get("worn", false) else "WEAR IT") if owned else ("BUY  %s" % Hud.thousands(int(_offer.price)))
+	_wear.text = ("TAKE IT OFF" if legend and _offer.get("worn", false) else "WEAR IT") if owned else (("BUY  %s" if afford else "%s") % Hud.thousands(int(_offer.price)))
 	if legend and owned:
 		_prize.text = "Yours! Every hero wears it." if _offer.get("worn", false) else "Yours! Wear it, and every hero has it."
 	else:
 		_prize.text = "Yours! Wear it any time on the Style screen." if owned else \
-				("Buy it once, keep it for good." if afford else "%s more coins to go. Every run earns coins." % Hud.thousands(int(_offer.price) - Game.coins))
+				("Buy it once, keep it for good." if afford else ("Every run earns coins." if int(_offer.price) > 0 else ""))   # (v439: the bar under it shows how far)
 	_prize.label_settings.font_color = Color(0.7, 1, 0.7) if owned else (Color(0.9, 0.88, 0.95) if afford else Color(0.75, 0.7, 0.68))
 	_save_bar.visible = not owned and not afford and int(_offer.price) > 0
 	if _save_bar.visible:
-		_save_bar.set_ratio(float(Game.coins) / float(int(_offer.price)))
+		_save_bar.set_ratio(maxf(0.06, float(Game.coins) / float(int(_offer.price))))
+		_save_bar.text = "%s / %s" % [Hud.thousands(Game.coins), Hud.thousands(int(_offer.price))]
+	_lock_wear(not owned and not afford)
+
+
+## Version 439 (12-critic review fix 9): a look you can't afford yet has a grey, locked
+## price button with a padlock (the disabled green one still looked like a live BUY).
+var _wear_off: StyleBox
+var _wear_pad: Control
+
+
+func _lock_wear(on: bool) -> void:
+	if _wear_off == null:
+		_wear_off = _wear.get_theme_stylebox("disabled")
+		var g := (_wear.get_theme_stylebox("normal") as StyleBoxFlat).duplicate() as StyleBoxFlat
+		g.bg_color = Color(0.25, 0.25, 0.29)
+		g.border_color = Color(0.09, 0.09, 0.11)
+		_wear.set_meta("locked_box", g)
+		_wear_pad = StyleScreen.Padlock.new()
+		_wear_pad.custom_minimum_size = Vector2(46, 46)
+		_wear_pad.size = Vector2(46, 46)
+		_wear.add_child(_wear_pad)
+	_wear.add_theme_stylebox_override("disabled", _wear.get_meta("locked_box") if on else _wear_off)
+	_wear.add_theme_color_override("font_disabled_color", Color(0.66, 0.66, 0.72) if on else Color(0.8, 0.8, 0.85))
+	_wear_pad.visible = on
+	if on:
+		# just left of the price, centred on the button's height
+		var font: Font = _wear.get_theme_font("font")
+		var fs := _wear.get_theme_font_size("font_size")
+		var tw := font.get_string_size(_wear.text.strip_edges(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var w := maxf(_wear.size.x, _wear.custom_minimum_size.x)
+		var h := maxf(_wear.size.y, _wear.custom_minimum_size.y)
+		_wear_pad.position = Vector2(w * 0.5 - tw * 0.5 - 58.0, h * 0.5 - 27.0)
 
 
 ## Bought: coins fly out of the purse, and BUY turns into WEAR IT.
@@ -459,6 +507,7 @@ func _next_feat() -> void:
 	_odds_dim.visible = false
 	_look.show_back = false
 	_look.front_turn = 0.0
+	_look.fit_weapon = false
 	_look.hide_shield = false
 	_look.steps = false
 	_show_look(true)

@@ -1507,10 +1507,14 @@ void fragment() {
 	vec2 qf = fract(q);
 	float upper = step(1.0, qf.x + qf.y);
 	vec3 bary = upper > 0.5 ? vec3(1.0 - qf.x, 1.0 - qf.y, qf.x + qf.y - 1.0) : vec3(qf.x, qf.y, 1.0 - qf.x - qf.y);
-	vec2 tid = vec2(qi.x * 2.0 + upper, qi.y);
+	// (v439, 12-critic review fix 10: the even grid of triangles with every joint glowing
+	// read as a debug room. Now about half the pairs are one four-sided plate, and the fire
+	// in the joints comes and goes in patches.)
+	float merged = step(0.45, h(qi + 7.1));
+	vec2 tid = vec2(qi.x * 2.0 + upper * (1.0 - merged), qi.y);
 	r = h(tid);
 	float r2 = h(tid + 13.7);
-	float edge = min(bary.x, min(bary.y, bary.z)) * TS * 0.8660254;
+	float edge = min(min(bary.x, bary.y), mix(bary.z, 1.0, merged)) * TS * 0.8660254;
 	c = vec3(0.07, 0.052, 0.048) * (0.72 + 0.56 * r) * (0.92 + 0.16 * fine);
 	c *= mix(vec3(1.0), vec3(1.15, 0.9, 0.82), step(0.66, r2));   // (v409: warm, some plates scorched red)
 	rough = mix(0.34, 0.6, step(0.75, r2));
@@ -1525,7 +1529,8 @@ void fragment() {
 	c = mix(c, vec3(0.05, 0.05, 0.055) * (0.8 + 0.4 * fine), ash * 0.5);
 	rough = mix(rough, 0.9, ash * 0.6);
 	c = mix(c, vec3(0.02, 0.008, 0.004), gap);
-	em += (seam.a > 0.0 ? seam.rgb : vec3(1.0, 0.36, 0.08)) * gap * 0.13;   // (v409: every joint red-hot, the hot patches hotter still)
+	float hotj = 0.15 + 1.25 * smoothstep(0.35, 0.75, texture(blobs_b, pos * 0.07).r);
+	em += (seam.a > 0.0 ? seam.rgb : vec3(1.0, 0.36, 0.08)) * gap * 0.13 * hotj;   // (v409: joints red-hot; v439: in patches, not every line alike)
 	n = normalize(vec3((r - 0.5) * 0.14, 1.0, (r2 - 0.5) * 0.14));
 	float rad = length(pos);
 	if (rad < 1.75) {

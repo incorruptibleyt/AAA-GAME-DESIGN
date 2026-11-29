@@ -2607,6 +2607,26 @@ func _mode_card(pic: String, title: String, col: Color, on_press: Callable) -> A
 	var path := "res://art/ui/pass_%s.png" % pic
 	if ResourceLoader.exists(path):
 		img.texture = load(path)
+		# Version 439 (12-critic review fix 10: "Modes banners crop heads"): the picture is
+		# cut to the card's shape from near its top, not from its middle, so the heroes'
+		# and skeletons' heads stay in.
+		var src: Texture2D = img.texture
+		var at := AtlasTexture.new()
+		at.atlas = src
+		at.region = Rect2(Vector2.ZERO, src.get_size())
+		img.texture = at
+		img.stretch_mode = TextureRect.STRETCH_SCALE
+		img.resized.connect(func():
+			if img.size.x < 1.0 or img.size.y < 1.0:
+				return
+			var ts := src.get_size()
+			var want := img.size.x / img.size.y
+			if ts.x / ts.y < want:
+				var rh := ts.x / want
+				at.region = Rect2(0.0, (ts.y - rh) * 0.15, ts.x, rh)
+			else:
+				var rw := ts.y * want
+				at.region = Rect2((ts.x - rw) * 0.5, 0.0, rw, ts.y))
 	v.add_child(img)
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4030,6 +4050,26 @@ func _pass_tile(pic: String, title: String) -> Control:
 	var path := "res://art/ui/pass_%s.png" % pic
 	if ResourceLoader.exists(path):
 		img.texture = load(path)
+		# Version 439 (12-critic review fix 10: "Modes banners crop heads"): the picture is
+		# cut to the card's shape from near its top, not from its middle, so the heroes'
+		# and skeletons' heads stay in.
+		var src: Texture2D = img.texture
+		var at := AtlasTexture.new()
+		at.atlas = src
+		at.region = Rect2(Vector2.ZERO, src.get_size())
+		img.texture = at
+		img.stretch_mode = TextureRect.STRETCH_SCALE
+		img.resized.connect(func():
+			if img.size.x < 1.0 or img.size.y < 1.0:
+				return
+			var ts := src.get_size()
+			var want := img.size.x / img.size.y
+			if ts.x / ts.y < want:
+				var rh := ts.x / want
+				at.region = Rect2(0.0, (ts.y - rh) * 0.15, ts.x, rh)
+			else:
+				var rw := ts.y * want
+				at.region = Rect2((ts.x - rw) * 0.5, 0.0, rw, ts.y))
 	v.add_child(img)
 	var t := label(title, 17, Color(1, 0.93, 0.8))
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -7559,6 +7599,8 @@ class TileBar extends Control:
 	var ratio := 0.0
 	var pips := 0
 	var lit := 0
+	var text := ""   # (v439) numbers written across the bar
+	var edge := Color(0, 0, 0, 0)   # (v439) a thin rim round the trough
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(176, 14)
@@ -7582,10 +7624,24 @@ class TileBar extends Control:
 			return
 		var full := Rect2(Vector2.ZERO, size)
 		draw_style_box(_box(ink, 7), full)
+		if edge.a > 0.0:
+			var e := _box(Color(0, 0, 0, 0), 7)
+			e.draw_center = false
+			e.border_color = edge
+			e.set_border_width_all(2)
+			draw_style_box(e, full)
 		if ratio > 0.0:
 			var f := full.grow(-3)
 			f.size.x = maxf(f.size.y, f.size.x * ratio)
 			draw_style_box(_box(col, 5), f)
+		if text != "":
+			# v439: the numbers on the bar itself ("10,000 / 1,000,000"), white with an ink edge
+			var font: Font = Hud.UI_FONT if Hud.UI_FONT else ThemeDB.fallback_font
+			var fs := int(size.y * 0.7)
+			var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var at := Vector2((size.x - tw) * 0.5, size.y * 0.5 + fs * 0.36)
+			draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Hud.INK)
+			draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 	static func _box(c: Color, r: int) -> StyleBoxFlat:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = c

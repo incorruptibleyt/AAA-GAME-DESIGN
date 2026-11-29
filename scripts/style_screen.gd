@@ -308,7 +308,7 @@ func _show_preview() -> void:
 	# "40 of 40 looks unlocked" stood over locked cards.)
 	_note.text = "Mastery level %d  ·  %d of %d Mastery looks" % [_level, got, all]
 	if not _new.is_empty():
-		_note.text = "%d NEW %s!  Tap one to wear it" % [_new.size(), "LOOK" if _new.size() == 1 else "LOOKS"]
+		_note.text = "New looks waiting!  Tap one to wear it"   # (v439: the count is on the NEW tab)
 	_note.label_settings.font_color = Hud.GOLD
 
 
@@ -400,7 +400,12 @@ func _card(it: Dictionary) -> Button:
 	v.add_theme_constant_override("separation", 2)
 	b.add_child(v)
 	var fresh := _is_new(it)
-	if fresh:
+	# (v439, 12-critic review fix 10: "NEW badges everywhere": on the NEW tab every card is
+	# new, so there the gold edge alone says it; the tag is for new looks met in other tabs)
+	if fresh and _slot == "new":
+		if not worn and not trying:
+			(b.get_theme_stylebox("normal") as StyleBoxFlat).border_color = Hud.GOLD
+	elif fresh:
 		# A gold NEW tag on the corner, and which slot it is for (the NEW tab mixes them).
 		var tag := Hud.label("NEW", 14, Color(0.1, 0.06, 0.02))
 		var sb := StyleBoxFlat.new()

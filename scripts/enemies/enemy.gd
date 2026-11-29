@@ -68,6 +68,7 @@ var _tag_icon: Sprite3D
 var _tag_tick: Sprite3D   # (a thin line up to its owner when the pill had to step away)
 var _tag_shift := 0.0
 var _tag_y := 0.0
+var _tag_over := 0.0   # (v439: how high the name sits over its feet: just over its tallest piece)
 var _tag_a := 1.0   # the tag's own fade (under the top bar), before the fade by the hero
 var _furious := false
 var _mend_left := MEND_EVERY
@@ -290,8 +291,10 @@ func make_elite(pick := "") -> void:
 	visual.set_rim(Color(own, 0.85), 2.3)
 	_pool = U.floor_quad(self, Vector2(EliteParts.SIGN, EliteParts.SIGN), EliteParts.sign_mat(elite_move), Vector3(0, 0.05, 0))
 	_parts = EliteParts.dress(self, elite_move)
-	if elite_move != "" and elite_move != "mender":
-		_parts["crown"] = EliteParts.crown(self, elite_move)   # v424: the kind's crown over its head
+	# Version 439 (12-critic review fix 7): no floating crown (v424-v438). It hung under the
+	# top bar and piled onto the hero; the kind's own body part (flaming horns, a powder keg,
+	# a split skull and its twin, a healer's standard, shield plates) names it instead.
+	_tag_over = EliteParts.top_of(self) + 0.5
 	if _bar:
 		_bar.queue_free()
 		_bar = HealthBar.attach(self)
@@ -444,8 +447,9 @@ func _elite_tick(delta: float) -> void:
 func _place_tag() -> void:
 	# Version 424 (re-review of v420, fix 5): over its head (over its crown), where the eye looks
 	# for a name; on the floor at its feet it slid under the hero and the thumb buttons.
-	var over := (float((_parts.crown as Node3D).get_meta("base_y", 0.0)) + 1.35) if _parts.has("crown") and is_instance_valid(_parts.crown) \
-		else ((float((_parts.halo as Node3D).get_meta("base_y", 0.0)) + 1.3) if _parts.has("halo") and is_instance_valid(_parts.halo) else center_height * 2.0 + 0.8)
+	# (v439: pinned just over its head, no crown in between, so the name sits on its owner)
+	var over := (float((_parts.halo as Node3D).get_meta("base_y", 0.0)) + 1.3) if _parts.has("halo") and is_instance_valid(_parts.halo) \
+		else (_tag_over if _tag_over > 0.0 else center_height * 2.0 + 0.8)
 	_tag.global_position = global_position + Vector3(0, over, 0)
 	if _tag_pill:
 		_tag_pill.global_position = _tag.global_position

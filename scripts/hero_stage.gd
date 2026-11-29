@@ -24,6 +24,9 @@ var back_angle := BACK   # (a grand set: from the side, so its mantle and crown 
 ## Version 410: turned this much more from FRONT (the Victory Knight faces the other way,
 ## so his raised shield doesn't cover his face).
 var front_turn := 0.0
+## Version 439 (12-critic review fix 9): a weapon on sale: the camera stands back and to the
+## weapon's side, so a great two-hander and the hero holding it both fit in the arch.
+var fit_weapon := false
 
 
 func _rest() -> float:
@@ -184,6 +187,8 @@ func _framing_far() -> Array:
 	if _wide:
 		var y := 0.15 if _tall else 0.0
 		return [Vector3(-0.45, 1.5 + y, 6.4 + y * 4.0), Vector3(-0.45, 0.92 + y, 0)]
+	if fit_weapon:
+		return [Vector3(-0.45, 1.65, 6.7), Vector3(-0.45, 1.0, 0)]
 	if _tall:
 		return [Vector3(0, 1.6, 6.0), Vector3(0, 1.1, 0)]
 	return [Vector3(0, 1.45, 5.2), Vector3(0, 0.95, 0)]
@@ -199,9 +204,14 @@ func _zoomed(slot: String) -> Array:
 			var y := 1.85 if _tall else 1.6
 			return [Vector3(0, y + 0.15, 4.3 if _tall else 3.9), Vector3(0, y, 0)]
 		"hold":
+			if fit_weapon:
+				return _framing_far()
 			if _wide:
 				return [Vector3(-0.5, 1.3, 5.0), Vector3(-0.55, 0.9, 0)]
-			return [Vector3(0.25, 1.25, 3.9), Vector3(0, 1.0, 0)]
+			# (v439, 12-critic review fix 9: from 3.9 m a weapon swinging round in the spin
+			# filled the screen, a giant flat crossbow at the camera; now the hero and the
+			# weapon in their hand both stay inside the arch)
+			return [Vector3(-0.1, 1.3, 5.3), Vector3(-0.2, 1.0, 0)]
 		"aura":
 			return [Vector3(0, 2.0, 5.0), Vector3(0, 0.8, 0)]
 	if _tall:

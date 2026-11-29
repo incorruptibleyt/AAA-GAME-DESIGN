@@ -32,6 +32,8 @@ static var _flash_mat: Material
 static var _soft_flash_mat: Material
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
+const FOE_CHIN := deg_to_rad(30.0)
+var foe := false   # (v439: any undead body, for the plain skeletons' chin lift)
 ## Version 213: the hero's hit flash is a red glow (HERO_FLASH), not white.
 var hero_flash := false
 static var _hero_flash_mat: ShaderMaterial
@@ -235,6 +237,13 @@ func _dress_model(look: Dictionary) -> void:
 	# after the shape, so the player sees eyes, not the top of a crown (face_camera.gd).
 	if soft_flash:
 		load("res://scripts/face_camera.gd").add_to(_model)
+	elif foe:
+		# Version 439 (12-critic review fix 8): plain skeletons lift their chins to the camera
+		# too (from the run camera's height they showed skull tops and hat brims).
+		var fc: Node = load("res://scripts/face_camera.gd").add_to(_model)
+		if fc:
+			fc.set("pitch_only", true)
+			fc.set("max_turn", FOE_CHIN)
 
 
 func _find_anim(n: Node) -> AnimationPlayer:

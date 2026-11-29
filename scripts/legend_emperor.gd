@@ -510,7 +510,7 @@ static func crown(id: String, y: float) -> Node3D:
 	return c
 
 
-const EMPEROR_MASK := 0.88
+const EMPEROR_MASK := 0.7   # (v439: 0.88 was bigger than the body, critics: "hides the hero")
 const MASK_Y := -0.36
 const MASK_Z := -0.05
 

@@ -11,6 +11,10 @@ const SHARE := {"head": 0.62, "neck": 0.2, "chest": 0.18}
 var weight := 1.0
 ## How far it may turn (a hunched giant needs more: the Cinder Colossus sets its own).
 var max_turn := MAX_TURN
+## Version 439 (12-critic review fix 8, "skeletons read from above"): a plain skeleton only
+## lifts its chin toward the camera (no turning to stare at it), and only while it faces the
+## camera's way, so the run camera sees eye sockets, not the tops of skulls and hats.
+var pitch_only := false
 var _bones: Array = []      # [index, share]
 var _fwd := Vector3.ZERO    # the face's direction in the head bone's own space
 ## How far (degrees) the face pointed from the camera after the last turn, as drawn (-1 before
@@ -51,6 +55,16 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var g := s.get_bone_global_pose(h)
 	var to_cam := (s.global_transform.affine_inverse() * cam.global_position - g.origin).normalized()
 	var face := (g.basis * _fwd).normalized()
+	var lift := 1.0
+	if pitch_only:
+		# the camera's direction brought round into the face's own heading: only the up-down
+		# part of the turn is left, faded out as the skeleton turns its back on the camera
+		var fh := Vector3(face.x, 0.0, face.z)
+		var ch := Vector3(to_cam.x, 0.0, to_cam.z)
+		if fh.length_squared() < 1e-6 or ch.length_squared() < 1e-6:
+			return
+		lift = clampf(fh.normalized().dot(ch.normalized()) * 1.4, 0.0, 1.0)
+		to_cam = (fh.normalized() * ch.length() + Vector3(0.0, to_cam.y, 0.0)).normalized()
 	var ang := face.angle_to(to_cam)
 	seen = rad_to_deg(ang)
 	if ang < 0.02 or weight <= 0.0:
@@ -59,7 +73,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if axis.length_squared() < 1e-8:
 		return
 	axis = axis.normalized()
-	var total := minf(ang, max_turn) * weight
+	var total := minf(ang, max_turn) * weight * lift
 	# chest first, then neck, then head: each turns its share in skeleton space
 	for k in range(_bones.size() - 1, -1, -1):
 		var i: int = _bones[k][0]
