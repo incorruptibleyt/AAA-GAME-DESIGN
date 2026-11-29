@@ -7,6 +7,7 @@ extends Node
 
 const Sight = preload("res://scripts/sight.gd")
 const NEAR := 4.5          # only skeletons this close to the hero (metres) are tested
+const IN_FRONT := 0.3      # metres nearer the camera than the hero, to count as in front
 const HOLD := 0.3          # stays see-through this long after it stops covering the hero
 const STEP_TIME := 0.06    # one fade step (3 steps in or out)
 
@@ -25,18 +26,24 @@ func _process(delta: float) -> void:
 	var on := {}
 	if h != null and is_instance_valid(h) and not h.dead and cam != null and Game.loading == "":
 		var hb := _box(cam, h.global_position, 1.85, 0.5)
-		# (a skeleton shoulder to shoulder with the hero hides an arm or the face with its own
-		# arm or blade, so "in front" is generous: up to half a metre behind the hero's middle)
-		var hd := pow(cam.global_position.distance_to(h.global_position + Vector3.UP * 0.9) + 0.5, 2.0)
+		# Version 448 (review of 446, fix 3): only a skeleton really in front, 0.3 m or more
+		# nearer the camera than the hero's middle. (From 442 to 447 "in front" reached half a
+		# metre BEHIND the hero, so the skeleton beside the hero, the one being hit, went pale
+		# and on Low graphics turned into a grey smear.)
+		var hd := pow(maxf(cam.global_position.distance_to(h.global_position + Vector3.UP * 0.9) - IN_FRONT, 0.0), 2.0)
 		for a in Actor.all:
 			var en := a as Enemy
 			if en == null or en.is_boss or en.dead or en.visual == null or not en.is_visible_in_tree():
 				continue
 			if en.global_position.distance_squared_to(h.global_position) > NEAR * NEAR:
 				continue
-			if cam.global_position.distance_squared_to(en.global_position + Vector3.UP * 0.9) >= hd:
+			if not hb.intersects(_drawn_box(cam, en)):
 				continue
-			if hb.intersects(_drawn_box(cam, en)):
+			if cam.global_position.distance_squared_to(en.global_position + Vector3.UP * 0.9) < hd:
+				on[en] = true
+			elif en != h._target and _covers(cam.global_position, h.global_position, en):
+				# One beside the hero whose own body (a helmet, a crystal back) truly covers
+				# the hero's chest and head fades too, unless it is the one being hit.
 				on[en] = true
 	for en in on:
 		_held[en] = HOLD
@@ -55,6 +62,20 @@ func _process(delta: float) -> void:
 				v.set_thin(v.see_through - 1)
 				if v.see_through == 0:
 					_held.erase(en)
+
+
+## True when the skeleton's meshes lie on the camera's line to the hero's chest AND head.
+static func _covers(cam: Vector3, at: Vector3, en: Enemy) -> bool:
+	var parts := Sight.body_parts(en)
+	for y: float in [0.6, 1.25]:
+		var hit := false
+		for m: MeshInstance3D in parts:
+			if Sight.blocks(m, cam, at + Vector3.UP * y):
+				hit = true
+				break
+		if not hit:
+			return false
+	return true
 
 
 ## Pieces hung on the skeleton itself rather than its body (an elite's crown, halo, signs).
