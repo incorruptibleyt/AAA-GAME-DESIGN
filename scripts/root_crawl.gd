@@ -1,13 +1,13 @@
 class_name RootCrawl
 extends Node3D
 ## A line of roots crawling along the floor after the hero (the Rootbinder's attack, and
-## the Sporemother's). The tip glows lime and kicks up dirt, and roots burst out of the
+## the Sporemother's). The tip glows danger pink (lime before v447: the hero's colour) and kicks up dirt, and roots burst out of the
 ## floor behind it and sink again. It turns towards the hero, but slowly, so a step to the
 ## side is enough. If the tip reaches the hero they are hurt and held in place for a moment
 ## by a cage of roots: a dash tears free at once. Roots that reach a hero who is already held
 ## (or only just free) sink harmlessly.
 
-const LIME := Color(0.72, 1.0, 0.3)
+const LIME := Color(1.0, 0.12, 0.38)   # (v447: ShotLook.DANGER; the name stays for the callers)
 ## Metres apart that roots burst out along the trail, and how long each one stays up.
 const STEP := 0.45
 const STAY := 0.9

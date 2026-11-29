@@ -205,8 +205,12 @@ func _process(delta: float) -> void:
 		var pm: StandardMaterial3D = c.puff
 		pm.albedo_color = Color(col.r, col.g, col.b, (0.5 + 0.35 * flare) * k * fade)
 		var rm: StandardMaterial3D = c.rim
-		# Version 296: a bright yellow-green rim (it was dark and read as floor decoration).
-		rm.albedo_color = Color(0.6 + 0.4 * flare, 0.85 - 0.3 * flare, 0.12, 0.85 * k * fade)
+		# Version 296: a bright rim (it was dark and read as floor decoration). Version 447
+		# (review of 446, fix 2): the throbbing danger pink of everything that hurts, not the
+		# yellow-green that matched the hero's own lime ring.
+		var throb := 0.8 + 0.2 * sin(Time.get_ticks_msec() * 0.001 * TAU * 1.5)
+		var rc := ShotLook.DANGER.lerp(FLARE, flare * 0.6)
+		rm.albedo_color = Color(rc.r, rc.g, rc.b, 0.9 * throb * k * fade)
 		var puffs: Array = c.puffs
 		for j in puffs.size():
 			var p: MeshInstance3D = puffs[j]

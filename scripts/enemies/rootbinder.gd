@@ -6,7 +6,7 @@ extends Enemy
 ## (it turns slowly) or dash through it. If the roots reach you they hold you in place for
 ## a moment; a dash tears free.
 
-const LIME := Color(0.72, 1.0, 0.3)
+const LIME := Color(1.0, 0.82, 0.3)   # (v447: buds gold, not the hero's lime)
 
 var _timer := 2.0
 var _casting := 0.0
@@ -36,7 +36,7 @@ func _setup() -> void:
 	make_visual(look)
 	# Version 405 (re-review of v400, fix 5): a light rim round its dark bark, which was a black
 	# blob on the dark floors (its face and arms didn't read).
-	visual.set_rim(Color(1.2, 1.5, 0.7, 1.0), 1.15)
+	visual.set_rim(Color(1.5, 1.25, 0.6, 1.0), 1.15)
 	_dress()
 
 
@@ -78,7 +78,7 @@ static func _crown_mesh() -> ArrayMesh:
 	if _crown_baked:
 		return _crown_baked
 	var bark := U.mat(Color(0.24, 0.17, 0.11), 0.9)
-	var tip := U.mat(Color(0.72, 1.0, 0.35), 0.6, 1.4)
+	var tip := U.mat(Color(1.0, 0.82, 0.35), 0.6, 1.4)
 	var parts := []
 	for i in 6:
 		var a := i / 6.0 * TAU

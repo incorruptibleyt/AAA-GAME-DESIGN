@@ -135,13 +135,13 @@ void fragment() {
 static func _m(key: String) -> Material:
 	if not _mats.has(key):
 		match key:
-			"crack": _mats[key] = U.unlit(Color(0.78, 1.0, 0.12))   # (v414: lime, no hero's colour; it was pink by the Mage's violet)
-			"crack_hot": _mats[key] = U.unlit(Color(0.97, 1.0, 0.8))
-			"crack_ink": _mats[key] = U.unlit(Color(0.06, 0.08, 0.02))   # (v439: the crack's dark lips, so it reads as a crack, not a lime smear)
+			"crack": _mats[key] = U.unlit(Color(1.0, 0.92, 0.22))   # (v447: bright yellow; lime became the hero's own colour in v442)
+			"crack_hot": _mats[key] = U.unlit(Color(1.0, 1.0, 0.85))
+			"crack_ink": _mats[key] = U.unlit(Color(0.1, 0.05, 0.02))   # (v439: the crack's dark lips, so it reads as a crack, not a lime smear)
 			"keg": _mats[key] = U.mat(Color(0.42, 0.22, 0.1), 0.85)
 			"keg_band": _mats[key] = U.mat(Color(0.16, 0.12, 0.1), 0.5, 0.4)
 			"fuse": _mats[key] = U.unlit(Color(1.0, 0.95, 0.6))
-			"twin_eye": _mats[key] = U.unlit(Color(0.82, 1.0, 0.2))
+			"twin_eye": _mats[key] = U.unlit(Color(1.0, 0.92, 0.22))
 			"spike": _mats[key] = U.mat(Color(0.96, 0.93, 0.86), 0.5, 0.2)   # (v414: bone white, gold was the Knight's)
 			"spike_root": _mats[key] = U.mat(Color(0.5, 0.3, 0.12), 0.7)
 			"horn": _mats[key] = U.mat(Color(0.3, 0.07, 0.05), 0.5)
@@ -315,7 +315,7 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 				# Version 439 (12-critic review fix 7): dark lips either side of a glowing core,
 				# so it reads as a skull split open (the flat lime band read as a paint smear).
 				for k in 3:
-					var seg := U.box(h, Vector3([0.3, 0.17, 0.07][k], d.length() + 0.05, [0.08, 0.1, 0.12][k]), _m(["crack_ink", "crack", "crack_hot"][k]))
+					var seg := U.box(h, Vector3([0.21, 0.15, 0.06][k], d.length() + 0.05, [0.08, 0.1, 0.12][k]), _m(["crack_ink", "crack", "crack_hot"][k]))
 					seg.transform = Transform3D(bs, mid)
 			FeatHeads.bake(h, "elite split")
 			_keep(h)
@@ -323,7 +323,7 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 			# shoulder, a second skull half its size with a glowing seam between them: the
 			# Splitter reads as "two in one" without its name tag.
 			var tw := _spot(e, skel, "chest", top * 0.6)
-			# (v439: a bigger twin, 0.36 before, with lime eyes burning, so it reads as a second head)
+			# (v439: a bigger twin, 0.36 before, with eyes burning (yellow from v447), so it reads as a second head)
 			var sk := U.sphere(tw, 0.46, _m("twin"), Vector3(0.62, 0.52, 0.02))
 			sk.scale = Vector3(1.0, 0.95, 1.05)
 			U.box(tw, Vector3(0.26, 0.17, 0.24), _m("twin"), Vector3(0.58, 0.24, 0.14))   # its jaw

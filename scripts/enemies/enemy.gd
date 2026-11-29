@@ -34,7 +34,7 @@ var elite := false
 ## ward: a bubble that stops WARD_HITS hits, breaks, and grows back WARD_REGROW s later.
 var elite_move := ""
 const ELITE_MOVES := {
-	"split": {"tag": "SPLITTER", "word": "Splitter", "col": Color(0.82, 1.0, 0.2),
+	"split": {"tag": "SPLITTER", "word": "Splitter", "col": Color(1.0, 0.92, 0.22),   # (v447: off lime, the hero's colour)
 		"tip": "SPLITTER ELITE: breaks into 2 skeletons when it dies!"},
 	"burst": {"tag": "BURST", "word": "Burst", "col": Color(1.0, 0.58, 0.14),
 		"tip": "BURST ELITE: fires darts as it dies. Leave the lines!"},
