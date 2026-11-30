@@ -632,15 +632,27 @@ class Show extends Node3D:
 	const AT := Vector3(-1.3, 0.0, 0.4)
 	const FALL := 1.45
 
+	var _at := AT
+
 	func _ready() -> void:
 		_hero = get_parent() as Node3D
+		# (v470, review of 469 fix 1: on the Vault's offer stage the hero is turned to face the
+		# camera, so AT put the skeleton at the far right, half behind the arch, and the coins
+		# and the ghost played out of the picture. There it stands nearer, at the hero's side
+		# and a step towards the camera.)
+		var n := get_parent()
+		while n:
+			if n is ChestShow:
+				_at = Vector3(-0.85, 0.0, -0.6)
+				break
+			n = n.get_parent()
 		_skull = Node3D.new()
 		add_child(_skull)
-		_skull.position = AT + Vector3(0, 0.3, 0)
+		_skull.position = _at + Vector3(0, 0.3, 0)
 		_foe = CharacterVisual.new()
 		add_child(_foe)
 		_foe.build(Enemy.bones(Art.SKELETON_MINION, 2.0, Color(1.0, 0.75, 0.3) if kind == "gold_rush" else Color(0.5, 0.9, 1.0)))
-		_foe.position = AT
+		_foe.position = _at
 		_foe.basis = Basis(Vector3.UP, -0.7)   # (half towards the hero, half towards the camera)
 
 	func _process(delta: float) -> void:

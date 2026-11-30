@@ -207,7 +207,9 @@ func _zoomed(slot: String) -> Array:
 			if fit_weapon:
 				return _framing_far()
 			if _wide:
-				return [Vector3(-0.5, 1.3, 5.0), Vector3(-0.55, 0.9, 0)]
+				# (v470, review of 469 fix 1: from 5 m the wide Style stage showed head to waist and
+				# the weapon at the hip fell under the frame; now the whole hero, a little lower)
+				return [Vector3(-0.45, 1.35, 6.6), Vector3(-0.45, 0.78, 0)]
 			# (v439, 12-critic review fix 9: from 3.9 m a weapon swinging round in the spin
 			# filled the screen, a giant flat crossbow at the camera; now the hero and the
 			# weapon in their hand both stay inside the arch)

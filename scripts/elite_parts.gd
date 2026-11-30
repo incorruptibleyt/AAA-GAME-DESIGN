@@ -137,7 +137,7 @@ static func _m(key: String) -> Material:
 		match key:
 			"crack": _mats[key] = U.unlit(Color(1.0, 0.92, 0.22))   # (v447: bright yellow; lime became the hero's own colour in v442)
 			"crack_hot": _mats[key] = U.unlit(Color(1.0, 1.0, 0.85))
-			"crack_ink": _mats[key] = U.unlit(Color(0.1, 0.05, 0.02))   # (v439: the crack's dark lips, so it reads as a crack, not a lime smear)
+			"crack_ink": _mats[key] = U.unlit(Color(0.42, 0.2, 0.04))   # (v470: burnt amber, not near-black: a black lip read as a hole in the model)   # (v439: the crack's dark lips, so it reads as a crack, not a lime smear)
 			"keg": _mats[key] = U.mat(Color(0.42, 0.22, 0.1), 0.85)
 			"keg_band": _mats[key] = U.mat(Color(0.16, 0.12, 0.1), 0.5, 0.4)
 			"fuse": _mats[key] = U.unlit(Color(1.0, 0.95, 0.6))
@@ -150,7 +150,7 @@ static func _m(key: String) -> Material:
 			"flame_hot": _mats[key] = U.unlit(Color(1.0, 0.85, 0.35))
 			"halo": _mats[key] = U.unlit(Color(0.2, 1.0, 0.82))   # (v414: rose; green melted into the Barbarian. v464: healing aqua; pink is danger now, lime the hero)
 			"halo_hot": _mats[key] = U.unlit(Color(0.86, 1.0, 0.97))
-			"twin": _mats[key] = U.mat(Color(0.88, 0.84, 0.74), 0.8)
+			"twin": _mats[key] = U.mat(Color(0.96, 0.93, 0.84), 0.8, 0.45)   # (v470: lit from within, the Splitter's one read on any floor)
 			"twin_dark": _mats[key] = U.mat(Color(0.08, 0.04, 0.1), 0.8)
 			"pole": _mats[key] = U.mat(Color(0.35, 0.24, 0.14), 0.8)
 			"ward_plate": _mats[key] = U.mat(Color(0.25, 0.55, 1.0), 0.3, 0.5)
@@ -315,9 +315,9 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 				# Version 439 (12-critic review fix 7): dark lips either side of a glowing core,
 				# so it reads as a skull split open (the flat lime band read as a paint smear).
 				for k in 3:
-					# (v466, review of 456 fix 7: a fat split, half as wide again, that reads at play
-					# distance on a dark floor; the thin one read as an outline, a tint)
-					var seg := U.box(h, Vector3([0.32, 0.24, 0.1][k], d.length() + 0.05, [0.1, 0.13, 0.16][k]), _m(["crack_ink", "crack", "crack_hot"][k]))
+					# (v466 made it a fat split; the review of 469 saw its dark lips as a black hole
+					# over helmets. v470: a bright crack with a thin amber lip, the twin head does the reading)
+					var seg := U.box(h, Vector3([0.25, 0.2, 0.09][k], d.length() + 0.05, [0.08, 0.13, 0.16][k]), _m(["crack_ink", "crack", "crack_hot"][k]))
 					seg.transform = Transform3D(bs, mid)
 			FeatHeads.bake(h, "elite split")
 			_keep(h)
@@ -326,12 +326,12 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 			# Splitter reads as "two in one" without its name tag.
 			var tw := _spot(e, skel, "chest", top * 0.6)
 			# (v439: a bigger twin, 0.36 before, with eyes burning (yellow from v447), so it reads as a second head)
-			var sk := U.sphere(tw, 0.46, _m("twin"), Vector3(0.62, 0.52, 0.02))
+			var sk := U.sphere(tw, 0.54, _m("twin"), Vector3(0.68, 0.58, 0.02))   # (v470: bigger, 0.46 before)
 			sk.scale = Vector3(1.0, 0.95, 1.05)
-			U.box(tw, Vector3(0.26, 0.17, 0.24), _m("twin"), Vector3(0.58, 0.24, 0.14))   # its jaw
+			U.box(tw, Vector3(0.3, 0.19, 0.27), _m("twin"), Vector3(0.64, 0.24, 0.16))   # its jaw
 			for side: float in [-1.0, 1.0]:
-				U.sphere(tw, 0.12, _m("twin_dark"), Vector3(0.58 + side * 0.15, 0.54, 0.32))
-				U.sphere(tw, 0.065, _m("twin_eye"), Vector3(0.58 + side * 0.15, 0.54, 0.4))
+				U.sphere(tw, 0.14, _m("twin_dark"), Vector3(0.66 + side * 0.18, 0.6, 0.38))
+				U.sphere(tw, 0.08, _m("twin_eye"), Vector3(0.66 + side * 0.18, 0.6, 0.47))
 			var seam := U.box(tw, Vector3(0.07, 0.5, 0.36), _m("crack"), Vector3(0.27, 0.36, 0.0))
 			seam.rotation.z = 0.25
 			var seam2 := U.box(tw, Vector3(0.03, 0.44, 0.38), _m("crack_hot"), Vector3(0.27, 0.36, 0.0))

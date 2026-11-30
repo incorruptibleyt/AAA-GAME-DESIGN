@@ -467,8 +467,13 @@ func _card(it: Dictionary) -> Button:
 	v.add_child(Hud.label(state, 15, Hud.GOLD if worn else (Color(0.45, 0.85, 0.5) if got else (Color(1.0, 0.8, 0.5) if paid else DIM))))
 	# Version 226: a card with more lines than fit grows taller instead of letting the last
 	# line fall out below it (a long name on two lines, or several tags).
-	v.minimum_size_changed.connect(func():
-		b.custom_minimum_size.y = maxf(180.0, v.get_combined_minimum_size().y + 12.0))
+	var fit := func():
+		if is_instance_valid(b) and is_instance_valid(v):
+			b.custom_minimum_size.y = maxf(180.0, v.get_combined_minimum_size().y + 12.0)
+	v.minimum_size_changed.connect(fit)
+	# (v470, review of 469 fix 1: the lines were all in before the hook was joined, so a card
+	# whose name wrapped kept 180 px and its last line, "WEARING", fell out under the edge)
+	fit.call_deferred()
 	# The finger can drag the list from on top of a card (PASS lets the list see the drag),
 	# and a card the list was dragged on isn't worn when the finger lifts.
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
