@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-30f"
+const BUILD := "2026-11-30g"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1998,7 +1998,10 @@ func _cam_distance() -> float:
 	# in until the hero filled a third of the screen; now it shows more of the room instead.
 	var aspect := minf(vp.x / maxf(vp.y, 1.0), WIDEST)
 	var half_h := atan(tan(deg_to_rad(CAMERA_FOV) * 0.5) * aspect)
-	return VIEW_HALF_WIDTH / tan(half_h) * _boss_pull
+	# Version 463 (review of 456, fix 4): on a wide screen (3:4) the hero was small in a big
+	# room and lost in piles; up to 10% nearer there (none on 9:16 and taller).
+	var wide := clampf((vp.x / maxf(vp.y, 1.0) - WIDEST) / (0.75 - WIDEST), 0.0, 1.0)
+	return VIEW_HALF_WIDTH / tan(half_h) * _boss_pull * (1.0 - 0.1 * wide)
 
 
 func _focus_goal() -> Vector3:

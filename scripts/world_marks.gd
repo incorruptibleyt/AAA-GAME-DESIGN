@@ -128,7 +128,11 @@ func _draw_marks() -> void:
 func _find_spot(m: Mark, keep_out: Array, placed: Array, vs: Vector2) -> Variant:
 	var h := m.size.y + PAD * 2.0
 	var w := m.size.x * 0.6 + PAD * 2.0
-	var tries: Array = [Vector2.ZERO, Vector2(0, -h), Vector2(0, -h * 2.0), Vector2(0, h), Vector2(-w, 0), Vector2(w, 0), Vector2(0, -h * 3.0)]
+	var tries: Array = [Vector2.ZERO, Vector2(0, -h), Vector2(0, -h * 2.0), Vector2(0, h), Vector2(-w, 0), Vector2(w, 0), Vector2(0, -h * 3.0),
+		# Version 463 (review of 456, fix 4): wider and diagonal steps, so a number by the
+		# hero finds room beside them (on a wide screen 6% of marks found none and were
+		# laid over another, faded)
+		Vector2(-w, -h), Vector2(w, -h), Vector2(-w * 2.0, 0), Vector2(w * 2.0, 0), Vector2(-w * 2.0, -h), Vector2(w * 2.0, -h), Vector2(0, h * 2.0), Vector2(-w, h), Vector2(w, h)]
 	if m.kind == "hero":
 		tries = [Vector2.ZERO, Vector2(0, -h), Vector2(-w, 0), Vector2(w, 0)]
 	for t: Vector2 in tries:

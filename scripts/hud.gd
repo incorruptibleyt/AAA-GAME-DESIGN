@@ -6793,7 +6793,9 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	_title_goal.visible = goal != ""
 	# Short screens: the how-to line makes room for the Bone Road row, so the hero shows.
 	var tight := view.y < view.x * 1.9 and _title_rewards_row.visible
-	_title_hint.visible = locked and not tight   # the lobby keeps words few once the tutorial is done
+	# Version 463 (review of 456, fix 4): not on a wide screen, where it ran across the King's
+	# crown (the first room says it again as the run starts).
+	_title_hint.visible = locked and not tight and view.x < view.y * 0.68   # the lobby keeps words few once the tutorial is done
 	# Version 342: the records line is in REWARDS > Records; the lobby keeps it off the hero.
 	_title_best.visible = not tight and locked and best != ""
 	# Version 342: with the event's strip above the logo, the gap only clears the top bar.
