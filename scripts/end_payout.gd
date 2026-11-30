@@ -78,18 +78,22 @@ func pay(from: Vector2, amount: int) -> void:
 	var left := amount
 	_flash = 1.0
 	_flash_at = from
+	# v485 (review of 479, fix 8, "payout through open space"): the coins no longer cross the
+	# line under the hero or hug the left edge. They burst out of the tile's right side, sweep
+	# up the open column right of the hero in a fan, then across the top into the purse, each
+	# with a short trail so the arc reads in a still.
+	from += Vector2(40.0, size.y * 0.012)
+	var w := size.x
+	var h := size.y
 	for i in n:
 		var share := left if i == n - 1 else amount / n
 		left -= share
-		# The burst: a fan from straight up to both sides, lifted 70-150 px, then a fall.
-		# (leaning left, toward the purse, and kept low so SCORE stays clear)
-		var ang := lerpf(-PI * 0.97, -PI * 0.3, (i + randf_range(-0.4, 0.4)) / float(n - 1))
-		var peak := from + Vector2(cos(ang) * randf_range(60.0, 150.0), sin(ang) * randf_range(40.0, 85.0))
-		# (then v456's road: along the tiles' top edge to the left edge and up into the purse,
-		# so no word or digit is covered on the way)
-		var y0 := from.y + randf_range(-5, 5)
-		var edge := Vector2(size.x * 0.035, y0)
-		_flying.append({"a": from, "p": peak, "l": edge, "c": to, "t": -i * 0.03, "dur": 1.25,
+		var k := (i + randf_range(-0.3, 0.3)) / float(n - 1)
+		# (out to the right first, level with the tile, so the climb never crosses the line of
+		# words above the tiles)
+		var c1 := Vector2(w * lerpf(1.16, 1.24, k) + randf_range(-6, 6), from.y + h * 0.03 + randf_range(-4, 4))
+		var c2 := Vector2(w * lerpf(0.96, 1.04, k) + randf_range(-6, 6), h * lerpf(0.1, 0.18, k))
+		_flying.append({"a": from, "p": c1, "l": c2, "c": to, "t": -i * 0.045, "dur": 1.3,
 			"amt": share, "r": randf_range(14.0, 19.0), "spin": randf_range(4.0, 9.0)})
 	_ticks = 0
 	Sfx.play("coin", 0.75, 1.0)
@@ -154,25 +158,13 @@ func _draw() -> void:
 		if c.t < 0.0:
 			continue
 		var f: float = c.t / c.dur
-		var p: Vector2
-		var sq := 1.0   # the coin's turn (a thin coin is edge-on)
-		if f < 0.34:
-			# the burst: up to the peak fast, slowing at the top
-			var b := f / 0.34
-			p = (c.a as Vector2).lerp(c.p, 1.0 - pow(1.0 - b, 2.4))
-			sq = absf(cos(c.t * float(c.spin)))
-		elif f < 0.55:
-			# from the peak down to the tiles' edge line
-			var d := ease((f - 0.34) / 0.21, 1.6)
-			var lp := Vector2(lerpf((c.p as Vector2).x, (c.l as Vector2).x, 0.25), (c.l as Vector2).y)
-			p = (c.p as Vector2).lerp(lp, d)
-			sq = absf(cos(c.t * float(c.spin)))
-		else:
-			# Along the tiles to the edge, then up the edge into the purse (v456).
-			var g := ease((f - 0.55) / 0.45, 1.4)
-			var l: Vector2 = c.l
-			var mid := Vector2(l.x - 12.0, lerpf(l.y, (c.c as Vector2).y, 0.5))
-			p = l.lerp(mid, g).lerp(mid.lerp(c.c, g), g)
+		var e := ease(f, -1.5)   # (a quick burst, a glide over the top, a quick drop in)
+		var p: Vector2 = _arc(c, e)
+		var sq := absf(cos(c.t * float(c.spin))) if f < 0.75 else 1.0   # (a turning coin is edge-on)
+		# the trail: two fading coins behind it on the same arc
+		for j in [2, 1]:
+			var te := maxf(e - 0.035 * j, 0.0)
+			draw_circle(_arc(c, te), float(c.r) * (0.5 + 0.15 * (2 - j)), Color(1.0, 0.84, 0.3, 0.22 + 0.18 * (2 - j)))
 		var r: float = c.r * (1.0 - 0.35 * maxf(f - 0.8, 0.0) / 0.2)
 		if sq < 0.999:
 			draw_set_transform(p, 0.0, Vector2(maxf(sq, 0.3), 1.0))
@@ -180,3 +172,9 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
 			Hud.draw_coin(self, p, r)
+
+
+## Where a coin is on its arc at `e` (0-1): tile, the open column right of the hero, the top, the purse.
+func _arc(c: Dictionary, e: float) -> Vector2:
+	return (c.a as Vector2).bezier_interpolate(c.p, c.l, c.c, e)
+
