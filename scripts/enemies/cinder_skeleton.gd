@@ -117,6 +117,7 @@ func _dress() -> void:
 		horn.rotation.z = -side * 0.55
 	# The skull burns.
 	_flame = Fx.flame(att, Vector2(0.75, 1.1), Vector3(0, 0.75, 0))
+	glow_eyes(Color(1.0, 0.96, 0.7), 0.11)   # (v475: white-hot eyes in the charred skull)
 
 
 func _think(hero: Hero, delta: float) -> void:

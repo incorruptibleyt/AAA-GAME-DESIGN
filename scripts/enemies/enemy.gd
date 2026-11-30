@@ -867,6 +867,23 @@ func _think(_hero: Hero, _delta: float) -> void:
 	pass
 
 
+## Version 475 (review of 469, fix 6, "faces on every floor"): two eyes burning in the skull,
+## on the head bone, drawn unlit, so a face reads from the run camera on a dark or burning
+## floor (a charred Cinder skull or a skull in a deep hood was a dark lump).
+func glow_eyes(col: Color, size := 0.1, at := Vector3(0.16, 0.5, 0.4)) -> void:
+	var skel := Art._find_skeleton(visual)
+	if skel == null or skel.find_bone("head") < 0:
+		return
+	var att := BoneAttachment3D.new()
+	skel.add_child(att)
+	att.bone_name = "head"
+	var m := U.unlit(col)
+	for side: float in [-1.0, 1.0]:
+		var eye := U.sphere(att, size, m, Vector3(side * at.x, at.y, at.z))
+		eye.scale = Vector3(1.0, 0.8, 0.6)
+		eye.set_meta("fx", true)
+
+
 static func bones(key: String, height: float, eyes: Color) -> Dictionary:
 	return {"key": key, "height": height, "body": Color(0.88, 0.86, 0.78), "accent": Color(0.3, 0.27, 0.3), "eyes": eyes, "skull_paint": eyes}
 

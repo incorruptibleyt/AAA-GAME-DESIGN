@@ -27,6 +27,7 @@ func _setup() -> void:
 	look.weapon = "Skeleton_Crossbow"
 	look.attack_anim = "1H_Ranged_Shoot"
 	make_visual(look)
+	glow_eyes(Color(1.0, 0.9, 0.35), 0.09)   # (v475: the face under its hood read as a dark hole)
 
 
 func _think(hero: Hero, delta: float) -> void:

@@ -73,14 +73,18 @@ func _dress() -> void:
 	# Version 387 (visual review of v383, fix 7): a face lit from inside. It was a black blob
 	# from the run camera: now two slanted eyes and a mouth burn white-hot in the skull, with
 	# a glow on the face, and a molten heart burns in its chest between the vents.
+	# Version 475 (review of 469, fix 6): the face melted into its own lava cracks and the lava
+	# floor. Now a mask of dark cooled basalt sits over the face, with the eyes and mouth
+	# burning white-hot in it: a clean face on any frame.
+	var mask := U.sphere(att, 0.4, U.mat(Color(0.09, 0.06, 0.06), 0.7), Vector3(0, 0.36, 0.34))
+	mask.scale = Vector3(1.05, 1.0, 0.5)
+	mask.set_meta("fx", true)
 	for side in [-1.0, 1.0]:
-		var eye := U.box(att, Vector3(0.17, 0.07, 0.08), BossBodies._m("lava_hot"), Vector3(side * 0.15, 0.46, 0.4))
+		var eye := U.box(att, Vector3(0.22, 0.1, 0.08), BossBodies._m("lava_hot"), Vector3(side * 0.16, 0.46, 0.53))
 		eye.rotation.z = side * 0.35
 		eye.set_meta("fx", true)
-	var mouth := U.box(att, Vector3(0.34, 0.06, 0.08), BossBodies._m("lava"), Vector3(0, 0.22, 0.42))
+	var mouth := U.box(att, Vector3(0.36, 0.08, 0.08), BossBodies._m("lava_hot"), Vector3(0, 0.2, 0.52))
 	mouth.set_meta("fx", true)
-	var face := U.sphere(att, 0.5, BossBodies._m("ember_glow"), Vector3(0, 0.36, 0.45))
-	face.set_meta("fx", true)
 	if skel.find_bone("chest") >= 0:
 		var ch := BoneAttachment3D.new()
 		skel.add_child(ch)

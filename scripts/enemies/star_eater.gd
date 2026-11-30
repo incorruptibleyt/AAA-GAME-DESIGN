@@ -338,7 +338,7 @@ func _turn_violet() -> void:
 	if _halo:
 		(_halo.material_override as StandardMaterial3D).albedo_color = Color(0.75, 0.4, 1.0, 0.7)
 	if _star:
-		_star.create_tween().tween_property(_star, "scale", Vector3.ONE * 1.9, 0.3)
+		_star.create_tween().tween_property(_star, "scale", Vector3.ONE * 1.4, 0.3)
 
 
 # --- How it fights ---------------------------------------------------------------------------
@@ -354,7 +354,7 @@ func _think(hero: Hero, delta: float) -> void:
 	if _moons:
 		_moons.rotation.y += delta * (2.4 if _enraged else 1.4)
 	if _star:
-		var k := 1.35 * (1.0 + 0.08 * sin(_t * 3.0)) * (1.45 if _pulling else 1.0) * (1.15 if _enraged else 1.0)
+		var k := 0.95 * (1.0 + 0.08 * sin(_t * 3.0)) * (1.45 if _pulling else 1.0) * (1.15 if _enraged else 1.0)   # (v475, review of 469 fix 6: 1.35 hid its body; the star shows the body round it now)
 		_star.scale = _star.scale.lerp(Vector3.ONE * k, 1.0 - exp(-6.0 * delta))
 		_star.rotation.z += delta * (1.6 if _pulling else 0.35)
 	if not _enraged and health < max_health * 0.5:

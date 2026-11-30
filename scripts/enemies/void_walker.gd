@@ -50,6 +50,7 @@ func _setup() -> void:
 	# blob on the dark floors (its face and arms didn't read).
 	visual.set_rim(Color(1.1, 1.2, 1.5, 1.0), 1.15)
 	_dress()
+	glow_eyes(Color(0.75, 0.95, 1.0), 0.1)   # (v475: star-white eyes, a face from any distance)
 
 
 func display_name() -> String:
