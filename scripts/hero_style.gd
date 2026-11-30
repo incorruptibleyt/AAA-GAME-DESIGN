@@ -233,7 +233,7 @@ const EXTRA := {
 		"thunder": {"name": "Thunder", "a": Color(0.32, 0.33, 0.36), "b": Color(1.0, 0.86, 0.3), "pat": 5, "feat": "highscore"},
 		"shadowflame": {"name": "Shadowflame", "a": Color(0.06, 0.07, 0.13), "b": Color(0.25, 0.58, 1.0), "pat": 7, "feat": "faithful"},
 		"starweave": {"name": "Starweave", "a": Color(0.34, 0.38, 0.8), "b": Color(0.95, 0.8, 0.35), "pat": 3, "feat": "flawless"},
-		"toxic": {"name": "Toxic", "a": Color(0.55, 0.78, 0.08), "b": Color(0.24, 0.08, 0.34), "pat": 8, "drop": 3},
+		"toxic": {"name": "Toxic", "a": Color(0.2, 0.22, 0.17), "b": Color(0.36, 0.12, 0.5), "pat": 8, "drop": 3},   # (v485, review of 479 fix 9: a dark rubber hazmat suit splashed with lime, not a lime body wash)
 		"prism": {"name": "Prism", "a": Color(0.92, 0.92, 0.96), "b": Color(0.36, 0.3, 0.62), "pat": 9, "drop": 3},
 		"abyssal": {"name": "Abyssal", "a": Color(0.05, 0.17, 0.32), "b": Color(0.2, 0.86, 0.8), "pat": 10, "drop": 3},
 		# The Blood Moon event set (events.gd, version 134): "event" is the event's id.
@@ -1697,14 +1697,16 @@ void fragment() {
 			float col = ang * 2.2;
 			float h = hash3(vec3(floor(col * 1.6), 2.3, 5.1));
 			float drop = fract(q.y * 1.2 + TIME * (0.25 + 0.35 * h) + h * 5.0);
-			float drip = (1.0 - smoothstep(0.22, 0.34, abs(fract(col * 1.6) - 0.5))) * smoothstep(0.35, 0.95, drop) * step(0.3, h);
+			float drip = (1.0 - smoothstep(0.12, 0.2, abs(fract(col * 1.6) - 0.5))) * smoothstep(0.35, 0.95, drop) * step(0.62, h);   // (v485: fewer, thinner drips: they ran as wasp stripes)
 			float slime = smoothstep(0.5, 0.7, fbm(q * 1.5 + vec3(0.0, TIME * 0.2, 0.0)));
 			vec3 r = q * 3.2 + vec3(0.0, -TIME * 0.6, 0.0);
 			float hb = hash3(floor(r));
 			float ph = fract(TIME * 0.45 + hb);
 			float bub = (1.0 - smoothstep(0.0, 0.05, abs(length(fract(r) - 0.5) - (0.08 + 0.28 * ph)))) * (1.0 - ph) * step(0.5, hb);
-			al = mix(mix(mix(own_a, own_b * 0.35, slime * 0.35), vec3(0.95, 0.93, 0.8), rib * 0.95), own_b, drip * 0.5 * (1.0 - rib));
-			em = vec3(0.9, 0.9, 0.75) * rib * 0.35 + own_b * (drip * 0.8 * (1.0 - rib) + bub * 1.6 + edge * 0.5) * 0.8;
+			// (v485, review of 479 fix 9: the ribs at full white read as a wasp's stripes all
+			// over; they are faint bone seams now, so the dark cloth, the beak and the feathers lead)
+			al = mix(mix(mix(own_a, own_b * 0.35, slime * 0.35), vec3(0.95, 0.93, 0.8), rib * 0.22), own_b, drip * 0.5 * (1.0 - rib));
+			em = own_b * (drip * 0.8 * (1.0 - rib) + bub * 1.6 + edge * 0.5) * 0.8;
 		} else if (pat == 36) {
 			// Nightbloom: deep green cloth on which violet flowers open and glow, a gold
 			// light in each heart.

@@ -232,8 +232,10 @@ static func soul_rise(ink: Color, ink2: Color) -> Node3D:
 	var root := Node3D.new()
 	root.name = "SoulRise"
 	# (at the sides and behind: in front, close to the camera, they blurred into big bubbles)
-	var spots := [[0.15, 0.95, 0.6, 1.0], [2.95, 0.95, 1.0, 1.0], [3.7, 0.85, 1.6, 0.85], [4.4, 0.75, 0.75, 0.95],
-		[5.1, 0.85, 2.05, 0.7], [5.9, 0.9, 1.35, 0.9]]
+	# (v485, review of 479 fix 9: wider out, and none at face height in front: on the Bazaar's
+	# featured tile they smeared over the hero's face and chest)
+	var spots := [[0.1, 1.4, 0.45, 1.0], [3.04, 1.4, 0.6, 1.0], [3.5, 1.45, 1.35, 0.9], [4.0, 1.25, 2.0, 0.85],
+		[4.75, 0.95, 2.55, 0.8], [5.5, 1.3, 1.7, 0.9]]
 	for i in spots.size():
 		var sp: Array = spots[i]
 		var a: float = sp[0]

@@ -104,6 +104,7 @@ const READY := ["crimson", "forest", "midnight", "ivory", "shadow", "royal", "em
 ## (nothing hangs down the back then: it would go through them).
 static func dress(skel: Skeleton3D, key: String, wings := false, id := "", no_cloak := false) -> void:
 	_cut(skel, id, key, wings or no_cloak)
+	_face(skel, key)
 	if key in MORE:
 		_more(skel, key, wings or no_cloak)
 		_hat(skel, key)
@@ -127,6 +128,57 @@ static func dress(skel: Skeleton3D, key: String, wings := false, id := "", no_cl
 		"mythic": _mythic(skel, key)
 		"legend": _legend(skel, key)
 	_hat(skel, key)
+
+
+## v485 (review of 479, fix 9, "the item is the thing you see"): a mask worn ON THE FACE,
+## for the outfits whose story is a mask: Plaguebone's long bone-white plague-doctor beak with
+## brass-ringed lenses (it hung at the chest, behind the weapon), and Toxic's gas mask with two
+## filter drums (the outfit was a lime body wash). Parts sit on the head bone, in front of the
+## face; one worn before is taken off first.
+static func _face(skel: Skeleton3D, o: String) -> void:
+	if skel.find_bone("head") < 0:
+		return
+	var att := _on(skel, "head")
+	for n in att.get_children():
+		if str(n.name).begins_with("OutfitFace"):
+			att.remove_child(n)
+			n.queue_free()
+	if o != "plaguebone" and o != "toxic":
+		return
+	var root := Node3D.new()
+	root.name = "OutfitFace"
+	att.add_child(root)
+	var fy := FACE_Y
+	var fz := FACE_Z
+	if o == "plaguebone":
+		var bone := _m(o, "bone", 0.55, 0.06)
+		var beak := _ray(root, 0.24, 0.8, bone, Vector3(0, fy - 0.08, fz - 0.1), Vector3(0, -0.4, 1.0), 0.02)
+		beak.scale = Vector3(0.85, 1.0, 1.0)
+		_ray(root, 0.05, 0.5, _m(o, "a_dark", 0.6, 0.0), Vector3(0, fy - 0.02, fz + 0.02), Vector3(0, -0.36, 1.0), 0.01)   # (the seam down its top)
+		for sd in [-1.0, 1.0]:
+			var brass := U.cylinder(root, 0.11, 0.05, _m(o, "gold", 0.35, 0.3), Vector3.ZERO)
+			brass.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(sd * 0.17, fy + 0.14, fz + 0.06))
+			var lens := U.sphere(root, 0.085, _m(o, "b_glow", 0.15, 1.3), Vector3(sd * 0.17, fy + 0.14, fz + 0.09))
+			lens.scale = Vector3(1.0, 1.0, 0.45)
+	else:
+		var rubber := _m(o, "black", 0.8, 0.0)
+		var snout := U.sphere(root, 0.2, rubber, Vector3(0, fy - 0.08, fz - 0.02))
+		snout.scale = Vector3(1.1, 0.9, 0.8)
+		for sd in [-1.0, 1.0]:
+			var d := Vector3(sd * 0.75, -0.35, 0.6).normalized()
+			_ray(root, 0.11, 0.2, _m(o, "b", 0.5, 0.2), Vector3(sd * 0.12, fy - 0.12, fz + 0.04), d, 0.11)   # the filter drum
+			U.sphere(root, 0.085, _m(o, "brew", 0.25, 1.3), Vector3(sd * 0.12, fy - 0.12, fz + 0.04) + d * 0.22)   # its glowing grille
+			var eye := U.sphere(root, 0.1, _m(o, "brew", 0.15, 1.1), Vector3(sd * 0.15, fy + 0.13, fz - 0.03))
+			eye.scale = Vector3(1.0, 0.85, 0.4)
+			var rim := U.cylinder(root, 0.12, 0.04, rubber, Vector3.ZERO)
+			rim.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(sd * 0.15, fy + 0.13, fz - 0.05))
+	FeatHeads.bake(root, "face " + o)
+	_keep(root)
+
+
+## Where the face is from the head bone (the heroes' heads are KayKit's: about 0.9 m tall).
+const FACE_Y := 0.42
+const FACE_Z := 0.42
 
 
 ## The wizard's hat (the Mage's own, or one borrowed): its brim hides the shoulders from the
@@ -1123,16 +1175,14 @@ static func _x_toxic(root: Node3D, o: String, wings: bool) -> void:
 		tops.append(top)
 		for k in 2:   # bubbles rising out of it
 			U.sphere(root, 0.06 - 0.015 * k, _m(o, "a_glow", 0.2, 1.4), top + up * (0.18 + 0.16 * k) + Vector3(side * 0.03 * k, 0, 0))
-	# The chest canister: a short glowing drum lying across the chest in a dark frame.
-	var can := Vector3(0, 0.02, 0.36)
-	_ray(root, 0.11, 0.42, brew, can - Vector3(0.21, 0, 0), Vector3.RIGHT, 0.11)
-	for sx in [-0.21, 0.0, 0.21]:
-		_ray(root, 0.125, 0.05, frame, can + Vector3(sx - 0.025, 0, 0), Vector3.RIGHT, 0.125)
-	# The hoses: from each tank's top, up over the shoulder and down to the canister's end.
+	# (v485, review of 479 fix 9: no chest canister, the weapon went through it; the hoses
+	# run over the shoulders up to the gas mask's drums, _face)
+	var can := Vector3(0, 0.38, 0.22)
+	# The hoses: from each tank's top, up over the shoulder and in under the chin.
 	for t in tops.size():
 		var side := -1.0 if t == 0 else 1.0
 		var a: Vector3 = tops[t] - Vector3(0, 0.05, 0)
-		var pts: Array[Vector3] = [a, Vector3(side * 0.42, 0.42, -0.12), Vector3(side * 0.4, 0.38, 0.18), can + Vector3(side * 0.24, 0.02, 0)]
+		var pts: Array[Vector3] = [a, Vector3(side * 0.42, 0.42, -0.12), Vector3(side * 0.36, 0.42, 0.12), can + Vector3(side * 0.14, 0.0, 0)]
 		for n in pts.size() - 1:
 			var p: Vector3 = pts[n]
 			var q: Vector3 = pts[n + 1]
@@ -1352,14 +1402,7 @@ static func _x_plague(root: Node3D, o: String, wings: bool) -> void:
 			_ray(root, 0.09, 0.66 - 0.03 * absf(k - 3.0), black if k % 2 == 0 else dark, Vector3(side * 0.4, 0.22, -0.1), d, 0.012)
 			U.sphere(root, 0.045, _m(o, "b_glow", 0.4, 1.0), Vector3(side * 0.4, 0.22, -0.1) + d * (0.62 - 0.03 * absf(k - 3.0)))   # (a lime tip: black plumes vanished on dark floors)
 		U.sphere(root, 0.06, _m(o, "b_glow", 0.4, 1.0), Vector3(side * 0.4, 0.24, -0.08))
-	# the beak mask: a long pale beak, two round dark-glass eyes ringed in brass
-	var beak := _ray(root, 0.1, 0.36, _m(o, "bone", 0.6, 0.05), Vector3(0.0, 0.0, 0.36), Vector3(0, -0.55, 1.0), 0.0)
-	beak.scale = Vector3(0.9, 1.0, 1.0)
-	for sd in [-1.0, 1.0]:
-		var lens := U.sphere(root, 0.06, _m(o, "b_glow", 0.2, 1.2), Vector3(sd * 0.09, 0.07, 0.36))
-		lens.scale = Vector3(1.0, 1.0, 0.5)
-		var brass := U.cylinder(root, 0.07, 0.02, _m(o, "gold", 0.35, 0.2), Vector3.ZERO)
-		brass.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(sd * 0.09, 0.07, 0.34))
+	# (v485: the beak mask is worn on the face now: _face)
 	if wings:
 		return
 	# the censer: a brass lantern on a chain off the back, lime smoke curling up from it

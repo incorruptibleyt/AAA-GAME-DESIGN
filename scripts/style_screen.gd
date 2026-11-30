@@ -559,6 +559,7 @@ class Swatch extends Control:
 	var fx := ""   # a glow's ring shape (flame, frost, storm, stars, runes)
 	var a2 = null   # a Legend road glow's second colour (it shimmers between the two)
 	var picture := false   # v340: a real picture of the look covers this; draw only a soft spot under it
+	var hero_id := ""   # v485: whose card (a glow or aura with no picture yet shows that hero wearing it)
 	var _t := 0.0
 	var _dim := Color.WHITE   # v375: a look not owned yet is darker (set_locked)
 	var _lock: Padlock
@@ -597,6 +598,7 @@ class Swatch extends Control:
 	func setup(id: String, s: String, k: String, base: Dictionary) -> void:
 		slot = s
 		key = k
+		hero_id = id
 		match s:
 			"outfit" when HeroStyle.is_pass(k):
 				var on: String = HeroStyle.PASS_OUTFIT.gold_on.get(id, "a")
@@ -713,6 +715,11 @@ class Swatch extends Control:
 				var k := 1.0 - i / 6.0
 				draw_circle(c + Vector2(0, 4), r * (0.55 + 0.6 * k), Color(tint, 0.05 * lift))
 			return
+		# v485 (review of 479, fix 9, "the real thing on the hero"): a glow or aura whose
+		# picture is not made yet shows the hero standing in it (its colour round them and a
+		# ring at their feet), never a symbol: the critics saw "one keyhole stencil in tints".
+		if slot in ["glow", "aura"] and _hero_fallback(c, r):
+			return
 		match slot:
 			"outfit":
 				draw_circle(c, r, b)
@@ -747,6 +754,36 @@ class Swatch extends Control:
 				_hold(c, r)
 		if shine or shape == "crypt_crown" or aura.get("sigil", false):
 			_glint(c, r)
+
+	static var _hero_pics := {}
+
+	func _hero_fallback(c: Vector2, r: float) -> bool:
+		if hero_id == "":
+			return false
+		if not _hero_pics.has(hero_id):
+			var path := "res://art/ui/heroes/%s.png" % hero_id
+			_hero_pics[hero_id] = load(path) if ResourceLoader.exists(path) else null
+		var tex: Texture2D = _hero_pics[hero_id]
+		if tex == null:
+			return false
+		var col := HeroStyle.aura_ink(aura, _t) if slot == "aura" and not aura.is_empty() else a
+		for i in 6:
+			var k := 1.0 - i / 6.0
+			draw_circle(c, r * (0.6 + 0.65 * k), Color(col, 0.07))
+		var feet := c + Vector2(0, r * 0.62)
+		draw_set_transform(feet, 0.0, Vector2(1.0, 0.32))
+		draw_circle(Vector2.ZERO, r * 0.95, Color(col, 0.35))
+		draw_arc(Vector2.ZERO, r * 0.95, 0.0, TAU, 40, col.lightened(0.3), maxf(3.0, r * 0.12), true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var side := r * 2.3
+		draw_texture_rect(tex, Rect2(c - Vector2(side * 0.5, side * 0.52), Vector2(side, side)), false, Color(1, 1, 1, 1))
+		if slot == "aura":
+			for i in 6:
+				var t := TAU * i / 6.0 + _t * 0.8
+				draw_circle(c + Vector2(cos(t) * r * 1.05, sin(t) * r * 0.9), r * 0.07, col.lightened(0.4))
+		else:
+			_ring_marks(c + Vector2(0, r * 0.25), r * 0.8)
+		return true
 
 	## A glow's ring shape in small (version 173), as LookFx.ring draws it at the hero's feet:
 	## flames, ice crystals, lightning, stars or runes round the ring.
