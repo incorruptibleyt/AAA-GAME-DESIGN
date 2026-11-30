@@ -75,7 +75,7 @@ func _build() -> void:
 	_body.scale = Vector3(radius * 0.8, 0.02, radius * 0.8)
 	add_child(_body)
 	# Version 477 (review of 469, fix 8): the danger edge round its foot (it slows you).
-	_edge = ShotLook.danger_outline(self, Vector2(radius * 2.05, radius * 2.05), true, 0.08, 0.03)
+	_edge = ShotLook.danger_outline(self, Vector2(radius * 2.1, radius * 2.1), true, 0.18, 0.03)   # (v482: thicker, it read as decor)
 
 
 func _process(delta: float) -> void:

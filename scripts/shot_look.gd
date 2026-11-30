@@ -97,6 +97,25 @@ void fragment() {
 	return _danger_edge
 
 
+## Version 482 (review of 479 fix 3): on a boss that is already pink or violet (the Crystal
+## Tyrant) the pink edge vanished; this one burns white-hot pink, the same family, brighter.
+static var _danger_hot: ShaderMaterial
+
+static func danger_edge_hot() -> ShaderMaterial:
+	if _danger_hot == null:
+		_danger_hot = danger_edge().duplicate()
+		_danger_hot.set_shader_parameter("col", Color(1.0, 0.82, 0.9))
+	return _danger_hot
+
+
+static func mark_danger_hot(n: Node) -> void:
+	var g := n as GeometryInstance3D
+	if g != null and not (g is GPUParticles3D) and not (g is CPUParticles3D):
+		g.material_overlay = danger_edge_hot()
+	for c in n.get_children():
+		mark_danger_hot(c)
+
+
 ## Puts the danger edge over every mesh under `n` (see danger_edge).
 static func mark_danger(n: Node) -> void:
 	var g := n as GeometryInstance3D

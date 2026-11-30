@@ -711,7 +711,7 @@ void fragment() {
 	float body = 1.0 - smoothstep(0.72, 1.0, x + n * 0.18);
 	float rim = smoothstep(0.35, 0.8, x + n * 0.1) * body;
 	float flick = 0.7 + 0.3 * sin(TIME * 31.0 + UV.y * 37.0);
-	ALBEDO = mix(vec3(0.02, 0.03, 0.05), vec3(0.45, 1.0, 0.85) * 1.7 * flick, rim * (0.4 + 0.6 * fade));
+	ALBEDO = mix(vec3(0.02, 0.03, 0.05), vec3(1.0, 0.16, 0.42) * 1.6 * flick, rim * (0.4 + 0.6 * fade));   // (v482: the danger pink, it burns)
 	ALPHA = body * fade * mix(0.8, 1.0, rim);
 }
 """
@@ -747,7 +747,7 @@ func _scorch(strokes: Array) -> void:
 		var k := 0.0
 		while k < ln and bursts < 30:
 			var p := a - d * STROKE * 0.5 + d * k
-			Fx._burst(p + Vector3.UP * 0.2, 5, Color(0.45, 1.0, 0.85, 0.9), 0.3, 2.6, 0.5, -2.0)
+			Fx._burst(p + Vector3.UP * 0.2, 5, Color(ShotLook.DANGER, 0.9), 0.3, 2.6, 0.5, -2.0)
 			bursts += 1
 			k += 1.3
 	var tw := holder.create_tween()
@@ -806,7 +806,7 @@ void fragment() {
 	float inside = 1.0 - smoothstep(-0.06, 0.04, d);
 	float rim = smoothstep(-0.22, -0.02, d);
 	float pulse = 0.8 + 0.2 * sin(TIME * 7.0);
-	ALBEDO = mix(vec3(0.45, 1.0, 0.85) * 1.5 * pulse, vec3(0.02, 0.03, 0.06), rim);
+	ALBEDO = mix(vec3(1.0, 0.16, 0.42) * 1.5 * pulse, vec3(0.02, 0.03, 0.06), rim);   // (v482: the danger pink)
 	ALPHA = inside * 0.95;
 }
 """
@@ -937,6 +937,7 @@ func _bookstorm() -> void:
 		track(Telegraph.line(start, dir, run + BOOK_HALF_L, BOOK_WIDTH, BOOK_AIM, Callable(), 0.5 if made == 1 else 0.25))
 		var colour: String = Props.BOOK_COLOURS[randi() % Props.BOOK_COLOURS.size()]
 		var node := _book_node(colour)
+		ShotLook.mark_danger(node)   # (v482, review of 479 fix 3: a flying book hurts: the pink edge)
 		_room().add_child(node)
 		node.global_position = start + Vector3.UP * 1.1
 		node.rotation.y = atan2(dir.x, dir.z)

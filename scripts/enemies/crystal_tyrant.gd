@@ -556,7 +556,7 @@ func _dress() -> void:
 	_spikes.top_level = true
 	_spikes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_spikes.custom_aabb = AABB(Vector3(-16, -1, -16), Vector3(32, 4, 32))
-	_spikes.material_overlay = ShotLook.danger_edge()   # v477 (review of 469 fix 8): the ripple wears the danger rim (violet on a violet boss)
+	_spikes.material_overlay = ShotLook.danger_edge_hot()   # v477 (review of 469 fix 8): the ripple wears the danger rim (violet on a violet boss)
 	add_child(_spikes)
 
 
@@ -810,7 +810,7 @@ func _run_carts() -> void:
 		for l: Dictionary in lanes:
 			var dir: Vector3 = l.dir
 			var n := _cart_node()
-			ShotLook.mark_danger(n)   # (v477: a runaway cart hurts: the danger edge)
+			ShotLook.mark_danger_hot(n)   # (v477: a runaway cart hurts: the danger edge)
 			_room().add_child(n)
 			n.global_position = l.start
 			n.rotation.y = atan2(dir.x, dir.z)
@@ -916,7 +916,7 @@ func _geode() -> void:
 	var at := _in_room(global_position + dir * (radius + GEODE_R + 0.3), GEODE_R)
 	track(Telegraph.line(at, dir, 6.0, GEODE_R * 2.0, 0.8, Callable()))
 	_geode_node = _geode_mesh()
-	ShotLook.mark_danger(_geode_node)   # (v477)
+	ShotLook.mark_danger_hot(_geode_node)   # (v477; v482 white-hot on the violet boss)
 	_room().add_child(_geode_node)
 	_geode_node.global_position = at + Vector3.UP * GEODE_R
 	_geode_node.scale = Vector3.ONE * 0.2
