@@ -315,7 +315,9 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 				# Version 439 (12-critic review fix 7): dark lips either side of a glowing core,
 				# so it reads as a skull split open (the flat lime band read as a paint smear).
 				for k in 3:
-					var seg := U.box(h, Vector3([0.21, 0.15, 0.06][k], d.length() + 0.05, [0.08, 0.1, 0.12][k]), _m(["crack_ink", "crack", "crack_hot"][k]))
+					# (v466, review of 456 fix 7: a fat split, half as wide again, that reads at play
+					# distance on a dark floor; the thin one read as an outline, a tint)
+					var seg := U.box(h, Vector3([0.32, 0.24, 0.1][k], d.length() + 0.05, [0.1, 0.13, 0.16][k]), _m(["crack_ink", "crack", "crack_hot"][k]))
 					seg.transform = Transform3D(bs, mid)
 			FeatHeads.bake(h, "elite split")
 			_keep(h)
@@ -348,14 +350,19 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 				U.sphere(c, 0.13, _m("spike_root"), from)
 			# Version 439 (12-critic review fix 7): a powder keg strapped to its back with a
 			# lit fuse: "this one goes off" from anywhere in the room.
-			var keg := U.cylinder(c, 0.34, 0.66, _m("keg"), Vector3(0, 0.08, -0.52))
-			keg.rotation.x = 0.35
-			for y: float in [0.16, 0.58]:
-				var band := U.cylinder(c, 0.36, 0.08, _m("keg_band"), Vector3(0, 0.08 + y * 0.94, -0.52 - y * 0.34))
-				band.rotation.x = 0.35
-			U.cylinder(c, 0.035, 0.32, _m("keg_band"), Vector3(0, 0.7, -0.74))
-			U.sphere(c, 0.11, _m("fuse"), Vector3(0, 1.04, -0.74))
-			U.sphere(c, 0.17, _m("flame"), Vector3(0, 1.08, -0.74))
+			# Version 466 (review of 456, fix 7): bigger and up over its shoulders, so from the
+			# play camera it is a big round keg with glowing hoops (on its back it was hidden).
+			var kp := Vector3(0, 0.5, -0.36)
+			var tilt := 0.6
+			var up := Vector3(0, cos(tilt), -sin(tilt))
+			var keg := U.cylinder(c, 0.46, 0.8, _m("keg"), kp)
+			keg.rotation.x = -tilt
+			for y: float in [-0.26, 0.0, 0.26]:
+				var band := U.cylinder(c, 0.49, 0.07, _m("flame") if y == 0.0 else _m("keg_band"), kp + up * y)
+				band.rotation.x = -tilt
+			U.cylinder(c, 0.04, 0.36, _m("keg_band"), kp + up * 0.56)
+			U.sphere(c, 0.13, _m("fuse"), kp + up * 0.76)
+			U.sphere(c, 0.24, _m("flame"), kp + up * 0.8)
 			FeatHeads.bake(c, "elite burst")
 			_keep(c)
 		"fury":

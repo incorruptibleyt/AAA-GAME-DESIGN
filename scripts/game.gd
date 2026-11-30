@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-30i"
+const BUILD := "2026-11-30j"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -535,6 +535,7 @@ const MEET_LINES := {
 	"BoneSpider": "BONE SPIDER: pounces down its strip. Step aside!",
 	"SkeletonBomber": "BOMBER: runs in and explodes. Kill it first!",
 	"FrostWraith": "FROST WRAITH: fires an ice beam. Step off its line!",
+	"PageWraith": "PAGE WRAITH: blows pages that throw you. Step off its line!",
 	"CinderSkeleton": "CINDER SKELETON: leaves fire. Don't stand in it!",
 	"DrownedSkeleton": "DROWNED SKELETON: bursts up in a circle. Step out!",
 	"Sporeling": "SPORELING: bursts into spores. Step back!",
@@ -638,6 +639,8 @@ func death_tip() -> String:
 		tip = "It charges in a straight line. Step aside, then hit it while it winds down."
 	elif "Void Walker" in name:
 		tip = "It steps out of a rift beside you. When a rift opens, move away."
+	elif "Page Wraith" in name:
+		tip = "Its gust of pages throws you down its line. Step off the line, and keep away from walls."
 	elif "Wraith" in name:
 		tip = "Its ice beam fills in along a line first. Step off the line."
 	elif "Snow Roller" in name:

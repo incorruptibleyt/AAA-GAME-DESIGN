@@ -654,8 +654,15 @@ func set_rim(col: Color, power := 1.6) -> void:
 	if _under_rim == null:
 		_tint_mat = rim
 	else:
+		# v466 (review of 456, fix 7): on the END of the overlay's chain, like enrage(). Set as
+		# the first pass's next_pass it cut off the rest: the Void Walker's starry glow and the
+		# Clockwork Skeleton's brass edge were gone, and an elite lost its kind's glow pass.
 		var m: Material = _under_rim.duplicate()
-		m.next_pass = rim
+		var last := m
+		while last.next_pass != null:
+			last.next_pass = last.next_pass.duplicate()
+			last = last.next_pass
+		last.next_pass = rim
 		_tint_mat = m
 	_set_flash(false)
 

@@ -154,8 +154,13 @@ func _think(hero: Hero, delta: float) -> void:
 		Sfx.play("wraith", 0.7)
 		var dir := to.normalized()
 		var from := global_position + dir * 0.6
-		Fx.magic(center() + Vector3.UP * 0.3, Color(0.6, 0.9, 1.0), 14)
+		Fx.magic(center() + Vector3.UP * 0.3, _cast_colour(), 14)
 		track(Telegraph.line(from, dir, 10.0, 1.3, 1.0, func(): _beam(from, dir)))
+
+
+## The sparks when it starts to cast (the Library's Page Wraith throws paper, not frost).
+func _cast_colour() -> Color:
+	return Color(0.6, 0.9, 1.0)
 
 
 func _beam(from: Vector3, dir: Vector3) -> void:
@@ -208,4 +213,4 @@ func _on_death() -> void:
 	super._on_death()
 	_shards.visible = false
 	_mist.queue_free()
-	Fx.magic(center(), Color(0.7, 0.95, 1.0), 20)
+	Fx.magic(center(), _cast_colour(), 20)

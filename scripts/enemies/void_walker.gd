@@ -78,8 +78,12 @@ static func _overlay() -> ShaderMaterial:
 	dark.code = """
 shader_type spatial;
 render_mode unshaded, blend_mul, depth_draw_never, cull_back;
+// v466 (review of v456, fix 7): the skull is left pale (not darkened), so the face and its
+// lit eyes read on the dark floors 9 and 10. Height above the mesh origin, in metres (the head bone sits ~1.37 m up).
 void fragment() {
-	ALBEDO = vec3(0.5, 0.55, 0.92);
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float face = smoothstep(1.32, 1.46, wp.y - NODE_POSITION_WORLD.y);
+	ALBEDO = mix(vec3(0.5, 0.55, 0.92), vec3(1.0), face);
 }
 """
 	var glow := Shader.new()
@@ -95,7 +99,9 @@ void fragment() {
 	float d = length(fract(q) - 0.5);
 	float s = step(0.78, h) * smoothstep(0.2, 0.0, d) * (0.5 + 0.5 * sin(TIME * 3.0 + h * 50.0));
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	ALBEDO = vec3(0.06, 0.08, 0.22) + vec3(0.85, 0.9, 1.0) * s * 1.4 + vec3(0.45, 0.6, 1.0) * rim * 1.3;
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float face = smoothstep(1.32, 1.46, wp.y - NODE_POSITION_WORLD.y);   // (v466: the skull lit pale, no stars on it)
+	ALBEDO = vec3(0.06, 0.08, 0.22) + vec3(0.85, 0.9, 1.0) * s * 1.4 * (1.0 - face) + vec3(0.45, 0.6, 1.0) * rim * 1.3 + vec3(0.42, 0.42, 0.46) * face;
 }
 """
 	var m := ShaderMaterial.new()

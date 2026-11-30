@@ -145,6 +145,7 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 		"t": e = BoneSpitter.new()
 		"s": e = BoneSpider.new()
 		"f": e = FrostWraith.new()
+		"j": e = PageWraith.new()   # the Whispering Library's own spirit (version 466)
 		"e": e = CinderSkeleton.new()
 		"d": e = DrownedSkeleton.new()
 		"T": e = Tidecaller.new()

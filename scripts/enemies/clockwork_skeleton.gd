@@ -48,6 +48,8 @@ func _setup() -> void:
 		"turn": {"spine": Vector3(-6, 0, 0)}}
 	look.parts = "cogs"
 	make_visual(look)
+	# Warm brass rim so the dark iron body reads on the dark Foundry floor.
+	visual.set_rim(Color(1.2, 0.85, 0.5, 1.0), 1.1)
 	_dress()
 
 
@@ -77,8 +79,12 @@ static func _brass() -> ShaderMaterial:
 	dark.code = """
 shader_type spatial;
 render_mode unshaded, blend_mul, depth_draw_never, cull_back;
+// v466 (review of v456, fix 7): the skull is left pale (not darkened), so the face and its
+// lit eyes read on the dark floors 9 and 10. Height above the mesh origin, in metres (the head bone sits ~1.37 m up).
 void fragment() {
-	ALBEDO = vec3(0.5, 0.46, 0.42);
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float face = smoothstep(1.34, 1.48, wp.y - NODE_POSITION_WORLD.y);
+	ALBEDO = mix(vec3(0.74, 0.68, 0.6), vec3(1.0), face);
 }
 """
 	var edge := Shader.new()
@@ -87,7 +93,9 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_back;
 void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
-	ALBEDO = vec3(1.0, 0.62, 0.2) * rim * 0.55;
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float face = smoothstep(1.34, 1.48, wp.y - NODE_POSITION_WORLD.y);   // (v466: the skull lit pale)
+	ALBEDO = vec3(1.0, 0.62, 0.2) * rim * 0.95 + vec3(0.3, 0.27, 0.22) * face;
 }
 """
 	var m := ShaderMaterial.new()
