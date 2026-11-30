@@ -647,6 +647,9 @@ func _shadow_volley() -> void:
 	Fx.floor_swirl(global_position, shadow, 2.4, 1.0)
 	Fx.impact(center(), shadow.lerp(Color.WHITE, 0.4), 2.0)
 	Fx.magic(center(), Color(0.12, 0.14, 0.22), 16)
+	var aim_at = _pack_spot([], 3.0)
+	if aim_at != null and (aim_at as Vector3).distance_to(global_position) < 0.8:
+		aim_at = null   # (a pack all round the Rogue: the full ring hits more)
 	for wave in volley_rings:
 		get_tree().create_timer(0.22 * wave, false).timeout.connect(func():
 			if dead:
@@ -654,7 +657,14 @@ func _shadow_volley() -> void:
 			Sfx.play("shoot", 0.9)
 			Fx.shockwave(global_position, Color(0.85, 0.93, 1.0), 2.6 + wave * 0.6, 0.28)
 			for i in 12:
+				# v467 (fix 8, "Shadow Volley a fan of blades"): the knives fan out over 120 degrees
+				# towards the biggest pack (a full ring before, two thirds of it into bare floor);
+				# with nobody near, the ring as before.
 				var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + wave * 0.33) / 12.0)
+				if aim_at != null:
+					var to: Vector3 = aim_at - global_position
+					to.y = 0.0
+					d = to.normalized().rotated(Vector3.UP, deg_to_rad(-60.0 + 120.0 * (i + wave * 0.33) / 11.0))
 				var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 1.1 + d * 0.5, d, damage * 1.4 * Game.chain, bolt_speed, bolt_color.lerp(Color(0.9, 0.95, 1.0), 0.45), bolt_size, "Shot", "volley")
 				p.pierce = pierce + 1
 				p.push = bolt_push
@@ -767,7 +777,7 @@ func _slam(reach: float, mult: float, push: float) -> void:
 	Fx.shockwave(global_position, Color(1.0, 0.97, 0.88), reach * 1.05, 0.32)
 	Fx.shockwave(global_position, bolt_color, reach * 0.8, 0.45)
 	Fx.dust_ring(global_position, Color(0.78, 0.72, 0.66, 0.75), reach * 0.9)
-	Fx.floor_cracks(global_position, bolt_color, minf(reach * 0.65, 2.8), 1.5)
+	Fx.floor_cracks(global_position, bolt_color, minf(reach * 0.65, 2.8), 4.0)   # (v467, fix 8: a lasting mark, was 1.5 s)
 	Fx.impact(center(), bolt_color.lerp(Color.WHITE, 0.35), 2.2)
 	_debris(global_position, false)
 	for a: Actor in Actor.all.duplicate():
@@ -780,15 +790,50 @@ func _slam(reach: float, mult: float, push: float) -> void:
 
 
 func _meteors() -> void:
-	var targets := Actor.all.filter(func(a: Actor): return a.team == Team.UNDEAD and a.can_be_hit())
-	targets.sort_custom(func(a: Actor, b: Actor): return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
-	targets = targets.slice(0, meteor_count)
-	if targets.is_empty():
-		targets = [self]   # nothing around: one meteor lands in front so the move isn't wasted
-	for i in targets.size():
-		var spot: Vector3 = targets[i].global_position if targets[i] != self else global_position - basis.z * 3.0
+	# v467 (review of 456, fix 8, "specials aim at groups"): each meteor falls on the middle of
+	# the biggest pack not yet hit (it used to fall on the nearest skeletons one by one, so a
+	# meteor often hit one skeleton beside a crowd it missed).
+	var spots: Array[Vector3] = []
+	for i in meteor_count:
+		var spot = _pack_spot(spots, 2.6)
+		if spot == null:
+			break
+		spots.append(spot)
+	if spots.is_empty():
+		spots.append(global_position - basis.z * 3.0)   # nothing around: one meteor lands in front so the move isn't wasted
+	for i in spots.size():
+		var spot: Vector3 = spots[i]
 		spot.y = 0.0
 		get_tree().create_timer(0.15 * i, false).timeout.connect(func(): _meteor(spot))
+
+
+## v467 (fix 8): the middle of the biggest pack of skeletons in reach (within 11 m; a boss
+## counts as three), away from the spots in `taken`; null when nobody is left to aim at.
+func _pack_spot(taken: Array[Vector3], spread: float):
+	var foes := Actor.all.filter(func(a: Actor): return a.team == Team.UNDEAD and a.can_be_hit() \
+		and a.global_position.distance_to(global_position) < 11.0)
+	var best = null
+	var best_score := 0.0
+	for a: Actor in foes:
+		var far := true
+		for t in taken:
+			if a.global_position.distance_to(t) < spread:
+				far = false
+		if not far:
+			continue
+		var sum := Vector3.ZERO
+		var weight := 0.0
+		for b: Actor in foes:
+			if b.global_position.distance_to(a.global_position) < spread:
+				var w := 3.0 if (b is Enemy and (b as Enemy).is_boss) else 1.0
+				sum += b.global_position * w
+				weight += w
+		# (a pack a little nearer wins a tie: it is on screen and in front of the hero)
+		var score := weight - a.global_position.distance_to(global_position) * 0.02
+		if best == null or score > best_score:
+			best_score = score
+			best = sum / weight
+	return best
 
 
 ## Version 378 (visual review of 375, fix 3): a meteor looked like two flat orange balls
@@ -1227,6 +1272,9 @@ func _whirlwind(delta: float) -> void:
 			_whirl_pull()
 	if _spin_left <= 0.0:
 		visual.rotation.y = 0.0
+		if _spin_waves > 0:
+			_spin_waves = 0
+			Fx.floor_swirl(global_position, bolt_color, WHIRL_R * 0.85, 3.5)   # (v467, fix 8: the spin leaves its mark where it ends)
 
 
 ## Endless Whirl (version 308): the whirlwind drags skeletons (not bosses) in towards the

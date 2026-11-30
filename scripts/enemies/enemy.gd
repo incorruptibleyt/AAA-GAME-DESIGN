@@ -1468,8 +1468,24 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 				if visual:
 					visual.hit()
 				return
-	super.take_damage(amount, direction, push * knockback_scale, crit)
+	# v467 (review of 456, fix 8, "a visible push"): a skeleton is shoved a third further by
+	# a hit (it slid about 20 cm, too little to see).
+	super.take_damage(amount, direction, push * knockback_scale * (1.0 if is_boss else SHOVE), crit)
 	Game.note_progress()
+	# v467 (fix 8, "a contact spark"): every hit on a skeleton throws a spark where it lands
+	# (on its side towards the blow, a little in front of it), and a hard shove kicks up dust
+	# at its feet. At most about 11 a second each.
+	if not is_boss and push > 0.0 and amount < Actor.KILL and Time.get_ticks_msec() - _spark_ms > 90:
+		_spark_ms = Time.get_ticks_msec()
+		var back := -direction
+		back.y = 0.0
+		var hit_at := center() + (back.normalized() * radius * 0.9 if back.length_squared() > 0.0001 else Vector3.ZERO)
+		var eye := get_viewport().get_camera_3d()
+		if eye:
+			hit_at += (eye.global_position - hit_at).normalized() * 0.3
+		Fx.sparks(hit_at, _hit_spark_col())
+		if push * knockback_scale >= 3.0 and not dead:
+			Fx.dust(global_position, 5)
 	if shatter and dead:
 		Fx.impact(center(), ICE_COL, 2.2)
 		Fx.magic(center(), Color(0.85, 0.97, 1.0), 22)
@@ -1535,6 +1551,8 @@ func _hit_spark_col() -> Color:
 
 
 static var _deaths_frame := -1
+const SHOVE := 1.35
+var _spark_ms := -100000
 static var _pause_ms := -100000   # (v453: the last close hit's blink of a pause)
 static var _deaths_n := 0
 

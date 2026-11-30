@@ -721,9 +721,9 @@ func _set_flash(on: bool) -> void:
 		var psh := Shader.new()
 		psh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tfloat e = smoothstep(0.4, 0.85, rim);\n" \
-			+ "\tALBEDO = mix(vec3(1.0, 0.6, 0.12), vec3(1.0, 0.96, 0.82), e);\n" \
-			+ "\tALPHA = 0.5 + 0.45 * e;\n}\n"
+			+ "\tfloat e = smoothstep(0.45, 0.85, rim);\n" \
+			+ "\tALBEDO = mix(vec3(1.0, 0.97, 0.86), vec3(0.16, 0.05, 0.02), e);\n" \
+			+ "\tALPHA = 0.72 + 0.23 * e;\n}\n"   # (v467, review of 456 fix 8: pop by CONTRAST: a white-hot body inside a dark edge, which shows on pale bone and dark floors alike; the amber body with a white edge melted into warm floors)
 		var pm := ShaderMaterial.new()
 		pm.shader = psh
 		_pop_mat = pm
