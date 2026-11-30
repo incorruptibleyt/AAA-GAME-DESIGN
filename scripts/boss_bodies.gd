@@ -87,7 +87,7 @@ void fragment() {
 				var rm := ShaderMaterial.new()
 				rm.shader = rs
 				_mats[key] = rm
-			"ring_dust": _mats[key] = U.unlit(Color(1.0, 0.95, 0.6))
+			"ring_dust": _mats[key] = U.unlit(Color(0.78, 0.9, 1.0))   # (v477, review of 469 fix 8: icy star-white; coin-yellow beads read as loot)
 			"star_shard": _mats[key] = U.mat(Color(0.22, 0.2, 0.62), 0.12, 0.35)
 			"star_tip": _mats[key] = U.mat(Color(1.0, 0.86, 0.5), 0.2, 1.5)
 			"star_tip_pale": _mats[key] = U.mat(Color(0.78, 0.86, 1.0), 0.2, 1.3)

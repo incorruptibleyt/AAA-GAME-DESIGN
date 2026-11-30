@@ -19,6 +19,7 @@ static var _mat: ShaderMaterial
 var radius := 1.2
 var _age := 0.0
 var _body: MeshInstance3D
+var _edge: MeshInstance3D
 
 
 static func spawn(at: Vector3, r: float) -> SandMound:
@@ -73,6 +74,8 @@ func _build() -> void:
 	_body.material_override = _mat
 	_body.scale = Vector3(radius * 0.8, 0.02, radius * 0.8)
 	add_child(_body)
+	# Version 477 (review of 469, fix 8): the danger edge round its foot (it slows you).
+	_edge = ShotLook.danger_outline(self, Vector2(radius * 2.05, radius * 2.05), true, 0.08, 0.03)
 
 
 func _process(delta: float) -> void:
@@ -85,6 +88,7 @@ func _process(delta: float) -> void:
 			return
 	var w := radius * (0.8 + 0.2 * k)
 	_body.scale = Vector3(w, maxf(HEIGHT * k, 0.02), w)
+	ShotLook.danger_outline_set(_edge, k * 0.95)
 	var hero := Game.hero
 	if k > 0.5 and hero and not hero.dead and Game.state == Game.State.PLAYING and covers(hero.global_position):
 		hero.mire(0.15)

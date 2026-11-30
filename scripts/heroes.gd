@@ -3,6 +3,9 @@ class_name Heroes
 ## title screen. To add one: copy an entry in LIST (the KayKit model name goes in "key",
 ## and "hide" lists the extra weapons in that model you don't want shown). "ring" is the
 ## hero's own colour: the ring at their feet and the glow around their edges.
+## Version 477 (review of 469, fix 8): each hero's shots are in a colour no enemy uses: the
+## Barbarian's axes spin in steel (amber rings read as coin gold), the Mage's orbs are
+## electric cyan (violet was the Lich's and the Crystal Tyrant's magic).
 
 const LIST := [
 	{"id": "rogue", "difficulty": 2, "title": "Rogue", "text": "The only hero who fights on the run: throws knives while moving, and quick crossbow bolts standing still.", "cost": 0,
@@ -31,9 +34,9 @@ const LIST := [
 		"emote": ["Block", "Cheer"]},
 	{"id": "barbarian", "difficulty": 2, "title": "Barbarian", "text": "His axes fly back to his hand, cutting skeletons both ways. Heals a little with every kill.", "cost": 200,
 		"key": "Barbarian", "hide": ["1H_Axe_Offhand", "Barbarian_Round_Shield", "2H_Axe", "Mug"], "attack_anim": "Throw",
-		"body": Color(0.7, 0.45, 0.3), "horns": true, "ring": Color(0.35, 1.0, 0.5), "shot": Color(1.0, 0.62, 0.22),
+		"body": Color(0.7, 0.45, 0.3), "horns": true, "ring": Color(0.35, 1.0, 0.5), "shot": Color(0.72, 0.86, 1.0),
 		"health": 120.0, "move_speed": 5.0, "damage": 17.0, "rate": 1.2, "bolt_speed": 15.0, "bolt_size": 0.3, "pierce": 1,
-		"bolt_color": Color(1.0, 0.7, 0.4), "push": 9.0, "heal_on_kill": 2.0, "boomerang": 6.0,
+		"bolt_color": Color(0.86, 0.94, 1.0), "push": 9.0, "heal_on_kill": 2.0, "boomerang": 6.0,
 		"special": "Whirlwind", "special_text": "Spin with your axes, shredding and healing as you go.",
 		"name": "Bjorn", "about": "Loud, happy, and always hungry for a fight.", "voice": 0.72,
 		"pick": ["MORE SKELETONS! MORE!", "I'll crack every bone in here!", "Axes ready. Belly full. GO!"],
@@ -42,9 +45,9 @@ const LIST := [
 		"emote": ["2H_Melee_Attack_Spin", "Cheer"]},
 	{"id": "mage", "difficulty": 3, "title": "Mage", "text": "Fragile. Orbs blast whole groups, and moving charges magic: the first orb after stopping is huge.", "cost": 300,
 		"key": "Mage", "hide": ["Spellbook", "Spellbook_open", "1H_Wand"], "attack_anim": "Spellcast_Shoot",
-		"body": Color(0.45, 0.3, 0.75), "hat": true, "ring": Color(0.68, 0.5, 1.0),
+		"body": Color(0.45, 0.3, 0.75), "hat": true, "ring": Color(0.68, 0.5, 1.0), "shot": Color(0.2, 0.85, 1.0),
 		"health": 80.0, "move_speed": 5.4, "damage": 11.0, "rate": 1.7, "bolt_speed": 14.0, "bolt_size": 0.3,
-		"bolt_color": Color(0.8, 0.45, 1.0), "splash": 1.8, "charge": true,
+		"bolt_color": Color(0.55, 0.95, 1.0), "splash": 1.8, "charge": true,
 		"special": "Meteor", "special_text": "Burning rocks crash onto the five nearest skeletons.",
 		"name": "Quill", "about": "Clever, curious, and a bit of a show-off.", "voice": 1.12,
 		"pick": ["Bones are just puzzles that walk.", "Stand back. This gets bright.", "This crypt? Badly written."],

@@ -779,7 +779,10 @@ static func danger(p: Projectile, r: float, height: float, style := "") -> Node3
 		# its head that lights what it passes, instead of a little picture.
 		_put(p, _flat, hero_mat(K_TAIL, Color(tail.r, tail.g, tail.b, 1.0)), Vector3(r * 2.4, 1.0, r * 10.0), Vector3(0, 0, r * 4.6))
 		_put(p, _flat, hero_mat(K_TAIL, Color(1.0, 0.85, 0.4, 0.8)), Vector3(r * 1.0, 1.0, r * 6.0), Vector3(0, 0, r * 2.6))
-		_put(look, _card, hero_mat(K_GLOW, Color(tail.r, tail.g * 0.8, tail.b, 0.7), true), Vector3(d * 1.25, d * 1.25, 1.0))
+		# (v477, review of 469 fix 8: a boss's fireball glows the danger pink round its head;
+		# an orange glow on the Ember floor's lava turned the whole ball yellow)
+		var hg := Color(DANGER.r, DANGER.g, DANGER.b, 0.55) if style in BOSS_COMET else Color(tail.r, tail.g * 0.8, tail.b, 0.7)
+		_put(look, _card, hero_mat(K_GLOW, hg, true), Vector3(d * 1.25, d * 1.25, 1.0))
 	else:
 		# a short trail: danger pink at the shot, the place's colour (or the boss's) behind
 		_put(p, _flat, hero_mat(K_TAIL, Color(tail.r, tail.g, tail.b, 0.6)), Vector3(r * 1.7, 1.0, r * 5.0), Vector3(0, 0, r * 3.4))
@@ -827,8 +830,8 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			# (The Rogue's knives: a thin white streak before version 402.)
 			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.55)), Vector3(size * 2.6, 1.0, size * 9.0), Vector3(0, 0, size * 7.5))
 			_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 5.6, 1.0, size * 9.6), Vector3(0, 0, size * 9.6 * 0.4))
-			_put(p, _flat, hero_mat(K_BOLT, Color(col.r, col.g, col.b, 0.8)), Vector3(size * 1.8, 1.0, size * 6.4), Vector3(0, 0, size * 6.4 * 0.41))
-			glow = 2.0
+			_put(p, _flat, hero_mat(K_BOLT, Color(col.r, col.g, col.b, 1.0)), Vector3(size * 2.2, 1.0, size * 7.2), Vector3(0, 0, size * 7.2 * 0.41))
+			glow = 2.8   # (v477, review of 469 fix 8: the Rogue's knives barely showed)
 		"volley":
 			# Version 386 (visual review of v383, fix 5): Shadow Volley's knives were all white
 			# light. Now each is a dark purple blade with a bright violet edge, flying inside
@@ -842,9 +845,9 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			# a thin sliver was lost among the sparks)
 			# (v434, re-review of v428 fix 5: slim and stretched the way it flies; the solid
 			# bolt with fins read as a flying crossbow)
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.8)), Vector3(size * 2.0, 1.0, size * 16.0), Vector3(0, 0, size * 12.0))
-			_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 2.8, 1.0, size * 14.0), Vector3(0, 0, size * 14.0 * 0.4))
-			_put(p, _flat, hero_mat(K_BOLT, Color(col.r, col.g, col.b, 0.8)), Vector3(size * 1.8, 1.0, size * 11.0), Vector3(0, 0, size * 11.0 * 0.41))
+			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.95)), Vector3(size * 2.4, 1.0, size * 16.0), Vector3(0, 0, size * 12.0))
+			_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 3.2, 1.0, size * 14.0), Vector3(0, 0, size * 14.0 * 0.4))
+			_put(p, _flat, hero_mat(K_BOLT, Color(col.r, col.g, col.b, 1.0)), Vector3(size * 2.1, 1.0, size * 11.0), Vector3(0, 0, size * 11.0 * 0.41))   # (v477: brighter)
 	# (No pool of light on the floor under hero shots: a Mage with Twin Shots and Fan of Shots
 	# has dozens in the air, and each pool was one more thing to draw. Undead shots keep theirs.)
 	if glow <= 0.0:

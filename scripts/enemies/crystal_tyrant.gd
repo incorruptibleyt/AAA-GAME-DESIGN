@@ -556,6 +556,7 @@ func _dress() -> void:
 	_spikes.top_level = true
 	_spikes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_spikes.custom_aabb = AABB(Vector3(-16, -1, -16), Vector3(32, 4, 32))
+	_spikes.material_overlay = ShotLook.danger_edge()   # v477 (review of 469 fix 8): the ripple wears the danger rim (violet on a violet boss)
 	add_child(_spikes)
 
 
@@ -809,6 +810,7 @@ func _run_carts() -> void:
 		for l: Dictionary in lanes:
 			var dir: Vector3 = l.dir
 			var n := _cart_node()
+			ShotLook.mark_danger(n)   # (v477: a runaway cart hurts: the danger edge)
 			_room().add_child(n)
 			n.global_position = l.start
 			n.rotation.y = atan2(dir.x, dir.z)
@@ -914,6 +916,7 @@ func _geode() -> void:
 	var at := _in_room(global_position + dir * (radius + GEODE_R + 0.3), GEODE_R)
 	track(Telegraph.line(at, dir, 6.0, GEODE_R * 2.0, 0.8, Callable()))
 	_geode_node = _geode_mesh()
+	ShotLook.mark_danger(_geode_node)   # (v477)
 	_room().add_child(_geode_node)
 	_geode_node.global_position = at + Vector3.UP * GEODE_R
 	_geode_node.scale = Vector3.ONE * 0.2
@@ -1015,7 +1018,7 @@ func _burst_geode(at: Vector3, dir: Vector3, source: String) -> void:
 		var d := Vector3(sin(a), 0.0, cos(a))
 		var o := at
 		track(Telegraph.line(o, d, 4.2, 0.6, 0.6, func():
-			Fx._burst(o + d * 2.0 + Vector3.UP * 0.4, 8, Color(0.8, 0.55, 1.0, 0.9), 0.2, 3.0, 0.4, 6.0)
+			Fx._burst(o + d * 2.0 + Vector3.UP * 0.4, 8, Color(ShotLook.DANGER, 0.95), 0.2, 3.0, 0.4, 6.0)   # (v477: danger pink shards)
 			Enemy.strike_strip(o, d, 4.2, 0.6, SHARD_DAMAGE, source), 0.0 if i > 0 else 0.5))
 
 

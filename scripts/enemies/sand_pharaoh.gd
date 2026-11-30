@@ -476,6 +476,7 @@ func _dress() -> void:
 	_swarm.top_level = true
 	_swarm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_swarm.custom_aabb = AABB(Vector3(-9, -1, -13), Vector3(18, 4, 26))
+	_swarm.material_overlay = ShotLook.danger_edge()   # v477 (review of 469 fix 8): scarabs wear the danger rim
 	add_child(_swarm)
 	# The sunbeam: a strip of light on the floor, and a shaft down to it from the sun.
 	_beam = Node3D.new()
@@ -830,6 +831,7 @@ func _pour(spot: Vector3, seconds: float) -> void:
 	var s := MeshInstance3D.new()
 	s.mesh = _stream_mesh()
 	s.material_override = _mat("stream")
+	s.material_overlay = ShotLook.danger_edge()   # v477: the falling sand wears the danger rim
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_room().add_child(s)
 	s.global_position = spot + Vector3.UP * 4.5
