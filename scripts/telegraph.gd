@@ -158,6 +158,8 @@ func _process(delta: float) -> void:
 			queue_free()
 		return
 	_mat.set_shader_parameter("k", clampf(elapsed / duration, 0.0, 1.0))
+	if harmless:
+		_mat.set_shader_parameter("danger", 0.0)   # (only shows where the Lich comes back)
 	if elapsed >= duration:
 		# Hidden but kept a moment longer, so a dash just after it lands still counts.
 		_fired = true
@@ -188,6 +190,8 @@ static func _material(size: Vector2, is_line: bool) -> ShaderMaterial:
 	m.set_shader_parameter("size", size)
 	m.set_shader_parameter("is_line", 1.0 if is_line else 0.0)
 	m.set_shader_parameter("k", 0.0)
+	m.set_shader_parameter("pink", ShotLook.DANGER)
+	m.set_shader_parameter("danger", 0.0 if Game.colorblind else 1.0)
 	return m
 
 
@@ -201,6 +205,11 @@ uniform vec2 size = vec2(1.0, 0.0);
 uniform float is_line = 0.0;
 // How full the warning is: 0 when it appears, 1 when the attack lands.
 uniform float k = 0.0;
+// Version 464 (review of 456, fix 5): the shared danger pink on every warning's rim, inside
+// the dark outline, so a boss's slam or a saw's path wears the same edge as every enemy
+// shot and harmful floor zone (the middle keeps the floor's own warning colour).
+uniform vec4 pink : source_color = vec4(1.0, 0.12, 0.38, 1.0);
+uniform float danger = 1.0;
 varying vec2 lp;
 
 void vertex() {
@@ -257,6 +266,8 @@ void fragment() {
 	// A bright rim just inside the edge, brighter as it fills.
 	float rim = (1.0 - smoothstep(0.045, 0.09, edge)) * inside;
 	over(acc, mix(core.rgb, hot, flash), rim * (0.85 + 0.15 * k));
+	float prim = (1.0 - smoothstep(0.0, 0.03, abs(edge - 0.13) - 0.035)) * inside * danger;
+	over(acc, mix(pink.rgb, vec3(1.0, 0.75, 0.85), 0.25 * flash), prim * (0.8 + 0.2 * sin(TIME * 12.0)));
 	ALBEDO = acc.rgb / max(acc.a, 0.001) * (1.0 + 0.25 * lead + 0.2 * rim);
 	ALPHA = acc.a;
 }

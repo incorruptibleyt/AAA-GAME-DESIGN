@@ -40,7 +40,7 @@ const ELITE_MOVES := {
 		"tip": "BURST ELITE: fires darts as it dies. Leave the lines!"},
 	"fury": {"tag": "FURY", "word": "Fury", "col": Color(1.0, 0.36, 0.22),
 		"tip": "FURY ELITE: fast at half health. Finish it quick!"},
-	"mender": {"tag": "MENDER", "word": "Mender", "col": Color(1.0, 0.4, 0.6),
+	"mender": {"tag": "MENDER", "word": "Mender", "col": Color(0.2, 1.0, 0.82),
 		"tip": "MENDER ELITE: heals the others. Kill it first!"},
 	"ward": {"tag": "WARDED", "word": "Warded", "col": Color(0.72, 0.88, 1.0),
 		"tip": "WARDED ELITE: its bubble stops 3 hits, then regrows."},

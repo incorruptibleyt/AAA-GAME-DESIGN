@@ -10,7 +10,9 @@ extends Node3D
 ##
 ## One MineGas node per room keeps the vents; each cloud is a GasCloud child.
 
-const GAS := Color(0.72, 0.86, 0.42)
+## Version 464 (review of 456, fix 5): a murky ochre, not the lime-yellow of the hero's own
+## colour (its rim throbs the danger pink, v448).
+const GAS := Color(0.86, 0.68, 0.36)
 const FLARE := Color(1.0, 0.55, 0.15)
 const EVERY := 7.5          # seconds between a vent's breaths
 const FIRST := 2.5          # the first breath, once the skeletons have climbed out
@@ -89,7 +91,7 @@ func _vent_look(pos: Vector3, side: float) -> StandardMaterial3D:
 	var glow := U.unlit(Color(GAS.r, GAS.g, GAS.b, 0.55), U.soft_circle()).duplicate() as StandardMaterial3D
 	var pool := U.floor_quad(holder, Vector2(1.3, 1.6), glow, Vector3(-side * 0.35, 0.03, 0))
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var crack := U.box(holder, Vector3(0.08, 0.9, 0.7), U.unlit(Color(0.8, 1.0, 0.5)), Vector3(0, 0.45, 0))
+	var crack := U.box(holder, Vector3(0.08, 0.9, 0.7), U.unlit(Color(1.0, 0.84, 0.52)), Vector3(0, 0.45, 0))
 	crack.rotation.x = 0.15
 	# A miner's warning sign, nailed up beside it: a yellow diamond.
 	var sign := U.box(holder, Vector3(0.04, 0.32, 0.32), U.mat(Color(0.95, 0.78, 0.15), 0.6, 0.15), Vector3(-side * 0.05, 1.35, 0.75))

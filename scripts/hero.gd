@@ -643,19 +643,19 @@ func _shadow_volley() -> void:
 	# v437 (12-critic review fix 6, "the volley has no cast moment"): the Rogue throws it from
 	# a burst of shadow: a dark violet swirl on the floor, a pop of light, and each ring of
 	# knives leaves with its own violet ring racing out, so the move is seen to start.
-	var shadow := Color(0.55, 0.3, 1.0)
+	var shadow := Color(0.78, 0.88, 1.0)   # (v464, review of 456 fix 5: cold steel; violet-pink read as danger in a fight)
 	Fx.floor_swirl(global_position, shadow, 2.4, 1.0)
 	Fx.impact(center(), shadow.lerp(Color.WHITE, 0.4), 2.0)
-	Fx.magic(center(), Color(0.3, 0.12, 0.5), 16)
+	Fx.magic(center(), Color(0.12, 0.14, 0.22), 16)
 	for wave in volley_rings:
 		get_tree().create_timer(0.22 * wave, false).timeout.connect(func():
 			if dead:
 				return
 			Sfx.play("shoot", 0.9)
-			Fx.shockwave(global_position, Color(0.75, 0.55, 1.0), 2.6 + wave * 0.6, 0.28)
+			Fx.shockwave(global_position, Color(0.85, 0.93, 1.0), 2.6 + wave * 0.6, 0.28)
 			for i in 12:
 				var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + wave * 0.33) / 12.0)
-				var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 1.1 + d * 0.5, d, damage * 1.4 * Game.chain, bolt_speed, bolt_color.lerp(Color(0.6, 0.3, 1.0), 0.4), bolt_size, "Shot", "volley")
+				var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 1.1 + d * 0.5, d, damage * 1.4 * Game.chain, bolt_speed, bolt_color.lerp(Color(0.9, 0.95, 1.0), 0.45), bolt_size, "Shot", "volley")
 				p.pierce = pierce + 1
 				p.push = bolt_push
 				p.recall_after(QUIVER_TURN if perks.has("quiver") else 0.0))   # Shadow Quiver (version 308)
