@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-30n"
+const BUILD := "2026-11-30o"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2396,6 +2396,10 @@ func _update_dash_lesson(real_delta: float) -> void:
 			_end_dash_lesson()
 		return
 	if state != State.PLAYING or hero == null or not hero.dash_ready() or _lessons_this_run >= 1 or _hit_stop_left > 0.0 or not dash_unlocked():
+		return
+	# (v471, review of 469 fix 2: the dash lesson is for the first floors. On floor 8 its tip
+	# covered the room's own danger line, "HUSHED! STEP OUT!")
+	if floor_num > 4 or hud.danger_caption_up():
 		return
 	if _perfect_total < 0:
 		_perfect_total = int(_load_save().get_value("stats", "perfect_total", 0))

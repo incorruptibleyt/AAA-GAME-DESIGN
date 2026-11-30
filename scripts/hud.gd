@@ -1134,6 +1134,18 @@ func _build_hud() -> void:
 	_wave_label.offset_bottom = 74
 	_wave_label.visible = false
 	root.add_child(_wave_label)
+	# Version 471 (review of 469, fix 2): a soft dark plate behind the floor and wave words,
+	# hugging the words (skeletons walked under them: "WAVE 1/3" across the Page Wraith's face).
+	for l: Label in [_room_label, _wave_label]:
+		var pl := StyleBoxFlat.new()
+		pl.bg_color = Color(0.03, 0.02, 0.06, 0.5)
+		pl.set_corner_radius_all(10)
+		pl.content_margin_left = 10
+		pl.content_margin_right = 10
+		l.add_theme_stylebox_override("normal", pl)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		l.offset_left = l.offset_right
 	# Version 338: waves as a row of pips under the room name instead of "Wave 2 / 3" words.
 	_wave_pips = Control.new()
 	_wave_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1625,6 +1637,9 @@ func _build_phase_banner() -> void:
 func phase_banner(move: String, col := Color(1.0, 0.3, 0.2)) -> void:
 	_callout_time = 0.0
 	_callout.modulate.a = 0.0
+	# (v471, review of 469 fix 2: one message at a time; a tip under it overlapped NEW ATTACK)
+	_tip_time = 0.0
+	_tip.visible = false
 	_phase_sub.text = ("NEW ATTACK: " + move.to_upper()) if move != "" else ""
 	(_phase_box.get_child(0).get_theme_stylebox("panel") as StyleBoxFlat).border_color = col
 	_phase_title.label_settings.outline_color = col.darkened(0.55)
@@ -4993,6 +5008,12 @@ func _process(delta: float) -> void:
 	# chain still counts; a break still flashes CHAIN BROKEN under the boss bar).
 	if Game.boss_fight_on():
 		want = 0.0   # (v380: a break is told under the boss bar instead, _boss_broken)
+	# Version 471 (review of 469, fix 2): not before there is a score ("x1.5  SCORE 0"), and
+	# gone at once under the PHASE banner (they overlapped on the King's half-health).
+	if Game.score <= 0 and _broken_time <= 0.0:
+		want = 0.0
+	if _phase_showing():
+		_chain_box.modulate.a = 0.0
 	_chain_box.modulate.a = move_toward(_chain_box.modulate.a, want, delta * (8.0 if want > 0.0 else 3.0))
 	_spine.drain = clampf(Game._combo_left / Game.chain_time(), 0.0, 1.0) if Game.chain > 1.01 else 0.0
 	_chain_pop = move_toward(_chain_pop, 0.0, delta * 3.0)
@@ -5035,7 +5056,7 @@ func _process(delta: float) -> void:
 	_hint.visible = _hint_on and not _tip.visible
 	_callout.self_modulate.a = covered
 	if _tip_delay > 0.0:
-		_tip_delay -= delta
+		_tip_delay -= 0.0 if danger_caption_up() else delta   # (v471: a waiting tip waits for a danger line)
 		_tip.visible = _tip_delay <= 0.0
 		if _tip.visible:
 			_pop_tip()
@@ -5368,6 +5389,8 @@ const TIP_FONT_MIN := 18
 const TIP_WIDE := 508.0
 
 func tip(text: String, seconds := 5.0, delay := 0.0, foe := false, pic := "") -> void:
+	if text != "" and _phase_box != null and _phase_box.visible:
+		delay = maxf(delay, 1.9)   # (v471: after the PHASE banner, not under it)
 	var parts := Hud.tip_parts(text)
 	var tag: String = parts[0]
 	_tip.text = parts[1]
@@ -5633,6 +5656,11 @@ func status_at_hero(text: String, col := Color(0.6, 0.95, 1.0)) -> void:
 	# Lethal ones (stuck: dash or step out now) are bigger, with a red edge and a pulse.
 	var urgent := text.contains("DASH") or text.contains("OUT!")
 	_status_urgent = urgent
+	# Version 471 (review of 469, fix 2: one message at a time): a danger line beats a tip.
+	# The tip card goes at once (a dash tip covered "HUSHED! STEP OUT!" on floor 8).
+	if urgent and _tip_time > 0.0:
+		_tip_time = 0.0
+		_tip.visible = false
 	_status_lbl.label_settings.font_size = 23 if urgent else 19
 	var sbx := _status_box.get_theme_stylebox("panel") as StyleBoxFlat
 	sbx.set_border_width_all(3 if urgent else 2)
@@ -5730,6 +5758,16 @@ func _place_perfect(rise: float) -> void:
 	# Version 213: kept inside the screen ("PERFE" was cut off by the edge).
 	var w := get_viewport().get_visible_rect().size.x
 	_perfect_lbl.position.x = clampf(_perfect_lbl.position.x, 8.0, maxf(8.0, w - _perfect_lbl.size.x - 8.0))
+	# Version 471 (review of 469, fix 2): never on top of the danger line over the hero's head.
+	if danger_caption_up():
+		var st := Rect2(_status_box.position, _status_box.size)
+		if Rect2(_perfect_lbl.position, _perfect_lbl.size).intersects(st):
+			_perfect_lbl.position.y = st.position.y - _perfect_lbl.size.y - 4.0
+
+
+## A danger line is up beside the hero (HUSHED! STEP OUT!, STUCK! DASH): tips wait for it.
+func danger_caption_up() -> bool:
+	return _status_box != null and _status_box.visible and _status_urgent and _status_time > 0.0
 
 
 ## A quick white (or coloured) flash over the whole screen.
