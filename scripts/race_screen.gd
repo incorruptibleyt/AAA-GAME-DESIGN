@@ -288,10 +288,9 @@ func _build_lobby() -> void:
 	hv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hv.add_theme_constant_override("separation", 3)
 	how.add_child(hv)
-	for line: String in ["Same rooms and cards. No Armory: skill wins.",
-			"Kills fill SURGE. Tap it to stun your rival.",
-			"Fall and you get back up. Keep going!",
-			"From Silver up, rivals get quicker. Get faster to climb!"]:
+	# (v479, review of 469 fix 10: two rules, not four; the rest you learn racing)
+	for line: String in ["Same rooms and cards: skill wins.",
+			"Kills fill SURGE. Tap it to stun your rival."]:
 		hv.add_child(Hud.label("•  " + line, 16, TEXT, HORIZONTAL_ALIGNMENT_LEFT))
 	_l_stats = Hud.label("", 16, DIM)
 	col.add_child(_l_stats)
@@ -350,8 +349,9 @@ func open_lobby(cfg: ConfigFile, note := "") -> void:
 	_l_bar.queue_redraw()
 	_l_next.text = Race.next_league_text(t)
 	var streak := Race.stat(cfg, "streak")
-	_l_win.text = "Win: +%d trophies%s" % [Race.win_trophies(cfg), "  ·  %d wins in a row!" % streak if streak >= 2 else ""]
-	_l_daily.text = "First win today: +1 Bone Drop" if Race.first_win_ready(cfg) else "Today's first-win Bone Drop: won ✓  (more tomorrow)"
+	_l_win.text = "Win: +%d trophies%s" % [Race.win_trophies(cfg), "  ·  %d wins in a row!" % streak if streak >= 2 else ("  ·  first today: +1 Bone Drop" if Race.first_win_ready(cfg) else "")]
+	_l_daily.text = ""
+	_l_daily.visible = false   # (v479: one reward line, not two)
 	_l_daily.label_settings.font_color = YOU if Race.first_win_ready(cfg) else DIM
 	var ready := Race.road_ready(cfg)
 	var ni := Race.road_next(cfg)
@@ -363,7 +363,8 @@ func open_lobby(cfg: ConfigFile, note := "") -> void:
 	else:
 		_l_road_line.text = "Every step claimed. Champion!"
 	var races := Race.stat(cfg, "races")
-	_l_stats.text = "Races %d  ·  Wins %d  ·  Best %d trophies" % [races, Race.stat(cfg, "wins"), Race.best(cfg)] if races > 0 else "Your first race is waiting!"
+	_l_stats.text = "Races %d  ·  Wins %d  ·  Best %d trophies" % [races, Race.stat(cfg, "wins"), Race.best(cfg)] if races > 0 else ""
+	_l_stats.visible = races > 0
 	var bt := float(cfg.get_value(Race.SECTION, "best_t", 0.0))
 	if bt > 0.0:
 		_l_stats.text += "  ·  Best time %s" % _clock(bt)

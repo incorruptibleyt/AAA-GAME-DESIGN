@@ -42,6 +42,7 @@ var _run_btn: Button
 var _run_sub: Label
 var _pass_btn: Button
 var _tiers: VBoxContainer
+var _ladder: HBoxContainer
 var _locked: Label
 var _caskets: Button
 var _casket_note: Label
@@ -107,7 +108,12 @@ func _build_main() -> void:
 	outer.add_child(_scroll)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 14)
+	# v479 (review of 469, fix 10): on a tall phone the page sits in the middle (a quarter of
+	# the screen stood empty above BACK), and a little closer together, so QUEEN HUNT ·
+	# CHAPTERS is whole on first view (it was cut in half at the fold).
+	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 10)
 	_scroll.add_child(col)
 	_build_head(col)
 	# The one big button, gold like every way into a fight on this screen (it was red, the
@@ -150,8 +156,10 @@ func _build_main() -> void:
 	# The road: the bar (its stars are the set's pieces) and the next prize under it.
 	var road := _tight(col)
 	_road_bar = EventArt.RoadBar.new()
-	_road_bar.custom_minimum_size = Vector2(470, 100)   # (v469: room for the prize pictures under the words)
-	_road_bar._text.offset_bottom = -44
+	_road_bar.custom_minimum_size = Vector2(480, 128)   # (v479: the words on top, a thick track under them)
+	_road_bar._text.offset_bottom = -84
+	_road_bar._text.offset_top = 6
+	_road_bar._text.offset_left = 56
 	_road_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_road_bar.pressed.connect(func():
 		Sfx.play("click")
@@ -187,6 +195,13 @@ func _build_main() -> void:
 	var hunt := _card(col, "QUEEN HUNT", "Straight to the Queen, with blessings to start. Each tier pays in full once a day.")
 	_hunt_head = hunt.get_child(0)
 	_hunt_text = hunt.get_child(1)
+	# v479 (review of 469, fix 10, "Queen Hunt tiers as pictures"): the five tiers as a row
+	# of the Queen's face, lit when open, gold when beaten, dark with when it opens under it.
+	_ladder = HBoxContainer.new()
+	_ladder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ladder.alignment = BoxContainer.ALIGNMENT_CENTER
+	_ladder.add_theme_constant_override("separation", 10)
+	hunt.add_child(_ladder)
 	_tiers = VBoxContainer.new()
 	_tiers.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tiers.add_theme_constant_override("separation", 6)
@@ -529,6 +544,19 @@ func refresh(cfg: ConfigFile) -> void:
 				if is_instance_valid(_road_bar):
 					_road_bar.queue_redraw())
 	_road_bar.marks = marks
+	# v479: every small step a dot, the next prize standing where it waits, your hero's face
+	var ticks := []
+	for st: Dictionary in Events.road():
+		if str(st.kind) != "look":
+			ticks.append(float(st.at) / float(road_end))
+	_road_bar.ticks = ticks
+	_road_bar.next_at = -1.0
+	_road_bar.next_kind = ""
+	if ni < Events.road().size() and str(Events.road()[ni].kind) != "look":
+		_road_bar.next_at = float(Events.road()[ni].at) / float(road_end)
+		_road_bar.next_kind = str(Events.road()[ni].kind)
+	var face := "res://art/ui/heroes/%s.png" % who
+	_road_bar.hero_tex = load(face) if ResourceLoader.exists(face) else null
 	if ready > 0:
 		_road_sub.text = "%d prize%s ready to claim. Tap the road!" % [ready, "" if ready == 1 else "s"]
 	elif ni < Events.road().size():
@@ -541,13 +569,16 @@ func refresh(cfg: ConfigFile) -> void:
 	# version 213 (hardest review fix #3): the measured full run is ~200, ~300 with the Pass
 	_run_sub.text = (("About 300 %s a full run, with your Crypt Pass" if Store.owned() else "About 200 %s a full run") % Events.word("unit", e)) \
 		+ ("  ·  double today" if live and Events.double_today(e) else "")
+	# v479 (review of 469, fix 10, "copy cut to 2 lines"): the road and DOUBLE say it; the
+	# run's size and the casket rules live under QUEEN HUNT · CHAPTERS.
+	_run_sub.visible = false
 	_run_btn.disabled = not live
 	_run_btn.text = ("PLAY " + ("FROSTFALL" if Events.frost(e) else "THE BLOOD MOON")) if live else "OPENS IN %s" % Events.time_text(Events.seconds_left(e)).to_upper()
 	_title.text = str(e.name)
 	_double.text = "DOUBLE %s TODAY!" % Events.word("shards", e).to_upper()
 	_pass_btn.text = "CRYPT PASS: +50%% %s" % Events.word("unit", e).to_upper()
 	_hunt_head.text = Events.word("hunt", e).to_upper()
-	_hunt_text.text = "Straight to %s, with blessings to start. Each tier pays in full once a day." % Events.word("foe", e)
+	_hunt_text.text = "Straight to %s. Each tier pays once a day." % Events.word("foe", e)
 	# Tiers: the open ones as rows, the locked ones in one line under them.
 	for c in _tiers.get_children():
 		_tiers.remove_child(c)
@@ -556,14 +587,20 @@ func refresh(cfg: ConfigFile) -> void:
 	for t in open_n:
 		_tiers.add_child(_tier_row(cfg, e, t, open_n, live))
 	_locked.text = _locked_line(e, open_n, live)
-	_locked.visible = _locked.text != ""
+	_locked.visible = false   # (v479: the ladder of faces says it, one word under each)
+	for c in _ladder.get_children():
+		_ladder.remove_child(c)
+		c.queue_free()
+	for t in Events.tiers().size():
+		_ladder.add_child(_tier_medal(cfg, e, t, open_n, live))
 	var n := Events.caskets(cfg, e)
 	_caskets.text = ("OPEN " + Events.word("casket", e) if n == 1 else "OPEN %d %s" % [n, Events.word("caskets", e)]).to_upper()
 	_caskets.visible = n > 0
 	# Version 219 (review 4 fix 18) gave an empty casket button a grey "NO CASKET YET"; version
 	# 222 (critique fix 5): one plain line instead, true to what is left today.
 	_casket_note.text = _casket_line(cfg, e, live)
-	_casket_note.visible = n <= 0 and _casket_note.text != ""
+	_casket_note.visible = false   # (v479: in the Hunt card, under the faces)
+	_hunt_text.text += ("\n" + _casket_note.text) if n <= 0 and _casket_note.text != "" else ""
 	# Chapters.
 	for c in _chapters.get_children():
 		_chapters.remove_child(c)
@@ -617,6 +654,79 @@ func _chapter_box(i: int, title: String, when: String, now: bool, past: bool) ->
 
 ## Version 222 (critique fix 5): the locked tiers in one line, not a grey card each:
 ## "LOCKED: TIERS III-IV in 5 days  ·  ECLIPSE (Blood Eclipse glow) in 10 days".
+## v479: one tier of the Queen Hunt as a picture: the foe's face in a ring, the tier's
+## numeral on a tab, and one word under it (BEATEN, OPEN, "in 2 days", "beat II").
+func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) -> Control:
+	var tiers := Events.tiers(e)
+	var tier: Dictionary = tiers[t]
+	var eclipse := t == tiers.size() - 1
+	var open := live and t < open_n
+	var beaten := Events.best_tier(cfg, e) > t
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 2)
+	var d := 78.0 if eclipse else 64.0
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.custom_minimum_size = Vector2(d, d)
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.size_flags_vertical = Control.SIZE_SHRINK_END
+	v.add_child(holder)
+	var ring := Hud.GOLD if beaten else (Color(1.0, 0.45, 0.2) if eclipse else Color(0.9, 0.16, 0.18))
+	if not open and not beaten:
+		ring = Color(0.32, 0.22, 0.24)
+	if not Events.frost(e) and ResourceLoader.exists(QUEEN_PIC):
+		var m := FoeMedal.new(load(QUEEN_PIC), ring)
+		m.size = Vector2(d, d)
+		holder.add_child(m)
+	else:
+		var p := Panel.new()
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.size = Vector2(d, d)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.1, 0.14, 0.24)
+		sb.border_color = ring
+		sb.set_border_width_all(6)
+		sb.set_corner_radius_all(int(d))
+		p.add_theme_stylebox_override("panel", sb)
+		holder.add_child(p)
+	if not open and not beaten:
+		holder.modulate = Color(0.45, 0.4, 0.45)
+	var num := Hud.label(str(tier.name).trim_prefix("TIER ") if not eclipse else "ECLIPSE", 15 if eclipse else 18, Color.WHITE)
+	num.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var tab := StyleBoxFlat.new()
+	tab.bg_color = ring.darkened(0.35)
+	tab.border_color = Color(0.08, 0.02, 0.03)
+	tab.set_border_width_all(2)
+	tab.set_corner_radius_all(8)
+	tab.content_margin_left = 6
+	tab.content_margin_right = 6
+	num.add_theme_stylebox_override("normal", tab)
+	num.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(num)
+	var word := ""
+	if beaten:
+		word = "BEATEN"
+	elif open:
+		word = "OPEN"
+	elif not live:
+		word = "soon"
+	else:
+		word = "locked"
+		for i in e.chapters.size():
+			if int(e.chapters[i].tiers) > t:
+				if i > Events.chapter(e):
+					var dd := int(e.chapters[i].day) - Events.day(e)
+					word = "in %d day%s" % [dd, "" if dd == 1 else "s"]
+				elif t > 0:
+					word = "beat " + str(tiers[t - 1].name).trim_prefix("TIER ")
+				break
+	var w := Hud.label(word, 14, GOLD if beaten or open else DIM)
+	w.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.add_child(w)
+	return v
+
+
 func _locked_line(e: Dictionary, open_n: int, live: bool) -> String:
 	if not live:
 		return "The Hunt opens with the event"
@@ -724,14 +834,14 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 	# is a factor on health that already grows with the floor. Say how hard it is instead,
 	# and name the Eclipse tier's own prize, which nothing on this screen mentioned.)
 	var unit := Events.word("unit", e)
-	var line := "Like floor %d  ·  %d blessings  ·  %d %s" % [int(tier.floor), int(tier.gifts), shards, unit]
+	var line := "Floor %d  ·  %d blessings  ·  %d %s" % [int(tier.floor), int(tier.gifts), shards, unit]
 	if eclipse:
 		var gk: Array = Events.top_look(e)
 		line += "\nPrize: %s glow" % Events.word("top", e) + ("  ·  OWNED" if Events.has_look(cfg, str(gk[0]), str(gk[1])) else "")
 	texts.add_child(Hud.label(line, 14, TEXT if open else DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	var note := ""
 	if open:
-		note = ("Won today  ·  pays %d %s again" % [roundi(shards / 3.0), unit]) if won else ("First win today: +50%% %s" % unit + ((" and a " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else ""))
+		note = ("Won today  ·  pays %d again" % roundi(shards / 3.0)) if won else ("First win: +50%" + ((" and a " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else ""))
 	elif not live:
 		note = "Opens with the event"
 	texts.add_child(Hud.label(note, 14, GOLD if open and not won else DIM, HORIZONTAL_ALIGNMENT_LEFT))

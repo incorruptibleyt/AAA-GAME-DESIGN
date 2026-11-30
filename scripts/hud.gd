@@ -3069,6 +3069,10 @@ func _build_end() -> void:
 	add_child(_end_box)
 	_payout = preload("res://scripts/end_payout.gd").new()
 	_end_box.add_child(_payout)
+	# v479: the hero cheers again as the last coin lands in the purse
+	_payout.connect("all_landed", func() -> void:
+		if _end_hero != null and _end_box.visible:
+			_end_hero.emote(["Cheer"]))
 	var col := VBoxContainer.new()
 	full(col)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER

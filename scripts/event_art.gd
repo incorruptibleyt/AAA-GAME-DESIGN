@@ -257,13 +257,19 @@ class RoadBar extends Button:
 			_text.text = "EVENT ROAD: DONE!"
 		queue_redraw()
 
+	## v479 (review of 469, fix 10, "event road as a real bar"): the small steps as dots on
+	## the track (0-1), the next prize's place and kind, and the hero's face for the marker.
+	var ticks: Array = []
+	var next_at := -1.0
+	var next_kind := ""
+	var hero_tex: Texture2D
+
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 4.0) if waiting > 0 else 0.0
 		var bg := StyleBoxFlat.new()
 		bg.bg_color = Color(0.07, 0.04, 0.06)
-		# A prize waiting: a pulsing gold edge (version 222: the bar no longer fills with gold,
-		# so PLAY stays the one big gold thing on the screen).
+		# A prize waiting: a pulsing gold edge.
 		bg.border_color = Hud.ROLES.gold[0].lerp(Hud.ROLES.gold[1], 0.6 * (1.0 - pulse)) if waiting > 0 else Color(0.3, 0.16, 0.18)
 		bg.set_border_width_all(3)
 		bg.border_width_bottom = 8
@@ -272,33 +278,91 @@ class RoadBar extends Button:
 		bg.shadow_size = 8 if waiting > 0 else 2
 		bg.shadow_offset = Vector2(0, 2 if waiting > 0 else 4)
 		draw_style_box(bg, r)
-		var inner := Rect2(4, 4, r.size.x - 8.0, r.size.y - 13.0)
-		var w := inner.size.x * frac
-		if w > 8.0:
-			var fill := StyleBoxFlat.new()
-			fill.bg_color = EventArt.c("main")
-			fill.set_corner_radius_all(14)
-			draw_style_box(fill, Rect2(inner.position, Vector2(w, inner.size.y)))
-			var shine := StyleBoxFlat.new()
-			shine.bg_color = Color(1, 1, 1, 0.18)
-			shine.set_corner_radius_all(10)
-			draw_style_box(shine, Rect2(inner.position + Vector2(4, 3), Vector2(maxf(w - 8.0, 0.0), inner.size.y * 0.38)))
-		# The set's pieces, on the bar's lower edge (under the words).
-		# v469 (review of 456, fix 10, "event road prize pictures"): each stop is a round
-		# picture of the piece it gives (four identical stars before); a star until the picture
-		# is made.
-		var rad := 19.0
+		EventArt.draw_shard(self, Vector2(30, r.size.y * 0.36), 40.0)
+		# The track: a thick dark groove with an ink edge, filled in the event's colour as far
+		# as your shards reach (a little always shows, so the start is never an empty bar).
+		var cy := r.size.y - 40.0
+		var track := Rect2(62, cy - 14, r.size.x - 62 - 30, 28)
+		var groove := StyleBoxFlat.new()
+		groove.bg_color = Color(0.16, 0.08, 0.1)
+		groove.border_color = Color(0.02, 0.0, 0.01)
+		groove.set_border_width_all(3)
+		groove.set_corner_radius_all(14)
+		draw_style_box(groove, track)
+		var fw := clampf(track.size.x * frac, 26.0, track.size.x)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = EventArt.c("main")
+		fill.border_color = Color(0.02, 0.0, 0.01)
+		fill.set_border_width_all(3)
+		fill.set_corner_radius_all(14)
+		draw_style_box(fill, Rect2(track.position, Vector2(fw, track.size.y)))
+		var shine := StyleBoxFlat.new()
+		shine.bg_color = Color(1, 1, 1, 0.22)
+		shine.set_corner_radius_all(8)
+		draw_style_box(shine, Rect2(track.position + Vector2(8, 5), Vector2(maxf(fw - 16.0, 0.0), 7)))
+		# every small prize a dot on the track (gold once passed)
+		for tk in ticks:
+			var x := track.position.x + track.size.x * float(tk)
+			draw_circle(Vector2(x, cy), 4.5, Hud.GOLD if float(tk) <= frac else Color(0.5, 0.36, 0.38))
+		# the next prize, standing on the track where it waits
+		if next_at >= 0.0 and next_kind != "":
+			var nx := clampf(track.position.x + track.size.x * next_at, track.position.x + 16.0, track.end.x - 16.0)
+			_draw_prize(Vector2(nx, cy - 30.0), next_kind)
+		# the set's pieces: big round pictures on the track
+		var rad := 25.0
 		for m: Array in marks:
-			var x := clampf(inner.position.x + inner.size.x * float(m[0]), inner.position.x + rad + 4.0, inner.end.x - rad)
-			var c := Vector2(x, r.size.y - rad - 2.0)
+			var x := clampf(track.position.x + track.size.x * float(m[0]), track.position.x + rad, track.end.x - rad + 6.0)
+			var c := Vector2(x, cy)
 			var tex: Texture2D = m[2] if m.size() > 2 else null
+			draw_circle(c, rad + 4.0, Color(0.02, 0.0, 0.01))
+			draw_circle(c, rad + 2.0, Hud.GOLD if bool(m[1]) else Color(0.55, 0.38, 0.4))
+			draw_circle(c, rad - 1.0, Color(0.14, 0.08, 0.11))
 			if tex == null:
-				EventArt.draw_star(self, c, 10.0, bool(m[1]))
-				continue
-			draw_circle(c, rad + 3.0, Hud.GOLD if bool(m[1]) else Color(0.42, 0.3, 0.3))
-			draw_circle(c, rad, Color(0.12, 0.07, 0.1))
-			draw_texture_rect(tex, Rect2(c - Vector2(rad, rad) * 1.15, Vector2(rad, rad) * 2.3), false, Color(1, 1, 1, 1.0 if bool(m[1]) else 0.75))
-		EventArt.draw_shard(self, Vector2(26, r.size.y * 0.5 - 3.0), r.size.y * 0.62)
+				EventArt.draw_star(self, c, 12.0, bool(m[1]))
+			else:
+				# (cut round, so a picture with a full body never spills out of its stop)
+				var pts := PackedVector2Array()
+				var uvs := PackedVector2Array()
+				for k in 28:
+					var an := TAU * k / 28.0
+					var d := Vector2(cos(an), sin(an))
+					pts.append(c + d * (rad - 1.0))
+					uvs.append(Vector2(0.5, 0.5) + d * (rad - 1.0) / (rad * 2.24))
+				draw_colored_polygon(pts, Color(1, 1, 1, 1.0 if bool(m[1]) else 0.8), uvs, tex)
+		# you: your hero's face on a lime pin at the end of the fill
+		var hx := track.position.x + fw - 4.0
+		var hc := Vector2(hx, cy)
+		draw_circle(hc, 19.0, Color(0.02, 0.0, 0.01))
+		draw_circle(hc, 17.0, Color(0.55, 1.0, 0.25))
+		draw_circle(hc, 13.5, Color(0.12, 0.1, 0.16))
+		if hero_tex:
+			draw_texture_rect(hero_tex, Rect2(hc - Vector2(14, 14), Vector2(28, 28)), false)
+
+	## A small prize on the road, drawn: a casket (a dark red chest with a gold band and a
+	## glowing moon lock), a Bone Drop (a bone), coins (a gold stack) or a Lucky Start (a star).
+	func _draw_prize(c: Vector2, kind: String) -> void:
+		var ink := Color(0.03, 0.0, 0.02)
+		match kind:
+			"casket":
+				draw_rect(Rect2(c + Vector2(-17, -8), Vector2(34, 22)), ink)
+				draw_rect(Rect2(c + Vector2(-15, -6), Vector2(30, 18)), Color(0.55, 0.08, 0.12))
+				draw_circle(c + Vector2(0, -8), 15.0, ink)
+				draw_circle(c + Vector2(0, -8), 13.0, Color(0.7, 0.12, 0.16))
+				draw_rect(Rect2(c + Vector2(-15, -8), Vector2(30, 5)), Hud.GOLD)
+				draw_circle(c + Vector2(0, 2), 5.0, Color(1.0, 0.85, 0.45))
+			"coins":
+				for k in 3:
+					draw_circle(c + Vector2(0, 8 - k * 7), 11.0, ink)
+					draw_circle(c + Vector2(0, 8 - k * 7), 9.0, Hud.GOLD)
+			"lucky":
+				EventArt.draw_star(self, c, 13.0, true)
+			_:
+				draw_line(c + Vector2(-12, 6), c + Vector2(12, -6), ink, 9.0)
+				draw_line(c + Vector2(-12, 6), c + Vector2(12, -6), Color(0.95, 0.9, 0.8), 5.0)
+				for e in [Vector2(-12, 6), Vector2(12, -6)]:
+					draw_circle(c + e, 6.0, Color(0.95, 0.9, 0.8))
+		# a little pin down to the track
+		draw_line(c + Vector2(0, 14), c + Vector2(0, 22), ink, 3.0)
 
 	func _process(_d: float) -> void:
 		if waiting > 0 and is_visible_in_tree():
