@@ -34,7 +34,9 @@ static var _soft_flash_mat: Material
 ## white pop over the whole body (POP_TIME), then the hot edge fades out as before.
 static var _pop_mat: Material
 static var _soft_pop_mat: Material
-const POP_TIME := 0.08   # (v453, review of 446 fix 7: was 0.05, missed in most stills)
+static var _warm_pop_mat: Material
+static var _warm_flash_mat: Material
+const POP_TIME := 0.11   # (v453, review of 446 fix 7: was 0.05, missed in most stills)
 var _popping := false
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
@@ -432,7 +434,7 @@ func play_named(n: String) -> bool:
 ## A boss (soft_flash) is struck nearly every frame in a fight, and a solid white flash four
 ## times a second looked like flickering, so a boss gets a faint glow added over
 ## its colours (it lifts bone, it does not white it out), at most twice a second.
-const FLASH_TIME := 0.14   # (v437: was 0.07, a few frames that never showed; v453: 0.11, the longer pop)
+const FLASH_TIME := 0.18   # (v437: was 0.07, a few frames that never showed; v453: 0.11, the longer pop)
 ## The hero's red flush lasts longer (version 403), so a hit is seen on the hero.
 const HERO_FLASH_TIME := 0.16
 const FLASH_GAP := 0.25
@@ -720,13 +722,26 @@ func _set_flash(on: bool) -> void:
 		# skeleton, already near white, never showed). The shading inside still shows through.
 		var psh := Shader.new()
 		psh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
+			+ "uniform vec3 body = vec3(1.0, 0.97, 0.86);\n" \
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tfloat e = smoothstep(0.45, 0.85, rim);\n" \
-			+ "\tALBEDO = mix(vec3(1.0, 0.97, 0.86), vec3(0.16, 0.05, 0.02), e);\n" \
-			+ "\tALPHA = 0.72 + 0.23 * e;\n}\n"   # (v467, review of 456 fix 8: pop by CONTRAST: a white-hot body inside a dark edge, which shows on pale bone and dark floors alike; the amber body with a white edge melted into warm floors)
+			+ "\tfloat e = smoothstep(0.32, 0.8, rim);\n" \
+			+ "\tALBEDO = mix(body, vec3(0.12, 0.03, 0.01), e);\n" \
+			+ "\tALPHA = 0.62 + 0.33 * e;\n}\n"   # (v467, review of 456 fix 8: pop by CONTRAST: a white-hot body inside a dark edge, which shows on pale bone and dark floors alike; the amber body with a white edge melted into warm floors)
 		var pm := ShaderMaterial.new()
 		pm.shader = psh
 		_pop_mat = pm
+		# v473 (review of 469, fix 4: a white pop never showed on bone-white or frost
+		# skeletons, most of the cast): away from the hot floors the pop's body is a hot
+		# red-orange inside a thick dark edge; on lava, fire and Blood Moon floors, white-hot.
+		var wm := ShaderMaterial.new()
+		wm.shader = psh
+		wm.set_shader_parameter("body", Vector3(1.0, 0.42, 0.16))
+		_warm_pop_mat = wm
+		var wf := ShaderMaterial.new()   # (and the hot edge after it, orange on pale bone)
+		wf.shader = fsh
+		wf.set_shader_parameter("col", Vector3(1.0, 0.5, 0.18))
+		wf.set_shader_parameter("fill", 0.3)
+		_warm_flash_mat = wf
 		var spm := ShaderMaterial.new()
 		spm.shader = fsh
 		spm.set_shader_parameter("col", Vector3(1.0, 1.0, 0.95))
@@ -745,7 +760,10 @@ func _set_flash(on: bool) -> void:
 			+ "\tALBEDO = mix(vec3(1.0, 0.16, 0.1), vec3(1.0), white);\n\tALPHA = clamp(pow(rim, 1.4) * 1.5 + 0.2 + white * 0.2, 0.0, 0.92);\n}\n"   # (v437: 0.42 red over the body read as a red jelly blob; a hot red edge round the hero now)
 		_hero_flash_mat = ShaderMaterial.new()
 		_hero_flash_mat.shader = sh
-	var hit_mat: Material = _hero_flash_mat if hero_flash else ((_soft_pop_mat if soft_flash else _pop_mat) if _popping else (_soft_flash_mat if soft_flash else _flash_mat))
+	var warm := not (Floors.hot() or Floors.blood_moon()) and _warm_pop_mat != null
+	var pop: Material = _warm_pop_mat if warm else _pop_mat
+	var after: Material = _warm_flash_mat if warm else _flash_mat
+	var hit_mat: Material = _hero_flash_mat if hero_flash else ((_soft_pop_mat if soft_flash else pop) if _popping else (_soft_flash_mat if soft_flash else after))
 	if on and _body_overlay and _tint_mat != null:
 		# Version 387 (visual review of v383, fix 7): a body drawn by its overlay (the Star
 		# Eater's night sky, the Cinder Skeleton's charring) keeps it when hit, with the flash
