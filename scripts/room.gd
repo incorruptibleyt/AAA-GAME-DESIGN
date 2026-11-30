@@ -2394,6 +2394,9 @@ func _build_wall_trims(trim: Material) -> void:
 
 
 var _low_blobs: Node3D
+## v485 (review of 479, fix 10): how high the Low shadow spots float. At 2.5 cm they sat
+## under the places' raised floor slabs and painted floors, so no still ever showed one.
+const BLOB_Y := 0.12
 
 ## Version 409 (re-review fix 9): Low graphics. The floor's painted light (low_gfx above),
 ## and a soft dark spot under each pillar and piece of cover standing in for the shadows
@@ -2406,8 +2409,8 @@ func _apply_low(on: bool) -> void:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_texture = U.soft_circle()
-		mat.albedo_color = Color(0, 0, 0, 0.78)
+		mat.albedo_texture = Actor.blob_tex()
+		mat.albedo_color = Color(0, 0, 0, 0.55)
 		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(1, 1)
@@ -2419,9 +2422,9 @@ func _apply_low(on: bool) -> void:
 			b.mesh = plane
 			b.material_override = mat
 			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var d := float(o.r) * 3.4
+			var d := float(o.r) * 3.8
 			b.scale = Vector3(d, 1, d * 0.9)
-			b.position = Vector3(p.x + 0.25, 0.025, p.z + 0.3)   # (falling a little toward the camera, like the moon's)
+			b.position = Vector3(p.x + 0.3, BLOB_Y, p.z + 0.5 + float(o.r) * 0.4)   # (falling toward the camera, like the moon's, so it shows past the base)
 			_low_blobs.add_child(b)
 	if _low_blobs:
 		_low_blobs.visible = on

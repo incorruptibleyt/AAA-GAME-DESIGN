@@ -103,21 +103,58 @@ func _add_blob() -> void:
 		_blob_mat.albedo_texture = U.soft_circle()
 		_blob_mat.albedo_color = Color(0, 0, 0, 0.85)
 		_blob_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_blob = MeshInstance3D.new()
-	_blob.mesh = _blob_mesh
-	_blob.material_override = _blob_mat
-	_blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_blob.position = Vector3(0, 0.025, 0)
-	_blob.scale = Vector3.ONE * radius * 3.2
-	_blob.visible = Game.graphics_level < 3
-	add_child(_blob)
+	_blob = blob_at(self, Vector3(0.1, Room.BLOB_Y, 0.18), radius * 3.0)   # (a little toward the camera, as the moon's fell)
 
 
-## Graphics changed: blob shadows show only on Low.
+## v485 (review of 479, fix 10, "blob shadows on Low"): a soft dark spot of `wide` metres
+## under a skeleton or a tall prop, shown while the moon casts no real shadows (Medium and
+## Low). It sat at 2.5 cm, under the raised floor tiles of most places, so no still showed
+## one; it sits at Room.BLOB_Y now, and a little darker (pillars and cover: Room._apply_low).
+static func blob_at(parent: Node3D, at: Vector3, wide: float) -> MeshInstance3D:
+	if _blob_mesh == null:
+		_blob_mesh = PlaneMesh.new()
+		_blob_mesh.size = Vector2(1, 1)
+		_blob_mat = StandardMaterial3D.new()
+		_blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_blob_mat.albedo_texture = blob_tex()
+		_blob_mat.albedo_color = Color(0, 0, 0, 0.62)
+		_blob_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var b := MeshInstance3D.new()
+	b.mesh = _blob_mesh
+	b.material_override = _blob_mat
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.position = at
+	b.scale = Vector3.ONE * wide
+	b.visible = Game.graphics_level < 3
+	b.add_to_group("blob")
+	parent.add_child(b)
+	return b
+
+
+## A shadow spot's picture: solid dark out to half its radius, then a soft edge (U.soft_circle
+## fades from the very middle, so all that showed was a speck hidden under the body).
+static var _blob_tex: ImageTexture
+
+static func blob_tex() -> ImageTexture:
+	if _blob_tex == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length() / (n / 2.0)
+				var a := pow(clampf((1.0 - d) / 0.5, 0.0, 1.0), 1.4)
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+		_blob_tex = ImageTexture.create_from_image(img)
+	return _blob_tex
+
+
+## Graphics changed: blob shadows show only while the moon casts none.
 static func show_blobs(on: bool) -> void:
-	for a in all:
-		if is_instance_valid(a) and a._blob:
-			a._blob.visible = on
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree:
+		for b in tree.get_nodes_in_group("blob"):
+			(b as Node3D).visible = on
 
 
 func take_damage(amount: float, direction: Vector3, push: float, crit := false) -> void:
