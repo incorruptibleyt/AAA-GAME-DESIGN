@@ -1658,14 +1658,43 @@ func _place_phase_box() -> void:
 		var head := cam.unproject_position(h.global_position + Vector3.UP * 1.9)
 		var px := maxf(feet.y - head.y, 10.0)
 		hero = Rect2(feet.x - px * 0.5, head.y - px * 0.35, px, px * 1.5)
+	# Version 460 (review of 456, fix 1): and clear of every boss's face (the PHASE 2 box
+	# sat on the Lich's face at the very moment its second phase began).
+	var faces: Array[Rect2] = []
+	if cam != null:
+		for a: Actor in Actor.all:
+			var e := a as Enemy
+			if e == null or e.dead or not e.is_boss or not e.is_visible_in_tree():
+				continue
+			var top3 := e.global_position + Vector3.UP * e.head_top()
+			var mid3 := e.global_position + Vector3.UP * e.head_top() * 0.6
+			if cam.is_position_behind(top3) or cam.is_position_behind(mid3):
+				continue
+			var t2 := cam.unproject_position(top3)
+			var m2 := cam.unproject_position(mid3)
+			var hh := maxf(m2.y - t2.y, 30.0)
+			faces.append(Rect2(t2.x - hh, t2.y - 10.0, hh * 2.0, hh + 20.0))
 	var br := button_rect()
 	var low := (br.position.y if br.size != Vector2.ZERO else vs.y * 0.83) - tall - 8.0
-	var tops: Array = [vs.y * 0.5 - 330.0, low, fight_top() + 8.0]
-	var pick: float = tops[0]
+	var tops: Array = [vs.y * 0.5 - 330.0, low, fight_top() + 8.0, vs.y * 0.5 - 90.0, vs.y * 0.5 + 150.0]
+	var pick: float = -1.0
+	var fallback: float = -1.0
 	for y: float in tops:
-		if hero.size == Vector2.ZERO or not Rect2(0, y, vs.x, tall).intersects(hero):
+		var r := Rect2(0, y, vs.x, tall)
+		if hero.size != Vector2.ZERO and r.intersects(hero):
+			continue
+		if fallback < 0.0:
+			fallback = y
+		var clash := false
+		for f in faces:
+			if r.intersects(f):
+				clash = true
+				break
+		if not clash:
 			pick = y
 			break
+	if pick < 0.0:
+		pick = fallback if fallback >= 0.0 else float(tops[0])
 	_phase_box.offset_top = pick - vs.y * 0.5
 	_phase_box.offset_bottom = _phase_box.offset_top + tall
 

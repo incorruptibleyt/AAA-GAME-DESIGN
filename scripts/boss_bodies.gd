@@ -22,12 +22,12 @@ static func _m(key: String) -> Material:
 			"ermine": _mats[key] = U.mat(Color(0.96, 0.95, 0.92), 0.9)
 			"ermine_spot": _mats[key] = U.mat(Color(0.08, 0.08, 0.1), 0.9)
 			"lich_robe": _mats[key] = U.mat(Color(0.3, 0.14, 0.44), 0.85)   # (v387: violet, was the Wraith's navy; v394: two steps lighter, it vanished on the dark floor)
-			"lich_hem": _mats[key] = U.mat(Color(0.4, 1.0, 0.5), 0.4, 1.0)
-			"soul": _mats[key] = U.unlit(Color(0.72, 1.0, 0.62))
-			"phylactery": _mats[key] = U.unlit(Color(0.55, 1.0, 0.45))
-			"phylactery_hot": _mats[key] = U.unlit(Color(0.92, 1.0, 0.85))
+			"lich_hem": _mats[key] = U.mat(Color(0.72, 0.45, 1.0), 0.4, 1.0)   # (v460: violet soul-fire, lime is the hero's)
+			"soul": _mats[key] = U.unlit(Color(0.86, 0.72, 1.0))
+			"phylactery": _mats[key] = U.unlit(Color(0.74, 0.46, 1.0))
+			"phylactery_hot": _mats[key] = U.unlit(Color(0.97, 0.9, 1.0))
 			"soul_glow":
-				var g := U.unlit(Color(0.35, 1.0, 0.45, 0.5), U.soft_circle(), true).duplicate()
+				var g := U.unlit(Color(0.62, 0.35, 1.0, 0.5), U.soft_circle(), true).duplicate()
 				g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				_mats[key] = g
 			"basalt": _mats[key] = U.mat(Color(0.16, 0.12, 0.11), 0.9)

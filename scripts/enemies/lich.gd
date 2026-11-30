@@ -68,6 +68,18 @@ func _think(hero: Hero, delta: float) -> void:
 	stand(delta)
 
 
+func _off_frame() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var head := global_position + Vector3.UP * center_height * 1.6
+	if cam.is_position_behind(head):
+		return true
+	var p := cam.unproject_position(head)
+	var vs := get_viewport().get_visible_rect().size
+	return p.x < vs.x * 0.06 or p.x > vs.x * 0.94 or p.y < vs.y * 0.12 or p.y > vs.y * 0.78
+
+
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, false).timeout
 
@@ -83,6 +95,12 @@ func _brain() -> void:
 		await roar_done()
 		if not _alive():
 			break
+		# Version 460 (review of 456, fix 1): it never moves on foot, so a hero who ran off
+		# left it out of the picture until its next blink. Out of frame, it blinks first.
+		if _off_frame():
+			await _teleport()
+			await _wait(0.6)
+			continue
 		var moves := ["spiral", "teleport", "volleys", "raise"]
 		if _enraged:
 			moves.append("blink")   # phase 2's own move
@@ -103,7 +121,9 @@ func _brain() -> void:
 ## are slower than the hero: keep running and turn sharply, or dash through them.
 const SOUL := Color(0.75, 1.0, 0.95)
 ## Version 387: the Lich's own colour, soul-fire green (it shared the Frost Wraith's ice blue).
-const GREEN := Color(0.45, 1.0, 0.55)
+## Version 460 (review of 456, fix 1): soul-fire violet. Since v442 lime is the hero's own
+## "you" colour, and the Lich's green orbs, gem and shots read as the hero's.
+const GREEN := Color(0.78, 0.5, 1.0)
 const SOUL_SPEED := 4.0
 const SOUL_TURN := 2.0
 func _seeking_souls() -> void:
@@ -184,10 +204,13 @@ func _teleport() -> void:
 	var z0 := maxf(-Room.HALF_L + 2.0, hp.z - 6.0)
 	var z1 := minf(Room.HALF_L - 3.0, hp.z - 1.0)
 	if z1 < z0 + 1.0:
-		z0 = -Room.HALF_L + 2.0
-		z1 = Room.HALF_L - 3.0
+		# Version 460 (review of 456, fix 1): with the hero at the far wall it fell back to
+		# the whole room and came back at the near end, off the bottom of the screen for
+		# seconds (the Lich's face was on screen 62% of a Mage fight). Now just in front.
+		z0 = maxf(-Room.HALF_L + 2.0, hp.z + 1.0)
+		z1 = minf(Room.HALF_L - 3.0, hp.z + 3.5)
 	for tries in 16:
-		var c := Vector3(randf_range(x0, x1), 0, randf_range(z0, z1) if tries < 12 else randf_range(-Room.HALF_L + 2.0, Room.HALF_L - 3.0))
+		var c := Vector3(randf_range(x0, x1), 0, randf_range(z0, z1))
 		c = Room.current.resolve_move(c, Vector3.ZERO, radius)
 		if c.distance_to(hero.global_position) > 4.5:
 			spot = c
@@ -209,7 +232,7 @@ func _teleport() -> void:
 	var count := (12 if _enraged else 9) if _gentle() else (14 if _enraged else 10)
 	for i in count:
 		var d := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / count)
-		Projectile.fire(Team.UNDEAD, global_position + Vector3.UP * 1.2 + d * 1.0, d, 11.0, 7.0, Color(0.65, 1.0, 0.7), 0.25, "Lich", "wisp")
+		Projectile.fire(Team.UNDEAD, global_position + Vector3.UP * 1.2 + d * 1.0, d, 11.0, 7.0, Color(0.85, 0.66, 1.0), 0.25, "Lich", "wisp")
 	await _wait(0.5)
 
 
