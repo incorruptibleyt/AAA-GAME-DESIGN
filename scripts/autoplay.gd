@@ -519,7 +519,7 @@ func _process(delta: float) -> void:
 		_perfect_shots += 1
 		_shot()
 	if shots_dir != "" and not _card_shot and not _intro_shots and Game.hud._boss_card.visible and absf(Game.hud._boss_slide.position.x) < 2.0 \
-			and Game.hud._boss_card_title.scale.x < 1.02:
+			and Game.hud._boss_card_title.scale.x < 1.02 and absf(Game._zoom - Game._intro_wide_zoom) < 0.06:
 		_card_shot = true
 		_shot()
 	# INTRO_AT=s: one picture s seconds into a boss's entrance (to check each moment of it).

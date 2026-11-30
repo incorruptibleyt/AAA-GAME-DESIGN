@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01g"
+const BUILD := "2026-12-01h"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2012,8 +2012,10 @@ func _focus_goal() -> Vector3:
 		return Vector3.ZERO
 	if _intro_focus and is_instance_valid(boss):
 		if _intro_wide:   # (Version 366: then pulled back to show the boss and the hero together)
-			return Vector3(lerpf(boss.global_position.x, hero.global_position.x, 0.5) * 0.5, 0,
-				lerpf(boss.global_position.z, hero.global_position.z, 0.3))   # (v411: 0.42 cut a tall boss's crown)
+			# (Version 490, review of v489 fix 1: solved, not guessed: the boss's crown under
+			# the card's top bar and the hero's feet over its bottom bar; the fixed lerp cut the
+			# King's crown and the hero's body)
+			return Vector3(lerpf(boss.global_position.x, hero.global_position.x, 0.5) * 0.5, 0, _intro_wide_z)
 		return Vector3(boss.global_position.x * 0.5, 0, boss.global_position.z + 1.5)
 	var goal := _room_focus()
 	if _zoom_hold > 0.0:
@@ -2119,12 +2121,12 @@ func _room_focus() -> Vector3:
 ## Version 430: where the camera's aim must be (along the room) for a point `h` metres up at
 ## `z` to show `y` of the way down the screen (0 top, 1 bottom). A farther aim (smaller)
 ## shows the point lower down.
-func _focus_for(z: float, h: float, y: float) -> float:
+func _focus_for(z: float, h: float, y: float, dmul := 1.0) -> float:
 	var lo := z - 40.0
 	var hi := z + 40.0
 	for i in 28:
 		var m := (lo + hi) * 0.5
-		if _screen_y(m, z, h) > y:
+		if _screen_y(m, z, h, dmul) > y:
 			lo = m
 		else:
 			hi = m
@@ -2133,9 +2135,9 @@ func _focus_for(z: float, h: float, y: float) -> float:
 
 ## How far down the screen (0 top, 1 bottom) a point `h` metres up at `z` shows with the
 ## camera's aim at `focus` (the fight camera, no close-up).
-func _screen_y(focus: float, z: float, h: float) -> float:
+func _screen_y(focus: float, z: float, h: float, dmul := 1.0) -> float:
 	var p := deg_to_rad(CAMERA_PITCH)
-	var d := _cam_distance()
+	var d := _cam_distance() * dmul
 	var cam_h := d * sin(p)
 	var cam_z := focus + d * cos(p)
 	var a := atan2(cam_h - h, cam_z - z)   # below the horizon
@@ -2167,6 +2169,14 @@ func _solve_pull() -> float:
 	if vis.y <= 0.0 or hero == null:
 		return BOSS_PULL
 	var want := hud.fight_top() / vis.y + BOSS_HEAD_GAP
+	# Version 490 (review of v489, fix 1): the face must also stay above the thumb buttons.
+	# The Lich blinked to the near corner while the hero stood at the far end, and the
+	# hero's band won, so its face sat behind DASH and METEOR for a third of one fight.
+	var deck := FRAME_DECK
+	var br: Rect2 = hud.button_rect()
+	if br.size != Vector2.ZERO:
+		deck = br.position.y / vis.y
+	var low := deck - BOSS_DECK_GAP
 	var keep := _boss_pull
 	var best := BOSS_PULL_MAX
 	var pull := BOSS_PULL
@@ -2179,7 +2189,8 @@ func _solve_pull() -> float:
 				continue
 			var e := b as Enemy
 			var s := _screen_at(f, e.global_position + Vector3.UP * e.head_top())
-			if s.y < want or s.x < 0.07 or s.x > 0.93:
+			var eye := _screen_at(f, e.global_position + Vector3.UP * e.head_top() * 0.8)
+			if s.y < want or s.x < 0.07 or s.x > 0.93 or eye.y > low:
 				ok = false
 				break
 		if ok:
@@ -2220,7 +2231,8 @@ const BOSS_PULL := 1.12
 ## (a share of the screen: about 140 pixels on a 1920 phone), and how far back the camera may
 ## step, past BOSS_PULL, when the boss and the hero won't both fit (a tall boss at the far end).
 const BOSS_HEAD_GAP := 0.075
-const BOSS_PULL_MAX := 1.55   # (v441: was 1.34; the Lich far off and the hero near both fit)
+const BOSS_DECK_GAP := 0.03   # (v490: the boss's eyes stay this far above the buttons' top)
+const BOSS_PULL_MAX := 1.8   # (v441: was 1.34; the Lich far off and the hero near both fit. v490: was 1.55, the Lich 11 m up the room left its face under the bar)
 ## v441: set when a boss entrance ends: the fight's framing starts at once, not eased into.
 var _snap_pull := false
 var _boss_pull_goal := BOSS_PULL
@@ -2307,8 +2319,12 @@ func _update_camera(real_delta: float) -> void:
 		hero.visual.set_run_marks(_lobby < 0.5)
 	_zoom_hold -= real_delta
 	# The close-up punch follows the Screen shake setting (the boss intro's camera move doesn't).
-	var zoom_goal := shake_scale if _zoom_hold > 0.0 else ((-0.5 if _intro_wide else 0.55) if _intro_focus else 0.0)
-	_zoom = lerpf(_zoom, zoom_goal, 1.0 - exp(-(10.0 if zoom_goal > _zoom else 4.0) * real_delta))
+	if _intro_wide and _intro_focus:
+		_solve_intro_wide()   # (each frame: the boss is still finishing its rise when the card shows)
+	var zoom_goal := shake_scale if _zoom_hold > 0.0 else ((_intro_wide_zoom if _intro_wide else 0.55) if _intro_focus else 0.0)
+	# (v490: the boss card's wide shot pulls out as fast as the card slides in, so the crown
+	# and the hero are framed by the time the name shows)
+	_zoom = lerpf(_zoom, zoom_goal, 1.0 - exp(-(10.0 if zoom_goal > _zoom or _intro_wide else 4.0) * real_delta))
 	var foe := _far_foe_z() if state == State.PLAYING and hero != null else INF
 	if foe != INF:
 		_foe_far = foe if _foe_k <= 0.0 else lerpf(_foe_far, foe, 1.0 - exp(-2.5 * real_delta))
@@ -4321,6 +4337,38 @@ func _ftue_room_intro() -> void:
 const INTRO_WAIT := 0.75   # the ground shaking before it bursts out
 const INTRO_RISE := 0.6
 var _intro_wide := false
+var _intro_wide_zoom := -0.5
+var _intro_wide_z := 0.0
+
+
+## Version 490 (review of v489, fix 1): the boss card's wide shot. The least step back
+## (zoom -0.5 and further) at which the top of every boss's head shows under the card's top
+## bar and the hero, head to feet, over its bottom bar; the aim splits the spare room.
+func _solve_intro_wide() -> void:
+	_intro_wide_zoom = -0.5
+	_intro_wide_z = boss.global_position.z if is_instance_valid(boss) else 0.0
+	if hero == null or not is_instance_valid(boss):
+		return
+	var vis := get_viewport().get_visible_rect().size
+	var bar := (hud.BOSS_BAR if hud != null else 110.0) / maxf(vis.y, 1.0)
+	var top_y := bar + 0.035
+	var bot_y := 1.0 - bar - 0.03
+	var hz := hero.global_position.z
+	var zoom := -0.5
+	while true:
+		var dmul := 1.0 - 0.32 * zoom
+		var f_top := INF   # (any aim nearer than this cuts a crown)
+		for b in _bosses:
+			if is_instance_valid(b) and not b.dead:
+				var e := b as Enemy
+				f_top = minf(f_top, _focus_for(e.global_position.z, e.head_top(), top_y, dmul))
+		f_top = minf(f_top, _focus_for(hz, HERO_HEAD, top_y, dmul))
+		var f_bot := _focus_for(hz, 0.0, bot_y, dmul)   # (any aim farther than this cuts the feet)
+		_intro_wide_zoom = zoom
+		_intro_wide_z = (f_top + f_bot) * 0.5
+		if f_bot <= f_top or zoom <= -1.6:
+			return
+		zoom -= 0.1
 var _intro_stage := 0   # 1 the ground shakes, 2 it bursts out, 3 it lands (the robot's pictures)
 ## INTRO_PACE=k runs the entrance k times slower, so the robot's slow frames can picture it.
 var _intro_pace := maxf(1.0, float(OS.get_environment("INTRO_PACE")))
@@ -4372,6 +4420,10 @@ func _boss_intro() -> void:
 	_intro_burst_light(spot, col)
 	if Room.current:
 		Room.current.flare(col, 1.4)
+	for e: Enemy in _bosses:
+		if is_instance_valid(e):
+			e._head_top = -1.0   # (measured fresh from here: it was measured half under the floor)
+	_solve_intro_wide()
 	_intro_wide = true
 	# Version 278: the card names the boss's place too, now that each place has its own.
 	var sub := "Ruler of the %s  ·  floor %d" % [str(Floors.current().get("name", "Crypt")), floor_num]

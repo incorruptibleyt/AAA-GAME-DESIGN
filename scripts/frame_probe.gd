@@ -317,6 +317,8 @@ func _face_pos(e: Enemy, cam: Camera3D, top: float, br: Rect2, vs: Vector2) -> v
 		bface_ok += 1
 	else:
 		_save("boss_face_off_" + nm)
+		if OS.get_environment("FACEDBG") != "":
+			print("FACEDBG eye=%s top=%.0f low=%.0f vs=%s pos=%s hero=%s vis=%s" % [eye, top, low, vs, e.global_position, Game.hero.global_position, e.visual.is_visible_in_tree()])
 	if early:
 		row[2] += 1
 		if ok:
