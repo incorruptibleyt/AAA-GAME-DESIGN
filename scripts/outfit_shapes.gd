@@ -1097,19 +1097,46 @@ static func _x_starweave(root: Node3D, o: String, wings: bool) -> void:
 
 ## Toxic: two glass tanks of glowing green on the back, tubes running to the shoulders,
 ## bubbles rising out of their purple caps.
+## Version 468 (review of 456, fix 9, "Toxic gets real tanks and tubes"): the tanks were small
+## and hid behind the body; seen from the front the look was two purple balls on a lime hero.
+## Now two tall tanks of bright brew lean out past the shoulders (their glowing tops show from
+## the front and from the run camera), banded in dark metal, each with a valve wheel; a thick
+## hose arcs from each tank over the shoulder to a glowing canister strapped to the chest.
 static func _x_toxic(root: Node3D, o: String, wings: bool) -> void:
-	for side in [-1.0, 1.0]:   # a dark purple valve on each shoulder, a tube back from it
-		U.sphere(root, 0.15, _m(o, "b", 0.4, 0.2), Vector3(side * 0.46, 0.22, 0.0))
-		_ray(root, 0.045, 0.42, _m(o, "b", 0.4, 0.2), Vector3(side * 0.46, 0.28, 0.0), Vector3(-side * 0.3, 0.4, -1.0), 0.045)
-	var y := 0.05 if not wings else 0.4
-	var z := -0.4 if not wings else -0.1
+	var frame := _m(o, "b", 0.4, 0.2)
+	var brew := _m(o, "brew", 0.25, 1.3)
+	var hose := _m(o, "b_dark", 0.6, 0.1)
+	var y := 0.0 if not wings else 0.25
+	var z := -0.42 if not wings else -0.05
+	var h := 0.8 if not wings else 0.55
+	var tops: Array[Vector3] = []
 	for side in [-1.0, 1.0]:
-		U.cylinder(root, 0.13, 0.42, _m(o, "b", 0.4, 0.2), Vector3(side * 0.15, y - 0.1, z))   # the glass's dark frame
-		U.cylinder(root, 0.1, 0.4, _m(o, "brew", 0.3, 0.55), Vector3(side * 0.15, y - 0.09, z - 0.05))   # the brew glowing through
-		U.cylinder(root, 0.135, 0.07, _m(o, "b", 0.4, 0.2), Vector3(side * 0.15, y + 0.32, z))
-		U.cylinder(root, 0.135, 0.06, _m(o, "b", 0.4, 0.2), Vector3(side * 0.15, y - 0.14, z))
-		for k in 2:
-			U.sphere(root, 0.06 - 0.015 * k, _m(o, "a_glow", 0.2, 1.4), Vector3(side * (0.15 + 0.04 * k), y + 0.5 + 0.16 * k, z - 0.02))
+		var foot := Vector3(side * 0.2, y - 0.25, z)
+		var up := Vector3(side * 0.32, 1.0, -0.05).normalized()   # (leaning out past the shoulder)
+		_ray(root, 0.165, h, brew, foot, up, 0.165)   # the brew glowing through the glass
+		for k in 3:   # dark metal bands, top, middle and foot
+			_ray(root, 0.185, 0.07, frame, foot + up * (h * [0.0, 0.5, 0.93][k] - 0.02), up, 0.185)
+		var top := foot + up * (h + 0.05)
+		_ray(root, 0.12, 0.08, frame, top - up * 0.04, up, 0.07)   # the cap
+		_ray(root, 0.11, 0.03, _m(o, "a", 0.4, 0.3), top + up * 0.06, up, 0.11)   # a valve wheel
+		tops.append(top)
+		for k in 2:   # bubbles rising out of it
+			U.sphere(root, 0.06 - 0.015 * k, _m(o, "a_glow", 0.2, 1.4), top + up * (0.18 + 0.16 * k) + Vector3(side * 0.03 * k, 0, 0))
+	# The chest canister: a short glowing drum lying across the chest in a dark frame.
+	var can := Vector3(0, 0.02, 0.36)
+	_ray(root, 0.11, 0.42, brew, can - Vector3(0.21, 0, 0), Vector3.RIGHT, 0.11)
+	for sx in [-0.21, 0.0, 0.21]:
+		_ray(root, 0.125, 0.05, frame, can + Vector3(sx - 0.025, 0, 0), Vector3.RIGHT, 0.125)
+	# The hoses: from each tank's top, up over the shoulder and down to the canister's end.
+	for t in tops.size():
+		var side := -1.0 if t == 0 else 1.0
+		var a: Vector3 = tops[t] - Vector3(0, 0.05, 0)
+		var pts: Array[Vector3] = [a, Vector3(side * 0.42, 0.42, -0.12), Vector3(side * 0.4, 0.38, 0.18), can + Vector3(side * 0.24, 0.02, 0)]
+		for n in pts.size() - 1:
+			var p: Vector3 = pts[n]
+			var q: Vector3 = pts[n + 1]
+			_ray(root, 0.05, p.distance_to(q) + 0.04, hose, p - (q - p).normalized() * 0.02, q - p, 0.05)
+			U.sphere(root, 0.06, frame, q)   # (a clamp at each bend)
 
 
 ## Prism: clusters of tall crystal prisms in pastel pink, mint and sky standing off the

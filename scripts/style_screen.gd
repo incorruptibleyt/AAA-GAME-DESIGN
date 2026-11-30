@@ -423,7 +423,7 @@ func _card(it: Dictionary) -> Button:
 		if not worn and not trying:
 			(b.get_theme_stylebox("normal") as StyleBoxFlat).border_color = Hud.GOLD
 	var sw := Swatch.new()
-	sw.custom_minimum_size = Vector2(0, PIC_H)
+	sw.custom_minimum_size = Vector2(0, PIC_H + (22.0 if it.slot == "hold" else 0.0))   # (v468, fix 9: a weapon card's picture bigger; it is cut down to the weapon, LookShots._fill_crop)
 	sw.pic_grow = Vector2(12, 6)   # the picture reaches up under the NEW tag's row
 	sw.setup(_id, it.slot, it.key, _base)
 	# (Special looks stay bright when locked: they are what the player is working toward.)
@@ -661,7 +661,8 @@ class Swatch extends Control:
 	var _pic: TextureRect
 	var _asked := ""
 	var _wait_t := 0.0
-	const WAIT_MAX := 6.0
+	const WAIT_MAX := 20.0   # (v468: was 6 s; a long list's last cards gave up and showed an empty disc)
+	var _hurry_t := 0.0
 
 	func _ask_picture(id: String) -> void:
 		if id == "":
@@ -984,6 +985,17 @@ class Swatch extends Control:
 	func _process(delta: float) -> void:
 		if not picture and _asked != "" and _wait_t < WAIT_MAX:
 			_wait_t += delta   # (v454: the waiting glow breathes; after WAIT_MAX the drawn symbol)
+			# (v468, fix 9: a card on screen asks for its picture first, LookShots.hurry)
+			_hurry_t -= delta
+			if _hurry_t <= 0.0:
+				_hurry_t = 0.25
+				var vr := get_viewport_rect()
+				if is_visible_in_tree() and vr.encloses(Rect2(get_global_rect().get_center(), Vector2.ONE)):
+					var clip := get_parent()
+					while clip != null and not clip is ScrollContainer:
+						clip = clip.get_parent()
+					if clip == null or (clip as Control).get_global_rect().has_point(get_global_rect().get_center()):
+						LookShots.hurry(_asked)
 			queue_redraw()
 			return
 		if picture or not (aura.get("cycle", false) or aura.has("ink2") or shine or a2 != null or shape in ["crypt_crown", "pattern", "storm_halo", "star_circlet", "flame_crown", "candle_crown"]):

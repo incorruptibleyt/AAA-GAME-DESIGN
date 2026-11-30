@@ -91,6 +91,22 @@ static func prewarm(jobs: Array, wait := 1.5) -> void:
 
 ## v454 (review of 446, fix 8): pictures are still being made (a card shows a soft glow
 ## while it waits, not the drawn symbol, which read as a grey placeholder disc).
+## Version 468 (review of 456, fix 9, "no blank cards"): a card on screen still waiting for
+## its picture moves it to the front of the line (cards asked top to bottom when a list
+## opened, so the cards a player scrolled to waited behind every card above them, and showed
+## as empty discs).
+static func hurry(k: String) -> void:
+	if _me == null:
+		return
+	for i in _me._queue.size():
+		if str(_me._queue[i][0]) == k:
+			if i > 0:
+				var job: Array = _me._queue[i]
+				_me._queue.remove_at(i)
+				_me._queue.push_front(job)
+			return
+
+
 static func working() -> bool:
 	return _me != null and _me._blank < 3
 
@@ -365,6 +381,8 @@ func _take(job: Array) -> void:
 	if img == null or img.is_empty() or _empty(img):
 		_blank += 1
 		return
+	if slot == "hold":
+		img = _fill_crop(img)
 	img.resize(SIZE.x, SIZE.y, Image.INTERPOLATE_LANCZOS)
 	img.save_png(_path(k))
 	if cbs.is_empty():
@@ -787,12 +805,29 @@ static func _in_hand(n: Node) -> bool:
 	return false
 
 
+## Version 468 (review of 456, fix 9, "bigger weapon tiles"): a weapon's picture is cut down
+## to what was drawn (a square round it, a little margin), so the weapon fills its card
+## whatever its shape: twin axes were clipped by the card's edge while frost axes were two
+## pale specks in the middle of an empty card. The camera stands back first (_frame_box),
+## so nothing is cut off before the cut.
+static func _fill_crop(img: Image) -> Image:
+	var used := img.get_used_rect()
+	if used.size.x < 8 or used.size.y < 8:
+		return img
+	var side := int(maxf(used.size.x, used.size.y) * 1.1)
+	side = mini(side, mini(img.get_width(), img.get_height()))
+	var c := used.get_center()
+	var x := clampi(c.x - side / 2, 0, img.get_width() - side)
+	var y := clampi(c.y - side / 2, 0, img.get_height() - side)
+	return img.get_region(Rect2i(x, y, side, side))
+
+
 ## The camera for a card filled by `box`: in front of it and a little above, far enough back
 ## that its longest side fits the card with a margin.
 func _frame_box(box: AABB) -> Array:
 	var c := box.get_center()
 	var reach := maxf(maxf(box.size.x, box.size.y), 0.45)
-	var dist := reach * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)) * 0.96 + box.size.z * 0.5   # (v454: was 1.04)
+	var dist := reach * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)) * 1.45 + box.size.z * 0.5   # (v468: well back; the picture is cut down to the weapon after, _fill_crop)   # (v454: was 1.04)
 	return [c + Vector3(0.0, dist * 0.18, dist), c]
 
 
