@@ -844,7 +844,10 @@ static func _thin_mat(base: Material, step: int) -> Material:
 		var t := b.duplicate() as BaseMaterial3D
 		if t.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED or t.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 			t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		t.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		# Version 461 (review of 456, fix 2): a faded skeleton still writes depth, so the
+		# hero's stencil mark fails behind it and the hero is drawn solid on top in their own
+		# colours (with no depth it blended over the hero, a pale smear on Low and High).
+		t.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 		t.albedo_color.a = b.albedo_color.a * float(THIN_ALPHA[step])
 		t.next_pass = null
 		_thin_mats[key] = t
@@ -853,7 +856,7 @@ static func _thin_mat(base: Material, step: int) -> Material:
 
 static var _thin_shaders := {}
 
-## A spatial shader's see-through copy: no depth written, its alpha scaled by thin_a.
+## A spatial shader's see-through copy: its alpha scaled by thin_a (depth still written, v461).
 static func _thin_shader(src: Shader) -> Shader:
 	if src == null:
 		return null
@@ -889,10 +892,10 @@ static func _thin_shader(src: Shader) -> Shader:
 		for part in line.substr(12).split(","):
 			if not part.strip_edges().begins_with("depth_draw"):
 				keep.append(part.strip_edges())
-		keep.append("depth_draw_never")
+		keep.append("depth_draw_always")   # (v461: see _thin_mat)
 		code = code.substr(0, rm) + "render_mode " + ", ".join(keep) + code.substr(line_end)
 	else:
-		code = code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_draw_never;")
+		code = code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_draw_always;")
 	code = code.replace("shader_type spatial;", "shader_type spatial;\nuniform float thin_a = 1.0;")
 	var sh := Shader.new()
 	sh.code = code
