@@ -191,8 +191,11 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 	# (Version 179: in a run the column, waves and circling lights are fainter and the floor
 	# sunburst is gone. They read as the same haze for every aura and fogged the floor,
 	# where the enemies' warnings are. The aura's own mark() is what tells it apart.)
+	var souls := str(aura.get("motif", "")) == "souls"
 	if stage:
-		root.add_child(shell(ink, ink2, 0.46 * k, int(sh[1]), 0.9, 2.3 + 0.15 * g))
+		# (v477, review of 469 fix 9: a souls aura's column is faint; the souls themselves rise
+		# round the hero instead. The full column washed the hero gold: "hero painted gold".)
+		root.add_child(shell(ink, ink2, (0.16 if souls else 0.46) * k, int(sh[1]), 0.9, 2.3 + 0.15 * g))
 	else:
 		root.add_child(shell(ink, ink2, 0.09 * k, int(sh[1]), 0.95, 1.9))   # (v197: 0.15; the shared egg-shaped shell was the loudest part of every aura)
 	if not aura.get("sigil", false):
@@ -217,7 +220,72 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		root.add_child(b)
 	if stage and str(aura.get("motif", "")) == "globe":
 		root.add_child(globe(ink2))
+	if stage and souls:
+		root.add_child(soul_rise(ink, ink2))
 	return root
+
+
+## Version 477 (review of 469, fix 9): a souls aura on the pedestal and on its card: ghostly
+## souls (a round head, two dark eyes, a tail that thins and curls away below) rising round
+## the hero at different heights, the higher the fainter, each bobbing on its own.
+static func soul_rise(ink: Color, ink2: Color) -> Node3D:
+	var root := Node3D.new()
+	root.name = "SoulRise"
+	# (at the sides and behind: in front, close to the camera, they blurred into big bubbles)
+	var spots := [[0.15, 0.95, 0.6, 1.0], [2.95, 0.95, 1.0, 1.0], [3.7, 0.85, 1.6, 0.85], [4.4, 0.75, 0.75, 0.95],
+		[5.1, 0.85, 2.05, 0.7], [5.9, 0.9, 1.35, 0.9]]
+	for i in spots.size():
+		var sp: Array = spots[i]
+		var a: float = sp[0]
+		var r: float = sp[1]
+		var soul := _soul(ink2 if i % 2 == 0 else ink, float(sp[3]))
+		soul.position = Vector3(cos(a) * r, float(sp[2]), sin(a) * r)
+		soul.rotation.z = 0.25 * sin(a * 3.0)
+		root.add_child(soul)
+		var tw := soul.create_tween().set_loops()
+		tw.tween_property(soul, "position:y", float(sp[2]) + 0.18, 1.1 + 0.2 * i).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(soul, "position:y", float(sp[2]), 1.1 + 0.2 * i).set_trans(Tween.TRANS_SINE)
+	return root
+
+
+static var _soul_mats := {}
+
+static func _soul(col: Color, fade: float) -> Node3D:
+	var key := "%s_%.2f" % [col.to_html(), fade]
+	if not _soul_mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(col.lerp(Color.WHITE, 0.4), 0.9 * fade)
+		var edge := StandardMaterial3D.new()
+		edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		edge.albedo_color = Color(col.darkened(0.25), 0.75 * fade)
+		edge.cull_mode = BaseMaterial3D.CULL_FRONT   # (a darker shell behind: an outline)
+		var eye := StandardMaterial3D.new()
+		eye.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		eye.albedo_color = Color(0.1, 0.05, 0.03)
+		_soul_mats[key] = [m, eye, edge]
+	var mats: Array = _soul_mats[key]
+	var n := Node3D.new()
+	# A ghost: a round-topped head that runs down into a tail, thinning and curling to one side.
+	var head := U.sphere(n, 0.2, mats[0], Vector3.ZERO)
+	head.scale = Vector3(1.0, 1.15, 0.85)
+	var rim := U.sphere(n, 0.225, mats[2], Vector3.ZERO)
+	rim.scale = Vector3(1.0, 1.15, 0.85)
+	for t in 4:
+		var b := U.sphere(n, 0.17 - 0.035 * t, mats[0], Vector3(0.035 * t * t, -0.2 - 0.13 * t, -0.02 * t))
+		b.scale = Vector3(1.0, 1.25, 0.8)
+	# big dark eyes and a little round mouth, on the side the camera sees
+	for sd in [-1.0, 1.0]:
+		var e := U.sphere(n, 0.05, mats[1], Vector3(sd * 0.075, 0.04, 0.165))
+		e.scale = Vector3(1.0, 1.45, 0.45)
+	var mo := U.sphere(n, 0.03, mats[1], Vector3(0, -0.08, 0.165))
+	mo.scale = Vector3(1.0, 1.3, 0.45)
+	for c in n.get_children():
+		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.scale = Vector3.ONE * 0.95
+	return n
 
 
 ## The Snow Globe aura on the pedestal (version 244): the hero stands inside a glass dome

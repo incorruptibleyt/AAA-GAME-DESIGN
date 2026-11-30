@@ -580,7 +580,8 @@ func begin(goal: int, kind: String, preview := {}, slot := "") -> void:
 		_hero_at.add_child(_hero)
 		_hero.build(Heroes.look(preview, true))
 		if preview.has("aura"):
-			_hero.add_child(Fx.motif(str(preview.aura.get("motif", "wisps")), preview.aura.get("spark", Color.WHITE)))
+			if str(preview.aura.get("motif", "")) != "souls":
+				_hero.add_child(Fx.motif(str(preview.aura.get("motif", "wisps")), preview.aura.get("spark", Color.WHITE)))
 			_hero.add_child(LookFx.aura_fx(preview.aura, true))
 		if _hero._anim:
 			_hero._anim.advance(0.0)   # posed now, so they never flash up in a T-pose

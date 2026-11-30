@@ -54,6 +54,7 @@ static func _m(outfit: String, tone: String, rough := 0.7, glow := 0.12) -> Mate
 			"mint": c = Color(0.55, 1.0, 0.8)
 			"sky": c = Color(0.55, 0.78, 1.0)
 			"violet": c = Color(0.72, 0.45, 1.0)
+			"lily": c = Color(0.92, 0.82, 1.0)
 			_: c = Color.WHITE
 		_mats[key] = U.mat(c, rough, glow)
 	return _mats[key]
@@ -934,7 +935,7 @@ static func _more(skel: Skeleton3D, o: String, wings: bool) -> void:
 		"tidecaller": _x_tide(root, o, wings)
 		"sunforged": _x_sunforged(root, o, wings)
 		"plaguebone": _x_plague(root, o, wings)
-		"nightbloom": _x_nightbloom(root, o)
+		"nightbloom": _x_nightbloom(root, o, wings)
 		"pacesetter": _x_fins(root, o, false)
 		"crystal_sprint": _x_fins(root, o, true)
 	FeatHeads.bake(root, "outfit %s %s" % [o, wings])
@@ -1252,74 +1253,163 @@ static func _x_polar(root: Node3D, o: String, wings: bool) -> void:
 ## Tidecaller: scallop shells for pauldrons (ribbed, fanned), sea-green coral growing up the
 ## back.
 static func _x_tide(root: Node3D, o: String, wings: bool) -> void:
+	# Version 477 (review of 469, fix 9, "nothing sold is just a tint"): a great scallop shell
+	# worn on the back like a shield, ribbed in sand-gold, its hinge a teal pearl; branching
+	# teal coral growing up behind each shoulder; shell pauldrons; a starfish on the chest.
+	var sand := _m(o, "a", 0.45, 0.15)
+	var sand_l := _m(o, "a_light", 0.45, 0.2)
+	var teal := _m(o, "b_glow", 0.35, 0.9)
 	for side in [-1.0, 1.0]:
-		for k in 7:   # the scallop's ribs, fanning out from its hinge at the neck
+		for k in 7:   # the scallop pauldron's ribs, fanning out from its hinge at the neck
 			var ang := -0.9 + 1.8 * k / 6.0
 			var d := Vector3(side * cos(ang), 0.3, sin(ang))
-			var rib := U.box(root, Vector3(0.09, 0.05, 0.42), _m(o, "a" if k % 2 == 0 else "a_light", 0.5, 0.15), Vector3.ZERO)
-			rib.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)) * Basis(Vector3.RIGHT, -0.3), Vector3(side * 0.28, 0.22, 0.0) + d.normalized() * 0.2)
-		U.sphere(root, 0.07, _m(o, "b", 0.4, 0.5), Vector3(side * 0.3, 0.27, 0.0))
-	if not wings:
-		for b in 3:   # coral branches
-			var base := Vector3(0.16 * (b - 1), -0.05, -0.38)
-			_ray(root, 0.05, 0.5, _m(o, "b", 0.4, 0.5), base, Vector3(0.3 * (b - 1), 1.0, -0.2), 0.03)
-			_ray(root, 0.035, 0.25, _m(o, "b", 0.4, 0.5), base + Vector3(0.05 * (b - 1), 0.25, -0.05), Vector3(0.9 * (b - 1) + 0.4, 0.6, -0.3), 0.02)
+			var rib := U.box(root, Vector3(0.11, 0.06, 0.5), sand if k % 2 == 0 else sand_l, Vector3.ZERO)
+			rib.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)) * Basis(Vector3.RIGHT, -0.3), Vector3(side * 0.3, 0.24, 0.0) + d.normalized() * 0.24)
+		U.sphere(root, 0.08, teal, Vector3(side * 0.3, 0.3, 0.0))
+	# the starfish on the chest
+	for i in 5:
+		var ang := TAU * i / 5.0 + PI * 0.5
+		_ray(root, 0.06, 0.2, _m(o, "shell_in", 0.6, 0.2), Vector3(0, 0.02, 0.37), Vector3(cos(ang), sin(ang), 0.15), 0.02)
+	U.sphere(root, 0.06, _m(o, "shell_in", 0.6, 0.2), Vector3(0, 0.02, 0.38))
+	if wings:
+		return
+	# the great shell on the back: eleven ribs fanning up from a hinge between the shoulder blades
+	var hinge := Vector3(0, -0.28, -0.42)
+	var lean := Basis(Vector3.RIGHT, 0.32)   # (tipped back so the camera behind sees its face)
+	for k in 11:
+		var ang := PI * (0.08 + 0.84 * k / 10.0)
+		var d := lean * Vector3(cos(ang), sin(ang), 0.0)
+		var rl := 0.78 - 0.1 * absf(k - 5.0) / 5.0
+		var rib := _ray(root, 0.1, rl, sand if k % 2 == 0 else sand_l, hinge, d, 0.13)
+		rib.scale = Vector3(1.0, 1.0, 0.45)
+		var ridge := _ray(root, 0.025, rl * 0.95, _m(o, "a_dark", 0.5, 0.1), hinge + lean * Vector3(0, 0, -0.04), d, 0.03)
+		ridge.position += lean * Vector3(0, 0, -0.035)
+	var rim := U.sphere(root, 0.09, teal, hinge + Vector3(0, 0.02, 0.02))
+	rim.scale = Vector3(1.6, 1.0, 1.0)
+	# branching coral rising behind each shoulder
+	for side in [-1.0, 1.0]:
+		var base := Vector3(side * 0.3, 0.1, -0.36)
+		var up := Vector3(side * 0.35, 1.0, -0.3)
+		_ray(root, 0.055, 0.62, teal, base, up, 0.03)
+		for b in 3:
+			var at := base + up.normalized() * (0.18 + 0.15 * b)
+			_ray(root, 0.035, 0.28 - 0.05 * b, teal, at, Vector3(side * (0.9 - 0.4 * b), 0.7, -0.2 + 0.25 * (b % 2)), 0.015)
+			U.sphere(root, 0.04, _m(o, "b_glow", 0.3, 1.4), at + Vector3(side * (0.9 - 0.4 * b), 0.7, -0.2 + 0.25 * (b % 2)).normalized() * (0.28 - 0.05 * b))
 
 
-## Sunforged: forged plate pauldrons stacked in three, gold rivets, glowing seams of molten
-## gold between the plates, and a great forge hammer slung on the back.
+## Sunforged: forged plate pauldrons stacked in three with molten gold between them, a great
+## sun disc of gold rays standing on the back, and a forge hammer slung across it.
 static func _x_sunforged(root: Node3D, o: String, wings: bool) -> void:
+	var iron := _m(o, "iron", 0.35, 0.1)
+	var molten := _m(o, "b_glow", 0.3, 1.6)
 	for side in [-1.0, 1.0]:
 		for k in 3:   # rounded plates of dark forged iron, molten gold glowing between them
-			var r := 0.24 - 0.035 * k
-			var pl := U.sphere(root, r, _m(o, "iron", 0.35, 0.1), Vector3(side * (0.44 + 0.05 * k), 0.2 - 0.1 * k, 0.0))
+			var r := 0.28 - 0.04 * k
+			var pl := U.sphere(root, r, _m(o, "a", 0.35, 0.15), Vector3(side * (0.46 + 0.06 * k), 0.22 - 0.11 * k, 0.0))   # (bronze: black and gold bands read as a bee)
 			pl.scale = Vector3(1.05, 0.5, 1.1)
-			var seam := U.sphere(root, r + 0.012, _m(o, "b_glow", 0.3, 1.6), Vector3(side * (0.44 + 0.05 * k), 0.17 - 0.1 * k, 0.0))
-			seam.scale = Vector3(1.05, 0.18, 1.1)
+			var seam := U.sphere(root, r + 0.01, molten, Vector3(side * (0.46 + 0.06 * k), 0.19 - 0.11 * k, 0.0))
+			seam.scale = Vector3(1.05, 0.1, 1.1)
 		for k in 3:
-			U.sphere(root, 0.035, _m(o, "gold", 0.3, 0.3), Vector3(side * 0.42, 0.3, -0.16 + 0.16 * k))
-	if not wings:
-		var handle := U.cylinder(root, 0.04, 0.9, _m(o, "bark"), Vector3.ZERO)
-		handle.transform = Transform3D(Basis(Vector3.BACK, 0.6), Vector3(0, 0.05, -0.36))
-		var head := U.box(root, Vector3(0.36, 0.2, 0.2), _m(o, "iron", 0.35, 0.1), Vector3.ZERO)
-		head.transform = Transform3D(Basis(Vector3.BACK, 0.6), Vector3(-0.24, 0.42, -0.36))
-		var face := U.box(root, Vector3(0.38, 0.06, 0.21), _m(o, "b_glow", 0.3, 1.6), Vector3.ZERO)
-		face.transform = Transform3D(Basis(Vector3.BACK, 0.6), Vector3(-0.27, 0.46, -0.36))
+			U.sphere(root, 0.04, _m(o, "gold", 0.3, 0.3), Vector3(side * 0.44, 0.34, -0.18 + 0.18 * k))
+		# a spike of gold rising off each pauldron, like a sun's ray
+		_ray(root, 0.07, 0.3, molten, Vector3(side * 0.5, 0.3, 0.0), Vector3(side * 0.5, 1.0, 0.0), 0.0)
+	if wings:
+		return
+	# the sun disc: a bronze disc ringed in molten gold, twelve rays (long and short) round it
+	var at := Vector3(0, 0.42, -0.5)
+	var face := Basis(Vector3.RIGHT, PI * 0.5 - 0.3)   # (stood up, tipped back to the camera)
+	var disc := U.cylinder(root, 0.34, 0.06, _m(o, "a", 0.4, 0.3), Vector3.ZERO)
+	disc.transform = Transform3D(face, at)
+	var ring := U.cylinder(root, 0.4, 0.04, molten, Vector3.ZERO)
+	ring.transform = Transform3D(face, at - face.y * 0.02)
+	var core := U.cylinder(root, 0.16, 0.08, molten, Vector3.ZERO)
+	core.transform = Transform3D(face, at + face.y * 0.02)
+	for i in 12:
+		var ang := TAU * i / 12.0
+		var d := face * Vector3(cos(ang), 0.0, sin(ang))
+		_ray(root, 0.075 if i % 2 == 0 else 0.055, 0.42 if i % 2 == 0 else 0.26, molten, at + d * 0.38, d, 0.0)
+	# the forge hammer across it
+	var handle := U.cylinder(root, 0.045, 1.0, _m(o, "bark"), Vector3.ZERO)
+	handle.transform = Transform3D(Basis(Vector3.BACK, 0.75), Vector3(0.05, 0.2, -0.6))
+	var head := U.box(root, Vector3(0.42, 0.24, 0.24), iron, Vector3.ZERO)
+	head.transform = Transform3D(Basis(Vector3.BACK, 0.75), Vector3(-0.3, 0.6, -0.6))
+	var hface := U.box(root, Vector3(0.44, 0.07, 0.25), molten, Vector3.ZERO)
+	hface.transform = Transform3D(Basis(Vector3.BACK, 0.75), Vector3(-0.34, 0.65, -0.6))
 
 
-## Plaguebone: a plague doctor's tall stiff collar, crow feathers fanned over the shoulders,
-## and a censer of yellow smoke hanging on the back.
+## Plaguebone: a plague doctor's tall stiff collar, great fans of crow feathers sweeping up off
+## the shoulders, a bone-white beak mask hanging at the chest, and a censer of lime smoke
+## swinging on the back.
 static func _x_plague(root: Node3D, o: String, wings: bool) -> void:
-	var collar := U.cone(root, 0.3, 0.36, _m(o, "a", 0.7, 0.0), Vector3(0, 0.12, -0.08), 0.42)
+	var collar := U.cone(root, 0.34, 0.42, _m(o, "a", 0.7, 0.0), Vector3(0, 0.14, -0.08), 0.48)
 	collar.scale = Vector3(1.0, 1.0, 0.85)
+	var black := _m(o, "black", 0.6, 0.0)
+	var dark := _m(o, "a", 0.6, 0.05)
 	for side in [-1.0, 1.0]:
-		for k in 5:
-			var f := U.sphere(root, 0.16, _m(o, "black" if k % 2 == 0 else "a", 0.6, 0.0), Vector3.ZERO)
-			f.scale = Vector3(0.4, 0.1, 1.6)
-			var ang := -0.6 + 0.3 * k
-			f.position = Vector3(side * (0.46 + 0.05 * absf(k - 2.0)), 0.2 - 0.03 * k, sin(ang) * 0.3)
-			f.rotation = Vector3(0, side * (PI * 0.5 - ang) * 0.6, -side * 0.5)
-	if not wings:
-		U.cylinder(root, 0.015, 0.25, _m(o, "silver", 0.3, 0.2), Vector3(0, 0.05, -0.38))
-		var cens := U.sphere(root, 0.13, _m(o, "gold", 0.3, 0.3), Vector3(0, -0.04, -0.4))
-		cens.scale = Vector3(1.0, 0.8, 1.0)
-		for k in 3:
-			U.sphere(root, 0.07 + 0.03 * k, _m(o, "b_glow", 0.5, 1.0), Vector3(0.05 * (k % 2), 0.12 + 0.16 * k, -0.44 - 0.06 * k))
+		for k in 7:   # long crow feathers, fanned up and back from each shoulder
+			var ang := -0.25 + 0.2 * k
+			var d := Vector3(side * cos(ang) * 0.75, 0.55 + 0.35 * sin(ang), -0.55 - 0.08 * k).normalized()
+			_ray(root, 0.09, 0.66 - 0.03 * absf(k - 3.0), black if k % 2 == 0 else dark, Vector3(side * 0.4, 0.22, -0.1), d, 0.012)
+			U.sphere(root, 0.045, _m(o, "b_glow", 0.4, 1.0), Vector3(side * 0.4, 0.22, -0.1) + d * (0.62 - 0.03 * absf(k - 3.0)))   # (a lime tip: black plumes vanished on dark floors)
+		U.sphere(root, 0.06, _m(o, "b_glow", 0.4, 1.0), Vector3(side * 0.4, 0.24, -0.08))
+	# the beak mask: a long pale beak, two round dark-glass eyes ringed in brass
+	var beak := _ray(root, 0.1, 0.36, _m(o, "bone", 0.6, 0.05), Vector3(0.0, 0.0, 0.36), Vector3(0, -0.55, 1.0), 0.0)
+	beak.scale = Vector3(0.9, 1.0, 1.0)
+	for sd in [-1.0, 1.0]:
+		var lens := U.sphere(root, 0.06, _m(o, "b_glow", 0.2, 1.2), Vector3(sd * 0.09, 0.07, 0.36))
+		lens.scale = Vector3(1.0, 1.0, 0.5)
+		var brass := U.cylinder(root, 0.07, 0.02, _m(o, "gold", 0.35, 0.2), Vector3.ZERO)
+		brass.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(sd * 0.09, 0.07, 0.34))
+	if wings:
+		return
+	# the censer: a brass lantern on a chain off the back, lime smoke curling up from it
+	_ray(root, 0.015, 0.36, _m(o, "silver", 0.3, 0.2), Vector3(0.12, 0.2, -0.42), Vector3(0.25, -1.0, -0.3), 0.015)
+	var cens := U.sphere(root, 0.15, _m(o, "gold", 0.3, 0.3), Vector3(0.2, -0.2, -0.52))
+	cens.scale = Vector3(1.0, 1.15, 1.0)
+	_ray(root, 0.1, 0.12, _m(o, "gold", 0.3, 0.3), Vector3(0.2, -0.04, -0.52), Vector3.UP, 0.0)
+	U.sphere(root, 0.08, _m(o, "b_glow", 0.3, 1.6), Vector3(0.2, -0.2, -0.62))
+	for k in 4:
+		U.sphere(root, 0.07 + 0.035 * k, _m(o, "b_glow", 0.5, 1.0), Vector3(0.2 + 0.07 * sin(k * 2.0), 0.04 + 0.2 * k, -0.56 - 0.07 * k))
 
 
-## Nightbloom: vines curling over the shoulders, night lilies on them opening upward, their
-## hearts glowing violet.
-static func _x_nightbloom(root: Node3D, o: String) -> void:
+## Nightbloom: vines curling over the shoulders, big night lilies opening on them, and a great
+## lily in full bloom standing on the back, its six petals open round a violet glowing heart.
+static func _x_nightbloom(root: Node3D, o: String, wings := false) -> void:
+	var vine := _m(o, "a", 0.7, 0.1)
+	var petal := _m(o, "lily", 0.5, 0.35)   # (pale lilac petals: green ones read as more leaves)
+	var heart := _m(o, "b_glow", 0.4, 1.6)
 	for side in [-1.0, 1.0]:
-		_arc(root, _m(o, "a", 0.7, 0.1), Vector3(side * 0.38, 0.12, -0.05), Vector3(side, 0, 0), Vector3(0, 0.6, -0.8).normalized(), 0.24, -1.2, 2.4, 9, 0.045, 0.03)
+		_arc(root, vine, Vector3(side * 0.38, 0.12, -0.05), Vector3(side, 0, 0), Vector3(0, 0.6, -0.8).normalized(), 0.26, -1.2, 2.4, 10, 0.055, 0.035)
 		for k in 2:
-			var at := Vector3(side * (0.5 - 0.1 * k), 0.28 + 0.08 * k, 0.1 - 0.3 * k)
+			var at := Vector3(side * (0.52 - 0.12 * k), 0.3 + 0.08 * k, 0.12 - 0.34 * k)
 			for p in 5:
 				var ang := TAU * p / 5.0
-				_ray(root, 0.07, 0.24, _m(o, "a_light", 0.6, 0.2), at, Vector3(cos(ang) * 0.6, 1.0, sin(ang) * 0.6))
-			U.sphere(root, 0.07, _m(o, "b_glow", 0.4, 1.6), at + Vector3(0, 0.06, 0))
-	_arc(root, _m(o, "a", 0.7, 0.1), Vector3(0, 0.1, -0.36), Vector3(1, 0, 0), Vector3.UP, 0.2, 0.0, PI, 7, 0.04, 0.04)
-	U.sphere(root, 0.09, _m(o, "b_glow", 0.4, 1.6), Vector3(0, 0.3, -0.38))
+				var pt := _ray(root, 0.1, 0.34, petal, at, Vector3(cos(ang) * 0.7, 1.0, sin(ang) * 0.7), 0.02)
+				pt.scale = Vector3(1.0, 1.0, 0.45)
+			U.sphere(root, 0.09, heart, at + Vector3(0, 0.07, 0))
+		for k in 3:   # leaves along the vine
+			var lf := U.sphere(root, 0.16, vine if k % 2 == 0 else _m(o, "leaf_light", 0.7, 0.1), Vector3(side * (0.36 + 0.06 * k), 0.18 - 0.1 * k, -0.22 + 0.2 * k))
+			lf.scale = Vector3(0.5, 0.12, 1.2)
+			lf.rotation = Vector3(0.3, side * 0.7, -side * 0.5)
+	if wings:
+		return
+	# the great lily on the back
+	var at := Vector3(0, 0.32, -0.5)
+	var face := Basis(Vector3.RIGHT, -0.55)   # (opening up and back, to the camera behind)
+	_arc(root, vine, Vector3(0, -0.2, -0.38), Vector3(1, 0, 0), Vector3.UP, 0.12, -0.6, 1.4, 6, 0.05, 0.06)
+	for p in 6:
+		var ang := TAU * p / 6.0
+		var d := face * Vector3(cos(ang) * 0.75, 0.75, sin(ang) * 0.75)
+		var big := _ray(root, 0.16, 0.6, petal, at, d, 0.03)
+		big.scale = Vector3(1.0, 1.0, 0.4)
+		var vein := _ray(root, 0.03, 0.5, heart, at + d.normalized() * 0.03, d, 0.01)
+		vein.scale = Vector3(1.0, 1.0, 0.5)
+	U.sphere(root, 0.14, heart, at + face * Vector3(0, 0.08, 0))
+	for k in 5:   # the stamens
+		var ang := TAU * k / 5.0
+		var d := face * Vector3(cos(ang) * 0.3, 1.0, sin(ang) * 0.3)
+		_ray(root, 0.015, 0.26, _m(o, "gold", 0.3, 0.4), at, d, 0.015)
+		U.sphere(root, 0.035, _m(o, "gold", 0.3, 0.6), at + d.normalized() * 0.27)
 
 
 ## Pacesetter: racing fins swept back off the shoulders, an orange stripe down each, and
