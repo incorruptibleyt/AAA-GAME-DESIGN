@@ -4981,7 +4981,9 @@ func _process(delta: float) -> void:
 	var meter := Game.chain_unlocked() and Game.state in [Game.State.PLAYING, Game.State.UPGRADE]
 	# With no chain going it stays faint (it sits over the far end of the room).
 	# Version 213: never fainter than 0.7, so the score can be read (0.35 was too faint).
-	var want := (1.0 if Game.chain > 1.01 or _broken_time > 0.0 else 0.7) if meter else 0.0
+	# Version 465 (review of 456, fix 6): hidden while no chain runs (a big "x1.0" and
+	# "SCORE 0" were the loudest words on the fight screen); it rises with the first chain.
+	var want := (1.0 if Game.chain > 1.01 or _broken_time > 0.0 else 0.0) if meter else 0.0
 	# Version 219 (review 4 fix 19): a boss at the top of the room (the Queen's throne end)
 	# stood under the chain and score. Then they go see-through so she can be read.
 	if want > 0.0 and _boss_near_top():
@@ -5014,9 +5016,15 @@ func _process(delta: float) -> void:
 		var in_boss := Game.boss_fight_on() and _boss_box.visible
 		_broken_label.modulate.a = 0.0 if in_boss else fade
 		_boss_broken.modulate.a = fade if in_boss else 0.0
-		_chain_label.modulate.a = 1.0 - _broken_label.modulate.a
+		# (v465: a sharp cross-fade, so the two words are never both readable at once)
+		_chain_label.modulate.a = clampf(1.0 - _broken_label.modulate.a * 2.0, 0.0, 1.0)
 		# (v429: the score steps aside too; CHAIN BROKEN was written over SCORE 126)
-		_score_label.modulate.a = 1.0 - _broken_label.modulate.a
+		_score_label.modulate.a = _chain_label.modulate.a
+		_score_cap.modulate.a = _score_label.modulate.a
+	else:
+		# (v465: after a break the box fades out empty; a big "x1.0" no longer shows on the way)
+		_chain_label.modulate.a = 1.0 if Game.chain > 1.01 else 0.0
+		_score_label.modulate.a = _chain_label.modulate.a
 		_score_cap.modulate.a = _score_label.modulate.a
 	# Tips, hints and callouts belong to the action: hide them while a menu or the
 	# blessing cards cover it, so they never show through ("PERFECT!" over the cards).
@@ -5252,6 +5260,8 @@ func set_wave(wave: int, total: int) -> void:
 	_wave_pips.queue_redraw()
 
 
+const WAVE_WORD_ONLY := true
+
 ## One pip per wave, right-aligned: done waves dim, this wave big and lit, later ones hollow.
 func _draw_wave_pips() -> void:
 	var n := _wave_total
@@ -5267,9 +5277,11 @@ func _draw_wave_pips() -> void:
 	var mid := _wave_pips.size.x - 12.0 - float(n - 1) * gap * 0.5
 	var word := "WAVE %d/%d" % [mini(_wave_now, n), n]
 	var tw := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	var at := Vector2(minf(mid - tw * 0.5, _wave_pips.size.x - 4.0 - tw), y + 32.0)
+	var at := Vector2(_wave_pips.size.x - 4.0 - tw, y + 14.0) if WAVE_WORD_ONLY else Vector2(minf(mid - tw * 0.5, _wave_pips.size.x - 4.0 - tw), y + 32.0)
 	_wave_pips.draw_string_outline(font, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, INK)
 	_wave_pips.draw_string(font, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.93, 0.82))
+	if WAVE_WORD_ONLY:
+		return   # (v465, review of 456 fix 6: the wave was told twice, pips and words)
 	for i in n:
 		var x := _wave_pips.size.x - 12.0 - float(n - 1 - i) * gap
 		var w := i + 1

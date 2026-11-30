@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-30h"
+const BUILD := "2026-11-30i"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2431,6 +2431,8 @@ func dash_nudge_active() -> bool:
 func _dash_nudge_check() -> void:
 	if _nudged_run or first_run or hero == null or hero.dead or not dash_unlocked() or state != State.PLAYING:
 		return
+	if floor_num > 4:
+		return   # (v465, review of 456 fix 6: deep in the game the dash is known; no tip over the fight)
 	if int(_rep.hits) - _room_hits < DASH_NUDGE_HITS or int(_rep.dash) > _room_dashes:
 		return
 	_nudged_run = true
