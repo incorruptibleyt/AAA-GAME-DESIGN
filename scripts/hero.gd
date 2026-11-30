@@ -645,11 +645,24 @@ func _shadow_volley() -> void:
 	# knives leaves with its own violet ring racing out, so the move is seen to start.
 	var shadow := Color(0.78, 0.88, 1.0)   # (v464, review of 456 fix 5: cold steel; violet-pink read as danger in a fight)
 	Fx.floor_swirl(global_position, shadow, 2.4, 1.0)
-	Fx.impact(center(), shadow.lerp(Color.WHITE, 0.4), 2.0)
 	Fx.magic(center(), Color(0.12, 0.14, 0.22), 16)
 	var aim_at = _pack_spot([], 3.0)
+	if aim_at == null:
+		# (v472: nobody within 11 m: the fan still flies at the nearest skeleton, not a ring of
+		# knives round the Rogue into bare floor)
+		var nf := _nearest_foe(global_position)
+		if nf != global_position:
+			aim_at = nf
 	if aim_at != null and (aim_at as Vector3).distance_to(global_position) < 0.8:
 		aim_at = null   # (a pack all round the Rogue: the full ring hits more)
+	# v472 (review of 469, fix 3): the pop of light no longer sits on the Rogue (it whited the
+	# hero out); it bursts a step towards the pack, where the knives go.
+	var pop_at := center()
+	if aim_at != null:
+		var fw: Vector3 = (aim_at as Vector3) - global_position
+		fw.y = 0.0
+		pop_at += fw.normalized() * 1.3
+	Fx.impact(pop_at, shadow.lerp(Color.WHITE, 0.4), 1.4)
 	for wave in volley_rings:
 		get_tree().create_timer(0.22 * wave, false).timeout.connect(func():
 			if dead:
@@ -667,7 +680,7 @@ func _shadow_volley() -> void:
 					d = to.normalized().rotated(Vector3.UP, deg_to_rad(-60.0 + 120.0 * (i + wave * 0.33) / 11.0))
 				var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 1.1 + d * 0.5, d, damage * 1.4 * Game.chain, bolt_speed, bolt_color.lerp(Color(0.9, 0.95, 1.0), 0.45), bolt_size, "Shot", "volley")
 				p.pierce = pierce + 1
-				p.push = bolt_push
+				p.push = maxf(bolt_push, 6.0)   # (v472: each knife shoves what it hits, so the volley is seen landing)
 				p.recall_after(QUIVER_TURN if perks.has("quiver") else 0.0))   # Shadow Quiver (version 308)
 	if perks.has("quiver"):
 		get_tree().create_timer(QUIVER_TURN + 0.05, false).timeout.connect(func():
@@ -798,13 +811,27 @@ func _meteors() -> void:
 		var spot = _pack_spot(spots, 2.6)
 		if spot == null:
 			break
-		spots.append(spot)
+		# v472 (review of 469, fix 3): onto the skeleton nearest the middle of the pack (the middle
+		# itself was sometimes a pillar between two skeletons, and the rock landed on its top)
+		spots.append(_nearest_foe(spot))
 	if spots.is_empty():
 		spots.append(global_position - basis.z * 3.0)   # nothing around: one meteor lands in front so the move isn't wasted
 	for i in spots.size():
 		var spot: Vector3 = spots[i]
 		spot.y = 0.0
 		get_tree().create_timer(0.15 * i, false).timeout.connect(func(): _meteor(spot))
+
+
+func _nearest_foe(at: Vector3) -> Vector3:
+	var best := at
+	var bd := INF
+	for a: Actor in Actor.all:
+		if a.team == Team.UNDEAD and a.can_be_hit():
+			var d := a.global_position.distance_to(at)
+			if d < bd:
+				bd = d
+				best = a.global_position
+	return best
 
 
 ## v467 (fix 8): the middle of the biggest pack of skeletons in reach (within 11 m; a boss
@@ -1275,6 +1302,15 @@ func _whirlwind(delta: float) -> void:
 		if _spin_waves > 0:
 			_spin_waves = 0
 			Fx.floor_swirl(global_position, bolt_color, WHIRL_R * 0.85, 3.5)   # (v467, fix 8: the spin leaves its mark where it ends)
+			# v472 (review of 469, fix 3): the spin ends in a blast that throws the ring of
+			# skeletons round it back (they stood just outside the blades, untouched).
+			if not dead:
+				Fx.shockwave(global_position, Color(1.0, 0.97, 0.88), WHIRL_R + 1.4, 0.3)
+				Fx.dust_ring(global_position, Color(0.78, 0.72, 0.66, 0.75), WHIRL_R + 1.0)
+				Sfx.play("boom", 0.5, 1.2)
+				for a: Actor in Actor.all.duplicate():
+					if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(global_position) < WHIRL_R + 1.4 + a.radius:
+						_special_hit(a, damage * 1.2, global_position, 12.0)
 
 
 ## Endless Whirl (version 308): the whirlwind drags skeletons (not bosses) in towards the
