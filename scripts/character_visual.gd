@@ -757,7 +757,7 @@ func _set_flash(on: bool) -> void:
 		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never;\n" \
 			+ "uniform float white = 0.0;\n" \
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tALBEDO = mix(vec3(1.0, 0.16, 0.1), vec3(1.0), white);\n\tALPHA = clamp(pow(rim, 1.4) * 1.5 + 0.2 + white * 0.2, 0.0, 0.92);\n}\n"   # (v437: 0.42 red over the body read as a red jelly blob; a hot red edge round the hero now)
+			+ "\tALBEDO = mix(vec3(1.0, 0.16, 0.1), vec3(1.0), white);\n\tALPHA = clamp(pow(rim, 1.2) * 1.7 + 0.03 + white * 0.2, 0.0, 0.92);\n}\n"   # (v474, review of 469 fix 5: a red EDGE round the hurt hero; at 0.2 over the body a hurt Mage turned all red and lost the hero colour)   # (v437: 0.42 red over the body read as a red jelly blob; a hot red edge round the hero now)
 		_hero_flash_mat = ShaderMaterial.new()
 		_hero_flash_mat.shader = sh
 	var warm := not (Floors.hot() or Floors.blood_moon()) and _warm_pop_mat != null

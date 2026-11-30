@@ -1732,6 +1732,14 @@ func _slash(fwd: Vector3, half: float, reach: float, col: Color) -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = _arc_mesh(half, 0.5, true)
 	var mat := _arc_material(Color(col.r, col.g, col.b, 1.0).lerp(Color.WHITE, 0.35))
+	# v474 (review of 469, fix 5: in a pile the hero turned a washed ghost under the swing's
+	# own white arc): the arc draws after the hero's x-ray mark and skips the pixels where the
+	# hero's body shows (stencil 2), so the swing never washes over the hero.
+	mat.render_priority = 11
+	mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+	mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_READ
+	mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_NOT_EQUAL
+	mat.stencil_reference = 2
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(m)
