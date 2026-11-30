@@ -61,6 +61,8 @@ var _set_title: Label
 var _badges: Array[VBoxContainer] = []
 
 
+var _more_btn: Button
+
 func _init() -> void:
 	color = Color(0.04, 0.01, 0.02, 0.98)
 	if Events.frost():
@@ -148,7 +150,8 @@ func _build_main() -> void:
 	# The road: the bar (its stars are the set's pieces) and the next prize under it.
 	var road := _tight(col)
 	_road_bar = EventArt.RoadBar.new()
-	_road_bar.custom_minimum_size = Vector2(470, 68)
+	_road_bar.custom_minimum_size = Vector2(470, 100)   # (v469: room for the prize pictures under the words)
+	_road_bar._text.offset_bottom = -44
 	_road_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_road_bar.pressed.connect(func():
 		Sfx.play("click")
@@ -173,6 +176,13 @@ func _build_main() -> void:
 	col.add_child(_caskets)
 	_casket_note = Hud.label("", 16, DIM)
 	col.add_child(_casket_note)
+	# v469 (review of 456, fix 10, "rules folded away"): the Queen Hunt and the chapters fold
+	# under one button, so the screen is the set, PLAY and the road (a wall of 14 lines of
+	# tiers and chapters stood under PLAY).
+	_more_btn = Hud.button("QUEEN HUNT  ·  CHAPTERS  +", 20, Color(0.16, 0.08, 0.1, 0.97), Color(1.0, 0.82, 0.74))
+	_more_btn.custom_minimum_size = Vector2(380, 58)
+	_more_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(_more_btn)
 	# The Queen Hunt: the open tiers, then the locked ones in one line.
 	var hunt := _card(col, "QUEEN HUNT", "Straight to the Queen, with blessings to start. Each tier pays in full once a day.")
 	_hunt_head = hunt.get_child(0)
@@ -191,6 +201,17 @@ func _build_main() -> void:
 	ch.add_child(_chapters)
 	_chapter_note = Hud.label("", 16, TEXT)
 	ch.add_child(_chapter_note)
+	var folded: Array[Control] = [hunt.get_parent(), ch.get_parent()]
+	for f in folded:
+		f.visible = false
+	_more_btn.pressed.connect(func():
+		Sfx.play("click")
+		var open := not folded[0].visible
+		for f in folded:
+			f.visible = open
+		_more_btn.text = "QUEEN HUNT  ·  CHAPTERS  " + ("-" if open else "+")
+		if open:
+			_show_folded(folded[0]))
 	var pad := Control.new()
 	pad.custom_minimum_size = Vector2(0, 8)
 	col.add_child(pad)
@@ -322,8 +343,11 @@ func _fill_set(cfg: ConfigFile) -> void:
 		badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		badge.setup(id, str(st.look[0]), str(st.look[1]), base, got, reached)
 		v.add_child(badge)
-		v.add_child(Hud.label(HeroStyle.item_label(id, str(st.look[0]), str(st.look[1])), 16, TEXT if got or reached else DIM.lightened(0.2)))
-		var need := Hud.label("FOUND" if got else ("ON THE ROAD!" if reached else Hud.thousands(int(st.at))), 16, GOLD if got or reached else DIM)
+		# (v469, fix 10: two lines at most, the name on one; the price says what it is in)
+		var nm := Hud.label(HeroStyle.item_label(id, str(st.look[0]), str(st.look[1])), 15, TEXT if got or reached else DIM.lightened(0.2))
+		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.add_child(nm)
+		var need := Hud.label("FOUND" if got else ("ON THE ROAD!" if reached else "%s %s" % [Hud.thousands(int(st.at)), Events.word("unit")]), 15, GOLD if got or reached else DIM)
 		need.autowrap_mode = TextServer.AUTOWRAP_OFF
 		v.add_child(need)
 	_set_title.text = "%s  %d/4  ·  for every hero" % [Events.word("set").to_upper(), found]
@@ -332,6 +356,13 @@ func _fill_set(cfg: ConfigFile) -> void:
 
 
 ## A near-black card with a heading and a line of text; returns its column.
+## Scroll the screen so the panels the button just opened come into view.
+func _show_folded(c: Control) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(c) and _scroll:
+		_scroll.ensure_control_visible(c)
+
+
 func _card(parent: Control, heading: String, text: String) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -487,9 +518,16 @@ func refresh(cfg: ConfigFile) -> void:
 	var road_end := int(Events.road()[Events.road().size() - 1].at)
 	_road_bar.set_road(s, road_end if ni < Events.road().size() else 0, clampf(float(s) / float(road_end), 0.0, 1.0), ready)
 	var marks := []
+	var who := Heroes.selected(cfg)
 	for st: Dictionary in Events.road():
 		if str(st.kind) == "look":
-			marks.append([float(st.at) / float(road_end), s >= int(st.at)])
+			var m := [float(st.at) / float(road_end), s >= int(st.at), null]
+			marks.append(m)
+			# (v469: the piece's own picture on its stop, LookShots)
+			LookShots.want(who, str(st.look[0]), str(st.look[1]), func(tex: Texture2D):
+				m[2] = tex
+				if is_instance_valid(_road_bar):
+					_road_bar.queue_redraw())
 	_road_bar.marks = marks
 	if ready > 0:
 		_road_sub.text = "%d prize%s ready to claim. Tap the road!" % [ready, "" if ready == 1 else "s"]

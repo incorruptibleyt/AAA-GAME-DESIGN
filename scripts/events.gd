@@ -720,7 +720,7 @@ static func open_casket(cfg: ConfigFile, rng: RandomNumberGenerator = null, e: D
 				out.look = look
 				out.preview = HeroStyle.dressed(Heroes.get_hero(id), picks)
 				out.hero = id
-				out.text = "NEW LOOK: %s\nThe %s, early!\nWear it in HEROES > STYLE > NEW." % [HeroStyle.item_label(id, look[0], look[1]), word("set", e)]
+				out.text = "NEW LOOK: %s\nThe %s, early! Find it in HEROES, STYLE." % [HeroStyle.item_label(id, look[0], look[1]), word("set", e)]
 	return out
 
 

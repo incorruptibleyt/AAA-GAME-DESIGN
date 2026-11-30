@@ -21,12 +21,12 @@ const LOOP_REROLLS := 2
 ## shade you can't hurt comes for you while you stand still, stalker.gd) and Night (the crypt goes
 ## dark and only the hero's lantern lights it). Haste and Ash are gone; Night keeps its id.
 const OMENS := [
-	{"id": "graves", "title": "Omen of Graves", "text": "Fallen skeletons burst into bone spikes a moment later", "short": "Graves burst\ninto spikes"},
-	{"id": "stalker", "title": "Omen of the Stalker", "text": "A shade you can't hurt creeps closer while you stand still", "short": "A shade hunts\nyou when still"},
-	{"id": "night", "title": "Omen of Night", "text": "The crypt goes dark: only your lantern lights the way", "short": "The crypt\ngoes dark"},
-	{"id": "bones", "title": "Omen of Bones", "text": "Skeletons have 25% more health"},
-	{"id": "blades", "title": "Omen of Blades", "text": "Skeletons hit 25% harder"},
-	{"id": "horde", "title": "Omen of the Horde", "text": "One more skeleton every wave"},
+	{"id": "graves", "title": "Omen of Graves", "text": "Fallen skeletons burst into bone spikes a moment later", "short": "Graves burst"},
+	{"id": "stalker", "title": "Omen of the Stalker", "text": "A shade you can't hurt creeps closer while you stand still", "short": "A shade hunts you"},
+	{"id": "night", "title": "Omen of Night", "text": "The crypt goes dark: only your lantern lights the way", "short": "The crypt goes dark"},
+	{"id": "bones", "title": "Omen of Bones", "text": "Skeletons have 25% more health", "short": "Foes +25% health"},
+	{"id": "blades", "title": "Omen of Blades", "text": "Skeletons hit 25% harder", "short": "Foes hit 25% harder"},
+	{"id": "horde", "title": "Omen of the Horde", "text": "One more skeleton every wave", "short": "+1 foe every wave"},
 	{"id": "gold", "title": "Omen of Gold", "text": "Twice the elites, +50% coins"},
 ]
 

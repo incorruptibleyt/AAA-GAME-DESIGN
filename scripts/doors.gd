@@ -71,20 +71,20 @@ static func describe(door: Dictionary, rerolls := -1) -> Dictionary:
 				"color": Color(1.0, 0.82, 0.3), "icon": "greed", "family": "bone"}
 		"shrine":
 			# version 212 (critic fix #5): says how many you have
-			var text := "+1 reroll\nfor the blessings" if rerolls < 0 else "+1 blessing reroll\n(you have %d)" % rerolls
+			var text := "+1 reroll\nfor the blessings" if rerolls < 0 else "+1 blessing reroll\nYou have %d" % rerolls
 			return {"title": "Shrine", "text": text, "color": Color(0.6, 0.75, 1.0),
 				"icon": "door_shrine", "family": "bolt"}
 		"champion":
-			return {"title": "Champion's Door", "text": "An elite waits.\nNext pick: rare\nor better",
+			return {"title": "Champion's Door", "text": "An elite waits.\nThen a rare pick",
 				"color": Color(1.0, 0.55, 0.3), "icon": "door_champion", "family": "bolt"}
 		"dark":
-			return {"title": "Dark Room", "text": "Lit only round you.\nPick 2 blessings\nafter it",
+			return {"title": "Dark Room", "text": "Lit only round you.\n2 blessings after",
 				"color": Color(0.62, 0.66, 1.0), "icon": "door_dark", "family": "frost"}
 		"traps":
-			return {"title": "Trap Hall", "text": "Spike rows fire\nacross the hall.\nFull heal after it",
+			return {"title": "Trap Hall", "text": "Spike rows fire.\nFull heal after",
 				"color": Color(1.0, 0.5, 0.38), "icon": "door_traps", "family": "flame"}
 		"cursed":
-			return {"title": "Cursed Door", "text": "%s\nuntil the boss.\n+%d%% coins" % [omen_text(str(door.get("omen", "blades"))), roundi(CURSED_COINS * 100)],
+			return {"title": "Cursed Door", "text": "%s\n+%d%% coins" % [omen_text(str(door.get("omen", "blades"))), roundi(CURSED_COINS * 100)],
 				"color": Color(0.85, 0.5, 1.0), "icon": "greed", "family": "bolt"}
 	return {}
 
@@ -121,5 +121,5 @@ static func room_tip(door: Dictionary) -> String:
 			for x: Dictionary in Loops.OMENS:
 				if x.id == str(door.get("omen", "")):
 					o = x
-			return "Cursed: %s. +%d%% coins" % [str(o.get("text", "")), roundi(CURSED_COINS * 100)]
+			return "Cursed until the boss: %s. +%d%% coins" % [str(o.get("text", "")), roundi(CURSED_COINS * 100)]
 	return ""

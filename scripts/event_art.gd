@@ -284,9 +284,20 @@ class RoadBar extends Button:
 			shine.set_corner_radius_all(10)
 			draw_style_box(shine, Rect2(inner.position + Vector2(4, 3), Vector2(maxf(w - 8.0, 0.0), inner.size.y * 0.38)))
 		# The set's pieces, on the bar's lower edge (under the words).
+		# v469 (review of 456, fix 10, "event road prize pictures"): each stop is a round
+		# picture of the piece it gives (four identical stars before); a star until the picture
+		# is made.
+		var rad := 19.0
 		for m: Array in marks:
-			var x := clampf(inner.position.x + inner.size.x * float(m[0]), inner.position.x + 12.0, inner.end.x - 10.0)
-			EventArt.draw_star(self, Vector2(x, r.size.y - 9.0), 10.0, bool(m[1]))
+			var x := clampf(inner.position.x + inner.size.x * float(m[0]), inner.position.x + rad + 4.0, inner.end.x - rad)
+			var c := Vector2(x, r.size.y - rad - 2.0)
+			var tex: Texture2D = m[2] if m.size() > 2 else null
+			if tex == null:
+				EventArt.draw_star(self, c, 10.0, bool(m[1]))
+				continue
+			draw_circle(c, rad + 3.0, Hud.GOLD if bool(m[1]) else Color(0.42, 0.3, 0.3))
+			draw_circle(c, rad, Color(0.12, 0.07, 0.1))
+			draw_texture_rect(tex, Rect2(c - Vector2(rad, rad) * 1.15, Vector2(rad, rad) * 2.3), false, Color(1, 1, 1, 1.0 if bool(m[1]) else 0.75))
 		EventArt.draw_shard(self, Vector2(26, r.size.y * 0.5 - 3.0), r.size.y * 0.62)
 
 	func _process(_d: float) -> void:

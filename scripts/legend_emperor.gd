@@ -483,7 +483,7 @@ static func crown(id: String, y: float) -> Node3D:
 		holder.position = out * (r + 0.03) + Vector3(0, band_y + 0.04, 0)
 		holder.rotation.y = a
 		c.add_child(holder)
-		skull(holder, 0.3 if i == 0 else 0.24, Vector3.ZERO)
+		skull(holder, 0.4 if i == 0 else 0.24, Vector3(0, 0.06, 0) if i == 0 else Vector3.ZERO)   # (v469: the front one a crest over the face)
 		var b := a + TAU / 10.0
 		var spike := Node3D.new()
 		spike.position = Vector3(sin(b), 0, cos(b)) * r + Vector3(0, band_y + 0.07, 0)
@@ -504,8 +504,9 @@ static func crown(id: String, y: float) -> Node3D:
 	# Version 426 (re-review of v420, fix 9): the Emperor wears a skull for a face, under the
 	# crown, its eyes burning: a crown on the hero's own bald, smiling face was "the worst
 	# thing in the menus".
-	var mask := skull(c, EMPEROR_MASK, Vector3(0, base + MASK_Y, 0.1 + MASK_Z), true)
-	mask.name = "EmperorMask"
+	# v469 (review of 456, fix 10, "the Emperor shows the hero's face"): no skull over the face
+	# any more (critics: the top prize "makes the hero look like an enemy"); the hero's own
+	# face looks out from under the crown of skulls, its front skull grown into a crest.
 	_fx(c)
 	return c
 

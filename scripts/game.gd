@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-30l"
+const BUILD := "2026-11-30m"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5445,6 +5445,14 @@ func _open_records() -> void:
 		["Bone Drops opened", Hud.thousands(int(cfg.get_value(Drops.SECTION, "opened", 0)))],
 		["Daily Crypt streak", "%d day%s" % [Curses.streak(cfg), "" if Curses.streak(cfg) == 1 else "s"]],
 	]
+	# v469 (review of 456, fix 10: "Records with no zeros next to 23 wins"): once anything is
+	# on the board, a record still at nothing is left off the list (a 0, "-", "0m 00s" or
+	# "0 days" read as a broken count beside 23 bosses defeated); a new player sees them all.
+	var any := false
+	for r: Array in rows:
+		any = any or not _blank_record(str(r[1]))
+	if any:
+		rows = rows.filter(func(r: Array) -> bool: return not _blank_record(str(r[1])))
 	var since := str(cfg.get_value(RECORDS, "since", ""))
 	var note := ""
 	if since.length() == 10:
@@ -5452,6 +5460,10 @@ func _open_records() -> void:
 		var m := clampi(since.substr(5, 2).to_int(), 1, 12)
 		note = "Runs, skeletons, time, combo and coins\nare counted from %s %d, %s." % [MONTHS[m - 1], since.substr(8, 2).to_int(), since.substr(0, 4)]
 	hud.show_records(true, rows, note)
+
+
+static func _blank_record(v: String) -> bool:
+	return v in ["0", "-", "0m 00s", "0 days", "x0"]
 
 
 ## "2h 05m" or "12m 30s".
@@ -7623,7 +7635,7 @@ func _legend_buy(id: String) -> void:
 	coins -= price
 	cfg.set_value("stats", "coins", coins)
 	Legends.give(cfg, id)
-	Legends.wear(cfg, id)   # (bought for a fortune: worn at once)
+	# (v469: no longer worn at once; the vault moment ends on WEAR IT, DropScreen._vault_moment)
 	write_save(cfg)
 	print("[legend] bought %s for %d" % [id, price])
 	Telemetry.step("legend_" + id)
@@ -7884,7 +7896,7 @@ func next_goal() -> String:
 		# (Version 398: one short line. It was two lines, "NEXT: turn on a Curse in MODES,
 		# then beat the floor 5 boss to win the title Cursed", the longest thing on the title.)
 		if int(reward.level) <= 1:
-			return "NEXT: beat floor %d with a Curse on (in MODES)" % Store.FREE_FLOORS
+			return "NEXT: beat floor %d with a Curse (MODES)" % Store.FREE_FLOORS
 		return "NEXT: beat floor %d on Curse Level %d (MODES)" % [Store.FREE_FLOORS, int(reward.level)]
 	if not cheapest.is_empty():
 		return "NEXT: %d more coins for %s" % [int(cheapest.cost) - coins, cheapest.name]

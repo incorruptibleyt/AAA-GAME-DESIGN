@@ -370,6 +370,8 @@ const WEAPON_TURN := -0.3
 
 func show_offer(o: Dictionary) -> void:
 	_offer = o
+	_wear.modulate.a = 1.0   # (a vault moment left before its end hides the button: _vault_moment)
+	_wear.scale = Vector2.ONE
 	_feat_mode = false
 	_feat_queue.clear()
 	visible = true
@@ -480,19 +482,72 @@ func _lock_wear(on: bool) -> void:
 ## Bought: coins fly out of the purse, and BUY turns into WEAR IT.
 func offer_bought(coins_left: int) -> void:
 	_offer.owned = true
-	if _offer.get("legend", false):
-		_offer.worn = true   # (Game._legend_buy wears it at once)
+	var legend: bool = _offer.get("legend", false)
+	if legend:
+		_offer.worn = false   # (v469: WEAR IT ends the moment; Game._legend_buy no longer wears it)
 	_set_purse(coins_left)
 	_offer_buttons()
-	_head.text = "YOURS!"
-	_flash = 0.8
+	_head.text = "UNLOCKED!" if legend else "YOURS!"
+	_flash = 1.0 if legend else 0.8
 	_pop = 1.0
-	_white_flash(0.4)
+	_white_flash(0.85 if legend else 0.4, 0.9 if legend else 0.4)
 	if _offer.look.size() >= 2:
 		_look.reveal(str(_offer.look[0]))
 	Sfx.play("victory", 0.8)
 	if Game.vibration:
-		Input.vibrate_handheld(60)
+		Input.vibrate_handheld(60 if not legend else 140)
+	if legend:
+		_vault_moment()
+
+
+## Version 469 (review of 456, fix 10, "a vault unlock moment ending on WEAR IT"): a Legend
+## Vault look bought for a fortune got the same 0.4 s flash and still "YOURS!" screen as a
+## 1,100-coin Bazaar outfit, its big green button TAKE IT OFF. Now: a long white burst, a ring
+## of gold light racing out from the pedestal, a second chime as the hero turns to show it,
+## and only then WEAR IT pops up, big and green.
+func _vault_moment() -> void:
+	_wear.disabled = true
+	_wear.modulate.a = 0.0
+	var ring := _VaultRing.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Hud.full(ring)
+	add_child(ring)
+	move_child(ring, get_child_count() - 1)
+	ring.centre = _look.get_global_rect().get_center() - get_global_rect().position if _look else size * 0.4
+	var tw := create_tween()
+	tw.tween_property(ring, "t", 1.0, 1.1).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(ring.queue_free)
+	var later := create_tween()
+	later.tween_interval(0.9)
+	later.tween_callback(func() -> void:
+		Sfx.play("upgrade", 0.9)
+		_white_flash(0.35, 0.3))
+	later.tween_interval(0.7)
+	later.tween_callback(func() -> void:
+		_wear.disabled = false
+		_wear.pivot_offset = _wear.size * 0.5
+		_wear.scale = Vector2(0.6, 0.6))
+	later.tween_property(_wear, "modulate:a", 1.0, 0.15)
+	later.parallel().tween_property(_wear, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The gold rings racing out from the pedestal in the vault moment.
+class _VaultRing extends Control:
+	var centre := Vector2.ZERO
+	var t := 0.0:
+		set(v):
+			t = v
+			queue_redraw()
+
+	func _draw() -> void:
+		var far := size.length() * 0.6
+		for k in 3:
+			var u := clampf(t * 1.25 - k * 0.12, 0.0, 1.0)
+			if u <= 0.0:
+				continue
+			var a := (1.0 - u) * 0.9
+			draw_arc(centre, 40.0 + far * u, 0.0, TAU, 96, Color(1.0, 0.84, 0.4, a), 18.0 * (1.0 - u) + 3.0, true)
+		draw_circle(centre, 160.0 * (1.0 - t), Color(1.0, 0.95, 0.8, (1.0 - t) * 0.6))
 
 
 func _next_feat() -> void:
@@ -510,7 +565,7 @@ func _next_feat() -> void:
 	_pity.text = ""
 	_rarity.text = str(f.name).to_upper()
 	_rarity.label_settings.font_color = Hud.GOLD
-	_prize.text = "NEW LOOK: %s\nEarned, never sold. Wear it in HEROES > STYLE > NEW." % str(f.label)
+	_prize.text = "NEW LOOK: %s\nEarned, never sold. Find it in HEROES, STYLE." % str(f.label)
 	_prize.label_settings.font_color = Color(0.75, 0.97, 1.0)
 	_prize.label_settings.font_size = 22
 	_odds.visible = false
