@@ -8099,6 +8099,7 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 		# (v456, review of 446 fix 10: the coins fly at once, not after the score and three
 		# tiles have counted, 2.5 s in)
 		_pay_wait = PAY_AFTER if victory and not offer and Game.run_coins > 0 else -1.0
+		_pay_full = _pay_wait >= 0.0
 	else:
 		_payout.land_all()
 	if not v:
@@ -8703,7 +8704,7 @@ func _tally_text(upto: int, k: float) -> String:
 			out.append(line)
 		else:
 			var m := _tally_number(line)
-			if m == null:
+			if m == null or not _counts_line(i):
 				out.append(line)
 			else:
 				var full := int(m.get_string().replace(",", ""))
@@ -8714,6 +8715,16 @@ func _tally_text(upto: int, k: float) -> String:
 
 var _pay_wait := -1.0
 const PAY_AFTER := 0.45
+## Version 462 (review of 456, fix 3): on a paid win the COINS tile shows its full count at
+## once (it counted up from 0 in turn, so coins poured out of a tile still reading 0 and the
+## purse was full before the tile).
+var _pay_full := false
+
+
+func _counts_line(i: int) -> bool:
+	if _pay_full and _tally[i].begins_with("Coins this run"):
+		return false
+	return _tally_number(_tally[i]) != null
 
 
 ## v456: pays the run's coins from the COINS tile into the purse PAY_AFTER seconds in.
@@ -8743,7 +8754,7 @@ func _update_tally(delta: float) -> void:
 		_tally_i = -1
 		_fit_end.call_deferred()   # a long line that wraps once shown can make it taller
 		return
-	var counts := _tally_number(_tally[_tally_i]) != null
+	var counts := _counts_line(_tally_i)
 	var dur := 0.5 if counts else 0.12
 	var was := _tally_t
 	_tally_t += delta
