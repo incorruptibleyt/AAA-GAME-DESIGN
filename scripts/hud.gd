@@ -1353,9 +1353,22 @@ func _build_hud() -> void:
 	chunky(_boss_broken.label_settings)
 	_boss_broken.label_settings.outline_size = 6
 	_boss_broken.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_boss_broken.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	# (v481, review of 479 fix 2: dark red on the dark floor could not be read; now a light
+	# red word on a dark plate that hugs it, centred under the boss bar)
+	_boss_broken.label_settings.font_color = Color(1, 0.6, 0.5)
+	_boss_broken.label_settings.outline_color = Color(0.12, 0.0, 0.03)
+	var bbp := StyleBoxFlat.new()
+	bbp.bg_color = Color(0.06, 0.01, 0.03, 0.85)
+	bbp.set_corner_radius_all(8)
+	bbp.content_margin_left = 12
+	bbp.content_margin_right = 12
+	bbp.content_margin_top = 2
+	bbp.content_margin_bottom = 2
+	_boss_broken.add_theme_stylebox_override("normal", bbp)
+	_boss_broken.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_boss_broken.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_boss_broken.offset_top = 4
-	_boss_broken.offset_bottom = 30
+	_boss_broken.offset_bottom = 34
 	_boss_broken.modulate.a = 0.0
 	_boss_box.add_child(_boss_broken)
 	_boss_box.visible = false
@@ -5085,6 +5098,11 @@ func _process(delta: float) -> void:
 	# Version 213 (hardest review fix #9): one word at a time over the action. A callout that
 	# came while another word, the room banner or the phase card was up waits its turn.
 	# (v216: only during play, and only once the banner is fully gone.)
+	if not _banner_wait.is_empty() and (_perfect_lbl == null or not _perfect_lbl.visible):
+		var bw: Array = _banner_wait
+		_banner_wait = []
+		if Game.state == Game.State.PLAYING:
+			banner(bw[0], bw[1])
 	if _callout_time <= 0.0 and not _callout_queue.is_empty() and _banner_time <= 0.0 \
 			and not _phase_showing() and Game.state == Game.State.PLAYING:
 		var q: Array = _callout_queue.pop_front()
@@ -5342,6 +5360,13 @@ func clear_banner() -> void:
 
 
 func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
+	# Version 481 (review of 479 fix 2): a word over the hero (WHIRLWIND!, SHIELD SLAM!) and
+	# a room or wave banner ("Wave 3") stacked on the hero; the banner now waits for the word.
+	if Game.state == Game.State.PLAYING and _perfect_lbl != null and _perfect_lbl.visible \
+			and _perfect_lbl.modulate.a > 0.2:
+		_banner_wait = [text, col]
+		return
+	_banner_wait = []
 	# A-7: the banner takes the spot, so a callout still showing there fades out now.
 	_callout_time = minf(_callout_time, 0.25)
 	_banner.text = text
@@ -5534,6 +5559,7 @@ func callout(text: String, col := Color(0.6, 0.95, 1.0), fight := false) -> void
 
 
 var _callout_queue: Array = []
+var _banner_wait: Array = []   # v481: a banner waiting for the word over the hero
 
 ## Version 213: true while the boss's half-health card is up.
 func _phase_showing() -> bool:
@@ -5761,7 +5787,9 @@ func _place_perfect(rise: float) -> void:
 	_perfect_lbl.position = at - Vector2(_perfect_lbl.size.x * 0.5, _perfect_lbl.size.y + rise)
 	# Version 213: kept inside the screen ("PERFE" was cut off by the edge).
 	var w := get_viewport().get_visible_rect().size.x
-	_perfect_lbl.position.x = clampf(_perfect_lbl.position.x, 8.0, maxf(8.0, w - _perfect_lbl.size.x - 8.0))
+	# (v481: 24 px, as the word pops in at up to twice its size from its centre)
+	var pad := 24.0 + _perfect_lbl.size.x * maxf(_perfect_lbl.scale.x - 1.0, 0.0) * 0.5
+	_perfect_lbl.position.x = clampf(_perfect_lbl.position.x, pad, maxf(pad, w - _perfect_lbl.size.x - pad))
 	# Version 471 (review of 469, fix 2): never on top of the danger line over the hero's head.
 	if danger_caption_up():
 		var st := Rect2(_status_box.position, _status_box.size)

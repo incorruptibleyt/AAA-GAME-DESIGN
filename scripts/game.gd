@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-30x"
+const BUILD := "2026-11-30y"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4284,6 +4284,9 @@ var _swipe_tips := 0
 
 func on_swipe_warning() -> void:
 	if not first_run or floor_num != 1 or hud.tip_busy():
+		return
+	# (v481, review of 479 fix 2: in the King's fight the tip sat on his sword sweep)
+	if is_instance_valid(boss) and not boss.dead:
 		return
 	if dash_unlocked():
 		if _swipe_tips < 2:
