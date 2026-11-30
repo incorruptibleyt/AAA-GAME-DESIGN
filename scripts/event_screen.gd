@@ -156,8 +156,8 @@ func _build_main() -> void:
 	# The road: the bar (its stars are the set's pieces) and the next prize under it.
 	var road := _tight(col)
 	_road_bar = EventArt.RoadBar.new()
-	_road_bar.custom_minimum_size = Vector2(480, 128)   # (v479: the words on top, a thick track under them)
-	_road_bar._text.offset_bottom = -84
+	_road_bar.custom_minimum_size = Vector2(480, 156)   # (v479: the words on top, a thick track under them; v485: the pieces on posts between)
+	_road_bar._text.offset_bottom = -116
 	_road_bar._text.offset_top = 6
 	_road_bar._text.offset_left = 56
 	_road_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -600,7 +600,8 @@ func refresh(cfg: ConfigFile) -> void:
 	# 222 (critique fix 5): one plain line instead, true to what is left today.
 	_casket_note.text = _casket_line(cfg, e, live)
 	_casket_note.visible = false   # (v479: in the Hunt card, under the faces)
-	_hunt_text.text += ("\n" + _casket_note.text) if n <= 0 and _casket_note.text != "" else ""
+	# (v485, review of 479 fix 7, "one rule line": the casket line is gone from the Hunt card;
+	# each tier's row already says what its first win pays)
 	# Chapters.
 	for c in _chapters.get_children():
 		_chapters.remove_child(c)
@@ -665,7 +666,10 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 2)
-	var d := 78.0 if eclipse else 64.0
+	# v485 (review of 479, fix 7, "the ladder escalates"): the Queen grows tier by tier, a
+	# fiercer blaze behind each, a padlock on a locked tier and a gold tick on a beaten one
+	# (five copies of one picture, told apart only by a ring colour before).
+	var d := 84.0 if eclipse else 50.0 + 6.0 * t
 	var holder := Control.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.custom_minimum_size = Vector2(d, d)
@@ -675,6 +679,9 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 	var ring := Hud.GOLD if beaten else (Color(1.0, 0.45, 0.2) if eclipse else Color(0.9, 0.16, 0.18))
 	if not open and not beaten:
 		ring = Color(0.32, 0.22, 0.24)
+	var halo := TierArt.new(t, eclipse, open or beaten, "back")
+	halo.size = Vector2(d, d)
+	holder.add_child(halo)
 	if not Events.frost(e) and ResourceLoader.exists(QUEEN_PIC):
 		var m := FoeMedal.new(load(QUEEN_PIC), ring)
 		m.size = Vector2(d, d)
@@ -691,7 +698,11 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 		p.add_theme_stylebox_override("panel", sb)
 		holder.add_child(p)
 	if not open and not beaten:
-		holder.modulate = Color(0.45, 0.4, 0.45)
+		for k in holder.get_children():
+			(k as CanvasItem).modulate = Color(0.45, 0.4, 0.45)
+	var mark := TierArt.new(t, eclipse, open or beaten, "tick" if beaten else ("lock" if not open else ""))
+	mark.size = Vector2(d, d)
+	holder.add_child(mark)
 	var num := Hud.label(str(tier.name).trim_prefix("TIER ") if not eclipse else "ECLIPSE", 15 if eclipse else 18, Color.WHITE)
 	num.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var tab := StyleBoxFlat.new()
@@ -1154,3 +1165,63 @@ class FoeMedal extends Control:
 		ib.set_corner_radius_all(94)
 		ink.add_theme_stylebox_override("panel", ib)
 		add_child(ink)
+
+
+## v485 (review of 479, fix 7): what makes each Queen Hunt tier its own picture. "back" is
+## drawn behind the Queen's medal: a blaze of spikes that grows with the tier (the Eclipse a
+## black sun with a red corona). "lock" and "tick" sit on its lower right: a padlock on a
+## locked tier, a gold tick on a beaten one.
+class TierArt extends Control:
+	var _t := 0
+	var _eclipse := false
+	var _lit := false
+	var _kind := ""
+	func _init(t: int, eclipse: bool, lit: bool, kind: String) -> void:
+		_t = t
+		_eclipse = eclipse
+		_lit = lit
+		_kind = kind
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := size.x * 0.5
+		var ink := Color(0.08, 0.02, 0.03)
+		if _kind == "back":
+			if _eclipse:
+				draw_circle(c, r + 16.0, Color(0.85, 0.1, 0.12, 0.35 if _lit else 0.14))
+				draw_circle(c, r + 9.0, Color(0.02, 0.0, 0.01))
+				draw_arc(c, r + 9.0, 0, TAU, 48, Color(1.0, 0.3, 0.2, 0.95 if _lit else 0.4), 3.0, true)
+			var n := 6 + _t * 2
+			var reach := 4.0 + _t * 3.0 + (6.0 if _eclipse else 0.0)
+			var col := Color(1.0, 0.25 + 0.1 * _t, 0.12, 0.95) if _lit else Color(0.5, 0.3, 0.32, 0.55)
+			if _eclipse:
+				col = Color(1.0, 0.18, 0.14, 0.95) if _lit else Color(0.55, 0.22, 0.24, 0.6)
+			for k in n:
+				var a := TAU * k / n - PI / 2.0
+				var dir := Vector2(cos(a), sin(a))
+				var side := Vector2(-dir.y, dir.x)
+				if _lit:
+					var pts := PackedVector2Array([c + dir * (r - 4.0) + side * 7.0, c + dir * (r + reach + 2.0), c + dir * (r - 4.0) - side * 7.0])
+					draw_colored_polygon(pts, ink)
+				var inner := PackedVector2Array([c + dir * (r - 3.0) + side * 4.5, c + dir * (r + reach), c + dir * (r - 3.0) - side * 4.5])
+				draw_colored_polygon(inner, col)
+			return
+		if _kind == "":
+			return
+		var b := c + Vector2(r * 0.62, r * 0.62)
+		var s := clampf(r * 0.38, 13.0, 19.0)
+		if _kind == "tick":
+			draw_circle(b, s + 3.0, ink)
+			draw_circle(b, s, Hud.GOLD)
+			var pts := PackedVector2Array([b + Vector2(-s * 0.5, 0), b + Vector2(-s * 0.12, s * 0.42), b + Vector2(s * 0.55, -s * 0.4)])
+			draw_polyline(pts, ink, 4.0, true)
+		else:
+			# a padlock on a dark disc: the shackle, then the body with a keyhole
+			draw_circle(b, s + 4.0, Color(0.08, 0.02, 0.03, 0.85))
+			draw_arc(b + Vector2(0, -s * 0.35), s * 0.5, PI, TAU, 12, ink, 6.0, true)
+			draw_arc(b + Vector2(0, -s * 0.35), s * 0.5, PI, TAU, 12, Color(0.78, 0.74, 0.7), 3.0, true)
+			var body := Rect2(b + Vector2(-s * 0.75, -s * 0.4), Vector2(s * 1.5, s * 1.2))
+			draw_rect(body.grow(2.0), ink)
+			draw_rect(body, Color(0.62, 0.5, 0.36))
+			draw_circle(b + Vector2(0, s * 0.1), s * 0.18, ink)
+

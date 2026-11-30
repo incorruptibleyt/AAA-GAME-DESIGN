@@ -281,47 +281,61 @@ class RoadBar extends Button:
 		bg.shadow_size = 8 if waiting > 0 else 2
 		bg.shadow_offset = Vector2(0, 2 if waiting > 0 else 4)
 		draw_style_box(bg, r)
-		EventArt.draw_shard(self, Vector2(30, r.size.y * 0.36), 40.0)
-		# The track: a thick dark groove with an ink edge, filled in the event's colour as far
-		# as your shards reach (a little always shows, so the start is never an empty bar).
-		var cy := r.size.y - 40.0
-		var track := Rect2(62, cy - 14, r.size.x - 62 - 30, 28)
+		EventArt.draw_shard(self, Vector2(30, 24), 30.0)
+		# v485 (review of 479, fix 7, "the road as art"): a fat rail along the bottom that
+		# nothing covers, filled and glowing as far as your shards reach; the set's pieces
+		# stand ABOVE it on posts (they sat on the rail and hid it, so it read as dots), the
+		# next prize stands where it waits, and your hero's face rides the end of the fill.
+		var cy := r.size.y - 30.0
+		var track := Rect2(26, cy - 15, r.size.x - 26 - 26, 30)
 		var groove := StyleBoxFlat.new()
-		groove.bg_color = Color(0.16, 0.08, 0.1)
+		groove.bg_color = Color(0.14, 0.07, 0.09)
 		groove.border_color = Color(0.02, 0.0, 0.01)
-		groove.set_border_width_all(3)
-		groove.set_corner_radius_all(14)
+		groove.set_border_width_all(4)
+		groove.set_corner_radius_all(15)
 		draw_style_box(groove, track)
-		var fw := clampf(track.size.x * frac, 26.0, track.size.x)
+		var fw := clampf(track.size.x * frac, 40.0, track.size.x)
+		var main := EventArt.c("main")
+		var glow := StyleBoxFlat.new()
+		glow.bg_color = Color(0, 0, 0, 0)
+		glow.set_corner_radius_all(15)
+		glow.shadow_color = Color(main.lightened(0.3), 0.55)
+		glow.shadow_size = 10
+		draw_style_box(glow, Rect2(track.position, Vector2(fw, track.size.y)))
 		var fill := StyleBoxFlat.new()
-		fill.bg_color = EventArt.c("main")
+		fill.bg_color = main
 		fill.border_color = Color(0.02, 0.0, 0.01)
-		fill.set_border_width_all(3)
-		fill.set_corner_radius_all(14)
+		fill.set_border_width_all(4)
+		fill.set_corner_radius_all(15)
 		draw_style_box(fill, Rect2(track.position, Vector2(fw, track.size.y)))
 		var shine := StyleBoxFlat.new()
-		shine.bg_color = Color(1, 1, 1, 0.22)
-		shine.set_corner_radius_all(8)
-		draw_style_box(shine, Rect2(track.position + Vector2(8, 5), Vector2(maxf(fw - 16.0, 0.0), 7)))
-		# every small prize a dot on the track (gold once passed)
+		shine.bg_color = Color(1, 1, 1, 0.3)
+		shine.set_corner_radius_all(6)
+		draw_style_box(shine, Rect2(track.position + Vector2(10, 6), Vector2(maxf(fw - 20.0, 0.0), 6)))
+		# every small prize a notch on the rail (gold once passed)
 		for tk in ticks:
 			var x := track.position.x + track.size.x * float(tk)
-			draw_circle(Vector2(x, cy), 4.5, Hud.GOLD if float(tk) <= frac else Color(0.5, 0.36, 0.38))
-		# the next prize, standing on the track where it waits
-		if next_at >= 0.0 and next_kind != "":
-			var nx := clampf(track.position.x + track.size.x * next_at, track.position.x + 16.0, track.end.x - 16.0)
-			_draw_prize(Vector2(nx, cy - 30.0), next_kind)
-		# the set's pieces: big round pictures on the track
-		var rad := 25.0
+			if x < track.position.x + fw - 2.0:
+				draw_circle(Vector2(x, cy), 5.0, Hud.GOLD)
+			else:
+				draw_circle(Vector2(x, cy), 2.5, Color(0.3, 0.18, 0.2))   # (faint ahead: big grey dots made the empty rail a dotted line again)
+		# the set's pieces: big round pictures standing on posts above the rail
+		var rad := 27.0
+		var sy := cy - 15.0 - 10.0 - rad
 		for m: Array in marks:
-			var x := clampf(track.position.x + track.size.x * float(m[0]), track.position.x + rad, track.end.x - rad + 6.0)
-			var c := Vector2(x, cy)
+			var x := clampf(track.position.x + track.size.x * float(m[0]), track.position.x + rad, track.end.x - rad)
+			var c := Vector2(x, sy)
+			var got := bool(m[1])
 			var tex: Texture2D = m[2] if m.size() > 2 else null
+			draw_line(Vector2(x, sy + rad), Vector2(x, cy - 12.0), Color(0.02, 0.0, 0.01), 7.0)
+			draw_line(Vector2(x, sy + rad), Vector2(x, cy - 12.0), Hud.GOLD if got else Color(0.5, 0.36, 0.38), 3.0)
+			if got:
+				draw_circle(c, rad + 9.0, Color(1.0, 0.8, 0.3, 0.3))
 			draw_circle(c, rad + 4.0, Color(0.02, 0.0, 0.01))
-			draw_circle(c, rad + 2.0, Hud.GOLD if bool(m[1]) else Color(0.55, 0.38, 0.4))
+			draw_circle(c, rad + 2.0, Hud.GOLD if got else Color(0.55, 0.38, 0.4))
 			draw_circle(c, rad - 1.0, Color(0.14, 0.08, 0.11))
 			if tex == null:
-				EventArt.draw_star(self, c, 12.0, bool(m[1]))
+				EventArt.draw_star(self, c, 12.0, got)
 			else:
 				# (cut round, so a picture with a full body never spills out of its stop)
 				var pts := PackedVector2Array()
@@ -331,15 +345,27 @@ class RoadBar extends Button:
 					var d := Vector2(cos(an), sin(an))
 					pts.append(c + d * (rad - 1.0))
 					uvs.append(Vector2(0.5, 0.5) + d * (rad - 1.0) / (rad * 2.24))
-				draw_colored_polygon(pts, Color(1, 1, 1, 1.0 if bool(m[1]) else 0.8), uvs, tex)
-		# you: your hero's face on a lime pin at the end of the fill
-		var hx := track.position.x + fw - 4.0
+				draw_colored_polygon(pts, Color(1, 1, 1, 1.0) if got else Color(0.8, 0.75, 0.8, 1.0), uvs, tex)
+		# the next prize, standing above the rail where it waits
+		if next_at >= 0.0 and next_kind != "":
+			var nx := clampf(track.position.x + track.size.x * next_at, track.position.x + 24.0, track.end.x - 24.0)
+			_draw_prize(Vector2(nx, sy + 6.0), next_kind)
+		# you: your hero's face on a lime pin riding the end of the fill
+		var hx := clampf(track.position.x + fw - 10.0, track.position.x + 18.0, track.end.x - 18.0)
 		var hc := Vector2(hx, cy)
-		draw_circle(hc, 19.0, Color(0.02, 0.0, 0.01))
-		draw_circle(hc, 17.0, Color(0.55, 1.0, 0.25))
-		draw_circle(hc, 13.5, Color(0.12, 0.1, 0.16))
+		draw_circle(hc, 23.0, Color(0.02, 0.0, 0.01))
+		draw_circle(hc, 21.0, Color(0.55, 1.0, 0.25))
+		draw_circle(hc, 17.0, Color(0.12, 0.1, 0.16))
 		if hero_tex:
-			draw_texture_rect(hero_tex, Rect2(hc - Vector2(14, 14), Vector2(28, 28)), false)
+			# (just the face: the picture is the whole hero on a stand)
+			var fp := PackedVector2Array()
+			var fu := PackedVector2Array()
+			for k in 24:
+				var an := TAU * k / 24.0
+				var d := Vector2(cos(an), sin(an))
+				fp.append(hc + d * 17.0)
+				fu.append(Vector2(0.48, 0.33) + d * 0.2)
+			draw_colored_polygon(fp, Color.WHITE, fu, hero_tex)
 
 	## A small prize on the road, drawn: a casket (a dark red chest with a gold band and a
 	## glowing moon lock), a Bone Drop (a bone), coins (a gold stack) or a Lucky Start (a star).
@@ -347,12 +373,28 @@ class RoadBar extends Button:
 		var ink := Color(0.03, 0.0, 0.02)
 		match kind:
 			"casket":
-				draw_rect(Rect2(c + Vector2(-17, -8), Vector2(34, 22)), ink)
-				draw_rect(Rect2(c + Vector2(-15, -6), Vector2(30, 18)), Color(0.55, 0.08, 0.12))
-				draw_circle(c + Vector2(0, -8), 15.0, ink)
-				draw_circle(c + Vector2(0, -8), 13.0, Color(0.7, 0.12, 0.16))
-				draw_rect(Rect2(c + Vector2(-15, -8), Vector2(30, 5)), Hud.GOLD)
-				draw_circle(c + Vector2(0, 2), 5.0, Color(1.0, 0.85, 0.45))
+				# (v485: a real little chest: a glow, a dark red body with a domed lid, two gold
+				# bands and a shining crescent-moon lock)
+				draw_circle(c, 26.0, Color(1.0, 0.35, 0.3, 0.22))
+				draw_rect(Rect2(c + Vector2(-21, -4), Vector2(42, 22)), ink)
+				draw_rect(Rect2(c + Vector2(-18, -2), Vector2(36, 18)), Color(0.5, 0.06, 0.1))
+				draw_rect(Rect2(c + Vector2(-18, -2), Vector2(36, 5)), Color(0.36, 0.04, 0.08))
+				var lid := PackedVector2Array()
+				lid.append(c + Vector2(-21, -2))
+				for k in 13:
+					var an := PI + PI * k / 12.0
+					lid.append(c + Vector2(cos(an) * 21.0, -2.0 + sin(an) * 14.0))
+				draw_colored_polygon(lid, ink)
+				var lid2 := PackedVector2Array()
+				for k in 13:
+					var an := PI + PI * k / 12.0
+					lid2.append(c + Vector2(cos(an) * 18.0, -3.0 + sin(an) * 11.0))
+				draw_colored_polygon(lid2, Color(0.7, 0.1, 0.15))
+				draw_rect(Rect2(c + Vector2(-11, -14), Vector2(5, 30)), Hud.GOLD)
+				draw_rect(Rect2(c + Vector2(6, -14), Vector2(5, 30)), Hud.GOLD)
+				draw_circle(c + Vector2(0, 2), 8.0, ink)
+				draw_circle(c + Vector2(0, 2), 6.5, Color(1.0, 0.9, 0.55))
+				draw_circle(c + Vector2(2.5, 0.5), 5.0, Color(0.5, 0.06, 0.1))
 			"coins":
 				for k in 3:
 					draw_circle(c + Vector2(0, 8 - k * 7), 11.0, ink)
@@ -365,7 +407,7 @@ class RoadBar extends Button:
 				for e in [Vector2(-12, 6), Vector2(12, -6)]:
 					draw_circle(c + e, 6.0, Color(0.95, 0.9, 0.8))
 		# a little pin down to the track
-		draw_line(c + Vector2(0, 14), c + Vector2(0, 22), ink, 3.0)
+		draw_line(c + Vector2(0, 18), c + Vector2(0, 34), ink, 4.0)
 
 	func _process(_d: float) -> void:
 		if waiting > 0 and is_visible_in_tree():
