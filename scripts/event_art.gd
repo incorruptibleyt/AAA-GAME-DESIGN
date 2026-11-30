@@ -163,16 +163,13 @@ class Moon extends Control:
 			var k := float(7 - i) / 7.0
 			draw_circle(c, r * (1.0 + 0.55 * k + 0.05 * pulse), Color(1.0, 0.12, 0.08, (0.05 + 0.02 * pulse) * (1.0 - k * 0.5)))
 		if eclipse:
-			# The corona: a ring of red fire around a black disc, flickering.
+			# The corona: a ring of red fire around the moon, flickering.
 			for i in 36:
 				var a := TAU * i / 36.0 + _t * 0.15
 				var len := r * (0.18 + 0.1 * sin(_t * 3.0 + i * 1.7) + 0.06 * sin(i * 2.3))
 				draw_line(c + Vector2.from_angle(a) * r * 0.98, c + Vector2.from_angle(a) * (r + len),
 					Color(1.0, 0.35, 0.2, 0.55), maxf(2.0, r * 0.05), true)
 			draw_circle(c, r * 1.04, Color(1.0, 0.4, 0.25, 0.95))
-			draw_circle(c, r, Color(0.03, 0.0, 0.01))
-			draw_arc(c, r * 0.97, -2.4, -0.9, 24, Color(0.4, 0.05, 0.05, 0.6), maxf(2.0, r * 0.05), true)
-			return
 		draw_circle(c, r, Color(0.62, 0.05, 0.05))
 		# Lit from the upper left: lighter there, deep red to the lower right.
 		draw_circle(c + Vector2(-r, -r) * 0.12, r * 0.86, Color(0.82, 0.1, 0.07))
@@ -185,6 +182,12 @@ class Moon extends Control:
 			draw_arc(c + Vector2(s.x, s.y) * r, s.z * r, 3.6, 5.4, 10, Color(1.0, 0.45, 0.3, 0.35), maxf(1.0, r * 0.02), true)
 		# A hot rim.
 		draw_arc(c, r, 0.0, TAU, 64, Color(1.0, 0.5 + 0.15 * pulse, 0.3, 0.9), maxf(2.0, r * 0.045), true)
+		if eclipse:
+			# (v480, review of 479 fix 1: a whole black disc read as a missing picture on the
+			# small title banner; now the dark bites most of the red moon, a burning crescent left)
+			var bite := c + Vector2(r * 0.42, -r * 0.16)
+			draw_circle(bite, r * 0.96, Color(0.03, 0.0, 0.01))
+			draw_arc(bite, r * 0.96, PI * 0.55, PI * 1.45, 24, Color(1.0, 0.3, 0.15, 0.7), maxf(1.5, r * 0.03), true)
 
 	## Version 243, Frostfall: a pale winter moon behind a great turning snowflake, under
 	## bands of green and blue northern lights. In WHITEOUT, the last chapter, the storm

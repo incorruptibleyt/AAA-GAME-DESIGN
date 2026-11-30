@@ -655,7 +655,42 @@ class Show extends Node3D:
 		_foe.position = _at
 		_foe.basis = Basis(Vector3.UP, -0.7)   # (half towards the hero, half towards the camera)
 
+	## Version 480 (review of 479 fix 1): the ChestShow check missed the Vault's own stage, so
+	## the skeleton still stood half behind the arch, dark, and the coins burst out of frame.
+	## Now it is placed from the camera: at the hero's side as seen, a step towards the lens.
+	var _placed := false
+
+	func _place() -> void:
+		var cam := get_viewport().get_camera_3d()
+		if cam == null:
+			return
+		_placed = true
+		var hp := _hero.global_position
+		var to_cam := cam.global_position - hp
+		to_cam.y = 0.0
+		if to_cam.length() < 0.01:
+			return
+		to_cam = to_cam.normalized()
+		var right := cam.global_transform.basis.x
+		right.y = 0.0
+		right = right.normalized()
+		var w := hp + right * 1.55 - to_cam * 0.1
+		w.y = hp.y
+		# (in the world, not on the hero: the hero's sway swung it in front of him)
+		_foe.top_level = true
+		_skull.top_level = true
+		_foe.global_position = w
+		_skull.global_position = w + Vector3(0, 0.3, 0)
+		# (it turns half to the hero, half to the camera)
+		var lh := hp - w
+		var lc := cam.global_position - w
+		_face = lerp_angle(atan2(lc.x, lc.z), atan2(lh.x, lh.z), 0.4) + PI
+
+	var _face := -0.7
+
 	func _process(delta: float) -> void:
+		if not _placed:
+			_place()
 		_t += delta
 		var k := fmod(_t, CYCLE)
 		var was := k - delta
@@ -668,7 +703,7 @@ class Show extends Node3D:
 		var flat := smoothstep(0.95, 1.12, k) * (0.0 if k >= 2.35 else 1.0)
 		# (on its side, away from the hero, its skull and ribs to the camera; on its back
 		# only the soles of its feet showed)
-		_foe.basis = Basis(Vector3(0, 0, 1), FALL * flat) * Basis(Vector3.UP, -0.7)
+		_foe.basis = Basis(Vector3(0, 0, 1), FALL * flat) * Basis(Vector3.UP, _face)
 		var size := 1.0 - smoothstep(2.0, 2.3, k)
 		if k >= 2.35:
 			var up := smoothstep(2.42, 2.7, k)

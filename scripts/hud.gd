@@ -5982,7 +5982,16 @@ func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = n
 		_fit_card_words(b)
 		(b.get_node("Icon") as BlessingIcon).show_for(u)
 		var kind: String = Heroes.get_hero(u.hero).title.to_upper() if u.has("hero") else Upgrades.FAMILIES[u.family].name.to_upper()
-		(b.get_node("Kind") as Label).text = kind
+		var kind_l := b.get_node("Kind") as Label
+		kind_l.text = kind
+		# (v480, review of 479 fix 1: the rarity gem in the corner covered the end of a long
+		# family name, "BLOOD MOO": a long name gets smaller letters, clear of the gem)
+		kind_l.label_settings.font_size = 16
+		kind_l.position.x = 6
+		kind_l.size.x = CARD_SIZE.x - 12
+		if kind_l.get_minimum_size().x > 92:
+			kind_l.label_settings.font_size = 13
+			kind_l.size.x = CARD_SIZE.x - 46   # (centred left of the gem)
 		var rl := b.get_node("Rarity") as Label
 		rl.visible = tags
 		rl.text = str(rar.name)

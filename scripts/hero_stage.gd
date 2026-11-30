@@ -152,7 +152,25 @@ var _cam: Camera3D
 func _frame_camera(tall: bool) -> void:
 	_tall = tall
 	var f := _framing()
+	_cam_at = f[1]
 	_cam.transform = Transform3D(Basis.looking_at(f[1] - f[0]), f[0])
+
+
+## Version 480 (review of 479 fix 1): going from one close-up tab to another (HEAD to
+## WEAPON) kept the head close-up, as the lean-in amount did not change; now the camera
+## glides to the new tab's framing.
+var _cam_at := Vector3.ZERO
+var _browse_was := ""
+var _glide := 0.0
+
+
+func _glide_camera(delta: float) -> void:
+	_glide = maxf(_glide - delta, 0.0)
+	var f := _framing()
+	var k := 1.0 if _glide <= 0.0 else minf(1.0, delta * 7.0)
+	var eye: Vector3 = _cam.position.lerp(f[0], k)
+	_cam_at = _cam_at.lerp(f[1], k)
+	_cam.transform = Transform3D(Basis.looking_at(_cam_at - eye), eye)
 
 
 ## Version 364 (visual review v357 fix 6): the camera this much nearer (the Heroes screen's
@@ -357,6 +375,11 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		_visual.add_child(LookFx.aura_fx(def.aura, true))
 	_visual.attack(def.id == "mage")
 	if _visual._anim:
+		# (v480, review of 479 fix 1: a hero built in slow motion, the feat reveal straight
+		# after a boss's last blow, blended out of the T-pose over seconds of real time:
+		# start the idle at once, with no blend)
+		if _visual._anim.current_animation == "" and _visual._anim_names.has("idle"):
+			_visual._anim.play(str(_visual._anim_names["idle"]), 0.0)
 		_visual._anim.advance(0.0)   # pose them now, so they never flash up in a T-pose
 	if show_back or hide_shield:
 		for n in _visual.find_children("*hield*", "Node3D", true, false):
@@ -697,7 +720,13 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	var bk := 1.0 if browse in ["head", "hold"] else 0.0
-	if absf(_browse_k - bk) > 0.001 and _reveal_t < 0.0:
+	if browse != _browse_was:
+		if _browse_was in ["head", "hold"] and browse in ["head", "hold"]:
+			_glide = 0.8
+		_browse_was = browse
+	if _glide > 0.0 and _reveal_t < 0.0:
+		_glide_camera(delta)
+	elif absf(_browse_k - bk) > 0.001 and _reveal_t < 0.0:
 		_browse_k = move_toward(_browse_k, bk, delta * 2.5)
 		_frame_camera(_tall)
 	if _reveal_t >= 0.0:
