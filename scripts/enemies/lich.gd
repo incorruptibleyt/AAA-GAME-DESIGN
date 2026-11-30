@@ -198,8 +198,9 @@ func _teleport() -> void:
 	# no more than 4 m to either side of the hero (at one wall with the hero at the other it
 	# was cut by the screen's edge) and, when there is room, beyond the hero, not below them.
 	var hp := hero.global_position
-	var x0 := maxf(-Room.HALF_W + 1.5, hp.x - 4.0)
-	var x1 := minf(Room.HALF_W - 1.5, hp.x + 4.0)
+	# (v476, review of 469 fix 7: 4 m still put it on the screen's edge beside a hero at a wall: 3 m)
+	var x0 := maxf(-Room.HALF_W + 1.5, hp.x - 3.0)
+	var x1 := minf(Room.HALF_W - 1.5, hp.x + 3.0)
 	# (and no more than 6 m beyond: further up the room its face went under the boss bar)
 	var z0 := maxf(-Room.HALF_L + 2.0, hp.z - 6.0)
 	var z1 := minf(Room.HALF_L - 3.0, hp.z - 1.0)

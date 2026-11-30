@@ -1141,6 +1141,16 @@ func phase_two(col: Color, move := "", move_name := "") -> void:
 	Fx.shockwave(global_position, col, 3.5)
 	if visual:
 		visual.enrage(col)
+		# Version 476 (review of 469, fix 7, "a phase you feel"): a boss stands a tenth taller
+		# for the rest of the fight, the floor splits under it in its colour and the room
+		# shakes (it was a caption and a tint).
+		if is_boss:
+			if _vis_scale == Vector3.ZERO:
+				_vis_scale = visual.scale
+			_vis_scale *= 1.1
+			Fx.floor_cracks(global_position, col, 3.0, 5.0)
+			Fx.dust_ring(global_position, Color(0.8, 0.72, 0.62, 0.8), 3.5)
+			Game.shake(0.7)   # (a camera push-in put the hero under the top bar: a hard shake instead)
 		_punch_scale(1.15, 0.12, 0.35)
 	Game.hud.phase_banner(move_name, col)
 	if is_boss:

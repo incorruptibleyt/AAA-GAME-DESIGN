@@ -107,7 +107,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-11-30s"
+const BUILD := "2026-11-30t"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4986,6 +4986,34 @@ func _celebrate() -> void:
 	hud.hero_says("win")
 
 
+## Version 476 (review of 469, fix 7, "deaths you feel"): the boss falls apart over the slow
+## finish: bursts of light and bone climb its body from the feet to the head, the floor
+## cracks under it, then one last blast as it goes, before the camera turns to the hero.
+func _boss_collapse(at: Vector3, tall: float) -> void:
+	var col := Color(1.0, 0.6, 0.3)
+	Fx.floor_cracks(at, col, 3.2, 4.0)
+	for i in 4:
+		await get_tree().create_timer(0.24, true, false, true).timeout
+		if state != State.VICTORY:
+			return
+		var y := tall * (0.2 + 0.22 * i)
+		var p := at + Vector3(randf_range(-0.5, 0.5), y, randf_range(-0.3, 0.3))
+		Fx.impact(p, col.lerp(Color.WHITE, 0.3), 1.6 + 0.3 * i)
+		Fx.bone_chunks(p, 10)
+		Fx.bones(at, 5)
+		Sfx.play("crack", 0.7, 0.8 + 0.1 * i)
+		shake(0.18)
+	await get_tree().create_timer(0.2, true, false, true).timeout
+	if state != State.VICTORY:
+		return
+	Fx.shockwave(at, Color(1.0, 0.95, 0.85), 6.0, 0.4)
+	Fx.dust_ring(at, Color(0.8, 0.72, 0.62, 0.8), 4.5)
+	Fx.magic(at + Vector3.UP * tall * 0.5, col, 40)
+	hud.flash(Color(1, 0.9, 0.75), 0.3)
+	Sfx.play("boom", 0.9, 0.7)
+	shake(0.5)
+
+
 func _win() -> void:
 	if race:
 		_race_finish_line()
@@ -4998,12 +5026,13 @@ func _win() -> void:
 	if quick:
 		Today.add("quick")
 	_set_state(State.VICTORY)
-	finisher(where, 0.2, 1.0, Color(1, 0.5, 0.3))
+	finisher(where, 0.3, 1.4, Color(1, 0.5, 0.3))
 	_clear_enemy_attacks()
 	Pickup.collect_all()
 	hud.hide_boss()
 	_celebrating = true
-	await get_tree().create_timer(1.0, true, false, true).timeout
+	_boss_collapse(where, boss.head_top() if is_instance_valid(boss) else 3.0)
+	await get_tree().create_timer(1.4, true, false, true).timeout
 	_celebrate()
 	await get_tree().create_timer(0.2, true, false, true).timeout
 	Pickup.grant_all()   # coins still flying to the hero count, and are saved
