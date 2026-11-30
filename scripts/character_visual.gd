@@ -1019,10 +1019,12 @@ void fragment() {
 	if (has_tex > 0.5) {
 		vec3 own = texture(tex, UV).rgb;
 		// (v437: less washed and less lifted, so it reads as the solid hero, not a pale ghost)
-		own = mix(own, col.rgb, 0.1) * mix(0.85, 1.08, smoothstep(0.4, 0.6, up));
+		// (v483, review of 479 fix 4: the Knight's own grey read as a grey ghost in a pile;
+		// a third of the hero's strong colour now, and a thicker edge in it)
+		own = mix(own, col.rgb, 0.32) * mix(0.9, 1.15, smoothstep(0.4, 0.6, up));
 		body = own;
 	}
-	ALBEDO = mix(body, rimc.rgb, step(0.82, rim) * rimc.a);
+	ALBEDO = mix(body, rimc.rgb, step(0.66, rim) * rimc.a);
 	ALPHA = 1.0;
 }
 """

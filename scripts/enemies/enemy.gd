@@ -439,6 +439,9 @@ func _elite_tick(delta: float) -> void:
 			elif _bubble:
 				var s := 1.0 + sin(Time.get_ticks_msec() * 0.004 + get_instance_id()) * 0.04
 				_bubble.scale = Vector3(s, s, s)
+				# (v483, review of 479 fix 4: the hero inside or by the bubble was washed pale
+				# blue by it, a ghost under an arrow; it clears away as the hero comes close)
+				_bubble.transparency = clampf(HealthBar.near_hero(global_position) * 1.2, 0.0, 0.85)
 
 
 ## Version 278: the name tag fades out while it is up under the top bar (health, room and
