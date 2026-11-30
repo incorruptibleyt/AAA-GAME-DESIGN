@@ -1514,8 +1514,10 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		if eye:
 			hit_at += (eye.global_position - hit_at).normalized() * 0.3
 		Fx.sparks(hit_at, _hit_spark_col())
-		if push * knockback_scale >= 3.0 and not dead:
-			Fx.dust(global_position, 5)
+		# v485 (review of 479, fix 6): every shove kicks up a puff at its feet (only hard
+		# shoves did), so the push-back shows as a skid, not just a slide.
+		if not dead:
+			Fx.dust(global_position, 5 if push * knockback_scale >= 3.0 else 3)
 	if shatter and dead:
 		Fx.impact(center(), ICE_COL, 2.2)
 		Fx.magic(center(), Color(0.85, 0.97, 1.0), 22)
@@ -1551,19 +1553,23 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		if cam2:
 			at2 += (cam2.global_position - at2).normalized() * radius
 		Fx.impact(at2, Color(1.0, 0.92, 0.6), 1.9, 0.05)   # (v443: a bright burst, not a star sticker)
-		Game.hit_stop(0.03)   # (and a blink of a pause, so a critical hit is felt)
+		Game.hit_stop(0.05)   # (and a pause, so a critical hit is felt; v485: 0.03 was a blink nobody felt)
 	elif not dead and not is_boss and amount < Actor.KILL and Game.hero and Time.get_ticks_msec() - _pause_ms > 160 \
 			and global_position.distance_squared_to(Game.hero.global_position) < 2.8 * 2.8:
 		# v453 (review of 446, fix 7, "every hit is felt"): a hit up close (a swing, a point-
 		# blank shot) stops time for a blink too, at most about 6 times a second.
 		_pause_ms = Time.get_ticks_msec()
-		Game.hit_stop(0.025)
+		Game.hit_stop(0.035)   # (v485: 0.025)
 	if not dead and is_boss and amount >= max_health * 0.08 and Time.get_ticks_msec() - _big_hit_at > 400:
 		_big_hit_at = Time.get_ticks_msec()
 		_punch_scale(1.08, 0.06, 0.18)
 		Fx.magic(center(), Color(1.0, 0.9, 0.6), 18)
 		Sfx.play("crack", 0.5)
 		Game.shake(0.15)
+		Game.hit_stop(0.06)   # (v485, fix 6: a big hit on a boss stops time for a beat too)
+	elif not dead and is_boss and crit and amount < Actor.KILL and Time.get_ticks_msec() - _pause_ms > 350:
+		_pause_ms = Time.get_ticks_msec()
+		Game.hit_stop(0.04)   # (v485: and a boss crit, a shorter one)
 	if not dead and not is_boss and amount >= max_health * 0.25:
 		_flinch_left = FLINCH_TIME
 		if is_instance_valid(_swipe):
@@ -1581,7 +1587,7 @@ func _hit_spark_col() -> Color:
 
 
 static var _deaths_frame := -1
-const SHOVE := 1.35
+const SHOVE := 1.6
 var _spark_ms := -100000
 static var _pause_ms := -100000   # (v453: the last close hit's blink of a pause)
 static var _deaths_n := 0

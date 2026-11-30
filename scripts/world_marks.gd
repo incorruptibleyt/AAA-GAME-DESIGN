@@ -181,7 +181,7 @@ func _gather_numbers(cam: Camera3D, out: Array) -> void:
 		m.col = Color(dn.modulate, 1.0)
 		# solid until the last quarter of its life, then a quick fade (never a grey ghost)
 		m.alpha = clampf(dn.modulate.a * 1.6, 0.0, 1.0)
-		m.px = clampf(NUM_PX * dn.scale.x, 14.0, 46.0)
+		m.px = clampf(NUM_PX * dn.scale.x, 14.0, 60.0 if dn._crit else 46.0)   # (v485: a crit may be bigger)
 		m.at = cam.unproject_position(dn.global_position)
 		var tw := _font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px)).x
 		m.size = Vector2(tw + NUM_EDGE, m.px * 1.05)
@@ -271,5 +271,9 @@ func _paint(m: Mark) -> void:
 				_canvas.draw_string(_font, Vector2(x, base), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), Color(m.col, m.alpha))
 		_:
 			var base := Vector2(r.position.x + NUM_EDGE * 0.5, r.get_center().y + m.px * 0.36)
+			# v485 (review of 479, fix 6): a solid drop under the ink edge, so a number reads as
+			# a thick sticker on bright or metal floors, not a thin see-through outline.
+			var drop := maxf(2.0, m.px * 0.09)
+			_canvas.draw_string_outline(_font, base + Vector2(drop * 0.5, drop), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE + 2, Color(0, 0, 0, 0.55 * m.alpha))
 			_canvas.draw_string_outline(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE, Color(Hud.INK, m.alpha))
 			_canvas.draw_string(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), Color(m.col, m.alpha))

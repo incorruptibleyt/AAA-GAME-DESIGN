@@ -59,6 +59,8 @@ const BOSS_SIZE := 1.3
 const NEAR_UP := 1.1
 var _up := 0.0
 var _boss := false
+## v485 (review of 479, fix 6): a critical hit's number (gold, bigger, allowed a little taller).
+var _crit := false
 
 
 ## Damage taken by `who`. Hits on the hero are red; crits turn the number gold and bigger.
@@ -154,6 +156,7 @@ static func _add(who: Actor, kind: String, amount: float, col: Color, prefix: St
 		n._boss = who is Enemy and (who as Enemy).is_boss
 		n._off = HERO_OFFSET if who.team == Actor.Team.HERO else (BOSS_OFFSET if n._boss else OFFSET)
 		n._up = 0.0
+		n._crit = false
 		if n._boss:
 			n._size = BOSS_SIZE
 			# A boss on the right half of the screen gets its number on its left side.
@@ -170,7 +173,8 @@ static func _add(who: Actor, kind: String, amount: float, col: Color, prefix: St
 		_live[key] = n
 	if crit:
 		n.modulate = Color(1, 0.8, 0.12)
-		n._size = maxf(n._size, 1.4 * (BOSS_SIZE if n._boss else 1.0))
+		n._crit = true
+		n._size = maxf(n._size, 1.75 * (BOSS_SIZE if n._boss else 1.0))   # (v485: was 1.4, a crit hardly stood out)
 	n.text = n._prefix + str(maxi(1, roundi(n._total)))
 
 
@@ -250,11 +254,14 @@ func _process(delta: float) -> void:
 		pop = lerpf(2.1 if _boss else (1.25 if (not _foe and _prefix == "-") else 1.7), 0.9, k / 0.1)   # a boss hit lands with a bigger pop (v403: the hero's own hurt a small one)
 	elif k < 0.2:
 		pop = lerpf(0.9, 1.0, (k - 0.1) / 0.1)
-	scale = Vector3.ONE * _size * pop
+	# v485 (review of 479, fix 6, "solid numbers"): a number stays fully solid, then shrinks
+	# away in its last fifth and fades only at the very end (it faded from 60% of its life, so
+	# most stills caught a see-through grey number on the metal floors).
+	var hold := 0.8
+	var out := clampf((k - hold) / (1.0 - hold), 0.0, 1.0)
+	scale = Vector3.ONE * _size * pop * lerpf(1.0, 0.55, out * out)
 	_cap_size(pop)
-	# (the hurt you take stays solid longer before it fades)
-	var hold := 0.8 if (not _foe and _prefix == "-") else 0.6
-	modulate.a = 1.0 - clampf((k - hold) / (1.0 - hold), 0.0, 1.0)
+	modulate.a = 1.0 - clampf((k - 0.9) / 0.1, 0.0, 1.0)
 	# (Version 386 made a number by the hero see-through, v389 only a quarter; v391 floats
 	# it up instead, above.)
 	outline_modulate.a = modulate.a
@@ -274,7 +281,7 @@ func _cap_size(pop: float) -> void:
 	if per_m <= 0.01:
 		return
 	var tall := float(font_size) * pixel_size * scale.y * per_m   # its height on screen now
-	var most := get_viewport().get_visible_rect().size.y * MAX_SCREEN * clampf(pop, 1.0, 1.2)
+	var most := get_viewport().get_visible_rect().size.y * MAX_SCREEN * clampf(pop, 1.0, 1.2) * (1.35 if _crit else 1.0)
 	if tall > most:
 		scale *= most / tall
 

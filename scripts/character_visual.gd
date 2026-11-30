@@ -475,10 +475,16 @@ func _hit_punch(now: int) -> void:
 		_base_scale = _model.scale
 	if _punch_tw and _punch_tw.is_valid():
 		_punch_tw.kill()
-	var k := 0.09 if soft_flash else 0.16
+	# v485 (review of 479, fix 6, "hits feel like blows"): a deeper squash held for a blink,
+	# and the body rocks back from the blow, so a hit reads as a jolt even in a still
+	# (critics saw "a flash plus a number, not a blow landing").
+	var k := 0.12 if soft_flash else 0.22
 	_model.scale = _base_scale * Vector3(1.0 + k, 1.0 - k, 1.0 + k)
+	_model.rotation.x = -0.1 if soft_flash else -0.24
 	_punch_tw = create_tween()
-	_punch_tw.tween_property(_model, "scale", _base_scale, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_punch_tw.tween_interval(0.05)
+	_punch_tw.tween_property(_model, "scale", _base_scale, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_punch_tw.parallel().tween_property(_model, "rotation:x", 0.0, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func die() -> void:
@@ -516,6 +522,7 @@ func crumble() -> void:
 		return
 	if _base_scale != Vector3.ZERO:
 		_model.scale = _base_scale
+	_model.rotation.x = 0.0   # (v485: no hit rock left in)
 	_set_flash(false)
 	var s := _model.scale
 	var tw := create_tween()
