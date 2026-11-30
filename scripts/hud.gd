@@ -5101,8 +5101,7 @@ func _process(delta: float) -> void:
 	if not _banner_wait.is_empty() and (_perfect_lbl == null or not _perfect_lbl.visible):
 		var bw: Array = _banner_wait
 		_banner_wait = []
-		if Game.state == Game.State.PLAYING:
-			banner(bw[0], bw[1])
+		banner(bw[0], bw[1])
 	if _callout_time <= 0.0 and not _callout_queue.is_empty() and _banner_time <= 0.0 \
 			and not _phase_showing() and Game.state == Game.State.PLAYING:
 		var q: Array = _callout_queue.pop_front()
@@ -5362,8 +5361,7 @@ func clear_banner() -> void:
 func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
 	# Version 481 (review of 479 fix 2): a word over the hero (WHIRLWIND!, SHIELD SLAM!) and
 	# a room or wave banner ("Wave 3") stacked on the hero; the banner now waits for the word.
-	if Game.state == Game.State.PLAYING and _perfect_lbl != null and _perfect_lbl.visible \
-			and _perfect_lbl.modulate.a > 0.2:
+	if _perfect_lbl != null and _perfect_lbl.visible and _perfect_lbl.modulate.a > 0.05:
 		_banner_wait = [text, col]
 		return
 	_banner_wait = []
@@ -5745,8 +5743,10 @@ func callout_at_hero(text: String, col := Color(0.6, 0.95, 1.0), big := false) -
 	# ("Room 3") at once, instead of the two big words stacked in the middle of the screen.
 	# Version 447 (review of 446, fix 1): gone at once (at 0.25 s it still showed at 60%
 	# beside the word, two captions in one picture).
-	if _banner_time > 0.1:
-		_banner_time = 0.1
+	if _banner_time > 0.0:
+		# (v484: gone at once; at 0.1 s it still showed whole in a picture beside the word)
+		_banner_time = 0.0
+		_banner.modulate.a = 0.0
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or Game.hero == null:
 		callout(text, col)

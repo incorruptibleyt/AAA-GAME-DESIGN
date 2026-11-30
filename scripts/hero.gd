@@ -597,6 +597,10 @@ func _special_hit(a: Actor, amount: float, from: Vector3, push: float) -> void:
 	# up and back, and the first hit of each cast stops time for a blink with a hard shake.
 	if a is Enemy and not a.dead:
 		(a as Enemy).thrown(1.1 if hero_id != "barbarian" else 0.6)
+	# (v484, review of 479 fix 5: no still showed a special land on anyone; every skeleton it
+	# hits now bursts white where it stands)
+	if is_instance_valid(a):
+		Fx.impact(a.global_position + Vector3.UP * 0.9, Color(1.0, 0.98, 0.9), 1.3)
 	if _payoff_landed != _payoff_id:
 		_payoff_landed = _payoff_id
 		Game.hit_stop(0.08)
@@ -815,7 +819,17 @@ func _meteors() -> void:
 		# itself was sometimes a pillar between two skeletons, and the rock landed on its top)
 		spots.append(_nearest_foe(spot))
 	if spots.is_empty():
-		spots.append(global_position - basis.z * 3.0)   # nothing around: one meteor lands in front so the move isn't wasted
+		# (v484, review of 479 fix 5: nobody within 11 m fell back to "3 m in front", often a
+		# pillar's top; now the nearest skeleton anywhere, and in front only in an empty room)
+		var nf := _nearest_foe(global_position)
+		if nf == global_position:
+			# (skeletons still rising out of the floor count too: the rock waits for them)
+			var bd := INF
+			for a: Actor in Actor.all:
+				if a.team == Team.UNDEAD and not a.dead and a.global_position.distance_to(global_position) < bd:
+					bd = a.global_position.distance_to(global_position)
+					nf = a.global_position
+		spots.append(nf if nf != global_position else global_position - basis.z * 3.0)
 	for i in spots.size():
 		var spot: Vector3 = spots[i]
 		spot.y = 0.0
