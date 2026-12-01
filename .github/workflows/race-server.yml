@@ -1,0 +1,56 @@
+# Tests and deploys the online Crypt Race server (server/) to Cloudflare.
+# Deploying needs two repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   (Cloudflare: My Profile > API Tokens > "Edit Cloudflare Workers")
+#   CLOUDFLARE_ACCOUNT_ID  (Cloudflare: Workers & Pages > Account ID)
+# Without them the server is still tested, just not deployed.
+
+name: Race server
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["server/**", ".github/workflows/race-server.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: race-server
+  cancel-in-progress: false
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Robot test (two fake phones race on a local copy)
+        run: |
+          npx wrangler dev --port 8787 --var TIME_SCALE:0.1 > dev.log 2>&1 &
+          for i in $(seq 1 60); do curl -s 127.0.0.1:8787/ && break; sleep 1; done
+          node test/two_racers.mjs http://127.0.0.1:8787 || { cat dev.log; exit 1; }
+
+      - name: Deploy to Cloudflare
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: |
+          npx wrangler deploy 2>&1 | tee deploy.log
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "Race server live at: $url"
+          echo "### Race server live at $url" >> "$GITHUB_STEP_SUMMARY"
+          curl -s "$url/" || true
+
+      - name: Not deployed (no Cloudflare keys yet)
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: echo "Tests passed. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets to deploy." >> "$GITHUB_STEP_SUMMARY"

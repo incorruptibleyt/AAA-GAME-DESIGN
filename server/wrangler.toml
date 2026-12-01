@@ -1,0 +1,22 @@
+# Bone Chain race server. Deployed by .github/workflows/race-server.yml with the
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets. Free Workers plan is enough:
+# only SQLite-backed Durable Objects are used.
+name = "bone-chain-race"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "LEDGER"
+class_name = "Ledger"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[durable_objects.bindings]]
+name = "RACE"
+class_name = "RaceRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ledger", "Lobby", "RaceRoom"]

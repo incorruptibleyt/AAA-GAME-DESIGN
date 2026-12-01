@@ -14,7 +14,7 @@ name: Build Android
 on:
   push:
     branches: [main, "claude/**"]
-    paths-ignore: [".github/workflows/cleanup-artifacts.yml"]
+    paths-ignore: [".github/workflows/cleanup-artifacts.yml", ".github/workflows/race-server.yml", "server/**"]
   workflow_dispatch:
 
 concurrency:
