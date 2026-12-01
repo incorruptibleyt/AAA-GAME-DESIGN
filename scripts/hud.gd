@@ -1710,6 +1710,7 @@ func _phase_strip_show(move: String, col: Color) -> void:
 	_phase_strip_label.text = ("PHASE 2  ·  " + move.to_upper()) if move != "" else "PHASE 2"
 	_phase_strip.visible = true
 	_phase_strip.modulate.a = 1.0
+	_boss_name.modulate.a = 0.0   # (v510: the strip covers the name row; the name waits under it, hidden)
 	_phase_strip.scale = Vector2(1.0, 0.2)
 	_phase_strip.pivot_offset = Vector2(0, 16)
 	if _phase_strip_tw:
@@ -1718,7 +1719,9 @@ func _phase_strip_show(move: String, col: Color) -> void:
 	_phase_strip_tw.tween_property(_phase_strip, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_phase_strip_tw.tween_interval(2.2)
 	_phase_strip_tw.tween_property(_phase_strip, "modulate:a", 0.0, 0.35)
-	_phase_strip_tw.tween_callback(func(): _phase_strip.visible = false)
+	_phase_strip_tw.tween_callback(func():
+		_phase_strip.visible = false
+		_boss_name.modulate.a = 1.0)
 
 
 ## Version 442 (road to 9.5, rebuild 3): the banner never lands on the hero. Its usual
@@ -5306,6 +5309,9 @@ func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 
 func set_boss_name(n: String) -> void:
 	_boss_name.text = n
+	_boss_name.modulate.a = 1.0
+	if _phase_strip != null:
+		_phase_strip.visible = false
 	if is_instance_valid(Game.boss):
 		_boss_badge.col = Game.boss.boss_color()
 		var pic := "res://art/ui/bosses/%s.png" % str(Game.boss.get_script().get_global_name())

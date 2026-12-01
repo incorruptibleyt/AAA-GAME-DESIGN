@@ -2655,7 +2655,9 @@ static func plan_set() -> Array:
 
 const PIT_ROWS := [5, 8]      # the middle pit: rows 5-8, columns 3-5
 const CHASM_ROWS := [9, 10]   # the chasm: rows 9-10 wall to wall, the bridge on columns 3-5
-const RING := [Vector2i(2, 4), Vector2i(6, 4), Vector2i(1, 7), Vector2i(7, 7), Vector2i(2, 10), Vector2i(6, 10)]
+## (v510: the side pair moved in from columns 1 and 7: a pillar there closed the lane by the
+## wall for a big skeleton, and a Tomb Mummy stuck in it)
+const RING := [Vector2i(2, 4), Vector2i(6, 4), Vector2i(2, 7), Vector2i(6, 7), Vector2i(2, 10), Vector2i(6, 10)]
 
 ## Puts `ch` on each cell; a skeleton standing there is set down on a free cell of the far half.
 static func _stamp(out: Array, cells: Array, ch: String) -> void:
