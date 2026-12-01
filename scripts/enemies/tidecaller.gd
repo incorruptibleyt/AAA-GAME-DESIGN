@@ -57,7 +57,9 @@ func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
 	if skel == null:
 		return
-	if skel.find_bone("head") >= 0:
+	# (Art overhaul: the sculpted Tidecaller has its own hood; the old weed strands went
+	# straight through its face.)
+	if skel.find_bone("head") >= 0 and not FoeSculpt.has("tidecaller"):
 		var att := BoneAttachment3D.new()
 		skel.add_child(att)
 		att.bone_name = "head"

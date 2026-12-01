@@ -202,6 +202,28 @@ static func _king_sword(skel: Skeleton3D) -> void:
 
 ## The Lich: no legs, floating on a long tattered robe with a soul-light hem; a mantle of
 ## bone spikes on its shoulders and three souls circling it.
+## The three green souls circling the Lich (kept on its sculpted body too: FoeSculpt).
+static func _lich_souls(h: Node3D) -> void:
+	var orbit := FoeBodies.Orbit.new()
+	h.add_child(orbit)
+	for i in 3:
+		var ang := TAU * i / 3.0
+		var o := U.sphere(orbit, 0.16, _m("soul"), Vector3(cos(ang) * 1.25, 0.2, sin(ang) * 1.25))
+		o.name = "Soul%d" % i
+		var halo := U.sphere(o, 0.3, _m("soul_glow"))
+		halo.set_meta("fx", true)
+		o.set_meta("fx", true)
+
+
+## Live effects a sculpted foe keeps from its code-built body (the sculpt is the body).
+static func sculpt_extras(skel: Skeleton3D, id: String) -> void:
+	match id:
+		"lich":
+			var h := FoeBodies._on(skel, "hips")
+			if h:
+				_lich_souls(h)
+
+
 static func _lich(model: Node3D, skel: Skeleton3D) -> void:
 	Art.hide_parts(model, ["Skeleton_Mage_LegLeft", "Skeleton_Mage_LegRight"])
 	var h := FoeBodies._on(skel, "hips")
@@ -214,15 +236,7 @@ static func _lich(model: Node3D, skel: Skeleton3D) -> void:
 			t.position = Vector3(cos(ang) * 0.52, -0.8, sin(ang) * 0.52)
 			t.rotation = Vector3(PI, 0, 0)
 		FeatHeads.bake(h, "boss lich robe")
-		var orbit := FoeBodies.Orbit.new()
-		h.add_child(orbit)
-		for i in 3:
-			var ang := TAU * i / 3.0
-			var o := U.sphere(orbit, 0.16, _m("soul"), Vector3(cos(ang) * 1.25, 0.2, sin(ang) * 1.25))
-			o.name = "Soul%d" % i
-			var halo := U.sphere(o, 0.3, _m("soul_glow"))
-			halo.set_meta("fx", true)
-			o.set_meta("fx", true)
+		_lich_souls(h)
 	var c := FoeBodies._on(skel, "chest")
 	if c:
 		for side in [-1.0, 1.0]:

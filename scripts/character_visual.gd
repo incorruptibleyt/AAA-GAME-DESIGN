@@ -243,6 +243,17 @@ void fragment() {
 ## Weapons, shields and extras for KayKit models.
 func _dress_model(look: Dictionary) -> void:
 	Art.hide_parts(_model, look.get("hide", []))
+	# Art overhaul (Dec 2026): a sculpted body replaces the KayKit body and the code-built parts
+	# (foe_sculpt.gd); `sculpt_keep` lists the code extras it still wants (e.g. "weapon").
+	var sculpted := look.has("sculpt") and FoeSculpt.dress(_model, look.sculpt)
+	var keep: Array = look.get("sculpt_keep", FoeSculpt.KEEP.get(look.get("sculpt", ""), []))
+	if sculpted:
+		if look.has("shape") and look.shape.has("lift") and not "shape" in keep:
+			look.shape = {"lift": look.shape.lift}   # (a floating foe still floats; the sculpt is its build)
+			keep = keep + ["shape"]
+		for k in ["weapon", "offhand", "crown", "bomb", "skull_paint", "parts", "shape", "overlay", "tint"]:
+			if not k in keep:
+				look.erase(k)
 	if look.has("weapon"):
 		Art.attach_to_bone(_model, "handslot.r", look.weapon)
 	if look.has("offhand"):
