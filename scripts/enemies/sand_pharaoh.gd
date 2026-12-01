@@ -371,7 +371,27 @@ static func _beetle_mesh() -> ArrayMesh:
 
 func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
-	if skel and skel.find_bone("head") >= 0:
+	# (Art overhaul: the sculpted Pharaoh wears its own headcloth, sun, collar, crook and
+	# flail; only the sun's glow and its place, where the beam starts, are kept.)
+	var sculpted := FoeSculpt.has("sand_pharaoh")
+	if skel and skel.find_bone("head") >= 0 and sculpted:
+		var top := BoneAttachment3D.new()
+		skel.add_child(top)
+		top.bone_name = "head"
+		_sun = Node3D.new()
+		_sun.position = Vector3(0, 0.75, 0.0)
+		_sun.scale = Vector3.ONE * 0.72
+		_sun.rotation.x = -0.7
+		top.add_child(_sun)
+		_sun_glow = MeshInstance3D.new()
+		var sq := QuadMesh.new()
+		sq.size = Vector2(2.0, 2.0)
+		_sun_glow.mesh = sq
+		_sun_glow.material_override = (_mat("glow") as StandardMaterial3D).duplicate()
+		_sun_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_sun_glow.position.z = -0.05
+		_sun.add_child(_sun_glow)
+	if skel and skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
 		head.bone_name = "head"
@@ -406,7 +426,7 @@ func _dress() -> void:
 		_sun_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_sun_glow.position.z = -0.05
 		_sun.add_child(_sun_glow)
-	if skel and skel.find_bone("chest") >= 0:
+	if skel and skel.find_bone("chest") >= 0 and not sculpted:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
 		chest.bone_name = "chest"

@@ -1,0 +1,1 @@
+{"src": "SCRATCH/ai/foes/sand_pharaoh.glb", "kaykit": "Skeleton_Warrior", "out": "SCRATCH/rig/out/sand_pharaoh.glb", "name": "sand_pharaoh", "scale": 1.68, "rules": [["z>1.2 and abs(x)<0.5", {"head": 1.0}], ["z>0.32", {"spine": 0.6, "hips": 0.4}], ["0.12<z<=0.32", {"hips": 1.0}]], "shift_islands": [["y<-0.6", 0, 0.52, 0], ["y>0.6", 0, -0.5, 0]]}

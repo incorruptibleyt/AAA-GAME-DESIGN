@@ -24,6 +24,33 @@ co[:,0]-=(co[:,0].max()+co[:,0].min())/2+C.get("dx",0)
 co[:,1]-=C.get("dy",0)
 for v,c in zip(me.vertices,co): v.co=c
 me.update()
+def _islands(me):
+    import bmesh
+    bm=bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); seen=set(); out=[]
+    for v0 in bm.verts:
+        if v0.index in seen: continue
+        st=[v0]; isl=[]; seen.add(v0.index)
+        while st:
+            v=st.pop(); isl.append(v.index)
+            for e in v.link_edges:
+                w=e.other_vert(v)
+                if w.index not in seen: seen.add(w.index); st.append(w)
+        out.append(isl)
+    bm.free(); return out
+if C.get("shift_islands") or C.get("list_islands"):
+    isl=_islands(me); P=np.array([v.co[:] for v in me.vertices])
+    for ix in sorted(isl,key=len,reverse=True)[:40]:
+        c=P[ix].mean(0); lo=P[ix].min(0); hi=P[ix].max(0)
+        print("ISLAND",len(ix),"c",np.round(c,2),"lo",np.round(lo,2),"hi",np.round(hi,2))
+    for cond,dx,dy,dz in C.get("shift_islands",[]):
+        n=0
+        for ix in isl:
+            x,y,z=P[ix].mean(0)
+            if eval(cond):
+                for i in ix: me.vertices[i].co+=__import__("mathutils").Vector((dx,dy,dz))
+                n+=len(ix)
+        print("SHIFT",cond,n)
+    me.update()
 if C.get("delete"):
     import bmesh
     bm=bmesh.new(); bm.from_mesh(me)
