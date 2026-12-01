@@ -8965,7 +8965,7 @@ func _update_pay(delta: float) -> void:
 			var tile := ((_end_tile_vals[int(_tile_of[i])][0] as Label).get_parent().get_parent()) as Control
 			# (v495: from the tile's right edge, into the gutter at the screen's edge; v517: from
 			# its lower edge, so the rope runs under the tile row, never over the words)
-			_payout.pay(tile.global_position + Vector2(tile.size.x * 0.7, tile.size.y + 14.0), Game.run_coins)
+			_payout.pay(tile.global_position + Vector2(tile.size.x * 0.7, tile.size.y + 5.0), Game.run_coins)   # (+5: in the gap above the Mastery line, not across its +10)
 			return
 
 
