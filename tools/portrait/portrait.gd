@@ -23,7 +23,7 @@ func _process(_d: float) -> bool:
 		_frame()
 	if _t == 90:
 		_shot("front")
-		_cam.position = Vector3(3.2, 2.6, -6.2) * _k; _cam.look_at(Vector3(0, _h * 0.5, 0))
+		_cam.position = Vector3(3.2, 2.6, -6.2) * _k * dist / 8.6; _cam.look_at(Vector3(0, _h * 0.5, 0))
 	if _t == 96:
 		_shot("three")
 		_cam.position = Vector3(0, 9.0, -6.0) * _k; _cam.look_at(Vector3(0, _h * 0.45, 0))
