@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01v"
+const BUILD := "2026-12-01w"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -485,6 +485,11 @@ func danger_warn(key: String, word: String, lesson: String, col: Color) -> void:
 	if state != State.PLAYING or _danger_said.has(key):
 		return
 	_danger_said[key] = true
+	if boss_fight_on():
+		# Version 505 (review of 499, fix 6): in a boss fight its picture pulses over the
+		# hero, with no words; its lesson still waits for a room without a boss.
+		hud.danger_pulse("danger_" + key)
+		return
 	if not taught("danger_" + key) and not race:
 		if hud.tip_busy():
 			hud.tip("", 0.0)   # this matters more than a tip already showing
@@ -2465,8 +2470,8 @@ func dash_nudge_active() -> bool:
 func _dash_nudge_check() -> void:
 	if _nudged_run or first_run or hero == null or hero.dead or not dash_unlocked() or state != State.PLAYING:
 		return
-	if floor_num > 4:
-		return   # (v465, review of 456 fix 6: deep in the game the dash is known; no tip over the fight)
+	if floor_num > 4 or boss_fight_on():
+		return   # (v465, review of 456 fix 6: deep in the game the dash is known; no tip over the fight; v505: never in a boss fight)
 	if int(_rep.hits) - _room_hits < DASH_NUDGE_HITS or int(_rep.dash) > _room_dashes:
 		return
 	_nudged_run = true
