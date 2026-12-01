@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01w"
+const BUILD := "2026-12-01x"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5003,6 +5003,12 @@ func _on_door_picked(i: int) -> void:
 		"cursed":
 			_curse_omen = str(_door.get("omen", "blades"))
 	print("[run] door: %s%s" % [Doors.describe(_door).title, (" (%s)" % _curse_omen) if _curse_omen != "" else ""])
+	# Version 506 (review of 499, fix 7): the hero walks through the chosen doorway first.
+	if DoorHall.showing():
+		DoorHall.current.walk_through(i, func():
+			if state == State.UPGRADE:
+				_leave_room())
+		return
 	_leave_room()
 
 
