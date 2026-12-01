@@ -10,14 +10,15 @@ extends RefCounted
 const HEAD := "res://art/original/king/king_head.glb"
 const CHEST := "res://art/original/king/king_chest.glb"
 
-const AI := "res://art/original/king/king_ai.glb"   # (AI test: a whole-body sculpt from an image-to-3D model, rigged in Blender)
+const AI := "res://art/original/king/king_ai.glb"   # (a whole-body sculpt from an image-to-3D model, rigged and polished in Blender: tools/blender/king_ai_rig.py)
 
 static var _mats := {}
 
 
-## The AI-sculpted King is only a test for now: shown when the game is started with `aiking`.
+## The sculpted King (Jesse picked him over the dressed KayKit body, Dec 1 2026). Starting the
+## game with `kaykitking` shows the old body, for side-by-side pictures.
 static func use_ai() -> bool:
-	return ResourceLoader.exists(AI) and "aiking" in OS.get_cmdline_user_args()
+	return ResourceLoader.exists(AI) and not "kaykitking" in OS.get_cmdline_user_args()
 
 
 ## Swaps the KayKit body for the AI sculpt. The sculpt is skinned to the same bone names, so the

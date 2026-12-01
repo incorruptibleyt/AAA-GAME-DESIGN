@@ -19,6 +19,10 @@ me=ai.data
 co=np.array([v.co[:] for v in me.vertices])
 co=(co - [0,0,co[:,2].min()])*S
 co[:,0]-= (co[:,0].max()+co[:,0].min())/2
+# polish: a smaller crown so the face shows from the game's high camera
+f=np.clip((co[:,2]-1.95)/0.30,0,1); f=f*f*(3-2*f)
+co[:,0]*=1-0.12*f; co[:,1]=(co[:,1]+0.03)*(1-0.12*f)-0.03
+hi=co[:,2]>2.0; co[hi,2]=2.0+(co[hi,2]-2.0)*(1-0.2*f[hi])
 for v,c in zip(me.vertices,co): v.co=c
 me.update()
 # decimate
@@ -50,6 +54,14 @@ for _ in range(4):
     red=d&mask&(r>g*1.15)
 keep=mask&~red
 print("RED px",red.sum(),"skull px",keep.sum())
+if True:
+    rgb=px[...,:3].copy(); bl=rgb.copy()
+    for ax in (0,1):
+        acc=np.zeros_like(bl)
+        for k in range(-3,4): acc+=np.roll(bl,k,axis=ax)
+        bl=acc/7
+    px[...,:3]=np.clip(rgb+0.7*(rgb-bl),0,1)
+    px[...,:3]=np.clip((px[...,:3]-0.5)*1.08+0.5,0,1)
 if red.sum():
     med=np.median(px[keep][:,:3],axis=0); print("MED",med)
     px[red,:3]=med
@@ -106,6 +118,32 @@ for v in me.vertices:
     elif not v.groups: setw(v,{"chest":1.0})
     elif y>0.22 and z<1.05: setw(v,{"spine":0.5,"chest":0.5})   # cape behind the body
     elif y>0.10 and z<1.36 and abs(x)<0.46: setw(v,{"chest":1.0})   # top of the cape across the back
+# polish: velvet cap inside the crown (from above it was a dark hollow), gold orb on top, ember eyes
+def mat(name,col,rough,metal=0.0,em=None):
+    m=bpy.data.materials.new(name); m.use_nodes=True; b=m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value=(*col,1); b.inputs["Roughness"].default_value=rough; b.inputs["Metallic"].default_value=metal
+    if em: b.inputs["Emission Color"].default_value=(*em,1); b.inputs["Emission Strength"].default_value=4.0
+    return m
+parts=[]
+bpy.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=16,radius=1,location=(0,-0.03,2.08)); cap=bpy.context.object
+cap.scale=(0.44,0.41,0.26); cap.data.materials.append(mat("kp_velvet",(0.40,0.02,0.055),0.8)); parts.append(cap)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,radius=0.065,location=(0,-0.03,2.36)); orb=bpy.context.object
+orb.data.materials.append(mat("kp_gold",(1.0,0.72,0.25),0.3,0.3)); parts.append(orb)
+bpy.ops.mesh.primitive_cylinder_add(vertices=12,radius=0.022,depth=0.13,location=(0,-0.03,2.46)); cr=bpy.context.object
+cr.data.materials.append(orb.data.materials[0]); parts.append(cr)
+bpy.ops.mesh.primitive_cylinder_add(vertices=12,radius=0.022,depth=0.11,location=(0,-0.03,2.47),rotation=(0,math.pi/2,0)); cr2=bpy.context.object
+cr2.data.materials.append(orb.data.materials[0]); parts.append(cr2)
+em=mat("kp_eye",(1.0,0.4,0.15),0.4,em=(1.0,0.35,0.1))
+for sx in (-1,1):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,radius=0.05,location=(0.19*sx,-0.135,1.638)); e=bpy.context.object
+    e.scale=(1,0.6,0.85); e.data.materials.append(em); parts.append(e)
+for p in parts:
+    bpy.context.view_layer.objects.active=p; bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    g=p.vertex_groups.new(name="head"); g.add(list(range(len(p.data.vertices))),1.0,'REPLACE')
+bpy.ops.object.select_all(action='DESELECT')
+for p in parts: p.select_set(True)
+ai.select_set(True); bpy.context.view_layer.objects.active=ai; bpy.ops.object.join()
+me=ai.data
 # normalise
 for v in me.vertices:
     t=sum(g.weight for g in v.groups)
@@ -116,6 +154,8 @@ bpy.data.objects.remove(arm); armB.name="Rig"; armB.data.name="Rig"
 armB.animation_data_clear()
 for n in ("tl","tr","pl","pr"): bpy.data.objects.remove(bpy.data.objects[n])
 
+for o in list(bpy.data.objects):
+    if o.type=='MESH' and o!=ai: bpy.data.objects.remove(o)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_animations=False, export_image_format='WEBP', export_image_quality=88)
 print("DONE")
