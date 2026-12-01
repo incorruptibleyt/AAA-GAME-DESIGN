@@ -474,6 +474,7 @@ func _take_prize(k: String, kind: String) -> void:
 			mat.emission = Color(1.0, 0.68, 0.12)
 			mat.emission_energy_multiplier = 0.55
 			mat.roughness = 0.3
+		match kind:
 			"coins":
 				# A heap: coins lying in a mound, two standing up in front.
 				var rng := RandomNumberGenerator.new()
