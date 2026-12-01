@@ -2428,7 +2428,7 @@ func _apply_low(on: bool) -> void:
 	if on and _low_blobs == null and not obstacles.is_empty():
 		_low_blobs = Node3D.new()
 		add_child(_low_blobs)
-		# Version 503 (review of 499, fix 3, "Low shadows with shape"): each prop's shadow is a
+		# Version 502 (review of 499, fix 3, "Low shadows with shape"): each prop's shadow is a
 		# dark copy of its footprint, a box for pillars, crates and low walls, round for barrels
 		# and shrines, thrown along the floor as far as it is tall, at 0.6 (v498's stretched
 		# soft discs at 0.85 read as soot clouds, a quarter of the floor 5 tomb in smudges).

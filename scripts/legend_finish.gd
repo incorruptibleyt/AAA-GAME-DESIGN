@@ -193,7 +193,7 @@ class Jackpot extends Node3D:
 	const COUNT := 12
 	const BOUNCE_UNTIL := 0.6
 	const ZIP := 0.3
-	## Version 504 (review of 499, fix 4, "previews that sell"): on a pedestal the coins shoot
+	## Version 503 (review of 499, fix 4, "previews that sell"): on a pedestal the coins shoot
 	## up into a spinning column of gold over the fallen skeleton and stand there, glinting,
 	## until the next round's skeleton falls (the burst was over in half a second, so no
 	## still of the 100,000-coin Gold Rush ever showed a coin).

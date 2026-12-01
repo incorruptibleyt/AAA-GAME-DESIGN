@@ -80,7 +80,7 @@ func _process(delta: float) -> void:
 	if _staged:
 		_stage_t += delta
 		if kind == "star_steps":
-			# Version 504 (review of 499, fix 4, "previews that sell"): Stardust Steps walk a
+			# Version 503 (review of 499, fix 4, "previews that sell"): Stardust Steps walk a
 			# wide arc round the front of the pedestal, one star every third of a second, so the
 			# picture shows the constellation it promises (four steps packed at the boots were
 			# one white smear). A short rest at the end, then a new arc.

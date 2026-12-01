@@ -685,6 +685,7 @@ func _shadow_volley() -> void:
 					d = to.normalized().rotated(Vector3.UP, deg_to_rad(-60.0 + 120.0 * (i + wave * 0.33) / 11.0))
 				var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 1.1 + d * 0.5, d, damage * 1.4 * Game.chain, bolt_speed, bolt_color.lerp(Color(0.9, 0.95, 1.0), 0.45), bolt_size, "Shot", "volley")
 				p.pierce = pierce + 1
+				p.stick = true   # (v504: the knife stays stuck in the first it hits, a moment)
 				p.push = maxf(bolt_push, 6.0)   # (v472: each knife shoves what it hits, so the volley is seen landing)
 				p.recall_after(QUIVER_TURN if perks.has("quiver") else 0.0))   # Shadow Quiver (version 308)
 	if perks.has("quiver"):

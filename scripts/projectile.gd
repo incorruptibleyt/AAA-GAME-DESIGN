@@ -86,6 +86,61 @@ var _spent := false
 
 ## `style` picks a hero shot's look ("shard" for bone shards); empty means the hero's own.
 ## For an undead shot it picks what is in the orb's middle (ShotLook.SHOT_KIND, version 370).
+## Version 504 (review of 499, fix 5): a Shadow Volley knife stays stuck in what it hits for
+## a moment, with a white star where it went in, so a still shows the volley landing (the
+## knives flew on through and the hits read as nothing).
+var stick := false
+static var _knife_mesh: ArrayMesh
+static var _knife_mats: Array = []
+
+static func stick_knife(e: Enemy, at: Vector3, d: Vector3, col: Color) -> void:
+	if e.has_meta("knives") and int(e.get_meta("knives")) >= 4:
+		return
+	e.set_meta("knives", int(e.get_meta("knives", 0)) + 1)
+	if _knife_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var blade := PrismMesh.new()
+		blade.size = Vector3(0.12, 0.5, 0.04)
+		st.append_from(blade, 0, Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0, 0, -0.25)))
+		_knife_mesh = st.commit()
+		var grip := BoxMesh.new()
+		grip.size = Vector3(0.07, 0.07, 0.22)
+		var st2 := SurfaceTool.new()
+		st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st2.append_from(grip, 0, Transform3D(Basis(), Vector3(0, 0, 0.11)))
+		st2.commit(_knife_mesh)
+		var steel := StandardMaterial3D.new()
+		steel.albedo_color = Color(0.86, 0.9, 1.0)
+		steel.metallic = 0.6
+		steel.roughness = 0.25
+		steel.emission_enabled = true
+		steel.emission = Color(0.6, 0.7, 0.9)
+		steel.emission_energy_multiplier = 1.1
+		var grip_m := StandardMaterial3D.new()
+		grip_m.albedo_color = Color(0.12, 0.1, 0.18)
+		_knife_mats = [steel, grip_m]
+	var k := MeshInstance3D.new()
+	k.mesh = _knife_mesh
+	k.set_surface_override_material(0, _knife_mats[0])
+	k.set_surface_override_material(1, _knife_mats[1])
+	k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	e.add_child(k)
+	# (the tip in the body, the grip out the way it came from, tilted a little up)
+	var flat := Vector3(d.x, 0, d.z).normalized() if Vector3(d.x, 0, d.z).length() > 0.01 else Vector3.FORWARD
+	var into := e.global_position + Vector3.UP * clampf(at.y - e.global_position.y, 0.6, 1.3) - flat * e.radius * 0.55
+	k.global_basis = Basis.looking_at(flat + Vector3.UP * 0.25, Vector3.UP).scaled(Vector3.ONE * 1.8)
+	k.global_position = into
+	Fx.hit_star(into - flat * 0.15, 0.55)
+	var tw := k.create_tween()
+	tw.tween_interval(1.1)
+	tw.tween_property(k, "scale", Vector3.ONE * 0.01, 0.2)
+	tw.tween_callback(func():
+		if is_instance_valid(e):
+			e.set_meta("knives", maxi(0, int(e.get_meta("knives", 1)) - 1))
+		k.queue_free())
+
+
 static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd: float, col: Color, size := 0.22, src := "Shot", style := "") -> Projectile:
 	var hero_shot := team == Actor.Team.HERO
 	if hero_shot and style == "":
@@ -107,6 +162,7 @@ static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd
 		p._key = key
 		p.tree_exiting.connect(func(): danger.erase(p))
 	p.source = src
+	p.stick = false
 	direction.y = 0.0
 	p.dir = direction.normalized()
 	p.owner_team = team
@@ -367,6 +423,8 @@ func _process(delta: float) -> void:
 		Fx.impact(Vector3(next.x, global_position.y, next.z), pop_col, radius * ((3.0 if crit else 2.0) if owner_team == Actor.Team.HERO else 4.0))
 		if a is Hero:
 			Game.hit_source = source
+		if stick and a is Enemy and not (a as Enemy).is_boss:
+			Projectile.stick_knife(a as Enemy, Vector3(next.x, global_position.y, next.z), dir, _col)
 		if _back:
 			# On the way back the axe cuts from behind: a small knock away from the hero, not
 			# a shove into his arms.

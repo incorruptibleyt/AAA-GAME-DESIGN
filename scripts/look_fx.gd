@@ -195,7 +195,7 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 	if stage:
 		# (v477, review of 469 fix 9: a souls aura's column is faint; the souls themselves rise
 		# round the hero instead. The full column washed the hero gold: "hero painted gold".)
-		# (v504, review of 499 fix 4: none at all for souls; even at 0.16 it fogged the hero gold)
+		# (v503, review of 499 fix 4: none at all for souls; even at 0.16 it fogged the hero gold)
 		if not souls:
 			root.add_child(shell(ink, ink2, 0.46 * k, int(sh[1]), 0.9, 2.3 + 0.15 * g))
 	else:
@@ -230,7 +230,7 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 ## Version 477 (review of 469, fix 9): a souls aura on the pedestal and on its card: ghostly
 ## souls (a round head, two dark eyes, a tail that thins and curls away below) rising round
 ## the hero at different heights, the higher the fainter, each bobbing on its own.
-## Version 504 (review of 499, fix 4): the souls turn to face the camera (seen from behind
+## Version 503 (review of 499, fix 4): the souls turn to face the camera (seen from behind
 ## or the side they were tan bubbles with no face), are pale ghosts with only an edge of the
 ## aura's colour, and float out to the hero's sides at chest and shoulder height, never
 ## behind or above the head.

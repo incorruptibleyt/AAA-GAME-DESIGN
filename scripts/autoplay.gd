@@ -1403,10 +1403,13 @@ func _special_in_reach(hero: Hero) -> bool:
 			reach = hero.slam_reach + 0.5
 			need = 2
 		"barbarian":
-			reach = Hero.WHIRL_R + 1.5
+			# Version 504 (review of 499, fix 5): the Whirlwind pulls skeletons in from
+			# WHIRL_PULL_R, so it is cast at a pack that far off. Within WHIRL_R + 1.5 only,
+			# the Barbarian, who fights from range with his axes, never cast it in a whole run.
+			reach = Hero.WHIRL_PULL_R + 0.5
 			need = 2
 	var n := 0
 	for a: Actor in Actor.all:
 		if a.team == Actor.Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(hero.global_position) < reach:
 			n += 1
-	return n >= need or Game._state_time > 40.0
+	return n >= need or Game._state_time > (20.0 if hero.hero_id == "barbarian" else 40.0)
