@@ -102,6 +102,16 @@ for v in me.vertices:
             if wd: setw(v,wd)
             elif not v.groups: setw(v,{"chest":1.0})
             break
+DA=C.get("damp_arms",0.0)
+if DA>0:
+    armset={g.index for g in ai.vertex_groups if g.name.split(".")[0] in ("upperarm","lowerarm","wrist","hand")}
+    chest=(ai.vertex_groups.get("chest") or ai.vertex_groups.new(name="chest"))
+    for v in me.vertices:
+        aw=sum(g.weight for g in v.groups if g.group in armset)
+        if aw>0:
+            for g in v.groups:
+                if g.group in armset: g.weight*=(1-DA)
+            chest.add([v.index],aw*DA,'ADD')
 for v in me.vertices:
     t=sum(g.weight for g in v.groups)
     if t>0:

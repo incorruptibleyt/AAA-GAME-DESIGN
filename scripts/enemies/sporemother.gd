@@ -60,7 +60,10 @@ func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
 	if skel == null:
 		return
-	if skel.find_bone("head") >= 0:
+	# (Art overhaul: the sculpted Sporemother wears her own cap and mushrooms; the old ones
+	# sat over her face and through her collar.)
+	var sculpted := FoeSculpt.has("sporemother")
+	if skel.find_bone("head") >= 0 and not sculpted:
 		var att := BoneAttachment3D.new()
 		skel.add_child(att)
 		att.bone_name = "head"
@@ -73,7 +76,7 @@ func _dress() -> void:
 		var cap := MeshInstance3D.new()
 		cap.mesh = FungalLook.cap_mesh(0.64, 7)
 		_cap.add_child(cap)
-	if skel.find_bone("chest") >= 0:
+	if skel.find_bone("chest") >= 0 and not sculpted:
 		var back := BoneAttachment3D.new()
 		skel.add_child(back)
 		back.bone_name = "chest"
