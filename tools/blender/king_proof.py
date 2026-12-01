@@ -276,10 +276,10 @@ def gem(name, mat_, bone, pos, r, normal, setting):
 
 
 def build_proof():
-    gold = gradient_mat("gold", (0.6, 0.34, 0.07), (1.0, 0.8, 0.36), 0.38, 0.75, 0.8, 1.7, edge=(1.0, 0.95, 0.7))
+    gold = gradient_mat("gold", (0.5, 0.26, 0.05), (1.0, 0.82, 0.4), 0.33, 0.8, 0.72, 1.55, edge=(1.0, 0.96, 0.75))
     gold_s = gradient_mat("gold_s", (0.6, 0.34, 0.07), (1.0, 0.78, 0.34), 0.4, 0.75, -0.25, 0.35, edge=(1.0, 0.95, 0.7))
     velvet = gradient_mat("velvet", (0.14, 0.01, 0.03), (0.5, 0.05, 0.08), 0.75, 0.0, 0.85, 1.3)
-    vel_d = gradient_mat("vel_d", (0.16, 0.02, 0.04), (0.42, 0.05, 0.08), 0.7, 0.0, 0.3, 0.8)
+    vel_d = gradient_mat("vel_d", (0.08, 0.015, 0.02), (0.26, 0.04, 0.05), 0.55, 0.0, -0.08, 0.06, edge=(0.55, 0.22, 0.15))
     ruby = mat("ruby", srgb((0.85, 0.05, 0.1)), 0.05, 0.0)
     ruby.node_tree.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = 0.6
     ruby.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (*srgb((1, 0.1, 0.12)), 1)
@@ -363,6 +363,8 @@ def build_proof():
         bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.05)
         e = bpy.context.object; e.data.materials.append(eye); smooth(e)
         place(e, "head", (side * 0.115, 0.40, 0.25), (0, 0, side * 0.2), (1.25, 0.85, 0.5))
+        gl = bpy.data.lights.new("eyeglow", 'POINT'); gl.energy = 6; gl.color = (1.0, 0.3, 0.08); gl.shadow_soft_size = 0.05
+        glo = link(bpy.data.objects.new("eyeglow", gl)); place(glo, "head", (side * 0.115, 0.40, 0.33))
         # cheek guard: a curved, rimmed plate (a slice of a shell), not a block
         bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.5)
         sh = bpy.context.object
@@ -451,6 +453,19 @@ else:
 
 # ---------------------------------------------------------------- KayKit body: slightly softer look in the proof
 if MODE == "proof":
+    # polish: the KayKit texture a touch deeper and richer (the red cloth read pink under the warm key)
+    for m in bpy.data.materials:
+        if not m.use_nodes: continue
+        nt = m.node_tree
+        tex = [n for n in nt.nodes if n.type == 'TEX_IMAGE']
+        bsdf = nt.nodes.get("Principled BSDF")
+        if tex and bsdf:
+            hs = nt.nodes.new("ShaderNodeHueSaturation")
+            hs.inputs["Saturation"].default_value = 1.0
+            hs.inputs["Value"].default_value = 0.8
+            if "Body" in m.name or "skeleton" in m.name.lower(): hs.inputs["Hue"].default_value = 0.51
+            nt.links.new(tex[0].outputs["Color"], hs.inputs["Color"])
+            nt.links.new(hs.outputs["Color"], bsdf.inputs["Base Color"])
     for o in bpy.data.objects:
         if o.type == 'MESH' and o.name.startswith("Skeleton_Warrior"):
             if SMOOTHBODY:
@@ -464,7 +479,7 @@ if MODE == "proof":
 # ---------------------------------------------------------------- stage: the intro's throne room light
 sc = bpy.context.scene
 sc.render.engine = 'CYCLES'
-sc.cycles.samples = 96
+sc.cycles.samples = 160
 sc.cycles.use_denoising = True
 sc.cycles.device = 'CPU'
 sc.render.resolution_x, sc.render.resolution_y = 720, 900
@@ -474,7 +489,7 @@ w.node_tree.nodes["Background"].inputs[0].default_value = (0.02, 0.012, 0.03, 1)
 w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
 # backdrop
 bpy.ops.mesh.primitive_plane_add(size=12, location=(0, 3, 2), rotation=(math.pi / 2, 0, 0))
-bd = bpy.context.object; bd.data.materials.append(mat("bd", (0.03, 0.02, 0.06), 0.9))
+bd = bpy.context.object; bd.data.materials.append(mat("bd", (0.025, 0.015, 0.05), 0.9))
 
 
 def light(kind, loc, energy, color, size=1.0, rot=None, target=None):
@@ -491,7 +506,8 @@ head_w = bone_m("head").translation
 tgt = head_w + Vector((0, 0, 0.55))
 light('AREA', (-2.0, -3.0, 3.6), 600, (1.0, 0.82, 0.62), 2.5, target=tgt)     # warm key (torches)
 light('AREA', (2.6, -1.8, 2.2), 260, (0.55, 0.45, 1.0), 2.0, target=tgt)      # cool fill (the crypt)
-light('AREA', (0.5, 2.5, 3.2), 700, (1.0, 0.45, 0.25), 1.5, target=tgt)       # rim from behind
+light('AREA', (0.5, 2.5, 3.2), 900, (1.0, 0.45, 0.25), 1.5, target=tgt)
+bg = light('POINT', (0, 2.6, 2.0), 60, (0.9, 0.3, 0.15)); bg.data.shadow_soft_size = 1.5       # rim from behind
 cam_d = bpy.data.cameras.new("cam"); cam_d.lens = 50
 cam = link(bpy.data.objects.new("cam", cam_d)); sc.camera = cam
 if CAM == "front":
