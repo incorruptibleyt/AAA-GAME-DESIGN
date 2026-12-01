@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01x"
+const BUILD := "2026-12-01y"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3906,10 +3906,12 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	var lay: Array = _run[index]
 	var plan := ""
 	if not _in_boss_room() and ftue_room() >= 99:
-		plan = Room.PLANS[(index + floor_num) % Room.PLANS.size()]
+		# (v507, review of 499 fix 8: each place its own three plans, a pit, a chasm or a ring)
+		var plans := Room.plan_set()
+		plan = plans[(index + floor_num) % plans.size()]
 		lay = Room.plan_layout(lay, plan)
 	var room := Room.build(world, lay, "Boss" if _in_boss_room() else str(index + 1))
-	if plan == "hall" and state != State.TITLE:
+	if (plan == "hall" or plan == "ring") and state != State.TITLE:
 		room.hall_seal()   # (v427: the open hall's floor seal; not under the title hero)
 	if event != "" and Floors.frostfall():
 		Blizzard.dress(room)   # version 243: two braziers against the Blizzard
@@ -4860,8 +4862,8 @@ func _wave_spots(count: int) -> Array:
 			var p := Room.cell_to_world(col, row)
 			if absf(p.x) > Room.HALF_W - 1.0 or absf(p.z) > Room.HALF_L - 1.2:
 				continue
-			if room.blocks_shot(p, 0.7):
-				continue
+			if room.blocks_shot(p, 0.7) or not room.is_walkable(p, 0.7):
+				continue   # (v507: not in a pit either)
 			if hero and p.distance_to(hero.global_position) < 4.5:
 				continue
 			spots.append(p)

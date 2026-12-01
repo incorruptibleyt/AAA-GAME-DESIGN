@@ -506,6 +506,8 @@ func _bounce_off(next: Vector3) -> void:
 	if n == Vector3.ZERO:
 		var best := INF
 		for o in Room.current.obstacles:
+			if o.has("pit"):
+				continue
 			var d: Vector3 = next - o.pos
 			d.y = 0.0
 			var gap: float = d.length() - float(o.r)

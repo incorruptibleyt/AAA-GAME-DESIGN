@@ -1319,6 +1319,15 @@ func _drive(delta: float) -> void:
 			move = target.global_position - hero.global_position
 			move.y = 0.0
 	if move.length() > 0.05:
+		if not room.pits.is_empty():
+			# (v507: round a pit or over the chasm's bridge, not into its edge)
+			var goal := hero.global_position + move.normalized() * 6.0
+			goal.x = clampf(goal.x, -Room.HALF_W + 0.6, Room.HALF_W - 0.6)
+			goal.z = clampf(goal.z, -Room.HALF_L + 0.6, Room.HALF_L - 0.6)
+			if room.door_open and goal.z < -Room.HALF_L + 1.0:
+				goal = Vector3(0, 0, -Room.HALF_L + 0.3)
+			if not room.clear_walk(hero.global_position, goal, hero.radius):
+				move = room.route(hero.global_position, goal, hero.radius)
 		move = room.steer(hero.global_position, move.normalized(), hero.radius)
 	var stick := Vector2(move.x, move.z)
 	Game.hud.joystick = stick.normalized() if stick.length() > 0.05 else Vector2.ZERO
