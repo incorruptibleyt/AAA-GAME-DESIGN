@@ -37,6 +37,9 @@ func _setup() -> void:
 	look.attack_anim = "2H_Melee_Attack_Chop"
 	look.shape = {"scale": {"chest": Vector3(1.35, 1.1, 1.2), "head": 0.9, "upperarm.l": 1.25, "upperarm.r": 1.25, "upperleg.l": 0.9, "upperleg.r": 0.9}}   # (v348: a broad king)
 	look.parts = "king"
+	if KingModel.use_ai():   # (art overhaul AI test: the sculpt brings its own crown and bulk)
+		look.horns = false
+		look.erase("shape")
 	make_visual(look)
 
 

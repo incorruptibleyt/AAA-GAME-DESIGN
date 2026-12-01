@@ -125,6 +125,9 @@ static func dress(model: Node3D, skel: Skeleton3D, kind: String) -> bool:
 ## The Skeleton King: great gold pauldrons spiked with bone, and a long red royal cape
 ## trimmed with ermine, spreading out behind him to the floor.
 static func _king(skel: Skeleton3D) -> void:
+	if KingModel.dress_ai(skel):   # (art overhaul AI test, only with `aiking`)
+		_king_sword(skel)
+		return
 	if KingModel.dress(skel):   # art overhaul: modelled crown, face, armour and cape
 		_king_sword(skel)
 		return

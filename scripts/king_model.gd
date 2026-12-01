@@ -10,7 +10,51 @@ extends RefCounted
 const HEAD := "res://art/original/king/king_head.glb"
 const CHEST := "res://art/original/king/king_chest.glb"
 
+const AI := "res://art/original/king/king_ai.glb"   # (AI test: a whole-body sculpt from an image-to-3D model, rigged in Blender)
+
 static var _mats := {}
+
+
+## The AI-sculpted King is only a test for now: shown when the game is started with `aiking`.
+static func use_ai() -> bool:
+	return ResourceLoader.exists(AI) and "aiking" in OS.get_cmdline_user_args()
+
+
+## Swaps the KayKit body for the AI sculpt. The sculpt is skinned to the same bone names, so the
+## KayKit animations move it; its own rest pose (arms down) does not matter.
+static func dress_ai(skel: Skeleton3D) -> bool:
+	if not use_ai():
+		return false
+	var root: Node = (load(AI) as PackedScene).instantiate()
+	var mi := _first_mesh(root)
+	if mi == null:
+		root.free()
+		return false
+	for c in skel.get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).visible = false
+	mi.get_parent().remove_child(mi)
+	root.free()
+	skel.add_child(mi)
+	mi.skeleton = NodePath("..")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i)
+		if m is StandardMaterial3D:
+			var sm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+			sm.metallic = minf(sm.metallic, 0.2)   # no reflections in this renderer: full metal reads black
+			mi.set_surface_override_material(i, sm)
+	return true
+
+
+static func _first_mesh(n: Node) -> MeshInstance3D:
+	if n is MeshInstance3D:
+		return n
+	for c in n.get_children():
+		var m := _first_mesh(c)
+		if m:
+			return m
+	return null
 
 
 static func available() -> bool:
