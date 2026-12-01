@@ -1354,6 +1354,7 @@ func head_top() -> float:
 ## head turned up (face_camera.gd) the face is what the player sees, even mid-charge. Its
 ## attacks aim by their own directions, not by the way the body faces.
 const BOSS_TURN_MAX := deg_to_rad(68.0)
+const BOSS_TURN_BACK := deg_to_rad(42.0)
 
 func face(dir: Vector3, sharpness: float, delta: float) -> void:
 	if not is_boss:
@@ -1368,7 +1369,12 @@ func face(dir: Vector3, sharpness: float, delta: float) -> void:
 	to_cam.y = 0.0
 	if to_cam.length_squared() > 0.0001:
 		var front := atan2(-to_cam.x, -to_cam.z)
-		goal = front + clampf(wrapf(goal - front, -PI, PI), -BOSS_TURN_MAX, BOSS_TURN_MAX)
+		# Version 509 (review of 499, fix 10): with the hero behind it (further from the camera)
+		# a boss turns no more than BOSS_TURN_BACK from the camera, so its face, not the back of
+		# its head, is what shows (the phase-2 Colossus rushed past the hero and showed its back).
+		var off := wrapf(goal - front, -PI, PI)
+		var lim := BOSS_TURN_MAX if absf(off) < PI * 0.5 else BOSS_TURN_BACK
+		goal = front + clampf(off, -lim, lim)
 	rotation.y = lerp_angle(rotation.y, goal, 1.0 - exp(-sharpness * delta))
 
 

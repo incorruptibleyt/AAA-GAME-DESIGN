@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01z"
+const BUILD := "2026-12-01za"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2207,6 +2207,15 @@ func _solve_pull() -> float:
 			var s := _screen_at(f, e.global_position + Vector3.UP * e.head_top())
 			var eye := _screen_at(f, e.global_position + Vector3.UP * e.head_top() * 0.8)
 			if s.y < want or s.x < 0.07 or s.x > 0.93 or eye.y > low:
+				ok = false
+				break
+			# Version 509 (review of 499, fix 10): the whole head on the screen, both sides of it
+			# (only its middle was asked for: the phase-2 Colossus by a side wall showed a
+			# sliver of its eye stripe while the probe said its face was clear).
+			var half := maxf(0.6, e.radius * 0.75)
+			var lx := _screen_at(f, e.global_position + Vector3(-half, e.head_top() * 0.8, 0))
+			var rx := _screen_at(f, e.global_position + Vector3(half, e.head_top() * 0.8, 0))
+			if lx.x < 0.03 or rx.x > 0.97:
 				ok = false
 				break
 		if ok:
@@ -7017,8 +7026,10 @@ func _show_curses() -> void:
 	var hero_id := _trial_hero if _trial_hero != "" else Heroes.selected(cfg)
 	var m := Curses.mastery(cfg, hero_id)
 	var next := Curses.next_reward(m)
-	var goal := "%s: best Curse Level beaten %d." % [Heroes.get_hero(hero_id).title, m]
-	goal += ("\nBeat the floor %d boss at Curse Level %d to earn %s." % [Store.FREE_FLOORS, next.level, next.title]) if not next.is_empty() else "\nEvery reward earned!"
+	# Version 509 (review of 499, fix 10): one sentence, no "beaten 0" line.
+	var goal := ("Beat the floor %d boss at Curse Level %d to earn %s." % [Store.FREE_FLOORS, next.level, next.title]) if not next.is_empty() else "Every Curse reward earned!"
+	if m > 0:
+		goal = "%s's best: Curse Level %d.  " % [Heroes.get_hero(hero_id).title, m] + goal
 	# version 227: with none on, the head says how to turn one on (the rows only said OFF)
 	var head := "CURSE LEVEL %d  ·  Score x%s" % [Curses.level_of(on), _mult_text(Curses.score_mult(on))]
 	if on.is_empty():
