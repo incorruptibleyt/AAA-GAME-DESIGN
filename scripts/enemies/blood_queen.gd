@@ -61,7 +61,8 @@ func _setup() -> void:
 
 func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
-	if skel and skel.find_bone("head") >= 0:
+	# (Art overhaul: the sculpted Queen wears her own crown; the blood moon and bats stay.)
+	if skel and skel.find_bone("head") >= 0 and not FoeSculpt.has("blood_queen"):
 		var att := BoneAttachment3D.new()
 		skel.add_child(att)
 		att.bone_name = "head"

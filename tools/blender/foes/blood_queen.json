@@ -1,0 +1,1 @@
+{"src": "SCRATCH/ai/foes/blood_queen.glb", "kaykit": "Skeleton_Mage", "out": "SCRATCH/rig/out/blood_queen.glb", "name": "blood_queen", "scale": 1.52, "delete": "(x<0 and y<-0.22 and 0.65<z<0.95) or z>2.1", "shift_islands": [["z>1.85", 0, 0, -0.22]], "rules": [["z>1.3 and abs(x)<0.4", {"head": 1.0}], ["z>0.95 and abs(x)>=0.4", {"chest": 1.0}], ["z<0.5", {"hips": 1.0}]]}
