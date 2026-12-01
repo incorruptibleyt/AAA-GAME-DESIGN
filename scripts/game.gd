@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01zo"
+const BUILD := "2026-12-01zp"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -983,6 +983,11 @@ func _setup() -> void:
 	# A Crypt Race left by closing the game counts as a loss (so leaving can't dodge one).
 	var left := Race.settle_left(cfg)
 	if not left.is_empty():
+		# Version 520: the match report saved when the game went to the background mid-race.
+		var pending := str(cfg.get_value(Race.SECTION, "pending_match", ""))
+		cfg.set_value(Race.SECTION, "pending_match", "")
+		if pending != "":
+			Telemetry.instance.send("match", pending)
 		_race_note = "Your last Crypt Race was left before the end, so it counted as a loss%s." % \
 			(" (%d trophies)" % int(left.delta) if int(left.delta) < 0 else "")
 		print("[race] left race settled as a loss: %s" % left)
@@ -1416,6 +1421,12 @@ func _report_left() -> void:
 			or _rep.get("left", false) or Telemetry.instance == null:
 		return
 	_rep["left"] = true
+	if race and _race and not _race.over:
+		# Version 520: if Android closes the game now, the race counts as a loss next launch;
+		# this match report goes then (finishing the race replaces it).
+		var cfg := _load_save()
+		cfg.set_value(Race.SECTION, "pending_match", match_report(_race, "loss", "I disconnected (left the game mid-race)"))
+		write_save(cfg)
 	if first_run:
 		Telemetry.step("left_" + _step_room())
 	Telemetry.instance.send("run", run_report("Left the game on floor %d, room %d" % [floor_num, _room_index + 1]))
@@ -2939,7 +2950,7 @@ static func _mult_text(m: float) -> String:
 func _reset_report() -> void:
 	_rep = {"damage": {}, "hits": 0, "healed": 0.0, "dash": 0, "ward": 0, "second_wind": 0,
 		"best_combo": 0, "best_chain": 1.0, "perfect": 0, "special": 0, "rooms": [], "room_start": 0.0, "killed_by": "",
-		"chains": [], "room_chain": 1.0, "stuck": [], "stuck_n": 0}
+		"chains": [], "room_chain": 1.0, "stuck": [], "stuck_n": 0, "dealt": 0.0}
 	_fps_sum = 0.0
 	_fps_n = 0
 	_fps_low = 999.0
@@ -7083,6 +7094,7 @@ func _race_find() -> void:
 		return
 	var cfg := _load_save()
 	_race = Race.new_match(cfg)
+	_race.found_ms = Time.get_ticks_msec()
 	write_save(cfg)   # (the rival's name, so the next one is someone else)
 	print("[race] vs %s (%s, %s) kit %s, rival legs %s, falls at %s" % [_race.rival.name, _race.rival.skill, _race.rival.hero_id,
 		Race.kit_text(_race.kit), _race.rival.ends.map(func(x: float) -> String: return "%.1f" % x), _race.rival.downs])
@@ -7095,6 +7107,7 @@ func _race_go() -> void:
 		return
 	hud.race_screen.close()
 	hud.show_modes(false)
+	_race.wait = (Time.get_ticks_msec() - _race.found_ms) / 1000.0
 	var cfg := _load_save()
 	Race.mark_running(cfg, true)   # closing the game from here on counts as a loss
 	write_save(cfg)
@@ -7400,6 +7413,12 @@ func _race_end(won: bool, left := false) -> void:
 		res.line.replace("\n", " "), int(res.before), int(res.after)])
 	print("[report]\n" + _last_report)
 	Telemetry.instance.send("run", _last_report)
+	var mr := match_report(m, "win" if won else "loss", "I quit" if left else "normal")
+	print("[match]\n" + mr)
+	Telemetry.instance.send("match", mr)
+	cfg = _load_save()
+	cfg.set_value(Race.SECTION, "pending_match", "")   # (it finished: nothing left to send next launch)
+	write_save(cfg)
 	print("[race] %s in %.1f s (sent %d, got %d, falls %d; rival falls %d, at %.2f), trophies %d -> %d" % ["won" if won else "lost",
 		m.t, m.sent, m.got, m.falls, r.falls, r.progress(), int(res.before), int(res.after)])
 	if left:
@@ -7427,6 +7446,46 @@ func _race_end(won: bool, left := false) -> void:
 	hud.race_bar.visible = false
 	hud.race_surge.visible = false
 	hud.race_screen.show_result(res, m)
+
+
+## Version 520: the "match" report, sent at the end of every Crypt Race (and ready for online
+## PvP). Today the rival is a bot raced offline, so the rival's fight numbers, ping and
+## matchmaking say "n/a"; the lines keep the same shape when a real player is on the other end.
+## `result`: win / loss / draw. `ended`: normal, I quit, opponent quit, I disconnected,
+## opponent disconnected.
+func match_report(m: Race.Match, result: String, ended: String) -> String:
+	var cfg := _load_save()
+	var r := m.rival
+	var na := "n/a"
+	var lines := []
+	lines.append("Mode: Crypt Race (offline, bot rival) | Match %s | Matchmaking wait %.1f s (bot found, no online queue yet)" % [m.id(), m.wait])
+	var bl := []
+	for id in _taken:
+		var u := Upgrades.get_def(id)
+		if not u.is_empty():
+			bl.append(u.title + ("" if _taken[id] == 1 else " x%d" % _taken[id]))
+	var arm := []
+	for u in Armory.LIST:
+		var lv := Armory.level(cfg, u.id)
+		if lv > 0:
+			arm.append("%s %d" % [u.title, lv])
+	lines.append("Me: %s | trophies %d | blessings: %s | armory: off in races (owned: %s)" % [Heroes.get_hero(m.hero_id).title,
+		m.trophies, ", ".join(bl) if bl else "none", ", ".join(arm) if arm else "none"])
+	lines.append("Opponent: %s (bot, %s) | %s | trophies %d | blessings: %s (Race Kit) | armory: %s" % [r.name, r.skill,
+		Heroes.get_hero(r.hero_id).title, r.trophies, Race.kit_text(m.kit), na])
+	lines.append("Result: %s | length %.1f s | health me %d/%d, opponent %s" % [result, m.t,
+		ceili(hero.health) if hero else 0, roundi(hero.max_health) if hero else 0, na])
+	var took := 0.0
+	for k in _rep.get("damage", {}):
+		took += float(_rep.damage[k])
+	lines.append("Damage: me dealt %d, took %d | opponent dealt %s, took %s" % [roundi(float(_rep.get("dealt", 0.0))), roundi(took), na, na])
+	lines.append("Kills: me %d, opponent %s | Specials: me %d, opponent %s | Perfect dodges: me %d, opponent %s" % [_kills, na,
+		int(_rep.get("special", 0)), na, int(_rep.get("perfect", 0)), na])
+	lines.append("Race: me at %.2f of %d legs, opponent at %.2f | surges sent %d, got %d | falls me %d, opponent %d" % [m.me(),
+		Race.LEGS, m.them(), m.sent, m.got, m.falls, r.falls])
+	lines.append("Ended by: %s at %.1f s" % [ended, m.t])
+	lines.append("Ping: avg %s, worst %s (offline)" % [na, na])
+	return "\n".join(lines)
 
 
 ## RACE AGAIN: back to the title, and straight on to the next rival.

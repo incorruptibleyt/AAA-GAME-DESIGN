@@ -14,7 +14,16 @@ extends Node
 const FORM_ID := "1FAIpQLSfn55v80P_BKC4IcLw9wsS7d9d2618GsHbo8ktg1IbYK3eogw"
 const ENTRY := "entry.999248691"
 const QUEUE_PATH := "user://report_queue.json"
-const MAX_QUEUE := 20
+const MAX_QUEUE := 50   # reports waiting offline; the oldest goes first (20 before version 520)
+## Version 520: the longest report that goes out, in characters. The form's answer lands in
+## one Google Sheet cell (50,000 characters at most), and the answer travels URL-encoded, so
+## this keeps well clear of both. A longer one is cut at the end and says so.
+const MAX_CHARS := 8000
+## Version 520: Jesse's own installs (install numbers from COPY REPORT / the pause menu).
+## Their reports say dev=1, so the sheet can leave them out of player numbers. A phone can
+## also be marked from the title: tap the build number at the bottom 7 times.
+const DEV_INSTALLS := ["7033cefd", "4a7483ce", "0011108d"]
+const PLAY_STORE := "com.android.vending"
 const MAX_ERRORS := 5   # error reports per session, so one bug can't spam
 const STEPS := "steps"         # the save section for the first-week steps (version 157)
 const STEP_DAYS := 8           # steps stop this many days after the first launch
@@ -28,6 +37,8 @@ var _errors: Array = []
 var _errors_sent := 0
 var _mutex := Mutex.new()
 var _seen := {}
+static var _installer := "?"   # who installed the game (looked up once a launch)
+static var _emulator := false
 
 
 class ErrorCatcher extends Logger:
@@ -59,6 +70,7 @@ func _ready() -> void:
 	_http.timeout = 15.0
 	_http.request_completed.connect(_on_done)
 	add_child(_http)
+	_look_up_install()   # (before the error catcher: a Java hiccup here isn't a game error)
 	if not active():
 		if "autoplay" in OS.get_cmdline_user_args():
 			_steps_begin()   # (printed, not sent: lets the robot check the steps)
@@ -105,29 +117,18 @@ static func step(what: String) -> void:
 		return
 	cfg.set_value(STEPS, what, secs)
 	Game.write_save(cfg)
-	var line := "step | build %s | install %s\n%s | %d s" % [Game.BUILD, install_id(cfg), what, secs]
-	# Version 167: the launch steps say which phone and how long the warm-up took, so a slow
-	# start can be told apart from Google's test phones (step lines had no phone before).
-	# Version 213 (hardest review fix #2): only once they've said yes to reports, as the
-	# privacy policy promises (progress notes carry no phone details).
+	# Version 520: the same header as every other report. Version 213 (hardest review fix #2):
+	# the phone details only once they've said yes to reports, as the privacy policy promises
+	# (before that the phone columns say "-").
+	var line := header("step", cfg, bool(cfg.get_value("settings", "reports", false))) + "\n%s | %d s" % [what, secs]
+	# Version 167: the launch steps say how long the warm-up took, so a slow start can be told
+	# apart from Google's test phones.
 	if what in ["title", "intro_end"] and bool(cfg.get_value("settings", "reports", false)):
-		line += " | %s | %s | warm-up %d ms%s | FPS %d" % [OS.get_model_name(), RenderingServer.get_video_adapter_name(),
-			Warmup.last_ms, " (first floor only)" if Warmup.last_core else "", Engine.get_frames_per_second()]
+		line += " | warm-up %d ms%s | FPS %d" % [Warmup.last_ms, " (first floor only)" if Warmup.last_core else "", Engine.get_frames_per_second()]
 	if not t.active():
 		print("[step] " + line.replace("\n", " | "))   # the test robot: shown, never sent
 		return
-	t._queue.append(line)
-	# Offline, the queue keeps its last 20: an old step goes first, so a step can't push out
-	# a crash or run report (version 158).
-	while t._queue.size() > MAX_QUEUE:
-		var old := -1
-		for k in t._queue.size() - 1:
-			if str(t._queue[k]).begins_with("step |"):
-				old = k
-				break
-		t._queue.remove_at(old if old >= 0 else 0)
-	t._save_queue()
-	t._flush()
+	t._push(line)
 
 
 ## Reports go out only from a real install with a form set up, and never from the test robot.
@@ -156,14 +157,97 @@ func send_feedback(note: String) -> bool:
 
 
 func _post(kind: String, body: String) -> void:
-	var cfg := Game._load_save()
-	var head := "%s | build %s | install %s | %s | Android %s | %s | RAM %s" % [kind, Game.BUILD, install_id(cfg),
-		OS.get_model_name(), OS.get_version(), RenderingServer.get_video_adapter_name(), Game.ram_text()]
-	_queue.append(head + "\n" + body)
+	_push(header(kind, Game._load_save()) + "\n" + body)
+
+
+## The first line of every report (version 520: the same for every kind):
+##   kind | build B | install ID | model | Android V | GPU | RAM N GB | src=INSTALLER | dev=0/1
+## `phone` false (a first-week step before the reports question is answered) leaves the phone
+## columns as "-", as the privacy policy promises.
+static func header(kind: String, cfg: ConfigFile, phone := true) -> String:
+	var dev := "dev=%d" % (1 if is_dev(cfg) else 0)
+	if not phone:
+		return "%s | build %s | install %s | - | Android - | - | RAM - | src=%s | %s" % [kind, Game.BUILD, install_id(cfg), _installer, dev]
+	return "%s | build %s | install %s | %s | Android %s | %s | RAM %s | src=%s | %s" % [kind, Game.BUILD, install_id(cfg),
+		OS.get_model_name(), OS.get_version(), RenderingServer.get_video_adapter_name(), Game.ram_text(), _installer, dev]
+
+
+## Queues one report (cut to MAX_CHARS) and starts sending. Offline, the queue keeps its last
+## MAX_QUEUE: an old step goes first, so a step can't push out a crash or run report (version
+## 158), then the oldest report. Nothing here waits on the network: the game plays on.
+func _push(text: String) -> void:
+	_queue.append(fit(text))
 	while _queue.size() > MAX_QUEUE:
-		_queue.pop_front()
+		var old := -1
+		for k in _queue.size() - 1:
+			if str(_queue[k]).begins_with("step |"):
+				old = k
+				break
+		_queue.remove_at(old if old >= 0 else 0)
 	_save_queue()
 	_flush()
+
+
+## A report cut to MAX_CHARS (the header line is always kept whole).
+static func fit(text: String) -> String:
+	if text.length() <= MAX_CHARS:
+		return text
+	var note := "\n[cut %d characters to fit the form]" % (text.length() - MAX_CHARS)
+	return text.left(MAX_CHARS - note.length()) + note
+
+
+## Version 520: dev=1 marks a report from a test install, not a player: a debug build, an
+## emulator (Google's test robots), one of Jesse's installs, or a phone marked from the title.
+static func is_dev(cfg: ConfigFile) -> bool:
+	return OS.is_debug_build() or _emulator or install_id(cfg) in DEV_INSTALLS \
+			or bool(cfg.get_value("telemetry", "dev", false))
+
+
+## The title's hidden switch (7 taps on the build number): marks this install as a test
+## phone for good (another 7 taps unmarks it). Returns the new setting.
+static func toggle_dev() -> bool:
+	var cfg := Game._load_save()
+	var on := not bool(cfg.get_value("telemetry", "dev", false))
+	cfg.set_value("telemetry", "dev", on)
+	Game.write_save(cfg)
+	return on
+
+
+static func installer() -> String:
+	return _installer
+
+
+## Who installed the game, from Android's package manager: com.android.vending = Google Play,
+## anything else (or "none") = sideloaded, such as the test APK. "pc" off Android.
+## Also notes an emulator (model sdk_gphone..., or a "generic" build fingerprint).
+func _look_up_install() -> void:
+	_emulator = OS.get_model_name().to_lower().contains("sdk_gphone")
+	if OS.get_name() != "Android":
+		_installer = "pc"
+		return
+	if not Engine.has_singleton("AndroidRuntime"):
+		return
+	var runtime = Engine.get_singleton("AndroidRuntime")
+	var activity = runtime.getActivity()
+	if activity == null:
+		return
+	var builds = JavaClassWrapper.wrap("android.os.Build")
+	if builds:
+		var fp = builds.get("FINGERPRINT")
+		if fp is String and (fp as String).to_lower().contains("generic"):
+			_emulator = true
+	var pm = activity.getPackageManager()
+	if pm == null:
+		return
+	var pkg = activity.getPackageName()
+	var who = null
+	if int(OS.get_version().get_slice(".", 0)) >= 11:   # Android 11 = API 30
+		var info = pm.getInstallSourceInfo(pkg)
+		if info:
+			who = info.getInstallingPackageName()
+	else:
+		who = pm.getInstallerPackageName(pkg)
+	_installer = str(who) if who is String and who != "" else "none"
 
 
 ## Called by the logger, possibly from another thread: just remember it for _process.
@@ -220,6 +304,8 @@ func set_away(away: bool) -> void:
 	_away = false
 	session_open(not away)
 	_away = away
+	if not away:
+		retry()
 
 
 func _check_last_session() -> void:
@@ -270,11 +356,21 @@ func _flush() -> void:
 
 func _on_done(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
 	_busy = false
-	if result == HTTPRequest.RESULT_SUCCESS and code < 400:
+	if result == HTTPRequest.RESULT_SUCCESS and (code < 400 or (code < 500 and code not in [408, 429])):
+		# Sent, or (version 520) refused for good by the form (too long, say): either way it
+		# goes, so one bad report can't hold up the rest of the queue forever.
+		if code >= 400:
+			print("[telemetry] the form refused a report (HTTP %d); dropped it" % code)
 		_queue.pop_front()
 		_save_queue()
 		_flush()
-	# Otherwise (offline, say) it stays queued and goes with the next report or launch.
+	# Otherwise (offline, a timeout, Google busy) it stays queued and goes with the next report,
+	# when the game comes back from the background, or on the next launch.
+
+
+## Version 520: the game came back to the front: try the waiting reports again.
+func retry() -> void:
+	_flush()
 
 
 func _load_queue() -> void:

@@ -414,6 +414,9 @@ var _title_hint: Label
 var _title_top: Control   # the words at the top of the title screen
 var _title_bottom: Control   # the hero's name and the buttons at the bottom
 var _title_gap: Control
+var _title_build: Label   # version 520: the build line (7 taps = test phone)
+var _build_taps := 0
+var _build_tap_ms := 0
 var _road: RoadScreen
 var _mode_daily_text: Label
 var _mode_daily_tag: Label
@@ -2519,6 +2522,21 @@ func _build_title() -> void:
 	holder.add_child(top)
 	_title_coins = coin_row(26, top)
 	(_title_coins.get_parent() as HBoxContainer).alignment = BoxContainer.ALIGNMENT_END
+	# Version 520: the build, faint under the coins. Tapping it 7 times marks this install as a
+	# test phone (its reports say dev=1), or unmarks it.
+	_title_build = label("", 16, Color(0.62, 0.6, 0.68, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
+	_title_build.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_title_build.anchor_left = 1.0
+	_title_build.anchor_right = 1.0
+	_title_build.offset_left = -300
+	_title_build.offset_right = 0
+	_title_build.offset_top = 36
+	_title_build.offset_bottom = 66
+	_title_build.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_title_build.mouse_filter = Control.MOUSE_FILTER_STOP
+	_title_build.gui_input.connect(_on_build_tap)
+	_title_coins.add_child(_title_build)
+	_show_build_line()
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 40)
 	top.add_child(gap)
@@ -4771,6 +4789,33 @@ func _apply_safe_area() -> void:
 		_armory_purse.offset_top = _armory_purse.offset_bottom
 
 
+## Version 520: the title's build line, and "TEST PHONE" when this install is marked.
+func _show_build_line(note := "") -> void:
+	if not is_instance_valid(_title_build):
+		return
+	var dev := bool(Game._load_save().get_value("telemetry", "dev", false))
+	_title_build.text = "Build %s%s%s" % [Game.BUILD, "  ·  TEST PHONE" if dev else "", "  ·  " + note if note != "" else ""]
+
+
+## 7 taps on the build line, each within 1.5 s of the last, switch the test-phone mark.
+func _on_build_tap(e: InputEvent) -> void:
+	# (A finger tap arrives as a mouse click too, so only clicks count, never twice.)
+	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var now := Time.get_ticks_msec()
+	_build_taps = _build_taps + 1 if now - _build_tap_ms < 1500 else 1
+	_build_tap_ms = now
+	if _build_taps >= 7:
+		_build_taps = 0
+		var on := Telemetry.toggle_dev()
+		print("[telemetry] test phone mark %s" % ("on" if on else "off"))
+		_show_build_line("reports say dev=1" if on else "mark removed")
+	elif _build_taps >= 4:
+		_show_build_line("%d more" % (7 - _build_taps))
+	else:
+		_show_build_line()
+
+
 ## The title's SETTINGS and RECORDS sit in the top corner, so they move below a notch or
 ## camera hole (the game runs full screen; the margins are 0 off phones).
 func _place_title_buttons() -> void:
@@ -7010,7 +7055,8 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	# Version 342: the records line is in REWARDS > Records; the lobby keeps it off the hero.
 	_title_best.visible = not tight and locked and best != ""
 	# Version 342: with the event's strip above the logo, the gap only clears the top bar.
-	_title_gap.custom_minimum_size.y = 8.0 if _title_event.visible else (14.0 if tight else 40.0)
+	# Version 520: 28, not 8, with the strip, so it clears the build line under the coins.
+	_title_gap.custom_minimum_size.y = 28.0 if _title_event.visible else (14.0 if tight else 40.0)
 	_continue_where.text = where
 	_title_spacer.visible = not _title_continue.visible
 	_title_play.text = "NEW RUN" if _title_continue.visible else "PLAY"

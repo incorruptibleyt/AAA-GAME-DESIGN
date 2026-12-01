@@ -475,6 +475,12 @@ class Match extends RefCounted:
 	var won := false
 	var finish_t := 0.0       # when the winner crossed the line
 	var result := {}
+	var found_ms := 0         # version 520 (match report): when FIND RIVAL was pressed...
+	var wait := 0.0           # ...and how long the search took, to GO on the VS card
+
+	## The match ID in reports: the race's seed, as 8 hex digits.
+	func id() -> String:
+		return "%08x" % seed
 
 	## The player's place on the track, 0..5.
 	func me() -> float:

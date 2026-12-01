@@ -1543,7 +1543,9 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 				return
 	# v467 (review of 456, fix 8, "a visible push"): a skeleton is shoved a third further by
 	# a hit (it slid about 20 cm, too little to see).
+	var hp_before := health
 	super.take_damage(amount, direction, push * knockback_scale * (1.0 if is_boss else SHOVE), crit)
+	Game.report_event("dealt", maxf(0.0, hp_before - health))   # version 520: damage dealt (match report)
 	Game.note_progress()
 	# v467 (fix 8, "a contact spark"): every hit on a skeleton throws a spark where it lands
 	# (on its side towards the blow, a little in front of it), and a hard shove kicks up dust

@@ -1,6 +1,6 @@
 # Bone Chain privacy policy
 
-_Last updated: November 20, 2026_
+_Last updated: December 1, 2026_
 
 Bone Chain is a dungeon game for Android made by incorruptibleyt. This policy explains what happens to your information when you play it.
 
@@ -17,14 +17,17 @@ If you have turned reports on, then when a run ends, when the game hits an error
 - **Error and crash details:** the error message, where in the game it happened (including how long the game had been open), and the last lines of the game's own log.
 - **A random install number** made on your phone the first time you play. It is not linked to you, your Google account or your phone's advertising ID. It usually changes if you reinstall, but if your phone restores the game from its Google backup, the same number comes back with your save.
 - **Technical details:** the game version, phone model, Android version, graphics chip name, how much memory the phone has, and how much memory the game is using.
+- **Where the game was installed from:** the name of the app store that installed it (for example Google Play), or "none" if it was installed by hand. It doesn't include your account or anything about your other apps.
+- **A test-phone mark:** whether the copy is a developer test build, runs on an emulator, or is one of the developer's own test phones, so the developer can leave those out of player numbers.
+- **The Crypt Race summary:** at the end of each Crypt Race, a short match report: the race number, the heroes, blessings and Armory levels on both sides, who won, how long it took, health, damage, kills, specials and perfect dodges, how it ended (finished, left, or the game closed), and how long finding a rival took. Today every rival is a computer-controlled racer.
 
-**First-week progress notes:** on a new install, for its first 8 days, the game sends a one-line note the first time you reach certain points: opening the game, finishing loading, the end of the opening scene, each room of the tutorial, your first kill, winning or falling in the tutorial (and in which room), leaving or quitting it, your first normal run, your first Crypt Race, reaching floor 2, reaching the end of the free floors, opening the Crypt Pass screen, tapping to buy the Crypt Pass, cancelling that purchase, completing or restoring it, and opening the game again on days 2 to 8. Each note holds only the name of that point, the game version, the random install number and how many seconds have passed since you first opened the game. Each is sent once. They are sent before you're asked about reports; if you answer No, or turn **Send reports** off, no more are sent and any still waiting on your phone are deleted. A game already played before this version never sends them.
+**First-week progress notes:** on a new install, for its first 8 days, the game sends a one-line note the first time you reach certain points: opening the game, finishing loading, the end of the opening scene, each room of the tutorial, your first kill, winning or falling in the tutorial (and in which room), leaving or quitting it, your first normal run, your first Crypt Race, reaching floor 2, reaching the end of the free floors, opening the Crypt Pass screen, tapping to buy the Crypt Pass, cancelling that purchase, completing or restoring it, and opening the game again on days 2 to 8. Each note holds only the name of that point, the game version, the random install number, where the game was installed from and the test-phone mark (both above), and how many seconds have passed since you first opened the game. It includes the phone model and other technical details only after you've said yes to reports. Each is sent once. They are sent before you're asked about reports; if you answer No, or turn **Send reports** off, no more are sent and any still waiting on your phone are deleted. A game already played before this version never sends them.
 
 **Feedback you type:** if you open **Send feedback** in the pause menu and tap **SEND**, your note is sent the same way, with the random install number, the technical details above and where you were in the game. This happens even if reports are off, because you chose to send it. Please don't include your name, email or other personal details in the note.
 
 Reports are sent over an encrypted (HTTPS) connection to a Google Form owned by the developer, and stored in the developer's Google account (Google acts as a service provider). They are used only to fix bugs and balance the game. They are never sold, shared with anyone else, or used for advertising. Reports are kept for up to 12 months and then deleted.
 
-If you're offline, up to 20 reports wait on your phone and are sent later. Turning reports off stops new ones being sent and deletes any still waiting on your phone. With reports off, the game sends nothing except a note you choose to send with **Send feedback**. (Before you've answered the reports question, only the first-week progress notes above are sent.)
+Reports never hold up the game: if you're offline, up to 50 reports wait on your phone (the oldest are dropped first) and are sent when you come back to the game or next open it. Turning reports off stops new ones being sent and deletes any still waiting on your phone. With reports off, the game sends nothing except a note you choose to send with **Send feedback**. (Before you've answered the reports question, only the first-week progress notes above are sent.)
 
 ## The Crypt Pass (in-app purchase)
 
@@ -55,7 +58,7 @@ Bone Chain is not made for children under 13 and does not knowingly collect info
 
 ## Changes
 
-Version 157 (November 2026) added the first-week progress notes. Version 212 (November 2026) added the time check. Version 219 (November 2026) added the Crypt Pass progress notes. If a future version collects anything else (for example ads), this policy will be updated first and the Google Play data safety section will say so.
+Version 157 (November 2026) added the first-week progress notes. Version 212 (November 2026) added the time check. Version 219 (November 2026) added the Crypt Pass progress notes. Version 520 (December 2026) added where the game was installed from, the test-phone mark and the Crypt Race match report. If a future version collects anything else (for example ads), this policy will be updated first and the Google Play data safety section will say so.
 
 ## Contact
 
