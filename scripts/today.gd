@@ -27,6 +27,9 @@ const GOALS := [
 	{"id": "quick", "need": [1, 2, 3], "text": "Win %d Quick Plays", "one": "Win a Quick Play"},
 	{"id": "chain", "need": [15, 20, 25], "best": true, "text": "Reach a x%s Bone Chain"},
 	{"id": "coins", "need": [150, 300, 500], "text": "Pick up %d coins in runs"},
+	# Bug-fix pass (Dec 1): two goals that ask for skill, not just more of the same grind.
+	{"id": "perfect", "need": [4, 8, 14], "text": "Make %d PERFECT dodges", "one": "Make a PERFECT dodge"},
+	{"id": "untouched", "need": [1, 2, 4], "text": "Clear %d rooms without a hit", "one": "Clear a room without a hit"},
 ]
 
 ## Counted since the last save (Game banks them at the end screens and the title).

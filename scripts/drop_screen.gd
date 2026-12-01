@@ -305,6 +305,15 @@ func open_screen(waiting: int, is_casket := false) -> void:
 		_ready_next()
 
 
+## Bug-fix pass (Dec 1): Android Back with the odds panel open closes just the panel (it
+## closed the whole Bone Drop screen).
+func back() -> void:
+	if visible and _odds.visible:
+		_show_odds(false)
+		return
+	close()
+
+
 func close() -> void:
 	if not visible:
 		return

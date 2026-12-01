@@ -139,6 +139,11 @@ func _think(hero: Hero, delta: float) -> void:
 		stand(delta)
 		face(to, 4.0, delta)
 		return
+	# (bug-fix pass Dec 1: behind a pillar it steps round until the hero can see it, instead of
+	# keeping its distance out of reach until the 7 s rescue jumps it out)
+	if hidden_from_hero():
+		walk(to, delta)
+		return
 	if to.length() > 8.0:
 		walk(to, delta)
 	elif to.length() < 4.5:

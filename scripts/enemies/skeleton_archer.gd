@@ -40,6 +40,13 @@ func _think(hero: Hero, delta: float) -> void:
 		face(to, 20.0, delta)
 		return
 
+	# Bug-fix pass (Dec 1): an archer behind a pillar or crate steps round it until it can see
+	# the hero, like the Bone Spitter does (v180). It used to strafe on the spot, shooting
+	# arrows into the stone, until the 7 s rescue jumped it out: the most common "Stuck:" line
+	# in the robot's run reports.
+	if hidden_from_hero():
+		walk(to, delta)
+		return
 	if dist < 5.0:
 		walk(-to, delta)          # too close: back off
 	elif dist > 9.0:

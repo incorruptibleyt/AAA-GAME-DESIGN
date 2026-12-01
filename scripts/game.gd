@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01zc"
+const BUILD := "2026-12-01zf"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1358,7 +1358,7 @@ func _notification(what: int) -> void:
 			hud.show_modes(false)
 			return
 		if hud.drops_visible():
-			hud.close_drops()
+			hud.back_drops()
 			return
 		if hud.splash_visible():
 			hud.hide_event_splash()
@@ -2395,6 +2395,8 @@ func perfect_dodge(pos: Vector3, big := true) -> void:
 	if _perfect_total < 0:
 		_perfect_total = int(_load_save().get_value("stats", "perfect_total", 0))
 	_perfect_total += 1   # saved with the coins (_save_coins), not on every dodge
+	if not bench:
+		Today.add("perfect")   # (bug-fix pass Dec 1: a skill goal)
 
 
 ## The DASH button dashes the way you're moving (or were moving a moment ago, before the
@@ -4884,6 +4886,8 @@ func _room_cleared() -> void:
 			_feat("rusher")
 		if int(_rep.hits) == _room_hits:
 			_feat("untouched")
+	if not _rep.is_empty() and not bench and int(_rep.hits) == _room_hits:
+		Today.add("untouched")   # (bug-fix pass Dec 1: a skill goal)
 	_report_room_done("F%dR%d" % [floor_num, _room_index + 1])
 	if race and _race and not _race.over:
 		_race.legs = _room_index + 1
@@ -5547,7 +5551,10 @@ func _open_records() -> void:
 			if k.ends_with("_official"):
 				dailies += 1
 	# A fresh save shows "-" for the floor and the combo, not "1" and "x0".
-	var played := roundi(record(cfg, "runs")) > 0 or int(cfg.get_value("stats", "best_score", 0)) > 0
+	# (bug-fix pass Dec 1: a save from before the records began has wins and a deepest floor
+	# but no runs record, and its Deepest floor was dropped as "-")
+	var played := roundi(record(cfg, "runs")) > 0 or int(cfg.get_value("stats", "best_score", 0)) > 0 \
+			or int(cfg.get_value("stats", "wins", 0)) > 0 or int(cfg.get_value("stats", "best_floor", 1)) > 1
 	var combo := record_best(cfg, "best_combo")
 	var rows := [
 		["Best score", Hud.thousands(int(cfg.get_value("stats", "best_score", 0)))],
