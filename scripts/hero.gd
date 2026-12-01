@@ -596,7 +596,7 @@ func _special_hit(a: Actor, amount: float, from: Vector3, push: float) -> void:
 	# Version 425 (re-review of v420, fix 7, "specials that hit"): the skeletons it hits fly
 	# up and back, and the first hit of each cast stops time for a blink with a hard shake.
 	if a is Enemy and not a.dead:
-		(a as Enemy).thrown(1.1 if hero_id != "barbarian" else 0.6)
+		(a as Enemy).thrown(1.6 if hero_id != "barbarian" else 0.9)   # (v494, fix 5: higher, so the throw-back shows)
 	# (v484, review of 479 fix 5: no still showed a special land on anyone; every skeleton it
 	# hits now bursts white where it stands)
 	if is_instance_valid(a):
@@ -900,9 +900,12 @@ func _meteor(spot: Vector3) -> void:
 	# closes in on it, so you see where it will hit before it does (a soft orange glow
 	# before, which read as a lit floor).
 	var shadow := U.floor_quad(Room.current, Vector2(1.0, 1.0), U.unlit(Color(0.04, 0.01, 0.01, 0.9), U.soft_circle()).duplicate(), spot + Vector3.UP * 0.14)   # (over the ring's fill)
-	var warn := U.floor_quad(Room.current, Vector2(3.0, 3.0), U.unlit(Color(1, 0.78, 0.35, 0.95), U.ring()).duplicate(), spot + Vector3.UP * 0.12)
+	# (v494, review of 489 fix 5, "the Meteor is small": a bigger target, a red ring round a
+	# red fill, so the spot reads as a target from the first frame of the cast)
+	var warn := U.floor_quad(Room.current, Vector2(4.4, 4.4), U.unlit(Color(1, 0.3, 0.12, 1.0), U.ring()).duplicate(), spot + Vector3.UP * 0.12)
+	var fill := U.floor_quad(Room.current, Vector2(4.4, 4.4), U.unlit(Color(1, 0.22, 0.08, 0.28), U.soft_circle()).duplicate(), spot + Vector3.UP * 0.11)
 	shadow.scale = Vector3(1.4, 1.0, 1.4)
-	warn.scale = Vector3(1.8, 1.0, 1.8)
+	warn.scale = Vector3(1.25, 1.0, 1.25)
 	var rock := Node3D.new()
 	Room.current.add_child(rock)
 	if _meteor_mesh == null:
@@ -913,7 +916,7 @@ func _meteor(spot: Vector3) -> void:
 		_meteor_mesh.rings = 4
 	var body := MeshInstance3D.new()
 	body.mesh = _meteor_mesh
-	body.scale = Vector3(1.0, 0.82, 1.18)   # (a lump, not a ball)
+	body.scale = Vector3(1.0, 0.82, 1.18) * 1.4   # (a lump, not a ball; v494: bigger)
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rock.add_child(body)
 	# v437 (12-critic review fix 6): the six glowing dots on it read as a polka-dot bowling
@@ -934,7 +937,7 @@ func _meteor(spot: Vector3) -> void:
 		_meteor_glow.shader = gs
 	body.material_override = _meteor_glow
 	# (v393: the flame trails up behind the rock, the way it came, not over its face)
-	Fx.flame(rock, Vector2(2.0, 3.8), METEOR_FROM.normalized() * 0.55)   # the fire round it, trailing up behind the rock
+	Fx.flame(rock, Vector2(2.8, 5.0), METEOR_FROM.normalized() * 0.75)   # the fire round it, trailing up behind the rock
 	var from := spot + METEOR_FROM
 	rock.global_position = from
 	var tw := rock.create_tween()
@@ -944,11 +947,11 @@ func _meteor(spot: Vector3) -> void:
 	# down, so a glance at any moment of the cast shows where it will land.
 	rock.visible = false
 	shadow.scale = Vector3.ONE * 0.3
-	warn.scale = Vector3.ONE * 2.2
+	warn.scale = Vector3.ONE * 1.5   # (v494: the 4.4 m ring closes from 6.6 m onto the 4.4 m it hits)
 	tw.tween_method(func(t: float):
 		if is_instance_valid(shadow) and is_instance_valid(warn):
 			shadow.scale = Vector3.ONE * lerpf(0.3, 1.4, ease(t, 0.5))
-			warn.scale = Vector3.ONE * lerpf(2.2, 1.8, t), 0.0, 1.0, METEOR_WARN)
+			warn.scale = Vector3.ONE * lerpf(1.5, 1.25, t), 0.0, 1.0, METEOR_WARN)
 	tw.tween_callback(func(): rock.visible = true)
 	tw.tween_method(func(t: float):
 		if not is_instance_valid(rock):
@@ -956,17 +959,19 @@ func _meteor(spot: Vector3) -> void:
 		rock.global_position = from.lerp(spot + Vector3.UP * 0.4, pow(t, 1.6))
 		body.rotation += Vector3(0.25, 0.4, 0.1)
 		shadow.scale = Vector3.ONE * lerpf(1.4, 3.0, t)
-		warn.scale = Vector3.ONE * lerpf(1.8, 0.95, t)
+		warn.scale = Vector3.ONE * lerpf(1.25, 1.0, t)
 		if t - last[0] > 0.08:
 			last[0] = t
 			Fx.trail(rock.global_position + Vector3.UP * 0.4, Color(1.0, 0.55, 0.15)), 0.0, 1.0, METEOR_FALL)
 	tw.tween_callback(func():
 		rock.queue_free()
 		warn.queue_free()
+		fill.queue_free()
 		shadow.queue_free()
 		# Version 386: a thick wave of fire and a cracked, burnt crater that stays a moment.
-		Fx.slam_wave(spot, Color(1.0, 0.5, 0.15), 2.8, 0.45)
-		Fx.floor_crater(spot, Color(1.0, 0.55, 0.15), 2.5, 3.4)   # v393: a crater, not the slam's cracks
+		Fx.slam_wave(spot, Color(1.0, 0.5, 0.15), 3.8, 0.5)   # (v494: 2.8)
+		Fx.floor_crater(spot, Color(1.0, 0.55, 0.15), 3.3, 3.6)   # (v494: 2.5)
+		Fx.dust_ring(spot, Color(0.5, 0.42, 0.38, 0.7), 3.6, 36, 0.5)   # v393: a crater, not the slam's cracks
 		Fx.impact(spot + Vector3.UP * 0.6, Color(1.0, 0.7, 0.3), 2.4)   # (v453: was 3.2, one white blob over the Mage)
 		Fx.magic(spot + Vector3.UP * 0.5, Color(1, 0.6, 0.2), 20)
 		Fx.sparks(spot + Vector3.UP * 0.4, Color(1.0, 0.7, 0.3))
@@ -975,7 +980,7 @@ func _meteor(spot: Vector3) -> void:
 		_debris(spot)
 		_scorch(spot, 3.8, 2.6)
 		Sfx.play("boom", 0.7)
-		Game.shake(0.2)
+		Game.shake(0.45)   # (v494: 0.2, a nudge)
 		for a: Actor in Actor.all.duplicate():
 			if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(spot) < 2.2 + a.radius:
 				_special_hit(a, damage * 3.0, spot, 8.0)

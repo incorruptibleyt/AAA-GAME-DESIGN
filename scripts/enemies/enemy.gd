@@ -226,11 +226,12 @@ func _liven(delta: float) -> void:
 		visual.position.y += up * _thrown_h
 		visual.rotation.x += 1.1 * up
 		if _thrown_left <= 0.0 and not dead:
-			Fx.dust(global_position, 6)
+			Fx.dust(global_position, 10)
+			Fx.dust_ring(global_position, Color(0.75, 0.7, 0.66, 0.6), 1.3, 18, 0.4)   # (v494: lands in a ring of dust)
 
 
 ## Version 425 (fix 7): how long a skeleton a special hits is in the air.
-const THROWN_TIME := 0.5
+const THROWN_TIME := 0.7   # (v494, review of 489 fix 5: 0.5 s in the air was missed by most stills)
 var _thrown_left := 0.0
 var _thrown_h := 0.0
 

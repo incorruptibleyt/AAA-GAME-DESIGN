@@ -1054,7 +1054,7 @@ func _drive(delta: float) -> void:
 	if _force_special and Game.alive_enemies >= 4 and Game._state_time > 2.0:
 		_force_special = false
 		hero.special_charge = 1.0
-	if hero.special_ready() and Game.alive_enemies >= 3:
+	if hero.special_ready() and Game.alive_enemies >= 3 and _special_in_reach(hero):
 		hero.use_special()
 	# The race's SURGE button: pressed at once while the rival fights its boss, else after a
 	# few seconds of holding it (so robot races try both).
@@ -1391,3 +1391,22 @@ func _shot() -> void:
 	var path := shots_dir.path_join("shot_%02d_%s.png" % [_shot_n, Game.State.keys()[Game.state].to_lower()])
 	img.save_png(path)
 	print("[autoplay] screenshot ", path)
+
+
+## v494 (review of 489, fix 5): the robot casts a special only when it will land on someone,
+## as a player would (a Shield Slam fired with every skeleton out of reach showed nothing).
+func _special_in_reach(hero: Hero) -> bool:
+	var reach := 11.0
+	var need := 1
+	match hero.hero_id:
+		"knight":
+			reach = hero.slam_reach + 0.5
+			need = 2
+		"barbarian":
+			reach = Hero.WHIRL_R + 1.5
+			need = 2
+	var n := 0
+	for a: Actor in Actor.all:
+		if a.team == Actor.Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(hero.global_position) < reach:
+			n += 1
+	return n >= need or Game._state_time > 40.0
