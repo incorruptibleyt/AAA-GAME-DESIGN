@@ -58,6 +58,8 @@ var _taken := {}
 var rerolls := 1
 var _kills := 0
 var _run_time := 0.0
+## v497 (review of 489, fix 8): the elite kinds whose name tag has been shown this run.
+var elite_tags_done := {}
 var _state_time := 0.0
 var _state_before_pause := State.PLAYING
 ## Set when the app loses focus (or Back is pressed) during a room fade or boss intro, which
@@ -107,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01n"
+const BUILD := "2026-12-01o"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -488,7 +490,7 @@ func danger_warn(key: String, word: String, lesson: String, col: Color) -> void:
 			hud.tip("", 0.0)   # this matters more than a tip already showing
 		mark_taught("danger_" + key)
 		_tip_shown()   # (a danger is never held back, but the next tip waits after it)
-		hud.tip(lesson, 5.0, 0.0, false, "danger_" + key)
+		hud.tip(lesson, 3.0 if boss_fight_on() else 5.0, 0.0, false, "danger_" + key)   # (v497, fix 8: short in a boss fight, off the boss's feet sooner)
 		print("[teach] " + lesson)
 	hud.callout_at_hero(word, col)
 
@@ -515,6 +517,10 @@ func _tip_shown() -> void:
 
 func _teach(key: String, text: String, seconds := 3.5, pic := "hero") -> bool:
 	if taught(key) or first_run or race or hud.tip_busy() or state != State.PLAYING or not _tip_room():
+		return false
+	# v497 (review of 489, fix 8, "fewer words in fights"): no enemy lines while a boss is up;
+	# they wait for the next room.
+	if boss_fight_on() and not key.begins_with("boss"):
 		return false
 	mark_taught(key)
 	_tip_shown()
@@ -3078,6 +3084,7 @@ func _reset_run_stats() -> void:
 	_room_dashes = 0
 	_nudged_run = false
 	_swipe_tips = 0
+	elite_tags_done.clear()
 	_run_time = 0.0
 	_kills = 0
 	run_coins = 0

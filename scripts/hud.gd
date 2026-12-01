@@ -177,6 +177,7 @@ var _button_touches := {}
 var _stick_origin := Vector2.ZERO
 
 var _cards_box: Control
+var _cards_head: Label   # v497: "CHOOSE A BLESSING" (or the Dark Room's own header)
 var _cards_mastery: Label   # "WIZARD MASTERY 3!" over the cards after a mid-run level-up
 var _cards_clock: Label     # in a race (version 156): the race clock, still running
 var _cards: Array[Button] = []
@@ -1872,7 +1873,8 @@ func _build_cards() -> void:
 	_cards_mastery = label("", 28, GOLD)
 	_cards_mastery.visible = false
 	col.add_child(_cards_mastery)
-	col.add_child(label("CHOOSE A BLESSING", 40, Color(1, 0.85, 0.55)))
+	_cards_head = label("CHOOSE A BLESSING", 40, Color(1, 0.85, 0.55))
+	col.add_child(_cards_head)
 	_cards_clock = label("", 20, Color(1.0, 0.62, 0.62))
 	chunky(_cards_clock.label_settings)
 	_cards_clock.label_settings.outline_size = 5
@@ -5975,6 +5977,12 @@ func _words_height(t: Label, d: Label, ts: int, ds: int, w: float) -> float:
 func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = null, taken: Dictionary = {}) -> void:
 	DamageNumber.clear_all()
 	_fill_have(taken)
+	# v497 (review of 489, fix 8): the Dark Room's line is the header itself, not a second
+	# headline stacked over CHOOSE A BLESSING.
+	_cards_head.text = "CHOOSE A BLESSING"
+	if mastery != null and str(mastery).begins_with("DARK ROOM"):
+		_cards_head.text = "DARK ROOM: ONE MORE!"
+		mastery = ""
 	if mastery != null:
 		_cards_mastery.text = str(mastery)
 		_cards_mastery.visible = str(mastery) != ""

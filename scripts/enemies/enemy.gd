@@ -69,6 +69,8 @@ var _tag_tick: Sprite3D   # (a thin line up to its owner when the pill had to st
 var _tag_shift := 0.0
 var _tag_y := 0.0
 var _tag_over := 0.0   # (v439: how high the name sits over its feet: just over its tallest piece)
+const TAG_LIFE := 5.0   # (v497: seconds an elite's name tag stays up)
+var _tag_age := 0.0
 var _tag_a := 1.0   # the tag's own fade (under the top bar), before the fade by the hero
 var _furious := false
 var _mend_left := MEND_EVERY
@@ -395,7 +397,11 @@ func _pick_move() -> String:
 func _elite_tick(delta: float) -> void:
 	if _tag and not _tag.visible:
 		# Version 296: the tag only until this kind of elite has been explained once.
-		_tag.visible = not Game.taught("elite_" + elite_move)
+		# v497 (review of 489, fix 8, "fewer words in fights"): and only on the first elite of
+		# its kind in a run, for TAG_LIFE seconds; after that the body names it.
+		_tag.visible = not Game.taught("elite_" + elite_move) and not Game.elite_tags_done.has(elite_move)
+		if _tag.visible:
+			Game.elite_tags_done[elite_move] = true
 		if not _tag.visible:
 			_tag.queue_free()
 			_tag = null
@@ -406,8 +412,12 @@ func _elite_tick(delta: float) -> void:
 		# Version 298: the line may have waited for a calmer moment (Game.TIP_GAP); try again.
 		Game._teach("elite_" + elite_move, ELITE_MOVES[elite_move].tip, 4.0, "elite_" + elite_move)
 	if _tag:
+		_tag_age += delta
 		_place_tag()
 		_fade_tag(delta)
+		if _tag_age > TAG_LIFE and _tag_a <= 0.0:
+			_tag.queue_free()
+			_tag = null
 	if _parts.has("crown"):
 		var cr := _parts.crown as Node3D
 		# leaned back toward the camera's slant so it reads side-on as a crown (from above it
@@ -527,7 +537,7 @@ func _fade_tag(delta: float) -> void:
 	if cam == null or Game.hud == null:
 		return
 	var under := cam.unproject_position(_tag.global_position).y < Game.hud.top_band()
-	_tag_a = move_toward(_tag_a, 0.0 if under else 1.0, delta * 6.0)
+	_tag_a = move_toward(_tag_a, 0.0 if under or _tag_age > TAG_LIFE else 1.0, delta * (6.0 if _tag_age <= TAG_LIFE else 2.0))
 	# Version 387 (fix 7): by the side of the screen the tag slides in, so it is never cut off.
 	var vw := get_viewport().get_visible_rect().size.x
 	if vw > 0.0:

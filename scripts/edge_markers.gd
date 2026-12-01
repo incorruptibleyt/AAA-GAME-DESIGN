@@ -68,7 +68,9 @@ func _find_arrows() -> void:
 			view - Vector2(MARGIN * 2.0 + s.x + s.z, MARGIN * 2.0 + s.y + s.w))
 	# Version 423 (re-review of v420, fix 2): under the top bar and the boss bar, not over
 	# the room number ("F3 Room" had an arrow on it).
-	var top := maxf(inner.position.y, Game.hud.fight_top() if Game.hud else 0.0)
+	# (v497, review of 489 fix 8: a clear gap under the top bar, so an arrow pointing up never
+	# sits jammed against the combo plate)
+	var top := maxf(inner.position.y, (Game.hud.fight_top() + 30.0) if Game.hud else 0.0)
 	inner = Rect2(inner.position.x, top, inner.size.x, maxf(40.0, inner.end.y - top))
 	_buttons = Game.hud.button_rect() if Game.hud else Rect2()
 	var mid := inner.get_center()

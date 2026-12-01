@@ -207,7 +207,7 @@ func _gather_tags(cam: Camera3D, out: Array) -> void:
 			m.fill = -1.0
 		m.text = en._tag.text
 		m.col = Color(en._tag.modulate, 1.0)
-		m.alpha = 1.0   # (the 3D tag faded under top_band; here the keep-out zones place it)
+		m.alpha = 1.0 if en._tag_age <= Enemy.TAG_LIFE else clampf(en._tag_a, 0.0, 1.0)   # (the 3D tag faded under top_band; here the keep-out zones place it; v497: it fades away after TAG_LIFE)
 		m.icon = en._tag_icon.texture if en._tag_icon != null and en._tag_icon.visible else null
 		m.short = false   # (an elite's tag only shows the first time its kind is met, so the name stays)
 		m.px = 17.0
