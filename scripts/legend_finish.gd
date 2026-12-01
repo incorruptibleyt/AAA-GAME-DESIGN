@@ -195,7 +195,7 @@ class Jackpot extends Node3D:
 	func _ready() -> void:
 		LegendFinish._jackpots += 1
 		_run = get_parent() == Game.world
-		_size = 1.35 if _run else 0.75
+		_size = 1.35 if _run else 1.0   # (v492: 0.75 made the Vault's fountain a few gold specks)
 		_ring_mat = LegendFinish.Flare._flat(U.ring())
 		_ring_mat.albedo_color = Color(1.0, 0.8, 0.3, 0.0)
 		_ring = U.floor_quad(self, Vector2.ONE * 1.6, _ring_mat, Vector3(0, 0.01, 0))
@@ -235,14 +235,15 @@ class Jackpot extends Node3D:
 		_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_sparks)
 		_sparks.position = Vector3(0, from_y, 0)
-		for i in COUNT:
+		var count := COUNT if _run else COUNT + 6
+		for i in count:
 			var c := MeshInstance3D.new()
 			c.mesh = LegendFinish.coin_mesh()
 			c.material_override = LegendFinish.coin_material()
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			c.top_level = true
 			add_child(c)
-			var ang := TAU * (float(i) + randf() * 0.6) / COUNT
+			var ang := TAU * (float(i) + randf() * 0.6) / count
 			var out := randf_range(1.2, 2.4) * _size
 			var up := randf_range(4.2, 6.0) * (_size if _run else 0.8)
 			_coins.append({"node": c, "pos": Vector3(0, from_y, 0), "vel": Vector3(cos(ang) * out, up, sin(ang) * out),
@@ -674,7 +675,21 @@ class Show extends Node3D:
 		var right := cam.global_transform.basis.x
 		right.y = 0.0
 		right = right.normalized()
-		var w := hp + right * 1.55 - to_cam * 0.1
+		# (Version 492, review of 489 fix 3: 1.55 m to the side was past the edge of the Vault's
+		# narrow picture, so the skeleton and its coins played out of sight. Now it stands where
+		# it shows: a quarter of the picture's width right of the hero, never past 80% of it.)
+		var vs := get_viewport().get_visible_rect().size
+		var hx := cam.unproject_position(hp).x
+		var want := minf(hx + vs.x * 0.36, vs.x * 0.84)
+		var lo := 0.4
+		var hi := 3.0
+		for i in 20:
+			var mid := (lo + hi) * 0.5
+			if cam.unproject_position(hp + right * mid).x < want:
+				lo = mid
+			else:
+				hi = mid
+		var w := hp + right * lo
 		w.y = hp.y
 		# (in the world, not on the hero: the hero's sway swung it in front of him)
 		_foe.top_level = true
@@ -689,11 +704,14 @@ class Show extends Node3D:
 	var _face := -0.7
 
 	func _process(delta: float) -> void:
-		if not _placed:
-			_place()
 		_t += delta
 		var k := fmod(_t, CYCLE)
 		var was := k - delta
+		# (v492: placed afresh at the start of each round, while it is out of sight: placed
+		# once, on the first frame, it kept the spot worked out from where the stage's camera
+		# was before it glided in, and lay behind the hero's legs for good)
+		if not _placed or (was < 2.36 and k >= 2.36):
+			_place()
 		if was < 0.75 and k >= 0.75:
 			_foe.hit()
 		if was < 0.95 and k >= 0.95:

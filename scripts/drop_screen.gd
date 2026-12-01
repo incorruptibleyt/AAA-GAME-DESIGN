@@ -515,7 +515,7 @@ func _vault_moment() -> void:
 	move_child(ring, get_child_count() - 1)
 	ring.centre = _look.get_global_rect().get_center() - get_global_rect().position if _look else size * 0.4
 	var tw := create_tween()
-	tw.tween_property(ring, "t", 1.0, 1.1).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ring, "t", 1.0, 1.7).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(ring.queue_free)
 	var later := create_tween()
 	later.tween_interval(0.9)
@@ -541,6 +541,28 @@ class _VaultRing extends Control:
 
 	func _draw() -> void:
 		var far := size.length() * 0.6
+		# Version 492 (review of 489, fix 3, "a 1M-coin buy looks like browsing"): the crypt
+		# goes dark round a pool of light on the hero, and gold rays turn behind them, under
+		# the rings racing out; then it all lifts.
+		var dark := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.75, 1.0, t))
+		if dark > 0.0:
+			var pool := 230.0 + 40.0 * t
+			var steps := 14
+			for i in steps:
+				var r0 := pool + i * (far * 1.4 / steps)
+				var w := far * 1.4 / steps + 2.0
+				var a := dark * 0.78 * minf(1.0, float(i + 1) / 4.0)
+				draw_arc(centre, r0 + w * 0.5, 0.0, TAU, 96, Color(0.02, 0.01, 0.04, a), w, true)
+			var rays := 14
+			for i in rays:
+				var ang := TAU * float(i) / rays + t * 0.9
+				var inner := 150.0
+				var outer := inner + 260.0 + 220.0 * t
+				var half := 0.07
+				var pts := PackedVector2Array([
+					centre + Vector2.from_angle(ang - half) * inner, centre + Vector2.from_angle(ang - half * 1.8) * outer,
+					centre + Vector2.from_angle(ang + half * 1.8) * outer, centre + Vector2.from_angle(ang + half) * inner])
+				draw_colored_polygon(pts, Color(1.0, 0.82, 0.35, 0.22 * dark))
 		for k in 3:
 			var u := clampf(t * 1.25 - k * 0.12, 0.0, 1.0)
 			if u <= 0.0:
