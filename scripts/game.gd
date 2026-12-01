@@ -1780,6 +1780,10 @@ func _lobby_looming(on: bool) -> void:
 		look.crown_tall = 1.6
 		look.shape = {"scale": {"chest": Vector3(1.35, 1.1, 1.2), "head": 0.9, "upperarm.l": 1.25, "upperarm.r": 1.25, "upperleg.l": 0.9, "upperleg.r": 0.9}}
 		look.parts = "king"
+		if KingModel.use_ai():   # (the sculpted King brings his own crown and bulk)
+			look.crown = false
+			look.horns = false
+			look.erase("shape")
 		_lobby_boss.build(look)
 		_lobby_red = OmniLight3D.new()
 		_lobby_red.light_color = Color(1.0, 0.22, 0.1)
