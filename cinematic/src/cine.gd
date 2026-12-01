@@ -239,18 +239,11 @@ func king(pos: Vector3, face_deg := 180.0, with_crown := true) -> CharacterVisua
 	return v
 
 ## A loose crown (the same shape the game puts on the King), on the King's head bone.
-func loose_crown(v: CharacterVisual) -> Node3D:
+func loose_crown(v: CharacterVisual, y := 1.25, sz := 0.6, tall := 1.0) -> Node3D:
 	var skel3 := Art._find_skeleton(v._model)
 	var att := BoneAttachment3D.new(); skel3.add_child(att); att.bone_name = "head"
-	var c := Node3D.new(); att.add_child(c); c.position = Vector3(0, 1.25, 0)
-	var gold := U.mat(Color(1.0, 0.78, 0.25), 0.3, 0.8)
-	var s := 0.6
-	var y := 0.0
-	U.cylinder(c, s * 0.5, s * 0.18, gold, Vector3(0, y, 0))
-	for i in 6:
-		var a := i / 6.0 * TAU
-		var spike := U.box(c, Vector3(0.12, 0.3, 0.12) * s / 0.6, gold, Vector3(cos(a) * s * 0.44, y + s * 0.3, sin(a) * s * 0.44))
-		spike.rotation.y = -a
+	var c := Node3D.new(); att.add_child(c); c.position = Vector3(0, y, 0)
+	CharacterVisual._boss_crown(c, sz, 0.0, tall)    # the very crown the game puts on the King (v219)
 	return c
 
 ## Eyes that can act. One look everywhere (the same white-hot glow as the eyes in the opening):
@@ -1773,18 +1766,43 @@ func no_face_cam(v: CharacterVisual) -> void:
 
 ## The King asleep on his throne: chin down, crown tipped over one eye, eyes glowing slits, breathing.
 var king_head: BoneAttachment3D
+var crown_home: Node3D
+var king_eye_mat: StandardMaterial3D
 func sleeping_king() -> Dictionary:
 	throne(Vector3(0, 0, -7.6))
-	var k := skel(Art.SKELETON_WARRIOR, Vector3(0, 0.55, -7.75), 180, 4.0, {"eyes": Color(0.02, 0.01, 0.01), "crown": false, "horns": true,
-		"weapon": "Skeleton_Axe", "offhand": "Skeleton_Shield_Large_A"})
+	# the game's own Skeleton King (enemies/skeleton_king.gd, v405): bare skull, tall crown, greatsword, broad
+	var kkey := Art.SKELETON_GOLEM if Art.has_model(Art.SKELETON_GOLEM) else Art.SKELETON_WARRIOR
+	var k := skel(kkey, Vector3(0, 0.55, -7.75), 180, 4.7, {"eyes": Color(0.02, 0.01, 0.01), "crown": false, "horns": true,
+		"hide": ["Skeleton_Warrior_Helmet", "Skeleton_Warrior_Eyes"], "parts": "king",
+		"shape": {"scale": {"chest": Vector3(1.35, 1.1, 1.2), "head": 0.9, "upperarm.l": 1.25, "upperarm.r": 1.25, "upperleg.l": 0.9, "upperleg.r": 0.9}}})
 	actors["king"] = k
 	no_face_cam(k)
 	loop(k, "Sit_Chair_Idle", 0.5)
 	bone_bend(k, {"head": Vector3(12, 0, 14)})
-	crown = loose_crown(k)
-	crown.position += Vector3(0.22, -0.12, 0.12); crown.rotation_degrees = Vector3(12, 0, 24)
-	var ke := eye_rig(k, Color(1.0, 0.32, 0.12))
+	crown = loose_crown(k, 0.92, 0.85, 1.6)
+	crown_home = Node3D.new(); crown.get_parent().add_child(crown_home); crown_home.transform = crown.transform
+	crown.position += Vector3(0.16, -0.1, 0.06); crown.rotation_degrees = Vector3(8, 0, 20)    # slipped to one side in his sleep
+	var ke := eye_rig(k, Color(1.0, 0.32, 0.12), 2.2, 0.9)
+	# move the glowing eyes into the King's own sockets (BossBodies._king_face: +-0.17, 0.5, 0.43)
+	for i in 2:
+		var d := Vector3((-1.0 if i == 0 else 1.0) * 0.018, 0.06, 0.07)
+		for key in ["glow", "halo", "lid", "brow"]:
+			(ke[key][i] as Node3D).position += d
+		ke.home[i] = (ke.home[i] as Vector3) + d
+	# his own red eyes go dark while he sleeps (the material is shared, only the King uses it)
+	king_eye_mat = BossBodies._m("king_eye") as StandardMaterial3D
+	king_eye_mat.albedo_color = Color(0.08, 0.015, 0.01)
 	eyes(ke, "squint"); eyes_asleep(ke, true)
+	# his greatsword stands point-down in the floor beside the throne while he sleeps
+	var sk0 := Art._find_skeleton(k._model)
+	var ssc := sk0.global_transform.basis.get_scale().x
+	for c in sk0.get_children():
+		if c is BoneAttachment3D and (c as BoneAttachment3D).bone_name == "handslot.r":
+			for m in c.get_children():
+				if m is MeshInstance3D:
+					c.remove_child(m); w.add_child(m)
+					var b := Basis(Vector3.RIGHT, PI).rotated(Vector3.BACK, deg_to_rad(-9.0)).scaled(Vector3.ONE * ssc)
+					m.global_transform = Transform3D(b, Vector3(-2.05, 2.15 * ssc * 0.92, -6.9))
 	var sk := Art._find_skeleton(k._model)
 	king_head = BoneAttachment3D.new(); sk.add_child(king_head); king_head.bone_name = "head"
 	var br := k.create_tween().set_loops()
@@ -1842,19 +1860,23 @@ func bonk() -> void:
 		par.remove_child(crown); w.add_child(crown); crown.global_transform = g
 		var c0 := crown.global_position
 		var ct: Tween = crown.create_tween()
+		var q0 := crown.global_basis.get_rotation_quaternion()
 		ct.tween_method(func(kk: float):
-			var c1 := king_head.global_position + Vector3(0.1, 1.42, 0.08)
-			crown.global_position = c0.lerp(c1, kk) + Vector3.UP * 2.2 * 4.0 * kk * (1.0 - kk)
-			crown.rotation_degrees = Vector3(kk * 720.0 + 12.0, kk * 250.0, 24.0 * (1.0 - kk) - 14.0 * kk), 0.0, 1.0, 0.95)
+			var home := crown_home.global_transform
+			crown.global_position = c0.lerp(home.origin, kk) + Vector3.UP * 2.2 * 4.0 * kk * (1.0 - kk)
+			var spin := q0 * Quaternion(Vector3.RIGHT, kk * TAU * 2.0) * Quaternion(Vector3.UP, kk * TAU)
+			var wgt := clampf((kk - 0.72) / 0.28, 0.0, 1.0)
+			crown.quaternion = spin.slerp(home.basis.get_rotation_quaternion(), wgt * wgt * (3.0 - 2.0 * wgt))
+			crown.scale = Vector3.ONE * home.basis.get_scale().x, 0.0, 1.0, 0.95)
 		ct.tween_callback(func():
-			var gg := crown.global_transform
-			w.remove_child(crown); par.add_child(crown); crown.global_transform = gg
+			w.remove_child(crown); par.add_child(crown); crown.transform = crown_home.transform
 			Fx._burst(crown.global_position, 14, Color(1.0, 0.85, 0.3), 0.04, 2.0, 0.5, 2.5, false, "dot")))
 	at(1.15, func(): bone_bend(k, {"head": Vector3(10, 0, 10)}))
 	# beat of silence ... then the eyes open, and burn
 	at(2.2, func():
 		bone_bend(k, {"head": Vector3(-4, 0, 0)})
 		eyes_asleep(ke, false)
+		var tk: Tween = k.create_tween(); tk.tween_property(king_eye_mat, "albedo_color", Color(1.0, 0.25, 0.15), 0.12)
 		eyes(ke, "angry", 0.08); eye_flare(ke, 2.8, 0.6)
 		var tw: Tween = eye_light.create_tween(); tw.tween_property(eye_light, "light_energy", 4.5, 0.25))
 	at(2.6, func(): hold(k, "Sit_Chair_StandUp"); k._anim.speed_scale = 1.5; move(k, Vector3(0, 0.55, -7.1), 0.55))
@@ -1868,11 +1890,11 @@ func bonk() -> void:
 	key(0.0, Vector3(0.0, 2.6, 2.8), Vector3(0, 3.9, -7.5), 50)
 	key(0.8, Vector3(0.0, 2.6, 2.3), Vector3(0, 4.0, -7.5), 50)
 	key(1.3, Vector3(0.0, 2.7, 2.0), Vector3(0, 3.6, -7.5), 48)
-	key(2.1, Vector3(0.0, 2.9, -1.2), Vector3(0, 3.2, -7.5), 38)
-	key(2.5, Vector3(0.0, 3.0, -1.6), Vector3(0, 3.2, -7.5), 36)
-	key(3.25, Vector3(0.0, 1.6, -0.2), Vector3(0, 3.6, -7.4), 38)
-	key(3.6, Vector3(0.0, 3.4, -2.2), Vector3(0, 3.5, -7.4), 36)
-	key(4.4, Vector3(0.0, 3.4, -2.7), Vector3(0, 3.5, -7.4), 33)
+	key(2.1, Vector3(0.0, 3.3, -0.6), Vector3(0, 3.75, -7.5), 40)
+	key(2.5, Vector3(0.0, 3.4, -1.0), Vector3(0, 3.75, -7.5), 38)
+	key(3.25, Vector3(0.0, 2.3, 0.9), Vector3(0, 4.3, -7.4), 42)
+	key(3.6, Vector3(0.0, 4.2, -0.6), Vector3(0, 4.45, -7.3), 41)
+	key(4.4, Vector3(0.0, 4.2, -1.2), Vector3(0, 4.45, -7.3), 38)
 
 ## SHOT 1 "deep down": the King asleep in the dark, breathing; one torch flickers. Slow push in.
 func king_sleep() -> void:
