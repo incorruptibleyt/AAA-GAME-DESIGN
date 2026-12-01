@@ -1526,7 +1526,7 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		var eye := get_viewport().get_camera_3d()
 		if eye:
 			hit_at += (eye.global_position - hit_at).normalized() * 0.3
-		Fx.sparks(hit_at, _hit_spark_col())
+		Fx.hit_sparks(hit_at, _hit_spark_col())
 		# v485 (review of 479, fix 6): every shove kicks up a puff at its feet (only hard
 		# shoves did), so the push-back shows as a skid, not just a slide.
 		if not dead:
@@ -1558,7 +1558,7 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		at.y = lerpf(global_position.y, at.y, 0.7)
 		Fx.impact(at, Color(1.0, 0.96, 0.85), big * (1.1 if crit else 0.85), 0.05)
 		Fx.hit_burst(at, big * (1.3 if crit else 1.1), _hit_spark_col())
-		Fx.sparks(at, _hit_spark_col())
+		Fx.hit_sparks(at, _hit_spark_col())
 	elif not dead and not is_boss and crit and amount < Actor.KILL:
 		# (v437, fix 5: a critical hit on a skeleton pops a small star too, so crits show)
 		var cam2 := get_viewport().get_camera_3d()

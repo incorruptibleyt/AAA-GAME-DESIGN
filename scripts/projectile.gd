@@ -305,7 +305,10 @@ func _process(delta: float) -> void:
 		return
 	if life <= 0.0 or (not _back and Room.current and (Room.current.blocks_shot(next, radius * 0.5) \
 			or not Room.current.clear_shot(global_position, next))):
-		Fx.sparks(global_position, Color(1, 0.85, 0.5) if owner_team == Actor.Team.HERO else DANGER)
+		if owner_team == Actor.Team.HERO:
+			Fx.hit_sparks(global_position, _col)   # (v493: white glints, not gold dots)
+		else:
+			Fx.sparks(global_position, DANGER)
 		Fx.impact(global_position, _col, radius * 3.0)
 		finish()
 		return
@@ -353,7 +356,10 @@ func _process(delta: float) -> void:
 			return
 		_hit[a] = true
 		var crit := randf() < crit_chance
-		Fx.impact(Vector3(next.x, global_position.y, next.z), Color.WHITE.lerp(_col, 0.5) if crit else _col, radius * (6.0 if crit else 4.0))
+		# (v493, review of 489 fix 4: a hero's hit pops white, a critical one gold and bigger;
+		# a pop in the hero's own colour read as a gold coin next to the real ones)
+		var pop_col: Color = (Color(1.0, 0.8, 0.28) if crit else Color.WHITE.lerp(_col, 0.15)) if owner_team == Actor.Team.HERO else _col
+		Fx.impact(Vector3(next.x, global_position.y, next.z), pop_col, radius * (6.0 if crit else 4.0))
 		if a is Hero:
 			Game.hit_source = source
 		if _back:
@@ -502,7 +508,7 @@ func _grind(delta: float) -> void:
 				(a as Enemy).chill(Game.hero.frost_time if Game.hero else 1.5)
 			hits += 1
 		if hits > 0:
-			Fx.sparks(global_position, Color(1.0, 0.85, 0.55))
+			Fx.hit_sparks(global_position, _col)   # (v493: white glints, not gold dots)
 			Sfx.play("hit", 0.4, 1.25)
 		else:
 			Fx.sparks(global_position, Color(1.0, 0.75, 0.45) if randf() < 0.5 else _col)

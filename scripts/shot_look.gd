@@ -286,10 +286,11 @@ void fragment() {
 		float wake = smoothstep(R - 1.3, R, d) * step(d, R) * 0.6;
 		c = (col.rgb * (edge * 0.9 + wake) + hot * line * 1.2) * tips;
 	} else if (kind == 2) {
-		// Blur ring around a spinning axe.
+		// Two swooshes chasing round a spinning axe (v493, review of 489 fix 4: a full blur
+		// ring with a lit middle read as a blue disc, a pickup or a portal).
 		float rr = length(p);
-		float sw = 0.6 + 0.4 * sin(atan(p.y, p.x) * 2.0 - TIME * 30.0);
-		c = col.rgb * ((1.0 - smoothstep(0.0, 0.16, abs(rr - 0.78))) * 0.55 * sw + (1.0 - smoothstep(0.2, 0.95, rr)) * 0.22);
+		float sw = pow(max(0.0, sin(atan(p.y, p.x) * 2.0 - TIME * 30.0)), 3.0);
+		c = col.rgb * (1.0 - smoothstep(0.0, 0.1, abs(rr - 0.8))) * 0.75 * sw;
 	} else if (kind == 3) {
 		// Magic orb: a white heart in a swirling glow.
 		float r = length(p);
@@ -833,7 +834,7 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			_put(p, _flat, hero_mat(K_WAVE, Color(col.r, col.g, col.b, 0.8)), Vector3(size * 7.0, 1.0, size * 3.4), Vector3(0, 0, size * 0.9))
 			glow = 2.6
 		"axe":
-			_put(p, _flat, base_mat(K_AXE, tint), Vector3(size * 4.8, 1.0, size * 4.8))
+			# (v493, fix 4: no solid disc under the axe; it read as a blue pickup)
 			_axe(p, size * 4.0)
 			_put(p, _flat, hero_mat(K_AXE, Color(tint.r, tint.g, tint.b, 0.55)), Vector3(size * 4.0, 1.0, size * 4.0))
 			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.45)), Vector3(size * 2.8, 1.0, size * 6.0), Vector3(0, 0, size * 3.6))

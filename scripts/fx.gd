@@ -557,6 +557,13 @@ static func sparks(pos: Vector3, color := Color(1.0, 0.85, 0.5)) -> void:
 	_burst(pos, 10, color, 0.4, 7.0, 0.35, 0.5, true, "dot")
 
 
+## v493 (review of 489, fix 4, "hits you can see"): where a hero's blow lands, a spray of
+## white star glints (only a breath of the hero's colour). The round gold dots it used to be
+## read as coins next to real coins.
+static func hit_sparks(pos: Vector3, tint := Color.WHITE) -> void:
+	_burst(pos, 8, Color(1, 1, 1).lerp(Color(tint.r, tint.g, tint.b), 0.15), 0.6, 6.0, 0.4, 0.4, true, "glint")
+
+
 static func bones(pos: Vector3, count := 22) -> void:
 	_burst(pos + Vector3.UP * 0.6, count, Color(0.95, 0.92, 0.82), 0.42, 6.0, 0.8, 2.0, true, "dot")
 

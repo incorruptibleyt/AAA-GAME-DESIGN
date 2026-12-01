@@ -36,7 +36,7 @@ static var _pop_mat: Material
 static var _soft_pop_mat: Material
 static var _warm_pop_mat: Material
 static var _warm_flash_mat: Material
-const POP_TIME := 0.11   # (v453, review of 446 fix 7: was 0.05, missed in most stills)
+const POP_TIME := 0.16   # (v493: 0.11) (v453, review of 446 fix 7: was 0.05, missed in most stills)
 var _popping := false
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
@@ -434,7 +434,7 @@ func play_named(n: String) -> bool:
 ## A boss (soft_flash) is struck nearly every frame in a fight, and a solid white flash four
 ## times a second looked like flickering, so a boss gets a faint glow added over
 ## its colours (it lifts bone, it does not white it out), at most twice a second.
-const FLASH_TIME := 0.18   # (v437: was 0.07, a few frames that never showed; v453: 0.11, the longer pop)
+const FLASH_TIME := 0.3   # (v493, review of 489 fix 4: 0.18 still missed in most stills) (v437: was 0.07, a few frames that never showed; v453: 0.11, the longer pop)
 ## The hero's red flush lasts longer (version 403), so a hit is seen on the hero.
 const HERO_FLASH_TIME := 0.16
 const FLASH_GAP := 0.25
@@ -482,8 +482,8 @@ func _hit_punch(now: int) -> void:
 	_model.scale = _base_scale * Vector3(1.0 + k, 1.0 - k, 1.0 + k)
 	_model.rotation.x = -0.1 if soft_flash else -0.24
 	_punch_tw = create_tween()
-	_punch_tw.tween_interval(0.05)
-	_punch_tw.tween_property(_model, "scale", _base_scale, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_punch_tw.tween_interval(0.09)   # (v493, fix 4: held a little longer, so a still catches the squash)
+	_punch_tw.tween_property(_model, "scale", _base_scale, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_punch_tw.parallel().tween_property(_model, "rotation:x", 0.0, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
