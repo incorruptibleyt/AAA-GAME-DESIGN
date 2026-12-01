@@ -1,0 +1,1 @@
+{"src": "SCRATCH/ai/foes/void_walker.glb", "out": "SCRATCH/rig/out/void_walker.glb", "name": "void_walker", "kaykit": "Skeleton_Warrior", "scale": 1.2, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}

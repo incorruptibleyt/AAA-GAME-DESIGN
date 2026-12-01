@@ -48,7 +48,9 @@ func _dress() -> void:
 	robe.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var frost := CharacterVisual.rim_material(Color(0.6, 0.4, 1.0))   # v218: violet rim
 	frost.set_shader_parameter("power", 3.5)
+	var sculpted := FoeSculpt.has("frost_wraith")   # (art overhaul: its own hood and robe)
 	var cloak := MeshInstance3D.new()
+	cloak.visible = not sculpted
 	cloak.mesh = _cloak()
 	cloak.material_override = robe
 	cloak.material_overlay = frost
@@ -56,7 +58,7 @@ func _dress() -> void:
 
 	# A hood over the skull, open at the front so the face and eyes show.
 	var skel := Art._find_skeleton(visual)
-	if skel and skel.find_bone("head") >= 0:
+	if skel and skel.find_bone("head") >= 0 and not sculpted:
 		var att := BoneAttachment3D.new()
 		skel.add_child(att)
 		att.bone_name = "head"

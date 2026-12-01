@@ -53,6 +53,7 @@ func _dress() -> void:
 		_crown.position = Vector3(0, 0.78, -0.03)
 		att.add_child(_crown)
 		var mi := MeshInstance3D.new()
+		mi.visible = not FoeSculpt.has("rootbinder")   # (art overhaul: its own branch antlers)
 		mi.mesh = _crown_mesh()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_crown.add_child(mi)

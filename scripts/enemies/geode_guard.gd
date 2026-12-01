@@ -207,7 +207,9 @@ static func _pick_mesh() -> ArrayMesh:
 
 func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
-	if skel and skel.find_bone("head") >= 0:
+	# (Art overhaul: the sculpted body has its own lamp helmet and geode shield; those code parts are skipped.)
+	var sculpted := FoeSculpt.has("geode_guard")
+	if skel and skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
 		head.bone_name = "head"
@@ -230,6 +232,7 @@ func _dress() -> void:
 	_geode.position = Vector3(-0.15, 1.05, -0.62)
 	visual.add_child(_geode)
 	var g := MeshInstance3D.new()
+	g.visible = not sculpted
 	g.mesh = _geode_mesh()
 	g.scale = Vector3.ONE * 1.7
 	g.rotation.x = 0.35   # its crystals tipped up a little, towards the camera above

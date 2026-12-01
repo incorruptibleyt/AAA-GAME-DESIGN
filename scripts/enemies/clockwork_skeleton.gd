@@ -176,6 +176,7 @@ func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
 	if skel == null:
 		return
+	var sculpted := FoeSculpt.has("clockwork_skeleton")   # (art overhaul: its own key, cogs and chimney)
 	if skel.find_bone("chest") >= 0:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
@@ -184,9 +185,11 @@ func _dress() -> void:
 		_key.position = Vector3(0, 0.42, -0.3)
 		chest.add_child(_key)
 		var key := MeshInstance3D.new()
+		key.visible = not sculpted
 		key.mesh = _key_mesh()
 		_key.add_child(key)
 		var cog := MeshInstance3D.new()
+		cog.visible = not sculpted
 		cog.mesh = _chest_cog()
 		cog.position = Vector3(0, 0.3, 0.33)
 		chest.add_child(cog)
@@ -196,6 +199,7 @@ func _dress() -> void:
 		head.bone_name = "head"
 		_stack = MeshInstance3D.new()
 		(_stack as MeshInstance3D).mesh = _stack_mesh()
+		_stack.visible = not sculpted
 		_stack.position = Vector3(0.08, 0.82, -0.05)
 		_stack.rotation.z = -0.18
 		head.add_child(_stack)

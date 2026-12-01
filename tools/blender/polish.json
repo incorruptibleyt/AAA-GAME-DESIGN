@@ -277,5 +277,93 @@
    170
   ],
   "area": 0.003
+ },
+ "tomb_mummy": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   80,
+   100,
+   140,
+   180
+  ],
+  "area": 0.003
+ },
+ "geode_guard": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   140,
+   170,
+   140,
+   180
+  ],
+  "area": 0.003
+ },
+ "void_walker": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   95,
+   115,
+   140,
+   180
+  ],
+  "area": 0.003
+ },
+ "clockwork_skeleton": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   20,
+   34,
+   140,
+   180
+  ],
+  "area": 0.003
+ },
+ "hush_keeper": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   80,
+   100,
+   140,
+   180
+  ],
+  "area": 0.003
+ },
+ "drowned_skeleton": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   80,
+   100,
+   140,
+   180
+  ],
+  "area": 0.003
+ },
+ "frost_wraith": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   90,
+   110,
+   140,
+   180
+  ],
+  "area": 0.003
+ },
+ "rootbinder": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   20,
+   34,
+   140,
+   180
+  ],
+  "area": 0.003
  }
 }

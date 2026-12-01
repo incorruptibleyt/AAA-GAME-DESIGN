@@ -185,7 +185,8 @@ func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
 	if skel == null:
 		return
-	if skel.find_bone("chest") >= 0:
+	var sculpted := FoeSculpt.has("void_walker")   # (art overhaul: its own cloak and moon)
+	if skel.find_bone("chest") >= 0 and not sculpted:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
 		chest.bone_name = "chest"
@@ -209,6 +210,7 @@ func _dress() -> void:
 		# A pale crescent moon floating over its skull, horns up: the shape that tells it
 		# apart from above.
 		var moon := MeshInstance3D.new()
+		moon.visible = not sculpted
 		moon.mesh = _halo_mesh()
 		moon.position = Vector3(0, 1.5, -0.05)
 		moon.rotation.x = -0.75   # tipped back to face the camera above the hero

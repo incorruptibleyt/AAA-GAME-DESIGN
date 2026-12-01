@@ -262,7 +262,9 @@ func _add_tail(parent: Node3D, at: Vector3, length: float) -> void:
 
 func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
-	if skel and skel.find_bone("head") >= 0:
+	# (Art overhaul: the sculpted body has its own headband, eyes, collar and linen; those code parts are skipped.)
+	var sculpted := FoeSculpt.has("tomb_mummy")
+	if skel and skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
 		head.bone_name = "head"
@@ -282,7 +284,7 @@ func _dress() -> void:
 			head.add_child(eye)
 		# A loose end of the wrappings trailing from the back of the skull.
 		_add_tail(head, Vector3(0.12, 0.7, -0.35), 1.2)
-	if skel and skel.find_bone("chest") >= 0:
+	if skel and skel.find_bone("chest") >= 0 and not sculpted:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
 		chest.bone_name = "chest"
@@ -309,8 +311,9 @@ func _dress() -> void:
 		glow.rotation.x = -0.75
 		chest.add_child(glow)
 	# Loose ends trailing from its hips.
-	_add_tail(visual, Vector3(-0.3, 1.0, -0.18), 1.0)
-	_add_tail(visual, Vector3(0.28, 0.95, 0.05), 0.85)
+	if not sculpted:
+		_add_tail(visual, Vector3(-0.3, 1.0, -0.18), 1.0)
+		_add_tail(visual, Vector3(0.28, 0.95, 0.05), 0.85)
 	if skel and skel.find_bone("handslot.r") >= 0:
 		var hand := BoneAttachment3D.new()
 		skel.add_child(hand)

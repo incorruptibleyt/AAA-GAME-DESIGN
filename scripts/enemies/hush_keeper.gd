@@ -209,7 +209,8 @@ func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
 	if skel == null:
 		return
-	if skel.find_bone("head") >= 0:
+	var sculpted := FoeSculpt.has("hush_keeper")   # (art overhaul: its own eyes and book stack)
+	if skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
 		head.bone_name = "head"
@@ -249,6 +250,7 @@ func _dress() -> void:
 	_book.position = Vector3(0, 1.05, -0.72)
 	_book.rotation.x = -0.75
 	visual.add_child(_book)
+	_book.visible = not sculpted   # (the sculpt holds its own open book)
 	var b := MeshInstance3D.new()
 	b.mesh = _book_mesh()
 	_book.add_child(b)
