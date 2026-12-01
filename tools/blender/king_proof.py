@@ -29,7 +29,12 @@ pb["upperarm.r"].rotation_euler = (-1.1, 0, 0)
 bpy.context.view_layer.update()
 
 
+EXPORT = MODE == "export"
+
+
 def bone_m(name):
+    if EXPORT:
+        return Matrix.Identity(4)   # export: parts are written in the bone's own frame (the game's BoneAttachment3D)
     return arm.matrix_world @ pb[name].matrix
 
 
@@ -37,6 +42,7 @@ def place(obj, bone, pos=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
     """pos/rot/scale in the bone's frame, written like the game's Godot code (x, y up, z front)."""
     loc = Matrix.Translation(Vector(pos)) @ Euler(rot, 'XYZ').to_matrix().to_4x4() @ Matrix.Diagonal((*scale, 1))
     obj.matrix_world = bone_m(bone) @ loc
+    obj["bone"] = bone
     return obj
 
 
@@ -59,6 +65,7 @@ def smooth(obj, subdiv=0, bevel=0.0, seg=3, autosmooth=True):
 def mat(name, color, rough=0.8, metal=0.0, emit=0.0, emit_col=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
+    m["flat"] = list(color); m["rough"] = rough; m["metal"] = metal; m["emit"] = emit
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (*color, 1)
     b.inputs["Roughness"].default_value = rough
@@ -78,6 +85,8 @@ def gradient_mat(name, low, high, rough, metal, zmin, zmax, edge=None):
     a bright edge wear term from the geometry (pointiness), the way hand-painted game art is."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
+    m["grad"] = [*srgb(low), *srgb(high), zmin, zmax]; m["edge"] = list(srgb(edge)) if edge else []
+    m["rough"] = rough; m["metal"] = metal
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -280,6 +289,11 @@ def build_proof():
     gold = gradient_mat("gold", (0.5, 0.26, 0.05), (1.0, 0.82, 0.4), 0.33, 0.8, 0.72, 1.55, edge=(1.0, 0.96, 0.75))
     gold_s = gradient_mat("gold_s", (0.6, 0.34, 0.07), (1.0, 0.78, 0.34), 0.4, 0.75, -0.25, 0.35, edge=(1.0, 0.95, 0.7))
     velvet = gradient_mat("velvet", (0.14, 0.01, 0.03), (0.5, 0.05, 0.08), 0.75, 0.0, 0.85, 1.3)
+    if EXPORT:   # the game's top-down light has no reflections for metal: paint the gold brighter, and the cap (seen from above) red
+        gold = gradient_mat("gold", (0.72, 0.42, 0.08), (1.0, 0.9, 0.5), 0.33, 0.8, 0.72, 1.55, edge=(1.0, 0.97, 0.8))
+        gold_s = gradient_mat("gold_s", (0.72, 0.42, 0.08), (1.0, 0.88, 0.48), 0.4, 0.75, -0.25, 0.35, edge=(1.0, 0.97, 0.8))
+        vel_d = gradient_mat("vel_d", (0.07, 0.015, 0.02), (0.2, 0.035, 0.045), 0.55, 0.0, -0.08, 0.06)   # (no bright edge: from above it read as a gem)
+        velvet = gradient_mat("velvet", (0.42, 0.04, 0.08), (0.85, 0.13, 0.17), 0.75, 0.0, -0.25, 0.35)
     vel_d = gradient_mat("vel_d", (0.08, 0.015, 0.02), (0.26, 0.04, 0.05), 0.55, 0.0, -0.08, 0.06, edge=(0.55, 0.22, 0.15))
     ruby = mat("ruby", srgb((0.85, 0.05, 0.1)), 0.05, 0.0)
     ruby.node_tree.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = 0.6
@@ -294,7 +308,7 @@ def build_proof():
     eye = mat("eye", srgb((1.0, 0.3, 0.05)), 1, 0, 14, srgb((1.0, 0.3, 0.04)))
     ermine = mat("ermine", srgb((0.93, 0.91, 0.86)), 0.95)
 
-    s, y, tk = 0.85, 0.72, 1.45
+    s, y, tk = 0.85, (0.64 if EXPORT else 0.72), 1.45
     # velvet cap with soft folds
     bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=s * 0.47)
     cap = bpy.context.object
@@ -304,7 +318,7 @@ def build_proof():
         k = 1 + 0.05 * math.sin(a * 10) * max(0.0, v.co.z / (s * 0.47))
         v.co.x *= k; v.co.y *= k
     cap.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
-    cap.data.transform(Matrix.Diagonal((1, 0.62, 1, 1)))
+    cap.data.transform(Matrix.Diagonal((1, 0.95 if EXPORT else 0.62, 1, 1)))
     cap.data.materials.append(velvet); smooth(cap, 1)
     place(cap, "head", (0, y + s * 0.16, 0))
     # the crown: one piece
@@ -451,6 +465,88 @@ if MODE == "now":
     build_now()
 else:
     build_proof()
+
+if EXPORT:
+    import os
+    os.makedirs(OUT, exist_ok=True)
+    dg = bpy.context.evaluated_depsgraph_get()
+    groups = {}
+    for o in list(bpy.data.objects):
+        if o.type not in ('MESH', 'CURVE') or "bone" not in o.keys() or o.hide_render:
+            continue
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg)
+        m = o.material_slots[0].material if o.material_slots else None
+        for ca in list(me.color_attributes):
+            me.color_attributes.remove(ca)
+        bm = bmesh.new(); bm.from_mesh(me)
+        bm.normal_update()
+        cl = bm.loops.layers.color.new("Col")
+        for v in bm.verts:
+            if m is not None and "grad" in m.keys():
+                g = list(m["grad"])
+                t = min(1.0, max(0.0, (v.co.y - g[6]) / (g[7] - g[6] + 1e-6)))
+                c = [g[i] + (g[3 + i] - g[i]) * t for i in range(3)]
+                e = list(m["edge"])
+                if e and v.link_edges:
+                    conv = sum((v.co - ed.other_vert(v).co).normalized().dot(v.normal) for ed in v.link_edges) / len(v.link_edges)
+                    k = min(1.0, max(0.0, (conv - 0.06) / 0.18))
+                    c = [c[i] + (e[i] - c[i]) * k for i in range(3)]
+            elif m is not None and "flat" in m.keys():
+                c = list(m["flat"])
+            else:
+                c = [1, 1, 1]
+            v[cl] if False else None
+            c = [1.055 * x ** (1 / 2.4) - 0.055 if x > 0.0031308 else 12.92 * x for x in c]   # byte colours are sRGB
+            for l in v.link_loops:
+                l[cl] = (*c, 1.0)
+        bm.transform(o.matrix_world)
+        bm.to_mesh(me); bm.free()
+        me.color_attributes.active_color = me.color_attributes["Col"]
+        me.color_attributes.render_color_index = me.color_attributes.active_color_index
+        mname = m.name.split(".")[0] if m else "gold"
+        groups.setdefault(o["bone"], []).append((me, mname))
+    for bone, items in groups.items():
+        bpy.ops.wm.read_factory_settings(use_empty=True) if False else None
+        objs = []
+        for me, mname in items:
+            mm = bpy.data.materials.get("kp_" + mname) or bpy.data.materials.new("kp_" + mname)
+            me.materials.clear(); me.materials.append(mm)
+            ob = link(bpy.data.objects.new("kp_" + mname, me))
+            objs.append(ob)
+        # one mesh per material, so the game sets each material once
+        bymat = {}
+        for ob in objs:
+            bymat.setdefault(ob.name.split(".")[0], []).append(ob)
+        keep = []
+        for name, obs in bymat.items():
+            bpy.ops.object.select_all(action='DESELECT')
+            for ob in obs: ob.select_set(True)
+            bpy.context.view_layer.objects.active = obs[0]
+            if len(obs) > 1: bpy.ops.object.join()
+            obs[0].name = name
+            keep.append(obs[0])
+        bpy.ops.object.select_all(action='DESELECT')
+        # phone budget: about 7,000 triangles per bone, shared by size
+        allt = sum(sum(len(p.vertices) - 2 for p in ob.data.polygons) for ob in keep)
+        for ob in keep:
+            t = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+            goal = max(200, 7000 * t / allt)
+            if t > goal:
+                d = ob.modifiers.new("dec", 'DECIMATE'); d.ratio = goal / t
+                bpy.context.view_layer.objects.active = ob
+                ob.select_set(True)
+                bpy.ops.object.modifier_apply(modifier="dec")
+                ob.select_set(False)
+        tris = 0
+        for ob in keep:
+            ob.select_set(True)
+            tris += sum(len(p.vertices) - 2 for p in ob.data.polygons)
+        path = os.path.join(OUT, "king_%s.glb" % bone.replace(".", "_"))
+        bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_yup=False, export_apply=True,
+                                  export_vertex_color='ACTIVE', export_materials='EXPORT', export_normals=True)
+        print("EXPORTED", path, "parts", [o.name for o in keep], "tris", tris)
+        for ob in keep: ob.hide_render = True; ob.select_set(False)
+    sys.exit(0)
 
 # ---------------------------------------------------------------- KayKit body: slightly softer look in the proof
 if MODE == "proof":

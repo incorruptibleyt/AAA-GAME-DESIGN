@@ -25,7 +25,7 @@ func _setup() -> void:
 	knockback_scale = 0.08
 	var key := Art.SKELETON_GOLEM if Art.has_model(Art.SKELETON_GOLEM) else Art.SKELETON_WARRIOR
 	var look := bones(key, 4.7, Color(1.0, 0.25, 0.15))   # (v405: 4.0; he was barely bigger than the hero)
-	look.crown = true
+	look.crown = not KingModel.available()   # (art overhaul: the modelled crown is part of KingModel)
 	look.horns = true
 	# Version 405 (re-review of v400, fix 5): he was the brute grown big with a crown (the
 	# brute's axe and shield). His own greatsword now (BossBodies._king), held high, and a
