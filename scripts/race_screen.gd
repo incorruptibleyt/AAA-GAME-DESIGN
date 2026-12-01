@@ -50,6 +50,7 @@ var _spinner: Spinner
 var _s_text: Label
 var _s_t := 0.0
 var _s_wait := 0.0
+var _online_wait := false   # the online search is on (no match yet)
 var _match: Race.Match
 # vs
 var _vs_me: Control
@@ -386,12 +387,37 @@ func _build_search() -> void:
 
 
 ## Shows the search for a moment, then the VS card for match `m`.
-func start_search(m: Race.Match) -> void:
+func start_search(m: Race.Match, wait := -1.0) -> void:
 	_match = m
+	_online_wait = false
+	if not _search.visible:
+		_show_page(_search)
+	_s_t = 0.0
+	_s_wait = wait if wait >= 0.0 else randf_range(1.3, 2.0)
+	if wait < 0.0:
+		_s_text.text = "Finding a rival..."
+	else:
+		_s_text.text = "RIVAL FOUND ONLINE!"
+
+
+## Online (part B): the search page while the lobby looks for a real player. The game calls
+## start_search() with the match when one is found, or with a bot when nobody is.
+func start_online_search() -> void:
+	_match = null
+	_online_wait = true
 	_show_page(_search)
 	_s_t = 0.0
-	_s_wait = randf_range(1.3, 2.0)
-	_s_text.text = "Finding a rival..."
+	_s_text.text = "Finding a rival online..."
+
+
+func set_search_text(text: String) -> void:
+	if _search.visible:
+		_s_text.text = text
+
+
+## Still on the search page, waiting for a rival (false once backed out of).
+func searching() -> bool:
+	return visible and _search.visible and (_online_wait or _match != null)
 
 
 func _build_vs() -> void:
@@ -475,7 +501,7 @@ func _show_vs() -> void:
 	_racer_card(_vs_me, "YOU", Heroes.full_name(mine), m.hero_id, m.trophies, YOU)
 	var theirs := Heroes.get_hero(m.rival.hero_id)
 	_racer_card(_vs_them, m.rival.name, str(theirs.title), m.rival.hero_id, m.rival.trophies, RIVAL,
-		"BOT  ·  " + str(Race.SKILLS[m.rival.skill].name))
+		"ONLINE PLAYER" if m.rival.online else "BOT  ·  " + str(Race.SKILLS[m.rival.skill].name))
 	_vs_kit.text = Race.kit_text(m.kit)
 	_vs_t = 0.0
 	_vs_count.text = "GET READY!"
@@ -819,6 +845,7 @@ func _on_back() -> void:
 		return
 	if _search.visible:
 		_match = null
+		_online_wait = false
 		open_lobby(Game._load_save())
 		return
 	visible = false
@@ -842,6 +869,7 @@ func back_pressed() -> bool:
 func close() -> void:
 	visible = false
 	_match = null
+	_online_wait = false
 	_vs_t = -1.0
 
 

@@ -494,6 +494,8 @@ class Match extends RefCounted:
 	## (up to x2.5 / down to x0.4) and stays on in the boss leg while they're more than 10 s
 	## apart; inside 10 s the clock runs true, so the finish is still earned.
 	func pull() -> float:
+		if rival.online:
+			return 1.0   # no catch-up help between real players
 		var g := gap()
 		if g > 10.0:
 			return 1.0 + minf((g - 10.0) / 10.0, 1.5)
@@ -518,6 +520,7 @@ class Rival extends RefCounted:
 	var falls := 0
 	var scale := 1.0              # the plan's times x this (matched to the player's speed)
 	var matched := false
+	var online := false           # a real player (NetRival, net_rival.gd), not a bot
 	var _at_boss := false
 	var _rng := RandomNumberGenerator.new()
 

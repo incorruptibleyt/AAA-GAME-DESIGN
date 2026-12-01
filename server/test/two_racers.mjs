@@ -180,6 +180,21 @@ async function main() {
   check(Array.isArray(top) && top.length >= 2 && top[0].trophies >= top[1].trophies, `top list sorted (${top.length} racers)`);
   check(!JSON.stringify(top).includes("secret") && !JSON.stringify(top).includes(A.id), "top list shows no IDs or secrets");
 
+  console.log("10. Bot races (nobody online) count, within limits");
+  const M = await hello({ name: "Botter", trophies: 300 });
+  const post = (b) => fetch(BASE + "/botresult", { method: "POST", body: JSON.stringify(b) }).then((r) => r.json());
+  const b1 = await post({ id: M.id, secret: M.secret, won: true, t: 80 });
+  check(b1.delta === 20 && b1.after === 320, "bot win +20");
+  const b2 = await post({ id: M.id, secret: M.secret, won: true, t: 5 });
+  check(b2.delta === 0 && b2.note === "too_fast", "an impossible bot win pays nothing");
+  const b3 = await post({ id: M.id, secret: M.secret, won: false, t: 90 });
+  check(b3.delta === -10 && b3.after === 310, "bot loss -10");
+  let last;
+  for (let i = 0; i < 16; i++) last = await post({ id: M.id, secret: M.secret, won: true, t: 80 });
+  check(last.note === "bot_cap", "bot wins stop paying after 15 a day");
+  const b4 = await post({ id: M.id, secret: "x", won: true, t: 80 });
+  check(b4.error === "unknown_player", "bot result needs the secret");
+
   console.log(failed ? `\n${failed} check(s) FAILED` : "\nAll checks passed");
   process.exit(failed ? 1 : 0);
 }

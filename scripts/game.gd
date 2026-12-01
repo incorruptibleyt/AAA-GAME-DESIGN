@@ -801,6 +801,8 @@ func _setup() -> void:
 		if hud:
 			hud.refresh_event_banner())
 	add_child(Telemetry.new())
+	add_child(NetRace.new())   # online Crypt Race (net_race.gd): only talks once the race opens
+	NetRace.instance.matched.connect(_race_net_matched)
 	add_child(Leaders.new())   # version 137: Google Play Games leaderboards
 	add_child(UpdateGate.new())   # asks Google Play for a newer version straight away
 	get_tree().node_added.connect(_count_added)
@@ -981,7 +983,11 @@ func _setup() -> void:
 		for l: Dictionary in g.levels:
 			print("[mastery] %s level %d (on launch): %s" % [h.id, l.level, HeroMastery.level_text(l.level, h.id)])
 	# A Crypt Race left by closing the game counts as a loss (so leaving can't dodge one).
+	var left_online := bool(cfg.get_value(NetRace.SECTION, "running_online", false))
 	var left := Race.settle_left(cfg)
+	if not left.is_empty() and not left_online:
+		NetRace.instance.queue_bot_result(false, 0.0)   # (an online one the server settled itself)
+	cfg.set_value(NetRace.SECTION, "running_online", false)
 	if not left.is_empty():
 		_race_note = "Your last Crypt Race was left before the end, so it counted as a loss%s." % \
 			(" (%d trophies)" % int(left.delta) if int(left.delta) < 0 else "")
@@ -4896,6 +4902,10 @@ func _room_cleared() -> void:
 	if race and _race and not _race.over:
 		_race.legs = _room_index + 1
 		_race.leg_frac = 0.0
+		if _race.rival.online:
+			NetRace.instance.send_progress(_race.legs, 0.0, _race.t)
+			if _race.legs == Race.LEGS - 1:
+				NetRace.instance.send({"t": "boss"})
 	_add_bones(BoneRoad.ROOM_BONES)
 	_add_shards(Events.ROOM_SHARDS)
 	_add_mastery(HeroMastery.ROOM_POINTS, true)
@@ -7075,18 +7085,89 @@ func _open_race() -> void:
 		return
 	hud.race_screen.open_lobby(cfg, _race_note)
 	_race_note = ""
+	NetRace.instance.hello()
 
 
-## RACE!: a rival is found (a bot, in part A) and the VS card shows.
+## RACE!: a rival is found and the VS card shows. Online (part B), a real player is looked
+## for first; when nobody comes in NetRace.SEARCH_TIME seconds (or the phone is offline), the
+## rival is a bot, marked BOT, as in part A.
+var _race_search_serial := 0
+
 func _race_find() -> void:
 	if state != State.TITLE:
 		return
+	_race_search_serial += 1
+	var serial := _race_search_serial
+	if NetRace.configured() and not NetRace.instance.ready_online():
+		# The hello (sent as the lobby opened) hasn't come back yet: give it a moment.
+		hud.race_screen.start_online_search()
+		NetRace.instance.hello()
+		var w := 0.0
+		while not NetRace.instance.ready_online() and w < 4.0:
+			await get_tree().create_timer(0.25).timeout
+			w += 0.25
+			if serial != _race_search_serial or not hud.race_screen.searching():
+				return
+	if NetRace.instance.search(Heroes.selected(_load_save())):
+		hud.race_screen.start_online_search()
+		var t := 0.0
+		while t < NetRace.SEARCH_TIME:
+			await get_tree().create_timer(0.25).timeout
+			t += 0.25
+			if serial != _race_search_serial or not hud.race_screen.searching():
+				NetRace.instance.cancel_search()
+				return   # backed out of the search
+			if not NetRace.instance.searching():
+				break   # matched (handled by _race_net_matched) or the lobby failed
+			hud.race_screen.set_search_text("Finding a rival online...\n%d looking now" % maxi(1, NetRace.instance.online_count))
+		if serial != _race_search_serial or NetRace.instance.in_race():
+			return
+		NetRace.instance.cancel_search()
+		print("[race] nobody online in %.0f s: racing a bot" % t)
+	_race_bot()
+
+
+func _race_bot() -> void:
 	var cfg := _load_save()
 	_race = Race.new_match(cfg)
 	write_save(cfg)   # (the rival's name, so the next one is someone else)
 	print("[race] vs %s (%s, %s) kit %s, rival legs %s, falls at %s" % [_race.rival.name, _race.rival.skill, _race.rival.hero_id,
 		Race.kit_text(_race.kit), _race.rival.ends.map(func(x: float) -> String: return "%.1f" % x), _race.rival.downs])
 	hud.race_screen.start_search(_race)
+
+
+## A real rival was found: the same seed (rooms, cards, doors and Race Kit) for both phones.
+func _race_net_matched(info: Dictionary) -> void:
+	if state != State.TITLE or not hud.race_screen.searching():
+		NetRace.instance.leave_race()
+		return
+	_race_search_serial += 1
+	var cfg := _load_save()
+	var m := Race.new_match(cfg)
+	m.seed = int(info.seed)
+	m.date = "race-%d" % m.seed
+	m.kit = Race.kit(m.date)
+	m.rival = NetRace.instance.make_rival(info)
+	_race = m
+	write_save(cfg)
+	print("[race] ONLINE vs %s (%s, %d trophies), seed %d, kit %s" % [m.rival.name, m.rival.hero_id, m.rival.trophies, m.seed, Race.kit_text(m.kit)])
+	hud.race_screen.start_search(m, 0.4)
+
+
+## The rival never joined (or the race was called off before GO): race a bot instead, in the
+## same crypt.
+func _race_net_fallback(why: String) -> void:
+	if _race == null or not _race.rival.online:
+		return
+	print("[race] online race called off (%s): a bot takes the rival's place" % why)
+	NetRace.instance.leave_race()
+	var cfg := _load_save()
+	var b := Race.new_match(cfg)
+	_race.rival = b.rival
+	cfg.set_value(NetRace.SECTION, "running_online", false)
+	write_save(cfg)
+	hud.race_bar.setup(hero.hero_id if hero else _race.hero_id, _race.rival.hero_id, _race.rival.name)
+	hud.banner("RIVAL DIDN'T SHOW UP · RACING %s (BOT)" % _race.rival.name.to_upper(), RaceScreen.TEAL)
 
 
 ## The VS card is done: into the race crypt, a 3-2-1 countdown, and GO.
@@ -7097,6 +7178,7 @@ func _race_go() -> void:
 	hud.show_modes(false)
 	var cfg := _load_save()
 	Race.mark_running(cfg, true)   # closing the game from here on counts as a loss
+	cfg.set_value(NetRace.SECTION, "running_online", _race.rival.online)
 	write_save(cfg)
 	hud.set_fade(1.0)
 	_race_requested = true
@@ -7112,6 +7194,22 @@ func _race_go() -> void:
 	_race_lead = 0
 	_race_lead_t = 0.0
 	Sfx.play("vo_prepare", 0.8)
+	if m.rival.online:
+		# Online, GO is the server's: wait until it's 2.1 s away (the 3-2-1), up to 15 s.
+		var waited := 0.0
+		while _race == m and m.rival.online and NetRace.instance.ms_to_go() > 2100 and waited < 15.0:
+			if NetRace.instance.voided != "":
+				break
+			hud.callout("GET READY", Color.WHITE)
+			await get_tree().create_timer(0.25).timeout
+			waited += 0.25
+		if _race != m:
+			return
+		if m.rival.online and (NetRace.instance.voided != "" or NetRace.instance.go_at_ms < 0):
+			_race_net_fallback(NetRace.instance.voided if NetRace.instance.voided != "" else "no_go")
+	var step := 0.7
+	if m.rival.online:
+		step = clampf(float(NetRace.instance.ms_to_go()) / 3000.0, 0.05, 0.7)
 	for n: String in ["3", "2", "1"]:
 		if _race != m:
 			return
@@ -7119,7 +7217,10 @@ func _race_go() -> void:
 		Sfx.play("race_count")
 		if vibration:
 			Input.vibrate_handheld(30)
-		await get_tree().create_timer(0.7).timeout
+		await get_tree().create_timer(step).timeout
+	if m.rival.online:
+		while _race == m and NetRace.instance.ms_to_go() > 0:
+			await get_tree().process_frame
 	if _race != m or state != State.TRANSITION:
 		return
 	hud.callout("GO!", RaceScreen.TEAL.lightened(0.3))
@@ -7153,6 +7254,16 @@ func _race_tick(dt: float) -> void:
 			"finish":
 				_race_end(false)
 				return
+			"won":
+				_race_end(true)   # (online: the rival left the race or dropped out)
+				return
+			"away":
+				hud.banner("%s LOST CONNECTION..." % r.name.to_upper(), RaceScreen.TEAL)
+			"back":
+				hud.banner("%s IS BACK!" % r.name.to_upper(), RaceScreen.RIVAL)
+			"void":
+				_race_end(false, false, true)
+				return
 		if _race.queued > 0 and _race_room_t > 2.0 and _race_can_spawn():
 			_race.queued -= 1
 			_race_spawn()
@@ -7165,6 +7276,8 @@ func _race_tick(dt: float) -> void:
 			_race.leg_frac = float(_race_kills_room) / float(_race_goal)
 	else:
 		_race.leg_frac = 0.0
+	if _race_live and r.online and not _race.over:
+		NetRace.instance.send_progress(_race.legs, _race.leg_frac, _race.t)
 	var b := hud.race_bar
 	b.me = _race.me()
 	b.them = r.progress()
@@ -7263,6 +7376,8 @@ func race_fire_surge() -> void:
 	_race.sent += 1
 	var big := _race.rival.room() >= Race.LEGS - 1
 	_race.rival.stun += Race.SURGE_STUN * (Race.BIG_SURGE if big else 1.0)
+	if _race.rival.online:
+		NetRace.instance.send({"t": "surge", "big": big})   # their phone gets the skeletons
 	hud.race_bar.sent()
 	_race_quip(["Argh!", "Zapped!", "No fair!"] if not big else ["NOT NOW!", "My boss!", "Argh!"], true)
 	hud.callout_at_hero("BIG SURGE!" if big else "SURGE!", Color(1.0, 0.85, 0.4) if big else RaceScreen.TEAL.lightened(0.3))
@@ -7315,6 +7430,8 @@ func race_knocked_down() -> void:
 	if _race == null:
 		return
 	_race.falls += 1
+	if _race.rival.online:
+		NetRace.instance.send({"t": "down"})
 	report_event("knocked_down")
 	hud.callout("KNOCKED DOWN!", RaceScreen.RIVAL)
 	hud.banner("Up in %d..." % int(Race.DOWN_TIME), Color(1, 0.8, 0.75))
@@ -7344,7 +7461,21 @@ func _race_finish_line() -> void:
 	_clear_enemy_attacks()
 	Pickup.collect_all()
 	hud.hide_boss()
-	_race_end(true)
+	var won := true
+	if _race.rival.online and not _race.over:
+		# Online the server says who crossed first (a photo finish can go either way).
+		NetRace.instance.send({"t": "finish"})
+		var m := _race
+		var w := 0.0
+		while NetRace.instance.result.is_empty() and w < NetRace.RESULT_WAIT and _race == m and not m.over:
+			await get_tree().create_timer(0.1, true, false, true).timeout
+			w += 0.1
+		if _race != m or m.over:
+			return
+		won = NetRace.instance.result.is_empty() or bool(NetRace.instance.result.get("won", true))
+	_race_end(won)
+	if not won:
+		return
 	Sfx.play("race_win")
 	Sfx.play("vo_win", 0.8)
 	await get_tree().create_timer(1.0, true, false, true).timeout
@@ -7356,10 +7487,11 @@ func _race_finish_line() -> void:
 
 ## The race is over: the result is saved, the fight stops, and the result screen follows.
 ## `left`: the player left from the pause menu (no result screen; the title follows).
-func _race_end(won: bool, left := false) -> void:
+func _race_end(won: bool, left := false, void_race := false) -> void:
 	if _race == null or _race.over:
 		return
 	var m := _race
+	var online := m.rival.online
 	m.over = true
 	m.won = won
 	_race_live = false
@@ -7378,8 +7510,24 @@ func _race_end(won: bool, left := false) -> void:
 	# This race's pace (projected to the line when the rival got there first) sets how quick
 	# the next rivals are. A race left from the pause menu says nothing about it.
 	var pace := 0.0 if left else (m.t if won else Race.pace_of(m.t, m.me()))
+	var before_t := Race.trophies(cfg)
 	var res := Race.record(cfg, won, pace, left)
 	res.bones = bones
+	cfg.set_value(NetRace.SECTION, "running_online", false)
+	if online:
+		# The server keeps the trophies: its count stands (it saw both racers).
+		var sr: Dictionary = NetRace.instance.result
+		if void_race:
+			NetRace._take_trophies(cfg, before_t)
+			res.after = before_t
+			res.delta = 0
+		elif not sr.is_empty():
+			NetRace._take_trophies(cfg, int(sr.get("after", res.after)))
+			res.after = int(sr.get("after", res.after))
+			res.delta = int(sr.get("delta", res.delta))
+		NetRace.instance.leave_race(left)
+	else:
+		NetRace.instance.queue_bot_result(won, m.t if won else 0.0)
 	coins += int(res.coins)
 	cfg.set_value("stats", "coins", coins)
 	write_save(cfg)
@@ -7387,6 +7535,8 @@ func _race_end(won: bool, left := false) -> void:
 	hud.set_coins(coins)
 	var r := m.rival
 	var ahead := maxf(0.0, r.ends[Race.LEGS - 1] - r.clock) + r.stun + maxf(0.0, r.down)
+	if online:
+		ahead = maxf(0.0, m.gap())
 	if won:
 		res.line = "You crossed the line %s ahead of %s!" % ["%.1f s" % ahead if ahead < 10.0 else "%d s" % roundi(ahead), r.name] if ahead >= 0.5 \
 			else "A photo finish! You beat %s by a hair." % r.name
@@ -7396,7 +7546,11 @@ func _race_end(won: bool, left := false) -> void:
 		res.line = ("So close! %s crossed the line first." % r.name) if close else ("%s crossed the line first.\nYou were %s." % [r.name, where])
 		if left:
 			res.line = "You left the race."
-	_last_report = run_report("Crypt Race %s vs %s (%s): %s, trophies %d -> %d" % ["WON" if won else ("LEFT" if left else "LOST"), r.name, r.skill,
+	if online and won and not NetRace.instance.result.is_empty() and str(NetRace.instance.result.get("why", "")) in ["away", "left"]:
+		res.line = "%s left the race. You win!" % r.name
+	if void_race:
+		res.line = "The race was called off. No trophies won or lost."
+	_last_report = run_report("Crypt Race %s vs %s (%s): %s, trophies %d -> %d" % ["WON" if won else ("LEFT" if left else "LOST"), r.name, "ONLINE" if online else r.skill,
 		res.line.replace("\n", " "), int(res.before), int(res.after)])
 	print("[report]\n" + _last_report)
 	Telemetry.instance.send("run", _last_report)
@@ -7409,6 +7563,16 @@ func _race_end(won: bool, left := false) -> void:
 	if state == State.PAUSED:
 		hud.show_pause(false)
 	get_tree().paused = false
+	if won and state != State.VICTORY:
+		# Online, won without the finish line (the rival left or dropped out).
+		_set_state(State.VICTORY)
+		for a: Actor in Actor.all.duplicate():
+			if a is Enemy and not a.dead:
+				(a as Enemy).crumble()
+		_clear_enemy_attacks()
+		hud.hide_boss()
+		hud.callout("YOU WIN!", RaceScreen.TEAL.lightened(0.3))
+		Sfx.play("race_win")
 	if not won:
 		_set_state(State.DEAD)
 		for a: Actor in Actor.all.duplicate():
@@ -7416,7 +7580,7 @@ func _race_end(won: bool, left := false) -> void:
 				(a as Enemy).crumble()
 		_clear_enemy_attacks()
 		hud.hide_boss()
-		hud.callout("%s WINS" % r.name.to_upper(), RaceScreen.RIVAL)
+		hud.callout("RACE CALLED OFF" if void_race else "%s WINS" % r.name.to_upper(), RaceScreen.RIVAL)
 		if not left:
 			Sfx.play("race_lose")
 		Sfx.play("vo_lose", 0.8)

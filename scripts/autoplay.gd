@@ -124,6 +124,8 @@ var _event_lobby := false
 ## the trophies first, `racemenu` takes pictures of the lobby, search, VS card, the race,
 ## the result and the Race Road, `raceskill=hard` forces the rival's skill, `racelose` stands
 ## still so the rival wins, and `racedown` knocks the hero down once in room 1.
+## `netrace=http://127.0.0.1:8787` races online against that server (two robots started
+## together find each other); without it robots never go online.
 var _race := false
 var _race_menu := false
 var _race_started := false
@@ -136,6 +138,7 @@ var _race_count := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	NetRace.url_override = "off"   # robots stay offline unless told netrace=
 	for a in OS.get_cmdline_user_args():
 		if a == "god":
 			god = true
@@ -306,6 +309,8 @@ func _ready() -> void:
 			cfg.set_value(Race.SECTION, "trophies", int(a.substr(9)))
 			cfg.set_value(Race.SECTION, "best", maxi(Race.best(cfg), int(a.substr(9))))
 			Game.write_save(cfg)
+		elif a.begins_with("netrace="):
+			NetRace.url_override = a.substr(8)   # race online against this server (a local copy)
 		elif a.begins_with("raceskill="):
 			_race_skill = a.substr(10)
 		elif a == "racelose":

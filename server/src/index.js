@@ -10,6 +10,8 @@
 // Routes
 //   GET  /                 health check
 //   POST /hello            {id?, secret?, name?, trophies?} -> {id, secret, name, trophies, ...}
+//   POST /botresult        {id, secret, won, t} -> trophies after a race against a bot
+//                          (nobody was online). Bot wins pay at most BOT_WINS_A_DAY a day.
 //   GET  /top              top 100 by trophies
 //   GET  /lobby            WebSocket, ?id=&secret=&hero=        (find a rival)
 //   GET  /race/<rid>       WebSocket, ?id=&ticket=              (one race)
@@ -30,6 +32,8 @@ const SAFE_UNDER = 100;
 const LEAGUE_FLOORS = [0, 200, 500, 900, 1400];
 // Trophies brought from an offline save the first time a phone says hello (bot races count).
 const IMPORT_MAX = 1500;
+// Races against bots (nobody online) still count, but only this many wins a day pay trophies.
+const BOT_WINS_A_DAY = 15;
 
 // Matching: trophies apart allowed, growing the longer the longest waiter has waited.
 const MATCH_BASE = 100;
@@ -63,6 +67,11 @@ export default {
       if (path === "/hello" && request.method === "POST") {
         const body = await readJson(request);
         const out = await ledger(env).hello(body || {});
+        return json(out, out.error ? 400 : 200);
+      }
+      if (path === "/botresult" && request.method === "POST") {
+        const body = await readJson(request);
+        const out = await ledger(env).botResult(body || {});
         return json(out, out.error ? 400 : 200);
       }
       if (path === "/top" && request.method === "GET") {
@@ -224,6 +233,38 @@ export class Ledger extends DurableObject {
     return out;
   }
 
+  // A race against a bot ended. The phone says who won; the server can only check that the
+  // race took a believable time, so bot wins are capped a day.
+  async botResult({ id, secret, won, t }) {
+    if (!(await this.auth(id, secret))) return { error: "unknown_player" };
+    const p = this._row(String(id));
+    const day = new Date().toISOString().slice(0, 10);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS botdays (id TEXT, day TEXT, wins INTEGER, PRIMARY KEY (id, day))`);
+    const row = this.sql.exec(`SELECT wins FROM botdays WHERE id = ? AND day = ?`, p.id, day).toArray()[0];
+    const winsToday = row ? row.wins : 0;
+    const time = Number(t) || 0;
+    let delta = 0;
+    let streak = p.streak;
+    let note = "";
+    if (won && time >= MIN_RACE_S && winsToday < BOT_WINS_A_DAY) {
+      delta = WIN + Math.min(STREAK_MAX, STREAK_STEP * p.streak);
+      streak += 1;
+      this.sql.exec(`INSERT INTO botdays (id, day, wins) VALUES (?, ?, 1)
+        ON CONFLICT (id, day) DO UPDATE SET wins = wins + 1`, p.id, day);
+    } else if (won) {
+      note = time < MIN_RACE_S ? "too_fast" : "bot_cap";
+    } else {
+      const after = p.trophies < SAFE_UNDER ? p.trophies : Math.max(leagueFloor(p.trophies), p.trophies - LOSS);
+      delta = after - p.trophies;
+      streak = 0;
+    }
+    const after = p.trophies + delta;
+    this.sql.exec(`UPDATE players SET trophies = ?, best = MAX(best, ?), streak = ?, wins = wins + ?,
+      losses = losses + ?, races = races + 1, seen = ? WHERE id = ?`,
+      after, after, streak, won && delta > 0 ? 1 : 0, won ? 0 : 1, Date.now(), p.id);
+    return { before: p.trophies, after, delta, note };
+  }
+
   async top(n = 100) {
     return this.sql.exec(
       `SELECT name, trophies, wins FROM players WHERE races > 0 AND flags < 3
@@ -306,7 +347,8 @@ export class Lobby extends DurableObject {
       const r = racers[1 - k];
       send(ws, { t: "match", race: rid, seed, ticket: racers[k].ticket,
                  rival: { name: r.name, hero: r.hero, trophies: r.trophies } });
-      try { ws.close(1000, "matched"); } catch { /* */ }
+      // The phone closes the lobby itself once it has read this (a close sent right after
+      // can arrive first on some clients and the match would be lost).
     }
   }
 
@@ -390,10 +432,16 @@ export class RaceRoom extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     const r = s && s.racers[id];
-    if (!r || r.ticket !== ticket || s.phase === "done") {
+    if (!r || r.ticket !== ticket || (s.phase === "done" && !(s.results && s.results[id]))) {
       server.accept();
       send(server, { t: "error", why: s && s.phase === "done" ? "race_over" : "bad_ticket" });
       server.close(4003, "no");
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (s.phase === "done") {
+      // Came back after the end (the result was missed): say it again.
+      server.accept();
+      send(server, s.results[id]);
       return new Response(null, { status: 101, webSocket: client });
     }
     for (const old of this.ctx.getWebSockets(id)) {
@@ -508,13 +556,15 @@ export class RaceRoom extends DurableObject {
     const time = winner ? s.racers[winner].finished || this._since_go(s) : 0;
     await this._save(s);
     const res = await ledger(this.env).result({ race: s.rid, winner, loser, why, time, flagged: s.flagged || [] });
+    s.results = {};
     for (const k of Object.keys(s.racers)) {
       const r = res[k] || { before: s.racers[k].trophies, after: s.racers[k].trophies, delta: 0, streak_bonus: 0 };
-      this._tell(k, { t: "result", won: k === winner, why, time: Math.round(time * 10) / 10, ...r });
-      for (const ws of this.ctx.getWebSockets(k)) {
-        try { ws.close(1000, "race over"); } catch { /* */ }
-      }
+      s.results[k] = { t: "result", won: k === winner, why, time: Math.round(time * 10) / 10, ...r };
+      // Not closed from here: the phone closes once it has read the result (a close sent
+      // straight after can overtake it on some clients).
+      this._tell(k, s.results[k]);
     }
+    await this._save(s);
     await this.ctx.storage.deleteAlarm();
   }
 
@@ -522,12 +572,12 @@ export class RaceRoom extends DurableObject {
     if (s.phase === "done") return;
     s.phase = "done";
     await this._save(s);
+    s.results = {};
     for (const k of Object.keys(s.racers)) {
-      this._tell(k, { t: "void", why });
-      for (const ws of this.ctx.getWebSockets(k)) {
-        try { ws.close(1000, "void"); } catch { /* */ }
-      }
+      s.results[k] = { t: "void", why };
+      this._tell(k, s.results[k]);
     }
+    await this._save(s);
   }
 
   async alarm() {
