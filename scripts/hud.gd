@@ -5132,6 +5132,10 @@ func _process(delta: float) -> void:
 	if _tip_delay > 0.0:
 		_tip_delay -= 0.0 if danger_caption_up() else delta   # (v471: a waiting tip waits for a danger line)
 		_tip.visible = _tip_delay <= 0.0
+		if _tip.visible and Game.state == Game.State.PLAYING and Game.boss_fight_on():
+			# (v510: a tip asked for before a boss fight never shows up once it has begun)
+			_tip.visible = false
+			_tip_time = 0.0
 		if _tip.visible:
 			_pop_tip()
 	elif _tip_time > 0.0:
