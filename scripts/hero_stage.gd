@@ -17,6 +17,9 @@ var show_back := false
 ## is shown without the shield (it covered the body: Ember Steps and Stardust Steps read as
 ## one picture of a shield), and footsteps from higher up, on the floor they mark.
 var hide_shield := false
+## The Knight's raised-shield stance hides his chest, so only the Heroes screen (where the
+## hero, not the outfit, is on show) asks for it; Style and prize stages keep him open.
+var knight_block := false
 var steps := false
 var back_angle := BACK   # (a grand set: from the side, so its mantle and crown both show)
 
@@ -388,6 +391,7 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		# start the idle at once, with no blend)
 		if _visual._anim.current_animation == "" and _visual._anim_names.has("idle"):
 			_visual._anim.play(str(_visual._anim_names["idle"]), 0.0)
+		_signature(str(def.get("id", "")))
 		_visual._anim.advance(0.0)   # pose them now, so they never flash up in a T-pose
 	if show_back or hide_shield:
 		for n in _visual.find_children("*hield*", "Node3D", true, false):
@@ -485,6 +489,27 @@ func _update_reveal(delta: float) -> void:
 
 
 ## The hero on the pedestal plays their emote (version 129).
+## v518 (review of 509, fix 10, "poses that say who the hero is"): on a stage each hero
+## stands in their own stance, looped, instead of the same stock idle: the Knight behind his
+## raised shield, the Barbarian in a fighter's crouch, the Mage weaving a spell, the Rogue
+## aiming the crossbow. (A looping copy, so the game's own one-shot animations are untouched.)
+const SIGNATURE := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "Spellcasting", "rogue": "1H_Ranged_Aiming"}
+
+func _signature(id: String) -> void:
+	var n: String = SIGNATURE.get(id, "")
+	var anim: AnimationPlayer = _visual._anim
+	if n == "" or show_back or anim == null or not anim.has_animation(n) or (id == "knight" and not knight_block):
+		return
+	if not anim.has_animation_library("stage"):
+		var lib := AnimationLibrary.new()
+		var loop := anim.get_animation(n).duplicate() as Animation
+		loop.loop_mode = Animation.LOOP_LINEAR
+		lib.add_animation("pose", loop)
+		anim.add_animation_library("stage", lib)
+	_visual._anim_names["idle"] = "stage/pose"
+	anim.play("stage/pose", 0.0)
+
+
 func emote(names: Array) -> void:
 	if _visual:
 		_visual.emote(names)

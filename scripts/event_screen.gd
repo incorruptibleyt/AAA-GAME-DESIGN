@@ -257,6 +257,7 @@ func _build_head(col: VBoxContainer) -> void:
 	head.custom_minimum_size = Vector2(0, 400)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(head)
+	_head_box = head
 	_moon = EventArt.Moon.new()
 	_moon.anchor_left = 0.5
 	_moon.anchor_right = 0.5
@@ -1126,9 +1127,31 @@ func _pass_row(cfg: ConfigFile, j: int, s: int, id: String, base: Dictionary) ->
 	return indent
 
 
+## v518 (review of 509, fix 10, "tall phones grow the stage"): on a tall phone the event's
+## picture grows into the spare height (it stayed 400 tall and left empty bands above and
+## below the list), the moon with it.
+var _head_box: Control
+var _grown := -1.0
+
+func _grow_head() -> void:
+	if _head_box == null or _moon == null:
+		return
+	var extra := clampf(get_viewport_rect().size.y - 960.0, 0.0, 300.0)
+	if absf(extra - _grown) < 1.0:
+		return
+	_grown = extra
+	_head_box.custom_minimum_size.y = 400.0 + extra * 0.6
+	var r := 150.0 + extra * 0.25
+	_moon.offset_left = -r
+	_moon.offset_right = r
+	_moon.offset_top = 46.0 + extra * 0.1
+	_moon.offset_bottom = _moon.offset_top + r * 2.0
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_grow_head()
 	_t += delta
 	# The countdown ticks; the double-shards line glows.
 	if _double.visible:
