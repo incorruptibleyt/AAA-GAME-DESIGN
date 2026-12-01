@@ -77,14 +77,17 @@ func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
 	if skel == null:
 		return
-	if skel.find_bone("head") >= 0:
+	# (Art overhaul: the sculpted Krampus has his own horns, fur and legs; the old ones are
+	# skipped. His birch switch and whirling chain stay.)
+	var sculpted := FoeSculpt.has("krampus")
+	if skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
 		head.bone_name = "head"
 		var m := MeshInstance3D.new()
 		m.mesh = _horns_mesh()
 		head.add_child(m)
-	if skel.find_bone("chest") >= 0:
+	if skel.find_bone("chest") >= 0 and not sculpted:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
 		chest.bone_name = "chest"
@@ -92,7 +95,7 @@ func _dress() -> void:
 		m.mesh = _body_mesh()
 		chest.add_child(m)
 	for leg in ["lowerleg.l", "lowerleg.r"]:
-		if skel.find_bone(leg) >= 0:
+		if skel.find_bone(leg) >= 0 and not sculpted:
 			var att := BoneAttachment3D.new()
 			skel.add_child(att)
 			att.bone_name = leg
