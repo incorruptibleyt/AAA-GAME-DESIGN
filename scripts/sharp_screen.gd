@@ -33,8 +33,16 @@ static func wrap(node: Node) -> void:
 	_box.stretch = false
 	_box.mouse_filter = Control.MOUSE_FILTER_PASS
 	_box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# Version 522: the picture and its viewport run while the game is paused. They were left
+	# pausable, so while the game was paused (the blessing cards, the pause menu, every end
+	# screen) the container dropped every touch: on a screen wider than 1120 (the Galaxy Z Fold's
+	# inner screen, a phone in WQHD+) the first blessing cards could not be tapped at all. The
+	# Game node keeps its own process modes (it is ALWAYS, its world PAUSABLE), so nothing
+	# else changes.
+	_box.process_mode = Node.PROCESS_MODE_ALWAYS
 	view = SubViewport.new()
 	view.name = "View"
+	view.process_mode = Node.PROCESS_MODE_ALWAYS
 	view.size_2d_override_stretch = true
 	view.gui_embed_subwindows = true   # the feedback box's long-press menu stays inside
 	view.audio_listener_enable_2d = true
