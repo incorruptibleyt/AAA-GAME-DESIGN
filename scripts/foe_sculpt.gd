@@ -10,7 +10,7 @@ const DIR := "res://art/original/foes/%s.glb"
 ## body had with its bone scales and code-built robes (checked side by side in a fight).
 const SIZE := {"lich": 1.35, "tidecaller": 1.6, "sporemother": 1.15, "sand_pharaoh": 1.1}
 ## Code-built extras a sculpt keeps (character_visual.gd drops the rest).
-const KEEP := {"tidecaller": ["weapon", "overlay"]}
+const KEEP := {"tidecaller": ["weapon"]}
 
 
 static func path(id: String) -> String:
@@ -39,9 +39,10 @@ static func dress_skel(skel: Skeleton3D, res: String) -> bool:
 	if mi == null:
 		root.free()
 		return false
-	for c in skel.get_children():
-		if c is MeshInstance3D:
-			(c as MeshInstance3D).visible = false
+	# Every KayKit mesh goes, also the ones hung on bones (the Rogue's red hood showed through
+	# the Tidecaller's sculpted one once its sea-green overlay was gone).
+	for c in skel.find_children("*", "MeshInstance3D", true, false):
+		(c as MeshInstance3D).visible = false
 	mi.get_parent().remove_child(mi)
 	root.free()
 	skel.add_child(mi)
@@ -52,8 +53,26 @@ static func dress_skel(skel: Skeleton3D, res: String) -> bool:
 		if m is StandardMaterial3D:
 			var sm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 			sm.metallic = minf(sm.metallic, 0.2)   # no reflections in this renderer: full metal reads black
+			polish(sm, res.get_basename() + "_glow.webp")
 			mi.set_surface_override_material(i, sm)
 	return true
+
+
+## The polish pass (Jesse, Dec 1: "a little visual improvements, just so it looks better"):
+## a soft rim of light round the edges, so the sculpt stands off the floor like the painted
+## heroes, and its eyes, gems and spots glowing (the glow map tools/blender/polish_tex.py
+## makes from the colour texture; the texture itself is cleaned of the AI's speckle there).
+static func polish(sm: StandardMaterial3D, glow: String) -> void:
+	sm.rim_enabled = true
+	sm.rim = 0.35
+	sm.rim_tint = 0.65
+	sm.roughness = clampf(sm.roughness * 0.85, 0.35, 1.0)
+	if ResourceLoader.exists(glow):
+		sm.emission_enabled = true
+		sm.emission = Color.BLACK
+		sm.emission_texture = load(glow)
+		sm.emission_energy_multiplier = 2.2
+		sm.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
 
 
 static func _first_mesh(n: Node) -> MeshInstance3D:
