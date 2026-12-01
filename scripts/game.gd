@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01za"
+const BUILD := "2026-12-01zb"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -475,10 +475,8 @@ func boss_turned() -> void:
 	_lay_floor_danger(Room.current)
 	if Room.current.get_child_count() > before:
 		print("[run] the floor's danger joins the boss fight")
-		# After the PHASE 2 banner has had its moment.
-		get_tree().create_timer(1.6, false).timeout.connect(func():
-			if state == State.PLAYING:
-				hud.callout("THE FLOOR FIGHTS BACK!", Color(1.0, 0.75, 0.35)))
+		# (v505, review of 499 fix 6, "quiet fights": no "THE FLOOR FIGHTS BACK!" across the
+		# fight; the danger's own picture pulses over the hero when it first bites: danger_warn)
 
 
 func danger_warn(key: String, word: String, lesson: String, col: Color) -> void:
