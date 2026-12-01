@@ -64,6 +64,11 @@ func _dress() -> void:
 	var att := BoneAttachment3D.new()
 	skel.add_child(att)
 	att.bone_name = "head"
+	# (Art overhaul: the sculpted Colossus has its own horns, basalt mask, burning face and
+	# molten heart; only the crown of fire is kept.)
+	if FoeSculpt.has("cinder_colossus"):
+		_flame = Fx.flame(att, Vector2(0.45, 0.65), Vector3(0, 0.3, -0.05))
+		return
 	var horn_mat := U.mat(Color(0.1, 0.07, 0.06), 0.6)
 	for side in [-1.0, 1.0]:
 		var horn := U.capsule(att, 0.07, 0.55, horn_mat, Vector3(side * 0.43, 0.9, -0.05))
