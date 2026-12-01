@@ -68,6 +68,7 @@ var _sun_glow: MeshInstance3D
 var _rays: MeshInstance3D
 var _charge := 0.0             # the sun gathering light for its beam (0 to 1)
 var _ribbons: Array[MeshInstance3D] = []
+var _swarm_floor: MultiMeshInstance3D   # v498: the scarabs' pink floor glow
 var _knots: Array[MeshInstance3D] = []
 var _held := false
 var _swarm: MultiMeshInstance3D
@@ -161,7 +162,7 @@ static func _mat(key: String) -> Material:
 			"eye": _meshes[k] = U.unlit(Color(0.55, 1.0, 0.92))
 			"sun": _meshes[k] = U.mat(Color(1.0, 0.6, 0.18), 0.3, 0.8)
 			"core": _meshes[k] = U.mat(Color(1.0, 0.8, 0.42), 0.3, 0.45)
-			"shell": _meshes[k] = U.mat(Color(0.07, 0.42, 0.4), 0.3, 0.7)
+			"shell": _meshes[k] = U.mat(Color(0.62, 0.05, 0.26), 0.3, 0.7)   # (v498, review of 489 fix 9: the danger pink-red; teal scarabs read as the tomb's own turquoise)
 			"leg": _meshes[k] = U.mat(Color(0.1, 0.08, 0.06), 0.7)
 			"glow":
 				var g := StandardMaterial3D.new()
@@ -478,6 +479,23 @@ func _dress() -> void:
 	_swarm.custom_aabb = AABB(Vector3(-9, -1, -13), Vector3(18, 4, 26))
 	_swarm.material_overlay = ShotLook.danger_edge()   # v477 (review of 469 fix 8): scarabs wear the danger rim
 	add_child(_swarm)
+	# v498 (review of 489, fix 9): and a pink glow on the floor under each one, so a line of
+	# them reads as a danger track from above.
+	_swarm_floor = MultiMeshInstance3D.new()
+	var fm := MultiMesh.new()
+	fm.transform_format = MultiMesh.TRANSFORM_3D
+	var fq := QuadMesh.new()
+	fq.size = Vector2(0.95, 0.95)
+	fq.orientation = PlaneMesh.FACE_Y
+	fm.mesh = fq
+	fm.instance_count = SWARM_MAX
+	fm.visible_instance_count = 0
+	_swarm_floor.multimesh = fm
+	_swarm_floor.top_level = true
+	_swarm_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_swarm_floor.custom_aabb = _swarm.custom_aabb
+	_swarm_floor.material_override = U.unlit(Color(1.0, 0.12, 0.38, 0.55), U.soft_circle())
+	add_child(_swarm_floor)
 	# The sunbeam: a strip of light on the floor, and a shaft down to it from the sun.
 	_beam = Node3D.new()
 	_beam.top_level = true
@@ -960,7 +978,12 @@ func _draw_bugs() -> void:
 		var p: Vector3 = b[0]
 		p.y = 0.04 + absf(sin(age * 18.0 + i)) * 0.04
 		mm.set_instance_transform(i, Transform3D(basis.scaled(Vector3.ONE * s), p))
+		if _swarm_floor:
+			_swarm_floor.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * minf(age / 0.15, 1.0)), Vector3(p.x, 0.03, p.z)))
 	mm.visible_instance_count = n
+	if _swarm_floor:
+		_swarm_floor.global_transform = Transform3D.IDENTITY
+		_swarm_floor.multimesh.visible_instance_count = n
 
 
 # Sunbeam ---------------------------------------------------------------------------------------

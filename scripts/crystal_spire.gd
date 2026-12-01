@@ -134,6 +134,11 @@ func _build() -> void:
 	_body = MeshInstance3D.new()
 	_body.mesh = spire_mesh()
 	_body.material_override = mat("spire")
+	# v498 (review of 489, fix 9): a spire the Crystal Tyrant raises is its attack, so it wears
+	# the danger pink rim and a pink glow at its foot (lilac alone read as the room's crystals).
+	if source != "":
+		_body.material_overlay = ShotLook.danger_edge()
+		U.floor_quad(self, Vector2(2.4, 2.4) * size, U.unlit(Color(1.0, 0.12, 0.38, 0.5), U.soft_circle()), Vector3(0, 0.04, 0))
 	_body.scale = Vector3(size, 0.05, size)
 	_body.rotation.y = randf() * TAU
 	add_child(_body)

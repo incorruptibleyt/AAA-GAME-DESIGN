@@ -94,16 +94,7 @@ static var _blob_mat: StandardMaterial3D
 var _blob: MeshInstance3D
 
 func _add_blob() -> void:
-	if _blob_mesh == null:
-		_blob_mesh = PlaneMesh.new()
-		_blob_mesh.size = Vector2(1, 1)
-		_blob_mat = StandardMaterial3D.new()
-		_blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_blob_mat.albedo_texture = U.soft_circle()
-		_blob_mat.albedo_color = Color(0, 0, 0, 0.85)
-		_blob_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_blob = blob_at(self, Vector3(0.1, Room.BLOB_Y, 0.18), radius * 3.0)   # (a little toward the camera, as the moon's fell)
+	_blob = blob_at(self, Vector3(0.0, Room.BLOB_Y, 0.0), radius * 2.6)
 
 
 ## v485 (review of 479, fix 10, "blob shadows on Low"): a soft dark spot of `wide` metres
@@ -118,18 +109,30 @@ static func blob_at(parent: Node3D, at: Vector3, wide: float) -> MeshInstance3D:
 		_blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_blob_mat.albedo_texture = blob_tex()
-		_blob_mat.albedo_color = Color(0, 0, 0, 0.62)
+		_blob_mat.albedo_color = Color(0, 0, 0, 0.92)   # (v498, review of 489 fix 9: 0.62 was faint)
 		_blob_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	var b := MeshInstance3D.new()
 	b.mesh = _blob_mesh
 	b.material_override = _blob_mat
 	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	b.position = at
-	b.scale = Vector3.ONE * wide
+	# v498 (fix 9): stretched out the way the moon's real shadows fall on High, and pushed that
+	# way, so Low reads lit by the same light.
+	var sd := shadow_dir()
+	b.transform = Transform3D(Basis(Vector3.UP, atan2(sd.x, sd.z)) * Basis.from_scale(Vector3(wide, 1.0, wide * 1.6)), at + sd * wide * 0.32)
 	b.visible = Game.graphics_level < 3
 	b.add_to_group("blob")
 	parent.add_child(b)
 	return b
+
+
+## v498: which way shadows fall along the floor (the moon's light, flattened), for Low's
+## stand-in shadows.
+static func shadow_dir() -> Vector3:
+	var d := Vector3(0.3, 0.0, 0.5)
+	if Game._moon != null and is_instance_valid(Game._moon):
+		d = -Game._moon.global_basis.z
+	d.y = 0.0
+	return d.normalized() if d.length() > 0.01 else Vector3.BACK
 
 
 ## A shadow spot's picture: solid dark out to half its radius, then a soft edge (U.soft_circle

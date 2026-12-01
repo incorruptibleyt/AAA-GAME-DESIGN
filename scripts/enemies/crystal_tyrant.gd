@@ -78,6 +78,20 @@ var _fist: Node3D
 var _carts: Array = []         # each {node, x, z, end, hit, spark}
 var _rings: Array = []         # each {at, r, gap: PackedByteArray, stop: PackedFloat32Array, hit, live}
 var _spikes: MultiMeshInstance3D
+var _spike_floor: MultiMeshInstance3D   # v498: the pink glow under each crystal of the ripple
+static var _danger_xtal: StandardMaterial3D
+
+## v498: a crystal in the danger pink, lit from inside.
+static func _danger_crystal() -> StandardMaterial3D:
+	if _danger_xtal == null:
+		_danger_xtal = StandardMaterial3D.new()
+		_danger_xtal.albedo_color = Color(1.0, 0.2, 0.45)
+		_danger_xtal.roughness = 0.2
+		_danger_xtal.metallic = 0.1
+		_danger_xtal.emission_enabled = true
+		_danger_xtal.emission = Color(1.0, 0.1, 0.35)
+		_danger_xtal.emission_energy_multiplier = 0.7
+	return _danger_xtal
 
 
 func _setup() -> void:
@@ -556,8 +570,27 @@ func _dress() -> void:
 	_spikes.top_level = true
 	_spikes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_spikes.custom_aabb = AABB(Vector3(-16, -1, -16), Vector3(32, 4, 32))
-	_spikes.material_overlay = ShotLook.danger_edge_hot()   # v477 (review of 469 fix 8): the ripple wears the danger rim (violet on a violet boss)
+	# v498 (review of 489, fix 9, "the spikes read as scenery"): the ripple's crystals are the
+	# danger pink itself with the pink rim, not lilac like the boss and the room's crystals,
+	# and each stands in a pink glow on the floor.
+	_spikes.material_override = _danger_crystal()
+	_spikes.material_overlay = ShotLook.danger_edge()
 	add_child(_spikes)
+	_spike_floor = MultiMeshInstance3D.new()
+	var fm := MultiMesh.new()
+	fm.transform_format = MultiMesh.TRANSFORM_3D
+	var fq := QuadMesh.new()
+	fq.size = Vector2(1.3, 1.3)
+	fq.orientation = PlaneMesh.FACE_Y
+	fm.mesh = fq
+	fm.instance_count = RING_N * 4
+	fm.visible_instance_count = 0
+	_spike_floor.multimesh = fm
+	_spike_floor.top_level = true
+	_spike_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_spike_floor.custom_aabb = _spikes.custom_aabb
+	_spike_floor.material_override = U.unlit(Color(1.0, 0.12, 0.38, 0.6), U.soft_circle())
+	add_child(_spike_floor)
 
 
 ## For the shader warm-up (warmup.gd): spires (standing and cracking), a crystal of the
@@ -1234,14 +1267,21 @@ func _draw_rings(grow: float) -> void:
 				var tilt := Basis(d.cross(Vector3.UP).normalized(), -0.35 - 0.2 * j)
 				var b := (tilt * Basis(Vector3.UP, j * TAU)).scaled(Vector3.ONE * s)
 				mm.set_instance_transform(n, Transform3D(b, Vector3(at.x, 0.0, at.z) + d * rr))
+				if _spike_floor:
+					_spike_floor.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * s), Vector3(at.x, 0.05, at.z) + d * rr))
 				n += 1
 	mm.visible_instance_count = n
+	if _spike_floor:
+		_spike_floor.global_transform = Transform3D.IDENTITY
+		_spike_floor.multimesh.visible_instance_count = n
 
 
 func _clear_rings() -> void:
 	_rings.clear()
 	if _spikes:
 		_spikes.multimesh.visible_instance_count = 0
+	if _spike_floor:
+		_spike_floor.multimesh.visible_instance_count = 0
 
 
 # Crystal Prison ---------------------------------------------------------------------------------
