@@ -340,7 +340,11 @@ static func _tome_mesh() -> ArrayMesh:
 
 func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
-	if skel and skel.find_bone("head") >= 0:
+	# (Art overhaul: the sculpted Archivist wears its own spectacles, cap, stole and page
+	# wings and carries its own books; only an empty point at its hand is kept, where its
+	# spells start. The loose pages circling it stay.)
+	var sculpted := FoeSculpt.has("archivist")
+	if skel and skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
 		head.bone_name = "head"
@@ -354,7 +358,7 @@ func _dress() -> void:
 		var cap := MeshInstance3D.new()
 		cap.mesh = _cap_mesh()
 		_cap.add_child(cap)
-	if skel and skel.find_bone("chest") >= 0:
+	if skel and skel.find_bone("chest") >= 0 and not sculpted:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
 		chest.bone_name = "chest"
@@ -381,12 +385,13 @@ func _dress() -> void:
 		hand.bone_name = "handslot.r"
 		_tome = Node3D.new()
 		hand.add_child(_tome)
-		var tome := MeshInstance3D.new()
-		tome.mesh = _tome_mesh()
-		# The slot's +X runs down the fingers (its +Y is where a blade would point): the chain
-		# hangs that way.
-		tome.rotation = Vector3(0, 0, PI * 0.5)
-		_tome.add_child(tome)
+		if not sculpted:
+			var tome := MeshInstance3D.new()
+			tome.mesh = _tome_mesh()
+			# The slot's +X runs down the fingers (its +Y is where a blade would point): the chain
+			# hangs that way.
+			tome.rotation = Vector3(0, 0, PI * 0.5)
+			_tome.add_child(tome)
 	# Loose pages circling it at chest height (in the room's metres, not the bones').
 	_orbit = Node3D.new()
 	add_child(_orbit)

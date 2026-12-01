@@ -37,11 +37,20 @@ def _islands(me):
                 if w.index not in seen: seen.add(w.index); st.append(w)
         out.append(isl)
     bm.free(); return out
-if C.get("shift_islands") or C.get("list_islands"):
+if C.get("shift_islands") or C.get("list_islands") or C.get("set_islands_y"):
     isl=_islands(me); P=np.array([v.co[:] for v in me.vertices])
     for ix in sorted(isl,key=len,reverse=True)[:40]:
         c=P[ix].mean(0); lo=P[ix].min(0); hi=P[ix].max(0)
         print("ISLAND",len(ix),"c",np.round(c,2),"lo",np.round(lo,2),"hi",np.round(hi,2))
+    for cond,ty in C.get("set_islands_y",[]):   # move whole pieces to depth ty (Rodin's floating layers)
+        n=0
+        for ix in isl:
+            x,y,z=P[ix].mean(0)
+            if eval(cond):
+                d=ty-y
+                for i in ix: me.vertices[i].co.y+=d
+                n+=len(ix)
+        print("SETY",cond,n)
     for cond,dx,dy,dz in C.get("shift_islands",[]):
         n=0
         for ix in isl:
