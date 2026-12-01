@@ -224,6 +224,8 @@ static func sculpt_extras(skel: Skeleton3D, id: String) -> void:
 				_lich_souls(h)
 		"star_eater":
 			_planet(skel, 0.72)   # its turning star ring stays round the sculpt (tighter: the sculpt is wide)
+		"archivist":
+			_scholar_books(skel)   # critic review: its books are who it is
 
 
 static func _lich(model: Node3D, skel: Skeleton3D) -> void:
@@ -505,6 +507,11 @@ static func _scholar(skel: Skeleton3D) -> void:
 			var r := U.box(c, Vector3(0.36, 0.06, 0.06), _m("ink_rim"), Vector3(side * 0.26, -1.34, -0.37))
 			r.rotation = Vector3(0.12, 0, side * 0.1)
 		FeatHeads.bake(c, "boss scholar coat")
+	_scholar_books(skel)
+
+
+## The Archivist's open books circling it (kept round its sculpt too).
+static func _scholar_books(skel: Skeleton3D) -> void:
 	var h := FoeBodies._on(skel, "hips")
 	if h == null:
 		return

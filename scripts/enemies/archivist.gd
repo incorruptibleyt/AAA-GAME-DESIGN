@@ -358,13 +358,16 @@ func _dress() -> void:
 		var cap := MeshInstance3D.new()
 		cap.mesh = _cap_mesh()
 		_cap.add_child(cap)
-	if skel and skel.find_bone("chest") >= 0 and not sculpted:
+	# (Critic review, Dec 1: the sculpt's own page wings came out as a clump on its head, so
+	# they are cut from the sculpt and the code page wings are back.)
+	if skel and skel.find_bone("chest") >= 0:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
 		chest.bone_name = "chest"
-		var stole := MeshInstance3D.new()
-		stole.mesh = _stole_mesh()
-		chest.add_child(stole)
+		if not sculpted:
+			var stole := MeshInstance3D.new()
+			stole.mesh = _stole_mesh()
+			chest.add_child(stole)
 		_wings = Node3D.new()
 		chest.add_child(_wings)
 		_wing_r = Node3D.new()
@@ -374,6 +377,8 @@ func _dress() -> void:
 		_wing_l.position = Vector3(-0.14, 0.32, -0.22)
 		_wing_l.scale = Vector3(-1, 1, 1)
 		_wings.add_child(_wing_l)
+		if sculpted:   # behind its bigger sculpted skull, not over its face
+			_wings.position = Vector3(0, -0.12, -0.3)
 		for w: Node3D in [_wing_r, _wing_l]:
 			var m := MeshInstance3D.new()
 			m.mesh = _wing_mesh()

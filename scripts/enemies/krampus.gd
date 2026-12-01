@@ -94,6 +94,15 @@ func _dress() -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = _body_mesh()
 		chest.add_child(m)
+	if skel.find_bone("chest") >= 0 and sculpted:
+		# Critic review (Dec 1): the sculpt lost his sack of stolen gifts, half of who he is.
+		var back := BoneAttachment3D.new()
+		skel.add_child(back)
+		back.bone_name = "chest"
+		var sk := MeshInstance3D.new()
+		sk.mesh = _sack_mesh()
+		sk.position = Vector3(0, -0.05, -0.12)
+		back.add_child(sk)
 	for leg in ["lowerleg.l", "lowerleg.r"]:
 		if skel.find_bone(leg) >= 0 and not sculpted:
 			var att := BoneAttachment3D.new()
@@ -234,6 +243,14 @@ static func _body_mesh() -> ArrayMesh:
 		if i in [3, 6, 9]:
 			parts.append([Props._cone(0.03, 0.085, 0.11, 8), Props._xf(p + Vector3(0, -0.12, 0.05), Vector3.ONE), _mat("gold")])
 			parts.append([Props._sphere(), Props._xf(p + Vector3(0, -0.18, 0.05), Vector3.ONE * 0.03), _mat("gold")])
+	parts.append_array(_sack_parts())
+	_meshes["body"] = Props._bake(parts)
+	return _meshes["body"]
+
+
+## The sack of stolen gifts on his back (its own mesh too: the sculpted Krampus wears it).
+static func _sack_parts() -> Array:
+	var parts := []
 	# The sack.
 	parts.append([Props._sphere(), Props._xf(Vector3(0, 0.12, -0.62), Vector3(0.5, 0.6, 0.42)), _mat("sack")])
 	parts.append([Props._cone(0.06, 0.16, 0.18, 7), Props._xf(Vector3(0, 0.74, -0.66), Vector3.ONE), _mat("sack")])
@@ -247,8 +264,13 @@ static func _body_mesh() -> ArrayMesh:
 	parts.append([Props._sphere(), Props._xf(Vector3(-0.17, 0.84, -0.54), Vector3(0.12, 0.11, 0.12)), _mat("bone")])
 	for ex in [-0.045, 0.045]:
 		parts.append([Props._sphere(), Props._xf(Vector3(-0.17 + ex, 0.86, -0.43), Vector3.ONE * 0.028), _mat("dark")])
-	_meshes["body"] = Props._bake(parts)
-	return _meshes["body"]
+	return parts
+
+
+static func _sack_mesh() -> ArrayMesh:
+	if not _meshes.has("sack_mesh"):
+		_meshes["sack_mesh"] = Props._bake(_sack_parts())
+	return _meshes["sack_mesh"]
 
 
 ## Shaggy fur round each shin and a black cloven hoof below it: goat's legs.

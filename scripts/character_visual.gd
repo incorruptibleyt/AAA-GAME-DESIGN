@@ -251,6 +251,9 @@ func _dress_model(look: Dictionary) -> void:
 		if look.has("shape") and look.shape.has("lift") and not "shape" in keep:
 			look.shape = {"lift": look.shape.lift}   # (a floating foe still floats; the sculpt is its build)
 			keep = keep + ["shape"]
+		if FoeSculpt.SHAPE.has(look.sculpt):   # a sculpt's own bone scales (critic review: thin legs)
+			look.shape = FoeSculpt.SHAPE[look.sculpt].duplicate(true)
+			keep = keep + ["shape"]
 		for k in ["weapon", "offhand", "crown", "bomb", "skull_paint", "parts", "shape", "overlay", "tint"]:
 			if not k in keep:
 				look.erase(k)
