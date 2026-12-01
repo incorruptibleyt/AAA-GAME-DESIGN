@@ -344,6 +344,12 @@ func _take(job: Array) -> void:
 		# (v407 critic: the two hands are far apart, so a pair of small things shrank to specks
 		# with empty card between them: turned three-quarters, the hands come together)
 		_pivot.rotation.y = HeroStage.FRONT + 0.8
+		# (v496, fix 7: the Mage's staffs and scythe lie flat to the camera from the other
+		# side; three-quarters that way the scythe was a purple bar, edge on)
+		if str(def.get("id", "")) == "mage":
+			_pivot.rotation.y = HeroStage.FRONT - 0.4
+		if OS.has_environment("LS_HTURN"):   # (lab only)
+			_pivot.rotation.y = HeroStage.FRONT + float(OS.get_environment("LS_HTURN"))
 		v.force_update_transform()
 		# Version 407 (re-review of v400, fix 7: "weapon cards are tiny full-body pictures"):
 		# the camera finds what is held in the hands and fills the card with it.
@@ -354,6 +360,11 @@ func _take(job: Array) -> void:
 		var n := Array(OS.get_environment("LS_FRAME").split(",")).map(func(x: String) -> float: return float(x))
 		f = [Vector3(n[0], n[1], n[2]), Vector3(n[3], n[4], n[5])]
 	_cam.transform = Transform3D(Basis.looking_at(f[1] - f[0]), f[0])
+	if slot == "hold" and not shield:
+		# v496 (review of 489, fix 7, "weapon tiles are slivers"): the camera is tipped so the
+		# weapon lies corner to corner across the card (three-quarters), and the card is cut
+		# down to it (_fill_crop): a long crossbow or staff fills the card, not a thin line.
+		_cam.rotate_object_local(Vector3.BACK, -0.72)
 	# A Legend look moves: its pet flies in, its steps are put down, its finisher bursts.
 	# Let it play a moment before the picture (nodes run while the viewport isn't drawn).
 	if lslot != "":
@@ -373,15 +384,37 @@ func _take(job: Array) -> void:
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	var img := _vp.get_texture().get_image()
+	if slot == "hold" and not shield and img != null and not img.is_empty() and is_instance_valid(v):
+		# v496 (review of 489, fix 7): the weapon camera stands well back so nothing is cut off,
+		# and a staff came out a few pixels wide, blurred when cut to the card. A second
+		# picture: the camera walks up to what the first one saw, until it fills most of it.
+		var r0 := _seen_rect(img)
+		var full := float(img.get_width())
+		var lng := float(maxi(r0.size.x, r0.size.y))
+		if r0.size.x > 2 and lng < full * 0.55:
+			var px := Vector2(r0.get_center()) * Vector2(_vp.size) / Vector2(img.get_size())
+			var dir := _cam.project_ray_normal(px)
+			var fwd := -_cam.global_basis.z
+			var depth := _cam.global_position.distance_to(f[1])
+			var at := _cam.global_position + dir * (depth / maxf(dir.dot(fwd), 0.3))
+			var near := clampf(lng / (full * 0.62), 0.3, 1.0)
+			_cam.global_position = at - fwd * depth * near
+			_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			await RenderingServer.frame_post_draw
+			img = _vp.get_texture().get_image()
 	for c in _pivot.get_children():
 		c.queue_free()   # (the hero, and whatever a finisher left flying)
 	var cbs: Array = _waiting.get(k, [])
 	_waiting.erase(k)
 	_busy = false
-	if img == null or img.is_empty() or _empty(img):
+	# (v496: a thin staff or spine seen from far back covers under 2% of the picture; it was
+	# taken as a blank phone picture, and three of them stopped every picture this session)
+	if img == null or img.is_empty() or _empty(img, 0.002 if slot == "hold" else 0.02):
 		_blank += 1
 		return
 	if slot == "hold":
+		if OS.has_environment("LS_DEBUG"):
+			img.save_png(_path(k) + ".raw.png")
 		img = _fill_crop(img)
 	img.resize(SIZE.x, SIZE.y, Image.INTERPOLATE_LANCZOS)
 	img.save_png(_path(k))
@@ -393,6 +426,9 @@ func _take(job: Array) -> void:
 		# (by id first: a card closed while its picture was made leaves a freed object, and
 		# asking that Callable is_valid() prints an engine error)
 		if is_instance_id_valid(cb.get_object_id()) and cb.is_valid():
+			var o := instance_from_id(cb.get_object_id())
+			if o == null or (o is Node and (o as Node).is_queued_for_deletion()):
+				continue   # (v496: a card on its way out)
 			cb.call(tex)
 
 
@@ -714,7 +750,9 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 		"aura":
 			# (Version 362: from higher up, so the aura's own mark on the floor shows whole.)
 			# (v407: further back, so the head no longer pokes out of the top of the card)
-			return [Vector3(0, 3.5, 6.1), Vector3(0, 0.62, 0)]
+			# (v496, fix 7: "four locked aura cards are the same tiny hero": closer and more from
+			# above, so the aura's own mark and motes fill the card around the hero's feet)
+			return [Vector3(0, 3.6, 4.4), Vector3(0, 0.5, 0)]
 		"set":
 			return [Vector3(0, 1.9, 7.2), Vector3(0, 1.22, 0)]
 		"glow":
@@ -811,15 +849,50 @@ static func _in_hand(n: Node) -> bool:
 ## pale specks in the middle of an empty card. The camera stands back first (_frame_box),
 ## so nothing is cut off before the cut.
 static func _fill_crop(img: Image) -> Image:
-	var used := img.get_used_rect()
+	var used := _seen_rect(img)   # (v496: only what is really seen; faint glow made a staff look wide)
 	if used.size.x < 8 or used.size.y < 8:
 		return img
 	var side := int(maxf(used.size.x, used.size.y) * 1.1)
-	side = mini(side, mini(img.get_width(), img.get_height()))
 	var c := used.get_center()
+	# v496 (review of 489, fix 7): a long thin weapon (a staff, a spine) still came out as a
+	# line down the card. The card is cut to its head instead: the heavier end, filling it.
+	var tall := used.size.y >= used.size.x
+	var long_side := maxi(used.size.x, used.size.y)
+	if long_side > mini(used.size.x, used.size.y) * 2.2:
+		var a := used.position
+		var mid := used.get_center()
+		var w1 := _weight(img, Rect2i(a, Vector2i(used.size.x, used.size.y / 2) if tall else Vector2i(used.size.x / 2, used.size.y)))
+		var w2 := _weight(img, Rect2i(Vector2i(a.x, mid.y), Vector2i(used.size.x, used.size.y - used.size.y / 2)) if tall else Rect2i(Vector2i(mid.x, a.y), Vector2i(used.size.x - used.size.x / 2, used.size.y)))
+		side = int(long_side * 0.75)
+		var off := int(long_side * 0.5 - side * 0.5)
+		var sign := -1 if w1 >= w2 else 1
+		c = mid + (Vector2i(0, sign * off) if tall else Vector2i(sign * off, 0))
+	side = mini(side, mini(img.get_width(), img.get_height()))
 	var x := clampi(c.x - side / 2, 0, img.get_width() - side)
 	var y := clampi(c.y - side / 2, 0, img.get_height() - side)
 	return img.get_region(Rect2i(x, y, side, side))
+
+
+static func _seen_rect(img: Image) -> Rect2i:
+	var lo := Vector2i(img.get_width(), img.get_height())
+	var hi := Vector2i(-1, -1)
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			if img.get_pixel(x, y).a > 0.35:
+				lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
+				hi = Vector2i(maxi(hi.x, x), maxi(hi.y, y))
+	if hi.x < 0:
+		return Rect2i()
+	return Rect2i(lo, hi - lo + Vector2i(2, 2))
+
+
+static func _weight(img: Image, r: Rect2i) -> int:
+	var n := 0
+	for y in range(r.position.y, r.end.y, 3):
+		for x in range(r.position.x, r.end.x, 3):
+			if img.get_pixel(x, y).a > 0.3:
+				n += 1
+	return n
 
 
 ## The camera for a card filled by `box`: in front of it and a little above, far enough back
@@ -832,7 +905,7 @@ func _frame_box(box: AABB) -> Array:
 
 
 ## True when (almost) nothing was drawn: fewer than 2% of the pixels are seen.
-static func _empty(img: Image) -> bool:
+static func _empty(img: Image, least := 0.02) -> bool:
 	var seen := 0
 	var step := 4
 	var n := 0
@@ -841,4 +914,4 @@ static func _empty(img: Image) -> bool:
 			n += 1
 			if img.get_pixel(x, y).a > 0.3:
 				seen += 1
-	return seen < n * 0.02
+	return seen < n * least

@@ -407,7 +407,7 @@ static func items(id: String) -> Array:
 	for slot: String in EXTRA:
 		for key: String in EXTRA[slot]:
 			var e: Dictionary = EXTRA[slot][key]
-			var it := {"slot": slot, "key": key, "name": e.name, "level": 1}
+			var it := {"slot": slot, "key": key, "name": item_name(id, slot, key), "level": 1}
 			if e.has("feat"):
 				it.feat = e.feat
 			elif e.has("event"):
@@ -497,7 +497,23 @@ static func level_items(id: String, lv: int) -> Array:
 	return items(id).filter(func(it: Dictionary) -> bool: return it.level == lv and is_mastery(it))
 
 
+## v496 (review of 489, fix 7): the weapon looks were named "... arms", which read as
+## limbs. Each is named by the weapon it is on that hero (a Gilded hammer, a Voidsteel scythe).
+const ARMS_WORD := {
+	"gold": {"rogue": "crossbow", "knight": "hammer", "barbarian": "mace", "mage": "staff"},
+	"void": {"rogue": "crossbow", "knight": "blade", "barbarian": "axe", "mage": "scythe"},
+	"crypt": {"rogue": "bow", "knight": "blade", "barbarian": "axe", "mage": "staff"},
+}
+
 static func item_name(id: String, slot: String, key: String) -> String:
+	var n := _item_name(id, slot, key)
+	if slot == "hold" and n.ends_with(" arms"):
+		var h: Dictionary = PASS_HOLD if is_pass(key) else HOLDS.get(id, {}).get(key, extra(slot, key))
+		n = n.trim_suffix(" arms") + " " + str(ARMS_WORD.get(str(h.get("finish", "")), {}).get(id, "weapon"))
+	return n
+
+
+static func _item_name(id: String, slot: String, key: String) -> String:
 	if key == "":
 		return "No aura" if slot == "aura" else "Classic"
 	if is_pass(key):
