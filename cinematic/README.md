@@ -15,3 +15,11 @@ raw copy in `ai/canva_h3max_raw.mp4`) from the game's own art as reference pictu
 1080x1920 30 fps, the top of the skeleton-rows shot is darkened, and the hook line and the real BONE CHAIN logo
 title card are drawn in code (`src/edit_ai.py`, which reuses the title card from `src/edit.py`). Sound: the AI clip's own
 score plus the game's King roar, slam, boom and burn sounds (`src/mix_ai.py`).
+
+## Polished in-game film (v4) + startup sting (v2), Dec 1 2026
+Jesse: "people shouldn't think it's AI, it should look like the game". The text-free v2 film (`ai/v2_clean_720.mp4`)
+was relit by Runway Aleph 2 with a light-touch prompt (same models, shots, moves; only lighting, fog, glow,
+materials): `ai/runway_aleph2_film_raw.mp4`. Runway lost the red-hot chain, so the first 1.5 s uses the chain from the
+Kling o3 run (`ai/kling_o3_sting_raw.mp4`). `src/edit_rw.py film|sting` adds eye bloom on the King, the hook line and
+the code-drawn logo title. `intro_polished.mp4` (18.5 s, first launch; sound = v2 mix) and `startup_sting.mp4`
+(5.5 s, every launch: hot chain, King's eyes, logo slam; sound `src/sting_mix.py`).

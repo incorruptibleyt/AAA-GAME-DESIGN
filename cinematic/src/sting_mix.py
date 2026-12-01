@@ -2,10 +2,10 @@
 Usage: python3 sting_mix.py OUT.wav DUR"""
 import sys, os, subprocess
 G = '/tmp/claude-0/-home-user/62dc963b-94c5-5aa0-adee-72de35c0606e/scratchpad/game'
-SLAM = 3.5
+SLAM = 3.65
 MUSIC_AT = 13.98 - SLAM
 CUES = [(0.05, 'boom_1', 0.5), (0.1, 'ignite_0', 0.8), (0.3, 'clink_0', 0.8), (0.85, 'clink_1', 0.6),
-        (1.45, 'crack_1', 0.6), (1.55, 'ignite_0', 0.9), (1.62, 'ignite_1', 0.7), (2.25, 'roar_king_0', 1.0),
+        (1.45, 'crack_1', 0.6), (1.55, 'ignite_0', 0.9), (1.62, 'ignite_1', 0.7), (2.15, 'roar_king_0', 1.0),
         (SLAM, 'slam_0', 1.0), (SLAM, 'boom_1', 0.9), (SLAM + 0.05, 'burn_word_0', 0.7), (SLAM + 0.55, 'shimmer_0', 0.45)]
 
 def main():
