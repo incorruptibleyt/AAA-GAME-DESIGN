@@ -12,7 +12,7 @@ FPS = 30
 def frames(d):
     return sorted(glob.glob(f'{S}/film/{d}/f*.png'))
 
-CRYPT = frames('crypt1'); EYES = frames('eyes_rows'); KING = frames('king_wakes'); CHAIN = frames('chain_shot')
+BIG = frames('bigchain'); CRYPT = frames('crypt1'); EYES = frames('eyes_rows'); KING = frames('king_wakes'); CHAIN = frames('chain_shot')
 GP = [sorted(glob.glob(f'{S}/foot/g{n}/*.png')) for n in (5, 7, 9, 10)]
 
 LOGO = Image.open(G + '/art/ui/logo.png').convert('RGBA')
@@ -25,9 +25,9 @@ T_CRYPT = (45, 120)
 T_EYES = (120, 195)
 T_DOWN = (195, 255)
 T_KING = (255, 345)
-T_CHAIN = (345, 450)
-T_TITLE = (450, 540)
-TOTAL = 540
+T_CHAIN = (345, 465)
+T_TITLE = (465, 555)
+TOTAL = 555
 
 _vig = None
 def vignette(k=0.55):
@@ -175,6 +175,31 @@ def title(f):
         d.ellipse((W / 2 - rr, 760 - rr * 0.55, W / 2 + rr, 760 + rr * 0.55), outline=255, width=max(int(wd), 1))
         ring = np.asarray(ring.filter(ImageFilter.GaussianBlur(6))).astype(np.float32)[..., None] / 255.0
         a = a + ring * np.array([255, 170, 80], np.float32) * (1 - (t - 0.15) / 0.55)
+    rng = random.Random(3)
+    emb = Image.new('RGBA', (W, H), (0, 0, 0, 0)); de = ImageDraw.Draw(emb)
+    for i in range(70):
+        born = rng.uniform(-1.0, 2.6); life = rng.uniform(1.2, 2.2)
+        kk = (t - born) / life
+        if 0 <= kk <= 1:
+            x = rng.uniform(80, W - 80) + math.sin(kk * 5 + i) * 30
+            y = H * 0.95 - kk * rng.uniform(700, 1500)
+            r = rng.uniform(2, 5) * (1 - kk * 0.6)
+            al = int(255 * min(1, 4 * kk) * (1 - kk))
+            de.ellipse((x - r, y - r, x + r, y + r), fill=(255, rng.randint(120, 190), 60, al))
+    a = over(a, emb.filter(ImageFilter.GaussianBlur(1.2)))
+    if 0.55 <= t <= 1.15:
+        sw = (t - 0.55) / 0.6
+        lw2 = 1000; lh2 = int(LOGO.height * lw2 / LOGO.width)
+        al = LOGO.resize((lw2, lh2), Image.LANCZOS).split()[3]
+        band = Image.new('L', (lw2, lh2), 0); db = ImageDraw.Draw(band)
+        x = -200 + sw * (lw2 + 400)
+        db.polygon([(x, 0), (x + 90, 0), (x - 30, lh2), (x - 120, lh2)], fill=200)
+        band = band.filter(ImageFilter.GaussianBlur(18))
+        m = ImageChops.multiply(band, al)
+        shine = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        lay2 = Image.new('RGBA', (lw2, lh2), (255, 246, 220, 0)); lay2.putalpha(m)
+        shine.paste(lay2, ((W - lw2) // 2, 760 - lh2 // 2), lay2)
+        a = over(a, shine)
     ta = ease((t - 0.7) / 0.4)
     if ta > 0:
         a = over(a, text_layer(['Dash. Chain. Descend.'], F_TAG, ta, 920, fill=(240, 222, 190)))
@@ -183,7 +208,8 @@ def title(f):
 
 def frame(n):
     if n < T_BUMP[1]:
-        return bumper(n)
+        a = grade(load(BIG[min(8 + n, len(BIG) - 1)]), 1.1)
+        return a * (1 - ease((n - 36) / 9))
     if n < T_CRYPT[1]:
         f = n - T_CRYPT[0]
         a = grade(load(CRYPT[6 + f]), 1.05)
@@ -199,11 +225,25 @@ def frame(n):
     if n < T_DOWN[1]:
         f = n - T_DOWN[0]
         i, j = divmod(f, 15)
-        im = load(GP[i][j])
-        im = zoom(im, 1.05 + 0.08 * j / 14.0, 0.5, 0.45)
-        a = grade(im, 0.78, 0.9)
-        if j < 3: a = a * (0.35 + 0.65 * j / 3)       # dip between floors
-        if j > 12: a = a * (1 - (j - 12) / 3 * 0.6)
+        def floor_img(ii, jj):
+            im = load(GP[ii][min(jj, 17)])
+            return grade(zoom(im, 1.06 + 0.06 * jj / 14.0, 0.5, 0.45), 0.72, 0.85) * np.array([1.0, 0.93, 0.86], np.float32)
+        a = floor_img(i, j)
+        if j >= 11 and i < 3:
+            # we drop through the floor: this place slides up, the next one rises in from below
+            k = ease((j - 11 + 1) / 5.0)
+            b = floor_img(i + 1, 0)
+            acc = np.zeros_like(a)
+            for sub in range(3):
+                kk = min(k + sub * 0.04, 1.0); off = int(H * kk)
+                fr = np.zeros_like(a)
+                fr[:H - off] = a[off:]
+                fr[H - off:] = b[:off]
+                acc += fr
+            a = acc / 3
+            # a dark band where the floors meet (the rock between them)
+            off = int(H * k); y0 = max(H - off - 60, 0); y1 = min(H - off + 60, H)
+            a[y0:y1] *= 0.15
         return a
     if n < T_KING[1]:
         f = n - T_KING[0]

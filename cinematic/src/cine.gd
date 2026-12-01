@@ -1570,7 +1570,7 @@ func crypt1() -> void:
 ## time, front to back.
 func eyes_rows() -> void:
 	arena(false)
-	U.box(w, Vector3(9.0, 0.02, 7.5), U.mat(Color(0.05, 0.045, 0.07), 0.95), Vector3(0, 0.012, 1.2))   # cover the floor seal under the camera
+	U.box(w, Vector3(10.0, 0.02, 9.0), U.mat(Color(0.05, 0.045, 0.07), 0.95), Vector3(0, 0.012, 0.6))   # cover the floor seal under the camera
 	Game._env.ambient_light_color = Color(0.05, 0.05, 0.11)
 	var rng := RandomNumberGenerator.new(); rng.seed = 21
 	var rows := [[-3.0, 4], [-4.6, 6], [-6.3, 8], [-8.1, 10], [-9.9, 12]]
@@ -1585,12 +1585,14 @@ func eyes_rows() -> void:
 			sleeper(m)
 			wake(m, ge, 0.35 + ri * 0.32 + rng.randf_range(0.0, 0.12))
 			army.append(m); army_eyes.append(ge)
-	light_spot(Vector3(0, 6.0, -13.0), Vector3(0, 1.0, -3.0), Color(0.45, 0.55, 1.0), 6.0, 40, 24)   # cold back light
-	light_spot(Vector3(1.5, 5.0, 5.0), Vector3(0, 1.0, -4.0), Color(0.5, 0.6, 1.0), 2.4, 35, 20, false)   # faint front fill
+	light_spot(Vector3(0, 6.0, -13.0), Vector3(0, 1.0, -3.0), Color(0.45, 0.55, 1.0), 9.0, 40, 24)   # cold back light
+	for i in torch_lights.size(): ignite(i, 1.95 + absf(i - 7) * 0.03)
+	at(1.95, func(): var tw: Tween = get_tree().create_tween(); tw.tween_property(Game._env, "ambient_light_color", Color(0.2, 0.19, 0.34), 0.5))
+	light_spot(Vector3(1.5, 5.0, 5.0), Vector3(0, 1.0, -4.0), Color(0.55, 0.65, 1.0), 4.0, 35, 20, false)   # front fill
 	focus_node = army[1]; focus_off = Vector3(0, 1.5, 0); dof_px = 8.0; dof_clear = 2.5; dof_range = 8.0
 	cam_fn = func(tt: float) -> Array:
 		var k := clampf(tt / 3.2, 0.0, 1.0)
-		return [Vector3(0.2, lerpf(3.9, 3.3, k), lerpf(5.4, 4.2, k)), Vector3(0, 0.9, -5.5), 46.0]
+		return [Vector3(0.2, lerpf(3.0, 2.5, k), lerpf(3.4, 2.0, k)), Vector3(0, 1.1, -6.0), 46.0]
 
 ## SHOT 4: the King waits. He rises from his throne, roars, and we slam in on his eyes.
 func king_wakes() -> void:
@@ -1654,10 +1656,12 @@ func chain_shot() -> void:
 	arena(true)
 	sun(Vector3(-55, 210, 0), Color(0.5, 0.55, 0.95), 0.45)
 	light_spot(Vector3(0, 8, 6), Vector3(0, 1, -1), Color(1.0, 0.85, 0.7), 2.4, 45, 20)
+	light_spot(Vector3(2.0, 5.0, -3.5), Vector3(-0.3, 1.0, 3.0), Color(1.0, 0.85, 0.7), 2.6, 35, 16)   # face light on the Rogue
+	light_omni(Vector3(0.6, 1.8, 1.2), Color(0.6, 0.75, 1.0), 1.4, 5.0)
 	build_army([[9.0, 30], [10.4, 34]], false, 17)
 	var r := hero("rogue", Vector3(-0.7, 0, 4.6), 0); loop(r, "Idle_Combat")
 	r.rim_boost(0.6)
-	var spots := [Vector3(0.3, 0, 0.7), Vector3(1.4, 0, -0.9), Vector3(-0.8, 0, -1.9), Vector3(0.7, 0, -3.4), Vector3(-0.5, 0, -4.9)]
+	var spots := [Vector3(-1.2, 0, 0.8), Vector3(1.5, 0, -0.6), Vector3(-0.6, 0, -2.2), Vector3(2.5, 0, -3.2), Vector3(0.2, 0, -5.0)]
 	var line := []
 	for p in spots:
 		var m := skel(Art.SKELETON_WARRIOR if line.size() == 0 else Art.SKELETON_MINION, p, face(p, Vector3(-1.4, 0, 0.6)), 1.95, {"weapon": "Skeleton_Blade"})
@@ -1677,7 +1681,7 @@ func chain_shot() -> void:
 		var m0: CharacterVisual = line[0]
 		r.rotation_degrees.y = face(r.position, m0.position)
 		anim(r, "1H_Ranged_Shoot", 1.0)
-		slow(0.3))
+		slow(0.24))
 	var bolt := Node3D.new(); w.add_child(bolt); bolt.visible = false
 	U.sphere(bolt, 0.1, U.mat(Color(0.6, 0.9, 1.0), 0.5, 4.0))
 	var bt := Fx.sparkle_trail(Color(0.5, 0.85, 1.0)); bolt.add_child(bt)
@@ -1686,14 +1690,14 @@ func chain_shot() -> void:
 		bolt.visible = true; bolt.position = r.position + Vector3(0, 1.0, 0)
 		var tw: Tween = bolt.create_tween(); tw.tween_property(bolt, "position", m0.position + Vector3(0, 1.1, 0), 0.07))
 	var t_hit := 1.05
-	var hop := 0.34    # screen seconds per hop (slow motion)
+	var hop := 0.42    # screen seconds per hop (slow motion)
 	for i in line.size():
 		var m: CharacterVisual = line[i]
 		at(t_hit + i * hop, func():
 			if i == 0: bolt.visible = false; shake(1.0)
 			var nxt: CharacterVisual = line[i + 1] if i + 1 < line.size() else null
 			var dir := (m.position - (line[i - 1] as CharacterVisual).position) if i > 0 else (m.position - r.position)
-			if nxt: chain_hop(m.position + Vector3(0, 1.1, 0), nxt.position + Vector3(0, 1.1, 0), hop * 0.3 * 0.9)
+			if nxt: chain_hop(m.position + Vector3(0, 1.1, 0), nxt.position + Vector3(0, 1.1, 0), hop * 0.24 * 0.9)
 			burst_skel(m, Vector3(dir.x, 0, dir.z)))
 	at(t_hit + line.size() * hop + 0.05, func(): slow(1.0); shake(1.4))
 	at(t_hit + line.size() * hop + 0.5, func():
@@ -1701,6 +1705,60 @@ func chain_shot() -> void:
 			var lkk: MeshInstance3D = lk
 			var tw: Tween = lkk.create_tween(); tw.tween_property(lkk, "scale", Vector3.ZERO, 0.35))
 	focus_node = r; focus_off = Vector3(0, 1.0, 0); dof_px = 6.0; dof_clear = 3.0; dof_range = 9.0
-	key(0.0, Vector3(2.0, 3.0, 8.6), Vector3(-0.2, 0.9, 1.2), 52)
-	key(1.0, Vector3(2.1, 3.3, 8.2), Vector3(0.0, 0.9, -0.4), 54)
-	key(3.0, Vector3(2.0, 3.8, 8.0), Vector3(0.0, 0.9, -1.6), 54)
+	key(0.0, Vector3(2.4, 1.5, -8.0), Vector3(-0.4, 1.1, 3.0), 46)
+	key(0.9, Vector3(2.3, 1.45, -7.5), Vector3(-0.3, 1.1, 2.6), 48)
+	key(3.6, Vector3(2.4, 1.7, -7.8), Vector3(-0.1, 1.1, 1.0), 52)
+
+func _dbg_near(r: Node, rad: float) -> void:
+	for c in r.find_children("*", "Node3D", true, false):
+		var n3: Node3D = c
+		var gp := n3.global_position
+		if Vector2(gp.x, gp.z).length() < rad and c.get_parent() != null: print("[near] ", c.get_path(), " ", c.get_class(), " ", gp)
+
+func dbgseal() -> void:
+	var r := game_room(1)
+	_dbg_near(r, 2.6)
+	key(0.0, Vector3(0, 9.0, 8.0), Vector3(0, 0, 0), 50)
+
+## SHOT 0: the bumper. Two big iron links of the Bone Chain hang in the dark, red-hot, sparks
+## coming off them, and cool to gold as the camera slides round them.
+var link_mats: Array = []
+func bigchain() -> void:
+	Game._env.background_color = Color(0.01, 0.008, 0.02)
+	Game._env.ambient_light_color = Color(0.05, 0.04, 0.07)
+	Game._env.fog_density = 0.0
+	Game._env.glow_intensity = 1.0; Game._env.glow_bloom = 0.06
+	var root := Node3D.new(); w.add_child(root); root.position = Vector3(0, 1.5, 0)
+	var tm := TorusMesh.new(); tm.inner_radius = 0.34; tm.outer_radius = 0.56; tm.rings = 48; tm.ring_segments = 20
+	var specs := [[Vector3(0, 0.42, 0), Vector3(90, 0, 0)], [Vector3(0, -0.42, 0), Vector3(90, 90, 0)], [Vector3(0, 1.26, 0), Vector3(90, 90, 0)], [Vector3(0, -1.26, 0), Vector3(90, 0, 0)]]
+	for i in specs.size():
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.16, 0.12, 0.1); m.metallic = 0.85; m.roughness = 0.35
+		m.emission_enabled = true; m.emission = Color(1.0, 0.25, 0.05); m.emission_energy_multiplier = 0.0
+		link_mats.append(m)
+		var mi := MeshInstance3D.new(); mi.mesh = tm; mi.material_override = m
+		root.add_child(mi); mi.position = specs[i][0]; mi.rotation_degrees = specs[i][1]
+		mi.scale = Vector3(0.62, 1.0, 1.12)   # long links, not rings
+	root.rotation_degrees = Vector3(0, -25, 8)
+	var spin := root.create_tween(); spin.tween_property(root, "rotation_degrees:y", 20.0, 2.2).set_trans(Tween.TRANS_SINE)
+	var hot := light_omni(Vector3(0, 1.5, 0.9), Color(1.0, 0.4, 0.12), 0.0, 6.0)
+	light_spot(Vector3(2.5, 4.0, 3.0), Vector3(0, 1.5, 0), Color(1.0, 0.85, 0.7), 1.6, 30, 12, false)   # key light on the metal
+	light_omni(Vector3(-2.0, 2.5, -1.5), Color(0.45, 0.5, 1.0), 1.4, 6.0)                                # cold rim
+	# heat: dark -> red-hot (0.15-0.5 s) -> gold, cooling (0.7-1.5 s)
+	var tw := get_tree().create_tween()
+	tw.tween_method(func(k: float):
+		var heat := clampf(k / 0.35, 0.0, 1.0)
+		var cool := clampf((k - 0.55) / 0.8, 0.0, 1.0)
+		var col := Color(1.0, 0.16, 0.02).lerp(Color(1.0, 0.55, 0.15), cool)
+		for mm in link_mats:
+			var m2: StandardMaterial3D = mm
+			m2.emission = col; m2.emission_energy_multiplier = heat * (1.5 - 1.15 * cool)
+			m2.albedo_color = Color(0.16, 0.12, 0.1).lerp(Color(0.85, 0.62, 0.25), cool)
+		hot.light_energy = heat * (3.0 - 1.8 * cool)
+		hot.light_color = col, 0.0, 2.0, 2.0)
+	at(0.2, func(): Fx.sparks(Vector3(0.3, 1.9, 0.3), Color(1.0, 0.6, 0.2)))
+	at(0.45, func(): Fx.sparks(Vector3(-0.3, 1.1, 0.3), Color(1.0, 0.6, 0.2)))
+	at(0.8, func(): Fx.sparks(Vector3(0.2, 0.6, 0.3), Color(1.0, 0.7, 0.3)))
+	focus_node = root; focus_off = Vector3.ZERO; dof_px = 8.0; dof_clear = 0.8; dof_range = 3.0
+	key(0.0, Vector3(-0.1, 1.4, 5.8), Vector3(-0.15, 1.45, 0), 40)
+	key(2.2, Vector3(-0.45, 1.55, 4.8), Vector3(-0.15, 1.5, 0), 38)

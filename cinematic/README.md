@@ -1,6 +1,6 @@
 # Opening cinematic
 
-- `intro.mp4`: the finished video (1080 x 1920, 30 fps, 18 s). Version 1, waiting for Jesse's OK before it goes into the game.
+- `intro.mp4`: the finished video (1080 x 1920, 30 fps, 18 s). Version 2, waiting for Jesse's OK before it goes into the game.
 - `storyboard.md`: the shot list.
 - `clips/`: each shot on its own (filmed inside the game with the real art).
 - `src/`: how it was made. `cine.gd` + `trailer.gd` are extra autoloads for a SCRATCH copy of the game only
