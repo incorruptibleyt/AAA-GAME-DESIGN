@@ -564,6 +564,41 @@ static func hit_sparks(pos: Vector3, tint := Color.WHITE) -> void:
 	_burst(pos, 8, Color(1, 1, 1).lerp(Color(tint.r, tint.g, tint.b), 0.15), 0.6, 6.0, 0.4, 0.4, true, "glint")
 
 
+## Version 513 (review of 509, fix 2, "hits you can see in a still"): a spray of hot
+## glints thrown on along the blow's path, out of the far side of what was hit, so a hit has
+## a direction and reads in one frame (the round glints alone read as a small twinkle).
+static func hit_spray(pos: Vector3, dir: Vector3, tint := Color.WHITE, big := 1.0) -> void:
+	dir.y = 0.0
+	if dir.length_squared() < 0.0001:
+		return
+	var p := _burst(pos, int(10 * big), Color(1.0, 0.97, 0.88).lerp(Color(tint.r, tint.g, tint.b), 0.3), 1.0 * big, 10.0, 0.3, 0.3, true, "glint")
+	if p:
+		p.direction = (dir.normalized() + Vector3.UP * 0.35).normalized()
+		p.spread = 26.0
+		p.initial_velocity_min = 5.0
+		p.damping_min = 6.0
+		p.damping_max = 10.0
+		p.restart()
+
+
+## Version 513 (fix 2): a pushed skeleton's feet scrape a short trail of dust along the floor
+## the way it is shoved, so the push shows in a still, not only as motion.
+static func skid(pos: Vector3, dir: Vector3) -> void:
+	dir.y = 0.0
+	if dir.length_squared() < 0.0001:
+		return
+	var p := _burst(pos + Vector3.UP * 0.12, 9, Color(0.66, 0.6, 0.7, 0.6), 1.2, 5.0, 0.5, 0.0, true, "soft")
+	if p:
+		p.direction = dir.normalized()
+		p.spread = 14.0
+		p.flatness = 1.0
+		p.initial_velocity_min = 1.0
+		p.damping_min = 4.0
+		p.damping_max = 7.0
+		p.emission_sphere_radius = 0.08
+		p.restart()
+
+
 static func bones(pos: Vector3, count := 22) -> void:
 	_burst(pos + Vector3.UP * 0.6, count, Color(0.95, 0.92, 0.82), 0.42, 6.0, 0.8, 2.0, true, "dot")
 
@@ -835,7 +870,7 @@ void fragment() {
 			break
 	if f == null:
 		_bursts = _bursts.filter(func(n): return is_instance_valid(n))
-		if _bursts.size() >= MAX_STARS:
+		if _bursts.size() >= MAX_STARS * 2:   # (v513: skeleton hits burst too)
 			return
 		if _impact_quad == null:
 			_impact_quad = QuadMesh.new()
