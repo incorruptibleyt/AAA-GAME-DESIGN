@@ -222,6 +222,8 @@ static func sculpt_extras(skel: Skeleton3D, id: String) -> void:
 			var h := FoeBodies._on(skel, "hips")
 			if h:
 				_lich_souls(h)
+		"star_eater":
+			_planet(skel, 0.72)   # its turning star ring stays round the sculpt (tighter: the sculpt is wide)
 
 
 static func _lich(model: Node3D, skel: Skeleton3D) -> void:
@@ -553,13 +555,14 @@ static func _forge(skel: Skeleton3D) -> void:
 
 ## The Star Eater: a ring like a planet's circling it at the waist, tilted, turning slowly,
 ## grains of starlight on it.
-static func _planet(skel: Skeleton3D) -> void:
+static func _planet(skel: Skeleton3D, size := 1.0) -> void:
 	var h := FoeBodies._on(skel, "hips")
 	if h == null:
 		return
 	var tilt := Node3D.new()
 	h.add_child(tilt)
 	tilt.position = Vector3(0, 0.25, 0)
+	tilt.scale = Vector3.ONE * size
 	tilt.rotation = Vector3(0.3, 0, 0.12)
 	var spin := FoeBodies.Spin.new()
 	spin.speed = 0.6

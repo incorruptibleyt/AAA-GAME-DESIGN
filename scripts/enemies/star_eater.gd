@@ -276,7 +276,27 @@ func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
 	if skel == null:
 		return
+	# Sculpted body (art overhaul): it has its own star heart, rays and crown, so only
+	# a soft glow behind the heart and the little moons stay.
+	var sculpted := FoeSculpt.has("star_eater")
 	if skel.find_bone("chest") >= 0:
+		var chest := BoneAttachment3D.new()
+		skel.add_child(chest)
+		chest.bone_name = "chest"
+		if sculpted:
+			_star = Node3D.new()
+			_star.position = Vector3(0, 0.1, 0.3)
+			chest.add_child(_star)
+			_halo = MeshInstance3D.new()
+			var hq := QuadMesh.new()
+			hq.size = Vector2(1.0, 1.0)
+			_halo.mesh = hq
+			_halo.material_override = _glow_mat(Color(1.0, 0.85, 0.55, 0.3))
+			_halo.scale = Vector3.ONE * 1.3
+			_halo.position.z = -0.05
+			_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_star.add_child(_halo)
+	if skel.find_bone("chest") >= 0 and not sculpted:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
 		chest.bone_name = "chest"
@@ -303,7 +323,31 @@ func _dress() -> void:
 		_halo.scale = Vector3.ONE * 1.6
 		_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_star.add_child(_halo)
-	if skel.find_bone("head") >= 0:
+	if skel.find_bone("head") >= 0 and sculpted:
+		var shead := BoneAttachment3D.new()
+		skel.add_child(shead)
+		shead.bone_name = "head"
+		# Cold star-point eyes on the dark gem face (its painted eyes vanished at phone size).
+		for side in [-1.0, 1.0]:
+			var seye := MeshInstance3D.new()
+			var ssm := SphereMesh.new()
+			ssm.radius = 0.05
+			ssm.height = 0.1
+			ssm.radial_segments = 8
+			ssm.rings = 4
+			seye.mesh = ssm
+			seye.material_override = _mat("eye")
+			seye.position = Vector3(side * 0.085, 0.05, 0.25)
+			seye.rotation.z = side * 0.45
+			seye.scale = Vector3(1.6, 0.55, 0.7)
+			shead.add_child(seye)
+		_moons = Node3D.new()
+		_moons.position = Vector3(0, 0.7, 0)
+		shead.add_child(_moons)
+		var sm2 := MeshInstance3D.new()
+		sm2.mesh = _little_moons()
+		_moons.add_child(sm2)
+	if skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
 		head.bone_name = "head"
