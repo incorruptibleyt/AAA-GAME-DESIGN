@@ -624,7 +624,7 @@ func refresh(cfg: ConfigFile) -> void:
 		var d := int(e.chapters[nxt].day) - Events.day(e)
 		_chapter_note.text = ("Next, in %d day%s: " % [d, "" if d == 1 else "s"] if live else "") + str(e.chapters[nxt].text)
 	else:
-		_chapter_note.text = "The final chapter: " + str(e.chapters[ci].text)
+		_chapter_note.text = "Last chapter. " + str(e.chapters[ci].text)   # (v499, review of 489 fix 10: no colon chain)
 	if _road_page.visible:
 		_fill_road(cfg)
 
@@ -700,6 +700,14 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 	if not open and not beaten:
 		for k in holder.get_children():
 			(k as CanvasItem).modulate = Color(0.45, 0.4, 0.45)
+	# v499 (review of 489, fix 10, "one Queen portrait five times"): the Queen is crowned more
+	# grandly each tier: no crown, then a circlet, a crown, a jewelled crown, and flames.
+	if t > 0:
+		var crown := TierArt.new(t, eclipse, open or beaten, "crown")
+		crown.size = Vector2(d, d)
+		holder.add_child(crown)
+		if not open and not beaten:
+			crown.modulate = Color(0.45, 0.4, 0.45)
 	var mark := TierArt.new(t, eclipse, open or beaten, "tick" if beaten else ("lock" if not open else ""))
 	mark.size = Vector2(d, d)
 	holder.add_child(mark)
@@ -1207,6 +1215,36 @@ class TierArt extends Control:
 				draw_colored_polygon(inner, col)
 			return
 		if _kind == "":
+			return
+		if _kind == "crown":
+			# (on top of the medal: wider and taller each tier, more points, gems from tier 3,
+			# flames from tier 4)
+			var w := r * (0.62 + 0.1 * _t)
+			var h := r * (0.2 + 0.045 * _t)   # (kept low: tier 4's flames ran into the line above)
+			var base_y := c.y - r * 0.56
+			var pts := PackedVector2Array([Vector2(c.x - w, base_y)])
+			var n := 2 + _t
+			for k in n + 1:
+				var x := c.x - w + 2.0 * w * k / n
+				pts.append(Vector2(x, base_y - h))
+				if k < n:
+					pts.append(Vector2(x + w / n, base_y - h * 0.45))
+			pts.append(Vector2(c.x + w, base_y))
+			if _t >= 3:
+				for k in n + 1:
+					var fx := c.x - w + 2.0 * w * k / n
+					var fl := PackedVector2Array([Vector2(fx - 5.0, base_y - h), Vector2(fx, base_y - h - 6.0 - 1.5 * _t), Vector2(fx + 5.0, base_y - h)])
+					draw_colored_polygon(fl, Color(1.0, 0.45, 0.1, 0.95) if _lit else Color(0.5, 0.3, 0.3))
+			var grown := PackedVector2Array()
+			for q in pts:
+				grown.append(c + (q - c) * 1.0 + (q - Vector2(c.x, base_y - h * 0.5)).normalized() * 2.5)
+			draw_colored_polygon(grown, ink)
+			draw_colored_polygon(pts, Hud.GOLD if _lit else Color(0.55, 0.48, 0.4))
+			draw_rect(Rect2(c.x - w, base_y - 4.0, 2.0 * w, 5.0), Color(0.75, 0.5, 0.12) if _lit else Color(0.4, 0.35, 0.3))
+			if _t >= 2:
+				for k in n:
+					var gx := c.x - w + 2.0 * w * (k + 0.5) / n
+					draw_circle(Vector2(gx, base_y - 2.0), 2.6 + 0.3 * _t, Color(0.9, 0.1, 0.2) if _lit else Color(0.4, 0.3, 0.3))
 			return
 		var b := c + Vector2(r * 0.62, r * 0.62)
 		var s := clampf(r * 0.38, 13.0, 19.0)

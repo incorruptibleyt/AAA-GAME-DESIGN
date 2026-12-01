@@ -71,7 +71,7 @@ static func describe(door: Dictionary, rerolls := -1) -> Dictionary:
 				"color": Color(1.0, 0.82, 0.3), "icon": "greed", "family": "bone"}
 		"shrine":
 			# version 212 (critic fix #5): says how many you have
-			var text := "+1 reroll\nfor the blessings" if rerolls < 0 else "+1 blessing reroll\nYou have %d" % rerolls
+			var text := "+1 reroll\nfor the blessings" if rerolls < 0 else "+1 reroll (have %d)" % rerolls
 			return {"title": "Shrine", "text": text, "color": Color(0.6, 0.75, 1.0),
 				"icon": "door_shrine", "family": "bolt"}
 		"champion":

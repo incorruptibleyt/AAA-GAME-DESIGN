@@ -25,7 +25,7 @@ const SAYS := {
 	"abyssal": "Tentacles over the shoulders and an angler's glowing lure overhead.",
 	"tidecaller": "Scallop-shell pauldrons and sea coral growing up your back.",
 	"sunforged": "Stacked gold-riveted plates, molten seams and a forge hammer on your back.",
-	"plaguebone": "A plague doctor's collar, crow feathers and a smoking censer.",
+	"plaguebone": "A plague doctor's beaked mask, collar and crow feathers.",
 	"nightbloom": "Vines over the shoulders, night lilies glowing violet.",
 	"antlers": "Great branching antlers.",
 	"phantom_horns": "Ghostly horns curling up from your head.",

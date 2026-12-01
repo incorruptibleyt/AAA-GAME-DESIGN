@@ -184,7 +184,7 @@ const WEATHER := [
 	{"id": "clear", "name": "Clear Skies", "text": "Sun on the stone", "look": {}},
 	{"id": "rain", "name": "Golden Rain", "text": "The court shines wet", "look": {"weather": 1.0, "motes_kind": "rain",
 		"motes": [Color(1.0, 0.88, 0.55, 0.7), Color(0.85, 0.9, 1.0, 0.4)], "motes_fall": true, "motes_size": 0.45}},
-	{"id": "sand", "name": "Sand Wind", "text": "Drifts cross the dial", "look": {"weather": 2.0, "motes_kind": "wind",
+	{"id": "sand", "name": "Sand Wind", "text": "Sand blows across the court", "look": {"weather": 2.0, "motes_kind": "wind",
 		"motes": [Color(0.9, 0.72, 0.42, 0.7), Color(0.7, 0.55, 0.32, 0.3)], "motes_size": 0.55, "fog": Color(0.1, 0.075, 0.04)}},
 	{"id": "petals", "name": "Petal Fall", "text": "Petals on the wind", "look": {"weather": 3.0,
 		"motes": [Color(1.0, 0.6, 0.72, 0.45), Color(1.0, 0.86, 0.88, 0.25)], "motes_fall": true, "motes_size": 0.6}},

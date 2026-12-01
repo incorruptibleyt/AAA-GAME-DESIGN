@@ -772,6 +772,15 @@ func _road_row(cfg: ConfigFile, i: int, b: int) -> Control:
 		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		sw.setup(hid, str(s.slot), str(s.key), Heroes.get_hero(hid))
 		h.add_child(sw)
+	else:
+		# v499 (review of 489, fix 10, "Race Road is a text table"): coins and drops get a
+		# picture of the prize, as on the Bone Road.
+		var pk: String = {"drop": "drop", "lucky": "lucky"}.get(str(s.kind), "coins")
+		if pk == "coins":
+			pk = "hoard" if int(s.n) >= 180 else "purse" if int(s.n) >= 80 else "coins"
+		var pic := LookShots.prize_rect(pk, 70, not reached)
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(pic)
 	var texts := VBoxContainer.new()
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -69,10 +69,10 @@ func open_screen(cfg: ConfigFile, id: String) -> void:
 	for f: Dictionary in todo + done:
 		var got := Feats.done(cfg, f.id)
 		var lines := [[str(f.text), 16, TEXT if not got else DIM]]
+		# (v499, review of 489 fix 10, "feat cards are wordy": the progress and the prize share
+		# one line under the task)
 		var prog := Feats.progress(cfg, f) if not got else ""
-		if prog != "":
-			lines.append([prog, 15, Color(1.0, 0.82, 0.45)])
-		lines.append(["Wins: " + Feats.reward_label(f), 15, CYAN if got else Color(0.62, 0.85, 0.9)])
+		lines.append([(prog + "  ·  " if prog != "" else "") + "Wins: " + Feats.reward_label(f), 15, CYAN if got else Color(0.62, 0.85, 0.9)])
 		_list.add_child(_row(id, base, f.look, str(f.name), lines, got, CYAN))
 	# The Bone Drop looks.
 	var found := Drops.found_looks(cfg)

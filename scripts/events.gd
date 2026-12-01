@@ -29,9 +29,9 @@ const BLOOD_MOON := {
 	"gold": Color(1.0, 0.78, 0.4),
 	"story": "Once in a hundred years the moon bleeds. Tonight the Blood Moon Queen wakes, and every skeleton in the crypt answers her call.",
 	"chapters": [
-		{"name": "MOONRISE", "day": 1, "text": "The Blood Moon run opens, and the Queen Hunt tiers 1-2.", "tiers": 2},
+		{"name": "MOONRISE", "day": 1, "text": "The Blood Moon run and Queen Hunt tiers 1-2 open.", "tiers": 2},
 		{"name": "THE HUNT", "day": 6, "text": "Hunt tiers 3-4 open. Double shards on the weekend!", "tiers": 4},
-		{"name": "ECLIPSE", "day": 11, "text": "The moon goes black. Tier 5, Eclipse, opens: the Queen at her worst.", "tiers": 5},
+		{"name": "ECLIPSE", "day": 11, "text": "The moon goes black. Tier 5 opens: the Queen at full power.", "tiers": 5},
 	],
 	# Event days (1 = the first) worth double Moon Shards: Saturday and Sunday, Nov 28-29.
 	"double": [9, 10],
@@ -60,9 +60,9 @@ const FROSTFALL := {
 	"gold": Color(1.0, 0.8, 0.45),
 	"story": "For twelve nights each midwinter the snow falls into the crypt, and Krampus comes down with it: chains, bells and an empty sack for every gift and every soul he can steal.",
 	"chapters": [
-		{"name": "FIRST SNOW", "day": 1, "text": "The Frostfall run opens, and the Krampus Hunt tiers 1-2.", "tiers": 2},
+		{"name": "FIRST SNOW", "day": 1, "text": "The Frostfall run and Krampus Hunt tiers 1-2 open.", "tiers": 2},
 		{"name": "THE LONG NIGHT", "day": 6, "text": "Hunt tiers 3-4 open. Double snowflakes on the weekend!", "tiers": 4},
-		{"name": "WHITEOUT", "day": 11, "text": "The great storm comes. Tier 5, Whiteout, opens: Krampus at his worst.", "tiers": 5},
+		{"name": "WHITEOUT", "day": 11, "text": "The great storm comes. Tier 5 opens: Krampus at full power.", "tiers": 5},
 	],
 	# Saturday and Sunday, Dec 19-20.
 	"double": [9, 10],
