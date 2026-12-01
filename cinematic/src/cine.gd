@@ -1762,3 +1762,288 @@ func bigchain() -> void:
 	focus_node = root; focus_off = Vector3.ZERO; dof_px = 8.0; dof_clear = 0.8; dof_range = 3.0
 	key(0.0, Vector3(-0.1, 1.4, 5.8), Vector3(-0.15, 1.45, 0), 40)
 	key(2.2, Vector3(-0.45, 1.55, 4.8), Vector3(-0.15, 1.5, 0), 38)
+
+# ================================================================== script v3 "Wake-Up Call"
+
+## Switch off the game's "turn the face to the camera" helper so a pose can be set by hand.
+func no_face_cam(v: CharacterVisual) -> void:
+	var sk := Art._find_skeleton(v._model)
+	for c in sk.get_children():
+		if c is SkeletonModifier3D and "pitch_only" in c: c.set("weight", 0.0); (c as SkeletonModifier3D).active = false
+
+## The King asleep on his throne: chin down, crown tipped over one eye, eyes glowing slits, breathing.
+var king_head: BoneAttachment3D
+func sleeping_king() -> Dictionary:
+	throne(Vector3(0, 0, -7.6))
+	var k := skel(Art.SKELETON_WARRIOR, Vector3(0, 0.55, -7.75), 180, 4.0, {"eyes": Color(0.02, 0.01, 0.01), "crown": false, "horns": true,
+		"weapon": "Skeleton_Axe", "offhand": "Skeleton_Shield_Large_A"})
+	actors["king"] = k
+	no_face_cam(k)
+	loop(k, "Sit_Chair_Idle", 0.5)
+	bone_bend(k, {"head": Vector3(12, 0, 14)})
+	crown = loose_crown(k)
+	crown.position += Vector3(0.22, -0.12, 0.12); crown.rotation_degrees = Vector3(12, 0, 24)
+	var ke := eye_rig(k, Color(1.0, 0.32, 0.12))
+	eyes(ke, "squint"); eyes_asleep(ke, true)
+	var sk := Art._find_skeleton(k._model)
+	king_head = BoneAttachment3D.new(); sk.add_child(king_head); king_head.bone_name = "head"
+	var br := k.create_tween().set_loops()
+	br.tween_property(k, "scale", Vector3(1.0, 1.025, 1.0), 1.1).set_trans(Tween.TRANS_SINE)
+	br.tween_property(k, "scale", Vector3.ONE, 1.1).set_trans(Tween.TRANS_SINE)
+	eye_light = light_omni(Vector3(0, 4.0, -6.9), Color(1.0, 0.2, 0.1), 0.2, 3.0)
+	return {"k": k, "ke": ke, "br": br}
+
+## Truly asleep: no glow at all, only the dim lids (eyes(...) later wakes them).
+func eyes_asleep(r: Dictionary, on: bool) -> void:
+	for i in 2:
+		(r.glow[i] as Node3D).visible = not on
+		(r.halo[i] as Node3D).visible = not on
+
+## SHOT 5 "bonk": a skeleton drops out of the dark onto the sleeping King's head. The crown flies
+## up, spins, drops back on crooked. Silence. His eyes ignite; he rises and roars at the camera.
+func bonk() -> void:
+	dress()
+	var s := sleeping_king()
+	var k: CharacterVisual = s.k; var ke: Dictionary = s.ke
+	light_spot(Vector3(0, 9, -1.5), Vector3(0, 2.5, -7.4), Color(1.0, 0.78, 0.55), 2.4, 30, 22)
+	light_omni(Vector3(0, 4.5, -10.2), Color(0.55, 0.3, 1.0), 4.0, 8)
+	light_omni(Vector3(0.8, 3.0, -4.0), Color(1.0, 0.65, 0.5), 1.4, 6.0)    # face light
+	sun(Vector3(-50, 25, 0), Color(0.5, 0.55, 0.95), 0.3)
+	var m := minion(Vector3(0.3, 9.5, -7.3), 200, 1.9)
+	no_face_cam(m)
+	hold(m, "Jump_Idle")
+	var me := eye_rig(m); eyes(me, "huge")
+	var ml := OmniLight3D.new(); ml.light_color = Color(1.0, 0.75, 0.5); ml.light_energy = 2.6; ml.omni_range = 2.6
+	ml.position = Vector3(0, 1.0, 0.9); m.add_child(ml)    # so the falling skeleton reads against the dark
+	var t_hit := 0.8
+	at(0.3, func():
+		var start := m.position
+		var tw: Tween = m.create_tween()
+		tw.tween_method(func(kk: float):
+			var end := king_head.global_position + Vector3(0, 1.3, 0.1)
+			m.position = start.lerp(end, kk * kk)
+			m.rotation_degrees = Vector3(kk * 30.0, 200 + kk * 160.0, kk * 20.0), 0.0, 1.0, t_hit - 0.3))
+	at(t_hit, func():
+		(s.br as Tween).kill(); k.scale = Vector3.ONE
+		squash(k, 0.08); shake(1.2)
+		Fx.impact(king_head.global_position + Vector3(0, 1.2, 0.2), Color(1.0, 0.9, 0.7), 1.2)
+		Fx._burst(king_head.global_position + Vector3(0, 1.2, 0), 16, Color(1.0, 0.95, 0.85), 0.05, 3.0, 0.5, 2.0, false, "dot")
+		bone_bend(k, {"head": Vector3(20, 0, 6)})
+		hold(m, "Death_A"); eyes(me, "squint")
+		var st := m.position; var en := Vector3(2.7, 0.55, -5.2)
+		var tw: Tween = m.create_tween()
+		tw.tween_method(func(kk: float):
+			m.position = st.lerp(en, kk) + Vector3.UP * 1.4 * 4.0 * kk * (1.0 - kk)
+			m.rotation_degrees.x = -kk * 300.0, 0.0, 1.0, 0.55)
+		tw.tween_callback(func():
+			Fx.bones(m.position); Fx.dust(m.position, 16); m.visible = false)
+		var g := crown.global_transform
+		var par := crown.get_parent()
+		par.remove_child(crown); w.add_child(crown); crown.global_transform = g
+		var c0 := crown.global_position
+		var ct: Tween = crown.create_tween()
+		ct.tween_method(func(kk: float):
+			var c1 := king_head.global_position + Vector3(0.1, 1.42, 0.08)
+			crown.global_position = c0.lerp(c1, kk) + Vector3.UP * 2.2 * 4.0 * kk * (1.0 - kk)
+			crown.rotation_degrees = Vector3(kk * 720.0 + 12.0, kk * 250.0, 24.0 * (1.0 - kk) - 14.0 * kk), 0.0, 1.0, 0.95)
+		ct.tween_callback(func():
+			var gg := crown.global_transform
+			w.remove_child(crown); par.add_child(crown); crown.global_transform = gg
+			Fx._burst(crown.global_position, 14, Color(1.0, 0.85, 0.3), 0.04, 2.0, 0.5, 2.5, false, "dot")))
+	at(1.15, func(): bone_bend(k, {"head": Vector3(10, 0, 10)}))
+	# beat of silence ... then the eyes open, and burn
+	at(2.2, func():
+		bone_bend(k, {"head": Vector3(-4, 0, 0)})
+		eyes_asleep(ke, false)
+		eyes(ke, "angry", 0.08); eye_flare(ke, 2.8, 0.6)
+		var tw: Tween = eye_light.create_tween(); tw.tween_property(eye_light, "light_energy", 4.5, 0.25))
+	at(2.6, func(): hold(k, "Sit_Chair_StandUp"); k._anim.speed_scale = 1.5; move(k, Vector3(0, 0.55, -7.1), 0.55))
+	at(3.3, func():
+		anim(k, "Cheer", 1.1)
+		eyes(ke, "wide"); eye_flare(ke, 2.2, 0.8)
+		shake(1.8)
+		Fx.dust(Vector3(0, 0.6, -6.0), 30)
+		Fx.shockwave(Vector3(0, 0.6, -6.6), Color(1.0, 0.3, 0.2), 4.5))
+	focus_node = k; focus_off = Vector3(0, 3.0, 0); dof_px = 7.0; dof_clear = 2.0; dof_range = 6.0
+	key(0.0, Vector3(0.0, 2.6, 2.8), Vector3(0, 3.9, -7.5), 50)
+	key(0.8, Vector3(0.0, 2.6, 2.3), Vector3(0, 4.0, -7.5), 50)
+	key(1.3, Vector3(0.0, 2.7, 2.0), Vector3(0, 3.6, -7.5), 48)
+	key(2.1, Vector3(0.0, 2.9, -1.2), Vector3(0, 3.2, -7.5), 38)
+	key(2.5, Vector3(0.0, 3.0, -1.6), Vector3(0, 3.2, -7.5), 36)
+	key(3.25, Vector3(0.0, 1.6, -0.2), Vector3(0, 3.6, -7.4), 38)
+	key(3.6, Vector3(0.0, 3.4, -2.2), Vector3(0, 3.5, -7.4), 36)
+	key(4.4, Vector3(0.0, 3.4, -2.7), Vector3(0, 3.5, -7.4), 33)
+
+## SHOT 1 "deep down": the King asleep in the dark, breathing; one torch flickers. Slow push in.
+func king_sleep() -> void:
+	dress()
+	var s := sleeping_king()
+	Game._env.ambient_light_color = Color(0.07, 0.06, 0.13)
+	light_spot(Vector3(0, 9, -1.5), Vector3(0, 2.5, -7.4), Color(0.72, 0.78, 1.0), 2.0, 26, 22)
+	light_omni(Vector3(0, 4.5, -10.2), Color(0.55, 0.3, 1.0), 3.0, 8)
+	light_omni(Vector3(0.9, 3.6, -5.0), Color(1.0, 0.62, 0.42), 1.7, 5.0)    # candle-warm face light
+	light_omni(Vector3(-2.2, 2.0, -6.0), Color(1.0, 0.55, 0.25), 1.2, 4.0)   # candle side glow
+	focus_node = s.k; focus_off = Vector3(0, 3.0, 0); dof_px = 8.0; dof_clear = 1.8; dof_range = 5.0
+	key(0.0, Vector3(1.6, 1.4, 3.6), Vector3(0, 3.0, -7.5), 44)
+	key(2.8, Vector3(0.7, 2.2, -0.6), Vector3(0, 3.4, -7.5), 40)
+
+## SHOT 2 "the top": floor 1, rows of sleeping skeletons face the gate. The gate blasts open in
+## light, the Rogue skids in, and the skeletons' eyes switch on in a wave from front to back.
+var gate_spot: SpotLight3D
+func door_top() -> void:
+	dress(0.01)
+	Game._env.ambient_light_color = Color(0.05, 0.05, 0.1)
+	for l in w.find_children("*", "SpotLight3D", true, false):
+		if (l as SpotLight3D).light_energy < 0.1: gate_spot = l
+	var rng := RandomNumberGenerator.new(); rng.seed = 7
+	var rows := [[5.6, 4], [4.0, 5], [2.4, 6], [0.8, 6], [-0.8, 7], [-2.4, 7], [-4.0, 8]]
+	for ri in rows.size():
+		var z: float = rows[ri][0]; var n: int = rows[ri][1]
+		for i in n:
+			var x := (i - (n - 1) * 0.5) * 1.3 + rng.randf_range(-0.15, 0.15)
+			if absf(x) < 0.7 and ri == 0: continue
+			var key := Art.SKELETON_WARRIOR if rng.randf() < 0.25 else Art.SKELETON_MINION
+			var wp: String = ["Skeleton_Blade", "Skeleton_Axe", "Skeleton_Blade"][rng.randi() % 3]
+			var p := Vector3(x, 0, z + rng.randf_range(-0.2, 0.2))
+			var m := skel(key, p, 180 + rng.randf_range(-12, 12), rng.randf_range(1.85, 2.05), {"weapon": wp})
+			var ge := glow_eyes(m)
+			sleeper(m)
+			wake(m, ge, 1.0 + ri * 0.17 + rng.randf_range(0.0, 0.08))
+			army.append(m)
+	var r := hero("rogue", Vector3(0.3, 0, 11.0), 180)
+	r.rim_boost(0.8)
+	at(0.35, func():
+		if gate_spot: var tw: Tween = gate_spot.create_tween(); tw.tween_property(gate_spot, "light_energy", 14.0, 0.06); tw.tween_property(gate_spot, "light_energy", 6.0, 0.6)
+		shake(1.2); Fx.dust(Vector3(0, 0, 10.0), 40)
+		var tw2: Tween = get_tree().create_tween(); tw2.tween_property(Game._env, "ambient_light_color", Color(0.16, 0.15, 0.27), 0.5)
+		go(r, Vector3(-0.3, 0, 6.8), 5.0, "Idle_Combat"))
+	light_omni(Vector3(0.3, 2.0, 7.0), Color(1.0, 0.8, 0.6), 1.2, 6.0)
+	focus_node = r; focus_off = Vector3(0, 1.2, 0); dof_px = 6.0; dof_clear = 3.5; dof_range = 9.0
+	key(0.0, Vector3(1.3, 3.0, 10.2), Vector3(0, 1.0, 3.0), 54)
+	key(0.4, Vector3(1.3, 3.0, 10.2), Vector3(0, 1.0, 3.0), 54)
+	key(2.8, Vector3(1.1, 3.2, 9.9), Vector3(0, 0.9, 2.0), 50)
+
+## A dark pit in the floor with a broken rim (where things fall down to the next floor).
+func pit(c: Vector3, rad := 1.15) -> void:
+	var black := U.unlit(Color(0.0, 0.0, 0.0))
+	var d := U.cylinder(w, rad, 0.02, black, c + Vector3(0, 0.005, 0))
+	var rim := U.mat(Color(0.16, 0.13, 0.2), 0.95)
+	for i in 14:
+		var a := i / 14.0 * TAU
+		var b := U.box(w, Vector3(0.5, 0.18, 0.28), rim, c + Vector3(cos(a) * (rad + 0.08), 0.06, sin(a) * (rad + 0.08)))
+		b.rotation.y = -a + PI * 0.5
+	prop("rubble_half", c + Vector3(rad + 0.5, 0, 0.3), 0.5, 40)
+	prop("rubble_large", c + Vector3(-rad - 0.4, 0, -0.5), 0.6, 120)
+
+## SHOT 3 "the chain": like chain_shot, but the last skeleton is knocked into a pit at the camera.
+func chain_pit() -> void:
+	chain_shot()
+	var last: CharacterVisual = null
+	var pc := Vector3(0.6, 0, -6.6)
+	pit(pc)
+	# find the last skeleton of the line (the one at (0.2, 0, -5.0))
+	for c in w.get_children():
+		if c is CharacterVisual and (c as Node3D).position.distance_to(Vector3(0.2, 0, -5.0)) < 0.6: last = c
+	if last == null: return
+	# replace its burst (the 5th cue in the chain) with a knock into the pit
+	var t_last := 1.05 + 4 * 0.42
+	for cue in cues:
+		if absf(cue[0] - t_last) < 0.001: cue[1] = func():
+			Fx.impact(last.position + Vector3.UP, Color(1.0, 0.6, 0.25), 1.4)
+			Fx.sparks(last.position + Vector3.UP, Color(1.0, 0.7, 0.3))
+			hold(last, "Jump_Idle"); no_face_cam(last)
+			var st := last.position
+			var tw: Tween = last.create_tween()
+			tw.tween_method(func(kk: float):
+				var a := minf(kk / 0.45, 1.0)
+				var p := st.lerp(pc, a) + Vector3.UP * 1.6 * 4.0 * a * (1.0 - a)
+				if kk > 0.45: p.y = -3.5 * pow((kk - 0.45) / 0.55, 1.6)
+				last.position = p
+				last.rotation_degrees = Vector3(kk * 300.0, 0, kk * 90.0), 0.0, 1.0, 1.2)
+	# then the camera tips down to watch it go into the pit
+	keys.clear()
+	key(0.0, Vector3(2.4, 1.5, -8.0), Vector3(-0.4, 1.1, 3.0), 46)
+	key(0.9, Vector3(2.3, 1.45, -7.5), Vector3(-0.3, 1.1, 2.6), 48)
+	key(2.75, Vector3(2.4, 1.6, -7.7), Vector3(-0.2, 1.1, 1.6), 50)
+	key(3.2, Vector3(1.7, 3.4, -9.6), Vector3(0.5, 0.4, -6.0), 52)
+	key(4.4, Vector3(1.5, 3.7, -9.4), Vector3(0.6, -0.4, -6.5), 48)
+
+## SHOT 4 "the fall": the knocked skeleton tumbles down through the floors (5, 7, 9, 10), the camera
+## falling with it, looking down at it and at each floor rushing up.
+const FALL_GAP := 16.0
+const FALL_FLOORS := [5, 7, 9, 10]
+func fall() -> void:
+	Game._env.fog_density = 0.0
+	for i in FALL_FLOORS.size():
+		Room.current = null
+		var r := game_room(FALL_FLOORS[i])
+		r.position.y = -FALL_GAP * (i + 1)
+	Room.current = null
+	sun(Vector3(-60, 30, 0), Color(0.6, 0.62, 0.9), 0.6)
+	var m := minion(Vector3(0, -2.0, 0), 0, 1.9)
+	no_face_cam(m)
+	loop(m, "Jump_Idle", 1.0)
+	var me := eye_rig(m); eyes(me, "huge")
+	var dur := 3.2
+	var depth := FALL_GAP * FALL_FLOORS.size() + 4.0
+	var tw: Tween = m.create_tween()
+	tw.tween_method(func(kk: float):
+		m.position = Vector3(sin(kk * 9.0) * 0.4, -2.0 - depth * kk, cos(kk * 7.0) * 0.4)
+		m.rotation_degrees = Vector3(kk * 540.0, kk * 400.0, sin(kk * 11.0) * 40.0), 0.0, 1.0, dur)
+	light_omni(Vector3.ZERO, Color(1.0, 0.8, 0.6), 1.5, 6.0).reparent(m, false)
+	focus_node = m; focus_off = Vector3(0, 0.9, 0); dof_px = 5.0; dof_clear = 3.0; dof_range = 10.0
+	cam_fn = func(tt: float) -> Array:
+		var mp := m.global_position
+		return [mp + Vector3(0.3, 4.2, 0.9), mp + Vector3(0, -3.0, 0), 62.0]
+
+## SHOT 6 "after it": the Rogue at the edge of the pit looks down, gulps, looks up at us,
+## grins, and jumps in.
+func rogue_jump() -> void:
+	var pc := Vector3(0, 0, 2.0)
+	var fm := Room._floor_material(Floors.current())
+	var hs := 1.35
+	for sp in [[Vector3(0, -0.15, pc.z - hs - 6.0), Vector3(20, 0.3, 12)], [Vector3(0, -0.15, pc.z + hs + 6.0), Vector3(20, 0.3, 12)],
+			[Vector3(-hs - 6.0, -0.15, pc.z), Vector3(12, 0.3, hs * 2.0)], [Vector3(hs + 6.0, -0.15, pc.z), Vector3(12, 0.3, hs * 2.0)]]:
+		U.box(w, sp[1], fm, sp[0])
+	U.box(w, Vector3(30, 0.4, 30), U.mat(Color(0.03, 0.025, 0.05), 1.0), Vector3(0, 9.0, 0))
+	for p in [Vector3(-3.5, 0, -1.5), Vector3(3.5, 0, -1.5), Vector3(-3.5, 0, 6.0), Vector3(3.5, 0, 6.0)]:
+		prop("pillar_decorated", p, 6.2)
+		torch(p + Vector3(-signf(p.x) * 0.95, 1.4, 0), -signf(p.x) * 90.0, 2.4)
+	Fx.ambience(w, 6.0, 10.0, 40)
+	var stone := U.mat(Color(0.12, 0.1, 0.15), 0.95)
+	var black := U.unlit(Color(0, 0, 0))
+	U.cylinder(w, 1.25, 0.02, black, pc + Vector3(0, -2.5, 0))
+	for j in 2:
+		for i in 16:
+			var a := i / 16.0 * TAU
+			var b := U.box(w, Vector3(0.5, 1.2, 0.3), stone, pc + Vector3(cos(a) * 1.3, -0.6 - j * 1.2, sin(a) * 1.3))
+			b.rotation.y = -a + PI * 0.5
+	var rim := U.mat(Color(0.16, 0.13, 0.2), 0.95)
+	for i in 16:
+		var a := i / 16.0 * TAU
+		var b := U.box(w, Vector3(0.55, 0.18, 0.3), rim, pc + Vector3(cos(a) * 1.42, 0.06, sin(a) * 1.42))
+		b.rotation.y = -a + PI * 0.5
+	var camp := pc + Vector3(0.7, 1.45, -2.9)
+	var r := hero("rogue", pc + Vector3(0, 0, 1.55), 0)
+	r.rotation_degrees.y = face(r.position, Vector3(camp.x, 0, camp.z))
+	r.rim_boost(0.8)
+	loop(r, "Idle", 1.0)
+	no_face_cam(r)
+	bone_bend(r, {"head": Vector3(32, 0, 0), "spine": Vector3(14, 0, 0)})
+	light_spot(pc + Vector3(1.2, 2.6, -2.0), pc + Vector3(0, 1.2, 1.5), Color(1.0, 0.85, 0.7), 3.0, 30, 10)
+	light_omni(pc + Vector3(-1.5, 2.0, 3.5), Color(0.5, 0.6, 1.0), 1.4, 6.0)
+	at(0.6, func(): squash(r, 0.1); anim(r, "Hit_B", 0.7))
+	at(1.15, func(): bone_bend(r, {"head": Vector3(-6, 0, 0)}))
+	at(1.35, func(): anim(r, "Cheer", 1.4))
+	at(2.05, func():
+		bone_bend(r, {})
+		anim(r, "Jump_Start", 1.3)
+		var st := r.position
+		var tw: Tween = r.create_tween()
+		tw.tween_method(func(kk: float):
+			r.position = st.lerp(pc + Vector3(0, -2.6, 0), kk * kk) + Vector3.UP * 0.9 * 4.0 * kk * (1.0 - kk), 0.0, 1.0, 0.6)
+		Fx.dust(st, 14))
+	focus_node = r; focus_off = Vector3(0, 1.2, 0); dof_px = 6.0; dof_clear = 1.5; dof_range = 5.0
+	key(0.0, camp, pc + Vector3(0, 0.9, 1.4), 44)
+	key(1.9, camp + Vector3(0, -0.05, 0.25), pc + Vector3(0, 1.0, 1.4), 40)
+	key(2.7, camp + Vector3(0, -0.3, 0.3), pc + Vector3(0, -0.4, 0.6), 44)

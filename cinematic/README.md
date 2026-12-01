@@ -23,3 +23,11 @@ materials): `ai/runway_aleph2_film_raw.mp4`. Runway lost the red-hot chain, so t
 Kling o3 run (`ai/kling_o3_sting_raw.mp4`). `src/edit_rw.py film|sting` adds eye bloom on the King, the hook line and
 the code-drawn logo title. `intro_polished.mp4` (18.5 s, first launch; sound = v2 mix) and `startup_sting.mp4`
 (5.5 s, every launch: hot chain, King's eyes, logo slam; sound `src/sting_mix.py`).
+
+## v5 "Wake-Up Call" (script_v3.md) — all in-engine, no AI
+- `intro_wake_up_call.mp4` (21.4 s, first launch): King asleep on floor 10 → gate bursts on floor 1, eyes wake in a wave →
+  the chain kills, the last skeleton is knocked into a pit → falls past Tomb, Mine, Foundry, Abyss → lands on the King,
+  crown flies, eyes ignite, roar, "You woke the King." → the Rogue gulps and jumps in → BONE CHAIN logo slam.
+- `startup_sting_v3.mp4` (5.0 s, every launch): the bonk + short logo.
+- Shots: `src/cine.gd` (king_sleep, door_top, chain_pit, fall, bonk, rogue_jump), filmed with `film.sh shot secs`.
+- Edit: `python3 src/edit_v3.py OUT.mp4 film|sting|clean`; sound: `python3 src/mix_v3.py OUT.wav film|sting`.
