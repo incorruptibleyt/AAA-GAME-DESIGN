@@ -1,0 +1,96 @@
+# Rig an image-to-3D (Rodin) sculpt onto a KayKit skeleton armature (art overhaul).
+# python rig_foe.py -- config.json      (see tools/blender/foes/*.json)
+# The sculpt keeps its own rest pose (arms posed by IK to where the sculpt's hands are);
+# the game's KayKit animations set absolute bone poses, so the rest pose does not matter.
+import bpy, sys, json, math, numpy as np
+from mathutils import Vector, Matrix
+C=json.load(open(sys.argv[sys.argv.index("--")+1]))
+OUT=C["out"]; TRIS=C.get("tris",12000)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath="/home/user/AAA-GAME-DESIGN/art/kaykit/characters/%s.glb"%C["kaykit"])
+arm=[o for o in bpy.data.objects if o.type=='ARMATURE'][0]
+for o in list(bpy.data.objects):
+    if o.type!='ARMATURE': bpy.data.objects.remove(o)
+if arm.animation_data: arm.animation_data.action=None
+for pb in arm.pose.bones: pb.matrix_basis=Matrix()
+bpy.ops.import_scene.gltf(filepath=C["src"])
+ai=[o for o in bpy.data.objects if o.type=='MESH'][0]; ai.name=C.get("name","FoeAI")
+for o in list(bpy.data.objects):
+    if o not in (ai,arm): bpy.data.objects.remove(o)
+me=ai.data
+co=np.array([v.co[:] for v in me.vertices])
+co=(co-[0,0,co[:,2].min()])*C["scale"]
+co[:,0]-=(co[:,0].max()+co[:,0].min())/2+C.get("dx",0)
+co[:,1]-=C.get("dy",0)
+for v,c in zip(me.vertices,co): v.co=c
+me.update()
+tris=sum(len(p.vertices)-2 for p in me.polygons)
+d=ai.modifiers.new("dec",'DECIMATE'); d.ratio=min(1.0,TRIS/tris)
+bpy.context.view_layer.objects.active=ai; ai.select_set(True); bpy.ops.object.modifier_apply(modifier="dec")
+print("TRIS", sum(len(p.vertices)-2 for p in ai.data.polygons))
+# sharpen the soft AI texture a little
+mat=ai.data.materials[0]
+img=[n.image for n in mat.node_tree.nodes if n.type=='TEX_IMAGE' and n.image]
+tex=[i for i in img if i.colorspace_settings.name=='sRGB'][0]
+W,H=tex.size; px=np.array(tex.pixels[:]).reshape(H,W,4)
+rgb=px[...,:3].copy(); bl=rgb.copy()
+for ax in (0,1):
+    acc=np.zeros_like(bl)
+    for k in range(-3,4): acc+=np.roll(bl,k,axis=ax)
+    bl=acc/7
+px[...,:3]=np.clip(rgb+C.get("sharpen",0.7)*(rgb-bl),0,1)
+px[...,:3]=np.clip((px[...,:3]-0.5)*C.get("contrast",1.08)+0.5,0,1)
+tex.pixels=px.ravel().tolist(); tex.update(); tex.filepath_raw='//%s_diffuse.png'%ai.name; tex.file_format='PNG'; tex.save()
+# arms to the sculpt's hands
+bpy.ops.object.select_all(action='DESELECT')
+bpy.context.view_layer.objects.active=arm; bpy.ops.object.mode_set(mode='POSE')
+for side,sx in (("l",1),("r",-1)):
+    h=C.get("hand_"+side)
+    if not h: continue
+    e=bpy.data.objects.new("t"+side,None); bpy.context.scene.collection.objects.link(e); e.location=h
+    pl=C.get("pole_"+side,[0.75*sx,0.45,0.95])
+    p=bpy.data.objects.new("p"+side,None); bpy.context.scene.collection.objects.link(p); p.location=pl
+    c=arm.pose.bones["lowerarm."+side].constraints.new('IK'); c.target=e; c.pole_target=p; c.chain_count=2; c.pole_angle=math.radians(C.get('pole_angle_'+side,180 if side=='l' else 0))
+bpy.context.view_layer.update()
+saved={n:arm.pose.bones[n].matrix.copy() for n in ("upperarm.l","lowerarm.l","upperarm.r","lowerarm.r")}
+for side in "lr":
+    lb=arm.pose.bones["lowerarm."+side]
+    for c in list(lb.constraints): lb.constraints.remove(c)
+bpy.context.view_layer.update()
+for n in ("upperarm.l","lowerarm.l","upperarm.r","lowerarm.r"):
+    arm.pose.bones[n].matrix=saved[n]; bpy.context.view_layer.update()
+for n in ("upperarm.l","lowerarm.l","upperarm.r","lowerarm.r"):
+    pb=arm.pose.bones[n]; print("POSE",n,[round(x,3) for x in pb.head],[round(x,3) for x in pb.tail])
+bpy.ops.object.mode_set(mode='OBJECT')
+armB=arm.copy(); armB.data=arm.data.copy(); bpy.context.scene.collection.objects.link(armB)
+bpy.context.view_layer.objects.active=armB; bpy.ops.object.mode_set(mode='POSE')
+bpy.ops.pose.select_all(action='SELECT'); bpy.ops.pose.armature_apply(selected=False)
+bpy.ops.object.mode_set(mode='OBJECT')
+DEF=["hips","spine","chest","head","upperarm.l","lowerarm.l","wrist.l","hand.l","upperarm.r","lowerarm.r","wrist.r","hand.r",
+     "upperleg.l","lowerleg.l","foot.l","toes.l","upperleg.r","lowerleg.r","foot.r","toes.r"]
+for b in armB.data.bones: b.use_deform = b.name in DEF
+bpy.ops.object.select_all(action='DESELECT'); ai.select_set(True); armB.select_set(True); bpy.context.view_layer.objects.active=armB
+bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+print("HEAT unweighted",sum(1 for v in ai.data.vertices if not v.groups))
+def setw(v,wd):
+    for g in list(v.groups): ai.vertex_groups[g.group].remove([v.index])
+    for n,w in wd.items(): (ai.vertex_groups.get(n) or ai.vertex_groups.new(name=n)).add([v.index],w,'REPLACE')
+# rules: [[python condition on x,y,z,  {bone: weight}], ...]; first match wins
+rules=C.get("rules",[])+[["True",None]]
+for v in me.vertices:
+    x,y,z=v.co
+    for cond,wd in rules:
+        if eval(cond):
+            if wd: setw(v,wd)
+            elif not v.groups: setw(v,{"chest":1.0})
+            break
+for v in me.vertices:
+    t=sum(g.weight for g in v.groups)
+    if t>0:
+        for g in v.groups: g.weight/=t
+bpy.data.objects.remove(arm); armB.name="Rig"; armB.data.name="Rig"; armB.animation_data_clear()
+for o in list(bpy.data.objects):
+    if o not in (ai,armB): bpy.data.objects.remove(o)
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_animations=False, export_image_format='WEBP', export_image_quality=88)
+print("DONE")

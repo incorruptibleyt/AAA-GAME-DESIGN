@@ -80,6 +80,10 @@ func make_visual(look: Dictionary) -> CharacterVisual:
 	visual.xray_color = xray_tint
 	visual.xray_rim = xray_rim
 	add_child(visual)
+	if team == Team.UNDEAD and not look.has("sculpt"):
+		# Art overhaul: a sculpted body named after the foe's script, if one has been made
+		# (art/original/foes/<script name>.glb, foe_sculpt.gd).
+		look.sculpt = (get_script() as Script).resource_path.get_file().get_basename()
 	visual.build(look)
 	if team == Team.UNDEAD:
 		_add_blob()
