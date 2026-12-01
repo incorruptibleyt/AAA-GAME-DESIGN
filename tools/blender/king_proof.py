@@ -290,10 +290,10 @@ def build_proof():
     sapph.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.3
     bone_m_ = gradient_mat("bone", (0.55, 0.47, 0.36), (0.97, 0.93, 0.83), 0.6, 0.0, -0.35, 0.15)
     sock = mat("sock", srgb((0.03, 0.01, 0.015)), 0.7)
-    eye = mat("eye", srgb((0.6, 0.05, 0.02)), 1, 0, 2.5, srgb((1.0, 0.12, 0.02)))
+    eye = mat("eye", srgb((1.0, 0.3, 0.05)), 1, 0, 14, srgb((1.0, 0.3, 0.04)))
     ermine = mat("ermine", srgb((0.93, 0.91, 0.86)), 0.95)
 
-    s, y, tk = 0.85, 0.80, 1.45
+    s, y, tk = 0.85, 0.72, 1.45
     # velvet cap with soft folds
     bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=s * 0.47)
     cap = bpy.context.object
@@ -356,14 +356,13 @@ def build_proof():
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     brow = mesh_obj("brow", bm, vel_d, "head")
     smooth(brow, 2)
-    place(brow, "head", (0, 0.6, 0.33), (0.2, 0, 0))
+    place(brow, "head", (0, 0.525, 0.36), (0.2, 0, 0))
     for side in (-1, 1):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.12)
-        so = bpy.context.object; so.data.materials.append(sock); smooth(so)
-        place(so, "head", (side * 0.17, 0.5, 0.36), (0, 0, side * 0.25), (1.2, 0.85, 0.55))
+        so = bpy.context.object; bpy.data.objects.remove(so)
         bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.05)
         e = bpy.context.object; e.data.materials.append(eye); smooth(e)
-        place(e, "head", (side * 0.17, 0.49, 0.41), (0, 0, side * 0.25), (1.3, 0.8, 0.5))
+        place(e, "head", (side * 0.115, 0.40, 0.25), (0, 0, side * 0.2), (1.25, 0.85, 0.5))
         # cheek guard: a curved, rimmed plate (a slice of a shell), not a block
         bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.5)
         sh = bpy.context.object
@@ -374,7 +373,7 @@ def build_proof():
         sol = sh.modifiers.new("sol", 'SOLIDIFY'); sol.thickness = 0.035
         sh.data.materials.append(gold); smooth(sh, 1, 0.006)
         sh.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
-        place(sh, "head", (-side * 0.04, 0.36, 0.1), (0.15, 0, 0), (1.0, 1.0, 1.0))
+        place(sh, "head", (-side * 0.09, 0.34, 0.1), (0.15, 0, 0), (1.0, 1.0, 1.0))
     # bone beard: curved, tapered tusks growing from under the jaw (curves with a taper)
     tap = bpy.data.curves.new("taper", 'CURVE'); tap.dimensions = '2D'
     tsp = tap.splines.new('BEZIER'); tsp.bezier_points.add(1)
@@ -395,7 +394,7 @@ def build_proof():
         cd.use_fill_caps = True
         to = link(bpy.data.objects.new("tusk", cd))
         to.data.materials.append(bone_m_)
-        place(to, "head", (x * 0.9, 0.14, 0.42))
+        place(to, "head", (x * 0.85, 0.0, 0.33))
     tapo.hide_render = True
 
     # pauldrons: layered, rimmed plates (three lames), a stone in a bezel, a fur roll under
@@ -426,7 +425,7 @@ def build_proof():
     col.data.materials.append(ermine); smooth(col, 1)
     place(col, "chest", (0, 0.2, -0.08), (0.18, 0, 0), (1.15, 1, 0.8))
     tail = mat("tail", srgb((0.05, 0.05, 0.06)), 0.9)
-    for i in range(7):
+    for i in range(0):
         ang = math.pi * (0.1 + 0.8 * i / 6)
         bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.028)
         t = bpy.context.object; t.data.materials.append(tail); smooth(t)
@@ -490,7 +489,7 @@ def light(kind, loc, energy, color, size=1.0, rot=None, target=None):
 
 head_w = bone_m("head").translation
 tgt = head_w + Vector((0, 0, 0.55))
-light('AREA', (-2.0, -3.0, 3.6), 900, (1.0, 0.82, 0.62), 2.5, target=tgt)     # warm key (torches)
+light('AREA', (-2.0, -3.0, 3.6), 600, (1.0, 0.82, 0.62), 2.5, target=tgt)     # warm key (torches)
 light('AREA', (2.6, -1.8, 2.2), 260, (0.55, 0.45, 1.0), 2.0, target=tgt)      # cool fill (the crypt)
 light('AREA', (0.5, 2.5, 3.2), 700, (1.0, 0.45, 0.25), 1.5, target=tgt)       # rim from behind
 cam_d = bpy.data.cameras.new("cam"); cam_d.lens = 50
