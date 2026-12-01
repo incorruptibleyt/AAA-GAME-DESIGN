@@ -11,7 +11,13 @@ const IN_FRONT := 0.3      # metres nearer the camera than the hero, to count as
 const HOLD := 0.3          # stays see-through this long after it stops covering the hero
 const STEP_TIME := 0.06    # one fade step (3 steps in or out)
 
+const CLOSE := 1.3         # v512: pressed against the hero (metres), half see-through
+const FULL := 3            # see-through steps (CharacterVisual.THIN_ALPHA): most
+const TARGET := 2          # the one being hit, when it covers the hero
+const HALF := 1            # one pressed close on the camera's side
+
 var _held := {}            # enemy -> seconds left see-through
+var _cap := {}             # enemy -> how far it last faded
 var _t := 0.0
 
 
@@ -30,7 +36,8 @@ func _process(delta: float) -> void:
 		# nearer the camera than the hero's middle. (From 442 to 447 "in front" reached half a
 		# metre BEHIND the hero, so the skeleton beside the hero, the one being hit, went pale
 		# and on Low graphics turned into a grey smear.)
-		var hd := pow(maxf(cam.global_position.distance_to(h.global_position + Vector3.UP * 0.9) - IN_FRONT, 0.0), 2.0)
+		var hd0 := cam.global_position.distance_squared_to(h.global_position + Vector3.UP * 0.9)
+		var hd := pow(maxf(sqrt(hd0) - IN_FRONT, 0.0), 2.0)
 		for a in Actor.all:
 			var en := a as Enemy
 			if en == null or en.is_boss or en.dead or en.visual == null or not en.is_visible_in_tree():
@@ -39,29 +46,45 @@ func _process(delta: float) -> void:
 				continue
 			if not hb.intersects(_drawn_box(cam, en)):
 				continue
-			if cam.global_position.distance_squared_to(en.global_position + Vector3.UP * 0.9) < hd:
-				on[en] = true
-			elif en != h._target and _covers(cam.global_position, h.global_position, en):
+			var ed := cam.global_position.distance_squared_to(en.global_position + Vector3.UP * 0.9)
+			if ed < hd:
+				on[en] = FULL
+			elif _covers(cam.global_position, h.global_position, en):
 				# One beside the hero whose own body (a helmet, a crystal back) truly covers
-				# the hero's chest and head fades too, unless it is the one being hit.
-				on[en] = true
+				# the hero's chest and head fades too. Version 512 (review of 509, fix 1: the
+				# hero lost in piles): the one being hit fades as well when it truly covers the
+				# hero, only less far, so its hit flash still reads.
+				on[en] = TARGET if en == h._target else FULL
+			elif ed < hd0 and en.global_position.distance_squared_to(h.global_position) < CLOSE * CLOSE:
+				# Version 512: any skeleton pressed up against the hero on the camera's side
+				# goes half see-through, so the hero's outline never breaks up in a pile.
+				on[en] = HALF
 	for en in on:
 		_held[en] = HOLD
+		_cap[en] = on[en]
 	for en in _held.keys():
 		if not is_instance_valid(en) or en.dead or en.visual == null:
 			if is_instance_valid(en) and en.visual != null:
 				en.visual.set_thin(0)
 			_held.erase(en)
+			_cap.erase(en)
 			continue
 		var v: CharacterVisual = en.visual
 		if on.has(en):
-			v.set_thin(v.see_through + 1, Sight.body_parts(en) + _hung_parts(en))
+			var cap: int = on[en]
+			if v.see_through > cap:
+				v.set_thin(v.see_through - 1)
+			elif v.see_through < cap:
+				# (v512: one that covers the hero goes two steps at once, so the hero is never
+				# lost for the first moments of the fade)
+				v.set_thin(maxi(v.see_through + 1, mini(cap, 2)), Sight.body_parts(en) + _hung_parts(en))
 		else:
 			_held[en] -= dt
 			if _held[en] <= 0.0:
 				v.set_thin(v.see_through - 1)
 				if v.see_through == 0:
 					_held.erase(en)
+					_cap.erase(en)
 
 
 ## True when the skeleton's meshes lie on the camera's line to the hero's chest AND head.

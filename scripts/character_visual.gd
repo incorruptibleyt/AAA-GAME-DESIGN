@@ -760,8 +760,10 @@ func _set_flash(on: bool) -> void:
 		_flash_mat = fm
 		var sm := ShaderMaterial.new()
 		sm.shader = fsh
-		sm.set_shader_parameter("fill", 0.26)   # (a boss: a little more over the body, its pale crystal or bone ate the edge alone)
-		sm.set_shader_parameter("edge", 1.0)
+		# (v513, review of 509 fix 2: a boss's flash is its EDGE only, so the face and eyes
+		# inside stay dark and a hit never blanks the face; a 0.26 fill whited it out)
+		sm.set_shader_parameter("fill", 0.05)
+		sm.set_shader_parameter("edge", 1.35)
 		_soft_flash_mat = sm
 		# v453 (review of 446, fix 7): a skeleton's pop is PAINTED hot amber over its body,
 		# white at the edge (it was a white light added on, which a pale bone or frost
@@ -791,8 +793,8 @@ func _set_flash(on: bool) -> void:
 		var spm := ShaderMaterial.new()
 		spm.shader = fsh
 		spm.set_shader_parameter("col", Vector3(1.0, 1.0, 0.95))
-		spm.set_shader_parameter("fill", 0.3)   # (a boss: lifted, not whited: at 0.42 the Tyrant's bones glowed through its crystals like an X-ray)
-		spm.set_shader_parameter("edge", 0.8)
+		spm.set_shader_parameter("fill", 0.06)   # (a boss: lifted, not whited: at 0.42 the Tyrant's bones glowed through its crystals like an X-ray; v513: 0.3 still blanked the face, the edge carries it now)
+		spm.set_shader_parameter("edge", 1.5)
 		_soft_pop_mat = spm
 	if _hero_flash_mat == null:
 		# Version 216 (review 2 fix #4): a red edge round the hero, painted over (not added

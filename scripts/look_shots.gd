@@ -767,7 +767,9 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			# (v407: further back, so the head no longer pokes out of the top of the card)
 			# (v496, fix 7: "four locked aura cards are the same tiny hero": closer and more from
 			# above, so the aura's own mark and motes fill the card around the hero's feet)
-			return [Vector3(0, 3.6, 4.4), Vector3(0, 0.5, 0)]
+			# (v516, review of 509 fix 8: "aura tiles crop the hero's head off": further back,
+			# the whole hero from head to the aura's mark on the floor)
+			return [Vector3(0, 3.4, 5.6), Vector3(0, 0.78, 0)]
 		"set":
 			return [Vector3(0, 1.9, 7.2), Vector3(0, 1.22, 0)]
 		"glow":

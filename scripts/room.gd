@@ -2637,21 +2637,28 @@ const PLANS := ["hall", "aisle", "shrine"]
 ## Version 507 (review of 499, fix 8, "room shapes"): each place has its own three plans, built
 ## round its own middle: a pit to fight round, a chasm crossed by a bridge, or a ring of the
 ## place's pillars (the Library's ring of shelves) round an open floor with the seal in it.
+## Version 515 (review of 509, fix 7): every place has a "shrine" room now, its dais carrying
+## the place's own centre piece (centre_piece.gd); floor 12 (the Furnace Catacomb) has its own
+## set, with no lava chasm (the one it shared with floor 3 pinned the hero out of sight).
 const PLAN_SETS := {
-	"bone": ["ring", "pit", "aisle"],
+	"bone": ["ring", "pit", "shrine"],
 	"ice": ["chasm", "shrine", "pit"],
-	"ember": ["chasm", "pit", "hall"],
-	"water": ["chasm", "pit", "aisle"],
-	"fungus": ["pit", "ring", "aisle"],
+	"ember": ["chasm", "pit", "shrine"],
+	"water": ["chasm", "pit", "shrine"],
+	"fungus": ["pit", "ring", "shrine"],
 	"sand": ["pit", "ring", "shrine"],
-	"mine": ["chasm", "ring", "pit"],
-	"library": ["ring", "aisle", "pit"],
-	"foundry": ["pit", "chasm", "ring"],
-	"abyss": ["chasm", "pit", "ring"],
+	"mine": ["chasm", "ring", "shrine"],
+	"library": ["ring", "shrine", "pit"],
+	"foundry": ["pit", "chasm", "shrine"],
+	"abyss": ["chasm", "pit", "shrine"],
+	"furnace": ["shrine", "pit", "ring"],
 }
 
 static func plan_set() -> Array:
-	return PLAN_SETS.get(str(Floors.current().get("props", "")), PLANS)
+	var look := Floors.current()
+	if PLAN_SETS.has(str(look.get("set", ""))):
+		return PLAN_SETS[str(look.get("set", ""))]
+	return PLAN_SETS.get(str(look.get("props", "")), PLANS)
 
 const PIT_ROWS := [5, 8]      # the middle pit: rows 5-8, columns 3-5
 const CHASM_ROWS := [9, 10]   # the chasm: rows 9-10 wall to wall, the bridge on columns 3-5
@@ -2866,7 +2873,11 @@ func _shrine(p: Vector3, stone: Material) -> void:
 	U.cylinder(self, 1.66, 0.08, trim, p + Vector3.UP * 0.28)
 	U.cylinder(self, 1.15, 0.3, wall, p + Vector3.UP * 0.32)
 	U.cylinder(self, 1.2, 0.07, trim, p + Vector3.UP * 0.58)
-	if Props._furnace():
+	# v515 (review of 509, fix 7): the place's own centre piece stands on the dais (an
+	# altar, a throne, a fountain...), not one more of its pillars
+	if CentrePiece.build(self, p + Vector3.UP * 0.6, str(look.get("props", ""))):
+		pass
+	elif Props._furnace():
 		Props.add_furnace_column(_anchor(p + Vector3.UP * 0.6))   # (floor 12: a kiln in the middle)
 	else:
 		_pillar_at(p + Vector3.UP * 0.6, stone)
@@ -2998,6 +3009,30 @@ func _pit_visual(rect: Rect2, look: Dictionary, trim: Material) -> void:
 	m.set_shader_parameter("bones", float(pl.get("bones", 0.0)))
 	var q := U.floor_quad(self, rect.size, m, Vector3(c.x, 0.045, c.y))   # (over the dark floor of the room before a boss, at 0.02)
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# v515 (review of 509, fix 7, "pit outlines per place"): each place rims its pit its own
+	# way: an oval hole in frosted ice, a jagged black crust round the lava, foam round the
+	# water, a rune ring round the star well...
+	var rim: Dictionary = PIT_RIMS.get(_rim_kind(look), {})
+	if not rim.is_empty():
+		if _rim_shader == null:
+			_rim_shader = Shader.new()
+			_rim_shader.code = RIM_CODE
+		var rm := ShaderMaterial.new()
+		rm.shader = _rim_shader
+		rm.set_shader_parameter("centre", Vector3(c.x, 0.0, c.y))
+		rm.set_shader_parameter("half_size", rect.size * 0.5)
+		rm.set_shader_parameter("rim_col", rim.col)
+		rm.set_shader_parameter("glow_col", rim.get("glow_col", pl.glow))
+		rm.set_shader_parameter("round_r", float(rim.round))
+		rm.set_shader_parameter("jag", float(rim.jag))
+		rm.set_shader_parameter("band", float(rim.band))
+		rm.set_shader_parameter("glow", float(rim.get("glow", 0.0)))
+		rm.set_shader_parameter("runes", float(rim.get("runes", 0.0)))
+		rm.set_shader_parameter("room_half", Vector2(HALF_W, HALF_L))
+		var rq := U.floor_quad(self, rect.size + Vector2(1.6, 1.6), rm, Vector3(c.x, 0.055, c.y))
+		rq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if float(rim.round) > 0.3:
+			return   # (a rounded rim has no straight kerb)
 	# a low kerb of the place's trim round the open sides (not along a wall)
 	var k := 0.16
 	var h := 0.12
@@ -3096,6 +3131,82 @@ func pit_at(p: Vector3, margin := 0.0) -> bool:
 		if pr.grow(margin).has_point(Vector2(p.x, p.z)):
 			return true
 	return false
+
+
+static var _rim_shader: Shader
+
+static func _rim_kind(look: Dictionary) -> String:
+	return "furnace" if str(look.get("set", "")) == "furnace" else str(look.get("props", ""))
+
+## v515 (fix 7): each place's pit rim: its colour, how round the hole's corners are (metres),
+## how jagged its edge, how wide the lip, a glow along the inner edge, rune marks.
+const PIT_RIMS := {
+	"bone": {"col": Color(0.42, 0.38, 0.34), "round": 0.15, "jag": 0.0, "band": 0.3, "runes": 0.0},
+	"ice": {"col": Color(0.82, 0.93, 1.0), "round": 1.3, "jag": 0.1, "band": 0.4, "glow": 0.5, "glow_col": Color(0.5, 0.85, 1.0)},
+	"ember": {"col": Color(0.1, 0.06, 0.05), "round": 0.7, "jag": 0.32, "band": 0.45, "glow": 1.2, "glow_col": Color(1.0, 0.45, 0.1)},
+	"furnace": {"col": Color(0.08, 0.05, 0.05), "round": 0.45, "jag": 0.22, "band": 0.4, "glow": 1.4, "glow_col": Color(1.0, 0.35, 0.08)},
+	"water": {"col": Color(0.78, 0.95, 1.0), "round": 1.1, "jag": 0.12, "band": 0.32, "glow": 0.3, "glow_col": Color(0.4, 0.9, 1.0)},
+	"fungus": {"col": Color(0.17, 0.3, 0.2), "round": 0.9, "jag": 0.22, "band": 0.4, "glow": 0.6, "glow_col": Color(0.4, 0.75, 1.0)},
+	"sand": {"col": Color(0.6, 0.47, 0.3), "round": 0.0, "jag": 0.0, "band": 0.35, "runes": 1.0, "glow": 0.0, "glow_col": Color(0.1, 0.44, 0.41)},
+	"mine": {"col": Color(0.2, 0.18, 0.23), "round": 0.8, "jag": 0.38, "band": 0.45, "glow": 0.5, "glow_col": Color(0.7, 0.35, 1.0)},
+	"library": {"col": Color(0.62, 0.46, 0.2), "round": 0.05, "jag": 0.0, "band": 0.2, "runes": 1.0, "glow_col": Color(0.25, 0.12, 0.06)},
+	"foundry": {"col": Color(0.22, 0.22, 0.25), "round": 0.1, "jag": 0.0, "band": 0.3, "glow": 0.8, "glow_col": Color(1.0, 0.5, 0.15)},
+	"abyss": {"col": Color(0.16, 0.13, 0.26), "round": 1.4, "jag": 0.0, "band": 0.42, "runes": 1.0, "glow": 0.9, "glow_col": Color(1.0, 0.8, 0.45)},
+}
+
+const RIM_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec3 centre;
+uniform vec2 half_size = vec2(1.0);
+uniform vec2 room_half = vec2(9.0);
+uniform vec3 rim_col : source_color = vec3(0.4);
+uniform vec3 glow_col : source_color = vec3(1.0, 0.5, 0.1);
+uniform float round_r = 0.0;
+uniform float jag = 0.0;
+uniform float band = 0.3;
+uniform float glow = 0.0;
+uniform float runes = 0.0;
+varying vec3 wpos;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void fragment() {
+	vec2 p = wpos.xz - centre.xz;
+	float rr = min(round_r, min(half_size.x, half_size.y) - 0.05);
+	vec2 q = abs(p) - half_size + vec2(rr);
+	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rr;   // < 0 inside the hole
+	d += jag * ((noise(p * 2.3) - 0.5) * 1.4 + (noise(p * 6.1) - 0.5) * 0.6);
+	vec2 o = abs(p) - half_size;
+	bool in_rect = max(o.x, o.y) < 0.0;
+	// (never over the room's walls: a pit run on into a wall stops at the wall)
+	bool in_room = abs(wpos.x) < room_half.x - 0.02;
+	float a = smoothstep(-0.03, 0.03, d) * (in_rect ? 1.0 : 1.0 - smoothstep(band - 0.05, band, d));
+	if (!in_room) { a = 0.0; }
+	float t = clamp(d / max(band, 0.01), 0.0, 1.0);
+	vec3 col = rim_col * mix(1.15, 0.8, t) * (0.88 + 0.24 * noise(p * 4.0));
+	col = mix(col, vec3(0.02), smoothstep(0.85, 1.0, t) * 0.4);   // (a dark line where the lip meets the floor)
+	col += glow_col * glow * smoothstep(0.14, 0.0, d);
+	if (runes > 0.5) {
+		// marks set along the lip, evenly round it
+		float along = (abs(o.x) < abs(o.y)) ? p.x : p.y;
+		float mark = step(0.62, fract(along / 0.55)) * smoothstep(0.35, 0.2, abs(t - 0.5));
+		col = mix(col, glow_col * (glow > 0.0 ? 1.6 : 1.0), mark * 0.85);
+	}
+	ALBEDO = col;
+	ALPHA = a;
+}
+"""
 
 
 ## The pit drawn as a hole: the camera looks down through the floor into a box of stone walls

@@ -1543,7 +1543,9 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 				return
 	# v467 (review of 456, fix 8, "a visible push"): a skeleton is shoved a third further by
 	# a hit (it slid about 20 cm, too little to see).
+	var hp_before := health
 	super.take_damage(amount, direction, push * knockback_scale * (1.0 if is_boss else SHOVE), crit)
+	Game.report_event("dealt", maxf(0.0, hp_before - health))   # version 520: damage dealt (match report)
 	Game.note_progress()
 	# v467 (fix 8, "a contact spark"): every hit on a skeleton throws a spark where it lands
 	# (on its side towards the blow, a little in front of it), and a hard shove kicks up dust
@@ -1557,10 +1559,16 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		if eye:
 			hit_at += (eye.global_position - hit_at).normalized() * 0.3
 		Fx.hit_sparks(hit_at, _hit_spark_col())
+		# v513 (review of 509, fix 2): the blow throws a spray on along its path and pops a
+		# burst of rays where it lands, two to three times the old twinkle, so a hit shows in
+		# a still.
+		Fx.hit_spray(hit_at, direction, _hit_spark_col(), 1.3 if crit else 1.0)
+		Fx.hit_burst(hit_at, 1.5 if crit else 1.15, _hit_spark_col())
 		# v485 (review of 479, fix 6): every shove kicks up a puff at its feet (only hard
 		# shoves did), so the push-back shows as a skid, not just a slide.
 		if not dead:
 			Fx.dust(global_position, 5 if push * knockback_scale >= 3.0 else 3)
+			Fx.skid(global_position, direction)
 	if shatter and dead:
 		Fx.impact(center(), ICE_COL, 2.2)
 		Fx.magic(center(), Color(0.85, 0.97, 1.0), 22)

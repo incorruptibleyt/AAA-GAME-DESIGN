@@ -430,9 +430,9 @@ func _card(it: Dictionary) -> Button:
 	# v375: a look not owned yet is its real picture, darker, with a padlock (a Crypt King
 	# look keeps all its light: its gold card is the offer).
 	if not got:
-		sw.set_locked(true, 1.0 if paid else (0.85 if HeroStyle.is_special(it) else 0.5))
+		sw.set_locked(true, 1.0 if paid else 0.88)   # (v516, review of 509 fix 8: a prize still to win is shown in its own colours, the padlock says it is locked; at 0.5 Legend read as brown mud)
 	v.add_child(sw)
-	var name_l := Hud.label(it.name, 16, Color(1.0, 0.9, 0.6) if paid else (TEXT if got or HeroStyle.is_special(it) else DIM))
+	var name_l := Hud.label(it.name, 16, Color(1.0, 0.9, 0.6) if paid else TEXT)
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(name_l)
 	if _slot == "new":

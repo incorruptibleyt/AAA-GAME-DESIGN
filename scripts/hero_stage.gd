@@ -17,6 +17,9 @@ var show_back := false
 ## is shown without the shield (it covered the body: Ember Steps and Stardust Steps read as
 ## one picture of a shield), and footsteps from higher up, on the floor they mark.
 var hide_shield := false
+## The Knight's raised-shield stance hides his chest, so only the Heroes screen (where the
+## hero, not the outfit, is on show) asks for it; Style and prize stages keep him open.
+var knight_block := false
 var steps := false
 var back_angle := BACK   # (a grand set: from the side, so its mantle and crown both show)
 
@@ -215,6 +218,10 @@ func _framing_far() -> Array:
 ## Where the camera moves in to during a reveal: up close on the head for headwear, on the
 ## hands for a weapon, nearer the whole hero for an outfit or glow, and further back and
 ## higher for an aura (its trail and the ring on the ground).
+## The Style tabs the camera leans in on (v516: the glow and aura tabs too, each framed on
+## its own slot: the ring at the feet, the whole hero in the aura).
+const LEAN_SLOTS := ["head", "hold", "glow", "aura"]
+
 func _zoomed(slot: String) -> Array:
 	match slot:
 		"head":
@@ -236,6 +243,10 @@ func _zoomed(slot: String) -> Array:
 			return [Vector3(-0.15, 1.15, 5.9), Vector3(-0.25, 0.76, 0)]
 		"aura":
 			return [Vector3(0, 2.0, 5.0), Vector3(0, 0.8, 0)]
+		"glow":
+			# (v516, review of 509 fix 8, "slot-framed previews": a glow is its ring, so the
+			# camera looks down on the feet, the whole ring in the picture)
+			return [Vector3(0, 2.9, 4.4), Vector3(0, 0.35, 0)]
 	if _tall:
 		return [Vector3(0, 1.55, 5.0), Vector3(0, 1.2, 0)]
 	return [Vector3(0, 1.35, 4.6), Vector3(0, 1.0, 0)]
@@ -380,6 +391,7 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		# start the idle at once, with no blend)
 		if _visual._anim.current_animation == "" and _visual._anim_names.has("idle"):
 			_visual._anim.play(str(_visual._anim_names["idle"]), 0.0)
+		_signature(str(def.get("id", "")))
 		_visual._anim.advance(0.0)   # pose them now, so they never flash up in a T-pose
 	if show_back or hide_shield:
 		for n in _visual.find_children("*hield*", "Node3D", true, false):
@@ -477,6 +489,27 @@ func _update_reveal(delta: float) -> void:
 
 
 ## The hero on the pedestal plays their emote (version 129).
+## v518 (review of 509, fix 10, "poses that say who the hero is"): on a stage each hero
+## stands in their own stance, looped, instead of the same stock idle: the Knight behind his
+## raised shield, the Barbarian in a fighter's crouch, the Mage weaving a spell, the Rogue
+## aiming the crossbow. (A looping copy, so the game's own one-shot animations are untouched.)
+const SIGNATURE := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "Spellcasting", "rogue": "1H_Ranged_Aiming"}
+
+func _signature(id: String) -> void:
+	var n: String = SIGNATURE.get(id, "")
+	var anim: AnimationPlayer = _visual._anim
+	if n == "" or show_back or anim == null or not anim.has_animation(n) or (id == "knight" and not knight_block):
+		return
+	if not anim.has_animation_library("stage"):
+		var lib := AnimationLibrary.new()
+		var loop := anim.get_animation(n).duplicate() as Animation
+		loop.loop_mode = Animation.LOOP_LINEAR
+		lib.add_animation("pose", loop)
+		anim.add_animation_library("stage", lib)
+	_visual._anim_names["idle"] = "stage/pose"
+	anim.play("stage/pose", 0.0)
+
+
 func emote(names: Array) -> void:
 	if _visual:
 		_visual.emote(names)
@@ -719,9 +752,9 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	var bk := 1.0 if browse in ["head", "hold"] else 0.0
+	var bk := 1.0 if browse in LEAN_SLOTS else 0.0
 	if browse != _browse_was:
-		if _browse_was in ["head", "hold"] and browse in ["head", "hold"]:
+		if _browse_was in LEAN_SLOTS and browse in LEAN_SLOTS:
 			_glide = 0.8
 		_browse_was = browse
 	if _glide > 0.0 and _reveal_t < 0.0:

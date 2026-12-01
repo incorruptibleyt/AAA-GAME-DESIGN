@@ -120,14 +120,19 @@ func pay(from: Vector2, amount: int) -> void:
 	var h := size.y
 	# (out of the tile's right side, along the empty gutter at the screen's right edge, then
 	# straight up into the purse above it)
-	var lane := w - 34.0
+	# v517 (review of 509, fix 9, "the coin rope crosses the text"): the coins leave UNDER
+	# the tiles, run along under the row to the screen's edge, and only then climb the edge
+	# to the purse, so the rope never crosses "has fallen" or the BONES tile. (`from` is the
+	# COINS tile's lower edge.)
+	var lane := w - 18.0
 	var gap := 1.1 / float(n)
 	for i in n:
 		var share := left if i == n - 1 else amount / n
 		left -= share
-		var c1 := Vector2(lane + randf_range(-6, 6), from.y + randf_range(-10, 10))
-		var c2 := Vector2(lane + randf_range(-8, 8), to.y + h * 0.1)
-		_flying.append({"a": from, "p": c1, "l": c2, "c": to, "t": -i * gap, "dur": 1.0,
+		var turn := Vector2(lane + randf_range(-4, 4), from.y + randf_range(-3, 3))
+		var c1 := Vector2(lane + randf_range(-4, 4), from.y - h * 0.08)
+		var c2 := Vector2(lane + randf_range(-5, 5), to.y + h * 0.1)
+		_flying.append({"a": from, "w": turn, "p": c1, "l": c2, "c": to, "t": -i * gap, "dur": 1.15,
 			"amt": share, "r": randf_range(11.0, 14.0), "spin": randf_range(4.0, 9.0)})
 	_ticks = 0
 	Sfx.play("coin", 0.75, 1.0)
@@ -227,6 +232,12 @@ func _draw() -> void:
 
 ## Where a coin is on its arc at `e` (0-1): tile, the open column right of the hero, the top, the purse.
 func _arc(c: Dictionary, e: float) -> Vector2:
+	if c.has("w"):
+		# (v517: straight along under the tiles to the edge first, then up the edge)
+		const RUN := 0.3
+		if e < RUN:
+			return (c.a as Vector2).lerp(c.w, e / RUN)
+		return (c.w as Vector2).bezier_interpolate(c.p, c.l, c.c, (e - RUN) / (1.0 - RUN))
 	return (c.a as Vector2).bezier_interpolate(c.p, c.l, c.c, e)
 
 
@@ -242,7 +253,7 @@ func pay_bones(from: Vector2, amount: int, before: int) -> void:
 	from -= global_position
 	await get_tree().process_frame   # (the bone line has its place once it is shown)
 	var to := _bone_icon.global_position + _bone_icon.size * 0.5 - global_position
-	var lane := size.x - 34.0
+	var lane := size.x - 18.0   # (v517: up the very edge, clear of the tiles and the words)
 	var n := clampi(amount, 1, 24)
 	for i in n:
 		_bones_flying.append({"a": from, "p": Vector2(lane, from.y), "l": Vector2(lane, to.y + size.y * 0.08), "c": to,

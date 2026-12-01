@@ -12,7 +12,7 @@ const MERGE := 0.4
 ## used to stack a new number on top of the last ("13" over "13").
 const FOE_MERGE := 0.6
 ## Where numbers sit, from the middle of whatever was hit: above it and to the right.
-const OFFSET := Vector3(0.75, 0.8, 0)
+const OFFSET := Vector3(0.2, 0.95, 0)   # (v513, review of 509 fix 2: on the skeleton's head, not floating off to its side)
 ## In a big fight only this many numbers stay up; older ones start fading early (A-7).
 const MAX_LIVE := 10
 ## Hits on skeletons this close (metres) to a number still adding up join it: a special
@@ -238,7 +238,7 @@ func _process(delta: float) -> void:
 		return
 	if is_instance_valid(_follow):
 		_base = _follow.center()
-	_rise = minf(_rise + delta * 1.4, 0.45 if (not _foe and _prefix == "-") else 0.9)
+	_rise = minf(_rise + delta * 1.4, 0.45 if (not _foe and _prefix == "-") else (0.35 if _foe else 0.9))   # (v513: a skeleton's number stays pinned on its head)
 	# v391 (review v388 fix 3): a skeleton's number right by the hero floats up out of the
 	# crowd, clear of the hero, instead of fading where it stands.
 	if _foe and is_instance_valid(_follow):

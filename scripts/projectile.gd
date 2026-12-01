@@ -115,8 +115,8 @@ static func stick_knife(e: Enemy, at: Vector3, d: Vector3, col: Color) -> void:
 		steel.metallic = 0.6
 		steel.roughness = 0.25
 		steel.emission_enabled = true
-		steel.emission = Color(0.6, 0.7, 0.9)
-		steel.emission_energy_multiplier = 1.1
+		steel.emission = Color(0.85, 0.8, 1.0)
+		steel.emission_energy_multiplier = 2.6   # (v514, review of 509 fix 3: a stuck knife glows, so it reads in a still)
 		var grip_m := StandardMaterial3D.new()
 		grip_m.albedo_color = Color(0.12, 0.1, 0.18)
 		_knife_mats = [steel, grip_m]
@@ -129,11 +129,11 @@ static func stick_knife(e: Enemy, at: Vector3, d: Vector3, col: Color) -> void:
 	# (the tip in the body, the grip out the way it came from, tilted a little up)
 	var flat := Vector3(d.x, 0, d.z).normalized() if Vector3(d.x, 0, d.z).length() > 0.01 else Vector3.FORWARD
 	var into := e.global_position + Vector3.UP * clampf(at.y - e.global_position.y, 0.6, 1.3) - flat * e.radius * 0.55
-	k.global_basis = Basis.looking_at(flat + Vector3.UP * 0.25, Vector3.UP).scaled(Vector3.ONE * 1.8)
+	k.global_basis = Basis.looking_at(flat + Vector3.UP * 0.25, Vector3.UP).scaled(Vector3.ONE * 3.2)   # (v514: twice the size, 1.8 was lost on the body)
 	k.global_position = into
 	Fx.hit_star(into - flat * 0.15, 0.55)
 	var tw := k.create_tween()
-	tw.tween_interval(1.1)
+	tw.tween_interval(1.8)   # (v514: 1.1)
 	tw.tween_property(k, "scale", Vector3.ONE * 0.01, 0.2)
 	tw.tween_callback(func():
 		if is_instance_valid(e):

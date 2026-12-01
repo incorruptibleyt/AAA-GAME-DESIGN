@@ -980,7 +980,7 @@ func _meteor(spot: Vector3) -> void:
 		Fx.dust(spot, 12)
 		Game.hud.flash(Color(1, 1, 1), 0.22)   # (v406: each rock lands with a white flash)
 		_debris(spot)
-		_scorch(spot, 3.8, 2.6)
+		_scorch(spot, 3.8, 4.2)   # (v514, review of 509 fix 3: the burn and its fire ring stay long enough to be seen)
 		Sfx.play("boom", 0.7)
 		Game.shake(0.45)   # (v494: 0.2, a nudge)
 		for a: Actor in Actor.all.duplicate():
@@ -1074,6 +1074,15 @@ func _scorch(spot: Vector3, size: float, life: float) -> void:
 	var te := ember.create_tween()
 	te.tween_property(em, "albedo_color", Color(0.8, 0.15, 0.02, 0.0), life * 0.85)
 	te.tween_callback(ember.queue_free)
+	# v514 (review of 509, fix 3): a ring of fire burns round the crater's edge a while, so
+	# where a meteor landed reads in any still after it
+	var rim := U.floor_quad(Room.current, Vector2(size, size) * 1.25, U.unlit(Color(1.0, 0.5, 0.12, 0.95), U.ring()).duplicate(), spot + Vector3.UP * 0.13)
+	var rm := rim.material_override as StandardMaterial3D
+	rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var tr := rim.create_tween()
+	tr.tween_interval(life * 0.55)
+	tr.tween_property(rm, "albedo_color", Color(0.7, 0.12, 0.02, 0.0), life * 0.45)
+	tr.tween_callback(rim.queue_free)
 	# a flash of fire rushing out over the floor where it struck
 	var flash := U.floor_quad(Room.current, Vector2(size, size), U.unlit(Color(1.0, 0.6, 0.15, 1.0), U.ring()).duplicate(), spot + Vector3.UP * 0.14)
 	var fm := flash.material_override as StandardMaterial3D
@@ -1281,9 +1290,9 @@ void fragment() {
 	float ink = smoothstep(0.0, 0.025, blade) * (1.0 - smoothstep(0.035, 0.07, blade));
 	float body = smoothstep(0.22, 0.6, r) * (1.0 - smoothstep(0.9, 0.99, r));
 	float edge = smoothstep(0.88, 0.92, r) * (1.0 - smoothstep(0.95, 0.99, r));
-	float a1 = max(arcs * body * 0.62, edge * 0.7);   // (v393: lighter, the axe trails above carry the spin)
+	float a1 = max(arcs * body * 0.85, edge * 0.85);   // (v393: lighter, the axe trails above carry the spin; v514: full colour again, the spin read as a faint pattern)
 	float ai = ink * body * 0.55;
-	vec3 c = mix(col.rgb, vec3(1.0), (1.0 - smoothstep(0.08, 0.2, blade)) * 0.6 * body);
+	vec3 c = mix(col.rgb * 1.15, vec3(1.0), (1.0 - smoothstep(0.08, 0.2, blade)) * 0.35 * body);
 	ALBEDO = mix(vec3(0.05, 0.03, 0.03), c, a1 / max(a1 + ai, 0.001));
 	ALPHA = clamp(a1 + ai, 0.0, 1.0);
 }
@@ -1316,8 +1325,7 @@ func _whirlwind(delta: float) -> void:
 		# One heal per spin tick, not one per enemy caught (a big crowd healed to full).
 		if hit_any:
 			heal(1.0)
-		if perks.has("whirl"):
-			_whirl_pull()
+		_whirl_pull(perks.has("whirl"))
 	if _spin_left <= 0.0:
 		visual.rotation.y = 0.0
 		if _spin_waves > 0:
@@ -1336,17 +1344,33 @@ func _whirlwind(delta: float) -> void:
 
 ## Endless Whirl (version 308): the whirlwind drags skeletons (not bosses) in towards the
 ## Barbarian, harder the closer they are, so a crowd is pulled into the blades.
-func _whirl_pull() -> void:
+## Version 514 (review of 509, fix 3, "specials you can see"): every Whirlwind drags (Endless
+## Whirl drags harder and further), and each skeleton being dragged scrapes a dust trail and
+## a stream of glints in the hero's colour runs from it into the spin, so the pull shows in a
+## still.
+const WHIRL_PULL_BASE := 3.6
+const WHIRL_PULL_R_BASE := 5.2
+
+func _whirl_pull(endless := true) -> void:
+	var reach := WHIRL_PULL_R if endless else WHIRL_PULL_R_BASE
+	var pull := WHIRL_PULL if endless else WHIRL_PULL_BASE
+	_pull_fx = not _pull_fx
 	for a: Actor in Actor.all:
 		if a.team != Team.UNDEAD or not a.can_be_hit() or not a is Enemy or (a as Enemy).is_boss:
 			continue
 		var to := global_position - a.global_position
 		to.y = 0.0
 		var d := to.length()
-		if d > WHIRL_PULL_R or d < 1.3:
+		if d > reach or d < 1.3:
 			continue
-		a.knockback += to / d * WHIRL_PULL * (a as Enemy).knockback_scale * (1.2 - 0.6 * d / WHIRL_PULL_R)
-	Game._teach("whirl", "ENDLESS WHIRL: your whirlwind drags skeletons in!")
+		a.knockback += to / d * pull * (a as Enemy).knockback_scale * (1.2 - 0.6 * d / reach)
+		if _pull_fx and d > 2.4:
+			Fx.skid(a.global_position, to)
+			Fx.hit_spray(a.center(), to, shot_tint, 0.7)
+	if endless:
+		Game._teach("whirl", "ENDLESS WHIRL: your whirlwind drags skeletons in!")
+
+var _pull_fx := false
 
 
 ## Kill healing. Only what actually heals is taken from the room's allowance, so kills at
