@@ -607,11 +607,16 @@ light('AREA', (0.5, 2.5, 3.2), 900, (1.0, 0.45, 0.25), 1.5, target=tgt)
 bg = light('POINT', (0, 2.6, 2.0), 60, (0.9, 0.3, 0.15)); bg.data.shadow_soft_size = 1.5       # rim from behind
 cam_d = bpy.data.cameras.new("cam"); cam_d.lens = 50
 cam = link(bpy.data.objects.new("cam", cam_d)); sc.camera = cam
-if CAM == "front":
+if CAM == "full":   # the whole body, plain, for image-to-3D
+    cam.location = tgt + Vector((0.0, -6.2, -0.6))
+    sc.render.resolution_x, sc.render.resolution_y = 1024, 1024
+    w.node_tree.nodes["Background"].inputs[0].default_value = (0.6, 0.6, 0.62, 1)
+    bd.hide_render = True
+elif CAM == "front":
     cam.location = tgt + Vector((0.0, -3.9, -0.1))
 else:
     cam.location = tgt + Vector((-2.6, -3.6, 0.6))
-d = tgt - Vector((0, 0, 0.2)) - cam.location
+d = tgt - Vector((0, 0, 0.85 if CAM == 'full' else 0.2)) - cam.location
 cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
 sc.render.filepath = OUT
 bpy.ops.render.render(write_still=True)
