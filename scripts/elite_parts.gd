@@ -149,12 +149,15 @@ static func _m(key: String) -> Material:
 			"spike": _mats[key] = U.mat(Color(0.96, 0.93, 0.86), 0.5, 0.2)   # (v414: bone white, gold was the Knight's)
 			"spike_root": _mats[key] = U.mat(Color(0.5, 0.3, 0.12), 0.7)
 			"horn": _mats[key] = U.mat(Color(0.3, 0.07, 0.05), 0.5)
-			"horn_tip": _mats[key] = U.mat(Color(1.0, 0.4, 0.12), 0.4, 1.2)
+			"horn_tip": _mats[key] = U.mat(Color(1.0, 0.16, 0.2), 0.4, 1.2)
 			"flame": _mats[key] = U.unlit(Color(1.0, 0.42, 0.1))
 			"flame_hot": _mats[key] = U.unlit(Color(1.0, 0.85, 0.35))
+			# (v508, review of 499 fix 9: the Fury's own crimson fire; orange was the Burst's)
+			"fury_flame": _mats[key] = U.unlit(Color(1.0, 0.13, 0.16))
+			"fury_flame_hot": _mats[key] = U.unlit(Color(1.0, 0.62, 0.6))
 			"halo": _mats[key] = U.unlit(Color(0.2, 1.0, 0.82))   # (v414: rose; green melted into the Barbarian. v464: healing aqua; pink is danger now, lime the hero)
 			"halo_hot": _mats[key] = U.unlit(Color(0.86, 1.0, 0.97))
-			"twin": _mats[key] = U.mat(Color(0.96, 0.93, 0.84), 0.8, 0.45)   # (v470: lit from within, the Splitter's one read on any floor)
+			"twin": _mats[key] = U.mat(Color(0.9, 0.8, 0.36), 0.8, 0.2)   # (v508: bone in the Splitter's yellow, dimmer; a white egg read as a puff over the hero)
 			"twin_dark": _mats[key] = U.mat(Color(0.08, 0.04, 0.1), 0.8)
 			"pole": _mats[key] = U.mat(Color(0.35, 0.24, 0.14), 0.8)
 			"ward_plate": _mats[key] = U.mat(Color(0.25, 0.55, 1.0), 0.3, 0.5)
@@ -330,12 +333,18 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 			# Splitter reads as "two in one" without its name tag.
 			var tw := _spot(e, skel, "chest", top * 0.6)
 			# (v439: a bigger twin, 0.36 before, with eyes burning (yellow from v447), so it reads as a second head)
-			var sk := U.sphere(tw, 0.54, _m("twin"), Vector3(0.68, 0.58, 0.02))   # (v470: bigger, 0.46 before)
+			# Version 508 (review of 499, fix 9): a smaller twin in the Splitter's yellow bone (the
+			# big white egg read as a puff of smoke over the hero), and its body split down the
+			# front by a glowing seam, so the whole skeleton reads as "about to come apart".
+			var sk := U.sphere(tw, 0.36, _m("twin"), Vector3(0.58, 0.52, 0.02))
 			sk.scale = Vector3(1.0, 0.95, 1.05)
-			U.box(tw, Vector3(0.3, 0.19, 0.27), _m("twin"), Vector3(0.64, 0.24, 0.16))   # its jaw
+			U.box(tw, Vector3(0.22, 0.14, 0.2), _m("twin"), Vector3(0.56, 0.26, 0.12))   # its jaw
 			for side: float in [-1.0, 1.0]:
-				U.sphere(tw, 0.14, _m("twin_dark"), Vector3(0.66 + side * 0.18, 0.6, 0.38))
-				U.sphere(tw, 0.08, _m("twin_eye"), Vector3(0.66 + side * 0.18, 0.6, 0.47))
+				U.sphere(tw, 0.1, _m("twin_dark"), Vector3(0.56 + side * 0.13, 0.54, 0.26))
+				U.sphere(tw, 0.06, _m("twin_eye"), Vector3(0.56 + side * 0.13, 0.54, 0.33))
+			U.box(tw, Vector3(0.2, 1.15, 0.12), _m("crack_ink"), Vector3(0.0, -0.05, 0.33))
+			U.box(tw, Vector3(0.12, 1.2, 0.14), _m("crack"), Vector3(0.0, -0.05, 0.35))
+			U.box(tw, Vector3(0.05, 1.22, 0.16), _m("crack_hot"), Vector3(0.0, -0.05, 0.36))
 			var seam := U.box(tw, Vector3(0.07, 0.5, 0.36), _m("crack"), Vector3(0.27, 0.36, 0.0))
 			seam.rotation.z = 0.25
 			var seam2 := U.box(tw, Vector3(0.03, 0.44, 0.38), _m("crack_hot"), Vector3(0.27, 0.36, 0.0))
@@ -380,8 +389,8 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 				OutfitShapes._ray(h, 0.28, 0.86, _m("horn"), from, dir, 0.15)
 				var tipd := (dir + Vector3(0, 0.7, 0)).normalized()
 				OutfitShapes._ray(h, 0.15, 0.62, _m("horn_tip"), from + dir * 0.86, tipd)
-				OutfitShapes._ray(h, 0.17, 0.6, _m("flame"), from + dir * 0.86 + tipd * 0.45, Vector3(0, 1, 0))
-				OutfitShapes._ray(h, 0.08, 0.42, _m("flame_hot"), from + dir * 0.86 + tipd * 0.47, Vector3(0, 1, 0))
+				OutfitShapes._ray(h, 0.17, 0.6, _m("fury_flame"), from + dir * 0.86 + tipd * 0.45, Vector3(0, 1, 0))
+				OutfitShapes._ray(h, 0.08, 0.42, _m("fury_flame_hot"), from + dir * 0.86 + tipd * 0.47, Vector3(0, 1, 0))
 			FeatHeads.bake(h, "elite fury horns")
 			_keep(h)
 			var c := _spot(e, skel, "chest", top * 0.6)
@@ -391,8 +400,8 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 				var a := TAU * (i + 0.5) / 7.0
 				var from := Vector3(sin(a) * 0.5, 0.12, cos(a) * 0.42)
 				var dir := Vector3(sin(a) * 0.35, 1.0, cos(a) * 0.35).normalized()
-				OutfitShapes._ray(flames, 0.17, 0.7 if i % 2 == 0 else 0.52, _m("flame"), from, dir)
-				OutfitShapes._ray(flames, 0.09, 0.45 if i % 2 == 0 else 0.34, _m("flame_hot"), from + Vector3(0, 0.02, 0), dir)
+				OutfitShapes._ray(flames, 0.17, 0.7 if i % 2 == 0 else 0.52, _m("fury_flame"), from, dir)
+				OutfitShapes._ray(flames, 0.09, 0.45 if i % 2 == 0 else 0.34, _m("fury_flame_hot"), from + Vector3(0, 0.02, 0), dir)
 			FeatHeads.bake(flames, "elite fury flames")
 			_keep(flames)
 			flames.set_meta("fx", true)
