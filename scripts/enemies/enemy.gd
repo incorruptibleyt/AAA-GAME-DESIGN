@@ -1384,8 +1384,21 @@ func _separate() -> void:
 			var dist_h := sqrt(sqh)
 			var away := dh / dist_h if dist_h > 0.0001 else Vector3(cos(get_instance_id()), 0.0, sin(get_instance_id()))
 			push += away * (mh - dist_h)
+		# Version 491 (review of v489, fix 2, "hero never lost"): a skeleton close by on the
+		# camera's side of the hero stood right between the player and their hero (the Rogue
+		# was hidden 16% of a floor-5 fight). It slides round the hero, at the same distance,
+		# to the side it is already on, so a crowd rings the hero instead of covering them.
+		if radius <= 0.8 and dh.z > 0.3 and absf(dh.x) < KEEP_SIDE and sqh < KEEP_NEAR * KEEP_NEAR:
+			var turn := KEEP_TURN * (1.0 - absf(dh.x) / KEEP_SIDE)
+			var side := signf(dh.x) if absf(dh.x) > 0.02 else (1.0 if get_instance_id() % 2 == 0 else -1.0)
+			push += dh.rotated(Vector3.UP, side * turn) - dh
 	if push != Vector3.ZERO:
 		global_position = Room.current.resolve_move(global_position, push, radius) if Room.current else global_position + push
+
+
+const KEEP_SIDE := 0.85   # (v491: how far either side of the hero, across the screen, is kept clear)
+const KEEP_NEAR := 2.6
+const KEEP_TURN := 0.05   # (radians a frame, at the middle of the lane)
 
 
 func _touch(hero: Hero, delta: float) -> void:

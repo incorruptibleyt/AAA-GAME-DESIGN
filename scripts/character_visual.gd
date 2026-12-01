@@ -1028,7 +1028,10 @@ void fragment() {
 		// (v437: less washed and less lifted, so it reads as the solid hero, not a pale ghost)
 		// (v483, review of 479 fix 4: the Knight's own grey read as a grey ghost in a pile;
 		// a third of the hero's strong colour now, and a thicker edge in it)
-		own = mix(own, col.rgb, 0.32) * mix(0.9, 1.15, smoothstep(0.4, 0.6, up));
+		// (v491, review of 489 fix 2: still read as a flat tan or pale glass figure; the
+		// hero's real colours now, barely washed, with a lit top and a shaded underside so
+		// the hidden hero has body like the visible one)
+		own = mix(own, col.rgb, 0.12) * mix(0.68, 1.12, smoothstep(0.2, 0.8, up));
 		body = own;
 	}
 	ALBEDO = mix(body, rimc.rgb, step(0.66, rim) * rimc.a);
