@@ -74,10 +74,17 @@ static func has(cfg: ConfigFile, slot: String, key: String) -> bool:
 	return Drops.has_look(cfg, slot, key) if e.has("drop") else owns(cfg, slot, key)
 
 
+## Version 516 (review of 509, fix 8, "stop selling tints"): glows are a coloured ring and
+## shots, so coins no longer buy them; the shelf sells only looks with shapes of their own
+## (outfits with parts, heads, weapons, trails). A glow already bought is kept.
+const NOT_SOLD := ["glow"]
+
 ## Every look the Bazaar can sell: [[slot, key]].
 static func pool() -> Array:
 	var out := []
 	for slot: String in HeroStyle.EXTRA:
+		if slot in NOT_SOLD:
+			continue
 		for key: String in HeroStyle.EXTRA[slot]:
 			if price(slot, key) > 0:
 				out.append([slot, key])
@@ -90,7 +97,9 @@ static func today(cfg: ConfigFile, day := "") -> Array:
 	if day == "":
 		day = Curses.today()
 	if str(cfg.get_value(SECTION, "day", "")) == day:
-		return cfg.get_value(SECTION, "offer", [])
+		var kept: Array = cfg.get_value(SECTION, "offer", [])
+		if kept.all(func(l: Array) -> bool: return not (str(l[0]) in NOT_SOLD)):
+			return kept   # (a shelf made before v516 with a glow on it is made again)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("bazaar" + day)
 	var left := pool().filter(func(l: Array) -> bool: return not has(cfg, l[0], l[1]))

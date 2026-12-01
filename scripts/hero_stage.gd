@@ -215,6 +215,10 @@ func _framing_far() -> Array:
 ## Where the camera moves in to during a reveal: up close on the head for headwear, on the
 ## hands for a weapon, nearer the whole hero for an outfit or glow, and further back and
 ## higher for an aura (its trail and the ring on the ground).
+## The Style tabs the camera leans in on (v516: the glow and aura tabs too, each framed on
+## its own slot: the ring at the feet, the whole hero in the aura).
+const LEAN_SLOTS := ["head", "hold", "glow", "aura"]
+
 func _zoomed(slot: String) -> Array:
 	match slot:
 		"head":
@@ -236,6 +240,10 @@ func _zoomed(slot: String) -> Array:
 			return [Vector3(-0.15, 1.15, 5.9), Vector3(-0.25, 0.76, 0)]
 		"aura":
 			return [Vector3(0, 2.0, 5.0), Vector3(0, 0.8, 0)]
+		"glow":
+			# (v516, review of 509 fix 8, "slot-framed previews": a glow is its ring, so the
+			# camera looks down on the feet, the whole ring in the picture)
+			return [Vector3(0, 2.9, 4.4), Vector3(0, 0.35, 0)]
 	if _tall:
 		return [Vector3(0, 1.55, 5.0), Vector3(0, 1.2, 0)]
 	return [Vector3(0, 1.35, 4.6), Vector3(0, 1.0, 0)]
@@ -719,9 +727,9 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	var bk := 1.0 if browse in ["head", "hold"] else 0.0
+	var bk := 1.0 if browse in LEAN_SLOTS else 0.0
 	if browse != _browse_was:
-		if _browse_was in ["head", "hold"] and browse in ["head", "hold"]:
+		if _browse_was in LEAN_SLOTS and browse in LEAN_SLOTS:
 			_glide = 0.8
 		_browse_was = browse
 	if _glide > 0.0 and _reveal_t < 0.0:

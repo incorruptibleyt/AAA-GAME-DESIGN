@@ -768,11 +768,27 @@ static func _legend(skel: Skeleton3D, o: String) -> void:
 ## a long cloak, the Mage a robe to the ankles, the Rogue a long coat and a sash, the
 ## Barbarian a kilt and a fur cloak. The Crypt King set is cut for each hero the same way.
 ## [what hangs from the hips, what hangs down the back] ("" = nothing).
+## Version 516 (review of 509, fix 8, "stop selling tints"): every outfit now has a cut on
+## every hero (the critics still read Midnight, Forest, Ivory and Velvet as "the same body in
+## another colour", and the Mastery outfits Gilded, Diamond, Mythic and Legend as tints).
+## (Sea's starfish and Gilded's sun rays sit on the back, so those two take no cloak.)
 const CUTS := {
-	"knight": {"midnight": ["", "long"], "ivory": ["tassets", ""], "royal": ["tassets", "train"], "crypt": ["tassets", "long"]},
-	"mage": {"crimson": ["robe", ""], "frost": ["robe_ice", ""], "shadow": ["robe_rag", ""], "crypt": ["robe", ""]},
-	"rogue": {"crimson": ["coat", ""], "forest": ["coat", ""], "shadow": ["sash", "ragged"], "crypt": ["coat", "ragged"]},
-	"barbarian": {"crimson": ["kilt", ""], "forest": ["", "fur"], "ember": ["kilt", "fur"], "crypt": ["kilt", "fur"]},
+	"knight": {"crimson": ["", "train"], "forest": ["tassets", "fur"], "midnight": ["", "long"], "ivory": ["tassets", ""],
+		"shadow": ["", "ragged"], "royal": ["tassets", "train"], "ember": ["tassets", "ragged"], "frost": ["tassets", "long"],
+		"rose": ["tassets", ""], "sea": ["tassets", ""], "gold": ["tassets", ""], "bone": ["tassets", "ragged"],
+		"diamond": ["tassets", "long"], "mythic": ["tassets", "ragged"], "legend": ["tassets", "train"], "crypt": ["tassets", "long"]},
+	"mage": {"crimson": ["robe", ""], "forest": ["robe", "fur"], "midnight": ["robe", "long"], "ivory": ["robe", ""],
+		"shadow": ["robe_rag", ""], "royal": ["robe", "train"], "ember": ["robe_rag", "ragged"], "frost": ["robe_ice", ""],
+		"rose": ["robe", ""], "sea": ["robe", ""], "gold": ["robe", ""], "bone": ["robe_rag", ""],
+		"diamond": ["robe_ice", "long"], "mythic": ["robe", "ragged"], "legend": ["robe", "train"], "crypt": ["robe", ""]},
+	"rogue": {"crimson": ["coat", ""], "forest": ["coat", ""], "midnight": ["sash", "long"], "ivory": ["coat", ""],
+		"shadow": ["sash", "ragged"], "royal": ["coat", "long"], "ember": ["sash", "ragged"], "frost": ["coat", ""],
+		"rose": ["sash", ""], "sea": ["coat", ""], "gold": ["coat", ""], "bone": ["sash", "ragged"],
+		"diamond": ["coat", "long"], "mythic": ["sash", "ragged"], "legend": ["coat", "train"], "crypt": ["coat", "ragged"]},
+	"barbarian": {"crimson": ["kilt", ""], "forest": ["", "fur"], "midnight": ["kilt", "long"], "ivory": ["kilt", ""],
+		"shadow": ["kilt", "ragged"], "royal": ["kilt", "train"], "ember": ["kilt", "fur"], "frost": ["", "fur"],
+		"rose": ["kilt", ""], "sea": ["kilt", ""], "gold": ["kilt", ""], "bone": ["kilt", "fur"],
+		"diamond": ["kilt", "long"], "mythic": ["kilt", "ragged"], "legend": ["kilt", "fur"], "crypt": ["kilt", "fur"]},
 }
 
 
