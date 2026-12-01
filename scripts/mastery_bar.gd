@@ -173,6 +173,7 @@ func _process(delta: float) -> void:
 		_t = 0.0
 	_t = minf(1.0, _t + delta / FILL_TIME)
 	var p := roundi(lerpf(_from, _to, ease(_t, 0.45)))
+	_bar.glow = 1.0 if _t < 1.0 else 0.0
 	_show(p)
 	var lv := HeroMastery.level_for(p)
 	while _shown_level < lv:
@@ -180,6 +181,16 @@ func _process(delta: float) -> void:
 		_level_up(_shown_level)
 	if _t >= 1.0:
 		set_process(false)
+		# (the bar flashes white and pops, and the +points chip with it)
+		_bar.flash = 1.0
+		var tw := create_tween()
+		tw.tween_property(_bar, "flash", 0.0, 0.45)
+		tw.parallel().tween_method(func(_v: float): _bar.queue_redraw(), 0.0, 1.0, 0.45)
+		_gain.pivot_offset = _gain.size * 0.5
+		_gain.scale = Vector2(1.5, 1.5)
+		create_tween().tween_property(_gain, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if Sfx.has("chest_tick"):
+			Sfx.play("chest_tick", 0.4, 1.3)
 
 
 func _level_up(lv: int) -> void:
@@ -298,6 +309,8 @@ class Fill extends Control:
 	var frac := 0.0
 	var color := Color.WHITE
 	var gold := false
+	var glow := 0.0    # (v495: the burning front edge while it fills)
+	var flash := 0.0   # (v495: the white flash when it is done)
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -322,3 +335,14 @@ class Fill extends Control:
 		shine.bg_color = Color(1, 1, 1, 0.3)
 		shine.set_corner_radius_all(3)
 		draw_style_box(shine, Rect2(4, 3, maxf(0.0, w - 4.0), (size.y - 6) * 0.35))
+		# v495 (review of 489, fix 6, "mastery fills silently"): while the run's points pour
+		# in, the bar's front edge burns white with a glow, and the bar flashes when it is done.
+		if glow > 0.0:
+			var tip := Vector2(2.0 + w, size.y * 0.5)
+			draw_circle(tip, size.y * 1.1, Color(1, 1, 1, 0.18 * glow))
+			draw_circle(tip, size.y * 0.55, Color(1, 1, 1, 0.75 * glow))
+		if flash > 0.0:
+			var fl := StyleBoxFlat.new()
+			fl.bg_color = Color(1, 1, 1, 0.55 * flash)
+			fl.set_corner_radius_all(6)
+			draw_style_box(fl, Rect2(2, 2, w, size.y - 4))

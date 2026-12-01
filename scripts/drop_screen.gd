@@ -42,6 +42,9 @@ var _left := 0
 var _result := {}
 var _shown_tier := 0
 var _flash := 0.0
+var _burst := 0.0   # (v495: the rarity's colour burst, 1 down to 0)
+var _burst_col := Color.WHITE
+var _burst_at := Vector2.ZERO
 var _pop := 0.0
 var _art: Control
 var _look: HeroStage   # a drop-only look found: the hero wearing it, in place of the box
@@ -771,6 +774,9 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_flash = move_toward(_flash, 0.0, delta * 3.0)
 	_pop = move_toward(_pop, 0.0, delta * 2.5)
+	if _burst > 0.0:
+		_burst = move_toward(_burst, 0.0, delta * 1.4)
+		_fx.queue_redraw()
 	if _step == Step.OPENING:
 		var goal: int = _result.get("tier", 0)
 		var reach := 0
@@ -826,6 +832,12 @@ func _reveal() -> void:
 	_flash = 1.0
 	_pop = 1.0
 	var c: Color = _result.get("color", Color.WHITE)
+	# v495 (review of 489, fix 6, "each rarity its own colour burst"): the prize comes out in
+	# a burst of its rarity's colour (rings and rays that rush out), so a Rare reads blue and
+	# an Epic purple at a glance, not only in the word under it.
+	_burst = 1.0
+	_burst_col = c
+	_burst_at = (_chest.spot(_chest.prize_at()) if _staged else _art.global_position + _art.size * Vector2(0.5, 0.38) - _fx.global_position)
 	_head.text = Events.word("casket").to_upper() if casket else "BONE DROP"
 	_rarity.text = str(_result.get("name", ""))
 	_rarity.label_settings.font_color = c
@@ -994,6 +1006,18 @@ func _land_all() -> void:
 
 
 func _draw_fx() -> void:
+	if _burst > 0.0:
+		var k := 1.0 - _burst
+		var bc := _burst_col
+		for j in 3:
+			var kk := clampf(k * 1.3 - j * 0.15, 0.0, 1.0)
+			if kk > 0.0 and kk < 1.0:
+				_fx.draw_arc(_burst_at, 60.0 + 360.0 * kk, 0.0, TAU, 64, Color(bc.lightened(0.25), 0.85 * (1.0 - kk)), 14.0 * (1.0 - kk) + 2.0, true)
+		for i in 16:
+			var ang := TAU * i / 16.0 + 0.2
+			var r0 := 70.0 + 220.0 * k
+			var r1 := r0 + 120.0 * (1.0 - k) + 40.0
+			_fx.draw_line(_burst_at + Vector2.from_angle(ang) * r0, _burst_at + Vector2.from_angle(ang) * r1, Color(bc.lightened(0.4), 0.8 * _burst), 6.0 * _burst + 1.0, true)
 	for c: Dictionary in _flying:
 		if c.t < 0.0:
 			continue
@@ -1004,9 +1028,11 @@ func _draw_fx() -> void:
 			p = (c.a as Vector2).lerp(c.b, ease(f / 0.3, 0.4))
 		else:
 			var g := ease((f - 0.3) / 0.7, 2.2)
-			var mid: Vector2 = (c.b as Vector2).lerp(c.c, 0.5) + Vector2(0, -80)
+			# (v495, fix 6: they rise into the purse's coin from under it and shrink as they
+			# drop in, so the number beside it is never covered)
+			var mid: Vector2 = Vector2((c.c as Vector2).x - 20.0, (c.c as Vector2).y + 160.0)
 			p = (c.b as Vector2).lerp(mid, g).lerp(mid.lerp(c.c, g), g)
-		var r: float = c.r * lerpf(1.0, 0.75, f)
+		var r: float = c.r * lerpf(1.0, 0.75, f) * (1.0 - 0.6 * clampf((f - 0.75) / 0.25, 0.0, 1.0))
 		# A coin turning: squash it across as it spins.
 		var sx := absf(cos(c.t * float(c.spin)))
 		_fx.draw_set_transform(p, 0.0, Vector2(maxf(0.25, sx), 1.0))

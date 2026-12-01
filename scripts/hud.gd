@@ -8829,10 +8829,22 @@ func _update_pay(delta: float) -> void:
 		return
 	_pay_wait = -1.0
 	for i in _tally.size():
+		if _tally[i].begins_with("Bone Road") and _tile_of.has(i):
+			# v495 (review of 489, fix 6): the run's bones fly out of their tile into the purse's
+			# bone line too, a beat after the coins.
+			var m := _tally_number(_tally[i])
+			var got := int(m.get_string().replace(",", "")) if m else 0
+			if got > 0:
+				var bt := ((_end_tile_vals[int(_tile_of[i])][0] as Label).get_parent().get_parent()) as Control
+				var at := bt.global_position + Vector2(bt.size.x, bt.size.y * 0.3)
+				get_tree().create_timer(0.6).timeout.connect(func():
+					if _end_box.visible:
+						_payout.pay_bones(at, got, BoneRoad.bones(Game._load_save()) - got))
+	for i in _tally.size():
 		if _tally[i].begins_with("Coins this run") and _tile_of.has(i):
 			var tile := ((_end_tile_vals[int(_tile_of[i])][0] as Label).get_parent().get_parent()) as Control
-			# (from the tile's top edge, so its own digits stay clear while they count)
-			_payout.pay(tile.global_position + Vector2(tile.size.x * 0.5, 0.0), Game.run_coins)
+			# (v495: from the tile's right edge, into the gutter at the screen's edge)
+			_payout.pay(tile.global_position + Vector2(tile.size.x, tile.size.y * 0.3), Game.run_coins)
 			return
 
 

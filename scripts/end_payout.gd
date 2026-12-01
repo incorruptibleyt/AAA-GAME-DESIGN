@@ -8,6 +8,12 @@ extends Control
 var _purse: PanelContainer
 var _purse_icon: Control
 var _purse_label: Label
+var _bone_row: HBoxContainer
+var _bone_icon: Control
+var _bone_label: Label
+var _bones_flying: Array = []
+var _bones_shown := 0
+var _bones_to := 0
 var _flying: Array = []
 var _shown := 0
 var _to := 0
@@ -29,17 +35,41 @@ func _init() -> void:
 	psb.content_margin_bottom = 6
 	_purse.add_theme_stylebox_override("panel", psb)
 	_purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_purse.position = Vector2(20, 24)
+	# v495 (review of 489, fix 6, "a clean payout"): the purse sits top RIGHT, so the coins climb
+	# the empty right edge straight into it and never cross the hero, the laurels or VICTORY.
+	_purse.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_purse.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_purse.offset_right = -20
+	_purse.offset_top = 24
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 2)
+	_purse.add_child(col)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 8)
-	_purse.add_child(row)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	col.add_child(row)
 	_purse_icon = Hud.coin_icon(34)
 	_purse_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_purse_icon)
 	_purse_label = Hud.label("0", 26, Hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	_purse_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	row.add_child(_purse_label)
+	# (and the run's bones fly into a line of their own under the coins)
+	_bone_row = HBoxContainer.new()
+	_bone_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bone_row.alignment = BoxContainer.ALIGNMENT_END
+	_bone_row.add_theme_constant_override("separation", 8)
+	_bone_icon = _BoneIcon.new()
+	_bone_icon.custom_minimum_size = Vector2(34, 26)
+	_bone_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bone_row.add_child(_bone_icon)
+	_bone_label = Hud.label("0", 22, Color(0.95, 0.92, 0.82), HORIZONTAL_ALIGNMENT_LEFT)
+	_bone_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_bone_row.add_child(_bone_label)
+	_bone_row.visible = false
+	col.add_child(_bone_row)
 	add_child(_purse)
 	_purse.visible = false
 	visibility_changed.connect(func():
@@ -50,6 +80,8 @@ func _init() -> void:
 ## The purse shows `coins` (before this run's), or hides (`coins` < 0).
 func reset(coins: int) -> void:
 	_flying.clear()
+	_bones_flying.clear()
+	_bone_row.visible = false
 	_purse.visible = coins >= 0
 	_shown = maxi(coins, 0)
 	_to = _shown
@@ -74,7 +106,9 @@ func pay(from: Vector2, amount: int) -> void:
 	from -= global_position
 	_to = _shown + amount
 	var to := _purse_icon.global_position + _purse_icon.size * 0.5 - global_position
-	var n := clampi(amount / 6, 10, 22)
+	# v495 (fix 6): one coin for every coin won (up to 120, then each is worth a few), in a
+	# stream, and the purse ticks up by each one as it lands.
+	var n := clampi(amount, 1, 120)
 	var left := amount
 	_flash = 1.0
 	_flash_at = from
@@ -82,19 +116,19 @@ func pay(from: Vector2, amount: int) -> void:
 	# line under the hero or hug the left edge. They burst out of the tile's right side, sweep
 	# up the open column right of the hero in a fan, then across the top into the purse, each
 	# with a short trail so the arc reads in a still.
-	from += Vector2(40.0, size.y * 0.012)
 	var w := size.x
 	var h := size.y
+	# (out of the tile's right side, along the empty gutter at the screen's right edge, then
+	# straight up into the purse above it)
+	var lane := w - 34.0
+	var gap := 1.1 / float(n)
 	for i in n:
 		var share := left if i == n - 1 else amount / n
 		left -= share
-		var k := (i + randf_range(-0.3, 0.3)) / float(n - 1)
-		# (out to the right first, level with the tile, so the climb never crosses the line of
-		# words above the tiles)
-		var c1 := Vector2(w * lerpf(1.16, 1.24, k) + randf_range(-6, 6), from.y + h * 0.03 + randf_range(-4, 4))
-		var c2 := Vector2(w * lerpf(0.96, 1.04, k) + randf_range(-6, 6), h * lerpf(0.1, 0.18, k))
-		_flying.append({"a": from, "p": c1, "l": c2, "c": to, "t": -i * 0.045, "dur": 1.3,
-			"amt": share, "r": randf_range(14.0, 19.0), "spin": randf_range(4.0, 9.0)})
+		var c1 := Vector2(lane + randf_range(-6, 6), from.y + randf_range(-10, 10))
+		var c2 := Vector2(lane + randf_range(-8, 8), to.y + h * 0.1)
+		_flying.append({"a": from, "p": c1, "l": c2, "c": to, "t": -i * gap, "dur": 1.0,
+			"amt": share, "r": randf_range(11.0, 14.0), "spin": randf_range(4.0, 9.0)})
 	_ticks = 0
 	Sfx.play("coin", 0.75, 1.0)
 
@@ -104,6 +138,9 @@ func land_all() -> void:
 	_flying.clear()
 	_shown = _to
 	_purse_label.text = Hud.thousands(_shown)
+	_bones_flying.clear()
+	_bones_shown = _bones_to
+	_bone_label.text = Hud.thousands(_bones_shown)
 	queue_redraw()
 
 
@@ -111,6 +148,14 @@ func _process(delta: float) -> void:
 	if _flash > 0.0 or _ring > 0.0:
 		_flash = maxf(_flash - delta * 2.2, 0.0)
 		_ring = maxf(_ring - delta * 1.8, 0.0)
+		queue_redraw()
+	if not _bones_flying.is_empty():
+		for i in range(_bones_flying.size() - 1, -1, -1):
+			var b: Dictionary = _bones_flying[i]
+			b.t += delta
+			if b.t >= b.dur:
+				_bones_flying.remove_at(i)
+				_land_bone()
 		queue_redraw()
 	if _flying.is_empty():
 		return
@@ -128,11 +173,11 @@ func _land(amt: int) -> void:
 	if _flying.is_empty():
 		_shown = _to
 	_purse_label.text = Hud.thousands(_shown)
-	_purse.pivot_offset = _purse.size * Vector2(0.2, 0.5)
-	_purse.scale = Vector2(1.24, 1.24) if not _flying.is_empty() else Vector2(1.4, 1.4)
+	_purse.pivot_offset = _purse.size * Vector2(0.8, 0.3)
+	_purse.scale = Vector2(1.12, 1.12) if not _flying.is_empty() else Vector2(1.35, 1.35)
 	create_tween().tween_property(_purse, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_ticks += 1
-	if _ticks % 2 == 1:
+	if _ticks % 4 == 1:
 		if Sfx.has("chest_tick"):
 			Sfx.play("chest_tick", 0.45, 1.0 + 0.03 * _ticks)
 		else:
@@ -154,6 +199,12 @@ func _draw() -> void:
 		var pc := _purse_icon.global_position + _purse_icon.size * 0.5 - global_position
 		var k2 := 1.0 - _ring
 		draw_arc(pc, 22.0 + 70.0 * k2, 0.0, TAU, 48, Color(1.0, 0.86, 0.35, 0.9 * _ring), 6.0 * _ring + 1.0)
+	for b: Dictionary in _bones_flying:
+		if b.t < 0.0:
+			continue
+		var bf: float = b.t / b.dur
+		var bp: Vector2 = (b.a as Vector2).bezier_interpolate(b.p, b.l, b.c, ease(bf, -1.5))
+		_BoneIcon.draw_bone(self, bp, 30.0, b.t * float(b.spin))
 	for c: Dictionary in _flying:
 		if c.t < 0.0:
 			continue
@@ -178,3 +229,53 @@ func _draw() -> void:
 func _arc(c: Dictionary, e: float) -> Vector2:
 	return (c.a as Vector2).bezier_interpolate(c.p, c.l, c.c, e)
 
+
+## v495 (review of 489, fix 6, "bones get a beat too"): the run's bones fly out of the BONES
+## tile up the same gutter into the bone line under the purse, which counts up as they land.
+func pay_bones(from: Vector2, amount: int, before: int) -> void:
+	if amount <= 0 or not _purse.visible:
+		return
+	_bone_row.visible = true
+	_bones_shown = maxi(before, 0)
+	_bones_to = _bones_shown + amount
+	_bone_label.text = Hud.thousands(_bones_shown)
+	from -= global_position
+	await get_tree().process_frame   # (the bone line has its place once it is shown)
+	var to := _bone_icon.global_position + _bone_icon.size * 0.5 - global_position
+	var lane := size.x - 34.0
+	var n := clampi(amount, 1, 24)
+	for i in n:
+		_bones_flying.append({"a": from, "p": Vector2(lane, from.y), "l": Vector2(lane, to.y + size.y * 0.08), "c": to,
+			"t": -i * 0.07, "dur": 0.9, "spin": randf_range(5.0, 10.0)})
+	_bone_step = maxi(1, amount / n)
+
+
+var _bone_step := 1
+
+func _land_bone() -> void:
+	_bones_shown = _bones_to if _bones_flying.is_empty() else mini(_bones_shown + _bone_step, _bones_to)
+	_bone_label.text = Hud.thousands(_bones_shown)
+	_bone_row.pivot_offset = _bone_row.size * Vector2(0.8, 0.5)
+	_bone_row.scale = Vector2(1.18, 1.18)
+	create_tween().tween_property(_bone_row, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if Sfx.has("chest_tick"):
+		Sfx.play("chest_tick", 0.3, 0.8)
+
+
+## A little bone, drawn (the purse's bone line and the bones in flight).
+class _BoneIcon extends Control:
+	func _draw() -> void:
+		draw_bone(self, size * 0.5, size.x, 0.35)
+
+	static func draw_bone(c: CanvasItem, at: Vector2, length: float, turn: float) -> void:
+		var d := Vector2.from_angle(turn) * length * 0.32
+		var n := d.orthogonal().normalized() * length * 0.11
+		var ink := Color(0.12, 0.08, 0.05)
+		var bone := Color(0.97, 0.93, 0.8)
+		for pass_i in 2:
+			var grow := 3.0 if pass_i == 0 else 0.0
+			var col := ink if pass_i == 0 else bone
+			c.draw_line(at - d, at + d, col, length * 0.16 + grow * 2.0)
+			for e in [-1.0, 1.0]:
+				for side in [-1.0, 1.0]:
+					c.draw_circle(at + d * e + n * side, length * 0.12 + grow, col)

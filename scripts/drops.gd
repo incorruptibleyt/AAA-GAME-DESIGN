@@ -190,6 +190,9 @@ static func open(cfg: ConfigFile, rng: RandomNumberGenerator = null) -> Dictiona
 			break
 		i += 1
 	i = mini(i, TIERS.size() - 1)
+	if OS.is_debug_build() and OS.has_environment("DROP_TIER"):   # (picture runs only: show a chosen rarity)
+		i = clampi(int(OS.get_environment("DROP_TIER")), 0, TIERS.size() - 1)
+		t = TIERS[i]
 	# A look found nowhere else, while there are some of this kind still to find; certain
 	# after PITY drops in a row without one (the drop becomes the lowest kind with one left).
 	var miss := missing_looks(cfg, i)
