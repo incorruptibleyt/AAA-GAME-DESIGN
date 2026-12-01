@@ -1153,7 +1153,9 @@ func _effects() -> void:
 	_coins.angular_velocity_max = 540.0
 	_coins.particle_flag_rotate_y = true
 	var cm := _cyl(0.055, 0.055, 0.014, 10)
-	cm.material = _gold
+	# (v510: the same bright, lit-from-within gold as every other coin in the game; the
+	# chest's own gold came out as copper discs in the spray)
+	cm.material = LegendFinish.coin_material()
 	_coins.mesh = cm
 	_root.add_child(_coins)
 	# Dust thrown out along the plinth when it slams down (the Chainbreaker opening).

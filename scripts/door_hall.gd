@@ -220,7 +220,7 @@ func _process(delta: float) -> void:
 		_glow[i].set_shader_parameter("lit", lit)
 		_lights[i].light_energy = 3.4 * lit
 		_gems[i].emission_energy_multiplier = 0.35 + 0.55 * lit   # (a lit jewel, not a white lamp)
-		_inner[i].light_energy = 2.6 * lit
+		_inner[i].light_energy = 1.3 * lit   # (v510: at 2.6 the hero walking in washed out to white)
 		_orbs[i].position.y = 1.5 + 0.12 * sin(_age * 2.2 + i * 1.7)
 		_orbs[i].scale = Vector3.ONE * (0.6 + 0.4 * lit) * (1.0 + 0.25 * _press[i])
 	if _walk_door >= 0:

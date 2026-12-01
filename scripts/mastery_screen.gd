@@ -280,9 +280,9 @@ func _row(id: String, l: int, lv: int, p: int) -> Control:
 	if not looks.is_empty():
 		what = ", ".join(looks) if what == "" else what + "  ·  " + ", ".join(looks)
 	var wl := Hud.label(what, 18, TEXT if got or next else DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	wl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	wl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	wl.clip_text = true
+	# (v510: a long reward wraps onto a second line rather than being cut with "...": the
+	# critics could not read the level 17 and 20 rewards)
+	wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(wl)
 	var need: String
 	if got:
