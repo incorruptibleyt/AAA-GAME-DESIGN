@@ -476,7 +476,11 @@ func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
 	if skel == null:
 		return
-	if skel.find_bone("head") >= 0:
+	# (Art overhaul: the sculpted Forgemaster has its own clock face, mask, furnace and
+	# smokestacks; the old ones are skipped. Its furnace glow and light stay, and the code
+	# hammer stays in its hand: the sculpt's own lay on the floor and was cut off.)
+	var sculpted := FoeSculpt.has("forgemaster")
+	if skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
 		head.bone_name = "head"
@@ -497,32 +501,33 @@ func _dress() -> void:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
 		chest.bone_name = "chest"
-		_clock = Node3D.new()
-		_clock.position = Vector3(0, 0.95, -0.42)
-		_clock.rotation.x = -0.6   # tipped back to face up at the camera
-		chest.add_child(_clock)
-		var wheel := MeshInstance3D.new()
-		wheel.mesh = _clock_mesh()
-		_clock.add_child(wheel)
-		_hour = MeshInstance3D.new()
-		(_hour as MeshInstance3D).mesh = _hand_mesh(0.26, 0.05)
-		_hour.position = Vector3(0, 0, 0.085)
-		_clock.add_child(_hour)
-		_minute = MeshInstance3D.new()
-		(_minute as MeshInstance3D).mesh = _hand_mesh(0.4, 0.035)
-		_minute.position = Vector3(0, 0, 0.1)
-		_clock.add_child(_minute)
-		var grate := MeshInstance3D.new()
-		grate.mesh = _grate_mesh()
-		grate.position = Vector3(0, 0.2, 0.3)
-		chest.add_child(grate)
-		_furnace = MeshInstance3D.new()
-		_furnace.mesh = Props._sphere()
-		_furnace.material_override = _mat("ember")
-		_furnace.scale = Vector3(0.17, 0.17, 0.1)
-		_furnace.position = Vector3(0, 0.2, 0.25)
-		_furnace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		chest.add_child(_furnace)
+		if not sculpted:
+			_clock = Node3D.new()
+			_clock.position = Vector3(0, 0.95, -0.42)
+			_clock.rotation.x = -0.6   # tipped back to face up at the camera
+			chest.add_child(_clock)
+			var wheel := MeshInstance3D.new()
+			wheel.mesh = _clock_mesh()
+			_clock.add_child(wheel)
+			_hour = MeshInstance3D.new()
+			(_hour as MeshInstance3D).mesh = _hand_mesh(0.26, 0.05)
+			_hour.position = Vector3(0, 0, 0.085)
+			_clock.add_child(_hour)
+			_minute = MeshInstance3D.new()
+			(_minute as MeshInstance3D).mesh = _hand_mesh(0.4, 0.035)
+			_minute.position = Vector3(0, 0, 0.1)
+			_clock.add_child(_minute)
+			var grate := MeshInstance3D.new()
+			grate.mesh = _grate_mesh()
+			grate.position = Vector3(0, 0.2, 0.3)
+			chest.add_child(grate)
+			_furnace = MeshInstance3D.new()
+			_furnace.mesh = Props._sphere()
+			_furnace.material_override = _mat("ember")
+			_furnace.scale = Vector3(0.17, 0.17, 0.1)
+			_furnace.position = Vector3(0, 0.2, 0.25)
+			_furnace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			chest.add_child(_furnace)
 		_furnace_glow = _glow(chest, 1.5)
 		_furnace_glow.position = Vector3(0, 0.2, 0.42)
 		_furnace_light = OmniLight3D.new()
@@ -532,13 +537,14 @@ func _dress() -> void:
 		_furnace_light.shadow_enabled = false
 		add_child(_furnace_light)
 		_furnace_light.position = Vector3(0, 1.9, 0)
-		for sx in [-1.0, 1.0]:
-			var st := MeshInstance3D.new()
-			st.mesh = _stack_mesh()
-			st.position = Vector3(sx * 0.4, 0.42, -0.2)
-			st.rotation = Vector3(-0.2, 0, -sx * 0.5)
-			chest.add_child(st)
-			_stacks.append(st)
+		if not sculpted:
+			for sx in [-1.0, 1.0]:
+				var st := MeshInstance3D.new()
+				st.mesh = _stack_mesh()
+				st.position = Vector3(sx * 0.4, 0.42, -0.2)
+				st.rotation = Vector3(-0.2, 0, -sx * 0.5)
+				chest.add_child(st)
+				_stacks.append(st)
 	if skel.find_bone("handslot.r") >= 0:
 		var hand := BoneAttachment3D.new()
 		skel.add_child(hand)
@@ -604,7 +610,7 @@ func _process(delta: float) -> void:
 		var f := 1.0 + 0.12 * sin(_t * 9.0) + 0.08 * sin(_t * 23.0)
 		_furnace_glow.scale = Vector3.ONE * f * (1.35 if _enraged else 1.0)
 		if _furnace_light:
-			_furnace_light.global_position = _furnace.global_position + global_basis.z * -0.9 + Vector3.UP * 0.2
+			_furnace_light.global_position = (_furnace if _furnace else _furnace_glow).global_position + global_basis.z * -0.9 + Vector3.UP * 0.2
 			_furnace_light.light_energy = (2.2 if not _enraged else 3.0) * f
 	_puff -= delta
 	if _puff <= 0.0 and not _stacks.is_empty():

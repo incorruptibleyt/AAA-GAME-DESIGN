@@ -37,11 +37,21 @@ def _islands(me):
                 if w.index not in seen: seen.add(w.index); st.append(w)
         out.append(isl)
     bm.free(); return out
-if C.get("shift_islands") or C.get("list_islands") or C.get("set_islands_y"):
+if C.get("shift_islands") or C.get("list_islands") or C.get("set_islands_y") or C.get("delete_islands"):
     isl=_islands(me); P=np.array([v.co[:] for v in me.vertices])
     for ix in sorted(isl,key=len,reverse=True)[:40]:
         c=P[ix].mean(0); lo=P[ix].min(0); hi=P[ix].max(0)
         print("ISLAND",len(ix),"c",np.round(c,2),"lo",np.round(lo,2),"hi",np.round(hi,2))
+    if C.get("delete_islands"):   # whole pieces whose centre matches (a prop lying apart)
+        import bmesh
+        kill=set()
+        for ix in isl:
+            x,y,z=P[ix].mean(0)
+            if eval(C["delete_islands"]): kill.update(ix)
+        bm=bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+        bmesh.ops.delete(bm,geom=[bm.verts[i] for i in kill],context='VERTS'); bm.to_mesh(me); bm.free(); me.update()
+        print("DELETE_ISLANDS",len(kill))
+        isl=_islands(me); P=np.array([v.co[:] for v in me.vertices])
     for cond,ty in C.get("set_islands_y",[]):   # move whole pieces to depth ty (Rodin's floating layers)
         n=0
         for ix in isl:
