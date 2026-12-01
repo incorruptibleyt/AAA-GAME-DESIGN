@@ -865,17 +865,26 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 	# is a factor on health that already grows with the floor. Say how hard it is instead,
 	# and name the Eclipse tier's own prize, which nothing on this screen mentioned.)
 	var unit := Events.word("unit", e)
-	var line := "Floor %d  ·  %d blessings  ·  %d %s" % [int(tier.floor), int(tier.gifts), shards, unit]
+	# v517 (review of 509, fix 9: "each tier row is 4 lines, the same sentence three times"):
+	# one line under the name, the reward in it: what it pays today, and the casket's name.
+	var line := "Floor %d  ·  %d blessings" % [int(tier.floor), int(tier.gifts)]
+	var pay := ""
+	if open:
+		if won:
+			pay = "won today, %d again" % roundi(shards / 3.0)
+		else:
+			pay = "%d %s +50%%" % [shards, unit] + ((" + " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else "")
+	elif not live:
+		pay = "opens with the event"
+	else:
+		pay = "%d %s" % [shards, unit]
 	if eclipse:
 		var gk: Array = Events.top_look(e)
-		line += "\nPrize: %s glow" % Events.word("top", e) + ("  ·  OWNED" if Events.has_look(cfg, str(gk[0]), str(gk[1])) else "")
-	texts.add_child(Hud.label(line, 14, TEXT if open else DIM, HORIZONTAL_ALIGNMENT_LEFT))
-	var note := ""
-	if open:
-		note = ("Won today  ·  pays %d again" % roundi(shards / 3.0)) if won else ("First win today: +50%% %s" % unit + ((" and a " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else ""))
-	elif not live:
-		note = "Opens with the event"
-	texts.add_child(Hud.label(note, 14, GOLD if open and not won else DIM, HORIZONTAL_ALIGNMENT_LEFT))
+		if not Events.has_look(cfg, str(gk[0]), str(gk[1])):
+			pay += " + %s glow" % Events.word("top", e)
+	var info := Hud.label(line + "  ·  " + pay, 14, (GOLD if not won else TEXT) if open else DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	texts.add_child(info)
 	if open:
 		# (v509: a tier already beaten says AGAIN in slate; FIGHT in gold is for the next one)
 		var b := Hud.button("AGAIN" if beaten else "FIGHT", 22, Color(0.45, 0.16, 0.12, 0.97), Color(1, 0.75, 0.4))

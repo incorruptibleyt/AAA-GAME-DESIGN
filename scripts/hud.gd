@@ -8963,8 +8963,9 @@ func _update_pay(delta: float) -> void:
 	for i in _tally.size():
 		if _tally[i].begins_with("Coins this run") and _tile_of.has(i):
 			var tile := ((_end_tile_vals[int(_tile_of[i])][0] as Label).get_parent().get_parent()) as Control
-			# (v495: from the tile's right edge, into the gutter at the screen's edge)
-			_payout.pay(tile.global_position + Vector2(tile.size.x, tile.size.y * 0.3), Game.run_coins)
+			# (v495: from the tile's right edge, into the gutter at the screen's edge; v517: from
+			# its lower edge, so the rope runs under the tile row, never over the words)
+			_payout.pay(tile.global_position + Vector2(tile.size.x * 0.7, tile.size.y + 14.0), Game.run_coins)
 			return
 
 

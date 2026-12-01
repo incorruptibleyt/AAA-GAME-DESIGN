@@ -880,8 +880,11 @@ func _show_token(at: Vector3, s: float, grow: float, glow := 0.5) -> void:
 	_token.position = at + Vector3(0, 0.03 * sin(t * 2.4), 0)
 	_token.scale = Vector3.ONE * grow
 	# A fast spin as it comes out, slowing to face you and rock gently.
-	var spin := 13.0 * exp(-3.2 * maxf(s, 0.0))
-	_token.rotation = Vector3(0, spin + 0.4 * sin(t * 1.3) * (1.0 - exp(-2.0 * maxf(s, 0.0))), 0)
+	# (v517, review of 509 fix 9: "the hero rises with its back to the camera": a hero wearing
+	# the new look stops turning at once and faces you, only the small rock left)
+	var spin := (TAU * exp(-9.0 * maxf(s, 0.0))) if _prize == "look" else 13.0 * exp(-3.2 * maxf(s, 0.0))
+	var rock := 0.15 if _prize == "look" else 0.4   # (a hero in a new look only sways, so the look stays in view)
+	_token.rotation = Vector3(0, spin + rock * sin(t * 1.3) * (1.0 - exp(-2.0 * maxf(s, 0.0))), 0)
 	_token_glow.position = _token.position
 	_token_glow_mat.set_shader_parameter("power", (glow + 0.06 * sin(t * 5.0)) * grow)
 	_token_light.position = _token.position + Vector3(0, 0.2, 0.9)
