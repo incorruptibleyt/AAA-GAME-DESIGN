@@ -332,6 +332,12 @@ func _show_tab(slot: String, to_top := false) -> void:
 	# Blood Moon looks show while the event is on (or coming), and for good once won.
 	var event_on := Events.active() or not Events.coming().is_empty()
 	var list := HeroStyle.items(_id).filter(func(it: Dictionary) -> bool:
+		# (v520, review of 519: since v516 the Bazaar no longer sells glows, so a glow whose
+		# only way in was the Bazaar is not shown unless you already own it; its card said
+		# "BAZAAR · 600" for a look no shop would ever offer)
+		if it.slot in Bazaar.NOT_SOLD and it.has("bazaar") and not _got(it) \
+				and not (it.has("drop") or it.has("feat") or it.has("event") or it.has("race") or it.has("road") or it.get("pass", false)):
+			return false
 		if slot == "new":
 			return _is_new(it)
 		return it.slot == slot and (not it.has("event") or (event_on and str(it.event) == str(Events.ev().id)) or _got(it)))

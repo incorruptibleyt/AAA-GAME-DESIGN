@@ -469,7 +469,9 @@ func _update_reveal(delta: float) -> void:
 	# In, hold, back out.
 	var z := smoothstep(0.0, 0.18, x) * (1.0 - smoothstep(0.8, 1.0, x))
 	var a := _framing()
-	var b := _zoomed(_reveal_slot)
+	# (v520, review of 519: the glow's look-down-at-the-feet framing is for browsing the Style
+	# tab only; a reveal (a Feat, a drop) keeps the whole hero, face and ring, in the picture)
+	var b := _zoomed("" if _reveal_slot == "glow" else _reveal_slot)
 	var eye: Vector3 = a[0].lerp(b[0], z)
 	var at: Vector3 = a[1].lerp(b[1], z)
 	_cam.transform = Transform3D(Basis.looking_at(at - eye), eye)
