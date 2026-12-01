@@ -8,7 +8,9 @@ extends RefCounted
 const DIR := "res://art/original/foes/%s.glb"
 ## How much bigger a sculpt is drawn than its KayKit skeleton, so it keeps the size the old
 ## body had with its bone scales and code-built robes (checked side by side in a fight).
-const SIZE := {"lich": 1.35}
+const SIZE := {"lich": 1.35, "tidecaller": 1.6}
+## Code-built extras a sculpt keeps (character_visual.gd drops the rest).
+const KEEP := {"tidecaller": ["weapon", "overlay"]}
 
 
 static func path(id: String) -> String:

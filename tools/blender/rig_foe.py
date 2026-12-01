@@ -24,6 +24,11 @@ co[:,0]-=(co[:,0].max()+co[:,0].min())/2+C.get("dx",0)
 co[:,1]-=C.get("dy",0)
 for v,c in zip(me.vertices,co): v.co=c
 me.update()
+if C.get("delete"):
+    import bmesh
+    bm=bmesh.new(); bm.from_mesh(me)
+    kill=[v for v in bm.verts if eval(C["delete"],{},{"x":v.co.x,"y":v.co.y,"z":v.co.z})]
+    print("DELETE",len(kill)); bmesh.ops.delete(bm,geom=kill,context='VERTS'); bm.to_mesh(me); bm.free(); me.update()
 tris=sum(len(p.vertices)-2 for p in me.polygons)
 d=ai.modifiers.new("dec",'DECIMATE'); d.ratio=min(1.0,TRIS/tris)
 bpy.context.view_layer.objects.active=ai; ai.select_set(True); bpy.ops.object.modifier_apply(modifier="dec")
@@ -40,6 +45,19 @@ for ax in (0,1):
     bl=acc/7
 px[...,:3]=np.clip(rgb+C.get("sharpen",0.7)*(rgb-bl),0,1)
 px[...,:3]=np.clip((px[...,:3]-0.5)*C.get("contrast",1.08)+0.5,0,1)
+for hmin,hmax,nh,sm in C.get("recolor",[]):
+    import colorsys
+    r,g,b=px[...,0],px[...,1],px[...,2]
+    mx=np.max(px[...,:3],axis=2); mn=np.min(px[...,:3],axis=2); d=mx-mn+1e-6
+    h=np.where(mx==r,((g-b)/d)%6,np.where(mx==g,(b-r)/d+2,(r-g)/d+4))/6.0
+    s_=np.where(mx>0,d/(mx+1e-6),0)
+    sel=(((h>=hmin)&(h<=hmax)) if hmin<=hmax else ((h>=hmin)|(h<=hmax)))&(s_>0.12)
+    print("RECOLOR",hmin,hmax,sel.sum())
+    hh=np.full_like(h,nh); ss=np.clip(s_*sm,0,1); vv=mx
+    i=np.floor(hh*6).astype(int)%6; f=hh*6-np.floor(hh*6)
+    p=vv*(1-ss); q=vv*(1-f*ss); t=vv*(1-(1-f)*ss)
+    rgb=np.stack([np.choose(i,[vv,q,p,p,t,vv]),np.choose(i,[t,vv,vv,q,p,p]),np.choose(i,[p,p,t,vv,vv,q])],-1)
+    px[sel,:3]=rgb[sel]
 tex.pixels=px.ravel().tolist(); tex.update(); tex.filepath_raw='//%s_diffuse.png'%ai.name; tex.file_format='PNG'; tex.save()
 # arms to the sculpt's hands
 bpy.ops.object.select_all(action='DESELECT')

@@ -246,7 +246,7 @@ func _dress_model(look: Dictionary) -> void:
 	# Art overhaul (Dec 2026): a sculpted body replaces the KayKit body and the code-built parts
 	# (foe_sculpt.gd); `sculpt_keep` lists the code extras it still wants (e.g. "weapon").
 	var sculpted := look.has("sculpt") and FoeSculpt.dress(_model, look.sculpt)
-	var keep: Array = look.get("sculpt_keep", [])
+	var keep: Array = look.get("sculpt_keep", FoeSculpt.KEEP.get(look.get("sculpt", ""), []))
 	if sculpted:
 		if look.has("shape") and look.shape.has("lift") and not "shape" in keep:
 			look.shape = {"lift": look.shape.lift}   # (a floating foe still floats; the sculpt is its build)
