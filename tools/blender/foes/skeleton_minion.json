@@ -1,0 +1,1 @@
+{"kaykit": "Skeleton_Minion", "scale": 1.16, "rules": [["z>1.3", {"head": 1.0}], ["z>1.15 and abs(x)<0.5", {"head": 1.0}], ["z<0.45 and abs(x)<0.3", {"hips": 1.0}]], "src": "SCRATCH/ai/foes/skeleton_minion.glb", "out": "SCRATCH/rig/out/skeleton_minion.glb", "name": "skeleton_minion", "delete_islands": "x>0.55 and z<0.6", "turn": true}

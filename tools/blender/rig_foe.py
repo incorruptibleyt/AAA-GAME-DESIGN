@@ -20,6 +20,8 @@ for o in list(bpy.data.objects):
 me=ai.data
 co=np.array([v.co[:] for v in me.vertices])
 co=(co-[0,0,C.get("zmin",co[:,2].min())])*C["scale"]
+if C.get("turn"):   # the sculpt faced the wrong way (Rodin turned a 3/4 input round)
+    co[:,0]*=-1; co[:,1]*=-1
 co[:,0]-=(co[:,0].max()+co[:,0].min())/2+C.get("dx",0)
 co[:,1]-=C.get("dy",0)
 for v,c in zip(me.vertices,co): v.co=c

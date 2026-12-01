@@ -1,0 +1,1 @@
+{"kaykit": "Skeleton_Mage", "scale": 1.15, "rules": [["z>0.93 and abs(y)<0.75", {"head": 1.0}], ["z<0.6 and abs(x)<0.4", {"hips": 1.0}]], "src": "SCRATCH/ai/foes/skeleton_mage.glb", "out": "SCRATCH/rig/out/skeleton_mage.glb", "name": "skeleton_mage", "turn": true}

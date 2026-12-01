@@ -1,0 +1,1 @@
+{"kaykit": "Skeleton_Warrior", "scale": 1.1, "rules": [["z>1.1 and abs(x)<0.5", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]], "src": "SCRATCH/ai/foes/skeleton_warrior.glb", "out": "SCRATCH/rig/out/skeleton_warrior.glb", "name": "skeleton_warrior", "turn": true}

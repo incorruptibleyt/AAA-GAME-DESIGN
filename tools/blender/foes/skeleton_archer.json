@@ -1,0 +1,1 @@
+{"kaykit": "Skeleton_Rogue", "scale": 1.18, "rules": [["x<-0.48", {"hand.r": 1.0}], ["z>1.02 and abs(x)<0.45", {"head": 1.0}], ["z<0.45 and abs(x)<0.35", {"hips": 1.0}]], "src": "SCRATCH/ai/foes/skeleton_archer.glb", "out": "SCRATCH/rig/out/skeleton_archer.glb", "name": "skeleton_archer"}

@@ -8,7 +8,7 @@ extends RefCounted
 const DIR := "res://art/original/foes/%s.glb"
 ## How much bigger a sculpt is drawn than its KayKit skeleton, so it keeps the size the old
 ## body had with its bone scales and code-built robes (checked side by side in a fight).
-const SIZE := {"lich": 1.35, "tidecaller": 1.4, "sporemother": 1.15, "sand_pharaoh": 1.1, "archivist": 1.1, "blood_queen": 1.5, "krampus": 1.2, "cinder_colossus": 1.85, "star_eater": 1.4}
+const SIZE := {"lich": 1.35, "tidecaller": 1.4, "sporemother": 1.15, "sand_pharaoh": 1.1, "archivist": 1.1, "blood_queen": 1.5, "krampus": 1.2, "cinder_colossus": 1.85, "star_eater": 1.4, "skeleton_warrior": 1.35, "skeleton_mage": 1.15, "skeleton_minion": 1.1}
 ## Critic review of the sculpts (Dec 1): a few were washed out by the rim light or blown out by
 ## their glow, so both are softer by default, with a few foes set on their own.
 const RIM := {"lich": 0.1, "forgemaster": 0.15}
@@ -16,7 +16,7 @@ const GLOW := {"forgemaster": 0.9, "blood_queen": 1.0, "archivist": 1.0}
 ## A sculpt's own bone scales (BodyShape), e.g. sturdier legs under a huge iron chest.
 const SHAPE := {"forgemaster": {"scale": {"upperleg.l": Vector3(1.35, 1.0, 1.35), "upperleg.r": Vector3(1.35, 1.0, 1.35)}}}
 ## Code-built extras a sculpt keeps (character_visual.gd drops the rest).
-const KEEP := {"tidecaller": ["weapon"]}
+const KEEP := {"tidecaller": ["weapon"], "skeleton_minion": ["weapon"], "skeleton_warrior": ["weapon"]}
 
 
 static func path(id: String) -> String:

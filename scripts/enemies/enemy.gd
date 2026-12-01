@@ -893,6 +893,8 @@ func _think(_hero: Hero, _delta: float) -> void:
 ## on the head bone, drawn unlit, so a face reads from the run camera on a dark or burning
 ## floor (a charred Cinder skull or a skull in a deep hood was a dark lump).
 func glow_eyes(col: Color, size := 0.1, at := Vector3(0.16, 0.5, 0.4)) -> void:
+	if FoeSculpt.has((get_script() as Script).resource_path.get_file().get_basename()):
+		return   # a sculpted body has its own glowing eyes (art overhaul)
 	var skel := Art._find_skeleton(visual)
 	if skel == null or skel.find_bone("head") < 0:
 		return

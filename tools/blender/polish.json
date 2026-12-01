@@ -233,5 +233,49 @@
    180
   ],
   "area": 0.004
+ },
+ "skeleton_warrior": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   22,
+   34,
+   140,
+   170
+  ],
+  "area": 0.003
+ },
+ "skeleton_archer": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   22,
+   34,
+   140,
+   170
+  ],
+  "area": 0.003
+ },
+ "skeleton_mage": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   22,
+   34,
+   140,
+   170
+  ],
+  "area": 0.003
+ },
+ "skeleton_minion": {
+  "sat": 1.15,
+  "contrast": 1.15,
+  "hue": [
+   22,
+   34,
+   140,
+   170
+  ],
+  "area": 0.003
  }
 }
