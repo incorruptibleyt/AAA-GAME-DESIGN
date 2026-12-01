@@ -155,7 +155,7 @@ static func _king(skel: Skeleton3D) -> void:
 
 
 ## Version 405 (fix 5): a face of his own over the grunt's skull: a heavy dark brow, deep
-## glowing red eyes, gold cheek guards and a long bone beard of spikes under his jaw.
+## glowing red eyes and gold cheek guards.
 static func _king_face(skel: Skeleton3D) -> void:
 	var h := FoeBodies._on(skel, "head")
 	if h == null:
@@ -169,11 +169,7 @@ static func _king_face(skel: Skeleton3D) -> void:
 		eye.scale = Vector3(1.2, 0.8, 0.5)
 		var cheek := U.box(h, Vector3(0.1, 0.36, 0.3), _m("gold"), Vector3(side * 0.42, 0.34, 0.2))
 		cheek.rotation = Vector3(0.2, 0, side * 0.15)
-	for k in 5:
-		var x := (k - 2) * 0.11
-		var bl := 0.42 - 0.08 * absf(k - 2)
-		var b := U.cone(h, 0.06, bl, _m("bone"), Vector3(x, 0.16 - bl, 0.36))   # (flipped round its middle: base at the point)
-		b.rotation = Vector3(PI - 0.45, 0, x * 0.8)
+	# (Dec 1 2026: the bone-spike beard under his jaw read as a second row of teeth; Jesse chose to remove it)
 	FeatHeads.bake(h, "boss king face")
 
 

@@ -7,6 +7,7 @@ MODE = sys.argv[1]
 OUT = sys.argv[2]
 CAM = sys.argv[3] if len(sys.argv) > 3 else "front"
 SMOOTHBODY = "smooth" in sys.argv
+NOBEARD = "beard" not in sys.argv   # (Jesse Dec 1: the bone beard read as teeth; removed)
 KK = "/home/user/AAA-GAME-DESIGN/art/kaykit/characters/Skeleton_Warrior.glb"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -382,7 +383,7 @@ def build_proof():
     tsp.bezier_points[0].co = (0, 1, 0); tsp.bezier_points[1].co = (1, 0.05, 0)
     for p in tsp.bezier_points: p.handle_left_type = p.handle_right_type = 'AUTO'
     tapo = link(bpy.data.objects.new("taperobj", tap))
-    for k in range(5):
+    for k in (range(0) if NOBEARD else range(5)):
         x = (k - 2) * 0.11
         bl = 0.42 - 0.08 * abs(k - 2)
         cd = bpy.data.curves.new("tusk", 'CURVE'); cd.dimensions = '3D'
