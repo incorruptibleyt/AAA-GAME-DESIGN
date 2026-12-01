@@ -87,6 +87,11 @@ func _think(hero: Hero, delta: float) -> void:
 				_bell.rotation.z = 0.0
 			FrostRing.ring(global_position, ICE, kind_name())
 		return
+	# (bug-fix pass Dec 1: behind a pillar it steps round until the hero can see it, instead of
+	# keeping its distance out of reach until the 7 s rescue jumps it out)
+	if hidden_from_hero():
+		walk(to, delta)
+		return
 	_ring -= delta
 	if to.length() > 8.0:
 		walk(to, delta)

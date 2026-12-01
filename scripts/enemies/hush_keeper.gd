@@ -303,6 +303,11 @@ func _think(hero: Hero, delta: float) -> void:
 		if randf() < delta * 12.0 and _quill:
 			Fx.magic(_quill.global_position, TEAL, 1)
 		return
+	# (bug-fix pass Dec 1: behind a pillar it steps round until the hero can see it, instead of
+	# keeping its distance out of reach until the 7 s rescue jumps it out)
+	if hidden_from_hero():
+		walk(to, delta)
+		return
 	if to.length() > 8.0:
 		walk(to, delta)
 	elif to.length() < 4.5:

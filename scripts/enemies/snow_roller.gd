@@ -62,6 +62,11 @@ func _think(hero: Hero, delta: float) -> void:
 		if _aiming <= 0.0:
 			_shove()
 		return
+	# (bug-fix pass Dec 1: behind a pillar it steps round until the hero can see it, instead of
+	# keeping its distance out of reach until the 7 s rescue jumps it out)
+	if hidden_from_hero():
+		walk(to, delta)
+		return
 	_pack -= delta
 	_set_ball(1.0 - _pack / PACK)
 	if to.length() > 8.0:

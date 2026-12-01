@@ -27,6 +27,11 @@ func _setup() -> void:
 	make_visual(look)
 
 
+var _held := 0.0
+var _side_left := 0.0
+var _side_sign := 1.0
+
+
 func _think(hero: Hero, delta: float) -> void:
 	var to := hero.global_position - global_position
 	to.y = 0.0
@@ -36,7 +41,19 @@ func _think(hero: Hero, delta: float) -> void:
 	# ran on the spot until the 7 s rescue moved it.)
 	if hidden_from_hero() and _charging <= 0.0:
 		move_speed = 1.3 * Game.speed_scale()
-		walk(to, delta, 1.0)
+		# (bug-fix pass Dec 1: when the way round finds nothing it walked into the pillar and
+		# stood still until the 7 s rescue; now, held in place for a second, it sidesteps)
+		if _side_left > 0.0:
+			_side_left -= delta
+			walk(to.cross(Vector3.UP) * _side_sign, delta, 1.0)
+		else:
+			var before := global_position
+			walk(to, delta, 1.0)
+			_held = _held + delta if before.distance_to(global_position) < 0.3 * move_speed * delta else 0.0
+			if _held > 1.0:
+				_held = 0.0
+				_side_left = 1.2
+				_side_sign = -_side_sign
 		move_speed = 0.0
 		return
 	stand(delta)

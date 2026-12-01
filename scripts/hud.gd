@@ -2642,6 +2642,10 @@ func close_drops() -> void:
 	_drops.close()
 
 
+func back_drops() -> void:
+	_drops.back()
+
+
 func drops_visible() -> bool:
 	return _drops.visible
 
