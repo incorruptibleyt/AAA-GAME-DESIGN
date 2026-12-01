@@ -359,7 +359,12 @@ func _process(delta: float) -> void:
 		# (v493, review of 489 fix 4: a hero's hit pops white, a critical one gold and bigger;
 		# a pop in the hero's own colour read as a gold coin next to the real ones)
 		var pop_col: Color = (Color(1.0, 0.8, 0.28) if crit else Color.WHITE.lerp(_col, 0.15)) if owner_team == Actor.Team.HERO else _col
-		Fx.impact(Vector3(next.x, global_position.y, next.z), pop_col, radius * (6.0 if crit else 4.0))
+		# v500 (review of 499, fix 1): a white pop four shot-widths across blew out to a flat
+		# cream disc over the face it hit ("a snowball"). The hero's pop is small and in the
+		# shot's own tint; the white is the star glints (Fx.hit_sparks) and the body flash.
+		if owner_team == Actor.Team.HERO:
+			pop_col = Color(1.0, 0.8, 0.28) if crit else _col.lerp(Color.WHITE, 0.35)
+		Fx.impact(Vector3(next.x, global_position.y, next.z), pop_col, radius * ((3.0 if crit else 2.0) if owner_team == Actor.Team.HERO else 4.0))
 		if a is Hero:
 			Game.hit_source = source
 		if _back:
