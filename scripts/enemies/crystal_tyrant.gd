@@ -490,7 +490,16 @@ static func _spike_mesh() -> ArrayMesh:
 
 func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
-	if skel and skel.find_bone("head") >= 0:
+	# (Art overhaul: the sculpted Tyrant has its own crystal crown, face, back and fists; the
+	# old ones are skipped, only an empty point at its right fist is kept for the sparks.)
+	var sculpted := FoeSculpt.has("crystal_tyrant")
+	if skel and skel.find_bone("handslot.r") >= 0 and sculpted:
+		var at := BoneAttachment3D.new()
+		skel.add_child(at)
+		at.bone_name = "handslot.r"
+		_fist = Node3D.new()
+		at.add_child(_fist)
+	if skel and skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
 		head.bone_name = "head"
@@ -527,7 +536,7 @@ func _dress() -> void:
 		BossBodies._gem(face, Vector3(0, 0.275, 0.2), Vector3(0.07, 0.3, 0.1), _mat("socket"), 6, Vector3(0, 0, PI * 0.5))
 		BossBodies._gem(face, Vector3(0, 0.275, 0.235), Vector3(0.025, 0.22, 0.03), _mat("eye"), 6, Vector3(0, 0, PI * 0.5))
 		FeatHeads.bake(face, "boss tyrant face")
-	if skel and skel.find_bone("chest") >= 0:
+	if skel and skel.find_bone("chest") >= 0 and not sculpted:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
 		chest.bone_name = "chest"
@@ -536,7 +545,7 @@ func _dress() -> void:
 		var ridge := MeshInstance3D.new()
 		ridge.mesh = _ridge_mesh()
 		_ridge.add_child(ridge)
-	if skel and skel.find_bone("handslot.r") >= 0:
+	if skel and skel.find_bone("handslot.r") >= 0 and not sculpted:
 		var hand := BoneAttachment3D.new()
 		skel.add_child(hand)
 		hand.bone_name = "handslot.r"
@@ -548,7 +557,7 @@ func _dress() -> void:
 		_fist.add_child(fist)
 	# v435: its left hand crystal-crusted too (a bare round knob read as a bubble), and a
 	# violet glow on the floor under it, so its dark crystal body stands off the mine floor.
-	if skel and skel.find_bone("handslot.l") >= 0:
+	if skel and skel.find_bone("handslot.l") >= 0 and not sculpted:
 		var lh := BoneAttachment3D.new()
 		skel.add_child(lh)
 		lh.bone_name = "handslot.l"

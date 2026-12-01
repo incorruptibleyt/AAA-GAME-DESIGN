@@ -78,5 +78,23 @@
   "clean": 3,
   "contrast": 1.2,
   "sat": 1.25
+ },
+ "crystal_tyrant": {
+  "sat": 1.15,
+  "contrast": 1.2,
+  "spots": [
+   [
+    852,
+    727,
+    14,
+    "#ff4fd8"
+   ],
+   [
+    818,
+    776,
+    14,
+    "#ff4fd8"
+   ]
+  ]
  }
 }

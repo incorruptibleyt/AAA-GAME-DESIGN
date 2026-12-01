@@ -19,7 +19,7 @@ for o in list(bpy.data.objects):
     if o not in (ai,arm): bpy.data.objects.remove(o)
 me=ai.data
 co=np.array([v.co[:] for v in me.vertices])
-co=(co-[0,0,co[:,2].min()])*C["scale"]
+co=(co-[0,0,C.get("zmin",co[:,2].min())])*C["scale"]
 co[:,0]-=(co[:,0].max()+co[:,0].min())/2+C.get("dx",0)
 co[:,1]-=C.get("dy",0)
 for v,c in zip(me.vertices,co): v.co=c
