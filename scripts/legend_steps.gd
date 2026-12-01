@@ -27,6 +27,7 @@ extends Node3D
 var kind := "ember_steps"
 
 const STRIDE := 0.62   # metres between two steps
+const STAGE_ARC := 7     # (v504: stars in one arc on the pedestal)
 const POOL := 18   # marks kept at once (the oldest is reused)
 const FOOT_GAP := 0.17   # each foot this far from the middle of the path
 
@@ -77,8 +78,24 @@ func _process(delta: float) -> void:
 			m.age += delta
 			_fade(m)
 	if _staged:
-		# A line of steps out from the hero's feet towards the camera, again and again.
 		_stage_t += delta
+		if kind == "star_steps":
+			# Version 504 (review of 499, fix 4, "previews that sell"): Stardust Steps walk a
+			# wide arc round the front of the pedestal, one star every third of a second, so the
+			# picture shows the constellation it promises (four steps packed at the boots were
+			# one white smear). A short rest at the end, then a new arc.
+			var n := _stage_i % (STAGE_ARC + 2)
+			if _stage_t > 0.3:
+				_stage_t = 0.0
+				_stage_i += 1
+				if n < STAGE_ARC:
+					if n == 0:
+						_prev_at = Vector3(INF, 0, 0)
+					var a := lerpf(-1.25, 1.25, float(n) / float(STAGE_ARC - 1))
+					var r := 1.05 + (0.12 if n % 2 == 0 else -0.1)
+					_put(Vector3(sin(a) * r, 0.012, -cos(a) * r * 0.85), a - PI / 2.0)
+			return
+		# A line of steps out from the hero's feet towards the camera, again and again.
 		if _stage_t > 0.42:
 			_stage_t = 0.0
 			# (walking across the front of the pedestal, right to left on the screen)
@@ -121,7 +138,9 @@ func _put(at: Vector3, yaw: float) -> void:
 	if _staged:
 		# The pedestal is seen almost side on, where a mark flat on the floor is a thin line:
 		# there the steps are drawn bigger and tipped up towards the camera, floating a little.
-		n.basis = Basis(Vector3.RIGHT, -0.65) * Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * 1.35)
+		# (v504: Stardust Steps smaller there: at 1.35 each star's ring and flash ran into the
+		# next, and the arc read as one white smear)
+		n.basis = Basis(Vector3.RIGHT, -0.65) * Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * (0.62 if kind == "star_steps" else 1.35))
 		n.position.y = 0.16
 		if n.has_node("Heat"):
 			n.get_node("Heat").visible = false
@@ -274,12 +293,12 @@ func _star_put(m: Dictionary, at: Vector3) -> void:
 	var ln: MeshInstance3D = m.line_q
 	var d := at - _prev_at
 	d.y = 0.0
-	ln.visible = d.length() > 0.2 and d.length() < 1.6
+	ln.visible = d.length() > 0.2 and d.length() < (1.6 if not _staged else 0.9)
 	if ln.visible:
 		var mid := (at + _prev_at) * 0.5
 		var b := Basis(Vector3.UP, atan2(d.x, d.z)) * Basis.from_scale(Vector3(1.0, 1.0, d.length()))
 		if _staged:
-			b = Basis(Vector3.RIGHT, -0.65) * b * Basis.from_scale(Vector3(1.35, 1.0, 1.0))
+			b = Basis(Vector3.RIGHT, -0.65) * b * Basis.from_scale(Vector3(0.62 if kind == "star_steps" else 1.35, 1.0, 1.0))
 			mid.y = 0.16
 		ln.transform = Transform3D(b, mid + Vector3(0, 0.003, 0))
 	_prev_at = at
@@ -299,7 +318,7 @@ func _star_fade(m: Dictionary, t: float) -> void:
 	var pop := minf(1.0, t / 0.1)
 	var s := pop * (1.0 + 0.45 * sin(minf(t / 0.32, 1.0) * PI) ) * (0.25 + 0.75 * out)
 	s *= 1.0 + 0.08 * sin(t * 9.0 + m.seed)
-	(m.star_q as Node3D).scale = Vector3.ONE * (0.18 if _staged else 0.42) * s   # (v334: slimmer points, drawn bigger)
+	(m.star_q as Node3D).scale = Vector3.ONE * (0.5 if _staged else 0.42) * s   # (v334: slimmer points, drawn bigger; v504: 0.18 on the pedestal was a speck)
 	(m.star_q as Node3D).rotation.y += 0.01
 	(m.star as ShaderMaterial).set_shader_parameter("alpha", minf(1.0, t * 12.0) * minf(1.0, out * 1.6))
 	(m.glow as StandardMaterial3D).albedo_color.a = (0.55 + 0.25 * sin(t * 6.0 + m.seed)) * out * pop + 0.5 * (1.0 - smoothstep(0.0, 0.3, t))
