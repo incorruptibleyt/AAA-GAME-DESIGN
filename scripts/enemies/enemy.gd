@@ -1399,8 +1399,13 @@ func _separate() -> void:
 		# camera's side of the hero stood right between the player and their hero (the Rogue
 		# was hidden 16% of a floor-5 fight). It slides round the hero, at the same distance,
 		# to the side it is already on, so a crowd rings the hero instead of covering them.
-		if radius <= 0.8 and dh.z > 0.3 and absf(dh.x) < KEEP_SIDE and sqh < KEEP_NEAR * KEEP_NEAR:
-			var turn := KEEP_TURN * (1.0 - absf(dh.x) / KEEP_SIDE)
+		# Version 501 (review of 499, fix 2): elites too (a big Splitter or Mender covered the
+		# Rogue on floor 5, 10% of a fight). A wider body keeps a wider lane clear, and from
+		# nearer the hero's own row, since its bulk reaches higher up the screen.
+		var lane := KEEP_SIDE + (maxf(radius - 0.5, 0.0) * 1.2 if elite else 0.0)
+		var front := 0.12 if elite else 0.3
+		if (radius <= 0.8 or elite) and dh.z > front and absf(dh.x) < lane and sqh < KEEP_NEAR * KEEP_NEAR:
+			var turn := KEEP_TURN * (1.3 if elite else 1.0) * (1.0 - absf(dh.x) / lane)
 			var side := signf(dh.x) if absf(dh.x) > 0.02 else (1.0 if get_instance_id() % 2 == 0 else -1.0)
 			push += dh.rotated(Vector3.UP, side * turn) - dh
 	if push != Vector3.ZERO:

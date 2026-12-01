@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01r"
+const BUILD := "2026-12-01s"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1692,6 +1692,7 @@ const FRAME_AIM := 0.56
 const FRAME_HIGH := 0.36
 const FRAME_LOW := 0.75
 const FRAME_LEAN_LOW := 0.62
+const FRAME_WIDE_LOW := 0.68   # (v501: the lowest the feet go on a 3:4 screen)
 const FRAME_BOSS_LOW := 0.66
 const FRAME_ABOVE_DECK := 0.085
 const FRAME_DECK := 0.83
@@ -2070,6 +2071,10 @@ func _room_focus() -> Vector3:
 			deck = br.position.y / vis.y
 		head_min = (hud.fight_top() + 10.0) / vis.y
 	var feet_low := minf(FRAME_LOW, deck - FRAME_ABOVE_DECK)
+	# Version 501 (review of 499, fix 2): on a wide screen (3:4) the hero's feet stay well
+	# above the bottom quarter; at FRAME_LOW the near parapet and a pile in front hid them.
+	var wide_k := clampf((vis.x / maxf(vis.y, 1.0) - WIDEST) / (0.75 - WIDEST), 0.0, 1.0) if vis.y > 0.0 else 0.0
+	feet_low = minf(feet_low, lerpf(FRAME_LOW, FRAME_WIDE_LOW, wide_k))
 	var hz := hero.global_position.z
 	var z := _focus_for(hz, 0.0, FRAME_AIM)
 	var lo := -Room.HALF_L - 2.5 - top

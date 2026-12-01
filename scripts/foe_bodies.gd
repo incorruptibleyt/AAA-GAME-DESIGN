@@ -61,8 +61,9 @@ static func _m(key: String) -> Material:
 			"snow": _mats[key] = U.mat(Color(0.93, 0.97, 1.0), 0.9, 0.15)
 			"shade": _mats[key] = U.mat(Color(0.32, 0.02, 0.05), 0.7, 0.35)
 			"shade_rim": _mats[key] = U.unlit(Color(1.0, 0.18, 0.15))
-			"robe": _mats[key] = U.mat(Color(0.3, 0.16, 0.44), 0.85)
-			"robe_hem": _mats[key] = U.mat(Color(0.55, 0.3, 0.85), 0.6, 0.5)
+			"robe": _mats[key] = U.mat(Color(0.42, 0.1, 0.24), 0.85)   # (v501: wine, was violet that read as the Rogue's blue under the Abyss light)
+			"hat": _mats[key] = U.mat(Color(0.5, 0.1, 0.27), 0.8)
+			"robe_hem": _mats[key] = U.mat(Color(0.85, 0.3, 0.5), 0.6, 0.5)
 			"orb": _mats[key] = U.unlit(Color(0.85, 0.6, 1.0))
 			"orb_glow":
 				var g := U.unlit(Color(0.7, 0.35, 1.0, 0.5), U.soft_circle(), true).duplicate()
@@ -353,6 +354,12 @@ static func _quiver(skel: Skeleton3D) -> void:
 ## violet orbs circling it, out past its hat's brim.
 static func _robe(model: Node3D, skel: Skeleton3D) -> void:
 	Art.hide_parts(model, ["Skeleton_Mage_LegLeft", "Skeleton_Mage_LegRight"])
+	# Version 501 (review of 499, fix 2): the pointed hat in wine to match the robe. The
+	# model's own blue-violet hat was the Rogue's blue under the Abyss light, so a Mender pack
+	# and the Rogue ran together into one blue blob. (Set before the body's parts are joined:
+	# a part with its own material stays a part.)
+	for h in model.find_children("*Mage_Hat*", "MeshInstance3D", true, false):
+		(h as MeshInstance3D).material_override = _m("hat")
 	var a := _on(skel, "hips")
 	if a == null:
 		return
@@ -719,6 +726,12 @@ static func _sprouts(skel: Skeleton3D) -> void:
 ## out over it (they show from above), moss on them.
 static func _roots(model: Node3D, skel: Skeleton3D) -> void:
 	Art.hide_parts(model, ["Skeleton_Mage_LegLeft", "Skeleton_Mage_LegRight"])
+	# Version 501 (review of 499, fix 2): the pointed hat in wine to match the robe. The
+	# model's own blue-violet hat was the Rogue's blue under the Abyss light, so a Mender pack
+	# and the Rogue ran together into one blue blob. (Set before the body's parts are joined:
+	# a part with its own material stays a part.)
+	for h in model.find_children("*Mage_Hat*", "MeshInstance3D", true, false):
+		(h as MeshInstance3D).material_override = _m("hat")
 	var a := _on(skel, "hips")
 	if a == null:
 		return

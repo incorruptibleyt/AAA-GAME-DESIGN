@@ -296,6 +296,7 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 		h._build_sparkles()   # Masters (and the Gold glow) leave a trail of gold sparkles
 	h._build_dash_ring()
 	h._build_find_ring()
+	h._build_you_disc()
 	if h.guard:
 		h._build_guard_mark()
 	if h.charges:
@@ -2421,12 +2422,46 @@ func _update_find_ring(delta: float) -> void:
 				if d2 < FIND_NEAR * FIND_NEAR or ((a as Enemy).is_boss and d2 < FIND_BOSS * FIND_BOSS):
 					crowd += 2 if (a as Enemy).is_boss else 1
 	_find_k = move_toward(_find_k, 1.0 if crowd >= 2 else 0.0, delta * 3.0)
+	if visual != null:
+		visual.you_rim_k(_find_k)   # (v501: the white-gold edge burns brighter in a crowd)
+	if _you_disc != null:
+		_you_disc.visible = Game.state == Game.State.PLAYING and Game._lobby < 0.5 and not dead
+		(_you_disc.material_override as StandardMaterial3D).albedo_color.a = lerpf(0.55, 0.8, _find_k)
 	_find_ring.visible = _find_k > 0.01
 	if _find_ring.visible:
 		_find_t += delta
 		var beat := 0.85 + 0.15 * sin(_find_t * 6.0)
 		(_find_ring.material_override as ShaderMaterial).set_shader_parameter("k", _find_k * beat)
 		_find_ring.scale = Vector3.ONE * (1.0 + 0.05 * sin(_find_t * 6.0))
+
+
+## Version 501 (review of 499, fix 2, "hero never lost, part 2"): a soft white-gold pool of
+## light on the floor under the hero in a fight, the colour of their new edge light (no floor
+## or skeleton uses it), so the spot where the hero stands is the brightest on the floor.
+var _you_disc: MeshInstance3D
+static var _you_disc_tex: ImageTexture
+
+func _build_you_disc() -> void:
+	if _you_disc_tex == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length() / (n / 2.0)
+				var fill := clampf((1.0 - d) / 0.4, 0.0, 1.0) * 0.4
+				var edge := clampf(1.0 - absf(d - 0.8) / 0.1, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1, 1, 1, maxf(fill, edge)))
+		_you_disc_tex = ImageTexture.create_from_image(img)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = _you_disc_tex
+	m.albedo_color = Color(CharacterVisual.YOU_RIM, 0.42)
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_you_disc = U.floor_quad(self, Vector2(1.7, 1.7), m, Vector3(0, 0.035, 0))
+	_you_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_you_disc.visible = false
+	_rings.append(_you_disc)
 
 
 ## Hero Mastery level 10: a thin gold ring just inside the one in the hero's colour.

@@ -55,6 +55,28 @@ static func cell_to_world(col: int, row: int) -> Vector3:
 	return Vector3((col - (Layouts.COLUMNS - 1) * 0.5) * CELL, 0.0, (row - (Layouts.ROWS - 1) * 0.5) * CELL)
 
 
+## Version 501 (review of 499, fix 2, "hero never lost, part 2"): the near parapet sinks
+## into the floor while the hero stands close to it. On a wide screen the camera sees the
+## hero over it at a low angle, and its top cut the hero off at the knees.
+var _parapet: Node3D
+var _parapet_rim: Node3D
+var _sink := 0.0
+const SINK_MAX := 0.36
+
+func _process(delta: float) -> void:
+	if _parapet == null or current != self:
+		return
+	var h := Game.hero
+	var want := 0.0
+	if h != null and is_instance_valid(h) and not h.dead and Game.state == Game.State.PLAYING:
+		want = clampf((h.global_position.z - (HALF_L - 2.2)) / 1.4, 0.0, 1.0) * SINK_MAX
+	if absf(want - _sink) < 0.001:
+		return
+	_sink = move_toward(_sink, want, delta * 1.5)
+	_parapet.position.y = PARAPET_H / 2 - _sink
+	_parapet_rim.position.y = PARAPET_H + 0.035 - _sink
+
+
 func player_start() -> Vector3:
 	# A little up from the near wall, so the camera can keep the hero above the thumb.
 	return Vector3(0, 0, HALF_L - 4.5)   # (v216: further in, so the hero is not under DASH)
@@ -85,10 +107,10 @@ func _build_shell() -> void:
 	# bottom quarter of the phone. Now it is a low parapet, and past it the place carries on
 	# (its own floor, a little darker, with its own things lying about: Props.dress_gallery),
 	# so the bottom of the screen shows more of the place instead of a strip with no fight.
-	U.box(self, Vector3(HALF_W * 2 + t * 2, PARAPET_H, PARAPET_D), _wall_material(look, _ledge_material(look)), Vector3(0, PARAPET_H / 2, HALF_L + PARAPET_D / 2))
+	_parapet = U.box(self, Vector3(HALF_W * 2 + t * 2, PARAPET_H, PARAPET_D), _wall_material(look, _ledge_material(look)), Vector3(0, PARAPET_H / 2, HALF_L + PARAPET_D / 2))
 	# A slim rim of the place's trim along its inner edge (all of the top in trim read as a
 	# loud coloured bar).
-	U.box(self, Vector3(HALF_W * 2 + t * 2, 0.07, 0.14), trim, Vector3(0, PARAPET_H + 0.035, HALF_L + 0.07))
+	_parapet_rim = U.box(self, Vector3(HALF_W * 2 + t * 2, 0.07, 0.14), trim, Vector3(0, PARAPET_H + 0.035, HALF_L + 0.07))
 	var gal := Vector2(HALF_W * 2 + t * 2, LEDGE_DEPTH)
 	var gz := HALF_L + PARAPET_D + gal.y / 2 - 0.05
 	U.floor_quad(self, gal, _gallery_material(look, gz), Vector3(0, 0, gz))

@@ -155,6 +155,34 @@ func build(look: Dictionary) -> void:
 var _rim_alpha := -1.0
 var _aura_width := -1.0
 
+## Version 501 (review of 499, fix 2, "hero never lost, part 2"): in a run the hero wears a
+## warm white-gold light round their edges, a colour no floor, skeleton or elite uses, so in
+## a pile the hero is the brightest thing there (their own ring colour and the lime line
+## stay). One material per hero: you_rim_k() sets how strong, brighter in a crowd.
+const YOU_RIM := Color(1.0, 0.9, 0.62)
+var _you_rim: ShaderMaterial
+var _you_rimmed := {}
+
+func _with_you_rim(inner: Material) -> Material:
+	if _you_rim == null:
+		_you_rim = rim_material(Color(YOU_RIM, 0.8), 1.7)
+	if not _you_rimmed.has(inner):
+		var m: Material = inner.duplicate()
+		var last := m
+		while last.next_pass != null:
+			last.next_pass = last.next_pass.duplicate()
+			last = last.next_pass
+		last.next_pass = _you_rim
+		_you_rimmed[inner] = m
+	return _you_rimmed[inner]
+
+
+## How strong the white-gold edge burns (0..1).
+func you_rim_k(k: float) -> void:
+	if _you_rim != null:
+		_you_rim.set_shader_parameter("rim", Color(YOU_RIM, lerpf(0.8, 1.25, clampf(k, 0.0, 1.0))))
+
+
 ## Version 382: the hero's run marks on or off: the bright "this is you" line (off = the dark
 ## ink line) and the see-through ghost when something hides them. Off on the title, where
 ## the hero stands close: the bright line looked like a sticker's edge, and the ghost drew a
@@ -786,6 +814,8 @@ func _set_flash(on: bool) -> void:
 			_hit_over[key] = chained
 		hit_mat = _hit_over[key]
 	var mat: Material = hit_mat if on else (_blink_material() if _blink_off else _tint_mat)
+	if team_line and not on and not _dead and mat != null:
+		mat = _with_you_rim(mat)
 	var lined: Material = _with_outline(mat) if outline_me and (outlines or team_line) and not _dead else mat
 	if _outline_set.is_empty():
 		_pick_outline_meshes()
