@@ -9010,8 +9010,15 @@ func _update_pay(delta: float) -> void:
 		if _tally[i].begins_with("Coins this run") and _tile_of.has(i):
 			var tile := ((_end_tile_vals[int(_tile_of[i])][0] as Label).get_parent().get_parent()) as Control
 			# (v495: from the tile's right edge, into the gutter at the screen's edge; v517: from
-			# its lower edge, so the rope runs under the tile row, never over the words)
-			_payout.pay(tile.global_position + Vector2(tile.size.x * 0.7, tile.size.y + 5.0), Game.run_coins)   # (+5: in the gap above the Mastery line, not across its +10)
+			# its lower edge; v520, review of 519: a real win has a reward line under the tiles
+			# ("Bank the run for 22 coins", "+50% coins") and the burst hid it, so the coins now
+			# leave from the far end of the tile row, in the empty gutter, level with the tiles)
+			var row := tile.get_parent() as Control
+			var right := tile.global_position.x + tile.size.x
+			for c in row.get_children():
+				if c is Control and (c as Control).visible:
+					right = maxf(right, (c as Control).global_position.x + (c as Control).size.x)
+			_payout.pay(Vector2(right + 4.0, tile.global_position.y + tile.size.y * 0.5), Game.run_coins)
 			return
 
 

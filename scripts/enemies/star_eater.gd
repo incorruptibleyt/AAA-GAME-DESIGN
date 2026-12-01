@@ -667,6 +667,9 @@ func _moon_sweep() -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = _moon_mesh(MOON_R)
 		_room().add_child(m)
+		# (v520, review of 519: grey moons that hit for 16 read as props; each now wears the
+		# danger card every enemy shot wears)
+		ShotLook.danger_card(m, MOON_R * 3.9)
 		m.global_position = here + Vector3.UP * center_height
 		_sweep.append(m)
 	var source := kind_name()
