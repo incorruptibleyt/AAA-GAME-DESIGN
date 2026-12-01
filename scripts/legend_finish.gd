@@ -38,6 +38,7 @@ static func play(kind: String, at: Vector3, world: Node3D, hero: Node3D) -> void
 # ---------------------------------------------------------------- Gold Rush
 
 static var _jackpots := 0
+static var last_jackpot: Node3D   # (v504: the newest, so a pedestal can open on a standing column)
 const MAX_JACKPOTS := 6   # (bursts on screen at once: a Bomber's blast can fell a crowd)
 
 
@@ -52,6 +53,7 @@ static func _gold_rush(at: Vector3, world: Node3D, hero: Node3D) -> void:
 		return
 	var j := Jackpot.new()
 	j.hero = hero
+	last_jackpot = j
 	world.add_child(j)
 	var run := world == Game.world
 	j.global_position = Vector3(at.x, 0.03 if run else world.global_position.y + 0.02, at.z)
@@ -191,6 +193,12 @@ class Jackpot extends Node3D:
 	const COUNT := 12
 	const BOUNCE_UNTIL := 0.6
 	const ZIP := 0.3
+	## Version 503 (review of 499, fix 4, "previews that sell"): on a pedestal the coins shoot
+	## up into a spinning column of gold over the fallen skeleton and stand there, glinting,
+	## until the next round's skeleton falls (the burst was over in half a second, so no
+	## still of the 100,000-coin Gold Rush ever showed a coin).
+	const COLUMN_HOLD := 2.85
+	const COLUMN_RISE := 0.35
 
 	func _ready() -> void:
 		LegendFinish._jackpots += 1
@@ -248,7 +256,8 @@ class Jackpot extends Node3D:
 			var up := randf_range(4.2, 6.0) * (_size if _run else 0.8)
 			_coins.append({"node": c, "pos": Vector3(0, from_y, 0), "vel": Vector3(cos(ang) * out, up, sin(ang) * out),
 				"spin": randf_range(10.0, 16.0) * (1.0 if randf() < 0.5 else -1.0), "yaw": randf() * TAU,
-				"bounced": false, "zip_at": BOUNCE_UNTIL + i * 0.035, "home": false})
+				"bounced": false, "zip_at": (BOUNCE_UNTIL if _run else COLUMN_HOLD) + i * 0.035, "home": false,
+				"slot": i, "from": Vector3(cos(ang) * 0.2, from_y, sin(ang) * 0.2)})
 
 	func _exit_tree() -> void:
 		LegendFinish._jackpots -= 1
@@ -275,6 +284,21 @@ class Jackpot extends Node3D:
 			done = false
 			var node: MeshInstance3D = c.node
 			var p: Vector3 = c.pos
+			if not _run and _t < c.zip_at:
+				# The column: each coin on its own turn of a spiral, rising in a fountain first.
+				var i := int(c.slot)
+				var h := 0.25 + 0.1 * i
+				var a := i * 1.05 + _t * 2.6
+				var rr := 0.34 - 0.008 * i
+				var slot := Vector3(cos(a) * rr, h, sin(a) * rr)
+				var rise := minf(1.0, _t / (COLUMN_RISE + 0.02 * i))
+				rise = 1.0 - pow(1.0 - rise, 3.0)
+				p = (c.from as Vector3).lerp(slot, rise) + Vector3.UP * sin(rise * PI) * 0.5
+				c.pos = p
+				c.yaw += c.spin * delta * 0.6
+				node.global_position = global_position + p
+				node.global_basis = (Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, -0.4)).scaled(Vector3.ONE * _size * 1.15)
+				continue
 			if _t < c.zip_at or not have_hero:
 				# Burst out and up, spinning; bounce once on the floor, then sit and wobble.
 				var v: Vector3 = c.vel
@@ -316,7 +340,7 @@ class Jackpot extends Node3D:
 		for c: Dictionary in _coins:
 			if not c.home and (c.node as Node3D).visible:
 				flying.append(c.node)
-		_sparks.emitting = _t < 1.25 and not flying.is_empty()
+		_sparks.emitting = (_t < 1.25 or (not _run and _t < COLUMN_HOLD)) and not flying.is_empty()
 		if _sparks.emitting:
 			_sparks.global_position = flying[randi() % flying.size()].global_position
 		if done and _t > 0.5:
@@ -625,7 +649,8 @@ class Flare extends Node3D:
 ## was a small bobbing skull, and the two finishers' pictures looked alike.
 class Show extends Node3D:
 	var kind := ""
-	var _t := 1.0
+	var _t := 0.93   # (v504: was 1.0, which skipped the first round: no coins for 2 s)
+	var _primed := false
 	var _skull: Node3D   # (where the finisher bursts: the skeleton's feet)
 	var _foe: CharacterVisual
 	var _hero: Node3D
@@ -710,12 +735,16 @@ class Show extends Node3D:
 		# (v492: placed afresh at the start of each round, while it is out of sight: placed
 		# once, on the first frame, it kept the spot worked out from where the stage's camera
 		# was before it glided in, and lay behind the hero's legs for good)
-		if not _placed or (was < 2.36 and k >= 2.36):
+		if not _placed or (was < 2.36 and k >= 2.36) or _t < 0.75:
 			_place()
 		if was < 0.75 and k >= 0.75:
 			_foe.hit()
 		if was < 0.95 and k >= 0.95:
 			LegendFinish.play(kind, _skull.global_position - Vector3(0, 0.3, 0), get_parent().get_parent() as Node3D, _hero)
+			if not _primed and kind == "gold_rush" and LegendFinish.last_jackpot is LegendFinish.Jackpot:
+				# (v504: the stage opens with the column already standing, for the first look)
+				(LegendFinish.last_jackpot as LegendFinish.Jackpot)._t = LegendFinish.Jackpot.COLUMN_RISE + 0.3
+			_primed = true
 		# It falls on its back where it stood while the finisher plays, crumbles away, and
 		# a new one pops up. (Its own death throws it a metre back, out of the picture.)
 		var flat := smoothstep(0.95, 1.12, k) * (0.0 if k >= 2.35 else 1.0)

@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-01r"
+const BUILD := "2026-12-01zb"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -475,16 +475,19 @@ func boss_turned() -> void:
 	_lay_floor_danger(Room.current)
 	if Room.current.get_child_count() > before:
 		print("[run] the floor's danger joins the boss fight")
-		# After the PHASE 2 banner has had its moment.
-		get_tree().create_timer(1.6, false).timeout.connect(func():
-			if state == State.PLAYING:
-				hud.callout("THE FLOOR FIGHTS BACK!", Color(1.0, 0.75, 0.35)))
+		# (v505, review of 499 fix 6, "quiet fights": no "THE FLOOR FIGHTS BACK!" across the
+		# fight; the danger's own picture pulses over the hero when it first bites: danger_warn)
 
 
 func danger_warn(key: String, word: String, lesson: String, col: Color) -> void:
 	if state != State.PLAYING or _danger_said.has(key):
 		return
 	_danger_said[key] = true
+	if boss_fight_on():
+		# Version 505 (review of 499, fix 6): in a boss fight its picture pulses over the
+		# hero, with no words; its lesson still waits for a room without a boss.
+		hud.danger_pulse("danger_" + key)
+		return
 	if not taught("danger_" + key) and not race:
 		if hud.tip_busy():
 			hud.tip("", 0.0)   # this matters more than a tip already showing
@@ -1692,6 +1695,7 @@ const FRAME_AIM := 0.56
 const FRAME_HIGH := 0.36
 const FRAME_LOW := 0.75
 const FRAME_LEAN_LOW := 0.62
+const FRAME_WIDE_LOW := 0.68   # (v501: the lowest the feet go on a 3:4 screen)
 const FRAME_BOSS_LOW := 0.66
 const FRAME_ABOVE_DECK := 0.085
 const FRAME_DECK := 0.83
@@ -2070,6 +2074,10 @@ func _room_focus() -> Vector3:
 			deck = br.position.y / vis.y
 		head_min = (hud.fight_top() + 10.0) / vis.y
 	var feet_low := minf(FRAME_LOW, deck - FRAME_ABOVE_DECK)
+	# Version 501 (review of 499, fix 2): on a wide screen (3:4) the hero's feet stay well
+	# above the bottom quarter; at FRAME_LOW the near parapet and a pile in front hid them.
+	var wide_k := clampf((vis.x / maxf(vis.y, 1.0) - WIDEST) / (0.75 - WIDEST), 0.0, 1.0) if vis.y > 0.0 else 0.0
+	feet_low = minf(feet_low, lerpf(FRAME_LOW, FRAME_WIDE_LOW, wide_k))
 	var hz := hero.global_position.z
 	var z := _focus_for(hz, 0.0, FRAME_AIM)
 	var lo := -Room.HALF_L - 2.5 - top
@@ -2197,6 +2205,15 @@ func _solve_pull() -> float:
 			var s := _screen_at(f, e.global_position + Vector3.UP * e.head_top())
 			var eye := _screen_at(f, e.global_position + Vector3.UP * e.head_top() * 0.8)
 			if s.y < want or s.x < 0.07 or s.x > 0.93 or eye.y > low:
+				ok = false
+				break
+			# Version 509 (review of 499, fix 10): the whole head on the screen, both sides of it
+			# (only its middle was asked for: the phase-2 Colossus by a side wall showed a
+			# sliver of its eye stripe while the probe said its face was clear).
+			var half := maxf(0.6, e.radius * 0.75)
+			var lx := _screen_at(f, e.global_position + Vector3(-half, e.head_top() * 0.8, 0))
+			var rx := _screen_at(f, e.global_position + Vector3(half, e.head_top() * 0.8, 0))
+			if lx.x < 0.03 or rx.x > 0.97:
 				ok = false
 				break
 		if ok:
@@ -2462,8 +2479,8 @@ func dash_nudge_active() -> bool:
 func _dash_nudge_check() -> void:
 	if _nudged_run or first_run or hero == null or hero.dead or not dash_unlocked() or state != State.PLAYING:
 		return
-	if floor_num > 4:
-		return   # (v465, review of 456 fix 6: deep in the game the dash is known; no tip over the fight)
+	if floor_num > 4 or boss_fight_on():
+		return   # (v465, review of 456 fix 6: deep in the game the dash is known; no tip over the fight; v505: never in a boss fight)
 	if int(_rep.hits) - _room_hits < DASH_NUDGE_HITS or int(_rep.dash) > _room_dashes:
 		return
 	_nudged_run = true
@@ -3898,10 +3915,12 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	var lay: Array = _run[index]
 	var plan := ""
 	if not _in_boss_room() and ftue_room() >= 99:
-		plan = Room.PLANS[(index + floor_num) % Room.PLANS.size()]
+		# (v507, review of 499 fix 8: each place its own three plans, a pit, a chasm or a ring)
+		var plans := Room.plan_set()
+		plan = plans[(index + floor_num) % plans.size()]
 		lay = Room.plan_layout(lay, plan)
 	var room := Room.build(world, lay, "Boss" if _in_boss_room() else str(index + 1))
-	if plan == "hall" and state != State.TITLE:
+	if (plan == "hall" or plan == "ring") and state != State.TITLE:
 		room.hall_seal()   # (v427: the open hall's floor seal; not under the title hero)
 	if event != "" and Floors.frostfall():
 		Blizzard.dress(room)   # version 243: two braziers against the Blizzard
@@ -4852,8 +4871,8 @@ func _wave_spots(count: int) -> Array:
 			var p := Room.cell_to_world(col, row)
 			if absf(p.x) > Room.HALF_W - 1.0 or absf(p.z) > Room.HALF_L - 1.2:
 				continue
-			if room.blocks_shot(p, 0.7):
-				continue
+			if room.blocks_shot(p, 0.7) or not room.is_walkable(p, 0.7):
+				continue   # (v507: not in a pit either)
 			if hero and p.distance_to(hero.global_position) < 4.5:
 				continue
 			spots.append(p)
@@ -4997,6 +5016,12 @@ func _on_door_picked(i: int) -> void:
 		"cursed":
 			_curse_omen = str(_door.get("omen", "blades"))
 	print("[run] door: %s%s" % [Doors.describe(_door).title, (" (%s)" % _curse_omen) if _curse_omen != "" else ""])
+	# Version 506 (review of 499, fix 7): the hero walks through the chosen doorway first.
+	if DoorHall.showing():
+		DoorHall.current.walk_through(i, func():
+			if state == State.UPGRADE:
+				_leave_room())
+		return
 	_leave_room()
 
 
@@ -7006,8 +7031,10 @@ func _show_curses() -> void:
 	var hero_id := _trial_hero if _trial_hero != "" else Heroes.selected(cfg)
 	var m := Curses.mastery(cfg, hero_id)
 	var next := Curses.next_reward(m)
-	var goal := "%s: best Curse Level beaten %d." % [Heroes.get_hero(hero_id).title, m]
-	goal += ("\nBeat the floor %d boss at Curse Level %d to earn %s." % [Store.FREE_FLOORS, next.level, next.title]) if not next.is_empty() else "\nEvery reward earned!"
+	# Version 509 (review of 499, fix 10): one sentence, no "beaten 0" line.
+	var goal := ("Beat the floor %d boss at Curse Level %d to earn %s." % [Store.FREE_FLOORS, next.level, next.title]) if not next.is_empty() else "Every Curse reward earned!"
+	if m > 0:
+		goal = "%s's best: Curse Level %d.  " % [Heroes.get_hero(hero_id).title, m] + goal
 	# version 227: with none on, the head says how to turn one on (the rows only said OFF)
 	var head := "CURSE LEVEL %d  ·  Score x%s" % [Curses.level_of(on), _mult_text(Curses.score_mult(on))]
 	if on.is_empty():

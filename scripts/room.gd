@@ -19,6 +19,10 @@ const DOOR_HALF := 1.2
 static var current: Room
 
 var obstacles: Array = []   # [{pos: Vector3, r: float}]
+## Version 507 (review of 499, fix 8, "room shapes"): open pits and chasms, as rectangles on
+## the floor (x, z): nothing walks into them, shots fly over them. Each pit cell also stands in
+## `obstacles` as a circle marked "pit", so the dangers and props laid later keep off it.
+var pits: Array[Rect2] = []
 var spawns: Array = []      # [{kind: String, pos: Vector3}]
 var door_open := false
 ## The room's mood (room_mood.gd): "plain", "shaft", "circle", "treasure", "champion",
@@ -55,6 +59,28 @@ static func cell_to_world(col: int, row: int) -> Vector3:
 	return Vector3((col - (Layouts.COLUMNS - 1) * 0.5) * CELL, 0.0, (row - (Layouts.ROWS - 1) * 0.5) * CELL)
 
 
+## Version 501 (review of 499, fix 2, "hero never lost, part 2"): the near parapet sinks
+## into the floor while the hero stands close to it. On a wide screen the camera sees the
+## hero over it at a low angle, and its top cut the hero off at the knees.
+var _parapet: Node3D
+var _parapet_rim: Node3D
+var _sink := 0.0
+const SINK_MAX := 0.36
+
+func _process(delta: float) -> void:
+	if _parapet == null or current != self:
+		return
+	var h := Game.hero
+	var want := 0.0
+	if h != null and is_instance_valid(h) and not h.dead and Game.state == Game.State.PLAYING:
+		want = clampf((h.global_position.z - (HALF_L - 2.2)) / 1.4, 0.0, 1.0) * SINK_MAX
+	if absf(want - _sink) < 0.001:
+		return
+	_sink = move_toward(_sink, want, delta * 1.5)
+	_parapet.position.y = PARAPET_H / 2 - _sink
+	_parapet_rim.position.y = PARAPET_H + 0.035 - _sink
+
+
 func player_start() -> Vector3:
 	# A little up from the near wall, so the camera can keep the hero above the thumb.
 	return Vector3(0, 0, HALF_L - 4.5)   # (v216: further in, so the hero is not under DASH)
@@ -85,10 +111,10 @@ func _build_shell() -> void:
 	# bottom quarter of the phone. Now it is a low parapet, and past it the place carries on
 	# (its own floor, a little darker, with its own things lying about: Props.dress_gallery),
 	# so the bottom of the screen shows more of the place instead of a strip with no fight.
-	U.box(self, Vector3(HALF_W * 2 + t * 2, PARAPET_H, PARAPET_D), _wall_material(look, _ledge_material(look)), Vector3(0, PARAPET_H / 2, HALF_L + PARAPET_D / 2))
+	_parapet = U.box(self, Vector3(HALF_W * 2 + t * 2, PARAPET_H, PARAPET_D), _wall_material(look, _ledge_material(look)), Vector3(0, PARAPET_H / 2, HALF_L + PARAPET_D / 2))
 	# A slim rim of the place's trim along its inner edge (all of the top in trim read as a
 	# loud coloured bar).
-	U.box(self, Vector3(HALF_W * 2 + t * 2, 0.07, 0.14), trim, Vector3(0, PARAPET_H + 0.035, HALF_L + 0.07))
+	_parapet_rim = U.box(self, Vector3(HALF_W * 2 + t * 2, 0.07, 0.14), trim, Vector3(0, PARAPET_H + 0.035, HALF_L + 0.07))
 	var gal := Vector2(HALF_W * 2 + t * 2, LEDGE_DEPTH)
 	var gz := HALF_L + PARAPET_D + gal.y / 2 - 0.05
 	U.floor_quad(self, gal, _gallery_material(look, gz), Vector3(0, 0, gz))
@@ -2284,7 +2310,7 @@ static func _gallery_material(look: Dictionary, centre_z: float) -> Material:
 	return m
 
 
-const GALLERY_DIM := 0.72
+const GALLERY_DIM := 0.9   # (v507: 0.72 read as a dark band under the buttons)
 
 
 ## Every light costs a lot on phones, so High keeps the far and near pairs of torch
@@ -2406,29 +2432,85 @@ func _apply_low(on: bool) -> void:
 	if on and _low_blobs == null and not obstacles.is_empty():
 		_low_blobs = Node3D.new()
 		add_child(_low_blobs)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_texture = Actor.blob_tex()
-		mat.albedo_color = Color(0, 0, 0, 0.85)   # (v498, review of 489 fix 9: 0.55 was faint)
-		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		# Version 502 (review of 499, fix 3, "Low shadows with shape"): each prop's shadow is a
+		# dark copy of its footprint, a box for pillars, crates and low walls, round for barrels
+		# and shrines, thrown along the floor as far as it is tall, at 0.6 (v498's stretched
+		# soft discs at 0.85 read as soot clouds, a quarter of the floor 5 tomb in smudges).
+		var round_mat := _low_shadow_mat(Actor.blob_tex())
+		var box_mat := _low_shadow_mat(_box_shadow_tex())
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(1, 1)
+		var sd := Actor.shadow_dir()
+		var turn := Basis(Vector3.UP, atan2(sd.x, sd.z))
 		for o: Dictionary in obstacles:
+			if o.has("pit"):
+				continue
 			var p: Vector3 = o.pos
 			if absf(p.x) > HALF_W - 0.2 or absf(p.z) > HALF_L - 0.2:
 				continue   # (a corner piece's circle is centred outside the room)
 			var b := MeshInstance3D.new()
 			b.mesh = plane
-			b.material_override = mat
 			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var d := float(o.r) * 3.4
-			# (v498: stretched and pushed the way the moon's shadows fall on High)
-			var sd := Actor.shadow_dir()
-			b.transform = Transform3D(Basis(Vector3.UP, atan2(sd.x, sd.z)) * Basis.from_scale(Vector3(d, 1.0, d * 1.7)), Vector3(p.x, BLOB_Y, p.z) + sd * d * 0.38)
+			var w := float(o.r) * 2.0
+			var reach := minf(float(o.get("tall", 1.0)) * 0.55, 1.8)
+			if str(o.get("shape", "round")) == "box":
+				b.material_override = box_mat
+				var foot := Basis.from_scale(Vector3(w * 1.05, 1.0, w + reach))
+				var at := Vector3(p.x, BLOB_Y, p.z) + sd * reach * 0.5
+				# (as wide as the footprint, long along the light by its height)
+				b.transform = Transform3D(turn * foot, at)
+			else:
+				b.material_override = round_mat
+				b.transform = Transform3D(turn * Basis.from_scale(Vector3(w * 1.25, 1.0, (w + reach) * 1.15)), Vector3(p.x, BLOB_Y, p.z) + sd * reach * 0.45)
 			_low_blobs.add_child(b)
+		# One warm pool of lamplight in the middle of the room and one under each torch: on
+		# Low the torches cast no light, so the floor was one flat tone.
+		var warm := StandardMaterial3D.new()
+		warm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		warm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		warm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		warm.albedo_texture = U.soft_circle()
+		var tc: Color = Floors.current().get("torch", Color(1.0, 0.7, 0.4))
+		warm.albedo_color = Color(tc.r, tc.g * 0.9, tc.b * 0.75, 0.2)
+		warm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		var pools := [[Vector3(0, BLOB_Y - 0.01, -1.0), 8.5]]
+		for z in [-6.0, 0.0, 6.0]:
+			pools.append([Vector3(-HALF_W + 0.6, BLOB_Y - 0.01, z), 3.6])
+			pools.append([Vector3(HALF_W - 0.6, BLOB_Y - 0.01, z), 3.6])
+		for pl in pools:
+			var q := MeshInstance3D.new()
+			q.mesh = plane
+			q.material_override = warm
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			q.transform = Transform3D(Basis.from_scale(Vector3.ONE * float(pl[1])), pl[0])
+			_low_blobs.add_child(q)
 	if _low_blobs:
 		_low_blobs.visible = on
+
+
+static func _low_shadow_mat(tex: Texture2D) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = tex
+	mat.albedo_color = Color(0.02, 0.01, 0.03, 0.6)
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	return mat
+
+
+## A box's shadow: solid to near its edges, with a short soft fall-off (v503).
+static var _box_tex: ImageTexture
+static func _box_shadow_tex() -> ImageTexture:
+	if _box_tex == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var e := maxf(absf(x + 0.5 - n / 2.0), absf(y + 0.5 - n / 2.0)) / (n / 2.0)
+				var a := clampf((1.0 - e) / 0.18, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1, 1, 1, a * a * (3.0 - 2.0 * a)))
+		_box_tex = ImageTexture.create_from_image(img)
+	return _box_tex
 
 
 static func _set_low(n: Node, v: float) -> void:
@@ -2442,6 +2524,8 @@ static func _set_low(n: Node, v: float) -> void:
 
 
 func _read_layout(layout: Array) -> void:
+	var pit_cells: Array[Vector2i] = []
+	var bridge_cells: Array[Vector2i] = []
 	var stone := U.mat(Color(0.44, 0.42, 0.48), 0.9)
 	var wood := U.mat(Color(0.47, 0.3, 0.16), 0.85)
 	var iron := U.mat(Color(0.2, 0.2, 0.22), 0.4)
@@ -2452,22 +2536,22 @@ func _read_layout(layout: Array) -> void:
 			var p := cell_to_world(col, row)
 			match ch:
 				"#":
-					_add_obstacle(p, 0.6)
+					_add_obstacle(p, 0.6, "box", WALL_H + 0.4)
 					_pillar_at(p, stone)
 				"W":
 					# Version 425 (re-review of v420, fix 8): a low wall from the side wall to a
 					# pillar (RoomPlan "aisle"); a run of W cells is built once, as one wall.
-					_add_obstacle(p, 0.72)
+					_add_obstacle(p, 0.72, "box", 1.1)
 					if col == 0 or line[col - 1] != "W":
 						var end := col
 						while end + 1 < line.length() and line[end + 1] == "W":
 							end += 1
 						_low_wall(row, col, end)
 				"O":
-					_add_obstacle(p, 1.6)
+					_add_obstacle(p, 1.6, "round", 1.6)
 					_shrine(p, stone)
 				"b":
-					_add_obstacle(p, 0.45)
+					_add_obstacle(p, 0.45, "round", 1.0)
 					var prefab := Art.get_model(Art.BARREL)
 					if Props.add_cover(_anchor(p), "b"):   # (version 256: the floor's own cover)
 						pass
@@ -2478,7 +2562,7 @@ func _read_layout(layout: Array) -> void:
 						U.cylinder(self, 0.42, 0.06, iron, p + Vector3.UP * 0.2)
 						U.cylinder(self, 0.42, 0.06, iron, p + Vector3.UP * 0.7)
 				"c":
-					_add_obstacle(p, 0.6)
+					_add_obstacle(p, 0.6, "box", 1.2)
 					var prefab := Art.get_model(Art.CRATES)
 					if Props.add_cover(_anchor(p), "c"):   # (version 256: the floor's own cover)
 						pass
@@ -2489,6 +2573,10 @@ func _read_layout(layout: Array) -> void:
 						a.rotation.y = randf_range(-0.3, 0.3)
 						var b := U.box(self, Vector3.ONE * 0.55, wood, p + Vector3(0.1, 1.175, 0.05))
 						b.rotation.y = randf_range(0.3, 0.9)
+				"P":
+					pit_cells.append(Vector2i(col, row))
+				"=":
+					bridge_cells.append(Vector2i(col, row))
 				"^":
 					if Game.ftue_room() != 1:   # no spikes in the tutorial's first room (version 149)
 						var trap := SpikeTrap.new()
@@ -2496,6 +2584,8 @@ func _read_layout(layout: Array) -> void:
 						trap.position = p
 				"m", "w", "a", "g", "K", "L", "x", "t", "s":
 					spawns.append({"kind": ch, "pos": p})
+	if not pit_cells.is_empty():
+		_build_pits(pit_cells, bridge_cells)
 
 
 ## The place's own pillar standing at `p` (each crypt has its own, version 134).
@@ -2544,8 +2634,97 @@ func _pillar_body(p: Vector3, stone: Material) -> void:
 ## place's pillar in the middle of the room, to fight around).
 const PLANS := ["hall", "aisle", "shrine"]
 
+## Version 507 (review of 499, fix 8, "room shapes"): each place has its own three plans, built
+## round its own middle: a pit to fight round, a chasm crossed by a bridge, or a ring of the
+## place's pillars (the Library's ring of shelves) round an open floor with the seal in it.
+const PLAN_SETS := {
+	"bone": ["ring", "pit", "aisle"],
+	"ice": ["chasm", "shrine", "pit"],
+	"ember": ["chasm", "pit", "hall"],
+	"water": ["chasm", "pit", "aisle"],
+	"fungus": ["pit", "ring", "aisle"],
+	"sand": ["pit", "ring", "shrine"],
+	"mine": ["chasm", "ring", "pit"],
+	"library": ["ring", "aisle", "pit"],
+	"foundry": ["pit", "chasm", "ring"],
+	"abyss": ["chasm", "pit", "ring"],
+}
+
+static func plan_set() -> Array:
+	return PLAN_SETS.get(str(Floors.current().get("props", "")), PLANS)
+
+const PIT_ROWS := [5, 8]      # the middle pit: rows 5-8, columns 3-5
+const CHASM_ROWS := [9, 10]   # the chasm: rows 9-10 wall to wall, the bridge on columns 3-5
+const RING := [Vector2i(2, 4), Vector2i(6, 4), Vector2i(1, 7), Vector2i(7, 7), Vector2i(2, 10), Vector2i(6, 10)]
+
+## Puts `ch` on each cell; a skeleton standing there is set down on a free cell of the far half.
+static func _stamp(out: Array, cells: Array, ch: String) -> void:
+	var moved := []
+	for c: Vector2i in cells:
+		if c.y >= out.size():
+			continue
+		var line: String = out[c.y]
+		if c.x >= line.length():
+			continue
+		var was := line[c.x]
+		if not (was in [".", "#", "b", "c", "W", "o", "O", "^", "P", "="]):
+			moved.append(was)
+		out[c.y] = line.substr(0, c.x) + ch + line.substr(c.x + 1)
+	for m in moved:
+		var done := false
+		for row in [3, 2, 4, 5, 6, 1, 7]:
+			for col in [4, 2, 6, 3, 5, 1, 7]:
+				if done or row >= out.size():
+					continue
+				var line: String = out[row]
+				if line[col] == "." and not _near(out, Vector2i(col, row), "P="):
+					out[row] = line.substr(0, col) + m + line.substr(col + 1)
+					done = true
+
+static func _near(out: Array, c: Vector2i, chars: String) -> bool:
+	for dr in range(-1, 2):
+		for dc in range(-1, 2):
+			var r := c.y + dr
+			var k := c.x + dc
+			if r >= 0 and r < out.size() and k >= 0 and k < (out[r] as String).length() and chars.contains((out[r] as String)[k]):
+				return true
+	return false
+
 static func plan_layout(layout: Array, plan: String) -> Array:
 	var out := layout.duplicate()
+	if plan == "pit":
+		var cells := []
+		for row in range(PIT_ROWS[0], PIT_ROWS[1] + 1):
+			for col in range(3, 6):
+				cells.append(Vector2i(col, row))
+		_stamp(out, cells, "P")
+		return out
+	if plan == "chasm":
+		var cells := []
+		var deck := []
+		for row in range(CHASM_ROWS[0], CHASM_ROWS[1] + 1):
+			for col in Layouts.COLUMNS:
+				(deck if col >= 3 and col <= 5 else cells).append(Vector2i(col, row))
+		_stamp(out, cells, "P")
+		_stamp(out, deck, "=")
+		# (nothing set right at either end of the bridge, so it is never blocked)
+		for row: int in [CHASM_ROWS[0] - 1, CHASM_ROWS[1] + 1]:
+			var line: String = out[row]
+			for col in range(3, 6):
+				if line[col] in ["#", "b", "c", "W", "^"]:
+					line = line.substr(0, col) + "." + line.substr(col + 1)
+			out[row] = line
+		return out
+	if plan == "ring":
+		# (the middle of the ring left open: its pillars and crates taken away)
+		for row in range(5, 10):
+			var line: String = out[row]
+			for col in range(3, 6):
+				if line[col] in ["#", "b", "c", "^"]:
+					line = line.substr(0, col) + "." + line.substr(col + 1)
+			out[row] = line
+		_stamp(out, RING, "#")
+		return out
 	if plan == "shrine":
 		# the free 3 x 3 nearest the middle of the room (rows 5-9), its centre an "O"
 		for dr: int in [0, -1, 1, -2, 2]:
@@ -2717,8 +2896,287 @@ func _anchor(p: Vector3) -> Node3D:
 	return n
 
 
-func _add_obstacle(p: Vector3, r: float) -> void:
-	obstacles.append({"pos": p, "r": r})
+func _add_obstacle(p: Vector3, r: float, shape := "round", tall := 1.0) -> void:
+	obstacles.append({"pos": p, "r": r, "shape": shape, "tall": tall})
+
+
+# ---------------------------------------------------------------- pits (v507)
+
+const PIT_DEPTH := 2.4
+const BRIDGE_W := 2.6
+## Each place's pit: the colour at the bottom, the glow there and how far it climbs the
+## walls, how much it flows, and stars (the Abyss falls away into the void).
+const PIT_LOOKS := {
+	"bone": {"deep": Color(0.2, 0.17, 0.14), "glow": Color(0.95, 0.85, 0.6), "k": 0.35, "flow": 0.0, "bones": 1.0},
+	"ice": {"deep": Color(0.02, 0.09, 0.16), "glow": Color(0.4, 0.8, 1.0), "k": 0.7, "flow": 0.3},
+	"ember": {"deep": Color(0.35, 0.04, 0.0), "glow": Color(1.0, 0.5, 0.1), "k": 1.1, "flow": 1.0},
+	"water": {"deep": Color(0.0, 0.08, 0.1), "glow": Color(0.25, 0.8, 0.75), "k": 0.7, "flow": 0.5},
+	"fungus": {"deep": Color(0.02, 0.07, 0.03), "glow": Color(0.45, 1.0, 0.5), "k": 0.8, "flow": 0.3},
+	"sand": {"deep": Color(0.42, 0.3, 0.15), "glow": Color(0.95, 0.75, 0.4), "k": 0.3, "flow": 0.6},
+	"mine": {"deep": Color(0.07, 0.02, 0.12), "glow": Color(0.8, 0.4, 1.0), "k": 0.9, "flow": 0.1},
+	"library": {"deep": Color(0.03, 0.03, 0.1), "glow": Color(0.5, 0.55, 1.0), "k": 0.6, "flow": 0.2},
+	"foundry": {"deep": Color(0.4, 0.08, 0.0), "glow": Color(1.0, 0.65, 0.2), "k": 1.1, "flow": 0.8},
+	"abyss": {"deep": Color(0.03, 0.01, 0.08), "glow": Color(0.55, 0.55, 1.0), "k": 0.5, "flow": 0.1, "stars": 1.0, "depth": 7.0},
+}
+
+func _build_pits(cells: Array[Vector2i], deck: Array[Vector2i]) -> void:
+	var left := {}
+	for c in cells:
+		left[c] = true
+	var deck_rect := Rect2()
+	if not deck.is_empty():
+		deck_rect = _cells_rect(deck)
+	var look := Floors.current()
+	var trim := U.mat(look.trim, 0.85)
+	while not left.is_empty():
+		# (one pit: the cells joined to the first one left)
+		var first: Vector2i = left.keys()[0]
+		var group: Array[Vector2i] = []
+		var todo := [first]
+		left.erase(first)
+		while not todo.is_empty():
+			var c: Vector2i = todo.pop_back()
+			group.append(c)
+			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if left.has(c + d):
+					left.erase(c + d)
+					todo.append(c + d)
+		var rect := _cells_rect(group)
+		if not deck.is_empty():
+			# (the bridge narrower than its three cells: the chasm reaches in either side)
+			var cut := (deck_rect.size.x - BRIDGE_W) * 0.5
+			if absf(rect.end.x - deck_rect.position.x) < 0.01:
+				rect.size.x += cut
+			elif absf(rect.position.x - deck_rect.end.x) < 0.01:
+				rect.position.x -= cut
+				rect.size.x += cut
+		pits.append(rect)
+		for c in group:
+			obstacles.append({"pos": cell_to_world(c.x, c.y), "r": 0.62, "shape": "pit", "tall": 0.0, "pit": true})
+		_pit_visual(rect, look, trim)
+	if not deck.is_empty():
+		var br := Rect2(deck_rect.get_center().x - BRIDGE_W * 0.5, deck_rect.position.y, BRIDGE_W, deck_rect.size.y)
+		_bridge_visual(br, look, trim)
+
+
+## The floor rectangle a set of cells covers (run on into a wall it touches).
+func _cells_rect(cells: Array) -> Rect2:
+	var lo := Vector2i(99, 99)
+	var hi := Vector2i(-1, -1)
+	for c: Vector2i in cells:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	var a := cell_to_world(lo.x, lo.y) - Vector3(CELL, 0, CELL) * 0.5
+	var b := cell_to_world(hi.x, hi.y) + Vector3(CELL, 0, CELL) * 0.5
+	a.x = maxf(a.x, -HALF_W)
+	b.x = minf(b.x, HALF_W)
+	return Rect2(a.x, a.z, b.x - a.x, b.z - a.z)
+
+
+static var _pit_shader: Shader
+
+func _pit_visual(rect: Rect2, look: Dictionary, trim: Material) -> void:
+	var kind := str(look.get("props", ""))
+	var pl: Dictionary = PIT_LOOKS.get(kind, {"deep": (look.trim as Color).darkened(0.85), "glow": look.trim, "k": 0.4, "flow": 0.2})
+	if _pit_shader == null:
+		_pit_shader = Shader.new()
+		_pit_shader.code = PIT_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _pit_shader
+	var c := rect.get_center()
+	m.set_shader_parameter("centre", Vector3(c.x, 0.0, c.y))
+	m.set_shader_parameter("half_size", rect.size * 0.5)
+	m.set_shader_parameter("depth", float(pl.get("depth", PIT_DEPTH)))
+	m.set_shader_parameter("wall_col", (look.wall as Color).darkened(0.35))
+	m.set_shader_parameter("deep_col", pl.deep)
+	m.set_shader_parameter("glow_col", pl.glow)
+	m.set_shader_parameter("glow", float(pl.k))
+	m.set_shader_parameter("flow", float(pl.flow))
+	m.set_shader_parameter("stars", float(pl.get("stars", 0.0)))
+	m.set_shader_parameter("bones", float(pl.get("bones", 0.0)))
+	var q := U.floor_quad(self, rect.size, m, Vector3(c.x, 0.045, c.y))   # (over the dark floor of the room before a boss, at 0.02)
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# a low kerb of the place's trim round the open sides (not along a wall)
+	var k := 0.16
+	var h := 0.12
+	var x0 := rect.position.x
+	var x1 := rect.end.x
+	var z0 := rect.position.y
+	var z1 := rect.end.y
+	for e: Array in [[Vector3(c.x, h * 0.5, z0 - k * 0.5), Vector3(rect.size.x + k * 2.0, h, k)], [Vector3(c.x, h * 0.5, z1 + k * 0.5), Vector3(rect.size.x + k * 2.0, h, k)]]:
+		var w := U.box(self, e[1], trim, e[0])
+		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for side: Array in [[x0, -1.0], [x1, 1.0]]:
+		if absf(absf(float(side[0])) - HALF_W) < 0.05:
+			continue
+		var w := U.box(self, Vector3(k, h, rect.size.y), trim, Vector3(float(side[0]) + float(side[1]) * k * 0.5, h * 0.5, c.y))
+		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# its glow lights the floor round it a little (a soft pool, no real light)
+	if float(pl.k) >= 0.6:
+		var g := U.unlit(Color(pl.glow.r, pl.glow.g, pl.glow.b, 0.16), U.soft_circle()).duplicate()
+		g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		var pool := U.floor_quad(self, rect.size + Vector2(3.0, 3.0), g, Vector3(c.x, 0.03, c.y))
+		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## The bridge over a chasm: a deck of the place's stone (planks in the mine and the library)
+## with a post at each corner and a low rail along each side.
+func _bridge_visual(rect: Rect2, look: Dictionary, trim: Material) -> void:
+	var kind := str(look.get("props", ""))
+	var c := rect.get_center()
+	var deck: Material
+	if kind in ["mine", "library", "yule"]:
+		deck = U.mat(Color(0.42, 0.28, 0.16), 0.85)
+	else:
+		deck = _wall_material(look, U.mat((look.wall as Color).lightened(0.08), 0.95))
+	var len := rect.size.y + 0.7
+	var d := U.box(self, Vector3(rect.size.x, 0.12, len), deck, Vector3(c.x, 0.06, c.y))
+	d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if kind in ["mine", "library", "yule"]:
+		var dark := U.mat(Color(0.2, 0.13, 0.07), 0.9)
+		for i in int(len / 0.45):
+			U.box(self, Vector3(rect.size.x - 0.04, 0.02, 0.04), dark, Vector3(c.x, 0.125, c.y - len * 0.5 + 0.22 + i * 0.45))
+	for sx: float in [-1.0, 1.0]:
+		var x := c.x + sx * (rect.size.x * 0.5 - 0.08)
+		for sz: float in [-1.0, 1.0]:
+			U.box(self, Vector3(0.18, 0.75, 0.18), trim, Vector3(x, 0.375, c.y + sz * (len * 0.5 - 0.09)))
+		var rail := U.box(self, Vector3(0.08, 0.08, len - 0.1), trim, Vector3(x, 0.62, c.y))
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## `p` moved out of any pit (a circle of radius `r`), to the nearest edge inside the walls.
+func _out_of_pits(p: Vector3, r: float) -> Vector3:
+	for pr: Rect2 in pits:
+		var g := pr.grow(r)
+		if not g.has_point(Vector2(p.x, p.z)):
+			continue
+		var best := p
+		var best_d := INF
+		for q: Vector3 in [Vector3(g.position.x - 0.001, 0, p.z), Vector3(g.end.x + 0.001, 0, p.z), Vector3(p.x, 0, g.position.y - 0.001), Vector3(p.x, 0, g.end.y + 0.001)]:
+			if _clamp_walls(q, r).distance_squared_to(q) > 0.0001:
+				continue
+			var dd := q.distance_squared_to(p)
+			if dd < best_d:
+				best_d = dd
+				best = q
+		p = best
+	return p
+
+
+## True when the segment a-b crosses the rectangle (or starts in it).
+static func _seg_hits_rect(a: Vector2, b: Vector2, r: Rect2) -> bool:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := b - a
+	for i in 2:
+		var lo := r.position[i]
+		var hi := r.end[i]
+		if absf(d[i]) < 0.00001:
+			if a[i] < lo or a[i] > hi:
+				return false
+			continue
+		var ta := (lo - a[i]) / d[i]
+		var tb := (hi - a[i]) / d[i]
+		if ta > tb:
+			var t := ta
+			ta = tb
+			tb = t
+		t0 = maxf(t0, ta)
+		t1 = minf(t1, tb)
+		if t0 > t1:
+			return false
+	return true
+
+
+## True when `p` is in a pit, or within `margin` of one.
+func pit_at(p: Vector3, margin := 0.0) -> bool:
+	for pr: Rect2 in pits:
+		if pr.grow(margin).has_point(Vector2(p.x, p.z)):
+			return true
+	return false
+
+
+## The pit drawn as a hole: the camera looks down through the floor into a box of stone walls
+## going down `depth`, darker with depth, the place's glow coming up from the bottom.
+const PIT_CODE := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+uniform vec3 centre;
+uniform vec2 half_size = vec2(1.0);
+uniform float depth = 2.4;
+uniform vec3 wall_col : source_color = vec3(0.2);
+uniform vec3 deep_col : source_color = vec3(0.1);
+uniform vec3 glow_col : source_color = vec3(1.0, 0.5, 0.1);
+uniform float glow = 0.5;
+uniform float flow = 0.0;
+uniform float stars = 0.0;
+uniform float bones = 0.0;
+varying vec3 wpos;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void fragment() {
+	vec3 p = wpos - centre;
+	p.y = 0.0;
+	vec3 rd = normalize(wpos - CAMERA_POSITION_WORLD);
+	float ry = min(rd.y, -0.0005);
+	float tb = -depth / ry;
+	float tx = rd.x > 0.0 ? (half_size.x - p.x) / max(rd.x, 0.00001) : (-half_size.x - p.x) / min(rd.x, -0.00001);
+	float tz = rd.z > 0.0 ? (half_size.y - p.z) / max(rd.z, 0.00001) : (-half_size.y - p.z) / min(rd.z, -0.00001);
+	float tw = min(tx, tz);
+	vec3 col;
+	if (tb < tw) {
+		vec3 h = p + rd * tb;
+		vec2 uv = h.xz;
+		float t = TIME * flow;
+		float n = noise(uv * 1.3 + vec2(t * 0.25, t * 0.15)) * 0.6 + noise(uv * 3.7 - vec2(t * 0.3, -t * 0.2)) * 0.4;
+		col = mix(deep_col, glow_col, smoothstep(0.42, 0.9, n) * clamp(glow, 0.0, 1.0));
+		if (bones > 0.5) {
+			// a heap of old bones and skulls at the bottom of the ossuary pit
+			vec2 g = uv * 2.2;
+			vec2 id = floor(g);
+			vec2 f = fract(g) - 0.5;
+			float a = hash(id) * 6.2832;
+			vec2 q = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * f;
+			float bone = smoothstep(0.08, 0.05, abs(q.y)) * smoothstep(0.42, 0.36, abs(q.x));
+			float skull = hash(id + 7.0) > 0.8 ? smoothstep(0.24, 0.2, length(f)) : 0.0;
+			col = mix(col * 0.55, glow_col * 0.8, max(bone, skull) * 0.85);
+		}
+		if (stars > 0.5) {
+			vec2 g = uv * 6.0;
+			vec2 id = floor(g);
+			float s = hash(id);
+			float star = s > 0.86 ? smoothstep(0.12, 0.0, length(fract(g) - 0.5 - (vec2(hash(id + 3.1), hash(id + 5.7)) - 0.5) * 0.6)) : 0.0;
+			col = deep_col + glow_col * (noise(uv * 0.8 + TIME * 0.05) * 0.25) + vec3(star) * (0.6 + 0.4 * sin(TIME * 2.0 + s * 40.0));
+		}
+		float e = min(half_size.x - abs(h.x), half_size.y - abs(h.z));
+		col *= mix(0.4, 1.0, smoothstep(0.0, 0.7, e));
+	} else {
+		vec3 h = p + rd * tw;
+		float d = clamp(-h.y / depth, 0.0, 1.0);
+		float along = tx < tz ? h.z : h.x;
+		float row = -h.y / 0.42;
+		float course = fract(row);
+		float brick = fract(along / 0.85 + floor(row) * 0.5);
+		float line = min(smoothstep(0.0, 0.08, course) * smoothstep(1.0, 0.92, course), smoothstep(0.0, 0.05, brick) * smoothstep(1.0, 0.95, brick));
+		vec3 w = wall_col * (0.55 + 0.45 * line) * (tx < tz ? 0.75 : 1.0);
+		w *= 0.85 + 0.3 * hash(floor(vec2(along / 0.85 + floor(row) * 0.5, row)));
+		col = mix(w, vec3(0.0), smoothstep(0.0, 1.0, d) * (stars > 0.5 ? 0.95 : 0.8));
+		col += glow_col * glow * pow(d, 2.2) * 0.8;
+	}
+	ALBEDO = col;
+}
+"""
 
 
 # ---------------------------------------------------------------- queries
@@ -2732,11 +3190,18 @@ func resolve_move(pos: Vector3, delta: Vector3, r: float) -> Vector3:
 	for i in 2:
 		var moved := false
 		for o in obstacles:
+			if o.has("pit"):
+				continue   # (v507: a pit pushes out along its own straight edges, below)
 			var d: Vector3 = p - o.pos
 			d.y = 0.0
 			var m: float = o.r + r
 			if d.length_squared() < m * m:
 				p = _push_out(p, o.pos, m, r)
+				moved = true
+		if not pits.is_empty():
+			var q := _out_of_pits(p, r)
+			if q.distance_squared_to(p) > 0.000001:
+				p = q
 				moved = true
 		if not moved:
 			break
@@ -2795,9 +3260,14 @@ func is_walkable(p: Vector3, r: float) -> bool:
 	if absf(p.x) > HALF_W - r + 0.05 or p.z > HALF_L - r + 0.05 or p.z < -HALF_L + r - 0.05:
 		return false
 	for o in obstacles:
+		if o.has("pit"):
+			continue
 		var d: Vector3 = p - o.pos
 		d.y = 0.0
 		if d.length_squared() < (o.r + r - 0.1) * (o.r + r - 0.1):
+			return false
+	for pr: Rect2 in pits:
+		if pr.grow(r - 0.1).has_point(Vector2(p.x, p.z)):
 			return false
 	return true
 
@@ -2939,11 +3409,16 @@ func clear_walk(a: Vector3, b: Vector3, r: float) -> bool:
 	ab.y = 0.0
 	var len2 := ab.length_squared()
 	for o in obstacles:
+		if o.has("pit"):
+			continue
 		var ao: Vector3 = o.pos - a
 		ao.y = 0.0
 		var t := clampf(ao.dot(ab) / len2, 0.0, 1.0) if len2 > 0.0001 else 0.0
 		var m: float = o.r + r
 		if (ao - ab * t).length_squared() < m * m:
+			return false
+	for pr: Rect2 in pits:
+		if _seg_hits_rect(Vector2(a.x, a.z), Vector2(b.x, b.z), pr.grow(r)):
 			return false
 	return true
 
@@ -2995,6 +3470,8 @@ func blocks_shot(p: Vector3, r: float) -> bool:
 	if absf(p.x) > HALF_W - r or absf(p.z) > HALF_L - r:
 		return true
 	for o in obstacles:
+		if o.has("pit"):
+			continue   # (shots fly over a pit)
 		var d: Vector3 = p - o.pos
 		d.y = 0.0
 		if d.length_squared() < (o.r + r) * (o.r + r):
@@ -3008,6 +3485,8 @@ func clear_shot(a: Vector3, b: Vector3) -> bool:
 	for i in range(1, steps):
 		var p := a.lerp(b, float(i) / steps)
 		for o in obstacles:
+			if o.has("pit"):
+				continue
 			var d: Vector3 = p - o.pos
 			d.y = 0.0
 			var m: float = o.r + 0.15   # a bolt's own size, as in blocks_shot

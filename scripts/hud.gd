@@ -1654,6 +1654,14 @@ func phase_banner(move: String, col := Color(1.0, 0.3, 0.2)) -> void:
 	# (v471, review of 469 fix 2: one message at a time; a tip under it overlapped NEW ATTACK)
 	_tip_time = 0.0
 	_tip.visible = false
+	# Version 505 (review of 499, fix 6, "quiet fights"): PHASE 2 is a strip on the boss bar
+	# itself, over the name row, not a big box in the middle of the fight.
+	if _boss_box != null and _boss_box.visible:
+		_phase_strip_show(move, col)
+		_boss_flash.color.a = 0.85 * Game.flash_scale
+		create_tween().tween_property(_boss_flash, "color:a", 0.0, 0.25)
+		_boss_name.label_settings.font_color = Color(1.0, 0.35, 0.3)
+		return
 	_phase_sub.text = ("NEW ATTACK: " + move.to_upper()) if move != "" else ""
 	(_phase_box.get_child(0).get_theme_stylebox("panel") as StyleBoxFlat).border_color = col
 	_phase_title.label_settings.outline_color = col.darkened(0.55)
@@ -1671,6 +1679,46 @@ func phase_banner(move: String, col := Color(1.0, 0.3, 0.2)) -> void:
 	_boss_flash.color.a = 0.85 * Game.flash_scale   # v219 review: the Flashes setting covers it
 	create_tween().tween_property(_boss_flash, "color:a", 0.0, 0.25)
 	_boss_name.label_settings.font_color = Color(1.0, 0.35, 0.3)
+
+
+var _phase_strip: Panel
+var _phase_strip_label: Label
+var _phase_strip_tw: Tween
+
+func _phase_strip_show(move: String, col: Color) -> void:
+	if _phase_strip == null:
+		_phase_strip = Panel.new()
+		_phase_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.32, 0.03, 0.04, 0.96)
+		sb.set_corner_radius_all(12)
+		sb.set_border_width_all(3)
+		_phase_strip.add_theme_stylebox_override("panel", sb)
+		_phase_strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		_phase_strip.offset_left = -10
+		_phase_strip.offset_right = -BOSS_BADGE_ROOM - 14.0
+		_phase_strip.offset_top = -4
+		_phase_strip.offset_bottom = 28
+		_boss_box.add_child(_phase_strip)
+		_phase_strip_label = label("", 21, Color.WHITE)
+		chunky(_phase_strip_label.label_settings)
+		_phase_strip_label.label_settings.outline_size = 5
+		full(_phase_strip_label)
+		_phase_strip_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_phase_strip.add_child(_phase_strip_label)
+	(_phase_strip.get_theme_stylebox("panel") as StyleBoxFlat).border_color = col
+	_phase_strip_label.text = ("PHASE 2  ·  " + move.to_upper()) if move != "" else "PHASE 2"
+	_phase_strip.visible = true
+	_phase_strip.modulate.a = 1.0
+	_phase_strip.scale = Vector2(1.0, 0.2)
+	_phase_strip.pivot_offset = Vector2(0, 16)
+	if _phase_strip_tw:
+		_phase_strip_tw.kill()
+	_phase_strip_tw = create_tween()
+	_phase_strip_tw.tween_property(_phase_strip, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_phase_strip_tw.tween_interval(2.2)
+	_phase_strip_tw.tween_property(_phase_strip, "modulate:a", 0.0, 0.35)
+	_phase_strip_tw.tween_callback(func(): _phase_strip.visible = false)
 
 
 ## Version 442 (road to 9.5, rebuild 3): the banner never lands on the hero. Its usual
@@ -5422,6 +5470,10 @@ const TIP_FONT_MIN := 18
 const TIP_WIDE := 508.0
 
 func tip(text: String, seconds := 5.0, delay := 0.0, foe := false, pic := "") -> void:
+	# Version 505 (review of 499, fix 6, "quiet fights"): no words over a boss fight at all.
+	# (A floor's danger is shown by its picture pulsing over the hero instead: danger_pulse.)
+	if text != "" and Game.state == Game.State.PLAYING and Game.boss_fight_on():
+		return
 	if text != "" and _phase_box != null and _phase_box.visible:
 		delay = maxf(delay, 1.9)   # (v471: after the PHASE banner, not under it)
 	var parts := Hud.tip_parts(text)
@@ -5899,6 +5951,52 @@ func button_rect() -> Rect2:
 
 
 ## The top of the fight's free space: under the top bar, the boss bar or the race bar.
+## Version 505: a floor danger in a boss fight is named by its picture alone, popping in
+## over the hero's head and pulsing three times (no words over the fight).
+var _pulse_pic: TextureRect
+var _pulse_tw: Tween
+var _pulse_left := 0.0
+
+func danger_pulse(pic: String) -> void:
+	var tex := Hud.tip_picture(pic)
+	if tex == null:
+		return
+	if _pulse_pic == null:
+		_pulse_pic = TextureRect.new()
+		_pulse_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pulse_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_pulse_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_pulse_pic.size = Vector2(120, 120)
+		_pulse_pic.pivot_offset = Vector2(60, 60)
+		add_child(_pulse_pic)
+	_pulse_pic.texture = tex
+	_pulse_pic.visible = true
+	_pulse_left = 2.0
+	_pulse_place()
+	if _pulse_tw:
+		_pulse_tw.kill()
+	_pulse_pic.modulate.a = 1.0
+	_pulse_pic.scale = Vector2.ONE * 0.3
+	_pulse_tw = create_tween()
+	_pulse_tw.tween_property(_pulse_pic, "scale", Vector2.ONE * 1.15, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for i in 3:
+		_pulse_tw.tween_property(_pulse_pic, "scale", Vector2.ONE * 0.9, 0.22)
+		_pulse_tw.tween_property(_pulse_pic, "scale", Vector2.ONE * 1.12, 0.22)
+	_pulse_tw.tween_property(_pulse_pic, "modulate:a", 0.0, 0.3)
+	_pulse_tw.tween_callback(func(): _pulse_pic.visible = false)
+
+
+func _pulse_place() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var h := Game.hero
+	if cam == null or h == null or not is_instance_valid(h) or cam.is_position_behind(h.global_position):
+		return
+	var head := cam.unproject_position(h.global_position + Vector3.UP * 2.3)
+	var at := head - Vector2(60, 125)
+	at.y = maxf(at.y, fight_top() + 6.0)
+	_pulse_pic.position = at
+
+
 func fight_top() -> float:
 	return _callout_lane()
 

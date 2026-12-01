@@ -38,7 +38,7 @@ const ELITE_MOVES := {
 		"tip": "SPLITTER ELITE: breaks into 2 skeletons when it dies!"},
 	"burst": {"tag": "BURST", "word": "Burst", "col": Color(1.0, 0.58, 0.14),
 		"tip": "BURST ELITE: fires darts as it dies. Leave the lines!"},
-	"fury": {"tag": "FURY", "word": "Fury", "col": Color(1.0, 0.36, 0.22),
+	"fury": {"tag": "FURY", "word": "Fury", "col": Color(0.95, 0.14, 0.24),   # (v508: crimson; red-orange melted into the Burst's orange)
 		"tip": "FURY ELITE: fast at half health. Finish it quick!"},
 	"mender": {"tag": "MENDER", "word": "Mender", "col": Color(0.2, 1.0, 0.82),
 		"tip": "MENDER ELITE: heals the others. Kill it first!"},
@@ -46,6 +46,9 @@ const ELITE_MOVES := {
 		"tip": "WARDED ELITE: its bubble stops 3 hits, then regrows."},
 }
 const ELITE_HEALTH := 2.2
+const ELITE_BODY := {"burst": Vector3(1.62, 1.1, 1.62), "fury": Vector3(1.62, 1.5, 1.62), "mender": Vector3(1.18, 1.3, 1.18)}
+## How high the Mender floats (v508).
+const MENDER_FLOAT := 0.5
 const WARD_HEALTH := 1.8   # the bubble is extra toughness, so a little less health under it
 const SPLIT_HEALTH := 0.5
 const DART_LINES := 6
@@ -217,6 +220,8 @@ func _liven(delta: float) -> void:
 	_live_step = move_toward(_live_step, 1.0 if moving else 0.0, delta * 5.0)
 	_live_rear = move_toward(_live_rear, 1.0 if is_instance_valid(_swipe) else 0.0, delta * 4.0)
 	visual.position.y = absf(sin(_live_t * 8.5)) * 0.11 * _live_step + sin(_live_t * 2.4) * 0.02 * (1.0 - _live_step)
+	if elite_move == "mender":
+		visual.position.y = MENDER_FLOAT + sin(_live_t * 2.2) * 0.09   # (v508: it floats; no steps)
 	visual.rotation.x = -0.17 * _live_step + 0.3 * _live_rear
 	visual.rotation.z = sin(_live_t * 4.25) * 0.09 * _live_step
 	if _thrown_left > 0.0:
@@ -286,7 +291,10 @@ func make_elite(pick := "") -> void:
 	# (1.32 before), a bold outline in its kind's colour round the whole body (the dark
 	# ink line the hero and bosses wear, pulsing toward white), and a solid ring of that
 	# colour round its floor sign.
-	visual.scale *= 1.38
+	# Version 508 (review of 499, fix 9, "elite bodies"): each kind its own build, not one
+	# skeleton scaled up: the Burst squat and wide (a walking keg), the Fury a hulk, the
+	# Mender slight and floating off the floor (see _liven), the Splitter and the Warded as before.
+	visual.scale *= ELITE_BODY.get(elite_move, Vector3.ONE * 1.38)
 	# Version 372 (visual review fix 5): no purple wash. A purple glow round its edges and a
 	# purple pool with the kind's sign on the floor, and the kind's own pieces (EliteParts).
 	var own: Color = ELITE_MOVES[elite_move].col if ELITE_MOVES.has(elite_move) else Color(0.78, 0.38, 1.0)
@@ -1346,6 +1354,7 @@ func head_top() -> float:
 ## head turned up (face_camera.gd) the face is what the player sees, even mid-charge. Its
 ## attacks aim by their own directions, not by the way the body faces.
 const BOSS_TURN_MAX := deg_to_rad(68.0)
+const BOSS_TURN_BACK := deg_to_rad(42.0)
 
 func face(dir: Vector3, sharpness: float, delta: float) -> void:
 	if not is_boss:
@@ -1360,7 +1369,12 @@ func face(dir: Vector3, sharpness: float, delta: float) -> void:
 	to_cam.y = 0.0
 	if to_cam.length_squared() > 0.0001:
 		var front := atan2(-to_cam.x, -to_cam.z)
-		goal = front + clampf(wrapf(goal - front, -PI, PI), -BOSS_TURN_MAX, BOSS_TURN_MAX)
+		# Version 509 (review of 499, fix 10): with the hero behind it (further from the camera)
+		# a boss turns no more than BOSS_TURN_BACK from the camera, so its face, not the back of
+		# its head, is what shows (the phase-2 Colossus rushed past the hero and showed its back).
+		var off := wrapf(goal - front, -PI, PI)
+		var lim := BOSS_TURN_MAX if absf(off) < PI * 0.5 else BOSS_TURN_BACK
+		goal = front + clampf(off, -lim, lim)
 	rotation.y = lerp_angle(rotation.y, goal, 1.0 - exp(-sharpness * delta))
 
 
@@ -1399,8 +1413,13 @@ func _separate() -> void:
 		# camera's side of the hero stood right between the player and their hero (the Rogue
 		# was hidden 16% of a floor-5 fight). It slides round the hero, at the same distance,
 		# to the side it is already on, so a crowd rings the hero instead of covering them.
-		if radius <= 0.8 and dh.z > 0.3 and absf(dh.x) < KEEP_SIDE and sqh < KEEP_NEAR * KEEP_NEAR:
-			var turn := KEEP_TURN * (1.0 - absf(dh.x) / KEEP_SIDE)
+		# Version 501 (review of 499, fix 2): elites too (a big Splitter or Mender covered the
+		# Rogue on floor 5, 10% of a fight). A wider body keeps a wider lane clear, and from
+		# nearer the hero's own row, since its bulk reaches higher up the screen.
+		var lane := KEEP_SIDE + (maxf(radius - 0.5, 0.0) * 1.2 if elite else 0.0)
+		var front := 0.12 if elite else 0.3
+		if (radius <= 0.8 or elite) and dh.z > front and absf(dh.x) < lane and sqh < KEEP_NEAR * KEEP_NEAR:
+			var turn := KEEP_TURN * (1.3 if elite else 1.0) * (1.0 - absf(dh.x) / lane)
 			var side := signf(dh.x) if absf(dh.x) > 0.02 else (1.0 if get_instance_id() % 2 == 0 else -1.0)
 			push += dh.rotated(Vector3.UP, side * turn) - dh
 	if push != Vector3.ZERO:

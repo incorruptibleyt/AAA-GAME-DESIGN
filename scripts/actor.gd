@@ -109,7 +109,7 @@ static func blob_at(parent: Node3D, at: Vector3, wide: float) -> MeshInstance3D:
 		_blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_blob_mat.albedo_texture = blob_tex()
-		_blob_mat.albedo_color = Color(0, 0, 0, 0.92)   # (v498, review of 489 fix 9: 0.62 was faint)
+		_blob_mat.albedo_color = Color(0.02, 0.01, 0.03, 0.72)   # (v503: round and firm-edged, not v498's 0.92 stretched soot)
 		_blob_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	var b := MeshInstance3D.new()
 	b.mesh = _blob_mesh
@@ -118,7 +118,7 @@ static func blob_at(parent: Node3D, at: Vector3, wide: float) -> MeshInstance3D:
 	# v498 (fix 9): stretched out the way the moon's real shadows fall on High, and pushed that
 	# way, so Low reads lit by the same light.
 	var sd := shadow_dir()
-	b.transform = Transform3D(Basis(Vector3.UP, atan2(sd.x, sd.z)) * Basis.from_scale(Vector3(wide, 1.0, wide * 1.6)), at + sd * wide * 0.32)
+	b.transform = Transform3D(Basis(Vector3.UP, atan2(sd.x, sd.z)) * Basis.from_scale(Vector3(wide, 1.0, wide * 1.2)), at + sd * wide * 0.15)   # (v503: a body's shadow round, under its feet)
 	b.visible = Game.graphics_level < 3
 	b.add_to_group("blob")
 	parent.add_child(b)

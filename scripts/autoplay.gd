@@ -1319,6 +1319,15 @@ func _drive(delta: float) -> void:
 			move = target.global_position - hero.global_position
 			move.y = 0.0
 	if move.length() > 0.05:
+		if not room.pits.is_empty():
+			# (v507: round a pit or over the chasm's bridge, not into its edge)
+			var goal := hero.global_position + move.normalized() * 6.0
+			goal.x = clampf(goal.x, -Room.HALF_W + 0.6, Room.HALF_W - 0.6)
+			goal.z = clampf(goal.z, -Room.HALF_L + 0.6, Room.HALF_L - 0.6)
+			if room.door_open and goal.z < -Room.HALF_L + 1.0:
+				goal = Vector3(0, 0, -Room.HALF_L + 0.3)
+			if not room.clear_walk(hero.global_position, goal, hero.radius):
+				move = room.route(hero.global_position, goal, hero.radius)
 		move = room.steer(hero.global_position, move.normalized(), hero.radius)
 	var stick := Vector2(move.x, move.z)
 	Game.hud.joystick = stick.normalized() if stick.length() > 0.05 else Vector2.ZERO
@@ -1403,10 +1412,13 @@ func _special_in_reach(hero: Hero) -> bool:
 			reach = hero.slam_reach + 0.5
 			need = 2
 		"barbarian":
-			reach = Hero.WHIRL_R + 1.5
+			# Version 504 (review of 499, fix 5): the Whirlwind pulls skeletons in from
+			# WHIRL_PULL_R, so it is cast at a pack that far off. Within WHIRL_R + 1.5 only,
+			# the Barbarian, who fights from range with his axes, never cast it in a whole run.
+			reach = Hero.WHIRL_PULL_R + 0.5
 			need = 2
 	var n := 0
 	for a: Actor in Actor.all:
 		if a.team == Actor.Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(hero.global_position) < reach:
 			n += 1
-	return n >= need or Game._state_time > 40.0
+	return n >= need or Game._state_time > (20.0 if hero.hero_id == "barbarian" else 40.0)

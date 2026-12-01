@@ -685,6 +685,8 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 	if not Events.frost(e) and ResourceLoader.exists(QUEEN_PIC):
 		var m := FoeMedal.new(load(QUEEN_PIC), ring)
 		m.size = Vector2(d, d)
+		m.grade = TIER_GRADE[mini(t, TIER_GRADE.size() - 1)] if not eclipse else TIER_GRADE[-1]
+		m.flip = t % 2 == 1
 		holder.add_child(m)
 	else:
 		var p := Panel.new()
@@ -841,6 +843,16 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 8)
 	panel.add_child(h)
+	if not fr and ResourceLoader.exists(QUEEN_PIC):
+		# (v509: each row her face at that tier, so the rows are not three of one card)
+		var qm := FoeMedal.new(load(QUEEN_PIC), (Hud.GOLD if beaten else Color(0.9, 0.16, 0.18)) if open else Color(0.32, 0.22, 0.24))
+		qm.custom_minimum_size = Vector2(58, 58)
+		qm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		qm.grade = TIER_GRADE[mini(t, TIER_GRADE.size() - 1)]
+		qm.flip = t % 2 == 1
+		if not open:
+			qm.modulate = Color(0.55, 0.5, 0.55)
+		h.add_child(qm)
 	var texts := VBoxContainer.new()
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -860,14 +872,15 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 	texts.add_child(Hud.label(line, 14, TEXT if open else DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	var note := ""
 	if open:
-		note = ("Won today  ·  pays %d again" % roundi(shards / 3.0)) if won else ("First win: +50%" + ((" and a " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else ""))
+		note = ("Won today  ·  pays %d again" % roundi(shards / 3.0)) if won else ("First win today: +50%% %s" % unit + ((" and a " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else ""))
 	elif not live:
 		note = "Opens with the event"
 	texts.add_child(Hud.label(note, 14, GOLD if open and not won else DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	if open:
-		var b := Hud.button("FIGHT", 22, Color(0.45, 0.16, 0.12, 0.97), Color(1, 0.75, 0.4))
+		# (v509: a tier already beaten says AGAIN in slate; FIGHT in gold is for the next one)
+		var b := Hud.button("AGAIN" if beaten else "FIGHT", 22, Color(0.45, 0.16, 0.12, 0.97), Color(1, 0.75, 0.4))
 		# (version 222: a tier won today was red, the danger colour; now a quieter slate)
-		Hud.paint(b, "gold" if not won else "slate")
+		Hud.paint(b, "gold" if not won and not beaten else "slate")
 		b.custom_minimum_size = Vector2(112, 62)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.pressed.connect(func(): _confirm(b, hunt_pressed.emit.bind(t + 1)))
@@ -1118,9 +1131,16 @@ const QUEEN_PIC := "res://art/ui/bosses/BloodQueen.png"
 
 
 ## v427: a foe's face in a round medal with a thick ring and an ink edge.
+## Version 509 (review of 499, fix 10, "one Queen that changes"): her portrait graded tier by
+## tier, pale and cold at I, then warmer and redder, to blood red at the Eclipse, and turned
+## the other way on every other tier, so the five read as one Queen growing fiercer.
+const TIER_GRADE := [Color(0.72, 0.8, 1.0), Color(1.0, 0.95, 0.9), Color(1.0, 0.78, 0.68), Color(1.0, 0.62, 0.55), Color(1.0, 0.45, 0.38)]
+
 class FoeMedal extends Control:
 	var _tex: Texture2D
 	var _ring: Color
+	var grade := Color.WHITE
+	var flip := false
 	static var _mask: Shader
 	func _init(tex: Texture2D, ring: Color) -> void:
 		_tex = tex
@@ -1141,6 +1161,8 @@ class FoeMedal extends Control:
 		pic.offset_top = 7
 		pic.offset_right = -7
 		pic.offset_bottom = -7
+		pic.modulate = grade
+		pic.flip_h = flip
 		var m := ShaderMaterial.new()
 		m.shader = _mask
 		pic.material = m

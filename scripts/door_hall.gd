@@ -28,6 +28,13 @@ var _lights: Array[OmniLight3D] = []
 var _press: Array[float] = [0.0, 0.0]
 var _press_to: Array[float] = [0.0, 0.0]
 var _age := 0.0
+var _orbs: Array[Node3D] = []
+var _inner: Array[OmniLight3D] = []
+## Version 506: how deep each door's passage runs back.
+const CORRIDOR := 5.0
+## The door walked through (-1 none yet), and how far into it (0..1).
+var _walk_door := -1
+var _walk := 0.0
 
 
 ## Builds the hall behind `room` with a doorway for each colour (two) and stands the hero in
@@ -130,9 +137,35 @@ func _doorway(x: float, col: Color, trim: Material, dark: Material) -> void:
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the step
 	U.box(d, Vector3(ARCH_W + 0.2, 0.16, 1.5), trim, Vector3(0, 0.08, 0.3))
-	# the dark beyond, and its light
-	U.box(d, Vector3(ARCH_W + 0.4, ARCH_H + 0.2, 0.2), dark, Vector3(0, ARCH_H * 0.5, -2.6))
-	U.box(d, Vector3(ARCH_W + 0.4, 0.1, 2.6), dark, Vector3(0, 0.02, -1.3))
+	# Version 506 (review of 499, fix 7, "doors with depth"): behind each doorway a short
+	# passage runs back into the light, its floor this place's own stone, its walls lit in
+	# the door's colour and brightest at the far end, where what waits behind it glows (a
+	# flat lit panel in the doorway read as a painted rectangle).
+	var deep := CORRIDOR
+	var side_m := U.mat(look_wall(), 0.95)
+	for side: float in [-1.0, 1.0]:
+		U.box(d, Vector3(0.4, ARCH_H, deep), side_m, Vector3(side * (hw + 0.2), ARCH_H * 0.5, -deep * 0.5))
+		# pillars along the passage, one every metre and a half, so its depth reads
+		for k in 3:
+			U.box(d, Vector3(0.26, ARCH_H - 0.4, 0.3), trim, Vector3(side * (hw - 0.08), (ARCH_H - 0.4) * 0.5, -1.3 - k * 1.5))
+	U.box(d, Vector3(ARCH_W + 0.8, 0.4, deep), dark, Vector3(0, ARCH_H + 0.2, -deep * 0.5))
+	var pf := U.floor_quad(d, Vector2(ARCH_W, deep), _passage_floor(), Vector3(0, 0.015, -deep * 0.5))
+	pf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	U.box(d, Vector3(ARCH_W + 0.4, ARCH_H + 0.2, 0.2), dark, Vector3(0, ARCH_H * 0.5, -deep - 0.3))
+	# what waits there: a bright orb of the door's colour hanging at the far end
+	var orb_m := StandardMaterial3D.new()
+	orb_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	orb_m.albedo_color = col.lerp(Color.WHITE, 0.45)
+	var orb := U.sphere(d, 0.34, orb_m, Vector3(0, 1.5, -deep + 0.6))
+	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_orbs.append(orb)
+	var inner := OmniLight3D.new()
+	inner.light_color = col
+	inner.omni_range = deep + 1.0
+	inner.light_energy = 0.0
+	inner.position = Vector3(0, 1.6, -deep + 1.0)
+	d.add_child(inner)
+	_inner.append(inner)
 	if _glow_shader == null:
 		_glow_shader = Shader.new()
 		_glow_shader.code = GLOW
@@ -146,7 +179,7 @@ func _doorway(x: float, col: Color, trim: Material, dark: Material) -> void:
 	qm.size = Vector2(ARCH_W, ARCH_H)
 	q.mesh = qm
 	q.material_override = gm
-	q.position = Vector3(0, ARCH_H * 0.5, -1.25)
+	q.position = Vector3(0, ARCH_H * 0.5, -CORRIDOR - 0.15)
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	d.add_child(q)
 	var l := OmniLight3D.new()
@@ -187,6 +220,52 @@ func _process(delta: float) -> void:
 		_glow[i].set_shader_parameter("lit", lit)
 		_lights[i].light_energy = 3.4 * lit
 		_gems[i].emission_energy_multiplier = 0.35 + 0.55 * lit   # (a lit jewel, not a white lamp)
+		_inner[i].light_energy = 2.6 * lit
+		_orbs[i].position.y = 1.5 + 0.12 * sin(_age * 2.2 + i * 1.7)
+		_orbs[i].scale = Vector3.ONE * (0.6 + 0.4 * lit) * (1.0 + 0.25 * _press[i])
+	if _walk_door >= 0:
+		_walk = minf(1.0, _walk + delta / WALK_TIME)
+		var h := Game.hero
+		if h != null and is_instance_valid(h):
+			var x := (-1.0 if _walk_door == 0 else 1.0) * ARCH_X
+			var from := Vector3(0, 0, WALL_Z + 3.3)
+			var to := Vector3(x, 0, WALL_Z - 1.6)
+			var k := _walk * _walk * (3.0 - 2.0 * _walk)
+			h.global_position = to_global(from.lerp(to, k))
+			var dir := to - from
+			h.rotation.y = atan2(-dir.x, -dir.z) + PI
+
+
+## Version 506: the hero walks into door `i` while the camera pushes in after them;
+## `done` is called as they pass under the arch.
+const WALK_TIME := 0.7
+
+func walk_through(i: int, done: Callable) -> void:
+	_walk_door = i
+	_walk = 0.0
+	_press_to[i] = 1.0
+	var h := Game.hero
+	if h != null and is_instance_valid(h) and h.visual != null:
+		h.visual.process_mode = Node.PROCESS_MODE_ALWAYS
+		h.visual.set_moving(true)
+	var t := get_tree().create_timer(WALK_TIME, true)
+	t.timeout.connect(func():
+		if h != null and is_instance_valid(h) and h.visual != null:
+			h.visual.process_mode = Node.PROCESS_MODE_INHERIT
+		done.call())
+
+
+## The wall's own stone for the passages (Room's wall colour, a shade darker).
+func look_wall() -> Color:
+	return (Floors.current().wall as Color).darkened(0.25)
+
+
+func _passage_floor() -> Material:
+	var look := Floors.current()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = (look.floor as Color).darkened(0.15)
+	m.roughness = 0.75
+	return m
 
 
 ## A thumb is on door `i` (its light swells).
@@ -206,7 +285,14 @@ func pose(cam: Camera3D, settled := false) -> void:
 	var ease_in := 1.0 if settled else 1.0 - pow(1.0 - clampf(_age / 0.8, 0.0, 1.0), 3.0)
 	dist *= lerpf(1.05, 1.0, ease_in)
 	var eye := to_global(Vector3(0, LOOK_Y + 0.5, WALL_Z + dist))
-	cam.look_at_from_position(eye, to_global(Vector3(0, LOOK_Y, WALL_Z)))
+	var at := to_global(Vector3(0, LOOK_Y, WALL_Z))
+	if _walk_door >= 0 and not settled:
+		# (v506: the camera follows the hero in, toward the chosen doorway)
+		var k := _walk * _walk
+		var x := (-1.0 if _walk_door == 0 else 1.0) * ARCH_X
+		eye = eye.lerp(to_global(Vector3(x * 0.6, LOOK_Y - 1.4, WALL_Z + dist * 0.45)), k)
+		at = at.lerp(to_global(Vector3(x, 2.0, WALL_Z - 2.0)), k)
+	cam.look_at_from_position(eye, at)
 
 
 ## Doorway `i`'s place on screen (the opening itself), for the words written in it.

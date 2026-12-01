@@ -65,7 +65,13 @@ static func prize_rect(kind: String, px: float, dim := false) -> TextureRect:
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pic.material = HeroStage._see_through()
 	if dim:
-		pic.modulate = Color(0.5, 0.48, 0.56)
+		# Version 509 (review of 499, fix 10): a prize not reached yet in its own colours with a
+		# small padlock (dimmed to half it read as mud: a brown pot, a brown lump).
+		var lock := StyleScreen.Padlock.new()
+		var s := clampf(px * 0.38, 22.0, 34.0)
+		lock.size = Vector2(s, s)
+		lock.position = Vector2(px - s + 2.0, px - s + 2.0)
+		pic.add_child(lock)
 	want_prize(kind, func(t: Texture2D) -> void:
 		if is_instance_valid(pic):
 			pic.texture = t)
@@ -459,7 +465,15 @@ func _take_prize(k: String, kind: String) -> void:
 		_pivot.add_child(thing)
 		var cm := LegendFinish.coin_mesh()
 		var mat := LegendFinish.coin_material()
-		match kind:
+		if kind in ["coins", "purse", "hoard", "coin"]:
+			# Version 509 (review of 499, fix 10, "bright coin piles"): the coins lit from within
+			# a little, bright gold (the plain coin metal came out brown in a row's small picture).
+			mat = mat.duplicate() as StandardMaterial3D
+			mat.albedo_color = Color(1.0, 0.8, 0.26)
+			mat.emission_enabled = true
+			mat.emission = Color(1.0, 0.68, 0.12)
+			mat.emission_energy_multiplier = 0.55
+			mat.roughness = 0.3
 			"coins":
 				# A heap: coins lying in a mound, two standing up in front.
 				var rng := RandomNumberGenerator.new()
@@ -557,7 +571,7 @@ func _take_prize(k: String, kind: String) -> void:
 				# Version 436: a bigger heap of coins its own prop: a tied leather purse with coins
 				# spilling out (80 to 160), an open chest brimming with them (180 and up).
 				var wood := StandardMaterial3D.new()
-				wood.albedo_color = Color(0.42, 0.24, 0.12) if kind == "hoard" else Color(0.5, 0.3, 0.16)
+				wood.albedo_color = Color(0.5, 0.29, 0.14) if kind == "hoard" else Color(0.6, 0.38, 0.2)
 				wood.roughness = 0.85
 				if kind == "purse":
 					var bag := MeshInstance3D.new()
@@ -579,11 +593,11 @@ func _take_prize(k: String, kind: String) -> void:
 					tie.material_override = mat
 					tie.position = Vector3(0, 0.52, 0)
 					thing.add_child(tie)
-					for i in 6:
+					for i in 12:   # (v509: a spill twice the size, so the pile reads as coins)
 						var c := MeshInstance3D.new()
 						c.mesh = cm
 						c.material_override = mat
-						c.position = Vector3(0.18 + 0.1 * (i % 3), 0.03 + 0.04 * (i / 3), 0.2 + 0.06 * (i % 2))
+						c.position = Vector3(0.1 + 0.1 * (i % 4), 0.03 + 0.04 * (i / 4), 0.18 + 0.07 * (i % 3))
 						c.rotation = Vector3(-PI / 2.0 + 0.3 * (i % 2), i * 1.1, 0)
 						thing.add_child(c)
 					thing.rotation = Vector3(0, -0.35, 0)

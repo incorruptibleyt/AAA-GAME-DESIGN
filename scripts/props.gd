@@ -57,6 +57,8 @@ static func dress(room: Room, layout: Array) -> void:
 		room._add_obstacle(corner, 0.55 + Vector2(p.x - corner.x, p.z - corner.z).length())
 	for side in [-1.0, 1.0]:
 		for z in WALL_Z:
+			if room.pit_at(Vector3(side * (Room.HALF_W - 0.6), 0, z), 0.5):
+				continue   # (v507: a chasm runs into the wall here)
 			match kind:
 				"bone":
 					var n := _place(room, Vector3(side * (Room.HALF_W - 0.3), 0, z))
@@ -395,6 +397,18 @@ static func dress_gallery(room: Room, kind: String) -> void:
 			var scene := Art.get_model(name)
 			if scene:
 				_no_shadow(Art.place_prop(scene, n, 0.5))
+	# Version 507 (review of 499, fix 8, "floor art below the buttons"): a lit brazier at
+	# each side of the near ledge, its light on the stones round it, so the strip under the
+	# buttons reads as more of the place, not a dark band.
+	var tc: Color = Floors.current().get("torch", Color(1.0, 0.65, 0.35))
+	for x: float in [-4.7, 4.7]:
+		var bn := _place(room, Vector3(x, 0, z0 + 1.15), false)
+		var br := MeshInstance3D.new()
+		br.mesh = _brazier()
+		br.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bn.add_child(br)
+		_glow_pool(bn, 3.4, Color(tc.r, tc.g * 0.85, tc.b * 0.6, 0.26))
+		Fx.flame(bn, Vector2(0.5, 0.75), Vector3(0, 1.05, 0))
 	match kind:
 		"fungus":
 			for x in [-3.9, 3.7]:

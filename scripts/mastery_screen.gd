@@ -273,10 +273,17 @@ func _row(id: String, l: int, lv: int, p: int) -> Control:
 	texts.add_theme_constant_override("separation", 0)
 	h.add_child(texts)
 	var what := HeroMastery.level_text(l, id, false) if l > 1 else "Where every hero starts"
-	texts.add_child(Hud.label(what, 20, TEXT if got or next else DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	var looks := HeroStyle.level_items(id, l).map(func(it: Dictionary) -> String: return HeroStyle.item_label(id, it.slot, it.key))
+	# Version 509 (review of 499, fix 10): two lines a level, what it gives (the look named,
+	# its picture beside) and how far off it is (the looks had a line of their own, and a
+	# long reward wrapped: rows ran to four lines).
 	if not looks.is_empty():
-		texts.add_child(Hud.label("Looks: " + ", ".join(looks), 14, TEXT if got or next else DIM, HORIZONTAL_ALIGNMENT_LEFT))
+		what = ", ".join(looks) if what == "" else what + "  ·  " + ", ".join(looks)
+	var wl := Hud.label(what, 18, TEXT if got or next else DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	wl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	wl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	wl.clip_text = true
+	texts.add_child(wl)
 	var need: String
 	if got:
 		need = "Earned"
@@ -298,7 +305,7 @@ func _row(id: String, l: int, lv: int, p: int) -> Control:
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pic.material = HeroStage._see_through()
-		pic.modulate = Color.WHITE if got or next else Color(0.55, 0.53, 0.6)
+		pic.modulate = Color.WHITE if got or next else Color(0.9, 0.88, 0.94)   # (v509: in its own colours, with a padlock)
 		h.add_child(pic)
 		var it: Dictionary = items[-1]   # (the grandest when a level gives two)
 		LookShots.want(id, str(it.slot), str(it.key), func(t: Texture2D) -> void:

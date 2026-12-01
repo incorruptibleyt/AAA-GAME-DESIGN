@@ -195,7 +195,9 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 	if stage:
 		# (v477, review of 469 fix 9: a souls aura's column is faint; the souls themselves rise
 		# round the hero instead. The full column washed the hero gold: "hero painted gold".)
-		root.add_child(shell(ink, ink2, (0.16 if souls else 0.46) * k, int(sh[1]), 0.9, 2.3 + 0.15 * g))
+		# (v503, review of 499 fix 4: none at all for souls; even at 0.16 it fogged the hero gold)
+		if not souls:
+			root.add_child(shell(ink, ink2, 0.46 * k, int(sh[1]), 0.9, 2.3 + 0.15 * g))
 	else:
 		root.add_child(shell(ink, ink2, 0.09 * k, int(sh[1]), 0.95, 1.9))   # (v197: 0.15; the shared egg-shaped shell was the loudest part of every aura)
 	if not aura.get("sigil", false):
@@ -228,21 +230,37 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 ## Version 477 (review of 469, fix 9): a souls aura on the pedestal and on its card: ghostly
 ## souls (a round head, two dark eyes, a tail that thins and curls away below) rising round
 ## the hero at different heights, the higher the fainter, each bobbing on its own.
+## Version 503 (review of 499, fix 4): the souls turn to face the camera (seen from behind
+## or the side they were tan bubbles with no face), are pale ghosts with only an edge of the
+## aura's colour, and float out to the hero's sides at chest and shoulder height, never
+## behind or above the head.
+class SoulRise extends Node3D:
+	func _process(_delta: float) -> void:
+		var cam := get_viewport().get_camera_3d()
+		if cam == null:
+			return
+		for c in get_children():
+			var n := c as Node3D
+			var to := cam.global_position - n.global_position
+			to.y = 0.0
+			if to.length() > 0.01:
+				n.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis(Vector3.BACK, n.get_meta("lean", 0.0)) * Basis.from_scale(Vector3.ONE * float(n.get_meta("size", 0.95)))
+
+
 static func soul_rise(ink: Color, ink2: Color) -> Node3D:
-	var root := Node3D.new()
+	var root := SoulRise.new()
 	root.name = "SoulRise"
-	# (at the sides and behind: in front, close to the camera, they blurred into big bubbles)
-	# (v485, review of 479 fix 9: wider out, and none at face height in front: on the Bazaar's
-	# featured tile they smeared over the hero's face and chest)
-	var spots := [[0.1, 1.4, 0.45, 1.0], [3.04, 1.4, 0.6, 1.0], [3.5, 1.45, 1.35, 0.9], [4.0, 1.25, 2.0, 0.85],
-		[4.75, 0.95, 2.55, 0.8], [5.5, 1.3, 1.7, 0.9]]
+	# [angle round the hero (0 = the hero's right as seen), out, height, fade]
+	var spots := [[0.25, 1.25, 0.55, 1.0], [2.9, 1.25, 0.75, 1.0], [0.75, 1.15, 1.45, 0.95], [2.45, 1.2, 1.6, 0.95],
+		[0.05, 1.45, 1.05, 0.9], [3.1, 1.45, 1.2, 0.9]]
 	for i in spots.size():
 		var sp: Array = spots[i]
 		var a: float = sp[0]
 		var r: float = sp[1]
 		var soul := _soul(ink2 if i % 2 == 0 else ink, float(sp[3]))
-		soul.position = Vector3(cos(a) * r, float(sp[2]), sin(a) * r)
-		soul.rotation.z = 0.25 * sin(a * 3.0)
+		soul.position = Vector3(cos(a) * r, float(sp[2]), sin(a) * r * 0.5)
+		soul.set_meta("lean", 0.25 * sin(a * 3.0))
+		soul.set_meta("size", 0.95 if i < 2 else 0.8)
 		root.add_child(soul)
 		var tw := soul.create_tween().set_loops()
 		tw.tween_property(soul, "position:y", float(sp[2]) + 0.18, 1.1 + 0.2 * i).set_trans(Tween.TRANS_SINE)
@@ -258,11 +276,11 @@ static func _soul(col: Color, fade: float) -> Node3D:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(col.lerp(Color.WHITE, 0.4), 0.9 * fade)
+		m.albedo_color = Color(col.lerp(Color.WHITE, 0.72), 0.95 * fade)   # (v504: pale ghosts, 0.4 read as tan dust)
 		var edge := StandardMaterial3D.new()
 		edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		edge.albedo_color = Color(col.darkened(0.25), 0.75 * fade)
+		edge.albedo_color = Color(col.darkened(0.1), 0.9 * fade)
 		edge.cull_mode = BaseMaterial3D.CULL_FRONT   # (a darker shell behind: an outline)
 		var eye := StandardMaterial3D.new()
 		eye.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

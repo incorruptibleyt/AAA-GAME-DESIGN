@@ -70,10 +70,11 @@ func open_screen(cfg: ConfigFile, id: String) -> void:
 		var got := Feats.done(cfg, f.id)
 		var lines := [[str(f.text), 16, TEXT if not got else DIM]]
 		# (v499, review of 489 fix 10, "feat cards are wordy": the progress and the prize share
-		# one line under the task)
-		var prog := Feats.progress(cfg, f) if not got else ""
-		lines.append([(prog + "  ·  " if prog != "" else "") + "Wins: " + Feats.reward_label(f), 15, CYAN if got else Color(0.62, 0.85, 0.9)])
-		_list.add_child(_row(id, base, f.look, str(f.name), lines, got, CYAN))
+		# one line under the task. v509, review of 499 fix 10: the progress goes up by the name,
+		# and the task is one short line, so a card is its name and two lines)
+		var prog := Feats.progress(cfg, f).trim_prefix("best ") if not got else ""
+		lines.append(["Wins: " + Feats.reward_label(f), 15, CYAN if got else Color(0.62, 0.85, 0.9)])
+		_list.add_child(_row(id, base, f.look, str(f.name) + ("   " + prog if prog != "" else ""), lines, got, CYAN))
 	# The Bone Drop looks.
 	var found := Drops.found_looks(cfg)
 	var h := Hud.label("BONE DROP LOOKS  ·  %d of %d found" % [found, Drops.all_looks()], 24, Color(1, 0.85, 0.55))
@@ -115,7 +116,7 @@ func _row(id: String, base: Dictionary, look: Array, title: String, lines: Array
 	sw.custom_minimum_size = Vector2(78, 78)
 	sw.setup(id, str(look[0]), str(look[1]), base)
 	if not got:
-		sw.set_locked(true, 0.62)   # (v375: the real look, darker, with a padlock)
+		sw.set_locked(true, 0.9)   # (v375: the real look with a padlock; v509: barely darker)
 	hb.add_child(sw)
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
