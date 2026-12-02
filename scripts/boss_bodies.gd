@@ -59,6 +59,10 @@ static func _m(key: String) -> Material:
 			"cover_a": _mats[key] = U.mat(Color(0.5, 0.12, 0.1), 0.8)
 			"cover_b": _mats[key] = U.mat(Color(0.1, 0.3, 0.32), 0.8)
 			"page_glow": _mats[key] = U.mat(Color(0.95, 0.95, 0.85), 0.8, 0.45)
+			"page_ink": _mats[key] = U.mat(Color(0.26, 0.24, 0.32), 0.9)
+			"page_edge": _mats[key] = U.mat(Color(0.78, 0.7, 0.52), 0.9)
+			"book_eye": _mats[key] = U.unlit(Color(0.35, 1.0, 0.85))
+			"ribbon": _mats[key] = U.mat(Color(0.75, 0.1, 0.12), 0.6)
 			"iron": _mats[key] = U.mat(Color(0.26, 0.25, 0.27), 0.45)
 			"smoke": _mats[key] = U.mat(Color(0.42, 0.4, 0.42), 1.0)
 			"iron_dark": _mats[key] = U.mat(Color(0.12, 0.11, 0.12), 0.5)
@@ -524,13 +528,38 @@ static func _scholar_books(skel: Skeleton3D) -> void:
 		b.position = Vector3(cos(ang) * 1.35, 0.45 + 0.15 * (i % 2), sin(ang) * 1.35)
 		b.rotation = Vector3(0, -ang, 0)
 		b.scale = Vector3.ONE * 1.6
+		# Version 541 (12-critic review of 539: "retextured Archivist with real book covers"):
+		# each book is a real bound book, not two slabs. Leather covers with gold corner caps
+		# and a gold eye on the front, a round spine with raised gold bands, a block of pages
+		# with gilt-dark edges and lines of writing, and a red ribbon hanging from the spine.
+		var cov := "cover_a" if i % 2 == 0 else "cover_b"
 		for side in [-1.0, 1.0]:   # open: two covers in a V, pages on them
-			var cv := U.box(b, Vector3(0.05, 0.3, 0.36), _m("cover_a" if i % 2 == 0 else "cover_b"), Vector3(0, 0, side * 0.17))
-			cv.rotation.x = side * 0.5
-			var pg := U.box(b, Vector3(0.06, 0.27, 0.32), _m("page_glow"), Vector3(0.02, 0.02, side * 0.16))
-			pg.rotation.x = side * 0.5
+			var half := Node3D.new()
+			b.add_child(half)
+			half.position = Vector3(0, 0, side * 0.17)
+			half.rotation.x = side * 0.5
+			U.box(half, Vector3(0.05, 0.32, 0.36), _m(cov), Vector3.ZERO)
+			U.box(half, Vector3(0.05, 0.285, 0.33), _m("page_glow"), Vector3(0.045, 0.0, -side * 0.008))
+			# the page block's outer edges, darker, so it reads as many pages
+			U.box(half, Vector3(0.046, 0.287, 0.012), _m("page_edge"), Vector3(0.045, 0.0, side * 0.158))
+			U.box(half, Vector3(0.046, 0.012, 0.33), _m("page_edge"), Vector3(0.045, 0.143, -side * 0.008))
+			U.box(half, Vector3(0.046, 0.012, 0.33), _m("page_edge"), Vector3(0.045, -0.143, -side * 0.008))
+			for k in 5:   # lines of writing on the open page
+				U.box(half, Vector3(0.006, 0.011, 0.22 - 0.04 * (k % 2)), _m("page_ink"), Vector3(0.072, 0.09 - k * 0.045, side * 0.01))
+			for cy in [-1.0, 1.0]:   # gold corner caps on the cover's outer corners
+				U.box(half, Vector3(0.064, 0.07, 0.07), _m("gold"), Vector3(-0.004, cy * 0.135, side * 0.155))
+			# the gold eye on the cover's face
+			var disc := U.cylinder(half, 0.075, 0.016, _m("gold"), Vector3(-0.03, 0.0, side * 0.02))
+			disc.rotation.z = PI * 0.5
+			U.sphere(half, 0.04, _m("book_eye"), Vector3(-0.04, 0.0, side * 0.02))
+			FeatHeads.bake(half, "boss scholar half %d %d" % [i % 2, int(side)])
+		# the spine, round, with raised gold bands
+		U.cylinder(b, 0.04, 0.33, _m(cov), Vector3(-0.01, -0.165, 0))
+		for k in 3:
+			U.cylinder(b, 0.048, 0.025, _m("gold"), Vector3(-0.01, -0.1125 + k * 0.1, 0))
+		U.box(b, Vector3(0.01, 0.1, 0.03), _m("ribbon"), Vector3(0.04, -0.2, 0.0))
 		FeatHeads.bake(b, "boss scholar book %d" % (i % 2))
-		for n in b.get_children():
+		for n in b.find_children("*", "Node3D", true, false):
 			n.set_meta("fx", true)
 
 
