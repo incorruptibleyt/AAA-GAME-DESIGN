@@ -84,6 +84,11 @@ func make_visual(look: Dictionary) -> CharacterVisual:
 		# Art overhaul: a sculpted body named after the foe's script, if one has been made
 		# (art/original/foes/<script name>.glb, foe_sculpt.gd).
 		look.sculpt = (get_script() as Script).resource_path.get_file().get_basename()
+		# Version 559 (review of 552, art: "a common skeleton of its own per floor"): in the
+		# Bone Crypt the minions are the Chained Dead, in burial shrouds and iron shackles.
+		if look.sculpt == "skeleton_minion" and Game.event == "" and not Floors.lobby \
+				and Floors.index(Game.floor_num) == 0 and FoeSculpt.has("crypt_minion"):
+			look.sculpt = "crypt_minion"
 	visual.build(look)
 	if team == Team.UNDEAD:
 		_add_blob()
