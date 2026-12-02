@@ -312,7 +312,7 @@ func make_elite(pick := "") -> void:
 	# Version 508 (review of 499, fix 9, "elite bodies"): each kind its own build, not one
 	# skeleton scaled up: the Burst squat and wide (a walking keg), the Fury a hulk, the
 	# Mender slight and floating off the floor (see _liven), the Splitter and the Warded as before.
-	# Version 553 (12-critic review of 539, art: "a sculpted body for each elite type"): each
+	# Version 554 (12-critic review of 539, art: "a sculpted body for each elite type"): each
 	# kind wears its own sculpted body over the skeleton it was (the Fury a horned berserker,
 	# the Burst a quill-backed keg bomber, the Splitter a skeleton cracked in two, the Mender a
 	# hooded healer with a lantern staff, the Warded a crystal-armoured guard), so its own

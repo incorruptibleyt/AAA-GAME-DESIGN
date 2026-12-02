@@ -327,7 +327,7 @@ func _dress() -> void:
 		var shead := BoneAttachment3D.new()
 		skel.add_child(shead)
 		shead.bone_name = "head"
-		# (Version 553: the new sculpt is built round one huge slit eye, so the two code
+		# (Version 554: the new sculpt is built round one huge slit eye, so the two code
 		# star-point eyes of the gem face are gone.)
 		_moons = Node3D.new()
 		_moons.position = Vector3(0, 0.7, 0)
