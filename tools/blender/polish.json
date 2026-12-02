@@ -353,7 +353,14 @@
    140,
    180
   ],
-  "area": 0.003
+  "area": 0.003,
+  "mask_tint": [
+   [
+    "masks/frost_wraith_staff.png",
+    "#6cc6ff",
+    0.75
+   ]
+  ]
  },
  "rootbinder": {
   "sat": 1.3,

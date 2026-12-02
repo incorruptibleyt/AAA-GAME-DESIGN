@@ -53,6 +53,16 @@ for x, y, r, col, amt in C.get("paint", []):
     mk = cv2.GaussianBlur(mk, (0, 0), r * s1 * 0.3)[..., None] * amt
     lum = a.astype(np.float32).mean(2, keepdims=True) / 160.0
     a = (a * (1 - mk) + np.clip(tone * lum, 0, 255) * mk).astype(np.uint8)
+# "mask_tint": [[mask png in tools/blender, "#rrggbb", amount]]: pull the pieces a UV mask
+# covers towards a tone, keeping light and dark (isl uvmask.py makes the masks from the
+# sculpt's pieces, e.g. the Frost Wraith's white staff turned ice blue).
+for mf, col, amt in C.get("mask_tint", []):
+    mk = cv2.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)), mf), cv2.IMREAD_GRAYSCALE)
+    mk = cv2.dilate(cv2.resize(mk, (a.shape[1], a.shape[0])), np.ones((5, 5), np.uint8))
+    mk = cv2.GaussianBlur(mk.astype(np.float32) / 255.0, (0, 0), 1.5)[..., None] * amt
+    tone = np.array([int(col[5:7], 16), int(col[3:5], 16), int(col[1:3], 16)], np.float32)
+    lum = a.astype(np.float32).mean(2, keepdims=True) / 200.0
+    a = (a * (1 - mk) + np.clip(tone * lum, 0, 255) * mk).astype(np.uint8)
 cv2.imwrite(os.path.join(outdir, "%s_%s_diffuse.webp" % (name, name)), a, [cv2.IMWRITE_WEBP_QUALITY, 92])
 keep = np.zeros(a.shape[:2], np.float32)
 g = np.zeros(a.shape, np.float32)
