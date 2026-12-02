@@ -327,20 +327,8 @@ func _dress() -> void:
 		var shead := BoneAttachment3D.new()
 		skel.add_child(shead)
 		shead.bone_name = "head"
-		# Cold star-point eyes on the dark gem face (its painted eyes vanished at phone size).
-		for side in [-1.0, 1.0]:
-			var seye := MeshInstance3D.new()
-			var ssm := SphereMesh.new()
-			ssm.radius = 0.05
-			ssm.height = 0.1
-			ssm.radial_segments = 8
-			ssm.rings = 4
-			seye.mesh = ssm
-			seye.material_override = _mat("eye")
-			seye.position = Vector3(side * 0.085, 0.05, 0.25)
-			seye.rotation.z = side * 0.45
-			seye.scale = Vector3(1.6, 0.55, 0.7)
-			shead.add_child(seye)
+		# (Version 553: the new sculpt is built round one huge slit eye, so the two code
+		# star-point eyes of the gem face are gone.)
 		_moons = Node3D.new()
 		_moons.position = Vector3(0, 0.7, 0)
 		shead.add_child(_moons)

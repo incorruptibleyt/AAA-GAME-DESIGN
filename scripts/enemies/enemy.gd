@@ -276,6 +276,24 @@ func kind_name() -> String:
 ## Turns this skeleton into a purple elite (gold until version 116, the colour of coins and
 ## of the Crypt Pass hero). `pick` chooses its move (ELITE_MOVES); left empty, one is drawn
 ## from the room's dice, so the Daily Crypt's elites are the same for everyone.
+## How much bigger a sculpted elite is drawn than its skeleton (the code-built elites' own
+## builds are in ELITE_BODY).
+const ELITE_SCULPT_SCALE := 1.3
+
+## Puts the elite kind's sculpted body (art/original/foes/elite_<move>.glb) on this
+## skeleton's bones; false when there is none (or the game runs with `kaykitfoes`).
+func _elite_sculpt() -> bool:
+	var sid := "elite_" + elite_move
+	if elite_move == "" or not FoeSculpt.has(sid) or visual == null or visual._model == null:
+		return false
+	var skel := Art._find_skeleton(visual._model)
+	if skel == null or not FoeSculpt.dress_skel(skel, FoeSculpt.path(sid)):
+		return false
+	skel.scale *= float(FoeSculpt.SIZE.get(sid, 1.0))
+	visual.rescan_meshes()
+	return true
+
+
 func make_elite(pick := "") -> void:
 	elite = true
 	elite_move = pick if pick != "" else _pick_move()
@@ -294,7 +312,13 @@ func make_elite(pick := "") -> void:
 	# Version 508 (review of 499, fix 9, "elite bodies"): each kind its own build, not one
 	# skeleton scaled up: the Burst squat and wide (a walking keg), the Fury a hulk, the
 	# Mender slight and floating off the floor (see _liven), the Splitter and the Warded as before.
-	visual.scale *= ELITE_BODY.get(elite_move, Vector3.ONE * 1.38)
+	# Version 553 (12-critic review of 539, art: "a sculpted body for each elite type"): each
+	# kind wears its own sculpted body over the skeleton it was (the Fury a horned berserker,
+	# the Burst a quill-backed keg bomber, the Splitter a skeleton cracked in two, the Mender a
+	# hooded healer with a lantern staff, the Warded a crystal-armoured guard), so its own
+	# body names it and the code-built pieces stay off.
+	var sculpted := _elite_sculpt()
+	visual.scale *= (Vector3.ONE * ELITE_SCULPT_SCALE) if sculpted else ELITE_BODY.get(elite_move, Vector3.ONE * 1.38)
 	# Version 372 (visual review fix 5): no purple wash. A purple glow round its edges and a
 	# purple pool with the kind's sign on the floor, and the kind's own pieces (EliteParts).
 	var own: Color = ELITE_MOVES[elite_move].col if ELITE_MOVES.has(elite_move) else Color(0.78, 0.38, 1.0)
@@ -302,7 +326,7 @@ func make_elite(pick := "") -> void:
 	visual.outline_me = true
 	visual.set_rim(Color(own, 0.85), 2.3)
 	_pool = U.floor_quad(self, Vector2(EliteParts.SIGN, EliteParts.SIGN), EliteParts.sign_mat(elite_move), Vector3(0, 0.05, 0))
-	_parts = EliteParts.dress(self, elite_move)
+	_parts = {} if sculpted else EliteParts.dress(self, elite_move)
 	# Version 439 (12-critic review fix 7): no floating crown (v424-v438). It hung under the
 	# top bar and piled onto the hero; the kind's own body part (flaming horns, a powder keg,
 	# a split skull and its twin, a healer's standard, shield plates) names it instead.

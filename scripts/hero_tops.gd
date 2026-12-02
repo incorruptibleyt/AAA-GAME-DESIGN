@@ -140,7 +140,13 @@ static func _helm(hat: MeshInstance3D) -> void:
 const BARB_HELM := {"crimson": "plume", "royal": "plume", "gold": "plume", "legend": "plume",
 	"forest": "wolf", "frost": "wolf", "ivory": "wolf", "bone": "wolf",
 	"shadow": "spiked", "ember": "spiked", "mythic": "spiked", "midnight": "spiked",
-	"diamond": "winged", "sea": "winged", "rose": "winged"}
+	"diamond": "winged", "sea": "winged", "rose": "winged",
+	# Version 553 (review of 552, critic K: "the green horned helm under all 20 prize
+	# outfits"): the prize outfits each take one of the four helms too, in their colours.
+	"starweave": "plume", "sunforged": "plume", "nightbloom": "plume", "pacesetter": "plume",
+	"blood_moon": "wolf", "silver_moon": "wolf", "yule_knit": "wolf", "polar_night": "wolf",
+	"bonecarved": "spiked", "magma": "spiked", "shadowflame": "spiked", "toxic": "spiked", "abyssal": "spiked", "plaguebone": "spiked",
+	"frostbite": "winged", "ghostwalk": "winged", "thunder": "winged", "prism": "winged", "tidecaller": "winged", "crystal_sprint": "winged"}
 
 
 ## An outfit's own helm for the Barbarian, in the bear hood's space (as _helm): a plumed

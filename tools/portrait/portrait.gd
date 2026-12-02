@@ -7,6 +7,7 @@ var out := "user://"
 var _t := 0
 var dist := 8.6
 var px := 1024
+var elite := ""
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -14,6 +15,7 @@ func _initialize() -> void:
 		if a.begins_with("out="): out = a.substr(4)
 		if a.begins_with("dist="): dist = float(a.substr(5))
 		if a.begins_with("px="): px = int(a.substr(3))
+		if a.begins_with("elite="): elite = a.substr(6)
 
 func _process(_d: float) -> bool:
 	_t += 1
@@ -58,6 +60,8 @@ func _stage() -> void:
 	n.set("team", 1)
 	_vp.add_child(n)
 	n.call("_setup")
+	if elite != "":
+		n.call("make_elite", elite)
 	n.set_process(false); n.set_physics_process(false)
 
 	var aabb := _aabb(n)

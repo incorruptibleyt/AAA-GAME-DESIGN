@@ -1319,6 +1319,16 @@ func refresh_outline() -> void:
 	_set_flash(false)
 
 
+## The body was swapped (an elite's sculpt): find the meshes and outline parts again.
+func rescan_meshes() -> void:
+	_meshes.clear()
+	_marked.clear()
+	_outline_set.clear()
+	_collect_meshes(_model)
+	_pick_outline_meshes()
+	_set_flash(false)
+
+
 ## The outline pass with `inner` (the tint, rim or flash) drawn after it. Cached per
 ## visual, so a flash doesn't build a new material every hit.
 func _with_outline(inner: Material) -> Material:
