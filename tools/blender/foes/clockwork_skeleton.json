@@ -1,1 +1,1 @@
-{"src": "SCRATCH/ai/foes/clockwork_skeleton.glb", "out": "SCRATCH/rig/out/clockwork_skeleton.glb", "name": "clockwork_skeleton", "kaykit": "Skeleton_Warrior", "scale": 1.15, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]], "turn": true}
+{"src": "SCRATCH/ai/foes/clockwork_skeleton.glb", "out": "SCRATCH/rig/out/clockwork_skeleton.glb", "name": "clockwork_skeleton", "kaykit": "Skeleton_Warrior", "scale": 1.15, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}

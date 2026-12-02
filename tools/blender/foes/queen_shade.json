@@ -1,1 +1,1 @@
-{"src": "SCRATCH/ai/foes/queen_shade.glb", "out": "SCRATCH/rig/out/queen_shade.glb", "name": "queen_shade", "kaykit": "Skeleton_Mage", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]], "turn": true}
+{"src": "SCRATCH/ai/foes/queen_shade.glb", "out": "SCRATCH/rig/out/queen_shade.glb", "name": "queen_shade", "kaykit": "Skeleton_Mage", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}

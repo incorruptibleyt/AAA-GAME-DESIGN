@@ -1,1 +1,1 @@
-{"src": "SCRATCH/ai/foes/cinder_skeleton.glb", "out": "SCRATCH/rig/out/cinder_skeleton.glb", "name": "cinder_skeleton", "kaykit": "Skeleton_Minion", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]], "turn": true}
+{"src": "SCRATCH/ai/foes/cinder_skeleton.glb", "out": "SCRATCH/rig/out/cinder_skeleton.glb", "name": "cinder_skeleton", "kaykit": "Skeleton_Minion", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}

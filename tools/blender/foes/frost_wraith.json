@@ -1,1 +1,1 @@
-{"src": "SCRATCH/ai/foes/frost_wraith.glb", "out": "SCRATCH/rig/out/frost_wraith.glb", "name": "frost_wraith", "kaykit": "Skeleton_Mage", "scale": 1.21, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]], "turn": true}
+{"src": "SCRATCH/ai/foes/frost_wraith.glb", "out": "SCRATCH/rig/out/frost_wraith.glb", "name": "frost_wraith", "kaykit": "Skeleton_Mage", "scale": 1.21, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}
