@@ -624,6 +624,35 @@ func knock_down() -> void:
 		tw.tween_property(_model, "rotation:x", -1.45, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
+## Version 557 (review of 552, fix 3: "the hero faces the King without reacting"): stands in
+## a looping guard stance `n` instead of the idle (the Knight behind his shield, the Rogue
+## aiming); "" goes back to the idle. A looping copy, so the one-shot animation is untouched.
+var _guard := ""
+var _guard_idle := ""
+
+func set_guard(n: String) -> void:
+	if _anim == null or _dead or n == _guard:
+		return
+	if n != "" and not _anim.has_animation(n):
+		return
+	if _guard_idle == "":
+		_guard_idle = str(_anim_names.get("idle", ""))
+	_guard = n
+	if n == "":
+		_anim_names["idle"] = _guard_idle
+	else:
+		if not _anim.has_animation_library("guard"):
+			_anim.add_animation_library("guard", AnimationLibrary.new())
+		var lib := _anim.get_animation_library("guard")
+		if not lib.has_animation(n):
+			var loop := _anim.get_animation(n).duplicate() as Animation
+			loop.loop_mode = Animation.LOOP_LINEAR
+			lib.add_animation(n, loop)
+		_anim_names["idle"] = "guard/" + n
+	if not _held and (_anim.current_animation in [_guard_idle, "guard/" + n, ""] or _anim.current_animation.begins_with("guard/")):
+		_play("idle", true)
+
+
 ## Version 537 (review of 519, fix 9: "a staged scene with pull"): stands still in one moment
 ## of animation `n`, `at` of the way through (the title's King with his sword raised). Returns
 ## false when the model doesn't have it. release_pose() lets it move again.

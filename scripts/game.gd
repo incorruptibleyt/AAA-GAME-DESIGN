@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02z"
+const BUILD := "2026-12-02za"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1716,6 +1716,8 @@ const HERO_HEAD := 1.9
 const LOBBY_PITCH := 24.0
 const LOBBY_FILL := 0.86   # (v537: was 0.95, for the King raising his sword over them; v410: was 0.8)
 const LOBBY_FACE_KING := 0.5
+## v557: each hero's guard against the title's King (as on the Heroes screen's stage).
+const LOBBY_GUARD := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "2H_Melee_Idle", "rogue": "1H_Ranged_Aiming"}   # (the Mage's Spellcasting turned their back to us)
 const LOBBY_TURN := -0.42   # v410: the title hero turned three-quarters to us, face toward the lamp
 ## Version 367: the lobby lamp's strength (was 5) and how much of the moon is left under it.
 const LOBBY_LAMP := 2.2
@@ -1834,12 +1836,12 @@ func _lobby_looming(on: bool) -> void:
 		var vpw := get_viewport().get_visible_rect().size
 		var wide := vpw.x / maxf(vpw.y, 1.0) > 0.62
 		var side := LOBBY_BOSS_AT.x + (0.8 if wide else 0.0)
-		_lobby_boss.global_position = hero.global_position + Vector3(side, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz + (1.0 if wide else 0.0))
+		_lobby_boss.global_position = hero.global_position + Vector3(side + _lobby_boss_dx, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz + (1.0 if wide else 0.0))
 		_lobby_boss.scale = Vector3.ONE * _lobby_boss_s
 		_lobby_face_clear()
 		if first_show:
-			for i in 16:   # (settle his size and step before the first frame he is seen)
-				_lobby_boss.global_position = hero.global_position + Vector3(side, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz + (1.0 if wide else 0.0))
+			for i in 48:   # (settle his size and step before the first frame he is seen)
+				_lobby_boss.global_position = hero.global_position + Vector3(side + _lobby_boss_dx, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz + (1.0 if wide else 0.0))
 				_lobby_boss.scale = Vector3.ONE * _lobby_boss_s
 				_lobby_face_clear()
 		# Version 537 (review of 519, fix 9: "the King just stands beside the hero; stage a
@@ -1874,6 +1876,7 @@ func _lobby_looming(on: bool) -> void:
 const LOBBY_KING_POSE := "1H_Melee_Attack_Slice_Horizontal"
 const LOBBY_KING_AT := 0.75
 const LOBBY_KING_TURN := -0.3   # (v550: turned a little away from the hero, so the swept blade points back past them; v549 0.0 still crossed the hero on 19.5:9; was 0.32)
+const LOBBY_KING_LOOM := 1.7   # (v557: how many times the hero's height he stands, crown to boots)
 const LOBBY_KING_MAX := 1.5   # (v548: was 0.85, v537: 0.7; looming over the hero, not beside them)
 var _lobby_posed := false
 var _lobby_clash: OmniLight3D
@@ -1887,6 +1890,7 @@ var _lobby_boss_s := 0.85
 ## v441: how far he steps toward us (lower on the screen) when shrinking alone can't bring
 ## his face under the logo (the Rogue's title on 16:9 and wide phones).
 var _lobby_boss_dz := 0.0
+var _lobby_boss_dx := 0.0   # (v557: how far he comes in toward the middle, on a narrow phone)
 var _lobby_cover_t := 0
 var _lobby_hid: Array[Node3D] = []
 var _lobby_hid_room: Node
@@ -1944,15 +1948,40 @@ func _lobby_face_clear() -> void:
 	var high := head.y < want or crown_in_logo
 	if feet.y > want and (high or off_side or _lobby_boss_s < LOBBY_KING_MAX):
 		var s := clampf(_lobby_boss_s * (feet.y - want) / (feet.y - head.y), 0.35, LOBBY_KING_MAX)
-		if off_side or crown_in_logo:
-			s = minf(s, _lobby_boss_s - 0.02)
+		# Version 557 (review of 552, fix 3): the size that just fits, worked out at once. He
+		# grows about his feet, so his far edge and his crown move with his size: the edge that
+		# spills sets the size (it shrank 0.02 a frame before and never caught up on tall phones).
+		if kr.size.x > 0.0:
+			var edge := vp.x * 0.96
+			if kr.end.x > feet.x + 8.0:
+				s = minf(s, _lobby_boss_s * (edge - feet.x) / (kr.end.x - feet.x))
+			if kr.position.x < feet.x - 8.0:   # (his blade, swept out toward the far side)
+				s = minf(s, _lobby_boss_s * (feet.x - vp.x * 0.04) / (feet.x - kr.position.x))
+			var over_logo := lr.size.y > 0.0 and kr.end.x > lr.position.x and kr.position.x < lr.end.x
+			var top_lim := (lr.position.y + lr.size.y * 0.86 + 14.0) if over_logo else vp.y * 0.02
+			if kr.position.y < feet.y - 8.0:
+				s = minf(s, _lobby_boss_s * (feet.y - top_lim) / (feet.y - kr.position.y))
 		# (he may shrink a little further for his crown than for his face: 0.35, not 0.42)
-		_lobby_boss_s = lerpf(_lobby_boss_s, clampf(s, 0.35, LOBBY_KING_MAX), 0.25)
+		_lobby_boss_s = lerpf(_lobby_boss_s, clampf(s, 0.35, LOBBY_KING_MAX), 0.5)
 	# (v441, road to 9.5: when shrinking to the floor still leaves his face behind the logo,
 	# he steps toward us, which brings him lower on the screen; back again when well clear)
+	# (v557, review of 552 fix 3: measured whole, crown and all, he came out no taller than
+	# the hero; he steps toward us, lower on the screen, until he looms a head and more over
+	# them, as long as his feet stay above the hero's name)
+	var hf := cam.unproject_position(hero.global_position)
+	var hero_h := hf.y - cam.unproject_position(hero.global_position + Vector3.UP * _lobby_hero_tall()).y
+	var kh := feet.y - kr.position.y
+	var floor_y := hud.title_hero_space().end.y - vp.y * 0.05
 	if high and (_lobby_boss_s <= 0.36 or feet.y <= want):
 		_lobby_boss_dz = minf(_lobby_boss_dz + 0.12, 2.6)
-	elif head.y > want + vp.y * 0.08 and not crown_in_logo and _lobby_boss_dz > 0.0:
+	elif kr.size.y > 0.0 and hero_h > 4.0 and kh < hero_h * LOBBY_KING_LOOM and _lobby_boss_s < LOBBY_KING_MAX - 0.01:
+		# (held small by the screen's side, on a narrow phone: he comes in behind the hero,
+		# looming over their shoulder; otherwise held by the logo: he steps toward us)
+		if kr.end.x > vp.x * 0.94 and _lobby_boss_dx > -1.3:
+			_lobby_boss_dx = maxf(_lobby_boss_dx - 0.06, -1.3)
+		elif feet.y < floor_y:
+			_lobby_boss_dz = minf(_lobby_boss_dz + 0.06, 2.6)
+	elif _lobby_boss_dz > 0.0 and not crown_in_logo and (feet.y > floor_y + vp.y * 0.02 or (hero_h > 4.0 and kh > hero_h * (LOBBY_KING_LOOM + 0.35))):
 		_lobby_boss_dz = maxf(_lobby_boss_dz - 0.04, 0.0)
 	_lobby_cover_t += 1
 	if _lobby_cover_t % 15 == 0:
@@ -1971,10 +2000,23 @@ func lobby_king_rect() -> Rect2:
 	# grown by a little for the flesh round them; pieces worn on it, the crown, use their box)
 	var sk := Art._find_skeleton(_lobby_boss)
 	if sk:
-		var grow := sk.global_transform.basis.x.length() * 0.12
-		for i in sk.get_bone_count():
-			var o := sk.global_transform * sk.get_bone_global_pose(i).origin
-			pts.append_array([o + Vector3(grow, 0, 0), o - Vector3(grow, 0, 0)])
+		# Version 557 (review of 552, fix 3): his skin itself, bone by bone (each bone's share
+		# of the body as a box in its own space, built once). The bones alone missed the
+		# sculpted King's big skull and crown: the check passed while the screen's edge cut
+		# his crown on tall phones.
+		if _king_hull.is_empty() and not _king_hull_done:
+			_king_hull_build(sk)
+		if not _king_hull.is_empty():
+			for bone in _king_hull:
+				var t := sk.global_transform * sk.get_bone_global_pose(bone)
+				var bb: AABB = _king_hull[bone]
+				for i in 8:
+					pts.append(t * bb.get_endpoint(i))
+		else:
+			var grow := sk.global_transform.basis.x.length() * 0.12
+			for i in sk.get_bone_count():
+				var o := sk.global_transform * sk.get_bone_global_pose(i).origin
+				pts.append_array([o + Vector3(grow, 0, 0), o - Vector3(grow, 0, 0)])
 	for m in _lobby_boss.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		if mi.mesh == null or not mi.is_visible_in_tree() or mi.skin != null or mi.get_parent() == sk:
@@ -1991,6 +2033,71 @@ func lobby_king_rect() -> Rect2:
 		r = Rect2(p, Vector2.ZERO) if first else r.expand(p)
 		first = false
 	return r
+
+
+## v557: how tall the title hero stands, hat or hood to boots, from their meshes (once per hero).
+var _hero_tall := {}
+
+func _lobby_hero_tall() -> float:
+	if _hero_tall.has(hero.hero_id):
+		return _hero_tall[hero.hero_id]
+	var top := 0.0
+	for m in hero.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var bb := mi.global_transform * mi.get_aabb()
+		if bb.size.length() > 8.0:
+			continue
+		top = maxf(top, bb.end.y - hero.global_position.y)
+	top = clampf(top, 1.2, 4.0) if top > 0.0 else 1.8
+	_hero_tall[hero.hero_id] = top
+	return top
+
+
+var _king_hull := {}   # skeleton bone -> AABB of the skin that follows it, in the bone's space
+var _king_hull_done := false
+
+func _king_hull_build(sk: Skeleton3D) -> void:
+	_king_hull_done = true
+	_king_hull.clear()
+	for m in _lobby_boss.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null or mi.skin == null or not mi.is_visible_in_tree():
+			continue
+		var skin := mi.skin
+		var binds := {}
+		for b in skin.get_bind_count():
+			var bone := skin.get_bind_bone(b)
+			if bone < 0:
+				bone = sk.find_bone(skin.get_bind_name(b))
+			if bone >= 0:
+				binds[b] = [bone, skin.get_bind_pose(b)]
+		for si in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(si)
+			if arr.size() <= Mesh.ARRAY_WEIGHTS or arr[Mesh.ARRAY_VERTEX] == null or arr[Mesh.ARRAY_BONES] == null or arr[Mesh.ARRAY_WEIGHTS] == null:
+				continue
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bs: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			if vs.is_empty() or bs.size() < vs.size():
+				continue
+			var per := bs.size() / vs.size()
+			for vi in range(0, vs.size(), 3):   # (a third of the points is plenty for a box)
+				var best := -1
+				var bw := -1.0
+				for k in per:
+					if ws[vi * per + k] > bw:
+						bw = ws[vi * per + k]
+						best = bs[vi * per + k]
+				if not binds.has(best):
+					continue
+				var bone: int = binds[best][0]
+				var lp: Vector3 = (binds[best][1] as Transform3D) * vs[vi]
+				if _king_hull.has(bone):
+					_king_hull[bone] = (_king_hull[bone] as AABB).expand(lp)
+				else:
+					_king_hull[bone] = AABB(lp, Vector3.ZERO)
 
 
 ## v451: on the title, a small prop between us and the King's face (the new player's skull
@@ -2406,8 +2513,14 @@ func _update_camera(real_delta: float) -> void:
 		# (v410: a three-quarter turn, not straight on: the hero reads as a figure, not a badge)
 		# (v548, review of 539 fix 6, "the hero faces the camera without reacting"): with the
 		# King on the title the hero turns three-quarters toward him, into the face-off.
-		var turn := LOBBY_FACE_KING if _lobby_boss != null and _lobby_boss.visible else LOBBY_TURN
+		var king_up := _lobby_boss != null and _lobby_boss.visible
+		var turn := LOBBY_FACE_KING if king_up else LOBBY_TURN
 		hero.rotation.y = lerp_angle(hero.rotation.y, PI + turn, 1.0 - exp(-6.0 * real_delta))   # turned to face us
+		# Version 557 (review of 552, fix 3): and on guard against him, in their own stance.
+		if is_instance_valid(hero.visual) and hero.visual.has_method("set_guard"):
+			hero.visual.set_guard(str(LOBBY_GUARD.get(hero.hero_id, "")) if king_up else "")
+	elif hero != null and is_instance_valid(hero.visual) and hero.visual.has_method("set_guard"):
+		hero.visual.set_guard("")
 	# Version 382 (visual review of 375, fix 7): on the title the hero is seen up close from
 	# the front, where the run's bright edge glow (added light) washed a silver Knight milky
 	# and the bright cyan "this is you" line read as a sticker's cut edge. Both belong to the
