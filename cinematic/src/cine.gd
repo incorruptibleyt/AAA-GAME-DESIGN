@@ -223,8 +223,17 @@ func face(from: Vector3, to := Vector3.ZERO) -> float:
 
 func skel(key: String, pos: Vector3, face_deg := 0.0, height := 2.0, extra := {}) -> CharacterVisual:
 	var look := Enemy.bones(key, height, extra.get("eyes", Color(0.4, 0.9, 1.0)))
+	# the game's sculpted skeletons (art overhaul): a KayKit key maps to its sculpt, as Actor does by script name
+	var sid := key.to_lower()
+	var sculpt_sid := ""
+	if sid == "skeleton_minion" and FoeSculpt.has(minion_sculpt): sid = minion_sculpt
+	if FoeSculpt.has(sid) and not extra.has("sculpt"):
+		sculpt_sid = sid
+		look["sculpt"] = sid     # the game's sculpted body (it borrows the KayKit animations, v561)
 	look.merge(extra, true)
 	var v := CharacterVisual.new(); w.add_child(v); v.build(look)
+	v.set_meta("sculpt_id", sculpt_sid)
+	# (Version 567 re-rigged the sculpts to face the hero with the animations: turn_sculpt is no longer needed)
 	v.position = pos; v.rotation_degrees.y = face_deg
 	v.set_meta("key", key); v.set_meta("h", height)
 	return v
@@ -798,7 +807,130 @@ var eye_xray := false
 var eye_mats: Array = []
 
 ## Glowing eyes we can switch on one skeleton at a time (the hook: eyes light up in the dark).
+## A sculpted skeleton (art overhaul) has its eyes painted into a glow map: its "eyes" are the
+## emission of its own materials (dimmed by sleeper, brought back with a flare by wake).
+func sculpt_glow(v: CharacterVisual) -> Array:
+	var out := []
+	var sk := Art._find_skeleton(v._model)
+	if sk == null: return out
+	for c in sk.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).visible and (c as MeshInstance3D).skin:
+			var mi := c as MeshInstance3D
+			for i in mi.mesh.get_surface_count():
+				var mt := mi.get_surface_override_material(i) as StandardMaterial3D
+				if mt and mt.emission_enabled and mt.emission_texture: out.append(mt)
+	return out
+
+## Version 561 gave the sculpted bodies the KayKit animations, and they stood facing backwards:
+## their meshes were turned round (rig "turn") while they stood frozen and un-turned. For the film
+## each one is turned back to face the way its bones do: the mesh goes 180 degrees round, and every
+## vertex's left bones become the matching right ones (and back), so arms and legs still bend right.
+const SCULPT_TURN := {}
+static var _turned := {}
+func turn_sculpt(v: CharacterVisual) -> void:
+	var sk := Art._find_skeleton(v._model)
+	for c in sk.get_children():
+		if not (c is MeshInstance3D and (c as MeshInstance3D).visible and (c as MeshInstance3D).skin): continue
+		var mi := c as MeshInstance3D
+		var old := mi.mesh
+		if not _turned.has(old):
+			var skin := mi.skin
+			var names := {}
+			for i in skin.get_bind_count():
+				var bn := String(skin.get_bind_name(i))
+				if bn == "" and skin.get_bind_bone(i) >= 0: bn = sk.get_bone_name(skin.get_bind_bone(i))
+				names[bn] = i
+			var remap := PackedInt32Array(); remap.resize(skin.get_bind_count())
+			for i in skin.get_bind_count():
+				var bn := String(skin.get_bind_name(i))
+				if bn == "" and skin.get_bind_bone(i) >= 0: bn = sk.get_bone_name(skin.get_bind_bone(i))
+				var mb := bn
+				if bn.ends_with(".l"): mb = bn.substr(0, bn.length() - 2) + ".r"
+				elif bn.ends_with(".r"): mb = bn.substr(0, bn.length() - 2) + ".l"
+				remap[i] = names.get(mb, i)
+			var nm := ArrayMesh.new()
+			for si in old.get_surface_count():
+				var a: Array = old.surface_get_arrays(si)
+				var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				for k in vs.size(): vs[k] = Vector3(-vs[k].x, vs[k].y, -vs[k].z)
+				a[Mesh.ARRAY_VERTEX] = vs
+				if a[Mesh.ARRAY_NORMAL] != null:
+					var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+					for k in ns.size(): ns[k] = Vector3(-ns[k].x, ns[k].y, -ns[k].z)
+					a[Mesh.ARRAY_NORMAL] = ns
+				if a[Mesh.ARRAY_TANGENT] != null:
+					var ts: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+					for k in range(0, ts.size(), 4): ts[k] = -ts[k]; ts[k + 2] = -ts[k + 2]
+					a[Mesh.ARRAY_TANGENT] = ts
+				var bs = a[Mesh.ARRAY_BONES]
+				if bs != null:
+					for k in bs.size(): bs[k] = remap[int(bs[k])]
+					a[Mesh.ARRAY_BONES] = bs
+				nm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, old.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+				nm.surface_set_material(si, old.surface_get_material(si))
+			_turned[old] = nm
+		var mats := []
+		for si in old.get_surface_count(): mats.append(mi.get_surface_override_material(si))
+		mi.mesh = _turned[old]
+		for si in mats.size(): mi.set_surface_override_material(si, mats[si])
+	v.set_meta("turned", true)
+
+## Where a sculpt's painted eyes are (mesh space x, y, front z, radius), found in its texture by
+## tools/eye_spots.py (cinematic/src). Turned into head-bone space with the skin's bind pose.
+const EYE_SPOTS := {
+	"skeleton_minion": [Vector4(-0.129, 1.382, -0.166, 0.056), Vector4(0.273, 1.386, -0.166, 0.053)],
+	"skeleton_warrior": [Vector4(-0.157, 1.51, 0.125, 0.033)],
+	"crypt_minion": [Vector4(0.405, 1.40, 0.262, 0.055), Vector4(0.095, 1.397, 0.261, 0.055)],
+}
+## Eye colour of a sculpt whose eyes are only painted (no glow map): a flare in it as they wake.
+const EYE_FLARE := {"crypt_minion": Color(0.45, 1.0, 0.85)}
+## Floor 1's common skeleton is the Chained Dead (Version 559).
+var minion_sculpt := "crypt_minion"
+func sculpt_eye_spots(v: CharacterVisual) -> Array:
+	var sid: String = v.get_meta("sculpt_id", "")
+	if not EYE_SPOTS.has(sid): return []
+	var sk := Art._find_skeleton(v._model)
+	var mi: MeshInstance3D = null
+	for c in sk.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).visible and (c as MeshInstance3D).skin: mi = c
+	if mi == null: return []
+	var bind := Transform3D()
+	for i in mi.skin.get_bind_count():
+		var bn := mi.skin.get_bind_name(i)
+		if bn == "" and mi.skin.get_bind_bone(i) >= 0: bn = sk.get_bone_name(mi.skin.get_bind_bone(i))
+		if bn == "head": bind = mi.skin.get_bind_pose(i)
+	var out := []
+	var tf := -1.0 if v.get_meta("turned", false) else 1.0
+	for e in EYE_SPOTS[sid]:
+		var p := bind * Vector3(e.x * tf, e.y, e.z * tf)
+		out.append(Vector4(p.x, p.y, p.z, (bind.basis * Vector3(e.w, 0, 0)).length() * 1.25))
+	return out
+
 func glow_eyes(v: CharacterVisual, col := Color(0.45, 0.95, 1.0)) -> Array:
+	var sg := sculpt_glow(v)
+	if sg.size() > 0 or EYE_SPOTS.has(v.get_meta("sculpt_id", "")):
+		if sg.size() > 0: v.set_meta("sculpt_glow", sg); v.set_meta("sculpt_e", (sg[0] as StandardMaterial3D).emission_energy_multiplier)
+		# its eyes are painted on: dark lids over them while it sleeps (sleeper shows, wake hides)
+		var spots := sculpt_eye_spots(v)
+		var sk0 := Art._find_skeleton(v._model)
+		var att0 := BoneAttachment3D.new(); sk0.add_child(att0); att0.bone_name = "head"
+		var dark0 := StandardMaterial3D.new(); dark0.albedo_color = Color(0.09, 0.06, 0.05); dark0.roughness = 1.0
+		var lids0 := []
+		for sp in spots:
+			var lid := U.sphere(att0, (sp as Vector4).w, dark0, Vector3(sp.x, sp.y, sp.z)); lid.scale = Vector3(1, 0.85, 0.5); lid.visible = false
+			lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lids0.append(lid)
+		v.set_meta("lids", lids0)
+		var fc: Color = EYE_FLARE.get(v.get_meta("sculpt_id", ""), Color(0, 0, 0, 0))
+		if fc.a > 0.0:
+			var fm := U.unlit(fc * 2.0, U.soft_circle(), true); fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			var fl := []
+			for sp in spots:
+				var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE * (sp as Vector4).w * 7.0; q.mesh = qm
+				q.material_override = fm; q.position = Vector3(sp.x, sp.y, sp.z); q.visible = false
+				q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; att0.add_child(q); fl.append(q)
+			v.set_meta("flares", fl)
+		return []
 	var sk := Art._find_skeleton(v._model)
 	var att := BoneAttachment3D.new(); sk.add_child(att); att.bone_name = "head"
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = col * 2.2
@@ -880,6 +1012,8 @@ func ignite(i: int, delay: float) -> void:
 ## A skeleton that can wake up: starts slumped with dark eyes, then lifts its head and its eyes light.
 func sleeper(m: CharacterVisual) -> void:
 	hold(m, "Skeleton_Inactive_Standing_Pose")
+	if m.has_meta("sculpt_glow"):
+		for mt in m.get_meta("sculpt_glow"): (mt as StandardMaterial3D).emission_energy_multiplier = 0.0
 	if m.has_meta("lids"):
 		for l in m.get_meta("lids"): l.visible = true
 
@@ -887,6 +1021,15 @@ func wake(m: CharacterVisual, eyes_arr: Array, time: float, smooth := false) -> 
 	at(time, func():
 		if m.has_meta("lids"):
 			for l in m.get_meta("lids"): l.visible = false
+		if m.has_meta("flares"):
+			for q in m.get_meta("flares"):
+				var qn: Node3D = q; qn.visible = true; qn.scale = Vector3.ONE * 1.4
+				var twf: Tween = qn.create_tween(); twf.tween_property(qn, "scale", Vector3.ONE * 0.35, 0.35)
+		if m.has_meta("sculpt_glow"):
+			var e0: float = m.get_meta("sculpt_e")
+			for mt in m.get_meta("sculpt_glow"):
+				var tw0: Tween = m.create_tween()
+				tw0.tween_property(mt, "emission_energy_multiplier", e0 * 3.0, 0.06); tw0.tween_property(mt, "emission_energy_multiplier", e0, 0.25)
 		for e in eyes_arr:
 			var g: Node3D = e; g.visible = true; g.scale = Vector3(1.8, 1.8, 0.5)
 			var tw: Tween = g.create_tween(); tw.tween_property(g, "scale", Vector3(1, 1, 0.4), 0.15)
@@ -1770,28 +1913,45 @@ var crown_home: Node3D
 var king_eye_mat: StandardMaterial3D
 func sleeping_king() -> Dictionary:
 	throne(Vector3(0, 0, -7.6))
-	# the game's own Skeleton King (enemies/skeleton_king.gd, v405): bare skull, tall crown, greatsword, broad
+	# the game's own Skeleton King, built exactly as enemies/skeleton_king.gd builds him (the AI sculpt
+	# King from the art overhaul, KingModel.dress_ai, with his greatsword)
 	var kkey := Art.SKELETON_GOLEM if Art.has_model(Art.SKELETON_GOLEM) else Art.SKELETON_WARRIOR
-	var k := skel(kkey, Vector3(0, 0.55, -7.75), 180, 4.7, {"eyes": Color(0.02, 0.01, 0.01), "crown": false, "horns": true,
-		"hide": ["Skeleton_Warrior_Helmet", "Skeleton_Warrior_Eyes"], "parts": "king",
-		"shape": {"scale": {"chest": Vector3(1.35, 1.1, 1.2), "head": 0.9, "upperarm.l": 1.25, "upperarm.r": 1.25, "upperleg.l": 0.9, "upperleg.r": 0.9}}})
+	var kl := {"eyes": Color(0.02, 0.01, 0.01), "crown": not KingModel.available(), "horns": true, "sculpt": "",
+		"hide": ["Skeleton_Warrior_Helmet", "Skeleton_Warrior_Eyes"], "parts": "king", "crown_y": 0.92, "crown_s": 0.85, "crown_tall": 1.6,
+		"shape": {"scale": {"chest": Vector3(1.35, 1.1, 1.2), "head": 0.9, "upperarm.l": 1.25, "upperarm.r": 1.25, "upperleg.l": 0.9, "upperleg.r": 0.9}}}
+	if KingModel.use_ai():
+		kl.horns = false; kl.erase("shape")
+	var k := skel(kkey, Vector3(0, 0.55, -7.75), 180, 4.7, kl)
 	actors["king"] = k
 	no_face_cam(k)
 	loop(k, "Sit_Chair_Idle", 0.5)
 	bone_bend(k, {"head": Vector3(12, 0, 14)})
-	crown = loose_crown(k, 0.92, 0.85, 1.6)
-	crown_home = Node3D.new(); crown.get_parent().add_child(crown_home); crown_home.transform = crown.transform
-	crown.position += Vector3(0.16, -0.1, 0.06); crown.rotation_degrees = Vector3(8, 0, 20)    # slipped to one side in his sleep
-	var ke := eye_rig(k, Color(1.0, 0.32, 0.12), 2.2, 0.9)
-	# move the glowing eyes into the King's own sockets (BossBodies._king_face: +-0.17, 0.5, 0.43)
-	for i in 2:
-		var d := Vector3((-1.0 if i == 0 else 1.0) * 0.018, 0.06, 0.07)
-		for key in ["glow", "halo", "lid", "brow"]:
-			(ke[key][i] as Node3D).position += d
-		ke.home[i] = (ke.home[i] as Vector3) + d
-	# his own red eyes go dark while he sleeps (the material is shared, only the King uses it)
-	king_eye_mat = BossBodies._m("king_eye") as StandardMaterial3D
-	king_eye_mat.albedo_color = Color(0.08, 0.015, 0.01)
+	var ke: Dictionary
+	if KingModel.use_ai():
+		# his crown is part of the sculpt: cut it off the mesh so it can fly (split_ai_crown)
+		crown = split_ai_crown(k, KING_CROWN_CUT)
+		crown_home = Node3D.new(); crown.get_parent().add_child(crown_home); crown_home.transform = crown.transform
+		crown.position += KING_TIP_POS; crown.rotation_degrees = KING_TIP_ROT    # slipped to one side in his sleep
+		ke = eye_rig(k, Color(1.0, 0.32, 0.12), 2.2, KING_EYE_SIZE)
+		for i in 2:     # the glowing eyes go exactly where the sculpt's ember eyes are
+			var d: Vector3 = ai_king_eyes[i] + KING_EYE_FWD - (ke.home[i] as Vector3)
+			for key in ["glow", "halo", "lid", "brow"]:
+				(ke[key][i] as Node3D).position += d
+			ke.home[i] = ai_king_eyes[i] + KING_EYE_FWD
+		ai_king_eye_mat.emission_energy_multiplier = 0.0
+		ai_king_eye_mat.albedo_color = Color(0.06, 0.02, 0.02)
+	else:
+		crown = loose_crown(k, 0.92, 0.85, 1.6)
+		crown_home = Node3D.new(); crown.get_parent().add_child(crown_home); crown_home.transform = crown.transform
+		crown.position += Vector3(0.16, -0.1, 0.06); crown.rotation_degrees = Vector3(8, 0, 20)
+		ke = eye_rig(k, Color(1.0, 0.32, 0.12), 2.2, 0.9)
+		for i in 2:
+			var d := Vector3((-1.0 if i == 0 else 1.0) * 0.018, 0.06, 0.07)
+			for key in ["glow", "halo", "lid", "brow"]:
+				(ke[key][i] as Node3D).position += d
+			ke.home[i] = (ke.home[i] as Vector3) + d
+		king_eye_mat = BossBodies._m("king_eye") as StandardMaterial3D
+		king_eye_mat.albedo_color = Color(0.08, 0.015, 0.01)
 	eyes(ke, "squint"); eyes_asleep(ke, true)
 	# his greatsword stands point-down in the floor beside the throne while he sleeps
 	var sk0 := Art._find_skeleton(k._model)
@@ -1810,6 +1970,91 @@ func sleeping_king() -> Dictionary:
 	br.tween_property(k, "scale", Vector3.ONE, 1.1).set_trans(Tween.TRANS_SINE)
 	eye_light = light_omni(Vector3(0, 4.0, -6.9), Color(1.0, 0.2, 0.1), 0.2, 3.0)
 	return {"k": k, "ke": ke, "br": br}
+
+
+## The sculpted King (art overhaul) wears his crown as part of one skinned mesh. This cuts every
+## triangle above `ycut` (mesh units, rest pose) plus the velvet cap and gold top surfaces off the
+## body and rebuilds them as a plain mesh on the head bone, so the crown can be knocked off and put
+## back exactly. The skull under it is only open on top, which the low cameras never see.
+const KING_CROWN_CUT := 1.93
+const KING_TIP_POS := Vector3(0.07, -0.05, 0.03)
+const KING_TIP_ROT := Vector3(6, 0, 17)
+const KING_EYE_SIZE := 0.85
+const KING_EYE_FWD := Vector3(0, 0.0, 0.13)
+var ai_king_eyes: Array = []
+var ai_king_eye_mat: StandardMaterial3D
+var ai_king_eye_col: Color
+var ai_king_eye_glow := 1.0
+func split_ai_crown(k: CharacterVisual, ycut: float) -> Node3D:
+	var sk := Art._find_skeleton(k._model)
+	var mi: MeshInstance3D = null
+	for c in sk.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).visible and (c as MeshInstance3D).mesh and (c as MeshInstance3D).skin:
+			mi = c
+	var bind := Transform3D()
+	for i in mi.skin.get_bind_count():
+		var bn := mi.skin.get_bind_name(i)
+		if bn == "" and mi.skin.get_bind_bone(i) >= 0: bn = sk.get_bone_name(mi.skin.get_bind_bone(i))
+		if bn == "head": bind = mi.skin.get_bind_pose(i)
+	var old: ArrayMesh = mi.mesh
+	var body := ArrayMesh.new()
+	var cv := PackedVector3Array(); var cn := PackedVector3Array(); var cu := PackedVector2Array()
+	var crown_surfs: Array = []     # [verts, normals, uvs, indices, material]
+	var body_mats: Array = []
+	for si in old.get_surface_count():
+		var arr := old.surface_get_arrays(si)
+		var mat: Material = mi.get_surface_override_material(si)
+		if mat == null: mat = old.surface_get_material(si)
+		var mname := (old.surface_get_material(si).resource_name if old.surface_get_material(si) else "")
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		if mname == "kp_eye":
+			ai_king_eye_mat = (mat.duplicate() if mat else StandardMaterial3D.new()) as StandardMaterial3D
+			ai_king_eye_col = ai_king_eye_mat.albedo_color
+			ai_king_eye_glow = ai_king_eye_mat.emission_energy_multiplier if ai_king_eye_mat.emission_enabled else 1.0
+			ai_king_eye_mat.emission_enabled = true
+			if not (ai_king_eye_mat.emission as Color).r > 0.0: ai_king_eye_mat.emission = ai_king_eye_col
+			mat = ai_king_eye_mat
+			var l := Vector3.ZERO; var r := Vector3.ZERO; var nl := 0; var nr := 0
+			for v in vs:
+				if v.x < 0.0: l += v; nl += 1
+				else: r += v; nr += 1
+			ai_king_eyes = [bind * (l / maxf(nl, 1)), bind * (r / maxf(nr, 1))]   # head-bone space; side 0 = -x
+		var bi := PackedInt32Array(); var ci := PackedInt32Array()
+		var whole := mname == "kp_velvet" or mname == "kp_gold"
+		for t in range(0, idx.size(), 3):
+			var up := whole or (vs[idx[t]].y > ycut and vs[idx[t + 1]].y > ycut and vs[idx[t + 2]].y > ycut)
+			if up: ci.append_array([idx[t], idx[t + 1], idx[t + 2]])
+			else: bi.append_array([idx[t], idx[t + 1], idx[t + 2]])
+		if bi.size() > 0:
+			var a2 := arr.duplicate(); a2[Mesh.ARRAY_INDEX] = bi
+			body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2, [], {}, old.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			body_mats.append(mat)
+		if ci.size() > 0:
+			var tv := PackedVector3Array(); var tn := PackedVector3Array()
+			var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			for i in vs.size():
+				tv.append(bind * vs[i]); tn.append((bind.basis * ns[i]).normalized())
+			crown_surfs.append([tv, tn, arr[Mesh.ARRAY_TEX_UV], ci, mat])
+	mi.mesh = body
+	for i in body_mats.size(): mi.set_surface_override_material(i, body_mats[i])
+	# the crown: centred on itself so it tips and spins about its own middle
+	var cen := Vector3.ZERO; var cnt := 0
+	for cs in crown_surfs:
+		for i in (cs[3] as PackedInt32Array): cen += (cs[0] as PackedVector3Array)[i]; cnt += 1
+	cen /= maxf(cnt, 1)
+	var cm := ArrayMesh.new()
+	for cs in crown_surfs:
+		var tv: PackedVector3Array = cs[0]
+		for i in tv.size(): tv[i] -= cen
+		var a3 := []; a3.resize(Mesh.ARRAY_MAX)
+		a3[Mesh.ARRAY_VERTEX] = tv; a3[Mesh.ARRAY_NORMAL] = cs[1]; a3[Mesh.ARRAY_TEX_UV] = cs[2]; a3[Mesh.ARRAY_INDEX] = cs[3]
+		cm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a3)
+		cm.surface_set_material(cm.get_surface_count() - 1, cs[4])
+	var att := BoneAttachment3D.new(); sk.add_child(att); att.bone_name = "head"
+	var c := Node3D.new(); att.add_child(c); c.position = cen
+	var cmi := MeshInstance3D.new(); cmi.mesh = cm; c.add_child(cmi)
+	return c
 
 ## Truly asleep: no glow at all, only the dim lids (eyes(...) later wakes them).
 func eyes_asleep(r: Dictionary, on: bool) -> void:
@@ -1876,7 +2121,12 @@ func bonk() -> void:
 	at(2.2, func():
 		bone_bend(k, {"head": Vector3(-4, 0, 0)})
 		eyes_asleep(ke, false)
-		var tk: Tween = k.create_tween(); tk.tween_property(king_eye_mat, "albedo_color", Color(1.0, 0.25, 0.15), 0.12)
+		var tk: Tween = k.create_tween()
+		if ai_king_eye_mat:
+			tk.tween_property(ai_king_eye_mat, "albedo_color", ai_king_eye_col, 0.12)
+			tk.parallel().tween_property(ai_king_eye_mat, "emission_energy_multiplier", ai_king_eye_glow * 3.0, 0.12)
+		else:
+			tk.tween_property(king_eye_mat, "albedo_color", Color(1.0, 0.25, 0.15), 0.12)
 		eyes(ke, "angry", 0.08); eye_flare(ke, 2.8, 0.6)
 		var tw: Tween = eye_light.create_tween(); tw.tween_property(eye_light, "light_energy", 4.5, 0.25))
 	at(2.6, func(): hold(k, "Sit_Chair_StandUp"); k._anim.speed_scale = 1.5; move(k, Vector3(0, 0.55, -7.1), 0.55))
@@ -2069,3 +2319,20 @@ func rogue_jump() -> void:
 	key(0.0, camp, pc + Vector3(0, 0.9, 1.4), 44)
 	key(1.9, camp + Vector3(0, -0.05, 0.25), pc + Vector3(0, 1.0, 1.4), 40)
 	key(2.7, camp + Vector3(0, -0.3, 0.3), pc + Vector3(0, -0.4, 0.6), 44)
+
+## probe: the new King's cut crown, lifted above his head, seen from the front and a little above
+func king_probe() -> void:
+	dress()
+	var s := sleeping_king()
+	light_spot(Vector3(0, 9, -1.5), Vector3(0, 2.5, -7.4), Color(1.0, 0.85, 0.7), 3.0, 30, 22)
+	light_omni(Vector3(0.8, 4.0, -4.0), Color(1.0, 0.8, 0.6), 2.0, 7.0)
+	var ua := OS.get_cmdline_user_args()
+	if "lift" in ua: at(0.3, func(): crown.position.y += 0.9)
+	if "stand" in ua: hold(s.k, "Idle"); bone_bend(s.k, {})
+	if "home" in ua: at(0.3, func(): crown.transform = crown_home.transform)
+	if "awake" in ua: at(0.4, func():
+		eyes_asleep(s.ke, false); eyes(s.ke, "angry", 0.05)
+		ai_king_eye_mat.albedo_color = ai_king_eye_col; ai_king_eye_mat.emission_energy_multiplier = ai_king_eye_glow)
+	if "low" in ua: key(0.0, Vector3(0.0, 2.6, -1.0), Vector3(0, 3.8, -7.5), 45)
+	else: key(0.0, Vector3(0.0, 5.2, -2.0), Vector3(0, 4.0, -7.5), 45)
+
