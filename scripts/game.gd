@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02g"
+const BUILD := "2026-12-02h"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1714,7 +1714,7 @@ const HERO_HEAD := 1.9
 ## The title screen's lobby camera looks down at this angle (the fight camera is steeper),
 ## so the hero is seen from the front, and makes the hero this tall (a share of the free space).
 const LOBBY_PITCH := 24.0
-const LOBBY_FILL := 0.95   # (v410: was 0.8; the safe box still keeps it clear of the words)
+const LOBBY_FILL := 0.86   # (v537: was 0.95, for the King raising his sword over them; v410: was 0.8)
 const LOBBY_TURN := -0.42   # v410: the title hero turned three-quarters to us, face toward the lamp
 ## Version 367: the lobby lamp's strength (was 5) and how much of the moon is left under it.
 const LOBBY_LAMP := 2.2
@@ -1761,8 +1761,17 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 			# stand in its lower part so the King upstage has the top part, under the logo, and
 			# need not step forward onto the hero's head)
 			var spare := maxf(space.size.y * 0.93 - ext.size.y, 0.0)
-			var shift := (ext.get_center().y - (space.get_center().y + space.size.y * 0.035 + spare * 0.4)) / vp.y * 2.0 * d * tan_half
+			# (v537, review of 519 fix 9: on the floor of the gap, spare * 0.5, not 0.4: a tall
+			# phone had dead floor between their feet and the NEXT line)
+			var shift := (ext.get_center().y - (space.get_center().y + space.size.y * 0.035 + spare * 0.5)) / vp.y * 2.0 * d * tan_half
 			pos -= b.y * shift
+			# (v537: and their feet near the floor of the gap. The box above holds flat things
+			# on the floor round them too (an aura's ring), so on a tall phone the hero still
+			# stood high, with dead floor down to the NEXT line under them.)
+			var feet := _lobby_extent(PackedVector3Array([Vector3.ZERO]), pos, b, vp, tan_half)
+			var want_feet := space.end.y - space.size.y * 0.07
+			if feet.position != Vector2.ZERO and feet.position.y < want_feet:
+				pos -= b.y * ((feet.position.y - want_feet) / vp.y * 2.0 * d * tan_half)
 			break
 	return pos
 
@@ -1776,6 +1785,7 @@ func _lobby_looming(on: bool) -> void:
 		if _lobby_boss:
 			_lobby_boss.visible = false
 			_lobby_red.visible = false
+			_lobby_clash.visible = false
 		_lobby_pillars(false)
 		return
 	if _lobby_boss == null:
@@ -1802,28 +1812,64 @@ func _lobby_looming(on: bool) -> void:
 		_lobby_red.omni_range = 5.5
 		_lobby_red.shadow_enabled = false
 		world.add_child(_lobby_red)
+		_lobby_clash = OmniLight3D.new()
+		_lobby_clash.light_color = Color(0.62, 0.78, 1.0)
+		_lobby_clash.light_energy = 1.6
+		_lobby_clash.omni_range = 4.0
+		_lobby_clash.shadow_enabled = false
+		world.add_child(_lobby_clash)
 	var vis := _lobby > 0.5 and state == State.TITLE and not daily and event == ""
 	_lobby_boss.visible = vis
 	_lobby_red.visible = vis
+	_lobby_clash.visible = vis
 	_lobby_pillars(vis)
 	if vis:
-		_lobby_boss.global_position = hero.global_position + Vector3(LOBBY_BOSS_AT.x, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz)
+		# (v537: on a wide 3:4 phone he stands further out to the side: he was pressed behind
+		# the hero's shoulder there and the two read as one shape)
+		var vpw := get_viewport().get_visible_rect().size
+		var wide := vpw.x / maxf(vpw.y, 1.0) > 0.62
+		var side := LOBBY_BOSS_AT.x + (0.8 if wide else 0.0)
+		_lobby_boss.global_position = hero.global_position + Vector3(side, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz + (1.0 if wide else 0.0))
 		_lobby_boss.scale = Vector3.ONE * _lobby_boss_s
 		_lobby_face_clear()
-		# (his greatsword, held low, ran across in front of the hero: it stays in its sheath here)
+		# Version 537 (review of 519, fix 9: "the King just stands beside the hero; stage a
+		# confrontation"): he is caught with his greatsword raised over his head, about to
+		# bring it down on the hero, turned toward them. (Held low, the sword ran across in
+		# front of the hero, so it was put away; raised, it stands clear above them.)
+		if not _lobby_posed:
+			_lobby_posed = _lobby_boss.hold_pose(OS.get_environment("KING_POSE") if OS.has_environment("KING_POSE") else LOBBY_KING_POSE, _lobby_pose_at())
 		var ks := Art._find_skeleton(_lobby_boss)
 		if ks:
 			for c in ks.get_children():
 				if c is BoneAttachment3D and str((c as BoneAttachment3D).bone_name).begins_with("handslot"):
 					for w in c.get_children():
 						if w is Node3D:
-							(w as Node3D).visible = false
-		_lobby_boss.rotation.y = PI - 0.15   # (turned to face the camera)
+							(w as Node3D).visible = _lobby_posed
+		# (a slow menacing sway, so the still pose breathes)
+		var t := Time.get_ticks_msec() * 0.001
+		_lobby_boss.rotation = Vector3(-0.05 + 0.025 * sin(t * 1.3), PI - LOBBY_KING_TURN, 0.02 * sin(t * 0.9))
 		_lobby_red.global_position = _lobby_boss.global_position + Vector3(0.4, 2.4, -1.3)   # (behind him: a red edge round his shape)
+		# (v537: a cold light between them, low on the hero's side: it rims the hero's back
+		# and the King's raised blade, the line the eye follows from one to the other)
+		_lobby_clash.visible = _lobby_posed
+		_lobby_clash.global_position = hero.global_position.lerp(_lobby_boss.global_position, 0.45) + Vector3(0, 2.6, 0)
+
+
+## v537: the King's raised-sword moment (an animation and how far into it), and how far he
+## turns from facing us toward the hero.
+const LOBBY_KING_POSE := "1H_Melee_Attack_Chop"
+const LOBBY_KING_AT := 0.3
+const LOBBY_KING_TURN := 0.32
+const LOBBY_KING_MAX := 0.85   # (v537: was 0.7; looming over the hero, not beside them)
+var _lobby_posed := false
+var _lobby_clash: OmniLight3D
+
+func _lobby_pose_at() -> float:
+	return float(OS.get_environment("KING_POSE_AT")) if OS.has_environment("KING_POSE_AT") else LOBBY_KING_AT   # (lab only)
 
 
 const LOBBY_BOSS_AT := Vector3(1.5, 0, -3.7)   # (v436: upstage, to one side: he stood straight behind the hero and the two read as one shape)
-var _lobby_boss_s := 0.7
+var _lobby_boss_s := 0.85
 ## v441: how far he steps toward us (lower on the screen) when shrinking alone can't bring
 ## his face under the logo (the Rogue's title on 16:9 and wide phones).
 var _lobby_boss_dz := 0.0
@@ -1878,16 +1924,16 @@ func _lobby_face_clear() -> void:
 	# tall phone his crown spikes sat in the logo's "N" and the edge cut him in half).
 	var kr := lobby_king_rect()
 	var lr: Rect2 = hud.title_logo().get_global_rect() if hud.title_logo() else Rect2()
-	var crown_in_logo := kr.size.y > 0.0 and lr.size.y > 0.0 and kr.position.y < lr.position.y + lr.size.y * 0.86 + 4.0 \
+	var crown_in_logo := kr.size.y > 0.0 and lr.size.y > 0.0 and kr.position.y < lr.position.y + lr.size.y * 0.86 + 12.0 \
 		and kr.end.x > lr.position.x and kr.position.x < lr.end.x
 	var off_side := kr.size.x > 0.0 and kr.end.x > vp.x * 0.97
 	var high := head.y < want or crown_in_logo
-	if feet.y > want and (high or off_side or _lobby_boss_s < 0.7):
-		var s := clampf(_lobby_boss_s * (feet.y - want) / (feet.y - head.y), 0.35, 0.7)
+	if feet.y > want and (high or off_side or _lobby_boss_s < LOBBY_KING_MAX):
+		var s := clampf(_lobby_boss_s * (feet.y - want) / (feet.y - head.y), 0.35, LOBBY_KING_MAX)
 		if off_side or crown_in_logo:
 			s = minf(s, _lobby_boss_s - 0.02)
 		# (he may shrink a little further for his crown than for his face: 0.35, not 0.42)
-		_lobby_boss_s = lerpf(_lobby_boss_s, clampf(s, 0.35, 0.7), 0.25)
+		_lobby_boss_s = lerpf(_lobby_boss_s, clampf(s, 0.35, LOBBY_KING_MAX), 0.25)
 	# (v441, road to 9.5: when shrinking to the floor still leaves his face behind the logo,
 	# he steps toward us, which brings him lower on the screen; back again when well clear)
 	if high and (_lobby_boss_s <= 0.36 or feet.y <= want):

@@ -617,6 +617,27 @@ func knock_down() -> void:
 		tw.tween_property(_model, "rotation:x", -1.45, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
+## Version 537 (review of 519, fix 9: "a staged scene with pull"): stands still in one moment
+## of animation `n`, `at` of the way through (the title's King with his sword raised). Returns
+## false when the model doesn't have it. release_pose() lets it move again.
+func hold_pose(n: String, at: float) -> bool:
+	if _dead or _anim == null or not _anim.has_animation(n):
+		return false
+	_queue.clear()
+	_held = true
+	_anim.play(n, 0.0)
+	_anim.seek(_anim.get_animation(n).length * clampf(at, 0.0, 1.0), true)
+	_anim.pause()
+	return true
+
+
+func release_pose() -> void:
+	if not _held or _dead:
+		return
+	_held = false
+	_play("idle", true)
+
+
 func stand_up() -> void:
 	if not _held:
 		return
