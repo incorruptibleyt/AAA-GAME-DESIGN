@@ -2335,6 +2335,7 @@ func _door_press(i: int, on: bool) -> void:
 ## doors: Doors.describe() of each door. `boss_next`: the boss waits behind them.
 func show_doors(doors: Array, boss_next := false) -> void:
 	DamageNumber.clear_all()
+	_park_toast()   # v526 (as show_cards)
 	_doors_next.text = "The boss waits behind either door" if boss_next else "Pick a door: each one leads deeper"   # (v436 copy pass)
 	var screen := get_viewport().get_visible_rect().size
 	# Where each doorway is: in the hall the camera shows (DoorHall), or two drawn arches
@@ -6170,6 +6171,7 @@ func _words_height(t: Label, d: Label, ts: int, ds: int, w: float) -> float:
 
 func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = null, taken: Dictionary = {}) -> void:
 	DamageNumber.clear_all()
+	_park_toast()   # v526: a Feat toast that slid in as the room cleared sat over CHOOSE A BLESSING
 	_fill_have(taken)
 	# v497 (review of 489, fix 8): the Dark Room's line is the header itself, not a second
 	# headline stacked over CHOOSE A BLESSING.

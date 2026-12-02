@@ -51,7 +51,7 @@ static func open(room: Room, colors: Array) -> DoorHall:
 	h._build(colors)
 	current = h
 	if Game.hero and is_instance_valid(Game.hero):
-		Game.hero.place_at(h.to_global(Vector3(0, 0, WALL_Z + 3.3)))
+		Game.hero.place_at(h.to_global(Vector3(0, 0, WALL_Z + HERO_OUT)))
 	return h
 
 
@@ -228,12 +228,12 @@ func _process(delta: float) -> void:
 		var h := Game.hero
 		if h != null and is_instance_valid(h):
 			var x := (-1.0 if _walk_door == 0 else 1.0) * ARCH_X
-			var from := Vector3(0, 0, WALL_Z + 3.3)
+			var from := Vector3(0, 0, WALL_Z + HERO_OUT)
 			var to := Vector3(x, 0, WALL_Z - 1.6)
 			var k := _walk * _walk * (3.0 - 2.0 * _walk)
 			h.global_position = to_global(from.lerp(to, k))
 			var dir := to - from
-			h.rotation.y = atan2(-dir.x, -dir.z) + PI
+			h.rotation.y = atan2(-dir.x, -dir.z)   # v526: faces the way he walks (the + PI walked him in backward)
 
 
 ## Version 506: the hero walks into door `i` while the camera pushes in after them;
@@ -282,6 +282,11 @@ func pose(cam: Camera3D, settled := false) -> void:
 	var aspect := size.x / maxf(size.y, 1.0)
 	var half_h := atan(tan(deg_to_rad(cam.fov) * 0.5) * aspect)
 	var dist := VIEW_W * 0.5 / tan(half_h)
+	# Version 526 (Jesse's Fold recordings): on a near-square screen (a Fold opened, a
+	# tablet) fitting the wall across the width brought the camera so close that the hero,
+	# standing 3.3 m out from the wall, was cut off at the bottom (only the quiver showed).
+	# Step back until the hero's feet sit no lower than FEET_LOW of the way down the screen.
+	dist = maxf(dist, _dist_for_feet(cam.fov))
 	var ease_in := 1.0 if settled else 1.0 - pow(1.0 - clampf(_age / 0.8, 0.0, 1.0), 3.0)
 	dist *= lerpf(1.05, 1.0, ease_in)
 	var eye := to_global(Vector3(0, LOOK_Y + 0.5, WALL_Z + dist))
@@ -293,6 +298,23 @@ func pose(cam: Camera3D, settled := false) -> void:
 		eye = eye.lerp(to_global(Vector3(x * 0.6, LOOK_Y - 1.4, WALL_Z + dist * 0.45)), k)
 		at = at.lerp(to_global(Vector3(x, 2.0, WALL_Z - 2.0)), k)
 	cam.look_at_from_position(eye, at)
+
+
+## How far back the camera must stand for the hero's feet (3.3 m out from the wall) to sit
+## FEET_LOW of the way down the screen (0.5 = the middle, 1 = the bottom edge).
+const FEET_LOW := 0.84
+const HERO_OUT := 3.3
+
+static func _dist_for_feet(fov_deg: float) -> float:
+	var limit := atan((FEET_LOW - 0.5) * 2.0 * tan(deg_to_rad(fov_deg) * 0.5))
+	var eye_y := LOOK_Y + 0.5
+	var d := HERO_OUT + 1.0
+	while d < 40.0:
+		var below := atan(eye_y / (d - HERO_OUT)) - atan(0.5 / d)
+		if below <= limit:
+			break
+		d += 0.25
+	return d
 
 
 ## Doorway `i`'s place on screen (the opening itself), for the words written in it.
