@@ -224,6 +224,15 @@ func _liven(delta: float) -> void:
 		visual.position.y = MENDER_FLOAT + sin(_live_t * 2.2) * 0.09   # (v508: it floats; no steps)
 	visual.rotation.x = -0.17 * _live_step + 0.3 * _live_rear
 	visual.rotation.z = sin(_live_t * 4.25) * 0.09 * _live_step
+	if _whirl_left > 0.0:
+		# Version 556 (review of 552, fix 2, "the Whirlwind shows no payoff"): caught in the
+		# Barbarian's blades, a skeleton is lifted off its feet and tumbles round in the spin
+		# until it ends (the blast then throws it out).
+		_whirl_left -= delta
+		var lift := clampf(_whirl_left / 0.12, 0.0, 1.0)
+		visual.position.y += (0.6 + 0.12 * sin(_live_t * 11.0)) * lift
+		visual.rotation.z += 0.55 * sin(_live_t * 9.0) * lift
+		visual.rotation.x += 0.45 * lift
 	if _thrown_left > 0.0:
 		# Version 425 (re-review of v420, fix 7): thrown by a special, it flies up in an arc,
 		# tipped over backwards, and lands with a bump of dust.
@@ -235,6 +244,14 @@ func _liven(delta: float) -> void:
 		if _thrown_left <= 0.0 and not dead:
 			Fx.dust(global_position, 10)
 			Fx.dust_ring(global_position, Color(0.75, 0.7, 0.66, 0.6), 1.3, 18, 0.4)   # (v494: lands in a ring of dust)
+
+
+var _whirl_left := 0.0
+
+## Version 556: held up in the Whirlwind for `t` more seconds (renewed each spin tick).
+func whirled(t: float) -> void:
+	if not is_boss:
+		_whirl_left = maxf(_whirl_left, t)
 
 
 ## Version 425 (fix 7): how long a skeleton a special hits is in the air.

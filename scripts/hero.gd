@@ -1391,7 +1391,7 @@ func _whirlwind(delta: float) -> void:
 			Fx.slam_wave(global_position, bolt_color, WHIRL_R, 0.42)   # v386: a thick wave every half second
 		var hit_any := false
 		for a: Actor in Actor.all.duplicate():
-			if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(global_position) < 2.8 + a.radius:
+			if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(global_position) < WHIRL_R + 0.6 + a.radius:   # (v556: 2.8 left skeletons touching the ring untouched)
 				_special_hit(a, damage * 0.75, global_position, 5.0)   # (0.8 of 16 before version 234)
 				hit_any = true
 				# Version 546 (review of 539, fix 4, "the skeletons beside it don't move"): a
@@ -1401,6 +1401,9 @@ func _whirlwind(delta: float) -> void:
 					r.y = 0.0
 					if r.length_squared() > 0.01:
 						a.knockback += Vector3(-r.z, 0.0, r.x).normalized() * WHIRL_CARRY * (a as Enemy).knockback_scale
+					(a as Enemy).whirled(0.3)   # (v556: lifted and tumbling in the spin)
+					if (a as Enemy)._thrown_left <= 0.0:
+						(a as Enemy).thrown(1.2)   # (and tossed up again and again while it is caught)
 		# One heal per spin tick, not one per enemy caught (a big crowd healed to full).
 		if hit_any:
 			heal(1.0)
@@ -1430,8 +1433,8 @@ func _whirlwind(delta: float) -> void:
 ## a stream of glints in the hero's colour runs from it into the spin, so the pull shows in a
 ## still.
 const WHIRL_CARRY := 7.0   # (v546: how hard the blades carry a caught skeleton round)
-const WHIRL_PULL_BASE := 3.6
-const WHIRL_PULL_R_BASE := 5.2
+const WHIRL_PULL_BASE := 5.5   # (v556: 3.6 left the crowd standing outside the ring)
+const WHIRL_PULL_R_BASE := 6.5
 
 func _whirl_pull(endless := true) -> void:
 	var reach := WHIRL_PULL_R if endless else WHIRL_PULL_R_BASE
@@ -1460,7 +1463,7 @@ var _pull_fx := false
 ## the hero's colour into the spin, so the pull reads in a still even when the crowd stood
 ## back. Elites and big skeletons move less (knockback_scale).
 const WHIRL_SUCK_R := 8.5
-const WHIRL_SUCK := 14.0
+const WHIRL_SUCK := 20.0
 
 func _whirl_suck() -> void:
 	for a: Actor in Actor.all:
