@@ -133,15 +133,18 @@ const GRAND := {
 ## glows that were near-twins of a free one got a second colour too: Aurora green and violet,
 ## Eclipse indigo and cyan, Venom lime and purple, Mirage aqua and sand, Glacier ice and deep
 ## blue, Spectral pale green and white, Sapphire blue and gold, Photon white and orchid.
+## Version 560 (review of 552, fix 6: "the glows still carry colour names, so they sell as
+## recolours"): the six free ones are named by their shape now (the save keys stay), and
+## Gold is a burst of sixteen needle rays, no longer a five-point star beside Ember's six.
 const GLOWS := {
-	"emerald": {"name": "Emerald", "fx": "flow", "shape": "hex", "ring": Color(0.3, 1.0, 0.55), "bolt": Color(0.55, 1.0, 0.7)},
-	"azure": {"name": "Azure", "fx": "wave", "shape": "ripple", "ring": Color(0.4, 0.68, 1.0), "bolt": Color(0.62, 0.84, 1.0)},
+	"emerald": {"name": "Hexweave", "fx": "flow", "shape": "hex", "ring": Color(0.3, 1.0, 0.55), "bolt": Color(0.55, 1.0, 0.7)},
+	"azure": {"name": "Ripple Tide", "fx": "wave", "shape": "ripple", "ring": Color(0.4, 0.68, 1.0), "bolt": Color(0.62, 0.84, 1.0)},
 	"ember": {"name": "Ember", "fx": "flame", "shape": "star6", "ring": Color(1.0, 0.52, 0.16), "bolt": Color(1.0, 0.68, 0.28)},
 	"frost": {"name": "Frost", "fx": "frost", "shape": "spikes", "ring": Color(0.4, 0.94, 1.0), "bolt": Color(0.62, 1.0, 1.0)},
-	"gold": {"name": "Gold", "fx": "stars", "shape": "star5", "ring": Color(1.0, 0.82, 0.3), "bolt": Color(1.0, 0.9, 0.55)},
-	"violet": {"name": "Violet", "fx": "runes", "shape": "square", "ring": Color(0.58, 0.45, 1.0), "bolt": Color(0.84, 0.66, 1.0)},
-	"silver": {"name": "Silver", "fx": "beads", "shape": "scallop", "ring": Color(0.86, 0.9, 1.0), "bolt": Color(1.0, 1.0, 1.0)},
-	"lime": {"name": "Lime", "fx": "storm", "shape": "triangle", "ring": Color(0.72, 1.0, 0.3), "bolt": Color(0.86, 1.0, 0.55)},
+	"gold": {"name": "Sunburst", "fx": "stars", "shape": "rays", "ring": Color(1.0, 0.82, 0.3), "bolt": Color(1.0, 0.9, 0.55)},
+	"violet": {"name": "Rune Square", "fx": "runes", "shape": "square", "ring": Color(0.58, 0.45, 1.0), "bolt": Color(0.84, 0.66, 1.0)},
+	"silver": {"name": "Pearl Ring", "fx": "beads", "shape": "scallop", "ring": Color(0.86, 0.9, 1.0), "bolt": Color(1.0, 1.0, 1.0)},
+	"lime": {"name": "Storm Triad", "fx": "storm", "shape": "triangle", "ring": Color(0.72, 1.0, 0.3), "bolt": Color(0.86, 1.0, 0.55)},
 	# Version 132, the Legend road (Mastery 11, 16 and 18): glows that shimmer between two
 	# colours on the hero's edges ("ring2"), bright like Feat glows.
 	"diamond": {"name": "Diamond", "fx": "flow", "shape": "rhombus", "ring": Color(0.95, 0.97, 1.0), "ring2": Color(0.3, 0.9, 1.0), "bolt": Color(0.92, 1.0, 1.0)},

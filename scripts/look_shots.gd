@@ -777,7 +777,10 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			# above, so the aura's own mark and motes fill the card around the hero's feet)
 			# (v516, review of 509 fix 8: "aura tiles crop the hero's head off": further back,
 			# the whole hero from head to the aura's mark on the floor)
-			return [Vector3(0, 3.4, 5.6), Vector3(0, 0.78, 0)]
+			# (v560, review of 552 fix 6: "Wildfire, Thunder and Warlord differ only by a faint
+			# haze": low and close now, near eye height, so the aura's flames, bolts and motes
+			# stand up round the hero and fill the card, not a mark seen from above)
+			return [Vector3(0, 1.75, 4.4), Vector3(0, 0.95, 0)]
 		"set":
 			return [Vector3(0, 1.9, 7.2), Vector3(0, 1.22, 0)]
 		"glow":
@@ -785,7 +788,9 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			# ring, whole, with the whole hero standing in it.)
 			# (Version 415, re-review of v410 fix 5: "six glows look the same except the ring
 			# colour": closer and more from above, so the ring's outline fills the card.)
-			return [Vector3(0, 5.0, 2.5), Vector3(0, 0.25, 0)]
+			# (v560, review of 552 fix 6: straight down, the Mage's hat covered the ring; tilted to
+			# about 50 degrees, the ring shows whole in front of the hero)
+			return [Vector3(0, 4.3, 3.5), Vector3(0, 0.2, 0)]
 		"legend":
 			# Close on the prize itself (a pet flies, and a finisher bursts, at the hero's right on
 			# the screen); the hero is half in the picture, to show it is worn.

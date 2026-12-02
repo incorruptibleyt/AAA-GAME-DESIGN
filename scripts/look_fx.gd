@@ -20,7 +20,7 @@ const STYLES := {"flow": 0, "flame": 1, "frost": 2, "storm": 3, "stars": 4, "run
 ## sent with the style as "flame:star5").
 const SHAPES := {"": 0, "circle": 0, "hex": 1, "square": 2, "triangle": 3, "star5": 4, "flower": 5, "rhombus": 6,
 	"star8": 7, "pinwheel": 8, "broken": 9, "pentagon": 10, "star4": 11, "moons2": 12, "moons3": 13, "trefoil": 14, "cog": 15, "star6": 16, "drop": 17, "ripple": 18, "crystal": 19, "eye": 20, "clover": 21, "cross": 22,
-	"spikes": 23, "scallop": 24, "sun": 25}
+	"spikes": 23, "scallop": 24, "sun": 25, "rays": 26}
 const FINISHES := {"": 0, "gold": 1, "frost": 2, "ember": 3, "void": 4, "crypt": 5}
 ## The sparks a finished weapon throws when it fires (hero.gd).
 const FINISH_SPARK := {"gold": Color(1.0, 0.84, 0.4), "frost": Color(0.65, 0.92, 1.0), "ember": Color(1.0, 0.48, 0.12), "void": Color(0.72, 0.48, 1.0), "crypt": Color(0.3, 1.0, 0.8)}
@@ -592,6 +592,8 @@ void fragment() {
 	else if (shape == 23) { b = 0.9 + 0.42 * pow(1.0 - abs(sin(turn * 4.0)), 5.0); }
 	else if (shape == 24) { b = 1.06 - 0.16 * pow(abs(sin(turn * 6.0)), 0.5); }
 	else if (shape == 25) { b = 0.96 + 0.3 * pow(abs(cos(turn * 6.0)), 12.0); }
+	// (v560: Sunburst, sixteen long needle rays; the Legend sun has twelve short broad ones)
+	else if (shape == 26) { b = 0.9 + 0.5 * pow(abs(cos(turn * 8.0)), 40.0); }
 	r = r_true / b;
 	// The ring, a soft halo either side of it, and two arcs of brighter light running round.
 	// (Version 232: a glow with a second colour of its own, "two", shows it on wide arcs, a
