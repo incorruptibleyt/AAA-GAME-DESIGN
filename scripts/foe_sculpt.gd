@@ -11,8 +11,10 @@ const DIR := "res://art/original/foes/%s.glb"
 const SIZE := {"lich": 1.35, "tidecaller": 1.4, "sporemother": 1.15, "sand_pharaoh": 1.1, "archivist": 1.1, "blood_queen": 1.5, "krampus": 1.2, "cinder_colossus": 1.85, "star_eater": 1.4, "skeleton_warrior": 1.35, "skeleton_mage": 1.15, "skeleton_minion": 1.1}
 ## Critic review of the sculpts (Dec 1): a few were washed out by the rim light or blown out by
 ## their glow, so both are softer by default, with a few foes set on their own.
-const RIM := {"lich": 0.1, "forgemaster": 0.15}
+const RIM := {"lich": 0.1, "forgemaster": 0.15, "rootbinder": 0.12}
 const GLOW := {"forgemaster": 0.9, "blood_queen": 1.0, "archivist": 1.0}
+## Matte sculpts: no shine (the Rootbinder's flat leaves caught the top light and went white).
+const MATTE := ["rootbinder"]
 ## A sculpt's own bone scales (BodyShape), e.g. sturdier legs under a huge iron chest.
 const SHAPE := {"forgemaster": {"scale": {"upperleg.l": Vector3(1.35, 1.0, 1.35), "upperleg.r": Vector3(1.35, 1.0, 1.35)}}}
 ## Code-built extras a sculpt keeps (character_visual.gd drops the rest).
@@ -73,6 +75,10 @@ static func polish(sm: StandardMaterial3D, glow: String, id := "") -> void:
 	sm.rim = float(RIM.get(id, 0.25))
 	sm.rim_tint = 0.65
 	sm.roughness = clampf(sm.roughness * 0.85, 0.35, 1.0)
+	if id in MATTE:
+		sm.roughness = 1.0
+		sm.metallic = 0.0
+		sm.metallic_specular = 0.0
 	if ResourceLoader.exists(glow):
 		sm.emission_enabled = true
 		sm.emission = Color.BLACK

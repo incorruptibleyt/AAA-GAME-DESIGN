@@ -202,6 +202,7 @@ func _dress() -> void:
 		hand.bone_name = "handslot.r"
 		var blade := MeshInstance3D.new()
 		blade.mesh = _blade_mesh()
+		blade.visible = not sculpted   # (the sculpt carries its own blade; the code one stuck out sideways)
 		hand.add_child(blade)
 	if skel.find_bone("head") >= 0:
 		var head := BoneAttachment3D.new()

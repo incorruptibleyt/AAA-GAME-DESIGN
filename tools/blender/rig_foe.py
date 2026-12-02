@@ -39,7 +39,7 @@ def _islands(me):
                 if w.index not in seen: seen.add(w.index); st.append(w)
         out.append(isl)
     bm.free(); return out
-if C.get("shift_islands") or C.get("list_islands") or C.get("set_islands_y") or C.get("delete_islands"):
+if C.get("shift_islands") or C.get("rotate_islands") or C.get("list_islands") or C.get("set_islands_y") or C.get("delete_islands"):
     isl=_islands(me); P=np.array([v.co[:] for v in me.vertices])
     for ix in sorted(isl,key=len,reverse=True)[:40]:
         c=P[ix].mean(0); lo=P[ix].min(0); hi=P[ix].max(0)
@@ -71,6 +71,16 @@ if C.get("shift_islands") or C.get("list_islands") or C.get("set_islands_y") or 
                 for i in ix: me.vertices[i].co+=__import__("mathutils").Vector((dx,dy,dz))
                 n+=len(ix)
         print("SHIFT",cond,n)
+    for cond,py,pz,deg in C.get("rotate_islands",[]):   # swing whole pieces round the x axis at (py,pz)
+        a=math.radians(deg); ca,sa=math.cos(a),math.sin(a); n=0
+        for ix in isl:
+            x,y,z=P[ix].mean(0)
+            if eval(cond):
+                for i in ix:
+                    v=me.vertices[i].co; dy,dz=v.y-py,v.z-pz
+                    v.y=py+dy*ca-dz*sa; v.z=pz+dy*sa+dz*ca
+                n+=len(ix)
+        print("ROTATE",cond,n)
     me.update()
 if C.get("delete"):
     import bmesh

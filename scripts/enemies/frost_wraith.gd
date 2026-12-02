@@ -92,6 +92,19 @@ func _dress() -> void:
 	var ice := U.mat(Color(0.7, 0.95, 1.0), 0.2, 2.0)
 	for i in 3:
 		var a := i / 3.0 * TAU
+		if sculpted:
+			# (art overhaul, Jesse Dec 2: "Frost could be improved") the white boxes read as
+			# paper next to the sculpt: pointed ice crystals instead, clear blue, further out.
+			var gem := Node3D.new()
+			_shards.add_child(gem)
+			gem.position = Vector3(cos(a) * 1.0, 0.1, sin(a) * 1.0)
+			gem.rotation = Vector3(0.35, a, 0.3)
+			var blue := U.mat(Color(0.45, 0.8, 1.0), 0.15, 0.9)
+			U.cone(gem, 0.1, 0.32, blue)
+			var tip := U.cone(gem, 0.1, 0.16, blue)
+			tip.rotation.x = PI
+			tip.position.y = -0.08
+			continue
 		var shard := U.box(_shards, Vector3(0.13, 0.42, 0.13), ice, Vector3(cos(a) * 0.8, 0, sin(a) * 0.8))
 		shard.rotation = Vector3(0.5, a, 0.785)
 
