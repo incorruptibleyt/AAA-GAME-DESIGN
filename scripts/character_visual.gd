@@ -880,7 +880,10 @@ func _set_flash(on: bool) -> void:
 	var arm: Material = _marked_chain(lined) if xray and not _dead else lined
 	for m in _meshes:
 		if is_instance_valid(m):
-			m.material_overlay = (arm if m.has_meta("big") else seen) if _outline_set.has(m) else plain
+			# (v543: each piece's hidden figure in that piece's own colours: one shared picture
+			# painted the helmet and armour in the body's beige, a pale tan blob in a pile)
+			var seen_m: Material = _with_xray(lined, _mesh_look(m)) if xray and not _dead else seen
+			m.material_overlay = (arm if m.has_meta("big") else seen_m) if _outline_set.has(m) else plain
 	for m in _marked:
 		if is_instance_valid(m):
 			m.material_overlay = _xray_mark if xray and not _dead else null
@@ -1082,13 +1085,13 @@ func _own_picture() -> Texture2D:
 ## marks every pixel where the hero can be seen (a stencil mark, drawing nothing), the second
 ## draws the silhouette with no depth test, but only on unmarked pixels: so it shows where
 ## something hides the hero, and never over the hero's own visible body.
-func _with_xray(inner: Material) -> Material:
+func _with_xray(inner: Material, look: Array = []) -> Material:
 	if _xray_mat == null:
 		var mark := Shader.new()
 		mark.code = """
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_back, shadows_disabled;
-stencil_mode write, compare_always, 2;
+stencil_mode write, compare_always, 3;
 void fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }
 """
 		_xray_mark = ShaderMaterial.new()
@@ -1097,12 +1100,26 @@ void fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }
 		var sh := Shader.new()
 		sh.code = """
 shader_type spatial;
-render_mode unshaded, depth_test_disabled, depth_draw_never, cull_back, shadows_disabled;
-stencil_mode read, write, compare_not_equal, 2;
+render_mode depth_draw_always, cull_back, shadows_disabled;
+stencil_mode read, write, compare_greater_or_equal, 2;
+// Version 543 (review of 539, fix 1): stencil 3 = the hero seen, 2 = the hidden figure; the
+// figure draws over other pieces of itself (2) but never over the seen hero (3). It is
+// depth-tested, pushed NEAR metres toward the camera (its shape on screen unchanged), so its
+// own pieces hide each other properly: drawn with no depth test, the head inside the helmet
+// was painted over the helmet, a pale tan blob in every pile.
+uniform float near_k = 6.0;
+void vertex() {
+	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 c = PROJECTION_MATRIX * vp;
+	vec4 cs = PROJECTION_MATRIX * (vp + vec4(0.0, 0.0, min(near_k, -vp.z - 0.6), 0.0));
+	POSITION = vec4(c.xy, cs.z / cs.w * c.w, c.w);
+}
 uniform vec4 col : source_color = vec4(0.4, 0.95, 1.0, 1.0);
 uniform vec4 rimc : source_color = vec4(0.94, 1.0, 1.0, 1.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform float has_tex = 0.0;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float use_tint = 0.0;
 // Version 361 (review of 357, fix 4): a bright edge with only a faint fill (it was a
 // solid cyan body at 38% that hid the outfit), so a hidden hero reads as an outline.
 void fragment() {
@@ -1133,22 +1150,36 @@ void fragment() {
 		own = mix(own, col.rgb, 0.12) * mix(0.68, 1.12, smoothstep(0.2, 0.8, up));
 		body = own;
 	}
-	ALBEDO = mix(body, rimc.rgb, step(0.66, rim) * rimc.a);
+	// Version 543 (review of 539, fix 1: "in piles the hero is a pale, washed-out ghost"):
+	// the hidden hero is LIT by the room like the visible one (it was drawn unshaded, a flat
+	// pale cut-out); its own colours, its own shading, a lift so cover's shadow never sinks it.
+	if (has_tex > 0.5) {
+		body = mix(texture(tex, UV).rgb * tint.rgb, col.rgb, 0.06);
+	} else if (use_tint > 0.5) {
+		body = mix(tint.rgb, col.rgb, 0.06);
+	}
+	ALBEDO = mix(body, rimc.rgb, step(0.7, rim) * rimc.a);
+	EMISSION = body * 0.12;
+	ROUGHNESS = 0.75;
 	ALPHA = 1.0;
 }
 """
 		_xray_mat = ShaderMaterial.new()
 		_xray_mat.shader = sh
 		_xray_mat.render_priority = 10
-	if _xrayed.has(inner):
-		return _xrayed[inner]
+	var xkey = inner if look.is_empty() else [inner, look[0], look[1]]
+	if _xrayed.has(xkey):
+		return _xrayed[xkey]
 	var head := _xray_mark.duplicate() as ShaderMaterial
 	var ghost := _xray_mat.duplicate() as ShaderMaterial
 	ghost.set_shader_parameter("col", xray_color)
-	var own := _own_picture()
+	var own: Texture2D = look[0] if not look.is_empty() else _own_picture()
 	if own != null:
 		ghost.set_shader_parameter("tex", own)
 		ghost.set_shader_parameter("has_tex", 1.0)
+	if not look.is_empty():
+		ghost.set_shader_parameter("tint", look[1])
+		ghost.set_shader_parameter("use_tint", 1.0)
 	# (v437, fix 2: a white edge on the hidden figure still read as glass to a blind critic; the
 	# edge is the hero's own strong colour now, the same as the line round the visible hero)
 	ghost.set_shader_parameter("rimc", Color(hero_ink(xray_color), 1.0) if xray_rim.a <= 0.0 else xray_rim)
@@ -1169,8 +1200,29 @@ void fragment() {
 		edge.set_shader_parameter("width", (float(w) if w != null else OUTLINE_WIDTH) * 1.25)   # a little bolder than the line it covers
 		ghost.next_pass = edge
 		edge.next_pass = inner
-	_xrayed[inner] = head
+	_xrayed[xkey] = head
 	return head
+
+
+## v543: a piece's own look for its hidden figure: [its picture or null, its colour].
+func _mesh_look(m: MeshInstance3D) -> Array:
+	if m.has_meta("xlook"):
+		return m.get_meta("xlook")
+	var mat: Material = m.material_override
+	if mat == null and m.mesh != null and m.mesh.get_surface_count() > 0:
+		mat = m.get_surface_override_material(0)
+		if mat == null:
+			mat = m.mesh.surface_get_material(0)
+	var look := []
+	var sm := mat as BaseMaterial3D
+	if sm != null:
+		look = [sm.albedo_texture, Color(sm.albedo_color, 1.0)]
+	else:
+		var shm := mat as ShaderMaterial
+		var t = shm.get_shader_parameter("albedo_texture") if shm != null else null
+		look = [t as Texture2D, Color(1, 1, 1, 1)] if t is Texture2D else []
+	m.set_meta("xlook", look)
+	return look
 
 
 ## The outline's shader drawn with no depth test, only where the hero's shape isn't (the
@@ -1180,7 +1232,7 @@ static func _edge() -> Shader:
 		outline_material()
 		var code := _outline_shader.code
 		code = code.replace("render_mode unshaded, cull_front, shadows_disabled;",
-			"render_mode unshaded, cull_front, shadows_disabled, depth_test_disabled, depth_draw_never;\nstencil_mode read, compare_not_equal, 2;")
+			"render_mode unshaded, cull_front, shadows_disabled, depth_test_disabled, depth_draw_never;\nstencil_mode read, compare_greater, 2;")   # (v543: off the hero, seen (3) or hidden (2))
 		code = code.replace("\tALBEDO = c;\n}", "\tALBEDO = c;\n\tALPHA = 0.96;\n}")
 		_edge_shader = Shader.new()
 		_edge_shader.code = code

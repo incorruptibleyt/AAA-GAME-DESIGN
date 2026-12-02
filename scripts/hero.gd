@@ -1818,7 +1818,7 @@ func _slash(fwd: Vector3, half: float, reach: float, col: Color) -> void:
 	mat.render_priority = 11
 	mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
 	mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_READ
-	mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_NOT_EQUAL
+	mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_GREATER   # (v543: 2 > the stored value: off the hero, seen (3) or hidden (2))
 	mat.stencil_reference = 2
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2453,7 +2453,7 @@ func _build_find_ring() -> void:
 		_find_sh.code = """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled;
-stencil_mode read, compare_not_equal, 2;
+stencil_mode read, compare_greater, 2;
 uniform vec4 col : source_color = vec4(1.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform float k = 1.0;

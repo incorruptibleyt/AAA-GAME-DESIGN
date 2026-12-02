@@ -81,7 +81,7 @@ static func _hero_mat(col: Color, rough: float, metal: float) -> StandardMateria
 	m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
 	m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
 	m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
-	m.stencil_reference = 2
+	m.stencil_reference = 3   # (v543: 3 = the hero seen; the hidden figure is 2)
 	return m
 
 
