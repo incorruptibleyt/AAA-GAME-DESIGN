@@ -980,11 +980,14 @@ func _meteor(spot: Vector3) -> void:
 		# Version 386: a thick wave of fire and a cracked, burnt crater that stays a moment.
 		Fx.slam_wave(spot, Color(1.0, 0.5, 0.15), 3.8, 0.5)   # (v494: 2.8)
 		Fx.floor_crater(spot, Color(1.0, 0.55, 0.15), 3.3, 3.6)   # (v494: 2.5)
-		Fx.dust_ring(spot, Color(0.5, 0.42, 0.38, 0.7), 3.6, 36, 0.5)   # v393: a crater, not the slam's cracks
+		# (v532, review of 519 fix 5: on Low the grey dust of three rocks hung over the room as a
+		# milky veil: there it is a thin dark ring and no cloud)
+		Fx.dust_ring(spot, Color(0.5, 0.42, 0.38, 0.7) if Game._high_graphics else Color(0.3, 0.22, 0.2, 0.45), 3.6, 36 if Game._high_graphics else 16, 0.5)   # v393: a crater, not the slam's cracks
 		Fx.impact(spot + Vector3.UP * 0.6, Color(1.0, 0.7, 0.3), 2.4)   # (v453: was 3.2, one white blob over the Mage)
 		Fx.magic(spot + Vector3.UP * 0.5, Color(1, 0.6, 0.2), 20)
 		Fx.sparks(spot + Vector3.UP * 0.4, Color(1.0, 0.7, 0.3))
-		Fx.dust(spot, 12)
+		if Game._high_graphics:
+			Fx.dust(spot, 12)
 		Game.hud.flash(Color(1, 1, 1), 0.22)   # (v406: each rock lands with a white flash)
 		_debris(spot)
 		_scorch(spot, 3.8, 4.2)   # (v514, review of 509 fix 3: the burn and its fire ring stay long enough to be seen)

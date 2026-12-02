@@ -98,7 +98,10 @@ static var _blob_mat: StandardMaterial3D
 var _blob: MeshInstance3D
 
 func _add_blob() -> void:
-	_blob = blob_at(self, Vector3(0.0, Room.BLOB_Y, 0.0), radius * 2.6)
+	# (v532, review of 519 fix 5, "the King floats on Low": a boss's shadow is as wide as its
+	# body, a third wider than a skeleton's spot)
+	var big := self is Enemy and (self as Enemy).is_boss
+	_blob = blob_at(self, Vector3(0.0, Room.BLOB_Y + (0.01 if big else 0.0), 0.0), radius * (3.4 if big else 2.6))
 
 
 ## v485 (review of 479, fix 10, "blob shadows on Low"): a soft dark spot of `wide` metres
@@ -113,7 +116,7 @@ static func blob_at(parent: Node3D, at: Vector3, wide: float) -> MeshInstance3D:
 		_blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_blob_mat.albedo_texture = blob_tex()
-		_blob_mat.albedo_color = Color(0.02, 0.01, 0.03, 0.72)   # (v503: round and firm-edged, not v498's 0.92 stretched soot)
+		_blob_mat.albedo_color = Color(0.02, 0.01, 0.03, 0.82)   # (v532: 0.72 hardly showed on dark floors)   # (v503: round and firm-edged, not v498's 0.92 stretched soot)
 		_blob_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	var b := MeshInstance3D.new()
 	b.mesh = _blob_mesh

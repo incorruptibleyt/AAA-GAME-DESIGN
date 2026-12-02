@@ -21,6 +21,31 @@ const SHAPE := {"forgemaster": {"scale": {"upperleg.l": Vector3(1.35, 1.0, 1.35)
 const KEEP := {"cinder_skeleton": ["parts"], "moon_howler": ["weapon"], "tidecaller": ["weapon"], "skeleton_minion": ["weapon"], "skeleton_warrior": ["weapon"]}
 
 
+## v533: the sculpts first made on the KayKit bodies (the 11 bosses, Version 521-522).
+## From Version 525 on, Art found art/original/foes/skeleton_warrior.glb (and the Mage's and
+## Minion's) under the KayKit names, so the later sculpts were set up and checked standing on
+## those three sculpts' skeletons, while the bosses built on the KayKit Warrior (the Skeleton
+## King, Star Eater, Forgemaster...) crumpled into a heap. Art no longer looks in the sculpt
+## folders; base() gives the later sculpts the body they were made on.
+const ON_KAYKIT := ["lich", "tidecaller", "sporemother", "sand_pharaoh", "crystal_tyrant", "archivist", "forgemaster", "krampus", "blood_queen", "cinder_colossus", "star_eater"]
+static var _bases := {}
+
+
+## The body a sculpted foe `id` stands on, when it is not the KayKit file `key` (null then).
+static func base(id: String, key: String) -> PackedScene:
+	if not has(id) or id in ON_KAYKIT:
+		return null
+	var p := path(key.to_lower())
+	if not ResourceLoader.exists(p):
+		return null
+	if not _bases.has(p):
+		var sc := load(p) as PackedScene
+		if sc:
+			Art._share_textures(sc)
+		_bases[p] = sc
+	return _bases[p]
+
+
 static func path(id: String) -> String:
 	return DIR % id
 

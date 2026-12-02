@@ -25,6 +25,9 @@ const ALIASES := {
 	"Skeleton_Golem": ["Skeleton_Golem", "Golem"],
 }
 
+## Folders of sculpts that load by path, never by name (see _scan).
+const SCULPT_DIRS := ["res://art/original/foes", "res://art/original/king"]
+
 static var _index := {}       # lower-case file name (no extension) -> res path
 static var _scanned := false
 static var _cache := {}
@@ -38,7 +41,11 @@ static func _scan(dir_path: String) -> void:
 	var f := dir.get_next()
 	while f != "":
 		if dir.current_is_dir():
-			if not f.begins_with("."):
+			# (v533: the art overhaul's sculpts load by their own paths (FoeSculpt, KingModel).
+			# Indexed here, art/original/foes/skeleton_warrior.glb took the KayKit
+			# Skeleton_Warrior's name from Version 525 on, and every boss built on that body
+			# (the Skeleton King, Star Eater, Forgemaster...) crumpled into a heap on the floor.)
+			if not f.begins_with(".") and not dir_path.path_join(f) in SCULPT_DIRS:
 				_scan(dir_path.path_join(f))
 		else:
 			# In an exported app the originals are listed as "<name>.import".

@@ -111,7 +111,9 @@ var aura_boost := 1.0
 ## look: {key, height, body, accent, eyes, hat, horns, crown, hood, helmet, shield, bow, bomb, tint, rim,
 ## overlay, hide}
 func build(look: Dictionary) -> void:
-	var scene := Art.get_model(look.get("key", ""))
+	var scene := FoeSculpt.base(look.get("sculpt", ""), look.get("key", ""))   # (v533, foe_sculpt.gd)
+	if scene == null:
+		scene = Art.get_model(look.get("key", ""))
 	if scene:
 		_model = scene.instantiate() as Node3D
 		Art.bind_skins(_model)
