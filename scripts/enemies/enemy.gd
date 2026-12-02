@@ -700,6 +700,65 @@ func _ward_block() -> void:
 		_tag.modulate = Color(col, 0.45)
 
 
+## Version 546: set by the hero while a special's blow lands (see Hero._special_hit).
+static var special_hit := false
+static var _shard_mesh: PrismMesh
+
+func _ward_shatter() -> void:
+	var col: Color = ELITE_MOVES.ward.col
+	_ward_hits = 0
+	_ward_left = WARD_REGROW
+	Game.note_progress()
+	Sfx.play("crack", 0.85, 1.1)
+	Fx.impact(center(), Color(1, 1, 1).lerp(col, 0.3), 2.6)
+	Fx.magic(center(), col, 36)
+	Fx.shockwave(global_position, col, 2.6)
+	Fx.hit_burst(center(), 2.2, col)
+	DamageNumber.word(self, "SHATTER!", Color(1.0, 0.95, 0.7))
+	_ward_shards(col)
+	if _bubble:
+		_bubble.visible = false
+	if _tag:
+		_tag.modulate = Color(col, 0.45)
+	if _bar:
+		_bar.reveal()
+
+
+## Pieces of the broken bubble, glass in the ward's colour, flung out and fading.
+func _ward_shards(col: Color) -> void:
+	if Room.current == null:
+		return
+	if _shard_mesh == null:
+		_shard_mesh = PrismMesh.new()
+		_shard_mesh.size = Vector3(0.5, 0.7, 0.06)
+	var n := 14 if Game._high_graphics else 8
+	var c := center()
+	for i in n:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_color = Color(col.lerp(Color.WHITE, 0.55), 0.9)
+		var sh := MeshInstance3D.new()
+		sh.mesh = _shard_mesh
+		sh.material_override = m
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Room.current.add_child(sh)
+		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + randf() * 0.7) / float(n))
+		dir.y = randf_range(0.2, 0.9)
+		sh.global_position = c + dir.normalized() * 0.8
+		sh.scale = Vector3.ONE * randf_range(0.7, 1.3)
+		var to := c + dir.normalized() * randf_range(2.2, 3.4)
+		to.y = maxf(0.15, to.y - 1.0)
+		var spin := Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-8, 8))
+		var tw := sh.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(sh, "global_position", to, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(sh, "rotation", spin * 0.5, 0.5)
+		tw.tween_property(m, "albedo_color:a", 0.0, 0.35).set_delay(0.3)
+		tw.chain().tween_callback(sh.queue_free)
+
+
 func _ward_up() -> void:
 	var col: Color = ELITE_MOVES.ward.col
 	_ward_regrown += 1
@@ -1526,8 +1585,13 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	if not can_be_hit():
 		return
 	if _ward_hits > 0 and amount < Actor.KILL:
-		_ward_block()
-		return
+		# Version 546 (review of 539, fix 4, "the Meteor's payoff was BLOCKED"): a special goes
+		# through the bubble: it shatters with its own burst and the blow lands.
+		if special_hit:
+			_ward_shatter()
+		else:
+			_ward_block()
+			return
 	# Version 307: Deep Freeze shatters a chilled skeleton that falls to 20% health (a boss
 	# only takes +30%, as the card used to give everyone).
 	var shatter := false

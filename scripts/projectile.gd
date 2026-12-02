@@ -20,6 +20,9 @@ var frost := false
 var splash := 0.0
 ## What fired it, for the run report ("Archer", "Lich"...).
 var source := "Shot"
+## Version 546 (review of 539, fix 4): a Shadow Volley knife is a special: it shatters a
+## Warded bubble instead of being BLOCKED.
+var special := false
 var life := 4.0
 var dir := Vector3.FORWARD
 var _hit := {}
@@ -162,6 +165,7 @@ static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd
 		p._key = key
 		p.tree_exiting.connect(func(): danger.erase(p))
 	p.source = src
+	p.special = hero_shot and style == "volley"
 	p.stick = false
 	direction.y = 0.0
 	p.dir = direction.normalized()
@@ -433,7 +437,9 @@ func _process(delta: float) -> void:
 			a.take_damage(damage * crit_mult if crit else damage, away.normalized() if away.length_squared() > 0.01 else -dir, push * 0.3, crit)
 			Game._teach("barbarian_axe", "AXES: they fly back and cut again!")
 		else:
+			Enemy.special_hit = special
 			a.take_damage(damage * crit_mult if crit else damage, dir, push, crit)
+			Enemy.special_hit = false
 		if burn_dps > 0.0 and not a.dead:
 			Burning.apply(a, burn_dps, 2.5)
 		elif crit and owner_team == Actor.Team.HERO and not a.dead and Game.hero and Game.hero.perks.has("flashfire"):

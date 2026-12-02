@@ -599,7 +599,9 @@ func _special_hit(a: Actor, amount: float, from: Vector3, push: float) -> void:
 	var d := a.global_position - from
 	d.y = 0.0
 	var before := a.health
+	Enemy.special_hit = true   # (v546: a special shatters a Warded bubble, never BLOCKED)
 	a.take_damage(amount * Game.chain, d, push * PAYOFF_PUSH)   # specials get the full chain
+	Enemy.special_hit = false
 	_payoff_sum += maxf(0.0, before - maxf(a.health, 0.0))
 	# Version 425 (re-review of v420, fix 7, "specials that hit"): the skeletons it hits fly
 	# up and back, and the first hit of each cast stops time for a blink with a hard shake.
@@ -898,8 +900,69 @@ func _pack_spot(taken: Array[Vector3], spread: float):
 const METEOR_FALL := 0.62
 const METEOR_WARN := 0.3   # v453: the shadow spreads this long before the rock appears
 const METEOR_FROM := Vector3(-1.6, 5.6, -1.4)   # where it falls from, seen from the landing spot
-static var _meteor_mesh: SphereMesh
+static var _meteor_mesh: Mesh
 static var _meteor_glow: ShaderMaterial
+
+const MOLTEN_SHADER := """shader_type spatial;
+render_mode unshaded, cull_back, shadows_disabled;
+varying vec3 opos;
+void vertex() { opos = VERTEX; }
+vec3 h3(vec3 p) {
+	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
+	return fract(sin(p) * 43758.5453);
+}
+float cracks(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+		vec3 g = vec3(float(x), float(y), float(z));
+		float d = length(g + h3(i + g) - f);
+		if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+	}
+	return d2 - d1;
+}
+void fragment() {
+	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	if (dot(fn, VIEW) < 0.0) { fn = -fn; }
+	float lit = clamp(dot(fn, normalize(vec3(-0.4, 0.8, 0.45))), 0.0, 1.0);
+	float rim = 1.0 - clamp(dot(fn, normalize(VIEW)), 0.0, 1.0);
+	float vein = 1.0 - smoothstep(0.03, 0.12, cracks(opos * 3.4 + vec3(0.0, opos.x * 1.3, 0.0)));
+	vec3 crust = mix(vec3(0.12, 0.06, 0.04), vec3(0.46, 0.27, 0.18), lit);
+	vec3 lava = mix(vec3(1.0, 0.36, 0.04), vec3(1.0, 0.86, 0.5), vein * 0.7);
+	float heat = max(vein, smoothstep(0.5, 0.85, rim));
+	ALBEDO = mix(crust, lava, heat);
+}
+"""
+
+## A lumpy rock: a sphere pushed in and out by a few big bumps, the same bump for the
+## same point so the faces stay closed.
+static func _molten_rock_mesh() -> Mesh:
+	var sm := SphereMesh.new()
+	sm.radius = 0.8
+	sm.height = 1.45
+	sm.radial_segments = 12
+	sm.rings = 7
+	var arr := sm.get_mesh_arrays()
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var bumps := [Vector3(0.7, 0.3, 0.6), Vector3(-0.6, 0.5, -0.2), Vector3(0.1, -0.8, 0.5), Vector3(-0.3, -0.2, -0.9), Vector3(0.5, 0.8, -0.4)]
+	for i in v.size():
+		var p := v[i]
+		var n := p.normalized() if p.length() > 0.001 else Vector3.UP
+		var k := 1.0
+		for j in bumps.size():
+			var b: Vector3 = (bumps[j] as Vector3).normalized()
+			k += (0.16 if j % 2 == 0 else -0.12) * pow(maxf(0.0, n.dot(b)), 3.0)
+		k += 0.05 * sin(p.x * 9.0 + p.y * 7.0) * cos(p.z * 8.0)
+		v[i] = p * k
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = null
+	arr[Mesh.ARRAY_TANGENT] = null
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
 
 func _meteor(spot: Vector3) -> void:
 	if Room.current == null:
@@ -918,11 +981,7 @@ func _meteor(spot: Vector3) -> void:
 	var rock := Node3D.new()
 	Room.current.add_child(rock)
 	if _meteor_mesh == null:
-		_meteor_mesh = SphereMesh.new()   # few faces: a chunk of rock, not a ball
-		_meteor_mesh.radius = 0.8   # v393: 0.75 -> 0.8
-		_meteor_mesh.height = 1.45
-		_meteor_mesh.radial_segments = 7
-		_meteor_mesh.rings = 4
+		_meteor_mesh = _molten_rock_mesh()
 	var body := MeshInstance3D.new()
 	body.mesh = _meteor_mesh
 	body.scale = Vector3(1.0, 0.82, 1.18) * 1.4   # (a lump, not a ball; v494: bigger)
@@ -932,19 +991,22 @@ func _meteor(spot: Vector3) -> void:
 	# ball. Now each flat face of the rock is shaded on its own (a faceted lump of dark stone
 	# lit from above), and the faces turned away from you burn molten orange to white-hot, the
 	# way a rock coming down through the air glows at its edges.
+	# Version 546 (review of 539, fix 4, "the Meteor is a flat black lump"): molten rock. Dark
+	# crust plates split by glowing lava cracks, burning white-hot at its edges, on a lumpy
+	# rock (not a ball), with its own fire light on the floor as it falls.
 	if _meteor_glow == null:
 		var gs := Shader.new()
-		gs.code = "shader_type spatial;\nrender_mode unshaded, cull_back, shadows_disabled;\n" \
-			+ "void fragment() {\n\tvec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));\n" \
-			+ "\tif (dot(fn, VIEW) < 0.0) { fn = -fn; }\n" \
-			+ "\tfloat lit = clamp(dot(fn, normalize(vec3(-0.4, 0.8, 0.45))), 0.0, 1.0);\n" \
-			+ "\tfloat rim = 1.0 - clamp(dot(fn, normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tvec3 rock = mix(vec3(0.07, 0.05, 0.05), vec3(0.36, 0.29, 0.26), lit);\n" \
-			+ "\tvec3 hot = mix(vec3(1.0, 0.32, 0.03), vec3(1.0, 0.88, 0.5), smoothstep(0.6, 0.95, rim));\n" \
-			+ "\tALBEDO = mix(rock, hot, smoothstep(0.38, 0.7, rim));\n}\n"
+		gs.code = MOLTEN_SHADER
 		_meteor_glow = ShaderMaterial.new()
 		_meteor_glow.shader = gs
 	body.material_override = _meteor_glow
+	if Game._high_graphics:
+		var glow := OmniLight3D.new()
+		glow.light_color = Color(1.0, 0.5, 0.15)
+		glow.light_energy = 3.0
+		glow.omni_range = 4.5
+		glow.shadow_enabled = false
+		rock.add_child(glow)
 	# (v393: the flame trails up behind the rock, the way it came, not over its face)
 	Fx.flame(rock, Vector2(2.8, 5.0), METEOR_FROM.normalized() * 0.75)   # the fire round it, trailing up behind the rock
 	var from := spot + METEOR_FROM
@@ -1332,6 +1394,13 @@ func _whirlwind(delta: float) -> void:
 			if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(global_position) < 2.8 + a.radius:
 				_special_hit(a, damage * 0.75, global_position, 5.0)   # (0.8 of 16 before version 234)
 				hit_any = true
+				# Version 546 (review of 539, fix 4, "the skeletons beside it don't move"): a
+				# skeleton caught in the blades is carried round the spin, so the crowd swirls.
+				if is_instance_valid(a) and not a.dead and a is Enemy and not (a as Enemy).is_boss:
+					var r := a.global_position - global_position
+					r.y = 0.0
+					if r.length_squared() > 0.01:
+						a.knockback += Vector3(-r.z, 0.0, r.x).normalized() * WHIRL_CARRY * (a as Enemy).knockback_scale
 		# One heal per spin tick, not one per enemy caught (a big crowd healed to full).
 		if hit_any:
 			heal(1.0)
@@ -1360,6 +1429,7 @@ func _whirlwind(delta: float) -> void:
 ## Whirl drags harder and further), and each skeleton being dragged scrapes a dust trail and
 ## a stream of glints in the hero's colour runs from it into the spin, so the pull shows in a
 ## still.
+const WHIRL_CARRY := 7.0   # (v546: how hard the blades carry a caught skeleton round)
 const WHIRL_PULL_BASE := 3.6
 const WHIRL_PULL_R_BASE := 5.2
 
