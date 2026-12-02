@@ -2640,17 +2640,21 @@ const PLANS := ["hall", "aisle", "shrine"]
 ## Version 515 (review of 509, fix 7): every place has a "shrine" room now, its dais carrying
 ## the place's own centre piece (centre_piece.gd); floor 12 (the Furnace Catacomb) has its own
 ## set, with no lava chasm (the one it shared with floor 3 pinned the hero out of sight).
+## Version 549 (review of 539, fix 7, "room 1 is the same pit on floors 2, 8, 9 and 10"):
+## the sets are ordered so each floor's first room opens on a different plan (room 1 takes
+## set[floor % 3]): a shrine on floors 1, 2, 5, 10 and 12, a chasm on 3, 6 and 9, a ring of
+## pillars on 4, 7 and 8. Floor 1's first room is the King's throne and altar.
 const PLAN_SETS := {
-	"bone": ["ring", "pit", "shrine"],
-	"ice": ["chasm", "shrine", "pit"],
+	"bone": ["ring", "shrine", "pit"],
+	"ice": ["chasm", "pit", "shrine"],
 	"ember": ["chasm", "pit", "shrine"],
 	"water": ["chasm", "pit", "shrine"],
 	"fungus": ["pit", "ring", "shrine"],
 	"sand": ["pit", "ring", "shrine"],
 	"mine": ["chasm", "ring", "shrine"],
-	"library": ["ring", "shrine", "pit"],
-	"foundry": ["pit", "chasm", "shrine"],
-	"abyss": ["chasm", "pit", "shrine"],
+	"library": ["shrine", "pit", "ring"],
+	"foundry": ["chasm", "pit", "shrine"],
+	"abyss": ["chasm", "shrine", "pit"],
 	"furnace": ["shrine", "pit", "ring"],
 }
 

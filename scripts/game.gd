@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02r"
+const BUILD := "2026-12-02s"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1869,10 +1869,11 @@ func _lobby_looming(on: bool) -> void:
 ## turns from facing us toward the hero.
 ## (v548, review of 539 fix 6: the blade drawn back at his side for a sweep, not raised
 ## over his head; raised, its tip reached the logo first and he had to shrink smaller than
-## the hero on 16:9 and wide phones)
+## the hero on 16:9 and wide phones; v549: caught at the end of the sweep, the blade out
+## level behind the hero's head, since drawn back at 0.25 it lay across the hero's body)
 const LOBBY_KING_POSE := "1H_Melee_Attack_Slice_Horizontal"
-const LOBBY_KING_AT := 0.25
-const LOBBY_KING_TURN := 0.32
+const LOBBY_KING_AT := 0.75
+const LOBBY_KING_TURN := 0.0   # (v549: was 0.32; turned toward the hero, the swept blade came forward across the hero on tall phones)
 const LOBBY_KING_MAX := 1.5   # (v548: was 0.85, v537: 0.7; looming over the hero, not beside them)
 var _lobby_posed := false
 var _lobby_clash: OmniLight3D
@@ -3995,6 +3996,14 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 		# (v507, review of 499 fix 8: each place its own three plans, a pit, a chasm or a ring)
 		var plans := Room.plan_set()
 		plan = plans[(index + floor_num) % plans.size()]
+		if plan == "shrine" and state == State.TITLE:
+			plan = plans[(index + floor_num + 1) % plans.size()]   # (v549: the title hero stands where the shrine's piece would hide him)
+		lay = Room.plan_layout(lay, plan)
+	elif not _in_boss_room() and ftue_room() == 2:
+		# Version 549 (review of 539, fix 7, "floor 1, the floor every player sees first, has
+		# no standing centre piece"): the tutorial's second room is built round the King's
+		# empty throne on its altar (the shrine plan only takes a free 3 x 3 in the middle).
+		plan = "shrine"
 		lay = Room.plan_layout(lay, plan)
 	var room := Room.build(world, lay, "Boss" if _in_boss_room() else str(index + 1))
 	if (plan == "hall" or plan == "ring") and state != State.TITLE:

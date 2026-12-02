@@ -219,7 +219,7 @@ static func _skull(parts: Array, at: Vector3, s: float, bone: Material, dark: Ma
 # ---------------------------------------------------------------- the pieces
 
 ## Bone Crypt: a black stone altar with a great skull on it, candles at its corners and
-## bones laid along its foot.
+## bones laid along its foot, in front of the King's empty throne.
 static func _altar(parts: Array) -> void:
 	var stone := _m(Color(0.2, 0.19, 0.22), 0.9)
 	var edge := _m(Color(0.55, 0.47, 0.34), 0.6)
@@ -239,6 +239,22 @@ static func _altar(parts: Array) -> void:
 	for i in 3:
 		var b := Basis(Vector3.UP, 0.4 + i * 0.9)
 		_cyl(parts, Vector3(-0.5 + i * 0.5, 0.14, 0.72), 0.04, 0.04, 0.55, bone, 6, b * Basis(Vector3.FORWARD, PI / 2))
+	# Version 549 (review of 539, fix 7, "room 1 looks the same on every floor"): the altar
+	# is now the King's empty throne: a tall black back with gold edges, bone posts with
+	# little skulls on top, and the King's own gold crown left on the great skull.
+	var gold := _m(Color(0.86, 0.62, 0.22), 0.35, 0.4)
+	_box(parts, Vector3(0, 1.55, -0.62), Vector3(1.4, 1.6, 0.2), stone)
+	_box(parts, Vector3(0, 2.38, -0.62), Vector3(0.75, 0.75, 0.2), stone, Basis(Vector3.BACK, PI / 4))
+	for sx: float in [-1.0, 1.0]:
+		_box(parts, Vector3(sx * 0.71, 1.55, -0.6), Vector3(0.06, 1.6, 0.24), gold)
+		_cyl(parts, Vector3(sx * 0.8, 1.15, -0.55), 0.07, 0.09, 2.1, bone, 8)
+		_skull(parts, Vector3(sx * 0.8, 2.35, -0.52), 0.42, bone, dark)
+		_box(parts, Vector3(sx * 0.82, 0.95, -0.15), Vector3(0.12, 0.1, 0.8), bone)
+	_box(parts, Vector3(0, 0.78, -0.62), Vector3(1.5, 0.08, 0.26), gold)
+	_cyl(parts, Vector3(0, 1.8, 0.05), 0.29, 0.27, 0.12, gold, 12)
+	for i in 6:
+		var a := i / 6.0 * TAU
+		P._prism(parts, Vector3(cos(a) * 0.27, 1.82, 0.05 + sin(a) * 0.27), Vector3(cos(a) * 0.2, 1.0, sin(a) * 0.2).normalized(), 0.13, 0.05, gold)
 
 
 ## Frost Ossuary: a throne cut from the ice, its back a fan of crystal spikes.
