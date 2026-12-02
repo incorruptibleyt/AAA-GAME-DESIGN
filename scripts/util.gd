@@ -3,6 +3,29 @@ class_name U
 ## generated textures. Because everything is made here, the game runs with no art imported.
 
 static var _mat_cache := {}
+
+
+## Version 539 (review of 519, fix 10: "fade the hero's own effects near the hero, so the hero
+## is the brightest thing on screen"): a shader global, where the player's hero stands (far
+## away when there is none), read by the shared spark and shot shaders. NEAR_HERO is the
+## GLSL that dims light within a hero-sized circle round it: half strength on the hero.
+const NEAR_HERO := "global uniform vec3 hero_at;\nfloat near_hero(vec3 w) {\n\tif (w.y > hero_at.y + 2.4) { return 1.0; }\n\treturn mix(0.5, 1.0, smoothstep(0.5, 1.05, length(w.xz - hero_at.xz)));\n}\n"
+
+static var _hero_at_made := false
+
+static func hero_at_param() -> void:
+	if not _hero_at_made:
+		_hero_at_made = true   # (made once: listing the globals is editor-only and slow)
+		RenderingServer.global_shader_parameter_add(&"hero_at", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0, -1000, 0))
+
+
+static var _hero_at_last := Vector3(INF, INF, INF)
+
+static func set_hero_at(p: Vector3) -> void:
+	hero_at_param()
+	if p.distance_squared_to(_hero_at_last) > 0.0004:
+		_hero_at_last = p
+		RenderingServer.global_shader_parameter_set(&"hero_at", p)
 static var _soft_circle: ImageTexture
 static var _ring: ImageTexture
 static var _glint: ImageTexture

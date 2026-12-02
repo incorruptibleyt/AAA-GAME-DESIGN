@@ -244,6 +244,7 @@ static func _shaders() -> void:
 	_card = QuadMesh.new()
 	_card.size = Vector2.ONE
 	_hero_shader = Shader.new()
+	U.hero_at_param()
 	_hero_shader.code = """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
@@ -251,7 +252,10 @@ uniform vec4 col : source_color = vec4(1.0);
 uniform int kind = 0;
 uniform bool bill = false;
 varying vec2 q;
+varying vec3 wpos;
+""" + U.NEAR_HERO + """
 void vertex() {
+	wpos = bill ? MODEL_MATRIX[3].xyz : (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (bill) {
 		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 		MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
@@ -311,7 +315,7 @@ void fragment() {
 		float g = 1.0 - smoothstep(0.0, w, abs(p.x));
 		c = col.rgb * g * pow(1.0 - t, 1.5);
 	}
-	ALBEDO = c * col.a;
+	ALBEDO = c * col.a * near_hero(wpos);   // (v539: half as bright over the hero)
 }
 """
 	_danger_shader = Shader.new()

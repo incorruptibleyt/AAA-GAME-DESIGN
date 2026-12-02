@@ -103,14 +103,35 @@ static func _burst_material() -> void:
 	_shrink.add_point(Vector2(0, 1))
 	_shrink.add_point(Vector2(1, 0))
 	_quad = QuadMesh.new()
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.billboard_keep_scale = true
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = U.soft_circle()
+	# Version 539 (review of 519, fix 10): the shared glow spark is the same added light as
+	# before (billboarded, keeping its scale, its colour from the particle), but half as
+	# bright within a hero-sized circle round the hero (U.NEAR_HERO), so a burst of sparks on
+	# the hero never outshines them.
+	U.hero_at_param()
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+varying vec3 wpos;
+""" + U.NEAR_HERO + """
+void vertex() {
+	wpos = MODEL_MATRIX[3].xyz;
+	mat4 w = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3]);
+	w = w * mat4(vec4(cos(INSTANCE_CUSTOM.x), -sin(INSTANCE_CUSTOM.x), 0.0, 0.0), vec4(sin(INSTANCE_CUSTOM.x), cos(INSTANCE_CUSTOM.x), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	MODELVIEW_MATRIX = VIEW_MATRIX * w;
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+}
+void fragment() {
+	vec4 t = texture(tex, UV) * COLOR;
+	ALBEDO = t.rgb * near_hero(wpos);
+	ALPHA = t.a;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tex", U.soft_circle())
 	_quad.material = m
 
 

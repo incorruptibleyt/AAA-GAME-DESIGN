@@ -879,7 +879,10 @@ func _set_flash(on: bool) -> void:
 		# (v442: a see-through skeleton drops its ink line and glow, keeps a hit's flash)
 		for m in _meshes:
 			if is_instance_valid(m):
-				m.material_overlay = hit_mat if on else null
+				# (v539, review of 519 fix 10: the warm pop at 74% over a see-through body read
+				# as a glowing orange ghost beside the hero; a see-through skeleton flashes with
+				# the boss's white edge instead, light on its outline, not a hot body)
+				m.material_overlay = ((_soft_pop_mat if _popping else _soft_flash_mat) if not hero_flash and _soft_pop_mat != null else hit_mat) if on else null
 
 
 ## Version 442 (road to 9.5, rebuild 3, "the hero is always found"): a skeleton standing
@@ -925,6 +928,10 @@ func set_thin(step: int, parts: Array = []) -> void:
 	_set_flash(false)
 
 
+## v539: what a see-through skeleton's colours are multiplied by: a cool, dim grey-blue.
+const THIN_COOL := Color(0.5, 0.58, 0.74)
+
+
 static func _thin_mat(base: Material, step: int) -> Material:
 	var key := [base, step]
 	var sm := base as ShaderMaterial
@@ -952,6 +959,11 @@ static func _thin_mat(base: Material, step: int) -> Material:
 		# colours (with no depth it blended over the hero, a pale smear on Low and High).
 		t.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 		t.albedo_color.a = b.albedo_color.a * float(THIN_ALPHA[step])
+		# Version 539 (review of 519, fix 10: "the see-through skeleton is a glowing orange
+		# ghost, brighter than the hero"): cool and dim, never warm or bright, so the hero is
+		# the brightest thing in the pile.
+		t.albedo_color = Color(b.albedo_color.r * THIN_COOL.r, b.albedo_color.g * THIN_COOL.g, b.albedo_color.b * THIN_COOL.b, t.albedo_color.a)
+		t.emission_enabled = false
 		t.next_pass = null
 		_thin_mats[key] = t
 	return _thin_mats[key]
@@ -986,6 +998,11 @@ static func _thin_shader(src: Shader) -> Shader:
 		return null
 	var body := code.substr(f, end - f)
 	var set_a := "\tALPHA *= thin_a;\n" if body.contains("ALPHA") else "\tALPHA = thin_a;\n"
+	# (v539, review of 519 fix 10: grey-blue and dim, its glow put out; see _thin_mat)
+	if body.contains("ALBEDO"):
+		set_a = "\tALBEDO = mix(vec3(dot(ALBEDO, vec3(0.3, 0.59, 0.11))) * vec3(%.2f, %.2f, %.2f), ALBEDO * vec3(%.2f, %.2f, %.2f), 0.15);\n" % [THIN_COOL.r * 1.25, THIN_COOL.g * 1.25, THIN_COOL.b * 1.25, THIN_COOL.r, THIN_COOL.g, THIN_COOL.b] + set_a
+	if body.contains("EMISSION"):
+		set_a = "\tEMISSION *= 0.2;\n" + set_a
 	code = code.substr(0, end) + set_a + code.substr(end)
 	var rm := code.find("render_mode ")
 	if rm >= 0:

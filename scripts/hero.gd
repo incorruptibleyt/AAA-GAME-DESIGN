@@ -1445,6 +1445,8 @@ func _update_brim() -> void:
 
 
 func _process(delta: float) -> void:
+	if Game.hero == self:
+		U.set_hero_at(global_position)   # (v539: the shared sparks and shots dim over the hero)
 	if DamageNumber.hush_left > 0.0:
 		DamageNumber.hush_left -= delta   # (game time: a slow frame never cuts the hush short)
 	_update_brim()
