@@ -357,10 +357,10 @@ func can_be_hit() -> bool:
 	return not dead and down_left <= 0.0 and _invulnerable <= 0.0 and _dash_left <= 0.0 and _safe_left <= 0.0 and fling_left <= 0.0 and Game.state == Game.State.PLAYING
 
 
-func heal(amount: float) -> void:
-	var before := health
-	super.heal(amount)
-	Game.report_event("healed", health - before)
+func heal(amount: float, show := true) -> float:
+	var got := super.heal(amount, show)
+	Game.report_event("healed", got)
+	return got
 
 
 func is_dashing() -> bool:

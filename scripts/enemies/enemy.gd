@@ -640,6 +640,7 @@ func _fury() -> void:
 func _mend() -> void:
 	var col: Color = ELITE_MOVES.mender.col
 	var healed := 0
+	var total := 0.0
 	for a: Actor in Actor.all:
 		if a == self or a.team != team or a.dead or not (a is Enemy) or (a as Enemy).is_boss or not a.can_be_hit():
 			continue
@@ -651,12 +652,17 @@ func _mend() -> void:
 		d.y = 0.0
 		if d.length() > MEND_RANGE + a.radius:
 			continue
-		a.heal(a.max_health * MEND_SHARE)
+		# v534 (review of 519, fix 6, "merged Mender heals"): the healed skeletons show no
+		# numbers of their own; one total rises over the Mender, so a mend reads as its doing
+		# and a pile isn't sprinkled with +7 +9 +7.
+		total += a.heal(a.max_health * MEND_SHARE, false)
 		(a as Enemy)._mended_at = Game._run_time
 		Fx.magic(a.center(), col, 10)
 		healed += 1
 	if healed == 0:
 		return
+	if total >= 0.5:
+		DamageNumber.healed(self, total)
 	Fx.shockwave(global_position, col, MEND_RANGE)
 	Fx.magic(center() + Vector3.UP * 0.5, col, 14)
 	Sfx.play("shimmer", 0.25, 1.5)

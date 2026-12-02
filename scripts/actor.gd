@@ -187,14 +187,16 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		died.emit(self)
 
 
-func heal(amount: float) -> void:
+## Returns what was really healed. `show` false: no number (a Mender shows one total).
+func heal(amount: float, show := true) -> float:
 	if dead:
-		return
+		return 0.0
 	var before := health
 	health = minf(max_health, health + amount)
 	# Show only what was really healed, and nothing when already full.
-	if health - before >= 0.5:
+	if show and health - before >= 0.5:
 		DamageNumber.healed(self, health - before)
+	return health - before
 
 
 func _on_damaged() -> void:

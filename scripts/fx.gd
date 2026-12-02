@@ -587,7 +587,8 @@ static func skid(pos: Vector3, dir: Vector3) -> void:
 	dir.y = 0.0
 	if dir.length_squared() < 0.0001:
 		return
-	var p := _burst(pos + Vector3.UP * 0.12, 9, Color(0.66, 0.6, 0.7, 0.6), 1.2, 5.0, 0.5, 0.0, true, "soft")
+	var p := _burst(pos + Vector3.UP * 0.12, 14, Color(0.6, 0.54, 0.62, 0.75), 1.4, 6.0, 0.6, 0.0, true, "soft")   # (v534: 9 grains, 0.6 alpha)
+	skid_marks(pos, dir)
 	if p:
 		p.direction = dir.normalized()
 		p.spread = 14.0
@@ -597,6 +598,57 @@ static func skid(pos: Vector3, dir: Vector3) -> void:
 		p.damping_max = 7.0
 		p.emission_sphere_radius = 0.08
 		p.restart()
+
+
+## v534 (review of 519, fix 6, "skids too small"): a shoved skeleton scuffs two dark
+## lines into the floor behind its feet, along the push, fading in about 0.7 s. At most 6
+## a frame.
+static var _scuff_box: BoxMesh
+static var _scuff_mat: StandardMaterial3D
+static var _scuffs_now := 0
+static var _scuff_frame := -1
+
+static func skid_marks(pos: Vector3, dir: Vector3, length := 1.1) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	dir.y = 0.0
+	if dir.length_squared() < 0.0001:
+		return
+	var key := Engine.get_process_frames()
+	if key != _scuff_frame:
+		_scuff_frame = key
+		_scuffs_now = 0
+	_scuffs_now += 1
+	if _scuffs_now > 6:
+		return
+	if _scuff_box == null:
+		_scuff_box = BoxMesh.new()
+		_scuff_box.size = Vector3.ONE
+		_scuff_mat = StandardMaterial3D.new()
+		_scuff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_scuff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_scuff_mat.albedo_color = Color(0.05, 0.03, 0.04, 0.55)
+		_scuff_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var d := dir.normalized()
+	var side := Vector3(-d.z, 0.0, d.x)
+	var root := Node3D.new()
+	world.add_child(root)
+	var m := _scuff_mat.duplicate() as StandardMaterial3D
+	for s in [-1.0, 1.0]:
+		var seg := MeshInstance3D.new()
+		seg.mesh = _scuff_box
+		seg.material_override = m
+		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(seg)
+		var mid: Vector3 = pos - d * length * 0.5 + side * s * 0.17
+		mid.y = 0.035
+		seg.look_at_from_position(mid, mid + d, Vector3.UP)
+		seg.scale = Vector3(0.09, 0.01, length)
+	var tw := root.create_tween()
+	tw.tween_interval(0.25)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
+	tw.tween_callback(root.queue_free)
 
 
 static func bones(pos: Vector3, count := 22) -> void:

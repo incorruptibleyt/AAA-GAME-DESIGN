@@ -36,7 +36,7 @@ static var _pop_mat: Material
 static var _soft_pop_mat: Material
 static var _warm_pop_mat: Material
 static var _warm_flash_mat: Material
-const POP_TIME := 0.16   # (v493: 0.11) (v453, review of 446 fix 7: was 0.05, missed in most stills)
+const POP_TIME := 0.22   # (v534, review of 519 fix 6: the whole-body pop holds most of the flash) (v493: 0.16, then 0.11) (v453, review of 446 fix 7: was 0.05, missed in most stills)
 var _popping := false
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
@@ -522,11 +522,13 @@ func _hit_punch(now: int) -> void:
 	# v485 (review of 479, fix 6, "hits feel like blows"): a deeper squash held for a blink,
 	# and the body rocks back from the blow, so a hit reads as a jolt even in a still
 	# (critics saw "a flash plus a number, not a blow landing").
-	var k := 0.12 if soft_flash else 0.22
+	# v534 (review of 519, fix 6, "squash too small to see"): a third deeper again, rocked
+	# further back, and held a blink longer.
+	var k := 0.15 if soft_flash else 0.3
 	_model.scale = _base_scale * Vector3(1.0 + k, 1.0 - k, 1.0 + k)
-	_model.rotation.x = -0.1 if soft_flash else -0.24
+	_model.rotation.x = -0.13 if soft_flash else -0.34
 	_punch_tw = create_tween()
-	_punch_tw.tween_interval(0.09)   # (v493, fix 4: held a little longer, so a still catches the squash)
+	_punch_tw.tween_interval(0.12)   # (v493, fix 4: held a little longer, so a still catches the squash)
 	_punch_tw.tween_property(_model, "scale", _base_scale, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_punch_tw.parallel().tween_property(_model, "rotation:x", 0.0, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -779,7 +781,7 @@ func _set_flash(on: bool) -> void:
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
 			+ "\tfloat e = smoothstep(0.32, 0.8, rim);\n" \
 			+ "\tALBEDO = mix(body, vec3(0.12, 0.03, 0.01), e);\n" \
-			+ "\tALPHA = 0.62 + 0.33 * e;\n}\n"   # (v467, review of 456 fix 8: pop by CONTRAST: a white-hot body inside a dark edge, which shows on pale bone and dark floors alike; the amber body with a white edge melted into warm floors)
+			+ "\tALPHA = 0.74 + 0.22 * e;\n}\n"   # (v467, review of 456 fix 8: pop by CONTRAST: a white-hot body inside a dark edge, which shows on pale bone and dark floors alike; the amber body with a white edge melted into warm floors)
 		var pm := ShaderMaterial.new()
 		pm.shader = psh
 		_pop_mat = pm
