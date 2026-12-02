@@ -7906,6 +7906,11 @@ func _bazaar_row(r: Dictionary, coins: int) -> Button:
 		var f := label(r.from, 15, r.from_color, HORIZONTAL_ALIGNMENT_LEFT)
 		f.autowrap_mode = TextServer.AUTOWRAP_OFF
 		texts.add_child(f)
+	# (v553, review of 552: a long line ("Bone Drop look · Legendary") widened the text
+	# column and pushed the price into the card's border; the words now give way, never the price)
+	for w in texts.get_children():
+		(w as Label).clip_text = true
+		(w as Label).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	texts.add_child(label("Tap to try it on" if not owned else "Tap to wear it", 15, Color(0.62, 0.6, 0.66), HORIZONTAL_ALIGNMENT_LEFT))
 	if owned:
 		var tag := label("OWNED", 22, Color(0.6, 1, 0.6))

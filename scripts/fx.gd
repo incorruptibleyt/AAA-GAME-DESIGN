@@ -196,7 +196,7 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 	var p := sparkle_trail(color)
 	# Round sparks for the Rogue's wisps and the Barbarian's embers, four-pointed glints for
 	# the Knight's motes and the Mage's stars.
-	var shape := "dot" if kind in ["wisps", "embers", "souls", "snow", "fireflies", "blades", "bonechain"] else ("soft" if kind == "bubbles" else "glint")
+	var shape := "dot" if kind in ["wisps", "embers", "souls", "snow", "fireflies", "wisp", "blades", "bonechain"] else ("soft" if kind == "bubbles" else "glint")
 	p.mesh = _shaped(shape)
 	p.color = Color(color, 0.85 if kind in ["wisps", "snow", "blades"] else (0.45 if kind == "souls" else (0.8 if kind == "bubbles" else 1.0)))
 	var run := size > 1.2   # (hero.gd draws a run's aura at 1.4: seen from far above, kept fainter)
@@ -361,6 +361,24 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.7
 			p.emission_ring_inner_radius = 0.3
 			p.position = Vector3(0, 0.1, 0)
+		"wisp":
+			# (v553) Will-o'-Wisp: cold sparks shed by its flame-spirits, rising and thinning
+			# away like smoke (fireflies wander and blink in place).
+			p.amount = 16
+			p.lifetime = 1.3
+			p.spread = 25.0
+			p.initial_velocity_min = 0.3
+			p.initial_velocity_max = 0.55
+			p.gravity = Vector3(0, 0.25, 0)
+			p.scale_amount_min = 0.16
+			p.scale_amount_max = 0.3
+			p.emission_ring_radius = 1.0
+			p.emission_ring_inner_radius = 0.8
+			p.position = Vector3(0, 0.9, 0)
+			var thin := Gradient.new()
+			thin.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
+			thin.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)])
+			p.color_ramp = thin
 		"fireflies":
 			# Fireflies: little lights wandering round the hero, blinking.
 			p.amount = 18

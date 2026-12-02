@@ -440,8 +440,10 @@ static func _anvil(parts: Array) -> void:
 static func _star_well(parts: Array) -> void:
 	var rock := _m(Color(0.2, 0.18, 0.3), 0.9)
 	var rune := _m(Color(0.95, 0.78, 0.4), 0.5, 2.0)
-	var star := _m(Color(1.0, 0.92, 0.65), 0.5, 4.0)
-	var halo := _m(Color(1.0, 0.75, 0.4), 0.5, 1.5)
+	# (v553, review of 552: the star at glow 4 blew out to a flat white disc, brighter than the
+	# hero and the same white as a hit's pop; now a gold star with an amber heart and rays)
+	var star := _m(Color(1.0, 0.7, 0.28), 0.5, 1.6)
+	var halo := _m(Color(1.0, 0.6, 0.25), 0.5, 1.1)
 	_cyl(parts, Vector3(0, 0.06, 0), 1.05, 1.1, 0.12, rock, 16)
 	for i in 8:
 		var a := i / 8.0 * TAU
