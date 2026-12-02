@@ -5269,6 +5269,11 @@ func _process(delta: float) -> void:
 		# (v527: at full health the full bar says it; the numbers come back with the first hit)
 		_hp_label.visible = hp_text.x < hp_text.y or Game.state != Game.State.PLAYING
 		_wave_quiet += delta
+		# Version 544 (review of 539, fix 2): while the top strip calls the wave, the corner
+		# word stays out, so the wave is told once.
+		if _callout_time > 0.0 and _callout.text.begins_with("WAVE "):
+			_wave_quiet = QUIET_AFTER
+			_wave_pips.modulate.a = 0.0
 		if _wave_pips.visible and Game.state == Game.State.PLAYING:
 			_wave_pips.modulate.a = move_toward(_wave_pips.modulate.a, 1.0 if _wave_quiet < QUIET_AFTER else 0.0, delta * 2.0)
 		var low := 1.0 - clampf(hero.health / hero.max_health / 0.35, 0.0, 1.0)

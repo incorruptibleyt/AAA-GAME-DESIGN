@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02m"
+const BUILD := "2026-12-02n"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4875,7 +4875,9 @@ func _reachable(e: Enemy) -> bool:
 ## The next wave climbs out of the floor away from the hero, after a short warning.
 func _next_wave() -> void:
 	var wave := _wave_total - _waves_left + 1
-	hud.banner("Wave %d" % wave, Color(1, 0.55, 0.4))
+	# Version 544 (review of 539, fix 2: "Wave 2" was stamped mid-screen over the Tide's danger
+	# strip and an elite): the wave is called in the slim strip at the top, clear of the fight.
+	hud.callout("WAVE %d OF %d" % [wave, _wave_total], Color(1, 0.55, 0.4), true)
 	hud.set_wave(wave, _wave_total)   # the counter agrees with the banner at once
 	Sfx.play("warn")
 	_wave_elites = 0

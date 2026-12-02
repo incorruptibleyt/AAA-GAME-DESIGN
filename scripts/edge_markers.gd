@@ -14,6 +14,20 @@ func _ready() -> void:
 
 ## Each arrow is two entries: where it sits on the margin, and the way it points.
 var _arrows := PackedVector2Array()
+var _counts := PackedInt32Array()   # how many things each arrow stands for
+var _sum: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var _dir: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var _count: Array[int] = [0, 0, 0, 0]
+
+
+## 0 left, 1 top, 2 right, 3 bottom: the edge a point on the margin sits on.
+static func _side_of(at: Vector2, inner: Rect2) -> int:
+	var dl := absf(at.x - inner.position.x)
+	var dr := absf(at.x - inner.end.x)
+	var dt := absf(at.y - inner.position.y)
+	var db := absf(at.y - inner.end.y)
+	var m := minf(minf(dl, dr), minf(dt, db))
+	return 0 if m == dl else (2 if m == dr else (1 if m == dt else 3))
 var _had_arrows := false
 var _buttons := Rect2()
 
@@ -22,8 +36,18 @@ func _process(_delta: float) -> void:
 	# Version 147: the arrows are worked out here into one reused list, and the screen is
 	# only redrawn while there are arrows (or to clear the last ones), not every frame.
 	_arrows.clear()
+	_counts.clear()
+	for i in 4:
+		_sum[i] = Vector2.ZERO
+		_dir[i] = Vector2.ZERO
+		_count[i] = 0
 	if Game.state == Game.State.PLAYING:
 		_find_arrows()
+		for i in 4:
+			if _count[i] > 0:
+				_arrows.append(_sum[i] / float(_count[i]))
+				_arrows.append(_dir[i].normalized() if _dir[i].length() > 0.01 else Vector2.UP)
+				_counts.append(_count[i])
 	var has := not _arrows.is_empty()
 	if has or _had_arrows:
 		queue_redraw()
@@ -49,12 +73,13 @@ func _add_point(cam: Camera3D, p: Vector3, view: Vector2, mid: Vector2, inner: R
 			at.x = _buttons.position.x - 24.0
 		else:
 			at.y = _buttons.position.y - 24.0
-	# (Version 431: arrows closer than an arrow's width make one arrow, not a pile)
-	for i in range(0, _arrows.size(), 2):
-		if _arrows[i].distance_squared_to(at) < 30.0 * 30.0:
-			return
-	_arrows.append(at)
-	_arrows.append(d.normalized())
+	# Version 544 (review of 539, fix 2: "five arrows in one frame, three stacked on one
+	# side"): one arrow per side of the screen, at the middle of what it points at, with a
+	# count when it stands for more than one.
+	var side := _side_of(at, inner)
+	_sum[side] += at
+	_dir[side] += d.normalized()
+	_count[side] += 1
 
 
 func _find_arrows() -> void:
@@ -103,3 +128,12 @@ func _draw() -> void:
 		tri.append(tip)
 		draw_polyline(tri, Color(0.1, 0, 0.03), 6.0)
 		draw_polyline(tri, Color.WHITE, 3.0)
+		var k: int = _counts[i / 2] if i / 2 < _counts.size() else 1
+		if k > 1:
+			# (v544: the count sits just inside the arrow, toward the middle of the screen)
+			var font: Font = Hud.UI_FONT
+			var txt := str(k)
+			var c := at - n * 34.0
+			var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+			draw_string_outline(font, c + Vector2(-w * 0.5, 9.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 7, Color(0.1, 0, 0.03))
+			draw_string(font, c + Vector2(-w * 0.5, 9.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
