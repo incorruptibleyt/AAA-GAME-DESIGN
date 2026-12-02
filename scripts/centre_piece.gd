@@ -26,9 +26,117 @@ static func build(parent: Node3D, p: Vector3, kind: String) -> bool:
 	parent.add_child(n)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
+	# Version 530 (review of 519, fix 4, "centre pieces too small to name"): drawn
+	# PIECE_SCALE times bigger, with a light at its heart in the place's colour.
+	mi.scale = Vector3.ONE * (PIECE_SCALE_TALL if kind == "ice" else PIECE_SCALE)
 	n.add_child(mi)
 	_extras(n, kind)
+	_heart(n, kind)
 	return true
+
+
+const PIECE_SCALE := 1.55
+const PIECE_SCALE_TALL := 1.3   # (the Ossuary throne's crystal fan is tall already: it hid the room behind it)
+## The light at each piece's heart (the altar's candles, the fire bowl, the fountain's water...).
+const HEART := {
+	"bone": Color(1.0, 0.72, 0.35), "ice": Color(0.45, 0.8, 1.0), "ember": Color(1.0, 0.5, 0.15),
+	"water": Color(0.3, 0.85, 1.0), "fungus": Color(0.45, 0.75, 1.0), "sand": Color(1.0, 0.8, 0.35),
+	"mine": Color(0.75, 0.4, 1.0), "library": Color(1.0, 0.85, 0.5), "foundry": Color(1.0, 0.55, 0.2),
+	"abyss": Color(1.0, 0.85, 0.5), "furnace": Color(1.0, 0.4, 0.12),
+}
+
+static func _heart(n: Node3D, kind: String) -> void:
+	if P._furnace():
+		kind = "furnace"
+	var col: Color = HEART.get(kind, Color(1.0, 0.8, 0.5))
+	if not Game._high_graphics:   # (Low graphics: no extra light, only a brighter glow)
+		P._glow_pool(n, 4.2, Color(col.r, col.g, col.b, 0.3))
+		return
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = 2.2
+	l.omni_range = 4.6
+	l.shadow_enabled = false
+	l.position = Vector3.UP * 1.6
+	n.add_child(l)
+	P._glow_pool(n, 4.2, Color(col.r, col.g, col.b, 0.22))
+
+
+## Version 530 (review of 519, fix 4, "the same dais on every floor"): each place's dais has
+## its own shape under the piece, its top at 0.6 like the round one: a square stepped plinth
+## of stone in the Crypt, the Tomb and the Library; a six-sided block in the Ossuary and the
+## Abyss; eight sides with a ring of iron teeth in the Foundry and the furnaces; a round basin
+## with a water ring in the Drowned Vault; a mossy mound in the Grotto; a rail ring in the
+## Mine. Returns false where the place keeps the round dais.
+static func dais(parent: Node3D, p: Vector3, kind: String, wall: Material, trim: Material) -> bool:
+	if P._furnace():
+		kind = "furnace"
+	match kind:
+		"bone", "sand", "library":
+			U.box(parent, Vector3(3.3, 0.32, 3.3), wall, p + Vector3.UP * 0.16).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			U.box(parent, Vector3(3.42, 0.08, 3.42), trim, p + Vector3.UP * 0.32)
+			U.box(parent, Vector3(2.4, 0.26, 2.4), wall, p + Vector3.UP * 0.47)
+			U.box(parent, Vector3(2.5, 0.06, 2.5), trim, p + Vector3.UP * 0.6)
+			if kind == "sand":
+				for sx: float in [-1.0, 1.0]:
+					for sz: float in [-1.0, 1.0]:
+						U.cone(parent, 0.22, 0.55, trim, p + Vector3(sx * 1.45, 0.36, sz * 1.45))   # little obelisks
+		"ice", "abyss":
+			_prism(parent, 1.75, 0.34, wall, p, 6)
+			_prism(parent, 1.8, 0.07, trim, p + Vector3.UP * 0.3, 6)
+			_prism(parent, 1.2, 0.26, wall, p + Vector3.UP * 0.34, 6)
+			_prism(parent, 1.25, 0.06, trim, p + Vector3.UP * 0.56, 6)
+		"foundry", "furnace", "ember":
+			_prism(parent, 1.7, 0.36, wall, p, 8)
+			_prism(parent, 1.2, 0.3, wall, p + Vector3.UP * 0.32, 8)
+			_prism(parent, 1.26, 0.06, trim, p + Vector3.UP * 0.56, 8)
+			if kind != "ember":
+				for i in 12:
+					var a := TAU * i / 12.0
+					var t := U.box(parent, Vector3(0.34, 0.3, 0.3), trim, p + Vector3(cos(a), 0.0, sin(a)) * 1.78 + Vector3.UP * 0.15)
+					t.rotation.y = -a
+		"water":
+			U.cylinder(parent, 1.7, 0.4, wall, p).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			U.cylinder(parent, 1.78, 0.08, trim, p + Vector3.UP * 0.36)
+			U.cylinder(parent, 1.5, 0.03, U.unlit(Color(0.15, 0.55, 0.75, 0.9)), p + Vector3.UP * 0.41)
+			U.cylinder(parent, 1.05, 0.2, wall, p + Vector3.UP * 0.4)
+			U.cylinder(parent, 1.1, 0.05, trim, p + Vector3.UP * 0.57)
+		"fungus":
+			U.cylinder(parent, 1.65, 0.36, wall, p).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			U.cylinder(parent, 1.15, 0.26, wall, p + Vector3.UP * 0.34)
+			var moss := U.mat(Color(0.22, 0.42, 0.3), 1.0)
+			for i in 9:
+				var a := TAU * i / 9.0 + 0.3
+				U.sphere(parent, 0.32 + 0.08 * (i % 3), moss, p + Vector3(cos(a), 0.0, sin(a)) * 1.55 + Vector3.UP * 0.22)
+		"mine":
+			U.cylinder(parent, 1.65, 0.34, wall, p).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			U.cylinder(parent, 1.15, 0.26, wall, p + Vector3.UP * 0.34)
+			U.cylinder(parent, 1.2, 0.06, trim, p + Vector3.UP * 0.56)
+			var iron := U.mat(Color(0.3, 0.28, 0.3), 0.5)
+			for i in 16:
+				var a := TAU * i / 16.0
+				var tie := U.box(parent, Vector3(0.16, 0.06, 0.5), trim, p + Vector3(cos(a), 0.0, sin(a)) * 1.45 + Vector3.UP * 0.37)
+				tie.rotation.y = -a
+			U.cylinder(parent, 1.62, 0.04, iron, p + Vector3.UP * 0.38)
+		_:
+			return false
+	return true
+
+
+static func _prism(parent: Node3D, r: float, h: float, mat: Material, base: Vector3, sides: int) -> MeshInstance3D:
+	var c := CylinderMesh.new()
+	c.top_radius = r
+	c.bottom_radius = r
+	c.height = h
+	c.radial_segments = sides
+	c.rings = 0
+	var mi := MeshInstance3D.new()
+	mi.mesh = c
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.position = base + Vector3.UP * h * 0.5
+	return mi
 
 
 static func piece(kind: String) -> ArrayMesh:
