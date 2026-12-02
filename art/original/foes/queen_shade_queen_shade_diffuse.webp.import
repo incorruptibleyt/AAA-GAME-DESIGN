@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpa6042y7yxe2"
-path="res://.godot/imported/queen_shade_queen_shade_diffuse.webp-b32d2a7a42499de18dd99023191ee553.ctex"
+path.s3tc="res://.godot/imported/queen_shade_queen_shade_diffuse.webp-b32d2a7a42499de18dd99023191ee553.s3tc.ctex"
+path.etc2="res://.godot/imported/queen_shade_queen_shade_diffuse.webp-b32d2a7a42499de18dd99023191ee553.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e3bb587aa80c6510f69bb13001364d01"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/original/foes/queen_shade_queen_shade_diffuse.webp"
-dest_files=["res://.godot/imported/queen_shade_queen_shade_diffuse.webp-b32d2a7a42499de18dd99023191ee553.ctex"]
+dest_files=["res://.godot/imported/queen_shade_queen_shade_diffuse.webp-b32d2a7a42499de18dd99023191ee553.s3tc.ctex", "res://.godot/imported/queen_shade_queen_shade_diffuse.webp-b32d2a7a42499de18dd99023191ee553.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=1024
 detect_3d/compress_to=1

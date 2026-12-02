@@ -1481,13 +1481,17 @@ func _hide_watch(hero: Hero, delta: float) -> void:
 			_cover_time = 0.0
 		else:
 			_cover_time += delta if _cover_time > 0.0 else 0.001
-	if _cover_time < HIDE_LIMIT:
+	# Version 568 (report check of Dec 2): the same cover spots came back run after run with a
+	# Bone Spitter elite or a Skeleton Mage behind them (they shoot from where they stand, so
+	# they never walk out by themselves). Those step out after half the wait.
+	var limit := HIDE_LIMIT * (0.5 if elite or self is BoneSpitter or self is SkeletonMage else 1.0)
+	if _cover_time < limit:
 		return
 	_cover_time = 0.0
 	var spot: Vector3 = Game.rescue_spot(global_position.lerp(hero.global_position, 0.4), true)
 	if spot == Vector3.ZERO:
 		return
-	Game.report_stuck(self, hero, 0.0, true, "behind cover %d s, moved" % int(HIDE_LIMIT))
+	Game.report_stuck(self, hero, 0.0, true, "behind cover %.1f s, moved" % limit)
 	Fx.dust(global_position, 8)
 	global_position = spot
 	knockback = Vector3.ZERO
@@ -1514,7 +1518,9 @@ func _stuck_watch(hero: Hero, delta: float) -> void:
 		return
 	_stuck_count += 1
 	var freed := false
-	if _stuck_count >= 2 and not is_boss:
+	# Version 568 (report check of Dec 2): an elite (the big ones that got stuck in the same
+	# spots run after run) climbs out after 4 seconds instead of 8.
+	if _stuck_count >= (1 if elite else 2) and not is_boss:
 		# Stuck for about 8 seconds: climb out a few steps nearer the hero.
 		var toward := global_position + (hero.global_position - global_position) * 0.5
 		var spot: Vector3 = Game.rescue_spot(toward)

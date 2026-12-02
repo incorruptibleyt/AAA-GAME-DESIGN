@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5pmymjqd1qfu"
-path="res://.godot/imported/king_ai_texture_metallic-texture_roughness.webp-cea81b2924e175bbc26330d46a46af8a.ctex"
+path.s3tc="res://.godot/imported/king_ai_texture_metallic-texture_roughness.webp-cea81b2924e175bbc26330d46a46af8a.s3tc.ctex"
+path.etc2="res://.godot/imported/king_ai_texture_metallic-texture_roughness.webp-cea81b2924e175bbc26330d46a46af8a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a224406365e2536dc12b674d02c69d38"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/original/king/king_ai_texture_metallic-texture_roughness.webp"
-dest_files=["res://.godot/imported/king_ai_texture_metallic-texture_roughness.webp-cea81b2924e175bbc26330d46a46af8a.ctex"]
+dest_files=["res://.godot/imported/king_ai_texture_metallic-texture_roughness.webp-cea81b2924e175bbc26330d46a46af8a.s3tc.ctex", "res://.godot/imported/king_ai_texture_metallic-texture_roughness.webp-cea81b2924e175bbc26330d46a46af8a.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1

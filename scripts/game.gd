@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02zk"
+const BUILD := "2026-12-02zl"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -679,7 +679,8 @@ func unlock_stage(cfg: ConfigFile = null) -> int:
 
 
 ## Version 306 (player panel fix 1): the first two runs after install stay calm. No event
-## splash or title banner, no reports question and no reminders question until the third run
+## splash or title banner and no reminders question until the third run (the reports
+## question comes on the tutorial's win screen from version 568)
 ## has begun (unlock_stage counts runs started, the tutorial included).
 const CALM_RUNS := 3
 
@@ -1045,7 +1046,10 @@ func _setup() -> void:
 		# Version 164: the whole opening plays on the first launch only; after that it goes
 		# straight to its short glide onto the title.
 		var first_launch := int(_load_save().get_value("stats", "launches", 1)) <= 1
-		if not first_launch:
+		# Version 568 (report check of Dec 2): first launches took about a minute to reach the
+		# first room. A phone that needed over 6 s to load would play the opening in slow
+		# motion too, so it goes straight to the glide onto the title.
+		if not first_launch or Warmup.last_ms > 6000:
 			intro.skip()
 		# Version 168 (first 5 minutes): a brand-new player goes from the opening straight
 		# into the tutorial. 10 new installs reached the title but only 3 pressed PLAY, and
@@ -3194,7 +3198,12 @@ func run_report(result: String, was_first := false) -> String:
 	var cfg := _load_save()
 	var lines := []
 	lines.append("Bone Chain run report (build %s, install %s)" % [BUILD, Telemetry.install_id(cfg)])
-	lines.append("Hero: %s | %s | Time %s" % [Heroes.get_hero(hero.hero_id).title if hero else "?", result, _format_time(_run_time)])
+	# Version 568 (report check of Dec 2): a race's run report said "Time 1:41" while its match
+	# report said "length 138.3 s". Both were right: run time counts only fighting (game time,
+	# slowed in slow motion), the race clock counts everything from GO (room changes, blessing
+	# picks). A race's run report now gives both, named.
+	var race_t := "" if not race or _race == null else " (race clock %s from GO, with room changes and blessing picks)" % _format_time(_race.t)
+	lines.append("Hero: %s | %s | Time %s%s" % [Heroes.get_hero(hero.hero_id).title if hero else "?", result, _format_time(_run_time), race_t])
 	lines.append("Score %d | First run %s | Floor-1 help %s" % [score, "yes" if first_run or was_first else "no",
 		"tutorial" if first_run or was_first else ("extra" if _struggling else ("yes" if _newcomer else "no"))])
 	lines.append("Bone Road %d bones (%d to claim) | Bone Drops waiting %d, opened %d, this run %d | Lucky Starts %d" % [BoneRoad.bones(cfg),
@@ -4080,7 +4089,16 @@ func _go_to_room(index: int) -> void:
 	_set_state(State.TRANSITION)
 	if index > 0:
 		await _fade(0.0, 1.0, 0.35)
+	# Version 568 (report check of Dec 2): the Nokia G310 closed twice while changing rooms
+	# (floor 1 and 4, into room 6). Each part of the change is noted, so a report from a
+	# closed game says which part it was in.
+	loading = "room change to %d: building" % (index + 1)
+	note_spot()
 	_load_room(index, true)
+	loading = "room change to %d: first frame" % (index + 1)
+	note_spot()
+	await get_tree().process_frame
+	loading = ""
 	await _fade(1.0, 0.0, 0.35)
 
 
@@ -5524,10 +5542,10 @@ func _win() -> void:
 	print("[report]\n" + _last_report)
 	Telemetry.instance.send("run", _last_report)
 	_reveal_feats_soon()
-	# Version 142 (review fix 10): not on the tutorial's win screen; the title asks at the
-	# next launch instead (_ask_reports_on_title), once the first win is behind them.
-	if not was_first:
-		_ask_reports()
+	# Version 568 (report check of Dec 2): asked on the tutorial's win screen again. Waiting
+	# for the third run (v306) meant 5 of 12 new players left before being asked, so the
+	# reports never said which phone they had. (Version 142 had moved it off this screen.)
+	_ask_reports()
 	_ask_review(was_first)
 
 
@@ -6603,9 +6621,9 @@ func _ask_reports() -> void:
 	if not Telemetry.configured() or _load_save().has_section_key("settings", "reports"):
 		return
 	# Version 116: not before the first boss win (a new player's first screen used to be an
-	# 80-word data question). After that, any run's end can ask. Version 306: and not before
-	# the third run either (it came at the end of the first run after the tutorial).
-	if int(_load_save().get_value("stats", "wins", 0)) <= 0 or unlock_stage() < CALM_RUNS:
+	# 80-word data question). After that, any run's end can ask. (Version 306 waited for the
+	# third run; version 568 asks from the tutorial win on, see above.)
+	if int(_load_save().get_value("stats", "wins", 0)) <= 0:
 		return
 	await get_tree().create_timer(1.6, true, false, true).timeout
 	if state in [State.DEAD, State.VICTORY] and not hud.armory_visible() and not hud.pass_visible() and not hud.heroes_visible() \
@@ -6675,7 +6693,7 @@ func _ask_reports_on_title() -> void:
 	var cfg := _load_save()
 	if not Telemetry.configured() or cfg.has_section_key("settings", "reports"):
 		return
-	if int(cfg.get_value("stats", "wins", 0)) <= 0 or unlock_stage(cfg) < CALM_RUNS:
+	if int(cfg.get_value("stats", "wins", 0)) <= 0:
 		return   # asked after the first boss win instead (_ask_reports)
 	await get_tree().create_timer(0.6, true, false, true).timeout
 	if state == State.TITLE and hud.title_visible() and not hud.armory_visible() and not hud.pass_visible() \
@@ -7662,7 +7680,7 @@ func match_report(m: Race.Match, result: String, ended: String) -> String:
 		m.trophies, ", ".join(bl) if bl else "none", ", ".join(arm) if arm else "none"])
 	lines.append("Opponent: %s (bot, %s) | %s | trophies %d | blessings: %s (Race Kit) | armory: %s" % [r.name, r.skill,
 		Heroes.get_hero(r.hero_id).title, r.trophies, Race.kit_text(m.kit), na])
-	lines.append("Result: %s | length %.1f s | health me %d/%d, opponent %s" % [result, m.t,
+	lines.append("Result: %s | length %.1f s from GO (fighting time %.1f s) | health me %d/%d, opponent %s" % [result, m.t, _run_time,
 		ceili(hero.health) if hero else 0, roundi(hero.max_health) if hero else 0, na])
 	var took := 0.0
 	for k in _rep.get("damage", {}):

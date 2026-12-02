@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0h3heij3iyy3"
-path="res://.godot/imported/king_ai_tex_diffuse.webp-060d22a8e0ee9509ad31ccf724da7700.ctex"
+path.s3tc="res://.godot/imported/king_ai_tex_diffuse.webp-060d22a8e0ee9509ad31ccf724da7700.s3tc.ctex"
+path.etc2="res://.godot/imported/king_ai_tex_diffuse.webp-060d22a8e0ee9509ad31ccf724da7700.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8b7ce2fd060ed916c12e8f9ae26211eb"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/original/king/king_ai_tex_diffuse.webp"
-dest_files=["res://.godot/imported/king_ai_tex_diffuse.webp-060d22a8e0ee9509ad31ccf724da7700.ctex"]
+dest_files=["res://.godot/imported/king_ai_tex_diffuse.webp-060d22a8e0ee9509ad31ccf724da7700.s3tc.ctex", "res://.godot/imported/king_ai_tex_diffuse.webp-060d22a8e0ee9509ad31ccf724da7700.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=1024
 detect_3d/compress_to=1

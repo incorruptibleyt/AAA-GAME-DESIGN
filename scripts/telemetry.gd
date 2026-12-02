@@ -33,6 +33,10 @@ static var instance: Telemetry
 var _http: HTTPRequest
 var _queue: Array = []
 var _busy := false
+## Version 568 (report check of Dec 2): failed tries of the report at the front of the queue
+## that most likely reached Google anyway (it timed out or the answer got lost on the way).
+var _lost_answers := 0
+var _retry_at := 0   # ms: when to try the queue again after a failure (0: no try waiting)
 var _errors: Array = []
 var _errors_sent := 0
 var _mutex := Mutex.new()
@@ -67,7 +71,14 @@ func _ready() -> void:
 	instance = self
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_http = HTTPRequest.new()
-	_http.timeout = 15.0
+	# Version 568 (report check of Dec 2): the same report arrived 2-8 times. Google saved
+	# each copy, but the answer came back while the launch warm-up held up the game's frames,
+	# so the 15 s clock ran out first, the game called it a failure and sent it again (and the
+	# queue waited behind it). The request now runs on its own thread with a longer clock,
+	# sends wait until the warm-up is over, and each report carries its own number ("id"),
+	# so a copy that still slips through can be told apart in the sheet.
+	_http.use_threads = true
+	_http.timeout = 40.0
 	_http.request_completed.connect(_on_done)
 	add_child(_http)
 	_look_up_install()   # (before the error catcher: a Java hiccup here isn't a game error)
@@ -176,7 +187,11 @@ static func header(kind: String, cfg: ConfigFile, phone := true) -> String:
 ## MAX_QUEUE: an old step goes first, so a step can't push out a crash or run report (version
 ## 158), then the oldest report. Nothing here waits on the network: the game plays on.
 func _push(text: String) -> void:
-	_queue.append(fit(text))
+	text = fit(text)
+	var nl := text.find("\n")
+	var tag := " | id %08x" % (randi() & 0x7fffffff)
+	text = (text + tag) if nl < 0 else (text.left(nl) + tag + text.substr(nl))
+	_queue.append(text)
 	while _queue.size() > MAX_QUEUE:
 		var old := -1
 		for k in _queue.size() - 1:
@@ -260,6 +275,7 @@ func catch_error(text: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	_retry_check()
 	if _errors.is_empty():
 		return
 	_mutex.lock()
@@ -347,6 +363,9 @@ func _flush() -> void:
 	# clears the rest), and the player asked for that to go.
 	if _busy or _queue.is_empty() or not active():
 		return
+	if Warmup.busy:
+		_retry_in(3000)   # (the warm-up holds up the frames: the answer would come too late)
+		return
 	_busy = true
 	var url := "https://docs.google.com/forms/d/e/%s/formResponse" % FORM_ID
 	var data := "%s=%s" % [ENTRY, (_queue[0] as String).uri_encode()]
@@ -356,7 +375,18 @@ func _flush() -> void:
 
 func _on_done(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
 	_busy = false
-	if result == HTTPRequest.RESULT_SUCCESS and (code < 400 or (code < 500 and code not in [408, 429])):
+	# Version 568: the report went out but its answer was lost (a timeout, a cut-off answer).
+	# Google has most likely saved it, so after a second such try it counts as sent rather
+	# than going again and again. (No connection at all keeps it queued: it never left.)
+	var lost := result in [HTTPRequest.RESULT_TIMEOUT, HTTPRequest.RESULT_NO_RESPONSE,
+			HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED, HTTPRequest.RESULT_CHUNKED_BODY_SIZE_MISMATCH,
+			HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED]
+	if lost:
+		_lost_answers += 1
+	var sent := result == HTTPRequest.RESULT_SUCCESS and (code < 400 or (code < 500 and code not in [408, 429]))
+	if sent or (lost and _lost_answers >= 2):
+		_lost_answers = 0
+		_tries = 0
 		# Sent, or (version 520) refused for good by the form (too long, say): either way it
 		# goes, so one bad report can't hold up the rest of the queue forever.
 		if code >= 400:
@@ -364,6 +394,11 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, _body: Packed
 		_queue.pop_front()
 		_save_queue()
 		_flush()
+		return
+	# Version 568: try again by itself a little later (20 s, then 1 and 3 minutes), so the
+	# queue doesn't sit stuck until the next report or launch.
+	_retry_in([20000, 60000, 180000][mini(_tries, 2)])
+	_tries += 1
 	# Otherwise (offline, a timeout, Google busy) it stays queued and goes with the next report,
 	# when the game comes back from the background, or on the next launch.
 
@@ -371,6 +406,20 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, _body: Packed
 ## Version 520: the game came back to the front: try the waiting reports again.
 func retry() -> void:
 	_flush()
+
+
+var _tries := 0
+
+func _retry_in(ms: int) -> void:
+	var at := Time.get_ticks_msec() + ms
+	if _retry_at == 0 or at < _retry_at:
+		_retry_at = at
+
+
+func _retry_check() -> void:
+	if _retry_at != 0 and Time.get_ticks_msec() >= _retry_at:
+		_retry_at = 0
+		_flush()
 
 
 func _load_queue() -> void:

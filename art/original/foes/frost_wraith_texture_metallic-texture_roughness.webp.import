@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://duy8qt82moxxb"
-path="res://.godot/imported/frost_wraith_texture_metallic-texture_roughness.webp-9fa46b228ab88e8436f67ee9e781d4bc.ctex"
+path.s3tc="res://.godot/imported/frost_wraith_texture_metallic-texture_roughness.webp-9fa46b228ab88e8436f67ee9e781d4bc.s3tc.ctex"
+path.etc2="res://.godot/imported/frost_wraith_texture_metallic-texture_roughness.webp-9fa46b228ab88e8436f67ee9e781d4bc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5b6eb95d9cce3317094945e37c86d226"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/original/foes/frost_wraith_texture_metallic-texture_roughness.webp"
-dest_files=["res://.godot/imported/frost_wraith_texture_metallic-texture_roughness.webp-9fa46b228ab88e8436f67ee9e781d4bc.ctex"]
+dest_files=["res://.godot/imported/frost_wraith_texture_metallic-texture_roughness.webp-9fa46b228ab88e8436f67ee9e781d4bc.s3tc.ctex", "res://.godot/imported/frost_wraith_texture_metallic-texture_roughness.webp-9fa46b228ab88e8436f67ee9e781d4bc.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1

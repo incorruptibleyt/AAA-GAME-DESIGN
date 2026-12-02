@@ -145,6 +145,7 @@ func _ready() -> void:
 	_words.material = _glint
 	_words.draw.connect(_draw_words)
 	_canvas.add_child(_words)
+	_add_hint()
 	_step(0.0)
 
 
@@ -621,6 +622,34 @@ func _process(delta: float) -> void:
 	# A slow frame slows the intro instead of skipping part of it, but only below 10 frames a
 	# second (version 167: it was below 30, and at 5 frames a second the opening took 40 s).
 	_step(minf(delta, 0.1))
+	# Version 568 (report check of Dec 2): never more than 7 real seconds before the glide
+	# onto the title, however slow the phone; and a small TAP TO SKIP shows from the start.
+	_real += delta
+	if _real > 7.0 and t < HANDOFF:
+		skip()
+	if _hint:
+		_hint.modulate.a = clampf((_real - 0.5) * 3.0, 0.0, 0.7) if t < HANDOFF else maxf(0.0, _hint.modulate.a - delta * 4.0)
+
+
+var _real := 0.0
+var _hint: Label
+
+
+func _add_hint() -> void:
+	_hint = Label.new()
+	_hint.text = "TAP TO SKIP"
+	_hint.add_theme_font_size_override("font_size", 26)
+	_hint.add_theme_color_override("font_color", Color(0.85, 0.82, 0.75))
+	_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_hint.add_theme_constant_override("outline_size", 6)
+	_hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.offset_right = -28
+	_hint.offset_bottom = -48
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.modulate.a = 0.0
+	add_child(_hint)
 
 
 func _step(dt: float) -> void:

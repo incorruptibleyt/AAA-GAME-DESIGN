@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://22r2lcsk0od3"
-path="res://.godot/imported/skeleton_bomber_texture_metallic-texture_roughness.webp-8642a3f25acaa42afd3a8c5f65a3803e.ctex"
+path.s3tc="res://.godot/imported/skeleton_bomber_texture_metallic-texture_roughness.webp-8642a3f25acaa42afd3a8c5f65a3803e.s3tc.ctex"
+path.etc2="res://.godot/imported/skeleton_bomber_texture_metallic-texture_roughness.webp-8642a3f25acaa42afd3a8c5f65a3803e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2bec0d5275d8f99c3af0e865ee843bfa"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/original/foes/skeleton_bomber_texture_metallic-texture_roughness.webp"
-dest_files=["res://.godot/imported/skeleton_bomber_texture_metallic-texture_roughness.webp-8642a3f25acaa42afd3a8c5f65a3803e.ctex"]
+dest_files=["res://.godot/imported/skeleton_bomber_texture_metallic-texture_roughness.webp-8642a3f25acaa42afd3a8c5f65a3803e.s3tc.ctex", "res://.godot/imported/skeleton_bomber_texture_metallic-texture_roughness.webp-8642a3f25acaa42afd3a8c5f65a3803e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1

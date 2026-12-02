@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbq2purhx34jt"
-path="res://.godot/imported/blood_queen_blood_queen_diffuse.webp-81a41d1aaf31bce95b7ae9a932341bde.ctex"
+path.s3tc="res://.godot/imported/blood_queen_blood_queen_diffuse.webp-81a41d1aaf31bce95b7ae9a932341bde.s3tc.ctex"
+path.etc2="res://.godot/imported/blood_queen_blood_queen_diffuse.webp-81a41d1aaf31bce95b7ae9a932341bde.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "aaec1600c8626cc0fdbf30153637b76b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/original/foes/blood_queen_blood_queen_diffuse.webp"
-dest_files=["res://.godot/imported/blood_queen_blood_queen_diffuse.webp-81a41d1aaf31bce95b7ae9a932341bde.ctex"]
+dest_files=["res://.godot/imported/blood_queen_blood_queen_diffuse.webp-81a41d1aaf31bce95b7ae9a932341bde.s3tc.ctex", "res://.godot/imported/blood_queen_blood_queen_diffuse.webp-81a41d1aaf31bce95b7ae9a932341bde.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=1024
 detect_3d/compress_to=1

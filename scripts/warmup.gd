@@ -437,18 +437,26 @@ static func run(core := false, from := 0) -> bool:
 	# without a screen (robot test runs).
 	if from > 0:
 		print("[warmup] carrying on from step %d of %d" % [from, steps.size()])
+	# Version 568 (report check of Dec 2): a brand-new player's first launch waits 8 s at
+	# most (new installs saw the title 17-38 s after opening, and some left before it).
+	var budget := 8000 if core and Game.first_run_pending() else BUDGET_MS
+	# Version 568 (report check of Dec 2): a phone with little memory (the Nokia G310 with
+	# 4 GB, which closed twice during this loading) lets each batch of skeletons go once it
+	# has been drawn and hit, instead of keeping all of them until the end.
+	var lean := Game.low_memory_phone()
 	for n in range(mini(from, steps.size()), steps.size()):
 		# Version 167: never more than 12 s. A phone this slow (or one of Google's test phones,
 		# drawing in software) would wait up to a minute; whatever is left is prepared the
 		# first time it is drawn instead, with a short pause then, or by the next launch
 		# (version 221: it carries on from this step).
-		if Time.get_ticks_msec() - started > BUDGET_MS:
-			print("[warmup] stopped at step %d of %d (over %d ms)" % [n, steps.size(), BUDGET_MS])
+		if Time.get_ticks_msec() - started > budget:
+			print("[warmup] stopped at step %d of %d (over %d ms)" % [n, steps.size(), budget])
 			finished = false
 			last_stop = n
 			break
 		Game.loading = "loading %d/%d" % [n + 1, steps.size()]
 		Game.note_spot()   # if a phone dies while loading, the report says at which step
+		var foes_before := foes.size()
 		steps[n].call()
 		# Shots, warnings, fire and pickups land in the room: they mustn't hurt or be collected.
 		for c in _new(room, old_room) + _new(Game.world, old_world):
@@ -459,6 +467,17 @@ static func run(core := false, from := 0) -> bool:
 		bar.progress((n + 1.0) / (steps.size() + 1.0), Time.get_ticks_msec() - started)
 		for i in 2:
 			await tree.process_frame
+		if lean and foes.size() > foes_before:
+			var batch := foes.slice(foes_before)
+			for e in batch:
+				if is_instance_valid(e):
+					e.take_damage(1.0, Vector3.ZERO, 0.0)   # (their white hit flash, drawn now)
+			for i in 2:
+				await tree.process_frame
+			for e in batch:
+				if is_instance_valid(e):
+					e.queue_free()
+			foes.resize(foes_before)
 
 	# Then every character being hit (white flash).
 	for e in foes:
@@ -489,7 +508,8 @@ static func run(core := false, from := 0) -> bool:
 	AudioServer.set_bus_mute(bus, muted)
 	last_ms = Time.get_ticks_msec() - started
 	last_core = core
-	print("[warmup] %d ms%s" % [last_ms, " (first floor only)" if core else ""])
+	print("[warmup] %d ms%s, graphics %d MB (textures %d MB)" % [last_ms, " (first floor only)" if core else "",
+		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0)])
 	return finished
 
 

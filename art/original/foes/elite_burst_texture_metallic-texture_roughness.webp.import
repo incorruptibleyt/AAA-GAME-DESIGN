@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crvb0yi20v1fr"
-path="res://.godot/imported/elite_burst_texture_metallic-texture_roughness.webp-0c7e656a22cc06d239f2ac2b91639ec8.ctex"
+path.s3tc="res://.godot/imported/elite_burst_texture_metallic-texture_roughness.webp-0c7e656a22cc06d239f2ac2b91639ec8.s3tc.ctex"
+path.etc2="res://.godot/imported/elite_burst_texture_metallic-texture_roughness.webp-0c7e656a22cc06d239f2ac2b91639ec8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "162cd0ba28e67a5777664257f432b5a9"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/original/foes/elite_burst_texture_metallic-texture_roughness.webp"
-dest_files=["res://.godot/imported/elite_burst_texture_metallic-texture_roughness.webp-0c7e656a22cc06d239f2ac2b91639ec8.ctex"]
+dest_files=["res://.godot/imported/elite_burst_texture_metallic-texture_roughness.webp-0c7e656a22cc06d239f2ac2b91639ec8.s3tc.ctex", "res://.godot/imported/elite_burst_texture_metallic-texture_roughness.webp-0c7e656a22cc06d239f2ac2b91639ec8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1

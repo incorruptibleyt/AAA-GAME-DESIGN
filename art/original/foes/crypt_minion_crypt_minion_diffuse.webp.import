@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://baqaqu1clq6rw"
-path="res://.godot/imported/crypt_minion_crypt_minion_diffuse.webp-be33a69afe8e501fd0c2a8b4a0e93c78.ctex"
+path.s3tc="res://.godot/imported/crypt_minion_crypt_minion_diffuse.webp-be33a69afe8e501fd0c2a8b4a0e93c78.s3tc.ctex"
+path.etc2="res://.godot/imported/crypt_minion_crypt_minion_diffuse.webp-be33a69afe8e501fd0c2a8b4a0e93c78.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0c57de879d8c461233a8723209eeeae7"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/original/foes/crypt_minion_crypt_minion_diffuse.webp"
-dest_files=["res://.godot/imported/crypt_minion_crypt_minion_diffuse.webp-be33a69afe8e501fd0c2a8b4a0e93c78.ctex"]
+dest_files=["res://.godot/imported/crypt_minion_crypt_minion_diffuse.webp-be33a69afe8e501fd0c2a8b4a0e93c78.s3tc.ctex", "res://.godot/imported/crypt_minion_crypt_minion_diffuse.webp-be33a69afe8e501fd0c2a8b4a0e93c78.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=1024
 detect_3d/compress_to=1

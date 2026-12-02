@@ -3506,6 +3506,37 @@ func _nav_build() -> void:
 	_nav_open.resize(NAV_W * NAV_L)
 	for i in NAV_W * NAV_L:
 		_nav_open[i] = 1 if is_walkable(_nav_center(i), NAV_CLEAR) else 0
+	_big_open = PackedByteArray()   # (made again the next time a big skeleton asks)
+	_big_goal = -1
+
+
+## Version 568 (report check of Dec 2): the map above leaves room for an ordinary skeleton
+## (half a metre round its middle). Elites are drawn 1.3 times bigger (a Bone Spitter elite
+## is 0.78 m round), so it led them into gaps they couldn't fit: Bone Spitter elites stuck in
+## the same two spots of one floor 1 room, a Splitter warrior wedged between two pillars in a
+## Crypt Race. Big skeletons (over BIG_R) follow a map of their own with room for them.
+const BIG_R := 0.55
+const NAV_CLEAR_BIG := 0.85
+var _big_open := PackedByteArray()
+var _big_dist := PackedInt32Array()
+var _big_goal := -1
+var _big_ms := -100000
+var _in_big := false
+
+
+func _swap_big() -> void:
+	var o := _nav_open
+	_nav_open = _big_open
+	_big_open = o
+	var d := _nav_dist
+	_nav_dist = _big_dist
+	_big_dist = d
+	var g := _nav_goal
+	_nav_goal = _big_goal
+	_big_goal = g
+	var m := _nav_ms
+	_nav_ms = _big_ms
+	_big_ms = m
 
 
 func _nav_flood(goal: int) -> void:
@@ -3563,6 +3594,20 @@ func route(pos: Vector3, goal: Vector3, r: float) -> Vector3:
 	last_clear = clear_walk(pos, goal, r * 0.9)
 	if last_clear:
 		return to.normalized()
+	if r > BIG_R and not _in_big:
+		if _nav_open.is_empty():
+			_nav_build()
+		if _big_open.is_empty():
+			_big_open.resize(NAV_W * NAV_L)
+			for i in NAV_W * NAV_L:
+				_big_open[i] = 1 if is_walkable(_nav_center(i), NAV_CLEAR_BIG) else 0
+		_swap_big()
+		_in_big = true
+		var way := route(pos, goal, r)
+		_in_big = false
+		_swap_big()
+		last_clear = false
+		return way
 	if _nav_open.is_empty():
 		_nav_build()
 	var g := _nav_cell(goal)

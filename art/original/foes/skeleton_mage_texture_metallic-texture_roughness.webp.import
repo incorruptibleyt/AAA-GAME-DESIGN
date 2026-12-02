@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cm07bqggkoio"
-path="res://.godot/imported/skeleton_mage_texture_metallic-texture_roughness.webp-22d548746e88fec274c67d841206b2c6.ctex"
+path.s3tc="res://.godot/imported/skeleton_mage_texture_metallic-texture_roughness.webp-22d548746e88fec274c67d841206b2c6.s3tc.ctex"
+path.etc2="res://.godot/imported/skeleton_mage_texture_metallic-texture_roughness.webp-22d548746e88fec274c67d841206b2c6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "85d8117bc7cd3722813bc9ef3712b1fa"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/original/foes/skeleton_mage_texture_metallic-texture_roughness.webp"
-dest_files=["res://.godot/imported/skeleton_mage_texture_metallic-texture_roughness.webp-22d548746e88fec274c67d841206b2c6.ctex"]
+dest_files=["res://.godot/imported/skeleton_mage_texture_metallic-texture_roughness.webp-22d548746e88fec274c67d841206b2c6.s3tc.ctex", "res://.godot/imported/skeleton_mage_texture_metallic-texture_roughness.webp-22d548746e88fec274c67d841206b2c6.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1
