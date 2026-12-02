@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02e"
+const BUILD := "2026-12-02f"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5953,7 +5953,7 @@ func _give_mastery_on_title() -> String:
 	write_save(cfg)
 	var last: Dictionary = g.levels[-1]
 	return "%s MASTERY %d!\n%s" % [Heroes.get_hero(_mastery_hero).title.to_upper(), last.level,
-		" + ".join(g.levels.map(func(l): return HeroMastery.level_text(l.level, _mastery_hero)))]
+		", ".join(g.levels.map(func(l): return HeroMastery.level_text(l.level, _mastery_hero)))]
 
 
 func _title_hero_line(id: String, trial := false) -> void:

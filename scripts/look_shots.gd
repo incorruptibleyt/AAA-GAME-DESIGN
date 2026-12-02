@@ -793,6 +793,9 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 				# (Version 397: wider, on the skeleton the finisher bursts out of.)
 				"gold_rush": [Vector3(1.4, 1.7, 4.0), Vector3(1.3, 0.62, 0)],
 				"soul_harvest": [Vector3(1.3, 1.7, 4.0), Vector3(1.2, 0.68, 0)],
+				# (v536, review of 519 fix 8: the card cut the crown of skulls off, so it read as
+				# "a bald hero on a throne": back a little and higher, crown to footstep)
+				"emperor": [Vector3(0.0, 2.05, 5.6), Vector3(0, 1.38, 0)],
 			}
 			if own.has(lid):
 				return own[lid]

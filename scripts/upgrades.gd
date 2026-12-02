@@ -46,10 +46,10 @@ const LIST := [
 	{"id": "boots", "family": "bone", "rarity": "common", "title": "Swift Boots", "text": "+12% move speed", "max": 3},
 	{"id": "magnet", "family": "bone", "rarity": "common", "title": "Treasure Magnet", "text": "Hearts heal 30% more, fly to you", "max": 1},
 	{"id": "greed", "family": "bone", "rarity": "common", "title": "Golden Touch", "text": "+30% coins from skeletons", "max": 2},
-	{"id": "harvest", "family": "bone", "rarity": "rare", "title": "Bone Harvest", "text": "Kills at x2+ heal 1%, 4% a room", "max": 3},
+	{"id": "harvest", "family": "bone", "rarity": "rare", "title": "Bone Harvest", "text": "Kills at Chain x2 or more heal you", "max": 3},
 	{"id": "ward", "family": "bone", "rarity": "rare", "title": "Bone Ward", "text": "Block the first hit in every room", "max": 2},
 	{"id": "links", "family": "bone", "rarity": "rare", "title": "Long Links", "text": "Bone Chain lasts 1 second longer", "max": 1},
-	{"id": "marrow", "family": "bone", "rarity": "epic", "title": "Marrow", "text": "Chain to x4, shots pierce 1 more", "max": 1},
+	{"id": "marrow", "family": "bone", "rarity": "epic", "title": "Marrow", "text": "Chain goes to x4, shots pierce 1 more", "max": 1},
 	# Version 307 (player panel fix 2): six cards that change how a run plays, for every hero
 	# but Bouncing Shots ("heroes": only those heroes are offered it; the Knight's sword and
 	# the Barbarian's axes, which already come back off walls, have no use for it).
@@ -79,32 +79,32 @@ const LIST := [
 	# Blood Moon's (version 134):
 	{"id": "bloodpact", "event": "blood_moon", "family": "moon", "rarity": "rare", "title": "Blood Pact", "text": "+30% damage, -15% max health", "max": 1},
 	{"id": "moonstep", "event": "blood_moon", "family": "moon", "rarity": "common", "title": "Moonlit Step", "text": "Dash 25% faster, +8% speed", "max": 2},
-	{"id": "shardhunter", "event": "blood_moon", "family": "moon", "rarity": "rare", "title": "Shard Hunter", "text": "Moon Surge kills: +2 shards", "max": 1},
-	{"id": "eclipse_heart", "event": "blood_moon", "family": "moon", "rarity": "epic", "title": "Eclipse Heart", "text": "Moon Surge: +25% hits, kills heal", "max": 1},
+	{"id": "shardhunter", "event": "blood_moon", "family": "moon", "rarity": "rare", "title": "Shard Hunter", "text": "Moon Surge kills drop 2 more shards", "max": 1},
+	{"id": "eclipse_heart", "event": "blood_moon", "family": "moon", "rarity": "epic", "title": "Eclipse Heart", "text": "Hit harder in a Moon Surge; kills heal", "max": 1},
 	# Frostfall's (version 246; its runs used to be offered the Moon Surge ones):
-	{"id": "hearth", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Hearthkeeper", "text": "Fires +50% reach, heal in Blizzard", "max": 1},
+	{"id": "hearth", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Hearthkeeper", "text": "Warm fires reach farther and heal you", "max": 1},
 	{"id": "furs", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Thick Furs", "text": "The cold builds 40% slower", "max": 2},
-	{"id": "gifthunter", "event": "frostfall", "family": "yule", "rarity": "rare", "title": "Gift Hunter", "text": "Thieves stay; Blizzard +2 flakes", "max": 1},
-	{"id": "winters_heart", "event": "frostfall", "family": "yule", "rarity": "epic", "title": "Winter's Heart", "text": "No cold; Blizzards chill foes", "max": 1},
+	{"id": "gifthunter", "event": "frostfall", "family": "yule", "rarity": "rare", "title": "Gift Hunter", "text": "Gift thieves never get away", "max": 1},
+	{"id": "winters_heart", "event": "frostfall", "family": "yule", "rarity": "epic", "title": "Winter's Heart", "text": "You never get cold; Blizzards chill foes", "max": 1},
 	# Vault blessings: bought once with coins in the Armory, then they can turn up in runs.
 	{"id": "siphon", "vault": true, "family": "bone", "rarity": "rare", "title": "Soul Siphon", "text": "Perfect dodges heal 10", "max": 2},
 	{"id": "frozen_ground", "vault": true, "family": "frost", "rarity": "rare", "title": "Frozen Ground", "text": "Perfect dodges chill foes near", "max": 1},
 	{"id": "executioner", "vault": true, "family": "bolt", "rarity": "rare", "title": "Executioner", "text": "+50% damage to nearly dead foes", "max": 1},
 	{"id": "flashfire", "vault": true, "family": "flame", "rarity": "rare", "title": "Flashfire", "text": "Critical hits set foes on fire", "max": 1},
 	{"id": "splinters", "vault": true, "family": "bone", "rarity": "epic", "title": "Bone Splinters", "text": "Kills burst into 3 bone shards", "max": 1},
-	{"id": "overcharge", "vault": true, "family": "bolt", "rarity": "epic", "title": "Overcharge", "text": "+25% shot damage at Chain x2+", "max": 1},
+	{"id": "overcharge", "vault": true, "family": "bolt", "rarity": "epic", "title": "Overcharge", "text": "+25% damage at Chain x2 or more", "max": 1},
 	# Version 219 (review 4 fix 29): more Vault cards that change how a run plays, so coins
 	# have something worth saving for.
 	{"id": "opening_volley", "vault": true, "family": "bolt", "rarity": "rare", "title": "Opening Volley", "text": "Each room starts with special ready", "max": 1},
 	{"id": "last_stand", "vault": true, "family": "bone", "rarity": "rare", "title": "Last Stand", "text": "+40% damage under 30% health", "max": 1},
-	{"id": "blood_rush", "vault": true, "family": "bone", "rarity": "rare", "title": "Blood Rush", "text": "Kills at the Chain's cap heal 1%", "max": 1},
-	{"id": "chain_echo", "vault": true, "family": "bolt", "rarity": "epic", "title": "Chain Echo", "text": "A fading Chain keeps half", "max": 1},
+	{"id": "blood_rush", "vault": true, "family": "bone", "rarity": "rare", "title": "Blood Rush", "text": "Kills at a full Chain heal you a little", "max": 1},
+	{"id": "chain_echo", "vault": true, "family": "bolt", "rarity": "epic", "title": "Chain Echo", "text": "A broken Chain keeps half its power", "max": 1},
 ]
 
 const SYNERGIES := [
 	{"id": "shatter", "family": "frost", "rarity": "synergy", "title": "Shatter", "text": "Fire + Frost: chilled foes burst", "max": 1, "parts": ["fire", "frost"]},
 	{"id": "bonestorm", "family": "bolt", "rarity": "synergy", "title": "Bone Storm", "text": "Fan + Pierce: shard ring volleys", "max": 1, "parts": ["diagonal", "pierce"]},
-	{"id": "ossuary", "family": "bone", "rarity": "synergy", "title": "Ossuary", "text": "Ward + Vitality: x2 refills Ward", "max": 1, "parts": ["ward", "vitality"]},
+	{"id": "ossuary", "family": "bone", "rarity": "synergy", "title": "Ossuary", "text": "Ward + Vitality: x2 Chain refills Ward", "max": 1, "parts": ["ward", "vitality"]},
 	{"id": "wildfire", "family": "flame", "rarity": "synergy", "title": "Wildfire", "text": "Fire + Twin Shots: burning spreads", "max": 1, "parts": ["fire", "multishot"]},
 	{"id": "glacier", "family": "frost", "rarity": "synergy", "title": "Glacier", "text": "Frost + Ward: blocks freeze foes", "max": 1, "parts": ["frost", "ward"]},
 	{"id": "deadeye", "family": "bolt", "rarity": "synergy", "title": "Deadeye", "text": "Keen Eye + Pierce: crits pierce", "max": 1, "parts": ["crit", "pierce"]},

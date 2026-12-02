@@ -1921,7 +1921,9 @@ func _build_cards() -> void:
 	_cards_have.add_theme_stylebox_override("panel", hb)
 	var hv := VBoxContainer.new()
 	hv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hv.add_theme_constant_override("separation", 0)
+	# (v536, review of 519 fix 8: "YOU●BLESSINGS": the badge landing with its pop rose into
+	# the words; now a clear gap under them, and a smaller pop)
+	hv.add_theme_constant_override("separation", 16)
 	_cards_have.add_child(hv)
 	var have_t := label("YOUR BLESSINGS", 14, Color(0.8, 0.74, 0.9))
 	have_t.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -5040,7 +5042,7 @@ func _fly_to_tray(i: int) -> void:
 	tw.tween_property(b, "modulate:a", 0.0, 0.22)
 	tw.tween_property(_cards_have, "modulate:a", 1.0, 0.16)
 	tw.tween_property(fly, "global_position", to - fly.size * 0.5, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(fly, "scale", Vector2(0.62 / 1.85, 0.62 / 1.85), 0.34).set_ease(Tween.EASE_OUT)   # (v437: shrinks early, so it never lands as a big disc over the YOUR BLESSINGS words)
+	tw.tween_property(fly, "scale", Vector2(0.62 / 1.85, 0.62 / 1.85), 0.22).set_ease(Tween.EASE_OUT)   # (v437: shrinks early, so it never lands as a big disc over the YOUR BLESSINGS words)
 	tw.chain().tween_callback(func():
 		Sfx.play("chest_tick", 0.8, 1.5)
 		if is_instance_valid(fly):
@@ -5051,7 +5053,7 @@ func _fly_to_tray(i: int) -> void:
 			ic.scale = Vector2(0.62, 0.62)
 			slot.add_child(ic)
 			slot.pivot_offset = Vector2(20, 20)
-			slot.scale = Vector2(1.3, 1.3)
+			slot.scale = Vector2(1.15, 1.15)
 			var pop := slot.create_tween()
 			pop.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 			pop.tween_property(slot, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))

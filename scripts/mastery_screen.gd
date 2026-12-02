@@ -273,7 +273,8 @@ func _row(id: String, l: int, lv: int, p: int) -> Control:
 	texts.add_theme_constant_override("separation", 0)
 	h.add_child(texts)
 	var what := HeroMastery.level_text(l, id, false) if l > 1 else "Where every hero starts"
-	var looks := HeroStyle.level_items(id, l).map(func(it: Dictionary) -> String: return HeroStyle.item_label(id, it.slot, it.key))
+	# (v536, review of 519 fix 8: this is one hero's own road, so "(Knight only)" is cut)
+	var looks := HeroStyle.level_items(id, l).map(func(it: Dictionary) -> String: return HeroStyle.item_label(id, it.slot, it.key).get_slice(" (", 0))
 	# Version 509 (review of 499, fix 10): two lines a level, what it gives (the look named,
 	# its picture beside) and how far off it is (the looks had a line of their own, and a
 	# long reward wrapped: rows ran to four lines).

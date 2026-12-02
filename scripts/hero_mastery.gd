@@ -201,13 +201,13 @@ static func reward_text(r: Dictionary, id: String) -> String:
 		"lucky":
 			return "Lucky Start" if int(r.n) == 1 else "%d Lucky Starts" % int(r.n)
 		"title":
-			return "Title: %s" % r.text
+			return "%s title" % r.text   # (v536: "Title: Crypt Legend + ..." ran rows to 4 lines)
 		"frame":
 			return "%s frame" % str(r.get("tier", "Gold"))
 	return ""
 
 
-## All of a level's rewards in one line ("Title: Adept + 50 coins + 3 new looks").
+## All of a level's rewards in one line ("Adept title, 50 coins, 3 new looks").
 static func level_text(lv: int, id: String, with_looks := true) -> String:
 	var bits := []
 	for r: Dictionary in REWARDS.get(lv, []):
@@ -215,4 +215,4 @@ static func level_text(lv: int, id: String, with_looks := true) -> String:
 	var looks := HeroStyle.level_items(id, lv).size()
 	if looks > 0 and with_looks:
 		bits.append("1 new look" if looks == 1 else "%d new looks" % looks)
-	return " + ".join(bits)
+	return ", ".join(bits)

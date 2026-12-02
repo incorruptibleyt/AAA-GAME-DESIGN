@@ -44,17 +44,17 @@ const OUTFITS := {
 	"ivory": {"name": "Ivory", "a": Color(0.94, 0.91, 0.83), "b": Color(0.35, 0.6, 0.95), "armor": Color(0.88, 0.88, 0.86), "leather": Color(0.62, 0.45, 0.3), "pat": 24},
 	"shadow": {"name": "Shadow", "a": Color(0.14, 0.12, 0.17), "b": Color(0.6, 0.25, 0.9), "armor": Color(0.2, 0.19, 0.23), "leather": Color(0.16, 0.14, 0.16), "pat": 25},
 	"royal": {"name": "Royal", "a": Color(0.44, 0.17, 0.7), "b": Color(1.0, 0.78, 0.3), "armor": Color(0.55, 0.3, 0.85), "pat": 26},
-	"ember": {"name": "Ember", "a": Color(0.17, 0.14, 0.15), "b": Color(1.0, 0.5, 0.12), "armor": Color(0.22, 0.19, 0.2), "pat": 27},
-	"frost": {"name": "Frost", "a": Color(0.55, 0.85, 1.0), "b": Color(0.95, 0.97, 1.0), "armor": Color(0.6, 0.88, 1.0), "pat": 28},
+	"ember": {"name": "Ember Garb", "a": Color(0.17, 0.14, 0.15), "b": Color(1.0, 0.5, 0.12), "armor": Color(0.22, 0.19, 0.2), "pat": 27},
+	"frost": {"name": "Frost Garb", "a": Color(0.55, 0.85, 1.0), "b": Color(0.95, 0.97, 1.0), "armor": Color(0.6, 0.88, 1.0), "pat": 28},
 	"rose": {"name": "Lilac", "a": Color(0.74, 0.66, 1.0), "b": Color(1.0, 0.95, 1.0), "armor": Color(0.7, 0.64, 0.98), "leather": Color(0.55, 0.34, 0.28), "pat": 29},
 	"sea": {"name": "Sea", "a": Color(0.1, 0.55, 0.6), "b": Color(1.0, 0.78, 0.3), "armor": Color(0.2, 0.66, 0.68), "pat": 30},
 	"gold": {"name": "Gilded", "a": Color(0.95, 0.75, 0.25), "b": Color(1.0, 0.97, 0.9), "armor": Color(0.95, 0.76, 0.3), "leather": Color(0.45, 0.3, 0.16), "pat": 31},
 	"bone": {"name": "Bone", "a": Color(0.86, 0.83, 0.74), "b": Color(0.2, 0.2, 0.23), "armor": Color(0.84, 0.8, 0.68), "leather": Color(0.2, 0.19, 0.2), "pat": 32},
 	# Version 132, the Legend road (Mastery 12, 17 and 19): outfits with their own moving
 	# pattern, like Feat outfits ("pat", the outfit shader).
-	"diamond": {"name": "Diamond", "a": Color(0.86, 0.88, 0.94), "b": Color(0.55, 0.62, 0.8), "armor": Color(0.8, 0.83, 0.9), "leather": Color(0.4, 0.44, 0.56), "pat": 11},
-	"mythic": {"name": "Mythic", "a": Color(0.04, 0.18, 0.22), "b": Color(0.4, 0.9, 1.0), "armor": Color(0.06, 0.24, 0.28), "leather": Color(0.08, 0.12, 0.14), "pat": 12},
-	"legend": {"name": "Legend", "a": Color(0.22, 0.08, 0.05), "b": Color(1.0, 0.8, 0.35), "armor": Color(0.3, 0.12, 0.07), "leather": Color(0.3, 0.12, 0.08), "pat": 13},
+	"diamond": {"name": "Diamond Garb", "a": Color(0.86, 0.88, 0.94), "b": Color(0.55, 0.62, 0.8), "armor": Color(0.8, 0.83, 0.9), "leather": Color(0.4, 0.44, 0.56), "pat": 11},
+	"mythic": {"name": "Mythic Garb", "a": Color(0.04, 0.18, 0.22), "b": Color(0.4, 0.9, 1.0), "armor": Color(0.06, 0.24, 0.28), "leather": Color(0.08, 0.12, 0.14), "pat": 12},
+	"legend": {"name": "Legend Garb", "a": Color(0.22, 0.08, 0.05), "b": Color(1.0, 0.8, 0.35), "armor": Color(0.3, 0.12, 0.07), "leather": Color(0.3, 0.12, 0.08), "pat": 13},
 }
 
 ## Each hero's own colours, for the Classic outfit's swatch on the Style screen.
@@ -230,7 +230,7 @@ const EXTRA := {
 		"frostbite": {"name": "Frostbite", "a": Color(0.3, 0.6, 0.95), "b": Color(0.95, 0.98, 1.0), "pat": 4, "feat": "halfway"},
 		"magma": {"name": "Cinder Ice", "a": Color(0.12, 0.15, 0.22), "b": Color(0.62, 0.84, 1.0), "pat": 2, "feat": "laststand"},
 		"ghostwalk": {"name": "Ghostwalk", "a": Color(0.27, 0.3, 0.33), "b": Color(0.82, 1.0, 0.95), "pat": 1, "feat": "cleankill"},
-		"thunder": {"name": "Thunder", "a": Color(0.32, 0.33, 0.36), "b": Color(1.0, 0.86, 0.3), "pat": 5, "feat": "highscore"},
+		"thunder": {"name": "Thunder Garb", "a": Color(0.32, 0.33, 0.36), "b": Color(1.0, 0.86, 0.3), "pat": 5, "feat": "highscore"},
 		"shadowflame": {"name": "Shadowflame", "a": Color(0.06, 0.07, 0.13), "b": Color(0.25, 0.58, 1.0), "pat": 7, "feat": "faithful"},
 		"starweave": {"name": "Starweave", "a": Color(0.34, 0.38, 0.8), "b": Color(0.95, 0.8, 0.35), "pat": 3, "feat": "flawless"},
 		"toxic": {"name": "Toxic", "a": Color(0.2, 0.22, 0.17), "b": Color(0.36, 0.12, 0.5), "pat": 8, "drop": 3},   # (v485, review of 479 fix 9: a dark rubber hazmat suit splashed with lime, not a lime body wash)
@@ -272,7 +272,7 @@ const EXTRA := {
 		"glacier": {"name": "Glacier", "fx": "rays", "shape": "crystal", "ring": Color(0.72, 0.88, 1.0), "ring2": Color(0.15, 0.3, 0.95), "bolt": Color(0.4, 0.75, 1.0), "feat": "untouched"},
 		"aurora": {"name": "Aurora", "fx": "wave", "shape": "flower", "ring": Color(0.35, 1.0, 0.6), "ring2": Color(0.55, 0.45, 1.0), "bolt": Color(0.75, 0.5, 1.0), "feat": "blessed"},
 		"eclipse": {"name": "Eclipse", "fx": "eclipse", "ring": Color(0.42, 0.28, 1.0), "ring2": Color(0.3, 0.92, 1.0), "bolt": Color(1.0, 0.82, 0.3), "drop": 2},
-		"venom": {"name": "Venom", "fx": "beads", "shape": "trefoil", "ring": Color(0.7, 1.0, 0.15), "ring2": Color(0.8, 0.3, 1.0), "bolt": Color(0.7, 0.35, 1.0), "drop": 2},
+		"venom": {"name": "Viper", "fx": "beads", "shape": "trefoil", "ring": Color(0.7, 1.0, 0.15), "ring2": Color(0.8, 0.3, 1.0), "bolt": Color(0.7, 0.35, 1.0), "drop": 2},
 		"abyss": {"name": "Abyss", "fx": "wave", "shape": "eye", "ring": Color(0.1, 0.22, 0.85), "ring2": Color(0.35, 1.0, 0.55), "bolt": Color(0.5, 1.0, 0.7), "drop": 2},
 		# Moon-white edges shimmering to blood-moon orange; pale moonlight shots.
 		"moonlight": {"name": "Moonlight", "fx": "beads", "shape": "star4", "ring": Color(1.0, 0.9, 0.65), "ring2": Color(1.0, 0.48, 0.12), "bolt": Color(1.0, 0.94, 0.82), "event": "blood_moon"},
@@ -539,7 +539,9 @@ static func item_label(id: String, slot: String, key: String) -> String:
 	var n := item_name(id, slot, key)
 	match slot:
 		"outfit":
-			return n + " outfit"
+			# (v536, review of 519 fix 8: outfits that share a glow's or aura's name are
+			# "... Garb", so a Style row never shows two tiles both called "Legend")
+			return n if n.ends_with(" Garb") else n + " outfit"
 		"glow":
 			return n + " glow"
 		"aura":

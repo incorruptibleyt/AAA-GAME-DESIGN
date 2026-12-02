@@ -444,7 +444,7 @@ func _offer_buttons() -> void:
 	_wear.disabled = not owned and not afford
 	_wear.text = ("TAKE IT OFF" if legend and _offer.get("worn", false) else "WEAR IT") if owned else (("BUY  %s" if afford else "%s") % Hud.thousands(int(_offer.price)))
 	if legend and owned:
-		_prize.text = "Every hero wears it now." if _offer.get("worn", false) else "Wear it, and every hero has it."   # (v456: under YOURS!, not "Yours!" twice)
+		_prize.text = "Every hero wears it now." if _offer.get("worn", false) else "Put it on, and all four heroes wear it."   # (v456: under YOURS!, not "Yours!" twice)
 	else:
 		_prize.text = "Yours! Wear it any time on the Style screen." if owned else \
 				("Buy it once, keep it for good." if afford else ("Every run earns coins." if int(_offer.price) > 0 else ""))   # (v439: the bar under it shows how far)

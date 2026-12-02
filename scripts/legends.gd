@@ -40,7 +40,7 @@ const LIST := [
 	{"id": "starfall", "slot": "grand", "name": "Starfall Mantle", "price": 600000, "ready": true,
 		"text": "A cape of night sky and a crown of stars. A dash calls down shooting stars."},
 	{"id": "emperor", "slot": "grand", "name": "The Bone Emperor", "price": 1000000, "ready": true,
-		"text": "A velvet cape and a crown of skulls. A dash raises bone spikes."},
+		"text": "A crown of skulls and a throne of bones. A dash raises bone spikes."},
 ]
 
 

@@ -874,7 +874,9 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 		if won:
 			pay = "won today, %d again" % roundi(shards / 3.0)
 		else:
-			pay = "%d %s +50%%" % [shards, unit] + ((" + " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else "")
+			# (v536, review of 519 fix 8: "35 shards +50% + Moon Casket" had no noun: the first
+			# win's real pay, in words; Events.record_hunt pays it x1.5)
+			pay = "first win: %d %s" % [roundi(shards * 1.5), unit] + ((" and a " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else "")
 	elif not live:
 		pay = "opens with the event"
 	else:
@@ -882,7 +884,7 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 	if eclipse:
 		var gk: Array = Events.top_look(e)
 		if not Events.has_look(cfg, str(gk[0]), str(gk[1])):
-			pay += " + %s glow" % Events.word("top", e)
+			pay += " and the %s glow" % Events.word("top", e)
 	var info := Hud.label(line + "  ·  " + pay, 14, (GOLD if not won else TEXT) if open else DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(info)
