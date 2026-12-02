@@ -242,11 +242,13 @@ func _zoomed(slot: String) -> Array:
 			# the camera looks lower and stands back, head to knees, the weapon in the middle)
 			return [Vector3(-0.15, 1.15, 5.9), Vector3(-0.25, 0.76, 0)]
 		"aura":
-			return [Vector3(0, 2.0, 5.0), Vector3(0, 0.8, 0)]
+			return [Vector3(0, 2.1, 5.7), Vector3(0, 0.85, 0)]   # (v552: was 5.0 m; the Barbarian's horns touched the title)
 		"glow":
 			# (v516, review of 509 fix 8, "slot-framed previews": a glow is its ring, so the
 			# camera looks down on the feet, the whole ring in the picture)
-			return [Vector3(0, 2.9, 4.4), Vector3(0, 0.35, 0)]
+			# (v552, review of 539 fix 10: from 4.4 m the title cut the Barbarian's helmet
+			# off; a step back and a little lower, head to ring with room above)
+			return [Vector3(0, 3.0, 5.5), Vector3(0, 0.55, 0)]
 	if _tall:
 		return [Vector3(0, 1.55, 5.0), Vector3(0, 1.2, 0)]
 	return [Vector3(0, 1.35, 4.6), Vector3(0, 1.0, 0)]

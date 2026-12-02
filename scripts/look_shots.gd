@@ -137,9 +137,9 @@ func _want(id: String, slot: String, key: String, done: Callable) -> void:
 	if _blank >= 3:
 		return
 	if _waiting.has(k):
-		_waiting[k].append(done)
+		_waiting[k].append(_hold(done))
 		return
-	_waiting[k] = [done]
+	_waiting[k] = [_hold(done)]
 	if slot == "prize":
 		_queue.append([k, {}, "prize:" + key])
 		return
@@ -176,6 +176,25 @@ static func legend_def(base: Dictionary, id: String) -> Dictionary:
 	def.style.legend = legend
 	HeroStyle.crown_grand(def, legend)
 	return def
+
+
+## (v552: a card that asks for a picture is held by a weak reference, taken while it is
+## surely alive; when the picture is ready, a card closed in the meantime is skipped
+## without asking the engine about a freed object, which printed errors on the phone.)
+func _hold(done: Callable) -> Array:
+	var o := done.get_object()
+	return [done, weakref(o) if o != null else null]
+
+
+func _send(cbs: Array, tex: Texture2D) -> void:
+	for pair: Array in cbs:
+		var wr: WeakRef = pair[1]
+		var o: Object = wr.get_ref() if wr != null else null
+		if wr != null and o == null:
+			continue
+		if o is Node and (o as Node).is_queued_for_deletion():
+			continue   # (v496: a card on its way out)
+		(pair[0] as Callable).call(tex)
 
 
 func _path(k: String) -> String:
@@ -428,14 +447,7 @@ func _take(job: Array) -> void:
 		return   # (v375: made ahead of time: saved, and loaded when a list asks for it)
 	var tex := ImageTexture.create_from_image(img)
 	_keep(k, tex)
-	for cb: Callable in cbs:
-		# (by id first: a card closed while its picture was made leaves a freed object, and
-		# asking that Callable is_valid() prints an engine error)
-		if is_instance_id_valid(cb.get_object_id()) and cb.is_valid():
-			var o := instance_from_id(cb.get_object_id())
-			if o == null or (o is Node and (o as Node).is_queued_for_deletion()):
-				continue   # (v496: a card on its way out)
-			cb.call(tex)
+	_send(cbs, tex)
 
 
 func _take_prize(k: String, kind: String) -> void:
@@ -731,11 +743,7 @@ func _take_prize(k: String, kind: String) -> void:
 		return   # (v375: made ahead of time: saved, and loaded when a list asks for it)
 	var tex := ImageTexture.create_from_image(img)
 	_keep(k, tex)
-	for cb: Callable in cbs:
-		# (by id first: a card closed while its picture was made leaves a freed object, and
-		# asking that Callable is_valid() prints an engine error)
-		if is_instance_id_valid(cb.get_object_id()) and cb.is_valid():
-			cb.call(tex)
+	_send(cbs, tex)
 
 
 ## Where the camera stands and what it looks at, for each slot. A weapon is looked at from

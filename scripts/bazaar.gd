@@ -77,7 +77,10 @@ static func has(cfg: ConfigFile, slot: String, key: String) -> bool:
 ## Version 516 (review of 509, fix 8, "stop selling tints"): glows are a coloured ring and
 ## shots, so coins no longer buy them; the shelf sells only looks with shapes of their own
 ## (outfits with parts, heads, weapons, trails). A glow already bought is kept.
-const NOT_SOLD := ["glow"]
+## Version 552 (review of 539, fix 10: "Gilded mace 900 and Voidsteel axe 1300 are gold and
+## purple tints of the stock weapon"): the weapon finishes go too. They are the hero's own
+## weapon in another metal, not a weapon of its own. One already bought is kept.
+const NOT_SOLD := ["glow", "hold"]
 
 ## Every look the Bazaar can sell: [[slot, key]].
 static func pool() -> Array:
