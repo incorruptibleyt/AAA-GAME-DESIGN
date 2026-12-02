@@ -961,6 +961,54 @@ static func zap(a: Vector3, b: Vector3, color: Color) -> void:
 	tw.chain().tween_callback(root.queue_free)
 
 
+## Version 525 (review of 519, fix 2): a skeleton dragged into the Whirlwind leaves a flat
+## stream of light on the floor from where it stood towards the spin, fading in `life` s.
+static var _streak_box: BoxMesh
+static var _streaks_now := 0
+static var _streak_frame := -1
+
+static func drag_streak(from: Vector3, to: Vector3, color: Color, life := 0.35) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	var key := Engine.get_process_frames()
+	if key != _streak_frame:
+		_streak_frame = key
+		_streaks_now = 0
+	_streaks_now += 1
+	if _streaks_now > 8:
+		return
+	var span := to - from
+	span.y = 0.0
+	var length := span.length() - 1.2   # (stops short of the spin's blades)
+	if length < 0.4:
+		return
+	if _streak_box == null:
+		_streak_box = BoxMesh.new()
+		_streak_box.size = Vector3.ONE
+	var root := Node3D.new()
+	world.add_child(root)
+	var dir := span.normalized()
+	var mid := from + dir * length * 0.5
+	mid.y = 0.14
+	var mats: Array[StandardMaterial3D] = []
+	for layer in 2:
+		var m := U.unlit(Color(color.r, color.g, color.b, 0.75) if layer == 0 else Color(1, 1, 1, 0.8)).duplicate() as StandardMaterial3D
+		var seg := MeshInstance3D.new()
+		seg.mesh = _streak_box
+		seg.material_override = m
+		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(seg)
+		seg.look_at_from_position(mid + Vector3.UP * 0.01 * layer, mid + Vector3.UP * 0.01 * layer + dir, Vector3.UP)
+		var w := 0.34 if layer == 0 else 0.1
+		seg.scale = Vector3(w, 0.03, length)
+		mats.append(m)
+	var tw := root.create_tween().set_parallel(true)
+	for m in mats:
+		tw.tween_property(m, "albedo_color:a", 0.0, life).set_delay(life * 0.3)
+	tw.chain().tween_callback(root.queue_free)
+
+
 ## A glowing after-image left behind by the dash.
 static func trail(pos: Vector3, color: Color) -> void:
 	_burst(pos, 6, color, 1.2, 0.6, 0.35, 0.0)
