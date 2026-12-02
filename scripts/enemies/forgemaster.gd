@@ -171,7 +171,8 @@ static func _mat(key: String) -> Material:
 			"leather": _meshes[k] = U.mat(Color(0.3, 0.18, 0.1), 0.9)
 			"ember": _meshes[k] = U.mat(Color(1.0, 0.45, 0.1), 0.4, 2.8)
 			"hot": _meshes[k] = U.mat(Color(1.0, 0.86, 0.6), 0.4, 4.0)
-			"ingot": _meshes[k] = U.mat(Color(1.0, 0.52, 0.14), 0.4, 2.2)
+			"ingot_top": _meshes[k] = U.mat(Color(0.32, 0.05, 0.08), 0.6)   # (v559: a dark crust on top, the danger look's dark core)
+			"ingot": _meshes[k] = U.mat(Color(0.95, 0.16, 0.26), 0.4, 1.9)   # (v559: red-hot pink, the danger colour; gold read as loot)
 			"strip":
 				var st := StandardMaterial3D.new()
 				st.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -364,7 +365,7 @@ static func _ingot_mesh() -> ArrayMesh:
 		return _meshes["ingot"]
 	var parts := []
 	parts.append([Props._cube(), Props._xf(Vector3(0, 0.17, 0), Vector3(0.95, 0.3, 0.5)), _mat("ingot")])
-	parts.append([Props._cube(), Props._xf(Vector3(0, 0.34, 0), Vector3(0.75, 0.06, 0.34)), _mat("hot")])
+	parts.append([Props._cube(), Props._xf(Vector3(0, 0.34, 0), Vector3(0.75, 0.06, 0.34)), _mat("ingot_top")])
 	_meshes["ingot"] = Props._bake(parts)
 	return _meshes["ingot"]
 
@@ -1050,6 +1051,9 @@ func _drop_ingot(lane: Dictionary) -> void:
 	var n := MeshInstance3D.new()
 	n.mesh = _ingot_mesh()
 	ShotLook.mark_danger(n)   # (v444)
+	# (v559, review of 552 fix 5: and the pink line round it on the floor, as every other
+	# harmful thing on the floor has)
+	ShotLook.danger_outline_set(ShotLook.danger_outline(n, Vector2(1.2, 0.75)), 1.0)
 	_room().add_child(n)
 	var x := -d * (Room.HALF_W - 0.6)
 	n.global_position = Vector3(x, 0.05, float(lane.z) + randf_range(-0.25, 0.25))

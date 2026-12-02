@@ -421,7 +421,11 @@ static func _anvil(parts: Array) -> void:
 	var iron := _m(Color(0.17, 0.17, 0.19), 0.35)
 	var steel := _m(Color(0.5, 0.52, 0.56), 0.3)
 	var wood := _m(Color(0.33, 0.2, 0.11), 0.85)
-	var hot := _m(Color(1.0, 0.55, 0.15), 0.6, 3.5)
+	# (v559, review of 552 fix 5: its heap of glowing gold ingots was the same bar as the
+	# Forgemaster's harmful one, here harmless: they are cooled dark iron now, and only a dull
+	# red seam glows on the work, no gold)
+	var hot := _m(Color(0.85, 0.24, 0.08), 0.6, 1.2)
+	var cooled := _m(Color(0.24, 0.2, 0.19), 0.45)
 	_cyl(parts, Vector3(0, 0.35, 0), 0.5, 0.58, 0.7, wood, 10)
 	_box(parts, Vector3(0, 0.82, 0), Vector3(0.5, 0.24, 0.6), iron)
 	_box(parts, Vector3(0, 1.02, 0), Vector3(0.62, 0.18, 1.05), iron)
@@ -433,7 +437,7 @@ static func _anvil(parts: Array) -> void:
 	# the glowing work on the face, and a heap of hot ingots at the foot
 	_box(parts, Vector3(-0.05, 1.17, 0.15), Vector3(0.16, 0.08, 0.5), hot)
 	for i in 3:
-		_box(parts, Vector3(-0.75 + i * 0.12, 0.08 + (0.1 if i == 1 else 0.0), 0.55), Vector3(0.18, 0.1, 0.4), hot, Basis(Vector3.UP, 0.2 * i))
+		_box(parts, Vector3(-0.75 + i * 0.12, 0.08 + (0.1 if i == 1 else 0.0), 0.55), Vector3(0.18, 0.1, 0.4), cooled, Basis(Vector3.UP, 0.2 * i))
 
 
 ## Starfall Abyss: a star held in a ring of floating stones above a rune disc.
@@ -442,8 +446,10 @@ static func _star_well(parts: Array) -> void:
 	var rune := _m(Color(0.95, 0.78, 0.4), 0.5, 2.0)
 	# (v553, review of 552: the star at glow 4 blew out to a flat white disc, brighter than the
 	# hero and the same white as a hit's pop; now a gold star with an amber heart and rays)
-	var star := _m(Color(1.0, 0.7, 0.28), 0.5, 1.6)
-	var halo := _m(Color(1.0, 0.6, 0.25), 0.5, 1.1)
+	# (v559, review of 552 fix 5: gold read as a coin; a cold violet star, the Abyss's own
+	# colour: not gold like loot, pink like danger or white like a hit)
+	var star := _m(Color(0.62, 0.56, 1.0), 0.5, 1.3)
+	var halo := _m(Color(0.5, 0.46, 0.95), 0.5, 0.9)
 	_cyl(parts, Vector3(0, 0.06, 0), 1.05, 1.1, 0.12, rock, 16)
 	for i in 8:
 		var a := i / 8.0 * TAU

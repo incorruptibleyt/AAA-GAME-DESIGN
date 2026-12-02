@@ -157,7 +157,7 @@ static func _m(key: String) -> Material:
 			"fury_flame_hot": _mats[key] = U.unlit(Color(1.0, 0.62, 0.6))
 			"halo": _mats[key] = U.unlit(Color(0.2, 1.0, 0.82))   # (v414: rose; green melted into the Barbarian. v464: healing aqua; pink is danger now, lime the hero)
 			"halo_hot": _mats[key] = U.unlit(Color(0.86, 1.0, 0.97))
-			"twin": _mats[key] = U.mat(Color(0.9, 0.8, 0.36), 0.8, 0.2)   # (v508: bone in the Splitter's yellow, dimmer; a white egg read as a puff over the hero)
+			"twin": _mats[key] = U.mat(Color(0.64, 0.6, 0.5), 0.85)   # (v559, review of 552 fix 5: plain old bone, unlit; from above its pale yellow skull read as a coin. v508: yellow)
 			"twin_dark": _mats[key] = U.mat(Color(0.08, 0.04, 0.1), 0.8)
 			"pole": _mats[key] = U.mat(Color(0.35, 0.24, 0.14), 0.8)
 			"ward_plate": _mats[key] = U.mat(Color(0.25, 0.55, 1.0), 0.3, 0.5)
@@ -339,6 +339,9 @@ static func dress(e: Enemy, move: String) -> Dictionary:
 			var sk := U.sphere(tw, 0.36, _m("twin"), Vector3(0.58, 0.52, 0.02))
 			sk.scale = Vector3(1.0, 0.95, 1.05)
 			U.box(tw, Vector3(0.22, 0.14, 0.2), _m("twin"), Vector3(0.56, 0.26, 0.12))   # its jaw
+			# (v559: a crack over the top of its skull too, the part the camera sees)
+			U.box(tw, Vector3(0.07, 0.05, 0.56), _m("crack_ink"), Vector3(0.58, 0.85, 0.02))
+			U.box(tw, Vector3(0.035, 0.07, 0.5), _m("crack_hot"), Vector3(0.58, 0.86, 0.02))
 			for side: float in [-1.0, 1.0]:
 				U.sphere(tw, 0.1, _m("twin_dark"), Vector3(0.56 + side * 0.13, 0.54, 0.26))
 				U.sphere(tw, 0.06, _m("twin_eye"), Vector3(0.56 + side * 0.13, 0.54, 0.33))

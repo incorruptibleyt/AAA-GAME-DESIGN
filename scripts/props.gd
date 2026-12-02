@@ -938,7 +938,10 @@ static func _brazier() -> ArrayMesh:
 	if _baked.has("brazier"):
 		return _baked["brazier"]
 	var iron := U.mat(Color(0.13, 0.11, 0.11), 0.45)
-	var coals := U.mat(Color(1.0, 0.38, 0.08), 0.9, 2.5)
+	# (v559, review of 552 fix 5: its bowl of coals glowed as one flat yellow disc from above,
+	# beside DASH, and read as a third button or a coin; now dark char with a few red embers)
+	var coals := U.mat(Color(0.16, 0.07, 0.05), 0.9)
+	var ember := U.mat(Color(0.95, 0.22, 0.06), 0.9, 1.4)
 	var parts := []
 	parts.append([_cone(0.44, 0.22, 0.3, 12), _xf(Vector3(0, 0.7, 0), Vector3.ONE), iron])
 	parts.append([_cone(0.48, 0.48, 0.06, 12), _xf(Vector3(0, 0.86, 0), Vector3.ONE), iron])
@@ -947,6 +950,9 @@ static func _brazier() -> ArrayMesh:
 		var b := Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, 0.3)
 		parts.append([_cube(), _xf(Vector3(cos(a) * 0.24, 0.3, sin(a) * 0.24), Vector3(0.07, 0.65, 0.07), b), iron])
 	parts.append([_sphere(), _xf(Vector3(0, 0.84, 0), Vector3(0.4, 0.12, 0.4)), coals])
+	for i in 4:
+		var a := i / 4.0 * TAU + 0.3
+		parts.append([_sphere(), _xf(Vector3(cos(a) * 0.17, 0.9, sin(a) * 0.17), Vector3(0.09, 0.06, 0.08)), ember])
 	_baked["brazier"] = _bake(parts)
 	return _baked["brazier"]
 
