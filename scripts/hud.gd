@@ -5271,7 +5271,7 @@ func _process(delta: float) -> void:
 		_wave_quiet += delta
 		# Version 544 (review of 539, fix 2): while the top strip calls the wave, the corner
 		# word stays out, so the wave is told once.
-		if _callout_time > 0.0 and _callout.text.begins_with("WAVE "):
+		if _callout_time > 0.0 and _callout.text.begins_with("Wave "):
 			_wave_quiet = QUIET_AFTER
 			_wave_pips.modulate.a = 0.0
 		if _wave_pips.visible and Game.state == Game.State.PLAYING:
@@ -5443,7 +5443,12 @@ func _hide_phase() -> void:
 func set_wave(wave: int, total: int) -> void:
 	_wave_label.visible = false
 	_wave_label.text = "Wave %d / %d" % [wave, total]
-	_wave_pips.visible = total > 1
+	# Version 558 (review of 552, fix 4: "the wave is told twice, in two formats"): no small
+	# WAVE tag in the corner any more. The room's caption says it once, "Room 2 · Wave 1/3",
+	# and each new wave gets a short call in the top strip.
+	_wave_pips.visible = false
+	if wave == 1 and total > 1 and _banner_time > 1.2 and _banner.text.begins_with("Room ") and not _banner.text.contains("·"):
+		banner("%s  ·  Wave 1/%d" % [_banner.text, total], _banner.label_settings.font_color)
 	if wave != _wave_now and wave > 1 and _wave_pips.visible:
 		var tw := _wave_pips.create_tween()
 		_wave_pips.pivot_offset = Vector2(_wave_pips.size.x, 10)
@@ -5750,7 +5755,7 @@ func _show_callout(text: String, col: Color, fight := false) -> void:
 	var half := minf(vw * 0.5 - 12.0, cf.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _callout.label_settings.font_size).x * 0.5 + 30.0)
 	_callout.offset_left = vw * 0.5 - half
 	_callout.offset_right = -(vw * 0.5 - half)
-	_callout_time = 1.1
+	_callout_time = 0.9 if text.begins_with("Wave ") else 1.1   # (v558: a wave's call is gone within a second)
 
 
 ## The callout lane (v392): under the top bar, the boss bar or the race bar, whichever is

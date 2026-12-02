@@ -3,7 +3,7 @@ extends Control
 ## Small red arrows on the screen edge pointing at undead and warning markers that are
 ## just off-screen, so the closer camera never hides an attack that is on its way.
 
-const MARGIN := 30.0
+const MARGIN := 24.0   # (v558: was 30; the arrows sit on the true edge)
 const RED := Color(1.0, 0.18, 0.32)
 
 
@@ -18,6 +18,7 @@ var _counts := PackedInt32Array()   # how many things each arrow stands for
 var _sum: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var _dir: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var _count: Array[int] = [0, 0, 0, 0]
+var _near: Array[float] = [INF, INF, INF, INF]   # (v558: how far the nearest one on each side is)
 
 
 ## 0 left, 1 top, 2 right, 3 bottom: the edge a point on the margin sits on.
@@ -41,11 +42,12 @@ func _process(_delta: float) -> void:
 		_sum[i] = Vector2.ZERO
 		_dir[i] = Vector2.ZERO
 		_count[i] = 0
+		_near[i] = INF
 	if Game.state == Game.State.PLAYING:
 		_find_arrows()
 		for i in 4:
 			if _count[i] > 0:
-				_arrows.append(_sum[i] / float(_count[i]))
+				_arrows.append(_sum[i])
 				_arrows.append(_dir[i].normalized() if _dir[i].length() > 0.01 else Vector2.UP)
 				_counts.append(_count[i])
 	var has := not _arrows.is_empty()
@@ -74,12 +76,21 @@ func _add_point(cam: Camera3D, p: Vector3, view: Vector2, mid: Vector2, inner: R
 		else:
 			at.y = _buttons.position.y - 24.0
 	# Version 544 (review of 539, fix 2: "five arrows in one frame, three stacked on one
-	# side"): one arrow per side of the screen, at the middle of what it points at, with a
-	# count when it stands for more than one.
+	# side"): one arrow per side of the screen, with a count when it stands for more than one.
+	# Version 558 (review of 552, fix 4: "the arrows average their targets, so they land on
+	# scenery pointing at nothing"): it points at the nearest one, from the edge itself.
 	var side := _side_of(at, inner)
-	_sum[side] += at
-	_dir[side] += d.normalized()
 	_count[side] += 1
+	var far := p.distance_squared_to(Game.hero.global_position) if Game.hero != null and is_instance_valid(Game.hero) else d.length_squared()
+	if far < _near[side]:
+		_near[side] = far
+		match side:
+			0: at.x = inner.position.x
+			1: at.y = inner.position.y
+			2: at.x = inner.end.x
+			3: at.y = inner.end.y
+		_sum[side] = at
+		_dir[side] = d.normalized()
 
 
 func _find_arrows() -> void:
@@ -95,7 +106,7 @@ func _find_arrows() -> void:
 	# the room number ("F3 Room" had an arrow on it).
 	# (v497, review of 489 fix 8: a clear gap under the top bar, so an arrow pointing up never
 	# sits jammed against the combo plate)
-	var top := maxf(inner.position.y, (Game.hud.fight_top() + 30.0) if Game.hud else 0.0)
+	var top := maxf(inner.position.y, (Game.hud.fight_top() + 22.0) if Game.hud else 0.0)   # (v558: was + 30, it sat out in the field)
 	inner = Rect2(inner.position.x, top, inner.size.x, maxf(40.0, inner.end.y - top))
 	_buttons = Game.hud.button_rect() if Game.hud else Rect2()
 	var mid := inner.get_center()

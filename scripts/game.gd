@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02za"
+const BUILD := "2026-12-02zb"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2631,7 +2631,9 @@ func _update_dash_lesson(real_delta: float) -> void:
 		return
 	# (v471, review of 469 fix 2: the dash lesson is for the first floors. On floor 8 its tip
 	# covered the room's own danger line, "HUSHED! STEP OUT!")
-	if floor_num > 4 or hud.danger_caption_up():
+	# (v558, review of 552 fix 4: floor 1 only; a dash lesson still up in wave 2 of floor 2
+	# stacked on the wave call, the chain chip and the damage numbers)
+	if floor_num > 1 or hud.danger_caption_up():
 		return
 	if _perfect_total < 0:
 		_perfect_total = int(_load_save().get_value("stats", "perfect_total", 0))
@@ -5006,7 +5008,7 @@ func _next_wave() -> void:
 	var wave := _wave_total - _waves_left + 1
 	# Version 544 (review of 539, fix 2: "Wave 2" was stamped mid-screen over the Tide's danger
 	# strip and an elite): the wave is called in the slim strip at the top, clear of the fight.
-	hud.callout("WAVE %d OF %d" % [wave, _wave_total], Color(1, 0.55, 0.4), true)
+	hud.callout("Wave %d/%d" % [wave, _wave_total], Color(1, 0.55, 0.4), true)   # (v558: the same words as the room's caption)
 	hud.set_wave(wave, _wave_total)   # the counter agrees with the banner at once
 	Sfx.play("warn")
 	_wave_elites = 0
