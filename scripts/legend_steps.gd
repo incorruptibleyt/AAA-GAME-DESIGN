@@ -84,6 +84,18 @@ func _process(delta: float) -> void:
 			# wide arc round the front of the pedestal, one star every third of a second, so the
 			# picture shows the constellation it promises (four steps packed at the boots were
 			# one white smear). A short rest at the end, then a new arc.
+			# (v563, review of 552 fix 9: "the still shows a white flare under the boots, no
+			# stars and no lines": the stage opens on the whole constellation already drawn, each
+			# star a little older than the next, then it goes on walking new arcs)
+			if _stage_i == 0 and _prev_at.x == INF and _marks[0].age < 0.0:
+				_face_cam()
+				for k in STAGE_ARC:
+					var a0 := lerpf(-1.25, 1.25, float(k) / float(STAGE_ARC - 1))
+					var r0 := 1.05 + (0.12 if k % 2 == 0 else -0.1)
+					_put(Basis(Vector3.UP, _cam_yaw) * Vector3(sin(a0) * r0, 0.012, -cos(a0) * r0 * 0.85), a0 - PI / 2.0 + _cam_yaw)
+					_marks[k].age = 0.45 + 0.22 * float(STAGE_ARC - 1 - k)
+				_stage_i = STAGE_ARC
+				_stage_t = 0.0
 			var n := _stage_i % (STAGE_ARC + 2)
 			if _stage_t > 0.3:
 				_stage_t = 0.0
@@ -91,9 +103,10 @@ func _process(delta: float) -> void:
 				if n < STAGE_ARC:
 					if n == 0:
 						_prev_at = Vector3(INF, 0, 0)
+						_face_cam()
 					var a := lerpf(-1.25, 1.25, float(n) / float(STAGE_ARC - 1))
 					var r := 1.05 + (0.12 if n % 2 == 0 else -0.1)
-					_put(Vector3(sin(a) * r, 0.012, -cos(a) * r * 0.85), a - PI / 2.0)
+					_put(Basis(Vector3.UP, _cam_yaw) * Vector3(sin(a) * r, 0.012, -cos(a) * r * 0.85), a - PI / 2.0 + _cam_yaw)
 			return
 		# A line of steps out from the hero's feet towards the camera, again and again.
 		if _stage_t > 0.42:
@@ -128,6 +141,23 @@ func _process(delta: float) -> void:
 		_put(Vector3(a.x, 0.045, a.z) + side, atan2(-dir.x, -dir.z))
 
 
+## v563 (review of 552, fix 9): on the Vault's stage the hero is turned to face the lens, so
+## the arc laid out on the hero's front went round behind them, out of sight (the still showed
+## a flare at the boots, no stars). The arc now turns to face the camera, wherever it stands.
+var _cam_yaw := 0.0
+
+func _face_cam() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var lc := to_local(cam.global_position)
+	lc.y = 0.0
+	if lc.length() < 0.01:
+		return
+	lc = lc.normalized()
+	_cam_yaw = atan2(-lc.x, -lc.z)
+
+
 ## The next mark from the pool, put down at `at` facing `yaw`.
 func _put(at: Vector3, yaw: float) -> void:
 	var m: Dictionary = _marks[_next]
@@ -140,7 +170,7 @@ func _put(at: Vector3, yaw: float) -> void:
 		# there the steps are drawn bigger and tipped up towards the camera, floating a little.
 		# (v504: Stardust Steps smaller there: at 1.35 each star's ring and flash ran into the
 		# next, and the arc read as one white smear)
-		n.basis = Basis(Vector3.RIGHT, -0.65) * Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * (0.62 if kind == "star_steps" else 1.35))
+		n.basis = Basis(Vector3.UP, _cam_yaw) * Basis(Vector3.RIGHT, -0.65) * Basis(Vector3.UP, yaw - _cam_yaw) * Basis.from_scale(Vector3.ONE * (0.62 if kind == "star_steps" else 1.35))
 		n.position.y = 0.16
 		if n.has_node("Heat"):
 			n.get_node("Heat").visible = false

@@ -65,6 +65,7 @@ var _prize: Label
 var _prize_extra := ""   # a casket's other prize lines, kept under the coin count-up
 var _action: Button
 var _later: Button
+var _all: Button   # (v563: OPEN ALL)
 var _pity: Label
 var _odds_btn: Button
 var _odds: PanelContainer
@@ -192,9 +193,18 @@ func _init() -> void:
 	_later = Hud.button("LATER", 20, Color(0.1, 0.08, 0.12, 0.9), Color(0.6, 0.55, 0.6, 0.5))
 	_later.custom_minimum_size = Vector2(200, 62)
 	_later.pressed.connect(close)
-	var box2 := CenterContainer.new()
+	# Version 563 (review of 552, fix 9: "77 drops opened one by one"): OPEN ALL beside LATER
+	# opens every waiting drop at once; the best of them gets the whole opening, and the rest
+	# are told under it.
+	_all = Hud.button("OPEN ALL", 20, Color(0.3, 0.2, 0.06, 0.95), Hud.GOLD)
+	_all.custom_minimum_size = Vector2(200, 62)
+	_all.pressed.connect(_open_all)
+	var box2 := HBoxContainer.new()
 	box2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box2.alignment = BoxContainer.ALIGNMENT_CENTER
+	box2.add_theme_constant_override("separation", 18)
 	box2.add_child(_later)
+	box2.add_child(_all)
 	col.add_child(box2)
 	# "?": the odds of each kind, and the look guarantee.
 	_odds_btn = Hud.button("?", 26, Color(0.12, 0.1, 0.16, 0.95), Color(0.6, 0.55, 0.7, 0.8))
@@ -635,6 +645,76 @@ func _show_later(on: bool) -> void:
 	_later.modulate.a = 1.0 if on else 0.0
 	_later.disabled = not on
 	_later.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+	# (v563: OPEN ALL only before a drop opens, with two or more waiting, never a casket or offer)
+	var all_on := on and _step == Step.CLOSED and _left >= 2 and not casket and _offer.is_empty() and not _feat_mode
+	_all.visible = all_on
+	if all_on:
+		_all.text = "OPEN ALL %d" % _left
+	_all.disabled = not all_on
+
+
+## Version 563: opens every waiting drop. Each one's coins and finds are given as it is
+## opened (the opener does that); the best of them is then opened on screen in the normal way,
+## its rarity's full moment, with the others summed up under its prize.
+func _open_all() -> void:
+	if _step != Step.CLOSED or _left < 2 or not opener.is_valid():
+		return
+	var all: Array = []
+	while _left > 0:
+		var r: Dictionary = opener.call()
+		if r.is_empty():
+			break
+		all.append(r)
+		_left -= 1
+	if all.is_empty():
+		return
+	var best: Dictionary = all[0]
+	for r: Dictionary in all:
+		var rank := int(r.get("tier", 0)) + (10 if r.get("kind", "") == "look" else 0)
+		var brank := int(best.get("tier", 0)) + (10 if best.get("kind", "") == "look" else 0)
+		if rank > brank:
+			best = r
+	var coins := 0
+	var looks := 0
+	var extras := 0
+	for r: Dictionary in all:
+		if r == best:
+			continue
+		coins += int(r.get("coins", 0))
+		match str(r.get("kind", "")):
+			"look": looks += 1
+			"coins": pass
+			_: extras += 1
+	var out := best.duplicate()
+	var lines: Array[String] = []
+	if str(best.get("kind", "")) == "coins":
+		out.coins = int(best.get("coins", 0)) + coins
+		out.text = "+%s COINS" % Hud.thousands(int(out.coins))
+	elif coins > 0:
+		lines.append("+%s coins" % Hud.thousands(coins))
+	if looks > 0:
+		lines.append("%d more new look%s" % [looks, "" if looks == 1 else "s"])
+	if extras > 0:
+		lines.append("%d more prize%s" % [extras, "" if extras == 1 else "s"])
+	var head := "%d drops opened" % all.size()
+	out.text = str(out.text) + "\n" + head + ((": " + ", ".join(lines)) if not lines.is_empty() else "")
+	_begin_open(out)
+
+
+func _begin_open(r: Dictionary) -> void:
+	_result = r
+	_step = Step.OPENING
+	_t = 0.0
+	_plan(int(_result.get("tier", 0)))
+	var won: Array = _result.get("look", [])
+	_chest.begin(int(_result.get("tier", 0)), str(_result.get("kind", "coins")), _result.get("preview", {}),
+			str(won[0]) if won.size() >= 1 else "")
+	_show_later(false)
+	_action.text = "OPENING"
+	_action.modulate = Color(0.65, 0.65, 0.7)
+	_prize.text = ""
+	Sfx.play("click")
+	_sound("chest_rattle", 0.9)
 
 
 func _show_look(on: bool) -> void:
@@ -746,18 +826,7 @@ func _tap() -> void:
 				closed.emit()
 				return
 			_left -= 1
-			_step = Step.OPENING
-			_t = 0.0
-			_plan(int(_result.get("tier", 0)))
-			var won: Array = _result.get("look", [])
-			_chest.begin(int(_result.get("tier", 0)), str(_result.get("kind", "coins")), _result.get("preview", {}),
-					str(won[0]) if won.size() >= 1 else "")
-			_show_later(false)
-			_action.text = "OPENING"
-			_action.modulate = Color(0.65, 0.65, 0.7)
-			_prize.text = ""
-			Sfx.play("click")
-			_sound("chest_rattle", 0.9)
+			_begin_open(_result)
 		Step.OPENING:
 			if _t > 0.2:
 				_finish()   # a second tap skips to the prize

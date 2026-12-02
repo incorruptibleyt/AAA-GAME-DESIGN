@@ -706,7 +706,7 @@ class Show extends Node3D:
 		# it shows: a quarter of the picture's width right of the hero, never past 80% of it.)
 		var vs := get_viewport().get_visible_rect().size
 		var hx := cam.unproject_position(hp).x
-		var want := minf(hx + vs.x * 0.42, vs.x * 0.86)   # (v551: was 0.36; the Knight's pauldron hid the skeleton)
+		var want := minf(hx + vs.x * 0.5, vs.x * 0.84)   # (v563, review of 552 fix 9: still over the Knight's legs at 0.42; v551: was 0.36)
 		var lo := 0.4
 		var hi := 3.0
 		for i in 20:
