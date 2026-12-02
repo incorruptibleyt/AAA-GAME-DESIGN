@@ -447,7 +447,11 @@ static func crown(id: String, y: float) -> Node3D:
 	c.name = "EmperorCrown"
 	c.position = Vector3(0, 0, -0.06)
 	var dome_r := 0.6 if id != "mage" else 0.54
-	var dome_h := dome_r * (1.0 if id == "knight" else 0.88)
+	# Version 537 (note on v536's Vault card: "the velvet cap barely shows; it reads as a gold
+	# band under the throne's skulls"): the cap puffs up higher above the band, in a brighter
+	# crimson velvet with a sheen at its edges (the dark cape velvet sank into the throne's
+	# crimson back behind it), and the gold arches stand on the velvet, a little thicker.
+	var dome_h := dome_r * (1.3 if id == "knight" else 1.16)
 	var base := y - 0.2   # (where the coif sits, see HeroStyle.CAP_Y)
 	var cap := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -457,7 +461,7 @@ static func crown(id: String, y: float) -> Node3D:
 	sm.radial_segments = 24
 	sm.rings = 8
 	cap.mesh = sm
-	cap.material_override = _velvet
+	cap.material_override = _cap_velvet()
 	cap.position = Vector3(0, base, 0)
 	c.add_child(cap)
 	var band_y := base + 0.1
@@ -495,7 +499,7 @@ static func crown(id: String, y: float) -> Node3D:
 	var top := base + dome_h + 0.05
 	for turn in [0.0, PI / 2.0]:
 		var arch := MeshInstance3D.new()
-		arch.mesh = _arch_mesh(r * 0.97, top - band_y)
+		arch.mesh = _arch_mesh(r * 1.02, top - band_y + 0.02)
 		arch.material_override = _gold
 		arch.position = Vector3(0, band_y, 0)
 		arch.rotation.y = turn
@@ -509,6 +513,22 @@ static func crown(id: String, y: float) -> Node3D:
 	# face looks out from under the crown of skulls, its front skull grown into a crest.
 	_fx(c)
 	return c
+
+
+static var _cap_mat: StandardMaterial3D
+
+## The crown's cap: a brighter crimson velvet than the cape's, its edges catching the light.
+static func _cap_velvet() -> StandardMaterial3D:
+	if _cap_mat == null:
+		_cap_mat = _hero_mat(Color(0.64, 0.06, 0.11), 0.9, 0.0)
+		_cap_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_cap_mat.rim_enabled = true
+		_cap_mat.rim = 0.8
+		_cap_mat.rim_tint = 0.6
+		_cap_mat.emission_enabled = true
+		_cap_mat.emission = Color(0.5, 0.03, 0.08)
+		_cap_mat.emission_energy_multiplier = 0.25
+	return _cap_mat
 
 
 const EMPEROR_MASK := 0.7   # (v439: 0.88 was bigger than the body, critics: "hides the hero")
@@ -531,7 +551,7 @@ static func _arch_mesh(r: float, h: float) -> Mesh:
 	for i in 15:
 		var a := PI * i / 14.0
 		pts.append(Vector3(-cos(a) * r, sin(a) * h, 0.0))
-		rad.append(0.032)
+		rad.append(0.04)
 		gold.append(1.0)
 	_tube(st, pts, rad, gold, 6)
 	var m := st.commit()
