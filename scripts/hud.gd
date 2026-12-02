@@ -2882,7 +2882,9 @@ func show_modes(v: bool) -> void:
 	else:
 		_mode_race_line.text = "Race a rival through the same crypt.\nOpens after %d floor 1 wins." % Race.UNLOCK_CLEARS
 		_mode_race_tag.text = "LOCKED"
-	_mode_curses_line.text = ("HEROIC is open, free: tougher skeletons,\n+50% coins. Curses add more." if Curses.unlocked("heroic", cfg)
+	# (v562, review of 552 fix 8: "free and open" here, "No curses on" there: Heroic is one
+	# Curse among the others, said the same way on every screen)
+	_mode_curses_line.text = ("Heroic is a free Curse: stronger skeletons,\n+50% coins. Each Curse raises your level." if Curses.unlocked("heroic", cfg)
 			else "Turn on curses for harder runs, more score\nand rewards for your hero.")
 
 

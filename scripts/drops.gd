@@ -78,7 +78,7 @@ static func odds_notes(cfg: ConfigFile) -> String:
 	var lines := ["Epic: 1 in 3 a Lucky Start. Legendary: a free Armory level."]
 	if found_looks(cfg) < all_looks():
 		lines.append("A new look is certain after %d drops in a row without one." % PITY)
-	lines.append("Looks found: %d of %d. Drops are never sold for money." % [found_looks(cfg), all_looks()])
+	lines.append("Looks found: %d of %d. Drops can't be bought; a missing look may turn up in the Bazaar." % [found_looks(cfg), all_looks()])
 	return "\n".join(lines)
 
 
@@ -94,7 +94,7 @@ static func odds_text(cfg: ConfigFile) -> String:
 	lines.append("Epic: 1 in 3 a Lucky Start. Legendary: a free Armory level.")
 	if found_looks(cfg) < all_looks():
 		lines.append("A new look is certain after %d drops in a row without one." % PITY)
-	lines.append("Looks found: %d of %d. Drops are never sold for money." % [found_looks(cfg), all_looks()])
+	lines.append("Looks found: %d of %d. Drops can't be bought; a missing look may turn up in the Bazaar." % [found_looks(cfg), all_looks()])
 	return "\n".join(lines)
 
 

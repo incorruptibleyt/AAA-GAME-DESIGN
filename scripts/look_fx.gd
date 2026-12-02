@@ -42,7 +42,7 @@ const MARKS := {
 	"Wildfire": [6, 7], "Thunder": [0, 3], "Warlord": [5, 5], "Stormrage": [2, 2], "Worldbreaker": [3, 6],
 	"Starfire": [1, 6], "Arcane Frost": [1, 8], "Archmage": [0, 5], "Voidweave": [2, 4], "Starsage": [5, 8],
 	"Quickstep": [3, 3], "Arcane": [0, 8], "Stormcaller": [6, 5], "Phantom": [4, 4], "Sunflare": [3, 12],
-	"Snowfall": [5, 6], "Bubbles": [5, 3], "Fireflies": [5, 4], "Blood Moon": [4, 1], "Will-o'-Wisp": [2, 1],
+	"Snowfall": [5, 6], "Bubbles": [5, 3], "Fireflies": [5, 4], "Blood Moon": [4, 1], "Coldfire Spirits": [2, 1],
 	"Golden Souls": [6, 9], "Comet": [2, 5], "Bone King Comet": [1, 3],
 	"Snow Globe": [7, 6], "Polar Night": [8, 4], "Bone Chain": [5, 14],
 }

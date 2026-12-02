@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02zg"
+const BUILD := "2026-12-02zh"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5453,7 +5453,7 @@ func _win() -> void:
 	if race_new:
 		news.append("CRYPT RACE unlocked! Find it in MODES.")
 	if heroic_new:
-		news.append("HEROIC unlocked in MODES: +50% coins!")
+		news.append("Heroic Curse open: +50% coins!")
 	for m: Dictionary in rewards:
 		news.append("New reward: %s!" % m.title)
 	var today := _today_lines().strip_edges()
@@ -5788,7 +5788,8 @@ func _open_records() -> void:
 	if since.length() == 10:
 		const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 		var m := clampi(since.substr(5, 2).to_int(), 1, 12)
-		note = "Runs, skeletons, time, combo and coins\nare counted from %s %d, %s." % [MONTHS[m - 1], since.substr(8, 2).to_int(), since.substr(0, 4)]
+		note = "Counted since %s %d, %s." % [   # (v562: it promised five stats over the three shown)
+			MONTHS[m - 1], since.substr(8, 2).to_int(), since.substr(0, 4)]
 	hud.show_records(true, rows, note)
 
 
@@ -7241,7 +7242,7 @@ func _show_curses() -> void:
 	# version 227: with none on, the head says how to turn one on (the rows only said OFF)
 	var head := "CURSE LEVEL %d  ·  Score x%s" % [Curses.level_of(on), _mult_text(Curses.score_mult(on))]
 	if on.is_empty():
-		head = "No curses on.  Tap one to turn it on."
+		head = "CURSE LEVEL 0  ·  Tap a Curse to turn it on."   # (v562, review of 552 fix 8: one level system, the same words as the rows)
 	hud.show_curses(true, rows, head, goal)
 
 
@@ -7942,7 +7943,7 @@ func _armory_rows() -> Array:
 		var e := HeroStyle.extra(slot, key)
 		if e.has("drop"):
 			var tier: Dictionary = Drops.TIERS[int(e.drop)]
-			rows[-1].from = "Bone Drop  ·  %s" % str(tier.name).capitalize()
+			rows[-1].from = "Also in %s drops" % str(tier.name).capitalize()   # (v562, review of 552 fix 8: "a Bone Drop look sold here" read against "drops are never sold")
 			rows[-1].from_color = Color(tier.color).lightened(0.25)
 		else:
 			rows[-1].from = "Only in the Bazaar"
@@ -8276,8 +8277,8 @@ func next_goal() -> String:
 		# (Version 398: one short line. It was two lines, "NEXT: turn on a Curse in MODES,
 		# then beat the floor 5 boss to win the title Cursed", the longest thing on the title.)
 		if int(reward.level) <= 1:
-			return "NEXT: beat floor %d with a Curse (MODES)" % Store.FREE_FLOORS
-		return "NEXT: beat floor %d on Curse Level %d (MODES)" % [Store.FREE_FLOORS, int(reward.level)]
+			return "NEXT: beat floor %d with a Curse on" % Store.FREE_FLOORS   # (v562: no "(MODES)" aside)
+		return "NEXT: beat floor %d on Curse Level %d" % [Store.FREE_FLOORS, int(reward.level)]
 	if not cheapest.is_empty():
 		return "NEXT: %d more coins for %s" % [int(cheapest.cost) - coins, cheapest.name]
 	if Store.owned():
