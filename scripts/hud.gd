@@ -320,7 +320,17 @@ const TOP_SHADE := 118.0   # v380: how far down the shade behind the top row rea
 const CHAIN_TOP := 52.0   # v358: up in the top bar, beside the coins (v338: 90)
 const CHAIN_H := 46.0   # v416: 34 -> 46, a bigger number over a fuse the whole width
 const CHAIN_X := 158.0
-const CHAIN_W := 216.0   # v392: 200 -> 216, the score on one line
+const CHAIN_W := 216.0
+## Version 527 (review of 519, fix 3, "a quieter fight screen"): the chain pill shows only
+## the chain ("x1.2") over its fuse; the running score ("SCORE 56", three numbers fighting
+## the coins and the wave) waits for the end screen.
+const CHAIN_ONLY := true
+const CHAIN_PILL_W := 96.0
+## Coins, the wave and full health show only when they change, then fade (seconds).
+const QUIET_AFTER := 3.0
+var _coins_quiet := 0.0
+var _wave_quiet := 0.0
+var _coins_last := ""   # v392: 200 -> 216, the score on one line
 var _chain_label: Label
 var _chain_pop := 0.0
 var _spine: ChainSpine
@@ -1399,7 +1409,7 @@ func _build_hud() -> void:
 	psb.set_border_width_all(2)
 	pill.add_theme_stylebox_override("panel", psb)
 	pill.position = Vector2(-4, -2)
-	pill.size = Vector2(CHAIN_W + 8, CHAIN_H + 4)
+	pill.size = Vector2(CHAIN_PILL_W, CHAIN_H + 4)
 	_chain_box.add_child(pill)
 	# v392 (review v388 fix 4): the chain is one big number with a fuse bar under it (seven
 	# little grey bones read as nothing on a phone), and the score sits on one line,
@@ -1411,7 +1421,7 @@ func _build_hud() -> void:
 	# bar"): the fuse runs the whole width of the pill under the number and the score, 12 px
 	# thick, and the number is bigger, always in the chain's colour.
 	_spine.position = Vector2(4, CHAIN_H - 13)
-	_spine.size = Vector2(CHAIN_W - 4, 12)
+	_spine.size = Vector2(CHAIN_PILL_W - 16, 12)
 	_chain_box.add_child(_spine)
 	_chain_label = label("x1.0", 38, ChainSpine.BONE, HORIZONTAL_ALIGNMENT_CENTER)
 	chunky(_chain_label.label_settings)   # v386: big chunky number, like the score
@@ -1427,6 +1437,7 @@ func _build_hud() -> void:
 	divider.color = Color(1, 1, 1, 0.14)
 	divider.position = Vector2(85, 4)
 	divider.size = Vector2(2, 26)
+	divider.visible = false   # (v527: the chain stands alone, see CHAIN_PILL_W)
 	_chain_box.add_child(divider)
 	var caption := label("SCORE", 13, Color(1.0, 0.85, 0.55, 0.95))
 	chunky(caption.label_settings)
@@ -5104,13 +5115,22 @@ func _process(delta: float) -> void:
 	_flash.visible = _flash.color.a > 0.003
 	_see_through(delta)
 	_chain_box.position.y = CHAIN_TOP + (64.0 if _boss_box.visible else 0.0)
+	if CHAIN_ONLY and _coins_box:
+		# (v528: with the coins faded the chain slides in under the health bar, no gap)
+		_chain_box.position.x = lerpf(64.0, CHAIN_X, _coins_box.modulate.a)
 	# Version 404: in a boss fight the coins sit in the boss plate's top left corner (under
 	# the plate they were hidden), beside the boss's name.
 	# Version 431 (re-review of v428, fix 2): in a boss fight the coins step aside (they sat
 	# jammed into the plate's corner beside the boss's name) and come back after it.
 	if _coins_box:
 		_coins_box.position = Vector2(64, 54)
-		_coins_box.modulate.a = move_toward(_coins_box.modulate.a, 0.0 if _boss_box.visible else 1.0, delta * 4.0)
+		# (v527: shown for QUIET_AFTER s when the count changes, then gone; "0" sat there all fight)
+		if _coin_label.text != _coins_last:
+			_coins_last = _coin_label.text
+			_coins_quiet = 0.0
+		_coins_quiet += delta
+		var coins_want := 0.0 if _boss_box.visible or (_coins_quiet > QUIET_AFTER and Game.state == Game.State.PLAYING) else 1.0
+		_coins_box.modulate.a = move_toward(_coins_box.modulate.a, coins_want, delta * (4.0 if coins_want > 0.0 else 2.0))
 		_coins_box.visible = _coins_box.modulate.a > 0.01
 	# Hidden behind the pause menu, where it would cross "Paused".
 	var meter := Game.chain_unlocked() and Game.state in [Game.State.PLAYING, Game.State.UPGRADE]
@@ -5149,7 +5169,7 @@ func _process(delta: float) -> void:
 		_score_label.text = Hud.thousands(shown)
 		var sf: Font = _score_label.label_settings.font if _score_label.label_settings.font else ThemeDB.fallback_font
 		var tw: float = sf.get_string_size(_score_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _score_label.label_settings.font_size).x
-		_chain_pill.size.x = clampf(139.0 + tw + 14.0, 190.0, CHAIN_W + 8.0)
+		_chain_pill.size.x = CHAIN_PILL_W if CHAIN_ONLY else clampf(139.0 + tw + 14.0, 190.0, CHAIN_W + 8.0)
 		_spine.size.x = _chain_pill.size.x - 16.0   # (v416: the fuse spans the pill)
 	if _broken_time > 0.0:
 		_broken_time -= delta
@@ -5160,12 +5180,12 @@ func _process(delta: float) -> void:
 		# (v465: a sharp cross-fade, so the two words are never both readable at once)
 		_chain_label.modulate.a = clampf(1.0 - _broken_label.modulate.a * 2.0, 0.0, 1.0)
 		# (v429: the score steps aside too; CHAIN BROKEN was written over SCORE 126)
-		_score_label.modulate.a = _chain_label.modulate.a
+		_score_label.modulate.a = 0.0 if CHAIN_ONLY else _chain_label.modulate.a
 		_score_cap.modulate.a = _score_label.modulate.a
 	else:
 		# (v465: after a break the box fades out empty; a big "x1.0" no longer shows on the way)
 		_chain_label.modulate.a = 1.0 if Game.chain > 1.01 else 0.0
-		_score_label.modulate.a = _chain_label.modulate.a
+		_score_label.modulate.a = 0.0 if CHAIN_ONLY else _chain_label.modulate.a
 		_score_cap.modulate.a = _score_label.modulate.a
 	# Tips, hints and callouts belong to the action: hide them while a menu or the
 	# blessing cards cover it, so they never show through ("PERFECT!" over the cards).
@@ -5234,6 +5254,11 @@ func _process(delta: float) -> void:
 		if hp_text != _hp_shown:   # format the text only when the numbers change
 			_hp_shown = hp_text
 			_hp_label.text = "%d / %d" % [hp_text.x, hp_text.y]
+		# (v527: at full health the full bar says it; the numbers come back with the first hit)
+		_hp_label.visible = hp_text.x < hp_text.y or Game.state != Game.State.PLAYING
+		_wave_quiet += delta
+		if _wave_pips.visible and Game.state == Game.State.PLAYING:
+			_wave_pips.modulate.a = move_toward(_wave_pips.modulate.a, 1.0 if _wave_quiet < QUIET_AFTER else 0.0, delta * 2.0)
 		var low := 1.0 - clampf(hero.health / hero.max_health / 0.35, 0.0, 1.0)
 		if hero.dead or not _safe.visible:
 			low = 0.0
@@ -5407,6 +5432,9 @@ func set_wave(wave: int, total: int) -> void:
 		_wave_pips.pivot_offset = Vector2(_wave_pips.size.x, 10)
 		_wave_pips.scale = Vector2(1.25, 1.25)
 		tw.tween_property(_wave_pips, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	if wave != _wave_now or total != _wave_total:
+		_wave_quiet = 0.0   # (v527: the wave word shows when the wave changes, then fades)
+		_wave_pips.modulate.a = 1.0
 	_wave_now = wave
 	_wave_total = total
 	_wave_pips.queue_redraw()
@@ -5522,6 +5550,8 @@ func chain_broken(was: float) -> void:
 ## (the hero in play); "" for none.
 const TIP_PIC := Vector2(68, 76)   # the picture on screen (the files are twice that)
 const TIP_FONT := 23
+const TIP_FONT_SMALL := 18
+var _tip_small := false
 const TIP_FONT_MIN := 18
 const TIP_WIDE := 508.0
 
@@ -5547,6 +5577,7 @@ func tip(text: String, seconds := 5.0, delay := 0.0, foe := false, pic := "") ->
 	tsb.set_border_width_all(2)
 	_tip_tag.add_theme_stylebox_override("normal", tsb)
 	_tip_tag.size = Vector2.ZERO
+	_tip_small = foe   # (v527: a new skeleton's line is a small chip, not a bar across the fight)
 	_tip_pic.texture = Hud.tip_picture(pic) if text != "" else null
 	_tip_pic.visible = _tip_pic.texture != null
 	_fit_tip()
@@ -5596,7 +5627,8 @@ static func tip_picture(pic: String) -> Texture2D:
 ## phone; only a line too long even then (a long list of curses) wraps to a second line.
 func _fit_tip() -> void:
 	var has_pic := _tip_pic.visible
-	var left := 60.0 if has_pic else 18.0
+	_tip_pic.size = TIP_PIC * (0.78 if _tip_small else 1.0)
+	var left := (50.0 if _tip_small else 60.0) if has_pic else 18.0
 	_tip_sb.content_margin_left = left
 	# (a centred Label centres on its whole width, margins or not: beside a picture the line
 	# starts at the margin instead)
@@ -5605,7 +5637,7 @@ func _fit_tip() -> void:
 	var edge := float(_tip.label_settings.outline_size) * 2.0
 	var wide := minf(get_viewport().get_visible_rect().size.x - 28.0, TIP_WIDE)
 	var room := wide - left - 18.0
-	var fs := TIP_FONT
+	var fs := TIP_FONT_SMALL if _tip_small else TIP_FONT
 	var w := font.get_string_size(_tip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + edge
 	while w > room and fs > TIP_FONT_MIN:
 		fs -= 1
@@ -5627,7 +5659,7 @@ func _fit_tip() -> void:
 	# The picture's ring (64 across, its middle 44 down the picture) sits on the card's
 	# middle line, standing out above, below and to the left of the card.
 	var card_h := font.get_height(fs) * (2.0 if wrap else 1.0) + _tip_sb.content_margin_top + _tip_sb.content_margin_bottom
-	_tip_pic.position = Vector2(-16.0, card_h * 0.5 - 44.0)
+	_tip_pic.position = Vector2(-16.0 * _tip_pic.size.x / TIP_PIC.x, card_h * 0.5 - 44.0 * _tip_pic.size.y / TIP_PIC.y)
 
 
 ## The tip card springs up into place when it appears.
