@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02d"
+const BUILD := "2026-12-02e"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4997,7 +4997,7 @@ func _on_card_picked(i: int) -> void:
 		var shown := _doors.map(func(d): return Doors.describe(d, rerolls))
 		# Version 374: the doors stand in the passage beyond this room (DoorHall), and the
 		# camera looks at them there until the next room is built.
-		DoorHall.open(Room.current, shown.map(func(d): return d.color))
+		DoorHall.open(Room.current, shown.map(func(d): return d.color), _doors.map(func(d): return str(d.get("kind", ""))))
 		_place_camera()
 		hud.show_doors(shown, _room_index + 2 >= _run.size())
 		return

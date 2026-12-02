@@ -35,11 +35,13 @@ const CORRIDOR := 5.0
 ## The door walked through (-1 none yet), and how far into it (0..1).
 var _walk_door := -1
 var _walk := 0.0
+## v535: each door's kind ("champion", "traps"...), for what is seen waiting down its passage.
+var _kinds: Array = []
 
 
 ## Builds the hall behind `room` with a doorway for each colour (two) and stands the hero in
 ## front of them. Returns null if it can't.
-static func open(room: Room, colors: Array) -> DoorHall:
+static func open(room: Room, colors: Array, kinds: Array = []) -> DoorHall:
 	if room == null or colors.size() < 2:
 		return null
 	if current != null and is_instance_valid(current):
@@ -48,6 +50,7 @@ static func open(room: Room, colors: Array) -> DoorHall:
 	h.process_mode = Node.PROCESS_MODE_ALWAYS   # (the tree is paused while the doors show)
 	room.add_child(h)
 	h.position = Vector3(0, 0, -Room.HALF_L - FAR)
+	h._kinds = kinds
 	h._build(colors)
 	current = h
 	if Game.hero and is_instance_valid(Game.hero):
@@ -93,7 +96,7 @@ func _build(colors: Array) -> void:
 	for i in 2:
 		var x := (-1.0 if i == 0 else 1.0) * ARCH_X
 		var col: Color = colors[i]
-		_doorway(x, col, trim, dark)
+		_doorway(x, col, trim, dark, str(_kinds[i]) if i < _kinds.size() else "", str(look.get("props", "")))
 	# A fire bowl on the stone between the doors, burning in this place's own light.
 	var iron := U.mat(Color(0.12, 0.11, 0.14), 0.5)
 	var bowl := Node3D.new()
@@ -114,7 +117,7 @@ func _build(colors: Array) -> void:
 
 ## One doorway: a frame of carved trim with stepped corbels under the lintel, a keystone set
 ## with a gem, a step at its foot, and the light of what is behind it.
-func _doorway(x: float, col: Color, trim: Material, dark: Material) -> void:
+func _doorway(x: float, col: Color, trim: Material, dark: Material, kind := "", props := "") -> void:
 	var d := Node3D.new()
 	d.position = Vector3(x, 0, WALL_Z)
 	add_child(d)
@@ -159,6 +162,12 @@ func _doorway(x: float, col: Color, trim: Material, dark: Material) -> void:
 	var orb := U.sphere(d, 0.34, orb_m, Vector3(0, 1.5, -deep + 0.6))
 	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_orbs.append(orb)
+	# v535 (review of 519, fix 7, "doors peek at the next room"): down each passage stands
+	# what waits behind the door, dark against its light (a skeleton, spikes, a chest...);
+	# the floating orb stays only for a blessing path.
+	if _peek(d, kind, col):
+		orb.visible = false
+	_frame_extras(d, props, trim, col)
 	var inner := OmniLight3D.new()
 	inner.light_color = col
 	inner.omni_range = deep + 1.0
@@ -323,3 +332,154 @@ func door_rect(cam: Camera3D, i: int) -> Rect2:
 	var a := cam.unproject_position(to_global(Vector3(x - ARCH_W * 0.5, ARCH_H, WALL_Z)))
 	var b := cam.unproject_position(to_global(Vector3(x + ARCH_W * 0.5, 0.0, WALL_Z)))
 	return Rect2(a, b - a)
+
+
+## v535: what waits behind a door, at the far end of its passage. False if nothing (the orb
+## stays).
+func _peek(d: Node3D, kind: String, col: Color) -> bool:
+	var z := -CORRIDOR + 1.1
+	var shade := U.mat(Color(0.05, 0.04, 0.06), 0.9)
+	var glow := U.mat(col.lerp(Color.WHITE, 0.3), 0.4, 3.0)
+	match kind:
+		"champion":
+			# a skeleton warrior waiting, its eyes lit, a shield on its arm
+			var sc := Art.get_model(Art.SKELETON_WARRIOR)
+			if sc == null:
+				return false
+			var m := sc.instantiate() as Node3D
+			Art.bind_skins(m)
+			d.add_child(m)
+			Art.fit_height(m, 2.0)
+			m.position = Vector3(0, 0, z)
+			for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+				mi.material_override = shade
+			var ap := m.find_children("*", "AnimationPlayer", true, false)
+			if not ap.is_empty():
+				var anim := ap[0] as AnimationPlayer
+				for n in anim.get_animation_list():
+					if "Idle" in n:
+						anim.play(n)
+						break
+			for side: float in [-1.0, 1.0]:
+				U.sphere(d, 0.07, glow, Vector3(side * 0.13, 1.6, z + 0.34))
+		"traps":
+			# two rows of spikes across the floor, their tips hot
+			var tip := U.mat(Color(1.0, 0.35, 0.25), 0.4, 2.0)
+			for row in 2:
+				for k in 5:
+					var px := -1.05 + k * 0.525
+					var pz := z + 1.4 - row * 1.2
+					U.cone(d, 0.14, 0.55, shade, Vector3(px, 0, pz))
+					U.cone(d, 0.05, 0.16, tip, Vector3(px, 0.47, pz))
+		"treasure":
+			# an open chest spilling coins
+			var wood := U.mat(Color(0.28, 0.15, 0.07), 0.8)
+			var gold := U.mat(Color(1.0, 0.8, 0.3), 0.35, 1.6)
+			U.box(d, Vector3(1.1, 0.6, 0.7), wood, Vector3(0, 0.3, z))
+			var lid := U.box(d, Vector3(1.1, 0.12, 0.7), wood, Vector3(0, 0.85, z - 0.32))
+			lid.rotation.x = 1.1
+			U.box(d, Vector3(1.0, 0.1, 0.6), gold, Vector3(0, 0.62, z))
+			for k in 9:
+				var a := TAU * k / 9.0
+				var c := U.cylinder(d, 0.11, 0.03, gold, Vector3(cos(a) * (0.55 + 0.2 * (k % 2)), 0.0, z + 0.55 + sin(a) * 0.3))
+				c.rotation.z = 0.25 * (k % 3)
+		"spring":
+			# a stone basin brimming with light
+			var stone := U.mat(Color(0.35, 0.38, 0.4), 0.9)
+			U.cylinder(d, 0.85, 0.45, stone, Vector3(0, 0, z))
+			U.cylinder(d, 0.72, 0.05, glow, Vector3(0, 0.42, z))
+			U.cylinder(d, 0.12, 1.0, stone, Vector3(0, 0.4, z))
+			U.sphere(d, 0.2, glow, Vector3(0, 1.45, z))
+		"shrine":
+			# a plinth with a crystal turning above it
+			U.box(d, Vector3(0.7, 0.95, 0.7), shade, Vector3(0, 0.475, z))
+			U.box(d, Vector3(0.9, 0.12, 0.9), shade, Vector3(0, 0.96, z))
+			var cr := U.sphere(d, 0.26, glow, Vector3(0, 1.45, z))
+			cr.scale = Vector3(0.7, 1.4, 0.7)
+		"dark":
+			# nothing lit; eyes in the dark
+			for k in 3:
+				var at := Vector3(-0.8 + k * 0.8, 1.0 + 0.35 * (k % 2), z - 0.2 + 0.5 * (k % 2))
+				for side: float in [-1.0, 1.0]:
+					U.sphere(d, 0.06, glow, at + Vector3(side * 0.13, 0, 0))
+		"cursed":
+			# a crowned skull on a plinth between two candles
+			var bone := U.mat(Color(0.75, 0.7, 0.62), 0.8)
+			U.box(d, Vector3(0.7, 0.8, 0.7), shade, Vector3(0, 0.4, z))
+			U.sphere(d, 0.32, bone, Vector3(0, 1.12, z))
+			for side: float in [-1.0, 1.0]:
+				U.sphere(d, 0.07, glow, Vector3(side * 0.11, 1.15, z + 0.27))
+				U.cylinder(d, 0.07, 0.6, bone, Vector3(side * 0.95, 0, z + 0.3))
+				U.sphere(d, 0.08, glow, Vector3(side * 0.95, 0.68, z + 0.3))
+		_:
+			return false
+	return true
+
+
+## v535 (review of 519, fix 7, "frames per floor"): each place dresses its doorways its own
+## way, on top of the shared carved frame.
+func _frame_extras(d: Node3D, props: String, trim: Material, col: Color) -> void:
+	var hw := ARCH_W * 0.5
+	var top := ARCH_H + 0.62
+	match props:
+		"bone":
+			# a skull on each jamb
+			var bone := U.mat(Color(0.86, 0.82, 0.72), 0.8)
+			for side: float in [-1.0, 1.0]:
+				var x := side * (hw + 0.21)
+				U.sphere(d, 0.3, bone, Vector3(x, top + 0.25, 0.15))
+				for e: float in [-1.0, 1.0]:
+					U.sphere(d, 0.07, U.mat(Color(0.05, 0.03, 0.03), 1.0), Vector3(x + e * 0.1, top + 0.27, 0.42))
+		"sand":
+			# little pyramids on the jambs, and a scarab gem on the lintel
+			for side: float in [-1.0, 1.0]:
+				var py := U.cone(d, 0.42, 0.8, trim, Vector3(side * (hw + 0.21), top, 0.08))
+				py.rotation.y = PI * 0.25
+		"library":
+			# stacks of books on the lintel
+			var cols := [Color(0.45, 0.12, 0.12), Color(0.15, 0.25, 0.45), Color(0.2, 0.35, 0.18)]
+			for side: float in [-1.0, 1.0]:
+				for k in 3:
+					var b := U.box(d, Vector3(0.7 - k * 0.08, 0.14, 0.5), U.mat(cols[k], 0.8), Vector3(side * (hw + 0.1), top + 0.07 + k * 0.14, 0.12))
+					b.rotation.y = 0.2 * (k - 1) * side
+		"ice", "abyss":
+			# a peaked gable over the lintel, and icicles or star chips under it
+			for side: float in [-1.0, 1.0]:
+				var g := U.box(d, Vector3(hw + 0.9, 0.34, 0.5), trim, Vector3(side * (hw + 0.9) * 0.42, top + 0.5, 0.08))
+				g.rotation.z = -side * 0.5
+			var chip := U.mat(col.lerp(Color(0.8, 0.95, 1.0), 0.6), 0.2, 1.2)
+			for k in 5:
+				var c := U.cone(d, 0.09, 0.45 + 0.15 * (k % 2), chip, Vector3(-1.0 + k * 0.5, ARCH_H - 0.5 - 0.15 * (k % 2), 0.32))
+				c.rotation.x = PI
+		"foundry", "furnace", "ember":
+			# iron bands round the jambs, with rivets
+			var iron := U.mat(Color(0.14, 0.13, 0.15), 0.45)
+			var hot := U.mat(Color(1.0, 0.45, 0.12), 0.5, 2.5) if props == "ember" else U.mat(Color(0.75, 0.7, 0.62), 0.4)
+			for side: float in [-1.0, 1.0]:
+				for k in 3:
+					var y := 0.9 + k * 1.6
+					U.box(d, Vector3(0.52, 0.22, 0.6), iron, Vector3(side * (hw + 0.21), y, 0.06))
+					U.sphere(d, 0.06, hot, Vector3(side * (hw + 0.21), y, 0.37))
+		"fungus":
+			# glowing caps growing from the jambs
+			var cap := U.mat(col.lerp(Color(0.3, 1.0, 0.8), 0.5), 0.5, 1.4)
+			for side: float in [-1.0, 1.0]:
+				for k in 3:
+					var c := U.sphere(d, 0.22 - k * 0.04, cap, Vector3(side * (hw + 0.42), 1.2 + k * 1.1, 0.25))
+					c.scale = Vector3(1.0, 0.45, 1.0)
+		"water":
+			# shells on the jambs and weed hanging from the lintel
+			var shell := U.mat(Color(0.95, 0.82, 0.75), 0.5)
+			var weed := U.mat(Color(0.12, 0.42, 0.3), 0.9)
+			for side: float in [-1.0, 1.0]:
+				var sh := U.sphere(d, 0.26, shell, Vector3(side * (hw + 0.21), top + 0.18, 0.2))
+				sh.scale = Vector3(1.0, 0.8, 0.4)
+			for k in 6:
+				U.box(d, Vector3(0.08, 0.5 + 0.25 * (k % 3), 0.06), weed, Vector3(-1.3 + k * 0.52, ARCH_H - 0.3 - 0.12 * (k % 3), 0.42))
+		"mine":
+			# a timber frame with a lantern
+			var wood := U.mat(Color(0.32, 0.2, 0.1), 0.85)
+			for side: float in [-1.0, 1.0]:
+				U.box(d, Vector3(0.3, ARCH_H, 0.3), wood, Vector3(side * (hw - 0.05), ARCH_H * 0.5, 0.42))
+			U.box(d, Vector3(ARCH_W + 0.4, 0.32, 0.34), wood, Vector3(0, ARCH_H - 0.1, 0.42))
+			U.sphere(d, 0.13, U.mat(Color(1.0, 0.75, 0.35), 0.4, 3.0), Vector3(0, ARCH_H - 0.45, 0.5))
