@@ -42,7 +42,7 @@ const SAYS := {
 	"snowfall": "Snow falling round you as you run.",
 	"bubbles": "Green bubbles rising round you as you run.",
 	"fireflies": "Fireflies dancing round you as you run.",
-	"wisp": "Blue will-o'-wisps drifting after you.",
+	"wisp": "Three cold flame-spirits circling you.",
 	"golden_souls": "Golden souls rising round you as you run.",
 }
 

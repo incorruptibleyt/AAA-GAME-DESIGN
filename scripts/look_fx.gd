@@ -224,6 +224,8 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		root.add_child(globe(ink2))
 	if stage and souls:
 		root.add_child(soul_rise(ink, ink2))
+	if str(aura.get("motif", "")) == "wisp":
+		root.add_child(wisp_ring(ink, ink2, stage))
 	return root
 
 
@@ -305,6 +307,80 @@ static func _soul(col: Color, fade: float) -> Node3D:
 	for c in n.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.scale = Vector3.ONE * 0.95
+	return n
+
+
+## Version 553 (review of 552): the Will-o'-Wisp aura's own shape, flame-spirits circling
+## the hero: each a cold blue flame (a round body drawn up into a wavering tip) with a white
+## heart and two dark eyes, turned to face the camera, flickering as it goes. Three on the
+## pedestal, two smaller ones in a run (where it was a blue copy of the Fireflies drop aura).
+class WispRing extends Node3D:
+	var speed := 0.55
+	var _t := 0.0
+	func _process(delta: float) -> void:
+		_t += delta
+		rotation.y = -_t * speed
+		var cam := get_viewport().get_camera_3d()
+		for c in get_children():
+			var n := c as Node3D
+			var f := float(n.get_meta("phase", 0.0))
+			n.scale = Vector3(1.0 - 0.06 * sin(_t * 7.0 + f), 1.0 + 0.1 * sin(_t * 9.0 + f), 1.0) * float(n.get_meta("size", 1.0))
+			n.position.y = float(n.get_meta("h", 1.0)) + 0.1 * sin(_t * 1.7 + f)
+			if cam:
+				var to := cam.global_position - n.global_position
+				to.y = 0.0
+				if to.length() > 0.01:
+					n.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis.from_scale(n.scale)
+
+
+static var _wisp_mats := {}
+
+static func wisp_ring(ink: Color, ink2: Color, stage := true) -> Node3D:
+	var root := WispRing.new()
+	root.name = "WispRing"
+	var n := 3 if stage else 2
+	for i in n:
+		var w := _wisp(ink2 if i % 2 == 0 else ink)
+		var a := TAU * i / n
+		var r := 1.05 if stage else 1.15
+		var h := (0.95 + 0.35 * (i % 2)) if stage else 1.1
+		w.position = Vector3(cos(a) * r, h, sin(a) * r)
+		w.set_meta("phase", a * 2.0)
+		w.set_meta("h", h)
+		w.set_meta("size", 1.0 if stage else 0.85)
+		root.add_child(w)
+	return root
+
+
+static func _wisp(col: Color) -> Node3D:
+	var key := col.to_html()
+	if not _wisp_mats.has(key):
+		var outer := StandardMaterial3D.new()
+		outer.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		outer.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		outer.albedo_color = Color(col, 0.78)
+		var heart := StandardMaterial3D.new()
+		heart.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		heart.albedo_color = col.lerp(Color.WHITE, 0.8)
+		var eye := StandardMaterial3D.new()
+		eye.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		eye.albedo_color = Color(0.03, 0.06, 0.14)
+		_wisp_mats[key] = [outer, heart, eye]
+	var mats: Array = _wisp_mats[key]
+	var n := Node3D.new()
+	# the flame: a round body, then three smaller balls drawn up and leaning into a tip
+	var body := U.sphere(n, 0.17, mats[0], Vector3.ZERO)
+	body.scale = Vector3(1.0, 1.1, 0.8)
+	for t in 3:
+		var b := U.sphere(n, 0.13 - 0.035 * t, mats[0], Vector3(0.025 * t * t, 0.16 + 0.11 * t, 0.0))
+		b.scale = Vector3(0.9, 1.3, 0.75)
+	var core := U.sphere(n, 0.09, mats[1], Vector3(0, -0.02, 0.04))
+	core.scale = Vector3(1.0, 1.2, 0.6)
+	for sd in [-1.0, 1.0]:
+		var e := U.sphere(n, 0.035, mats[2], Vector3(sd * 0.06, 0.03, 0.13))
+		e.scale = Vector3(1.0, 1.5, 0.4)
+	for c in n.get_children():
+		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
 
@@ -411,7 +487,7 @@ static func shell_for(aura: Dictionary) -> Array:
 		kind = 5
 	elif motif == "globe":
 		kind = 6
-	elif motif in ["stars", "arcane", "comet", "fireflies"]:
+	elif motif in ["stars", "arcane", "comet", "fireflies", "wisp"]:
 		kind = 2
 	elif motif in ["storm", "quick"]:
 		kind = 3

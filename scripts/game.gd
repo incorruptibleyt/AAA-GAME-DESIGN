@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02v"
+const BUILD := "2026-12-02w"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -7827,7 +7827,7 @@ func _armory_rows() -> Array:
 		var e := HeroStyle.extra(slot, key)
 		if e.has("drop"):
 			var tier: Dictionary = Drops.TIERS[int(e.drop)]
-			rows[-1].from = "Bone Drop look  ·  %s" % str(tier.name).capitalize()
+			rows[-1].from = "Bone Drop  ·  %s" % str(tier.name).capitalize()
 			rows[-1].from_color = Color(tier.color).lightened(0.25)
 		else:
 			rows[-1].from = "Only in the Bazaar"
