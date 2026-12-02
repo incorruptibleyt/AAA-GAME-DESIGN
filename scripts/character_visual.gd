@@ -840,7 +840,7 @@ float cracks(vec3 p) {
 	return d2 - d1;
 }
 void fragment() {
-	float vein = 1.0 - smoothstep(0.025, 0.08, cracks(opos * 2.0));
+	float vein = 1.0 - smoothstep(0.06, 0.15, cracks(opos * 1.25));   // (v561, review of 552 fix 7: thicker and fewer, so they show at play distance; was 0.025-0.08 at x2)
 	float pulse = 0.65 + 0.35 * sin(TIME * 5.0);
 	ALBEDO = col * vein * 1.35 * pulse;
 }

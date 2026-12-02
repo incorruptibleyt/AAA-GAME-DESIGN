@@ -1262,8 +1262,34 @@ func phase_two(col: Color, move := "", move_name := "") -> void:
 		_guard_move = move
 		_guard_left = GUARD_TIME
 	_roar_left = 1.0
-	Game.buzz(70)
 	_flinch_left = maxf(_flinch_left, 1.0)   # stands still while it roars
+	# Version 561 (review of 552, fix 7: "a wind-up before the change"): a boss first hunches
+	# down, low and wide, while sparks of its colour are drawn in to it, then bursts up into
+	# its second phase (it went from one frame to the next).
+	if is_boss and visual:
+		_roar_left = 1.55
+		_flinch_left = maxf(_flinch_left, 1.55)
+		if _vis_scale == Vector3.ZERO:
+			_vis_scale = visual.scale
+		if _scale_tw:
+			_scale_tw.kill()
+		_scale_tw = visual.create_tween()
+		_scale_tw.tween_property(visual, "scale", _vis_scale * Vector3(1.12, 0.8, 1.12), 0.4).set_trans(Tween.TRANS_SINE)
+		Game.shake(0.2)
+		for i in 3:
+			get_tree().create_timer(0.12 * i, false).timeout.connect(func():
+				if is_instance_valid(self) and not dead:
+					Fx.magic(center(), col, 14))
+		Fx.dust_ring(global_position, Color(col, 0.6), 2.4)
+		get_tree().create_timer(0.48, false).timeout.connect(_phase_burst.bind(col, move_name))
+		return
+	_phase_burst(col, move_name)
+
+
+func _phase_burst(col: Color, move_name: String) -> void:
+	if not is_instance_valid(self) or dead:
+		return
+	Game.buzz(70)
 	Sfx.play(roar_sound)
 	Game.shake(0.5)
 	Game.hit_stop(0.12)
@@ -1294,6 +1320,7 @@ func phase_two(col: Color, move := "", move_name := "") -> void:
 ## (a crown over its head hid the face from the game's camera) and a ring of its colour on
 ## the floor, for the rest of the fight.
 var _p2_look: Node3D
+var _p2_parts: Array = []   # (v561: the spines, on the body's bones, go with _p2_look)
 static var _p2_shard: PrismMesh
 
 func _phase_two_look(col: Color) -> void:
@@ -1338,6 +1365,48 @@ func _phase_two_look(col: Color) -> void:
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	crown.scale = Vector3.ONE * 0.01
 	crown.create_tween().tween_property(crown, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_phase_two_spines(col, glow, ink)
+	# (v561: and it sheds: a burst of its armour and bone flies off as the spines break out)
+	Fx.bone_chunks(center(), 12, col.lerp(Color(0.85, 0.8, 0.72), 0.6))
+
+
+## Version 561 (review of 552, fix 7: "phase 2 should change the shape, not only the
+## surface"): a fan of great burning spines breaks out of its back and shoulders, in its
+## colour with a dark edge, for the rest of the fight. They stand up behind its head, so the
+## game's camera, above and in front, sees its outline change.
+func _phase_two_spines(col: Color, glow: Material, ink: Material) -> void:
+	var skel: Skeleton3D = Art._find_skeleton(visual._model) if visual._model else null
+	var holder: Node3D = FoeBodies._on(skel, "chest") if skel else null
+	var k := clampf(body_r() / 1.6, 0.8, 1.6)
+	if holder == null:
+		holder = Node3D.new()
+		_p2_look.add_child(holder)
+		holder.position = Vector3(0, center_height * 1.35, 0)
+	else:
+		# (the bone's own size, so the spines come out the same size on every model)
+		var bs := holder.global_transform.basis.get_scale().x
+		k /= maxf(bs, 0.05)
+	var spines := Node3D.new()
+	holder.add_child(spines)
+	spines.position = Vector3(0, 0.3 * k, -0.3 * k)   # (behind: KayKit bodies face +Z in their own space, so a crest on the back stands up behind the head)
+	for i in 7:
+		var t := (float(i) - 3.0) / 3.0   # -1 .. 1, left to right
+		var piv := Node3D.new()
+		spines.add_child(piv)
+		piv.position = Vector3(t * 0.55 * k, 0.1 * k * (1.0 - absf(t)), 0)
+		piv.rotation = Vector3(-0.45, 0, -t * 0.85)
+		var tall := 1.0 + 0.6 * (1.0 - absf(t))
+		for layer in [[ink, 1.25], [glow, 1.0]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = _p2_shard
+			mi.material_override = layer[0]
+			mi.scale = Vector3(0.55, 1.8 * tall, 0.55) * k * float(layer[1])
+			mi.position = Vector3(0, 0.45 * tall * k, 0)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			piv.add_child(mi)
+	spines.scale = Vector3.ONE * 0.01
+	spines.create_tween().tween_property(spines, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_p2_parts.append(spines)
 
 
 var _big_hit_at := -10000
@@ -1815,6 +1884,10 @@ func _on_death() -> void:
 	if _p2_look:   # (v547: the phase-2 crown and ring go with it)
 		_p2_look.queue_free()
 		_p2_look = null
+	for n in _p2_parts:
+		if is_instance_valid(n):
+			(n as Node).queue_free()
+	_p2_parts.clear()
 	for t in _telegraphs:
 		if is_instance_valid(t):
 			t.cancel()
