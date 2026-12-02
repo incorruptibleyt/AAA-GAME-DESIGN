@@ -76,6 +76,14 @@ func _find_arrows() -> void:
 	var mid := inner.get_center()
 	for a: Actor in Actor.all:
 		if a.team == Actor.Team.UNDEAD and not a.dead:
+			# Version 527 (review of 519, fix 3): no arrow for a skeleton whose body can be
+			# seen. Its feet under the top bar put an arrow on its own face; now its head
+			# counts too.
+			var head := a.global_position + Vector3.UP * 1.7
+			if not cam.is_position_behind(head):
+				var hs := cam.unproject_position(head)
+				if Rect2(Vector2(0.0, inner.position.y - MARGIN), view - Vector2(0.0, inner.position.y - MARGIN)).has_point(hs):
+					continue
 			_add_point(cam, a.global_position, view, mid, inner)
 	for t: Telegraph in Telegraph.active:
 		if is_instance_valid(t):
