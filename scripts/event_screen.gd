@@ -876,7 +876,7 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 		else:
 			# (v536, review of 519 fix 8: "35 shards +50% + Moon Casket" had no noun: the first
 			# win's real pay, in words; Events.record_hunt pays it x1.5)
-			pay = "first win: %d %s" % [roundi(shards * 1.5), unit] + ((" and a " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else "")
+			pay = "First win: %d %s" % [roundi(shards * 1.5), unit] + ((" + " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else "")
 	elif not live:
 		pay = "opens with the event"
 	else:
@@ -884,9 +884,11 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 	if eclipse:
 		var gk: Array = Events.top_look(e)
 		if not Events.has_look(cfg, str(gk[0]), str(gk[1])):
-			pay += " and the %s glow" % Events.word("top", e)
-	var info := Hud.label(line + "  ·  " + pay, 14, (GOLD if not won else TEXT) if open else DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			line += "  ·  %s glow" % Events.word("top", e)
+	# (v550, review of 539 fix 8: "never more than 2 lines"; on wide phones the one long
+	# line wrapped a lone "Casket" onto a third. Now two set lines: where and how hard, then
+	# the pay; the Eclipse tier's glow prize joins the first line.)
+	var info := Hud.label(line + ("\n" + pay if pay != "" else ""), 14, (GOLD if not won else TEXT) if open else DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	texts.add_child(info)
 	if open:
 		# (v509: a tier already beaten says AGAIN in slate; FIGHT in gold is for the next one)

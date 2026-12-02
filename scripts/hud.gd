@@ -6270,9 +6270,19 @@ func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = n
 		kind_l.label_settings.font_size = 16
 		kind_l.position.x = 6
 		kind_l.size.x = CARD_SIZE.x - 12
-		if kind_l.get_minimum_size().x > 92:
-			kind_l.label_settings.font_size = 13
-			kind_l.size.x = CARD_SIZE.x - 46   # (centred left of the gem)
+		# (v550, review of 539 fix 8: the gem still covered the N of "BLOOD MOON" on the
+		# Blood Pact card; get_minimum_size() read the old size. Measure the words with the
+		# font: a name wider than the space between the corners moves left of the gem and
+		# shrinks until it fits there.)
+		var kf: Font = kind_l.label_settings.font if kind_l.label_settings.font else ThemeDB.fallback_font
+		var kw := kf.get_string_size(kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + kind_l.label_settings.outline_size
+		if kw > CARD_SIZE.x - 2.0 * 48.0:
+			kind_l.position.x = 16   # (clear of the corner mark on the left)
+			kind_l.size.x = CARD_SIZE.x - 62   # (centred between the corner mark and the gem)
+			var ks := 14
+			while ks > 11 and kf.get_string_size(kind, HORIZONTAL_ALIGNMENT_LEFT, -1, ks).x + kind_l.label_settings.outline_size > kind_l.size.x - 4.0:
+				ks -= 1
+			kind_l.label_settings.font_size = ks
 		var rl := b.get_node("Rarity") as Label
 		rl.visible = tags
 		rl.text = str(rar.name)

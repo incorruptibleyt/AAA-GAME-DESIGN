@@ -75,7 +75,7 @@ static func odds_rows(cfg: ConfigFile) -> Array:
 
 ## The lines under the odds table.
 static func odds_notes(cfg: ConfigFile) -> String:
-	var lines := ["Epic: a Lucky Start 1 in 3. Legendary: a free Armory level while any are left."]
+	var lines := ["Epic: 1 in 3 a Lucky Start. Legendary: a free Armory level."]
 	if found_looks(cfg) < all_looks():
 		lines.append("A new look is certain after %d drops in a row without one." % PITY)
 	lines.append("Looks found: %d of %d. Drops are never sold for money." % [found_looks(cfg), all_looks()])
@@ -91,7 +91,7 @@ static func odds_text(cfg: ConfigFile) -> String:
 		if not missing_looks(cfg, i).is_empty() and int(LOOK_CHANCE[i]) > 0:
 			extra = "  ·  look %d%%" % roundi(LOOK_CHANCE[i] * 100.0 / 12.0)
 		lines.append("%s  %d%%  ·  %s coins%s" % [str(t.name).capitalize(), int(t.weight), Hud.thousands(int(t.coins)), extra])
-	lines.append("Epic: a Lucky Start 1 in 3. Legendary: a free Armory level while any are left.")
+	lines.append("Epic: 1 in 3 a Lucky Start. Legendary: a free Armory level.")
 	if found_looks(cfg) < all_looks():
 		lines.append("A new look is certain after %d drops in a row without one." % PITY)
 	lines.append("Looks found: %d of %d. Drops are never sold for money." % [found_looks(cfg), all_looks()])

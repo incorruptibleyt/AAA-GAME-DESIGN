@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02s"
+const BUILD := "2026-12-02t"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1873,7 +1873,7 @@ func _lobby_looming(on: bool) -> void:
 ## level behind the hero's head, since drawn back at 0.25 it lay across the hero's body)
 const LOBBY_KING_POSE := "1H_Melee_Attack_Slice_Horizontal"
 const LOBBY_KING_AT := 0.75
-const LOBBY_KING_TURN := 0.0   # (v549: was 0.32; turned toward the hero, the swept blade came forward across the hero on tall phones)
+const LOBBY_KING_TURN := -0.3   # (v550: turned a little away from the hero, so the swept blade points back past them; v549 0.0 still crossed the hero on 19.5:9; was 0.32)
 const LOBBY_KING_MAX := 1.5   # (v548: was 0.85, v537: 0.7; looming over the hero, not beside them)
 var _lobby_posed := false
 var _lobby_clash: OmniLight3D

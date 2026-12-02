@@ -49,7 +49,7 @@ const LIST := [
 	{"id": "harvest", "family": "bone", "rarity": "rare", "title": "Bone Harvest", "text": "Kills at Chain x2 or more heal you", "max": 3},
 	{"id": "ward", "family": "bone", "rarity": "rare", "title": "Bone Ward", "text": "Block the first hit in every room", "max": 2},
 	{"id": "links", "family": "bone", "rarity": "rare", "title": "Long Links", "text": "Bone Chain lasts 1 second longer", "max": 1},
-	{"id": "marrow", "family": "bone", "rarity": "epic", "title": "Marrow", "text": "Chain goes to x4, shots pierce 1 more", "max": 1},
+	{"id": "marrow", "family": "bone", "rarity": "epic", "title": "Marrow", "text": "Chain to x4, shots pierce +1", "max": 1},
 	# Version 307 (player panel fix 2): six cards that change how a run plays, for every hero
 	# but Bouncing Shots ("heroes": only those heroes are offered it; the Knight's sword and
 	# the Barbarian's axes, which already come back off walls, have no use for it).
@@ -82,7 +82,7 @@ const LIST := [
 	{"id": "shardhunter", "event": "blood_moon", "family": "moon", "rarity": "rare", "title": "Shard Hunter", "text": "Moon Surge kills drop 2 more shards", "max": 1},
 	{"id": "eclipse_heart", "event": "blood_moon", "family": "moon", "rarity": "epic", "title": "Eclipse Heart", "text": "Hit harder in a Moon Surge; kills heal", "max": 1},
 	# Frostfall's (version 246; its runs used to be offered the Moon Surge ones):
-	{"id": "hearth", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Hearthkeeper", "text": "Warm fires reach farther and heal you", "max": 1},
+	{"id": "hearth", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Hearthkeeper", "text": "Bigger fires that heal you", "max": 1},
 	{"id": "furs", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Thick Furs", "text": "The cold builds 40% slower", "max": 2},
 	{"id": "gifthunter", "event": "frostfall", "family": "yule", "rarity": "rare", "title": "Gift Hunter", "text": "Gift thieves never get away", "max": 1},
 	{"id": "winters_heart", "event": "frostfall", "family": "yule", "rarity": "epic", "title": "Winter's Heart", "text": "You never get cold; Blizzards chill foes", "max": 1},

@@ -103,7 +103,7 @@ func _prize_panel() -> Control:
 	var pname := str(HeroStyle.extra(BoneRoad.prize()[0], BoneRoad.prize()[1]).name)
 	v.add_child(Hud.label("FINAL PRIZE", 16, Hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
 	v.add_child(Hud.label("%s aura" % pname, 28, Color(1, 0.9, 0.7), HORIZONTAL_ALIGNMENT_LEFT))
-	v.add_child(Hud.label("Only on the Bone Road. In a run its bones burn gold, then red-hot, as your Bone Chain grows.", 15, TEXT, HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(Hud.label("Only on the Bone Road. Its bones burn gold, then red-hot, as your chain grows.", 15, TEXT, HORIZONTAL_ALIGNMENT_LEFT))
 	_prize_state = Hud.label("", 16, Hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	v.add_child(_prize_state)
 	visibility_changed.connect(func(): _prize_stage.set_active(visible))

@@ -200,7 +200,7 @@ func _build_lobby() -> void:
 	var vs := Hud.label("VS", 46, Color(1.0, 0.86, 0.5))
 	Hud.chunky(vs.label_settings)
 	mid.add_child(vs)
-	mid.add_child(Hud.label("Same crypt.\nFirst to fell\nthe boss wins!", 16, TEXT))
+	mid.add_child(Hud.label("Same crypt.\nFirst boss kill wins!", 16, TEXT))
 	_l_them = _duel_card("RIVAL", RIVAL)
 	duel.add_child(_l_them.get_parent().get_parent().get_parent())
 	var q := Hud.label("?", 64, Color(1.0, 0.45, 0.4))

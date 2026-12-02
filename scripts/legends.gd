@@ -24,7 +24,7 @@ const LIST := [
 	{"id": "raven", "slot": "pet", "name": "Crypt Raven", "price": 60000, "ready": true,
 		"text": "A raven with a bird-skull head. It circles you in a fight and rests on your shoulder."},
 	{"id": "bone_wings", "slot": "wings", "name": "Bone Wings", "price": 80000, "ready": true,
-		"text": "Bat bones, hooked claws and torn skin with ember edges. A dash beats them with a gust."},
+		"text": "Bat bones and torn skin with ember edges. A dash beats them."},
 	{"id": "gold_rush", "slot": "finisher", "name": "Gold Rush", "price": 100000, "ready": true,
 		"text": "Every skeleton you fell bursts into a fountain of gold coins."},
 	{"id": "star_steps", "slot": "steps", "name": "Stardust Steps", "price": 120000, "ready": true,
