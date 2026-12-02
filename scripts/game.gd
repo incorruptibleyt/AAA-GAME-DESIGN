@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02q"
+const BUILD := "2026-12-02r"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1715,6 +1715,7 @@ const HERO_HEAD := 1.9
 ## so the hero is seen from the front, and makes the hero this tall (a share of the free space).
 const LOBBY_PITCH := 24.0
 const LOBBY_FILL := 0.86   # (v537: was 0.95, for the King raising his sword over them; v410: was 0.8)
+const LOBBY_FACE_KING := 0.5
 const LOBBY_TURN := -0.42   # v410: the title hero turned three-quarters to us, face toward the lamp
 ## Version 367: the lobby lamp's strength (was 5) and how much of the moon is left under it.
 const LOBBY_LAMP := 2.2
@@ -1866,10 +1867,13 @@ func _lobby_looming(on: bool) -> void:
 
 ## v537: the King's raised-sword moment (an animation and how far into it), and how far he
 ## turns from facing us toward the hero.
-const LOBBY_KING_POSE := "1H_Melee_Attack_Chop"
-const LOBBY_KING_AT := 0.3
+## (v548, review of 539 fix 6: the blade drawn back at his side for a sweep, not raised
+## over his head; raised, its tip reached the logo first and he had to shrink smaller than
+## the hero on 16:9 and wide phones)
+const LOBBY_KING_POSE := "1H_Melee_Attack_Slice_Horizontal"
+const LOBBY_KING_AT := 0.25
 const LOBBY_KING_TURN := 0.32
-const LOBBY_KING_MAX := 0.85   # (v537: was 0.7; looming over the hero, not beside them)
+const LOBBY_KING_MAX := 1.5   # (v548: was 0.85, v537: 0.7; looming over the hero, not beside them)
 var _lobby_posed := false
 var _lobby_clash: OmniLight3D
 
@@ -1877,7 +1881,7 @@ func _lobby_pose_at() -> float:
 	return float(OS.get_environment("KING_POSE_AT")) if OS.has_environment("KING_POSE_AT") else LOBBY_KING_AT   # (lab only)
 
 
-const LOBBY_BOSS_AT := Vector3(1.5, 0, -3.7)   # (v436: upstage, to one side: he stood straight behind the hero and the two read as one shape)
+const LOBBY_BOSS_AT := Vector3(1.8, 0, -1.9)   # (v548, review of 539 fix 6: nearly beside the hero, so his feet sit low and he can stand big under the logo on every phone; was -3.7, a small figure far behind on 16:9 and wide phones)
 var _lobby_boss_s := 0.85
 ## v441: how far he steps toward us (lower on the screen) when shrinking alone can't bring
 ## his face under the logo (the Rogue's title on 16:9 and wide phones).
@@ -1925,7 +1929,7 @@ func _lobby_face_clear() -> void:
 		return
 	var feet := cam.unproject_position(_lobby_boss.global_position)
 	var head := cam.unproject_position(sk.global_transform * sk.get_bone_global_pose(hb).origin)
-	var want := hud.title_hero_space().position.y + vp.y * 0.105   # (his eyes clear of the logo; the head bone sits at his jaw)
+	var want := hud.title_hero_space().position.y + vp.y * 0.085   # (v548: 0.105 kept him smaller than the hero; the crown has its own check below)   # (his eyes clear of the logo; the head bone sits at his jaw)
 	if feet.y - head.y < 4.0:
 		return
 	# Version 451 (review of 446, fix 5): all of him, crown to boots, in the picture: the
@@ -2399,7 +2403,10 @@ func _update_camera(real_delta: float) -> void:
 		_lobby_looming(false)
 	if lobby:
 		# (v410: a three-quarter turn, not straight on: the hero reads as a figure, not a badge)
-		hero.rotation.y = lerp_angle(hero.rotation.y, PI + LOBBY_TURN, 1.0 - exp(-6.0 * real_delta))   # turned to face us
+		# (v548, review of 539 fix 6, "the hero faces the camera without reacting"): with the
+		# King on the title the hero turns three-quarters toward him, into the face-off.
+		var turn := LOBBY_FACE_KING if _lobby_boss != null and _lobby_boss.visible else LOBBY_TURN
+		hero.rotation.y = lerp_angle(hero.rotation.y, PI + turn, 1.0 - exp(-6.0 * real_delta))   # turned to face us
 	# Version 382 (visual review of 375, fix 7): on the title the hero is seen up close from
 	# the front, where the run's bright edge glow (added light) washed a silver Knight milky
 	# and the bright cyan "this is you" line read as a sticker's cut edge. Both belong to the
