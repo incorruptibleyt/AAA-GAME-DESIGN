@@ -2736,9 +2736,11 @@ static func plan_layout(layout: Array, plan: String) -> Array:
 		return out
 	if plan == "shrine":
 		# the free 3 x 3 nearest the middle of the room (rows 5-9), its centre an "O"
+		# (v530, review of 519 fix 4: one row nearer the door the hero comes in by, so the
+		# shrine sits mid-screen as a room opens, not in the top quarter under the top bar)
 		for dr: int in [0, -1, 1, -2, 2]:
 			for dc: int in [0, -1, 1]:
-				var r0 := 6 + dr
+				var r0 := 7 + dr
 				var c0 := 3 + dc
 				var free := true
 				for row in range(r0, r0 + 3):
@@ -2868,11 +2870,12 @@ func _shrine(p: Vector3, stone: Material) -> void:
 	var look := Floors.current()
 	var wall := _wall_material(look, U.mat(look.wall, 0.95))
 	var trim := U.mat(look.trim, 0.85)
-	var lo := U.cylinder(self, 1.6, 0.32, wall, p)
-	lo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	U.cylinder(self, 1.66, 0.08, trim, p + Vector3.UP * 0.28)
-	U.cylinder(self, 1.15, 0.3, wall, p + Vector3.UP * 0.32)
-	U.cylinder(self, 1.2, 0.07, trim, p + Vector3.UP * 0.58)
+	if not CentrePiece.dais(self, p, str(look.get("props", "")), wall, trim):   # v530: each place its own dais
+		var lo := U.cylinder(self, 1.6, 0.32, wall, p)
+		lo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		U.cylinder(self, 1.66, 0.08, trim, p + Vector3.UP * 0.28)
+		U.cylinder(self, 1.15, 0.3, wall, p + Vector3.UP * 0.32)
+		U.cylinder(self, 1.2, 0.07, trim, p + Vector3.UP * 0.58)
 	# v515 (review of 509, fix 7): the place's own centre piece stands on the dais (an
 	# altar, a throne, a fountain...), not one more of its pillars
 	if CentrePiece.build(self, p + Vector3.UP * 0.6, str(look.get("props", ""))):
