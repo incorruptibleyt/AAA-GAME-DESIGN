@@ -1614,11 +1614,11 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		Fx.impact(at2, Color(1.0, 0.92, 0.6), 1.9, 0.05)   # (v443: a bright burst, not a star sticker)
 		Game.hit_stop(0.05)   # (and a pause, so a critical hit is felt; v485: 0.03 was a blink nobody felt)
 	elif not dead and not is_boss and amount < Actor.KILL and Game.hero and Time.get_ticks_msec() - _pause_ms > 160 \
-			and global_position.distance_squared_to(Game.hero.global_position) < 2.8 * 2.8:
+			and global_position.distance_squared_to(Game.hero.global_position) < 3.0 * 3.0:
 		# v453 (review of 446, fix 7, "every hit is felt"): a hit up close (a swing, a point-
 		# blank shot) stops time for a blink too, at most about 6 times a second.
 		_pause_ms = Time.get_ticks_msec()
-		Game.hit_stop(0.035)   # (v485: 0.025)
+		Game.hit_stop(0.045)   # (v545, review of 539 fix 3: a 2-3 frame pause within 3 m) (v485: 0.025)
 	if not dead and is_boss and amount >= max_health * 0.08 and Time.get_ticks_msec() - _big_hit_at > 400:
 		_big_hit_at = Time.get_ticks_msec()
 		_punch_scale(1.08, 0.06, 0.18)

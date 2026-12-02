@@ -39,6 +39,10 @@ static var _warm_pop_mat: Material
 static var _warm_flash_mat: Material
 const POP_TIME := 0.22   # (v534, review of 519 fix 6: the whole-body pop holds most of the flash) (v493: 0.16, then 0.11) (v453, review of 446 fix 7: was 0.05, missed in most stills)
 var _popping := false
+## Version 545 (review of 539, fix 3, "a white-hot flash, then the floor-coloured one"): the
+## first blink of a skeleton's pop is white-hot inside its dark edge, then the warm pop.
+const WHITE_TIME := 0.08
+var _white_hot := false
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
 const FOE_CHIN := deg_to_rad(30.0)
@@ -495,6 +499,7 @@ func hit() -> void:
 	_last_flash_ms = now
 	_flash = HERO_FLASH_TIME if hero_flash else FLASH_TIME
 	_popping = not hero_flash
+	_white_hot = _popping and not soft_flash
 	_set_flash(true)
 	# Version 218 (review 4): the hero's hit starts white for 0.04 s, so it isn't told by
 	# red alone (red bats, red Shades and red bars all around in the Blood Moon).
@@ -685,7 +690,11 @@ func _process(delta: float) -> void:
 			_hero_flash_mat.set_shader_parameter("white", 0.0)   # v218: white, then red
 		if _flash <= 0.0:
 			_popping = false
+			_white_hot = false
 			_set_flash(false)
+		elif _white_hot and _flash < FLASH_TIME - WHITE_TIME:
+			_white_hot = false
+			_set_flash(true)   # (the white-hot blink is over: the warm pop)
 		elif _popping and _flash < FLASH_TIME - POP_TIME:
 			_popping = false
 			_set_flash(true)   # (the pop is over: the hot edge, fading)
@@ -846,7 +855,7 @@ func _set_flash(on: bool) -> void:
 		_hero_flash_mat = ShaderMaterial.new()
 		_hero_flash_mat.shader = sh
 	var warm := not (Floors.hot() or Floors.blood_moon()) and _warm_pop_mat != null
-	var pop: Material = _warm_pop_mat if warm else _pop_mat
+	var pop: Material = _warm_pop_mat if warm and not _white_hot else _pop_mat
 	var after: Material = _warm_flash_mat if warm else _flash_mat
 	var hit_mat: Material = _hero_flash_mat if hero_flash else ((_soft_pop_mat if soft_flash else pop) if _popping else (_soft_flash_mat if soft_flash else after))
 	if on and _body_overlay and _tint_mat != null:
