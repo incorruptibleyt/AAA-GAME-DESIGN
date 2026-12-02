@@ -5915,6 +5915,43 @@ func danger_caption_up() -> bool:
 	return _status_box != null and _status_box.visible and _status_urgent and _status_time > 0.0
 
 
+## Version 525 (review of 519, fix 2, "no still shows a screen reaction"): every special
+## lights the screen's edges in the hero's colour for a moment, softer with flashes turned
+## down, so the cast reads in a picture and not only as a one-frame flash or a shake.
+var _special_edge: TextureRect
+var _special_tw: Tween
+
+func special_edge(col: Color, strength := 0.85) -> void:
+	if _special_edge == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 0))
+		g.set_color(1, Color(1, 1, 1, 0.95))
+		g.add_point(0.55, Color(1, 1, 1, 0))
+		g.add_point(0.8, Color(1, 1, 1, 0.35))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.02, 1.02)
+		t.width = 128
+		t.height = 128
+		_special_edge = TextureRect.new()
+		_special_edge.texture = t
+		_special_edge.stretch_mode = TextureRect.STRETCH_SCALE
+		_special_edge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_special_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		full(_special_edge)
+		add_child(_special_edge)
+		move_child(_special_edge, _flash.get_index())   # (under the flash and every button)
+	var c := col.lerp(Color.WHITE, 0.2)
+	_special_edge.modulate = Color(c.r, c.g, c.b, strength * Game.flash_scale)
+	if _special_tw:
+		_special_tw.kill()
+	_special_tw = create_tween()
+	_special_tw.tween_interval(0.25)
+	_special_tw.tween_property(_special_edge, "modulate:a", 0.0, 0.6)
+
+
 ## A quick white (or coloured) flash over the whole screen.
 ## Flashes are softer with Screen shake reduced or off, for anyone who finds them too much.
 func flash(col := Color(1, 1, 1), strength := 0.6) -> void:

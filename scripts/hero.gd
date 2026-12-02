@@ -35,6 +35,10 @@ var bolt_color := Color(0.55, 0.85, 1.0)
 ## The colour of the solid shape under each of this hero's shots: their ring's colour
 ## (version 402, see Projectile.fire and ShotLook.hero).
 var shot_tint := Color(0.3, 0.6, 1.0)
+## Version 525 (review of 519, fix 2): the hero's own colour (their ring, or the glow worn),
+## for the specials' screen edge and the Whirlwind, which drew in the Barbarian's pale ice
+## shot colour and read as a white smear.
+var hero_col := Color(0.35, 1.0, 0.5)
 var _finish_col = null   # a weapon finish's sparks when it fires (version 174)
 var _finish_ms := 0
 var bolt_push := 4.0
@@ -261,6 +265,7 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 	h.bolt_speed = def.bolt_speed
 	h.bolt_size = def.bolt_size
 	h.bolt_color = def.bolt_color
+	h.hero_col = def.ring
 	h.shot_tint = def.get("shot", def.ring)   # (v447: the Barbarian's axes are amber, not his green ring, which read as the hero's lime)
 	h._finish_col = LookFx.FINISH_SPARK.get(str(def.get("style", {}).get("finish", "")))
 	h.bolt_push = def.get("push", 4.0)
@@ -561,6 +566,7 @@ func use_special() -> void:
 		# (v406: over the hero's head, not a banner across the top over the targets)
 		Game.hud.callout_at_hero(Heroes.get_hero(hero_id).special.to_upper() + "!", bolt_color.lerp(Color.WHITE, 0.7))
 	Game.shake(0.25)
+	Game.hud.special_edge(hero_col)   # v525 (review of 519, fix 2): a screen reaction a still keeps
 	Game.calm_glow(2.2)
 	# Version 406 (re-review of v400, fix 6): every special ends the same way: a white flash
 	# as it lands, the skeletons thrown outward, and one big number for all it did.
@@ -578,9 +584,10 @@ func use_special() -> void:
 			_spin_waves = 0
 			Sfx.play("dash", 0.9)
 			# Version 386: the spin starts with a wave, a pop of light and cracks, like a slam.
-			Fx.slam_wave(global_position, bolt_color, WHIRL_R, 0.4)
-			Fx.floor_swirl(global_position, bolt_color, WHIRL_R * 0.85, 1.4)   # v393: its own mark
-			Fx.impact(center(), bolt_color.lerp(Color.WHITE, 0.35), 2.0)
+			Fx.slam_wave(global_position, hero_col, WHIRL_R, 0.4)
+			Fx.floor_swirl(global_position, hero_col, WHIRL_R * 0.85, 1.4)   # v393: its own mark
+			Fx.impact(center(), hero_col.lerp(Color.WHITE, 0.35), 2.0)
+			_whirl_suck()   # v525: the spin opens by dragging the room's skeletons in
 			# (v406: the white flash of _payoff_begin)
 		"mage": _meteors()
 		_: _shadow_volley()
@@ -1199,7 +1206,7 @@ func _axes_show(on: bool) -> bool:
 			for g in 2:
 				var ghost := MeshInstance3D.new()
 				ghost.mesh = src.mesh
-				var gm := U.unlit(Color(shot_tint.lerp(Color.WHITE, 0.35), 0.42 - 0.2 * g)).duplicate() as StandardMaterial3D
+				var gm := U.unlit(Color(hero_col.lerp(Color.WHITE, 0.15), 0.5 - 0.2 * g)).duplicate() as StandardMaterial3D
 				gm.no_depth_test = false
 				ghost.material_override = gm
 				ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1300,7 +1307,7 @@ void fragment() {
 			_storm_mat = ShaderMaterial.new()
 			_storm_mat.shader = sh
 		_storm = U.floor_quad(self, Vector2(WHIRL_R * 2.0, WHIRL_R * 2.0), _storm_mat, Vector3.UP * 0.12)
-	_storm_mat.set_shader_parameter("col", shot_tint)
+	_storm_mat.set_shader_parameter("col", hero_col)   # (v525: the hero's colour, not the pale ice shot)
 	_storm.visible = true
 
 
@@ -1330,11 +1337,13 @@ func _whirlwind(delta: float) -> void:
 		visual.rotation.y = 0.0
 		if _spin_waves > 0:
 			_spin_waves = 0
-			Fx.floor_swirl(global_position, bolt_color, WHIRL_R * 0.85, 3.5)   # (v467, fix 8: the spin leaves its mark where it ends)
+			Fx.floor_swirl(global_position, hero_col, WHIRL_R * 0.85, 3.5)   # (v467, fix 8: the spin leaves its mark where it ends)
 			# v472 (review of 469, fix 3): the spin ends in a blast that throws the ring of
 			# skeletons round it back (they stood just outside the blades, untouched).
 			if not dead:
-				Fx.shockwave(global_position, Color(1.0, 0.97, 0.88), WHIRL_R + 1.4, 0.3)
+				Fx.shockwave(global_position, hero_col.lerp(Color.WHITE, 0.3), WHIRL_R + 1.4, 0.3)
+				Game.hud.special_edge(hero_col, 0.7)   # (v525: the end burst gets its own screen reaction)
+				Game.shake(0.4)
 				Fx.dust_ring(global_position, Color(0.78, 0.72, 0.66, 0.75), WHIRL_R + 1.0)
 				Sfx.play("boom", 0.5, 1.2)
 				for a: Actor in Actor.all.duplicate():
@@ -1366,11 +1375,32 @@ func _whirl_pull(endless := true) -> void:
 		a.knockback += to / d * pull * (a as Enemy).knockback_scale * (1.2 - 0.6 * d / reach)
 		if _pull_fx and d > 2.4:
 			Fx.skid(a.global_position, to)
-			Fx.hit_spray(a.center(), to, shot_tint, 0.7)
+			Fx.hit_spray(a.center(), to, hero_col, 0.7)
+			Fx.drag_streak(a.global_position, global_position, hero_col)   # v525: a stream into the spin
 	if endless:
 		Game._teach("whirl", "ENDLESS WHIRL: your whirlwind drags skeletons in!")
 
 var _pull_fx := false
+
+## Version 525 (review of 519, fix 2, "Whirlwind spins in empty air"): the spin opens with
+## a hard drag on every skeleton (not bosses) within WHIRL_SUCK_R, each leaving a stream in
+## the hero's colour into the spin, so the pull reads in a still even when the crowd stood
+## back. Elites and big skeletons move less (knockback_scale).
+const WHIRL_SUCK_R := 8.5
+const WHIRL_SUCK := 14.0
+
+func _whirl_suck() -> void:
+	for a: Actor in Actor.all:
+		if a.team != Team.UNDEAD or not a.can_be_hit() or not a is Enemy or (a as Enemy).is_boss:
+			continue
+		var to := global_position - a.global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > WHIRL_SUCK_R or d < 1.3:
+			continue
+		a.knockback += to / d * WHIRL_SUCK * (a as Enemy).knockback_scale * clampf(d / WHIRL_SUCK_R + 0.35, 0.5, 1.0)
+		Fx.skid(a.global_position, to)
+		Fx.drag_streak(a.global_position, global_position, hero_col, 0.55)
 
 
 ## Kill healing. Only what actually heals is taken from the room's allowance, so kills at
