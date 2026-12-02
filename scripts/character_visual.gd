@@ -127,6 +127,13 @@ func build(look: Dictionary) -> void:
 		Art.fit_height(_model, look.height)
 		_model.rotation.y = PI   # KayKit models face +Z; our "forward" is -Z
 		_anim = _find_anim(_model)
+		if _anim == null and scene != Art.get_model(look.get("key", "")):
+			# Version 561: a sculpted body file has no animations of its own (the robot found
+			# every sculpted minion, warrior and mage standing frozen since v533): it borrows
+			# the KayKit body's player, whose tracks (Rig/Skeleton3D:bone) fit the same rig.
+			_anim = _borrow_anim(str(look.get("key", "")))
+			if _anim:
+				_model.add_child(_anim)
 		_dress_model(look)
 		if _anim:
 			for action in ANIMS:
@@ -306,6 +313,29 @@ func _dress_model(look: Dictionary) -> void:
 		if fc:
 			fc.set("pitch_only", true)
 			fc.set("max_turn", FOE_CHIN)
+
+
+static var _anim_templates := {}
+
+
+## A fresh copy of the KayKit body `key`'s AnimationPlayer (null if it has none).
+static func _borrow_anim(key: String) -> AnimationPlayer:
+	if not _anim_templates.has(key):
+		var src: PackedScene = Art.get_model(key)
+		var tpl: AnimationPlayer = null
+		if src:
+			var inst := src.instantiate()
+			for a in inst.find_children("*", "AnimationPlayer", true, false):
+				tpl = (a as AnimationPlayer).duplicate() as AnimationPlayer
+				break
+			inst.free()
+		_anim_templates[key] = tpl
+	var t: AnimationPlayer = _anim_templates[key]
+	if t == null:
+		return null
+	var ap := t.duplicate() as AnimationPlayer
+	ap.root_node = NodePath("..")
+	return ap
 
 
 func _find_anim(n: Node) -> AnimationPlayer:
