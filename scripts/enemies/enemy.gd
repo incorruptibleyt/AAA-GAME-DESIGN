@@ -1239,11 +1239,64 @@ func phase_two(col: Color, move := "", move_name := "") -> void:
 			_vis_scale *= 1.1
 			Fx.floor_cracks(global_position, col, 3.0, 5.0)
 			Fx.dust_ring(global_position, Color(0.8, 0.72, 0.62, 0.8), 3.5)
+			_phase_two_look(col)
 			Game.shake(0.7)   # (a camera push-in put the hero under the top bar: a hard shake instead)
 		_punch_scale(1.15, 0.12, 0.35)
 	Game.hud.phase_banner(move_name, col)
 	if is_boss:
 		Game.boss_turned()   # v297: the floor's danger joins the fight
+
+
+## Version 547 (review of 539, fix 5, "give each boss one phase-2 change you can see"):
+## besides the cracks of light over its body (CharacterVisual.enrage), a boss in phase 2
+## is ringed by a turning circle of burning shards in its colour standing up round its feet
+## (a crown over its head hid the face from the game's camera) and a ring of its colour on
+## the floor, for the rest of the fight.
+var _p2_look: Node3D
+static var _p2_shard: PrismMesh
+
+func _phase_two_look(col: Color) -> void:
+	if _p2_look != null or visual == null:
+		return
+	var r := clampf(body_r() * 1.05, 0.9, 3.2)
+	var k := clampf(body_r() / 1.6, 0.8, 1.5)
+	if _p2_shard == null:
+		_p2_shard = PrismMesh.new()
+		_p2_shard.size = Vector3(0.22, 0.6, 0.22)
+	var glow := U.unlit(col.lerp(Color.WHITE, 0.12))
+	var ink := U.unlit(Color(0.05, 0.02, 0.03))
+	ink = ink.duplicate()
+	(ink as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_FRONT
+	(ink as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	_p2_look = Node3D.new()
+	add_child(_p2_look)
+	var crown := Node3D.new()
+	_p2_look.add_child(crown)
+	crown.position = Vector3(0, 0.3 * k, 0)
+	for i in 9:
+		var a := TAU * float(i) / 9.0
+		var piv := Node3D.new()
+		crown.add_child(piv)
+		piv.position = Vector3(cos(a), 0, sin(a)) * r
+		piv.rotation = Vector3(0, -a, -0.3)
+		for layer in [[ink, 1.3], [glow, 1.0]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = _p2_shard
+			mi.material_override = layer[0]
+			mi.scale = Vector3.ONE * k * float(layer[1]) * (1.25 if i % 2 == 0 else 0.85)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			piv.add_child(mi)
+	var tw := crown.create_tween().set_loops()
+	tw.tween_property(crown, "rotation:y", TAU, 3.2).from(0.0)
+	var bob := crown.create_tween().set_loops()
+	bob.tween_property(crown, "position:y", crown.position.y + 0.15 * k, 0.6).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(crown, "position:y", crown.position.y, 0.6).set_trans(Tween.TRANS_SINE)
+	var ring := U.floor_quad(_p2_look, Vector2(body_r() * 2.6, body_r() * 2.6), U.unlit(Color(col, 0.55), U.ring()).duplicate(), Vector3.UP * 0.05)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pool := U.floor_quad(_p2_look, Vector2(body_r() * 3.2, body_r() * 3.2), U.unlit(Color(col, 0.4), U.soft_circle()).duplicate(), Vector3.UP * 0.04)
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crown.scale = Vector3.ONE * 0.01
+	crown.create_tween().tween_property(crown, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 var _big_hit_at := -10000
@@ -1718,6 +1771,9 @@ static var _deaths_n := 0
 func _on_death() -> void:
 	if _ice_block:
 		_ice_block.visible = false
+	if _p2_look:   # (v547: the phase-2 crown and ring go with it)
+		_p2_look.queue_free()
+		_p2_look = null
 	for t in _telegraphs:
 		if is_instance_valid(t):
 			t.cancel()

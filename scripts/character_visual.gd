@@ -755,8 +755,49 @@ func set_rim(col: Color, power := 1.6) -> void:
 
 ## A boss's second phase (version 121): a lasting glow in `col` round its edges, on top of
 ## whatever tint or overlay it already wears.
+## Version 547 (review of 539, fix 5, "phase 2 is the same model with a tint"): a boss in
+## phase 2 is cracked open: thin veins of light in its colour run over the whole body and
+## pulse, on top of the rim glow.
+const PHASE_CRACKS := """shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;
+uniform vec3 col = vec3(1.0, 0.5, 0.2);
+varying vec3 opos;
+void vertex() { opos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - MODEL_MATRIX[3].xyz; }
+vec3 h3(vec3 p) {
+	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
+	return fract(sin(p) * 43758.5453);
+}
+float cracks(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+		vec3 g = vec3(float(x), float(y), float(z));
+		float d = length(g + h3(i + g) - f);
+		if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+	}
+	return d2 - d1;
+}
+void fragment() {
+	float vein = 1.0 - smoothstep(0.025, 0.08, cracks(opos * 2.0));
+	float pulse = 0.65 + 0.35 * sin(TIME * 5.0);
+	ALBEDO = col * vein * 1.35 * pulse;
+}
+"""
+static var _crack_shader: Shader
+
 func enrage(col: Color) -> void:
 	var rim := rim_material(Color(col, 0.75), 1.6)
+	if soft_flash:   # (a boss: the cracks of its second phase, then the rim)
+		if _crack_shader == null:
+			_crack_shader = Shader.new()
+			_crack_shader.code = PHASE_CRACKS
+		var cm := ShaderMaterial.new()
+		cm.shader = _crack_shader
+		cm.set_shader_parameter("col", Vector3(col.r, col.g, col.b))
+		cm.next_pass = rim
+		rim = cm
 	if _tint_mat == null:
 		_tint_mat = rim
 	else:
