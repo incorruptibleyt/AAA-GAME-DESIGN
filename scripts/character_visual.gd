@@ -34,6 +34,7 @@ static var _soft_flash_mat: Material
 ## white pop over the whole body (POP_TIME), then the hot edge fades out as before.
 static var _pop_mat: Material
 static var _soft_pop_mat: Material
+static var _thin_hit_mat: Material
 static var _warm_pop_mat: Material
 static var _warm_flash_mat: Material
 const POP_TIME := 0.22   # (v534, review of 519 fix 6: the whole-body pop holds most of the flash) (v493: 0.16, then 0.11) (v453, review of 446 fix 7: was 0.05, missed in most stills)
@@ -824,6 +825,14 @@ func _set_flash(on: bool) -> void:
 		spm.set_shader_parameter("fill", 0.06)   # (a boss: lifted, not whited: at 0.42 the Tyrant's bones glowed through its crystals like an X-ray; v513: 0.3 still blanked the face, the edge carries it now)
 		spm.set_shader_parameter("edge", 1.5)
 		_soft_pop_mat = spm
+		# Version 540 (review of 539): a see-through skeleton in front of the hero flashes a
+		# dim cool edge; the boss's white edge drew a bright scribble right over the hero.
+		var tm := ShaderMaterial.new()
+		tm.shader = fsh
+		tm.set_shader_parameter("col", Vector3(0.5, 0.62, 0.85))
+		tm.set_shader_parameter("fill", 0.02)
+		tm.set_shader_parameter("edge", 0.55)
+		_thin_hit_mat = tm
 	if _hero_flash_mat == null:
 		# Version 216 (review 2 fix #4): a red edge round the hero, painted over (not added
 		# to) the outfit, so a blue hero doesn't turn purple like an elite skeleton.
@@ -882,7 +891,9 @@ func _set_flash(on: bool) -> void:
 				# (v539, review of 519 fix 10: the warm pop at 74% over a see-through body read
 				# as a glowing orange ghost beside the hero; a see-through skeleton flashes with
 				# the boss's white edge instead, light on its outline, not a hot body)
-				m.material_overlay = ((_soft_pop_mat if _popping else _soft_flash_mat) if not hero_flash and _soft_pop_mat != null else hit_mat) if on else null
+				# (v540: a skeleton gets the dim cool edge, a boss keeps its white one)
+				var thin_hit: Material = (_soft_pop_mat if _popping else _soft_flash_mat) if soft_flash else _thin_hit_mat
+				m.material_overlay = (thin_hit if not hero_flash and thin_hit != null else hit_mat) if on else null
 
 
 ## Version 442 (road to 9.5, rebuild 3, "the hero is always found"): a skeleton standing

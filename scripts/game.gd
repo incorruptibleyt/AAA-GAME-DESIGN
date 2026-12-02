@@ -109,7 +109,7 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-02i"
+const BUILD := "2026-12-02j"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1818,7 +1818,11 @@ func _lobby_looming(on: bool) -> void:
 		_lobby_clash.omni_range = 4.0
 		_lobby_clash.shadow_enabled = false
 		world.add_child(_lobby_clash)
-	var vis := _lobby > 0.5 and state == State.TITLE and not daily and event == ""
+	# Version 540 (review of 539): he shows once the title camera has nearly arrived (0.9, was
+	# 0.5) and is fitted at once; in between he stood unfitted, huge, cut by the screen's edge
+	# and through the logo, the first thing a new player saw on a 3:4 phone.
+	var vis := _lobby > 0.9 and state == State.TITLE and not daily and event == ""
+	var first_show := vis and not _lobby_boss.visible
 	_lobby_boss.visible = vis
 	_lobby_red.visible = vis
 	_lobby_clash.visible = vis
@@ -1832,6 +1836,11 @@ func _lobby_looming(on: bool) -> void:
 		_lobby_boss.global_position = hero.global_position + Vector3(side, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz + (1.0 if wide else 0.0))
 		_lobby_boss.scale = Vector3.ONE * _lobby_boss_s
 		_lobby_face_clear()
+		if first_show:
+			for i in 16:   # (settle his size and step before the first frame he is seen)
+				_lobby_boss.global_position = hero.global_position + Vector3(side, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz + (1.0 if wide else 0.0))
+				_lobby_boss.scale = Vector3.ONE * _lobby_boss_s
+				_lobby_face_clear()
 		# Version 537 (review of 519, fix 9: "the King just stands beside the hero; stage a
 		# confrontation"): he is caught with his greatsword raised over his head, about to
 		# bring it down on the hero, turned toward them. (Held low, the sword ran across in
@@ -1906,7 +1915,7 @@ func _lobby_pillars(hide: bool) -> void:
 func _lobby_face_clear() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var sk := Art._find_skeleton(_lobby_boss)
-	if cam == null or sk == null or _lobby < 0.95:
+	if cam == null or sk == null or _lobby < 0.9:
 		return
 	var vp := get_viewport().get_visible_rect().size
 	# (v437, 12-critic review: on every phone shape now; on 16:9 and wide phones the logo hid

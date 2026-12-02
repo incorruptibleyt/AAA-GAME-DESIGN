@@ -329,6 +329,7 @@ const CHAIN_PILL_W := 96.0
 ## Coins, the wave and full health show only when they change, then fade (seconds).
 const QUIET_AFTER := 3.0
 var _coins_quiet := 0.0
+var _chain_slide := 1.0   # 1 = the chain stands right of the coins, 0 = under the health bar
 var _wave_quiet := 0.0
 var _coins_last := ""   # v392: 200 -> 216, the score on one line
 var _chain_label: Label
@@ -5119,7 +5120,9 @@ func _process(delta: float) -> void:
 	_chain_box.position.y = CHAIN_TOP + (64.0 if _boss_box.visible else 0.0)
 	if CHAIN_ONLY and _coins_box:
 		# (v528: with the coins faded the chain slides in under the health bar, no gap)
-		_chain_box.position.x = lerpf(64.0, CHAIN_X, _coins_box.modulate.a)
+		# Version 540 (review of 539): the chain slides by its own clock, and the coins wait
+		# until it is aside (it slid out as they faded in, and "x1.9" sat on "105").
+		_chain_box.position.x = lerpf(64.0, CHAIN_X, _chain_slide)
 	# Version 404: in a boss fight the coins sit in the boss plate's top left corner (under
 	# the plate they were hidden), beside the boss's name.
 	# Version 431 (re-review of v428, fix 2): in a boss fight the coins step aside (they sat
@@ -5132,6 +5135,13 @@ func _process(delta: float) -> void:
 			_coins_quiet = 0.0
 		_coins_quiet += delta
 		var coins_want := 0.0 if _boss_box.visible or (_coins_quiet > QUIET_AFTER and Game.state == Game.State.PLAYING) else 1.0
+		if CHAIN_ONLY:
+			var slide_want := 1.0 if coins_want > 0.0 or _coins_box.modulate.a > 0.0 else 0.0
+			# (no wait when the chain is not showing: it slides unseen)
+			var slide_rate := 60.0 if _chain_box.modulate.a < 0.02 else 7.0
+			_chain_slide = move_toward(_chain_slide, slide_want, delta * slide_rate)
+			if _chain_slide < 1.0:
+				coins_want = 0.0
 		_coins_box.modulate.a = move_toward(_coins_box.modulate.a, coins_want, delta * (4.0 if coins_want > 0.0 else 2.0))
 		_coins_box.visible = _coins_box.modulate.a > 0.01
 	# Hidden behind the pause menu, where it would cross "Paused".
