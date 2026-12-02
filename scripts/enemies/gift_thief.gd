@@ -54,8 +54,10 @@ func _dress() -> void:
 		att.bone_name = "chest"
 		var m := MeshInstance3D.new()
 		m.mesh = _sack()
+		if FoeSculpt.has("gift_thief"):
+			m.rotation.y = PI   # (art overhaul: the sculpt's chest faces the other way; the sack goes on its back)
 		att.add_child(m)
-	if skel.find_bone("head") >= 0:
+	if skel.find_bone("head") >= 0 and not FoeSculpt.has("gift_thief"):   # (art overhaul: its own cap)
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
 		head.bone_name = "head"

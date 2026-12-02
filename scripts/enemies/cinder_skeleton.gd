@@ -113,6 +113,8 @@ func _dress() -> void:
 	att.bone_name = "head"
 	var horn_mat := U.mat(Color(0.1, 0.07, 0.06), 0.6)
 	for side in [-1.0, 1.0]:
+		if FoeSculpt.has("cinder_skeleton"):
+			break   # (art overhaul: the sculpt has its own horns; the code flame stays)
 		var horn := U.capsule(att, 0.07, 0.5, horn_mat, Vector3(side * 0.42, 0.85, -0.05))
 		horn.rotation.z = -side * 0.55
 	# The skull burns.

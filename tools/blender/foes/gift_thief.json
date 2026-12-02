@@ -1,0 +1,1 @@
+{"src": "SCRATCH/ai/foes/gift_thief.glb", "out": "SCRATCH/rig/out/gift_thief.glb", "name": "gift_thief", "kaykit": "Skeleton_Minion", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]], "turn": true}

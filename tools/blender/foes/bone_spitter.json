@@ -1,0 +1,1 @@
+{"src": "SCRATCH/ai/foes/bone_spitter.glb", "out": "SCRATCH/rig/out/bone_spitter.glb", "name": "bone_spitter", "kaykit": "Skeleton_Minion", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]], "turn": true}

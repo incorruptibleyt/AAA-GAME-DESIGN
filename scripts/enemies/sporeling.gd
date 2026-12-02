@@ -50,6 +50,7 @@ func _dress() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = FungalLook.cap_mesh(0.52, 5)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = not FoeSculpt.has("sporeling")   # (art overhaul: the sculpt has its own blue cap)
 	_cap.add_child(mi)
 
 

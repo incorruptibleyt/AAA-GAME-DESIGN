@@ -53,6 +53,7 @@ func _dress() -> void:
 	att.add_child(_bell)
 	var m := MeshInstance3D.new()
 	m.mesh = _mesh()
+	m.visible = not FoeSculpt.has("bell_ringer")   # (art overhaul: the sculpt carries its own bells on a yoke)
 	_bell.add_child(m)
 
 

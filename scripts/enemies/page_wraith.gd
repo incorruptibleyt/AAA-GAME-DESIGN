@@ -61,6 +61,9 @@ static func _ink() -> StandardMaterial3D:
 
 
 func _dress() -> void:
+	# (art overhaul) the sculpt has its own paper robe, halo, face and book: only the
+	# whirling loose pages stay from the code body.
+	var sculpted := FoeSculpt.has("page_wraith")
 	var rim := CharacterVisual.rim_material(Color(1.0, 0.8, 0.45))
 	rim.set_shader_parameter("power", 3.0)
 	# A cloak of pale paper (the Frost Wraith's cut: pale reads on the Library's dark wood),
@@ -70,15 +73,16 @@ func _dress() -> void:
 	cloak.material_override = _paper()
 	cloak.material_overlay = rim
 	visual.add_child(cloak)
+	cloak.visible = not sculpted
 	var old := U.mat(Color(0.78, 0.64, 0.42), 0.9)
 	old.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for i in 10:
+	for i in (0 if sculpted else 10):
 		var a := TAU * i / 10.0 + 0.2
 		var strip := U.box(visual, Vector3(0.2, 0.46 - 0.1 * (i % 3), 0.02), old, Vector3(cos(a) * 0.4, 0.12, sin(a) * 0.4))
 		strip.rotation = Vector3(0.25 * cos(a), -a + PI / 2, 0.25 * sin(a))
 
 	var skel := Art._find_skeleton(visual)
-	if skel and skel.find_bone("head") >= 0:
+	if skel and skel.find_bone("head") >= 0 and not sculpted:
 		var att := BoneAttachment3D.new()
 		skel.add_child(att)
 		att.bone_name = "head"
@@ -100,7 +104,7 @@ func _dress() -> void:
 			var eye := U.sphere(att, 0.09, glow, Vector3(side * 0.17, 0.48, 0.42))
 			eye.scale = Vector3(0.8, 1.3, 0.8)
 	# One open book held to its chest, the pages it lost torn from it.
-	if skel and skel.find_bone("chest") >= 0:
+	if skel and skel.find_bone("chest") >= 0 and not sculpted:
 		var att := BoneAttachment3D.new()
 		skel.add_child(att)
 		att.bone_name = "chest"
