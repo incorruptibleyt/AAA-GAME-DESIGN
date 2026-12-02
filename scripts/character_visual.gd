@@ -35,13 +35,14 @@ static var _soft_flash_mat: Material
 static var _pop_mat: Material
 static var _soft_pop_mat: Material
 static var _thin_hit_mat: Material
+static var _thin_pop_mat: Material   # (v554: a see-through skeleton's white-hot blink)
 static var _warm_pop_mat: Material
 static var _warm_flash_mat: Material
 const POP_TIME := 0.22   # (v534, review of 519 fix 6: the whole-body pop holds most of the flash) (v493: 0.16, then 0.11) (v453, review of 446 fix 7: was 0.05, missed in most stills)
 var _popping := false
 ## Version 545 (review of 539, fix 3, "a white-hot flash, then the floor-coloured one"): the
 ## first blink of a skeleton's pop is white-hot inside its dark edge, then the warm pop.
-const WHITE_TIME := 0.08
+const WHITE_TIME := 0.12   # (v554, review of 552 fix 1: 0.08 showed in no robot still)
 var _white_hot := false
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
@@ -883,6 +884,19 @@ func _set_flash(on: bool) -> void:
 		tm.set_shader_parameter("fill", 0.02)
 		tm.set_shader_parameter("edge", 0.55)
 		_thin_hit_mat = tm
+		# Version 554 (review of 552, fix 1): the skeleton a melee hero is hitting is often the
+		# see-through one in front of them, so the white-hot pop (v545) never showed where the
+		# blows land. Its first blink is now white-hot too, but thin: a white body at under half
+		# strength inside a dark edge, so the hero still shows through it.
+		var tsh := Shader.new()
+		tsh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
+			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
+			+ "\tfloat e = smoothstep(0.32, 0.8, rim);\n" \
+			+ "\tALBEDO = mix(vec3(1.0, 0.98, 0.9), vec3(0.12, 0.03, 0.01), e);\n" \
+			+ "\tALPHA = 0.4 + 0.45 * e;\n}\n"
+		var tp := ShaderMaterial.new()
+		tp.shader = tsh
+		_thin_pop_mat = tp
 	if _hero_flash_mat == null:
 		# Version 216 (review 2 fix #4): a red edge round the hero, painted over (not added
 		# to) the outfit, so a blue hero doesn't turn purple like an elite skeleton.
@@ -945,7 +959,7 @@ func _set_flash(on: bool) -> void:
 				# as a glowing orange ghost beside the hero; a see-through skeleton flashes with
 				# the boss's white edge instead, light on its outline, not a hot body)
 				# (v540: a skeleton gets the dim cool edge, a boss keeps its white one)
-				var thin_hit: Material = (_soft_pop_mat if _popping else _soft_flash_mat) if soft_flash else _thin_hit_mat
+				var thin_hit: Material = (_soft_pop_mat if _popping else _soft_flash_mat) if soft_flash else (_thin_pop_mat if _white_hot else _thin_hit_mat)
 				m.material_overlay = (thin_hit if not hero_flash and thin_hit != null else hit_mat) if on else null
 
 

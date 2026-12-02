@@ -1881,7 +1881,12 @@ func _slash(fwd: Vector3, half: float, reach: float, col: Color) -> void:
 		return
 	var m := MeshInstance3D.new()
 	m.mesh = _arc_mesh(half, 0.5, true)
-	var mat := _arc_material(Color(col.r, col.g, col.b, 1.0).lerp(Color.WHITE, 0.35))
+	# v554 (review of 552, fix 1: "the swing is a dull beige smear"): the arc is painted in
+	# the hero's own colour (it was light added on, which every warm floor washed to beige),
+	# with a white-hot cutting edge along its rim, and it holds a blink longer.
+	var rich := Color.from_hsv(col.h, maxf(col.s, 0.92), 1.0)   # (the Knight's pale gold read as beige)
+	var mat := _arc_material(Color(rich.r, rich.g, rich.b, 1.0))
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	# v474 (review of 469, fix 5: in a pile the hero turned a washed ghost under the swing's
 	# own white arc): the arc draws after the hero's x-ray mark and skips the pixels where the
 	# hero's body shows (stencil 2), so the swing never washes over the hero.
@@ -1897,10 +1902,23 @@ func _slash(fwd: Vector3, half: float, reach: float, col: Color) -> void:
 	var face_y := atan2(-fwd.x, -fwd.z)
 	m.rotation.y = face_y + 0.7
 	m.scale = Vector3.ONE * reach * 0.8
+	var edge := MeshInstance3D.new()
+	edge.mesh = _arc_mesh(half, 0.88, true)
+	var emat := _arc_material(Color(1.0, 0.98, 0.9, 1.0))
+	emat.render_priority = 12
+	emat.stencil_mode = mat.stencil_mode
+	emat.stencil_flags = mat.stencil_flags
+	emat.stencil_compare = mat.stencil_compare
+	emat.stencil_reference = 2
+	edge.material_override = emat
+	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	edge.position = Vector3(0, 0.01, 0)
+	m.add_child(edge)
 	var tw := m.create_tween().set_parallel(true)
 	tw.tween_property(m, "rotation:y", face_y, 0.1).set_ease(Tween.EASE_OUT)
 	tw.tween_property(m, "scale", Vector3.ONE * reach, 0.14).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.22).set_delay(0.06)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.26).set_delay(0.1)
+	tw.tween_property(emat, "albedo_color:a", 0.0, 0.22).set_delay(0.08)
 	tw.chain().tween_callback(m.queue_free)
 
 
@@ -1920,8 +1938,8 @@ static func _arc_mesh(half: float, inner: float, sweep: bool) -> Mesh:
 		var a1 := lerpf(half, -half, k1)
 		var o0 := Vector3(-sin(a0), 0.0, -cos(a0))
 		var o1 := Vector3(-sin(a1), 0.0, -cos(a1))
-		var e0 := (0.15 + 0.85 * k0) if sweep else 1.0
-		var e1 := (0.15 + 0.85 * k1) if sweep else 1.0
+		var e0 := (0.35 + 0.65 * k0) if sweep else 1.0
+		var e1 := (0.35 + 0.65 * k1) if sweep else 1.0
 		var ci := Color(1, 1, 1, 0.0 if sweep else 0.55)
 		for v in [[o0 * inner, ci], [o0, Color(1, 1, 1, e0)], [o1, Color(1, 1, 1, e1)],
 				[o0 * inner, ci], [o1, Color(1, 1, 1, e1)], [o1 * inner, ci]]:
