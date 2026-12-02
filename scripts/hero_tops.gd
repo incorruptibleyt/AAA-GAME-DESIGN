@@ -54,7 +54,18 @@ static func dress(skel: Skeleton3D, id: String, style: Dictionary) -> void:
 	var outfit: Dictionary = style.get("outfit", {})
 	var own_hat := bool(style.get("hat", false)) and (style.get("borrow", []) as Array).is_empty()
 	if id == "barbarian" and bear and bear.visible and own_hat:
-		_helm(bear)
+		# Version 542 (12-critic review of 539: "outfits that replace the Barbarian's helmet"):
+		# with an outfit on he wears that outfit's own helm, not the green horned one.
+		# (The bear hood itself comes off under it: its bear face peeked out under the brim.
+		# Its mesh is kept on the hat, to put back for the classic look.)
+		if not bear.has_meta("hood_mesh"):
+			bear.set_meta("hood_mesh", bear.mesh)
+		if BARB_HELM.has(str(outfit.get("key", ""))):
+			bear.mesh = null
+			_outfit_helm(bear, str(outfit.key))
+		else:
+			bear.mesh = bear.get_meta("hood_mesh")
+			_helm(bear)
 	if id == "mage" and wizard and wizard.visible and own_hat and not outfit.has("key"):
 		_stars(wizard)
 	if id == "knight" and helmet and helmet.visible and own_hat and not outfit.has("key"):
@@ -123,6 +134,76 @@ static func _helm(hat: MeshInstance3D) -> void:
 		OutfitShapes._ray(root, 0.1, 0.34, tip, p3, d3, 0.0)
 	FeatHeads.bake(root, "herotop helm")
 	OutfitShapes._keep(root)
+
+
+## Which helm each outfit gives the Barbarian (Version 542), in its own colours.
+const BARB_HELM := {"crimson": "plume", "royal": "plume", "gold": "plume", "legend": "plume",
+	"forest": "wolf", "frost": "wolf", "ivory": "wolf", "bone": "wolf",
+	"shadow": "spiked", "ember": "spiked", "mythic": "spiked", "midnight": "spiked",
+	"diamond": "winged", "sea": "winged", "rose": "winged"}
+
+
+## An outfit's own helm for the Barbarian, in the bear hood's space (as _helm): a plumed
+## captain's helm, a wolf's-head pelt, a spiked war crown or a winged helm.
+static func _outfit_helm(hat: MeshInstance3D, o: String) -> void:
+	var root := _holder(hat)
+	root.name = "HeroTopOutfitHelm"
+	var kind: String = BARB_HELM[o]
+	match kind:
+		"plume":
+			var cap := U.sphere(root, 0.52, _om(o, "a", 0.4), Vector3(0, 0.9, 0.04))
+			cap.scale = Vector3(1.0, 0.7, 1.08)
+			U.cylinder(root, 0.55, 0.12, _om(o, "gold", 0.3, 0.35), Vector3(0, 0.8, 0.04)).scale = Vector3(1.0, 1.0, 1.08)
+			U.box(root, Vector3(0.1, 0.3, 0.06), _om(o, "gold", 0.3, 0.35), Vector3(0, 0.74, 0.6))   # nose guard
+			# a great plume from the crown sweeping back
+			for k in 4:
+				var pl := U.sphere(root, 0.16, _om(o, "b" if k % 2 == 0 else "a_light", 0.7, 0.3), Vector3.ZERO)
+				pl.scale = Vector3(0.9 - 0.1 * k, 0.8, 2.6 - 0.3 * k)
+				pl.position = Vector3(0, 1.32 - 0.05 * k, -0.12 - 0.22 * k)
+				pl.rotation.x = 0.35 + 0.2 * k
+			if o in ["royal", "gold"]:   # little gold crown points round the band
+				for k in 6:
+					var a := TAU * k / 6.0
+					OutfitShapes._ray(root, 0.06, 0.2, _om(o, "gold", 0.3, 0.4), Vector3(sin(a) * 0.54, 0.86, 0.04 + cos(a) * 0.58), Vector3(sin(a) * 0.3, 1, cos(a) * 0.3), 0.0)
+		"wolf":
+			var fur := _om(o, "a", 0.95)
+			var dark := _om(o, "a_dark", 0.95)
+			var cap := U.sphere(root, 0.56, fur, Vector3(0, 0.9, 0.0))
+			cap.scale = Vector3(1.0, 0.72, 1.1)
+			var snout := U.box(root, Vector3(0.32, 0.22, 0.42), fur, Vector3(0, 1.0, 0.5))
+			snout.rotation.x = 0.35
+			U.sphere(root, 0.07, _om(o, "black"), Vector3(0, 1.08, 0.72))   # nose
+			for side in [-1.0, 1.0]:
+				OutfitShapes._ray(root, 0.13, 0.32, dark, Vector3(side * 0.3, 1.18, -0.05), Vector3(side * 0.25, 1, -0.1), 0.0)   # ears
+				U.sphere(root, 0.055, _om(o, "b", 0.3, 0.9), Vector3(side * 0.14, 1.14, 0.46))   # eyes
+				for k in 3:   # fangs over the brow
+					OutfitShapes._ray(root, 0.035, 0.12, _om(o, "bone"), Vector3(side * (0.05 + 0.06 * k), 0.9, 0.62), Vector3(0, -1, 0.15), 0.0)
+			var flap := U.box(root, Vector3(0.8, 0.5, 0.12), fur, Vector3(0, 0.62, -0.5))
+			flap.rotation.x = 0.25
+		"spiked":
+			var cap := U.sphere(root, 0.53, _om(o, "a_dark", 0.4), Vector3(0, 0.9, 0.04))
+			cap.scale = Vector3(1.0, 0.66, 1.08)
+			U.cylinder(root, 0.56, 0.14, _om(o, "b", 0.4, 0.45), Vector3(0, 0.8, 0.04)).scale = Vector3(1.0, 1.0, 1.08)
+			for k in 7:   # a crown of spikes
+				var a := TAU * k / 7.0
+				var at := Vector3(sin(a) * 0.48, 0.92, 0.04 + cos(a) * 0.52)
+				OutfitShapes._ray(root, 0.09, 0.38 if k == 0 else 0.3, _om(o, "b", 0.4, 0.5), at, Vector3(sin(a) * 0.35, 1, cos(a) * 0.35), 0.0)
+		"winged":
+			var cap := U.sphere(root, 0.52, _om(o, "silver", 0.3, 0.2), Vector3(0, 0.9, 0.04))
+			cap.scale = Vector3(1.0, 0.7, 1.08)
+			U.cylinder(root, 0.55, 0.1, _om(o, "a", 0.4, 0.3), Vector3(0, 0.82, 0.04)).scale = Vector3(1.0, 1.0, 1.08)
+			U.box(root, Vector3(0.1, 0.12, 0.9), _om(o, "a", 0.4, 0.3), Vector3(0, 1.24, 0.02))   # ridge
+			for side in [-1.0, 1.0]:   # a wing of three feathers out of each side
+				for k in 3:
+					var f := U.box(root, Vector3(0.5 - 0.08 * k, 0.12, 0.2), _om(o, "a_light" if k != 1 else "b", 0.5, 0.35), Vector3.ZERO)
+					f.position = Vector3(side * (0.7 + 0.04 * k), 1.02 + 0.13 * k, -0.08 - 0.08 * k)
+					f.rotation = Vector3(0, side * 0.35, side * (0.45 + 0.22 * k))
+	FeatHeads.bake(root, "herotop helm " + o)
+	OutfitShapes._keep(root)
+
+
+static func _om(o: String, tone: String, rough := 0.6, glow := 0.12) -> Material:
+	return OutfitShapes._m(o, tone, rough, glow)
 
 
 ## v390 (review v388 fix 2): the Knight's helm gets a tall red crest from brow to nape, so
