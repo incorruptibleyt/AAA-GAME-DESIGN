@@ -444,7 +444,9 @@ func _offer_buttons() -> void:
 	_wear.disabled = not owned and not afford
 	_wear.text = ("TAKE IT OFF" if legend and _offer.get("worn", false) else "WEAR IT") if owned else (("BUY  %s" if afford else "%s") % Hud.thousands(int(_offer.price)))
 	if legend and owned:
-		_prize.text = "Every hero wears it now." if _offer.get("worn", false) else "Put it on, and all four heroes wear it."   # (v456: under YOURS!, not "Yours!" twice)
+		# (v551, review of 539 fix 9: "every hero" was said twice, here and in the line under
+		# the title; this line now says what to do)
+		_prize.text = "Worn now, on every run." if _offer.get("worn", false) else "Yours for good. Tap WEAR IT."
 	else:
 		_prize.text = "Yours! Wear it any time on the Style screen." if owned else \
 				("Buy it once, keep it for good." if afford else ("Every run earns coins." if int(_offer.price) > 0 else ""))   # (v439: the bar under it shows how far)
@@ -502,7 +504,7 @@ func offer_bought(coins_left: int) -> void:
 	_head.text = "UNLOCKED!" if legend else "YOURS!"
 	_flash = 1.0 if legend else 0.8
 	_pop = 1.0
-	_white_flash(0.85 if legend else 0.4, 0.9 if legend else 0.4)
+	_white_flash(0.6 if legend else 0.4, 0.35 if legend else 0.4)   # (v551: was 0.85 for 0.9 s on a Vault look: a milky veil hid the prize for half the moment)
 	if _offer.look.size() >= 2:
 		_look.reveal(str(_offer.look[0]))
 	Sfx.play("victory", 0.8)
@@ -533,7 +535,7 @@ func _vault_moment() -> void:
 	later.tween_interval(0.9)
 	later.tween_callback(func() -> void:
 		Sfx.play("upgrade", 0.9)
-		_white_flash(0.35, 0.3))
+		_white_flash(0.2, 0.2))
 	later.tween_interval(0.7)
 	later.tween_callback(func() -> void:
 		_wear.disabled = false
@@ -581,7 +583,11 @@ class _VaultRing extends Control:
 				continue
 			var a := (1.0 - u) * 0.9
 			draw_arc(centre, 40.0 + far * u, 0.0, TAU, 96, Color(1.0, 0.84, 0.4, a), 18.0 * (1.0 - u) + 3.0, true)
-		draw_circle(centre, 160.0 * (1.0 - t), Color(1.0, 0.95, 0.8, (1.0 - t) * 0.6))
+		# (v551, review of 539 fix 9: this burst was a see-through white bubble over the prize
+		# for most of the moment; now a quick flash that is gone within a fifth of it)
+		var burst := 1.0 - smoothstep(0.0, 0.18, t)
+		if burst > 0.0:
+			draw_circle(centre, 160.0 * burst, Color(1.0, 0.95, 0.8, burst * 0.5))
 
 
 func _next_feat() -> void:

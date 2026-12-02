@@ -73,6 +73,13 @@ var _lid_vel := Vector3.ZERO
 var _lid_spin := Vector3.ZERO
 var _token: Node3D
 var _coin: Node3D
+var _heap: Node3D   # (v551: the heap at the coin's foot)
+## Where the heap's coins lie, in the order they are added (lowest first).
+const PILE := [Vector3(-0.2, -0.36, 0.06), Vector3(0.2, -0.36, 0.04), Vector3(0.0, -0.37, 0.16),
+	Vector3(-0.34, -0.38, -0.04), Vector3(0.34, -0.38, -0.02), Vector3(-0.12, -0.32, 0.12),
+	Vector3(0.13, -0.32, 0.1), Vector3(-0.27, -0.33, 0.12), Vector3(0.28, -0.33, 0.1), Vector3(0.0, -0.3, 0.2)]
+## How many of them each rarity shows (common, rare, super rare, epic, legendary).
+const PILE_BY_TIER := [0, 3, 5, 7, 10]
 var _gem: MeshInstance3D
 var _gem_own: StandardMaterial3D
 var _star3: MeshInstance3D     # a Lucky Start
@@ -365,6 +372,24 @@ func _build_token() -> void:
 	_put(_coin, face, _bronze)
 	_put(_coin, sk, _bright)
 	_put(_coin, dk, _unlit(Color(0.3, 0.13, 0.02)))
+	# Version 551 (review of 539, fix 9: "a coin prize is one flat skull coin, the same for
+	# +31 and +50"): a heap of smaller coins at the great coin's foot, bigger with the drop's
+	# rarity (none for a common, ten for a legendary), shown in `arrive`.
+	_heap = Node3D.new()
+	_coin.add_child(_heap)
+	var small := CylinderMesh.new()
+	small.top_radius = 0.13
+	small.bottom_radius = 0.13
+	small.height = 0.04
+	small.radial_segments = 20
+	small.rings = 1
+	for i in PILE.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = small
+		mi.material_override = rim_gold if i % 3 != 1 else _bright
+		mi.position = PILE[i]
+		mi.rotation = Vector3(0.25 * sin(i * 2.3), i * 1.1, 0.25 * cos(i * 1.7))
+		_heap.add_child(mi)
 	# A Lucky Start: a cut star, in the drop's own colour.
 	var star := _new_st()
 	var sp := PackedVector2Array()
@@ -716,6 +741,9 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 	_token_light.light_color = col.lightened(0.5)
 	# What the hand holds out is what was won.
 	_coin.visible = _prize == "coins"
+	var heap: int = PILE_BY_TIER[clampi(tier, 0, PILE_BY_TIER.size() - 1)]
+	for i in _heap.get_child_count():
+		(_heap.get_child(i) as Node3D).visible = i < heap
 	_star3.visible = _prize == "lucky"
 	_arrow.visible = _prize == "armory"
 	_hero_at.visible = _prize == "look" and _hero != null

@@ -655,6 +655,7 @@ class Show extends Node3D:
 	var _foe: CharacterVisual
 	var _hero: Node3D
 	const CYCLE := 3.0
+	const SOUL_CYCLE := 2.0
 	const AT := Vector3(-1.3, 0.0, 0.4)
 	const FALL := 1.45
 
@@ -705,7 +706,7 @@ class Show extends Node3D:
 		# it shows: a quarter of the picture's width right of the hero, never past 80% of it.)
 		var vs := get_viewport().get_visible_rect().size
 		var hx := cam.unproject_position(hp).x
-		var want := minf(hx + vs.x * 0.36, vs.x * 0.84)
+		var want := minf(hx + vs.x * 0.42, vs.x * 0.86)   # (v551: was 0.36; the Knight's pauldron hid the skeleton)
 		var lo := 0.4
 		var hi := 3.0
 		for i in 20:
@@ -730,8 +731,12 @@ class Show extends Node3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
-		var k := fmod(_t, CYCLE)
-		var was := k - delta
+		# (v551, review of 539 fix 9: "5 of 6 Soul Harvest frames show only a skeleton beside
+		# the knight": its ghost lives about a second of the 3 s round. On the pedestal the
+		# Soul Harvest round runs faster and lets two ghosts rise, so one is nearly always up.)
+		var pace := CYCLE / SOUL_CYCLE if kind == "soul_harvest" else 1.0
+		var k := fmod(_t * pace, CYCLE)
+		var was := k - delta * pace
 		# (v492: placed afresh at the start of each round, while it is out of sight: placed
 		# once, on the first frame, it kept the spot worked out from where the stage's camera
 		# was before it glided in, and lay behind the hero's legs for good)
@@ -745,6 +750,8 @@ class Show extends Node3D:
 				# (v504: the stage opens with the column already standing, for the first look)
 				(LegendFinish.last_jackpot as LegendFinish.Jackpot)._t = LegendFinish.Jackpot.COLUMN_RISE + 0.3
 			_primed = true
+		if kind == "soul_harvest" and was < 1.6 and k >= 1.6:
+			LegendFinish.play(kind, _skull.global_position - Vector3(0, 0.1, 0), get_parent().get_parent() as Node3D, _hero)   # (a second ghost from the fallen bones)
 		# It falls on its back where it stood while the finisher plays, crumbles away, and
 		# a new one pops up. (Its own death throws it a metre back, out of the picture.)
 		var flat := smoothstep(0.95, 1.12, k) * (0.0 if k >= 2.35 else 1.0)
