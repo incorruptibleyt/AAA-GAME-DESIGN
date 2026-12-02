@@ -256,6 +256,7 @@ uniform float ledge = 0.0;
 uniform vec2 shift = vec2(0.0);
 uniform float dim = 1.0;
 uniform float low_gfx = 0.0;   // (v409: 1 on Low graphics, the floor paints its own light)
+uniform float low_warm = 0.0;   // (v564: 1 on a gold, sand or lava floor; Low keeps its colour there)
 // Version 337: calmer floors. The floor stone's usual brightness (0 = leave as drawn), how
 // deep darker marks may stay (share of their depth) and how much colour is kept.
 uniform float calm_mid = 0.0;
@@ -1700,7 +1701,7 @@ void fragment() {
 			float fl = 0.85 + 0.15 * sin(TIME * 6.3 + float(i) * 1.7) * sin(TIME * 2.9 + float(i) * 4.1);
 			tpool += (1.0 - smoothstep(0.0, 4.2, d)) * fl;
 		}
-		c *= 1.0 + torch_glow.rgb * tpool * torch_amount * (1.0 + 0.7 * low_gfx);
+		c *= 1.0 + torch_glow.rgb * tpool * torch_amount * (1.0 + 0.7 * low_gfx * (1.0 - 0.85 * low_warm));
 	}
 
 	if (low_gfx > 0.0) {
@@ -1711,8 +1712,11 @@ void fragment() {
 		float mid = 1.0 - smoothstep(1.5, 8.5, length(pos * vec2(1.25, 0.62)));
 		c *= 1.0 + low_gfx * 0.42 * mid;
 		float lum = dot(c, vec3(0.3, 0.59, 0.11));
-		c = mix(vec3(lum), c, 1.0 + 0.3 * low_gfx);
-		c = max((c - 0.16) * (1.0 + 0.14 * low_gfx) + 0.16, 0.0);
+		// (v564, review of 552 fix 10: on the warm floors the torches' orange on orange stone
+		// and the flat light made a brown haze, the Tomb's gold went khaki: there the pools are
+		// weaker and the colour and contrast stronger)
+		c = mix(vec3(lum), c, 1.0 + (0.3 + 0.4 * low_warm) * low_gfx);
+		c = max((c - 0.16) * (1.0 + (0.14 + 0.2 * low_warm) * low_gfx) + 0.16, 0.0);
 	}
 	ALBEDO = clamp(c * dim, 0.0, 1.0);
 	ROUGHNESS = rough;
@@ -2513,11 +2517,19 @@ static func _box_shadow_tex() -> ImageTexture:
 	return _box_tex
 
 
+## v564: the warm floors, where Low's painted light turned the colour to brown haze.
+const WARM_LOW := ["Ember Catacomb", "Sandfall Tomb", "Clockwork Foundry", "Furnace Catacomb", "Gilded Crypt", "Sunken Gold Vault", "Candlelit Library"]
+
+static func low_warm() -> float:
+	return 1.0 if str(Floors.current().get("name", "")) in WARM_LOW else 0.0
+
+
 static func _set_low(n: Node, v: float) -> void:
 	if n is MeshInstance3D:
 		var m := (n as MeshInstance3D).material_override
 		if m is ShaderMaterial and (m as ShaderMaterial).shader and (m as ShaderMaterial).shader.code.contains("low_gfx"):
 			(m as ShaderMaterial).set_shader_parameter("low_gfx", v)
+			(m as ShaderMaterial).set_shader_parameter("low_warm", low_warm())
 	for c in n.get_children():
 		if c is Node3D:
 			_set_low(c, v)

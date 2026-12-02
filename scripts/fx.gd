@@ -1199,10 +1199,13 @@ void fragment() {
 	// (they start out from under the hero's feet: thin cracks right at the body read as legs)
 	float line = (1.0 - smoothstep(w * 0.45, w, d)) * step(r, len) * smoothstep(0.2, 0.3, r);
 	float pit = burn * (1.0 - smoothstep(0.1, 0.75, r)) * 0.6;
-	float hot = (1.0 - smoothstep(0.0, 0.45, t)) * (1.0 - smoothstep(w * 0.1, w * 0.55, d)) * step(r, len);
-	vec3 dark = vec3(0.04, 0.025, 0.02);
+	float hot = (1.0 - smoothstep(0.0, 0.6, t)) * (1.0 - smoothstep(w * 0.1, w * 0.55, d)) * step(r, len);
+	// (v564, review of 552 fix 10: "a black soot crater with black cracks covers a third of
+	// the floor": the cracks cool to a dim ember of their colour, not black, and are gone
+	// sooner, from the outside in)
+	vec3 dark = mix(vec3(0.05, 0.03, 0.025), glow.rgb * 0.3, 0.6);
 	vec3 c = mix(dark, mix(glow.rgb, vec3(1.0), 0.25), hot);
-	float fade = 1.0 - smoothstep(0.55, 1.0, t);
+	float fade = 1.0 - smoothstep(0.35, 0.8, t + r * 0.15);
 	ALBEDO = c;
 	ALPHA = clamp(max(line * 0.95, pit * 0.75) * fade, 0.0, 1.0);
 }
