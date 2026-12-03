@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03k"
+const BUILD := "2026-12-03l"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1720,6 +1720,16 @@ const HERO_HEAD := 1.9
 ## The title screen's lobby camera looks down at this angle (the fight camera is steeper),
 ## so the hero is seen from the front, and makes the hero this tall (a share of the free space).
 const LOBBY_PITCH := 24.0
+## v580 (review of 567, fix 8: "with the Mage the camera looks down on the hat brim, so the
+## hero has no face"): lower for the Mage, so the face shows under the brim.
+const LOBBY_PITCH_MAGE := 14.0
+
+func _lobby_pitch() -> float:
+	if hero != null and is_instance_valid(hero) and hero.hero_id == "mage":
+		return float(OS.get_environment("LOBBY_PITCH_MAGE")) if OS.has_environment("LOBBY_PITCH_MAGE") else LOBBY_PITCH_MAGE
+	return LOBBY_PITCH
+
+
 const LOBBY_FILL := 0.86   # (v537: was 0.95, for the King raising his sword over them; v410: was 0.8)
 const LOBBY_FACE_KING := 0.5
 ## v557: each hero's guard against the title's King (as on the Heroes screen's stage).
@@ -1744,7 +1754,7 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 	var px := clampf(minf(space.size.y * LOBBY_FILL, vp.x * 0.46), vp.y * 0.16, vp.y * 0.42)
 	var d := 1.9 * cos(pitch) * vp.y / (2.0 * tan_half * px)
 	var b := Basis.from_euler(Vector3(-pitch, 0, 0))
-	var centre := hero.global_position + Vector3(0, 0.95, 0)
+	var centre := hero.global_position + Vector3(_lobby_shift(), 0.95, 0)
 	var below := (space.get_center().y - vp.y * 0.5) / vp.y * 2.0 * d * tan_half
 	var pos := centre + b.z * d + b.y * below
 	# Version 388 (visual review of v383, fix 10): a safe box. Everything the hero wears and
@@ -1841,13 +1851,14 @@ func _lobby_looming(on: bool) -> void:
 		# the hero's shoulder there and the two read as one shape)
 		var vpw := get_viewport().get_visible_rect().size
 		var wide := vpw.x / maxf(vpw.y, 1.0) > 0.62
-		var side := LOBBY_BOSS_AT.x + (0.8 if wide else 0.0)
-		_lobby_boss.global_position = hero.global_position + Vector3(side + _lobby_boss_dx, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz + (1.0 if wide else 0.0))
+		var at := _lobby_boss_at()
+		var side := at.x + (0.8 if wide else 0.0)
+		_lobby_boss.global_position = hero.global_position + Vector3(side + _lobby_boss_dx, 0, at.z + _lobby_boss_dz + (1.0 if wide else 0.0))
 		_lobby_boss.scale = Vector3.ONE * _lobby_boss_s
 		_lobby_face_clear()
 		if first_show:
 			for i in 48:   # (settle his size and step before the first frame he is seen)
-				_lobby_boss.global_position = hero.global_position + Vector3(side + _lobby_boss_dx, 0, LOBBY_BOSS_AT.z + _lobby_boss_dz + (1.0 if wide else 0.0))
+				_lobby_boss.global_position = hero.global_position + Vector3(side + _lobby_boss_dx, 0, at.z + _lobby_boss_dz + (1.0 if wide else 0.0))
 				_lobby_boss.scale = Vector3.ONE * _lobby_boss_s
 				_lobby_face_clear()
 		# Version 537 (review of 519, fix 9: "the King just stands beside the hero; stage a
@@ -1857,6 +1868,9 @@ func _lobby_looming(on: bool) -> void:
 		if not _lobby_posed:
 			_lobby_posed = _lobby_boss.hold_pose(OS.get_environment("KING_POSE") if OS.has_environment("KING_POSE") else LOBBY_KING_POSE, _lobby_pose_at())
 		var ks := Art._find_skeleton(_lobby_boss)
+		if ks and not _lobby_left_done and (LOBBY_KING_LEFT or OS.has_environment("KING_LEFT")):
+			_lobby_left_done = true
+			_lobby_sword_to_left(ks)
 		if ks:
 			for c in ks.get_children():
 				if c is BoneAttachment3D and str((c as BoneAttachment3D).bone_name).begins_with("handslot"):
@@ -1879,8 +1893,8 @@ func _lobby_looming(on: bool) -> void:
 ## over his head; raised, its tip reached the logo first and he had to shrink smaller than
 ## the hero on 16:9 and wide phones; v549: caught at the end of the sweep, the blade out
 ## level behind the hero's head, since drawn back at 0.25 it lay across the hero's body)
-const LOBBY_KING_POSE := "1H_Melee_Attack_Slice_Horizontal"
-const LOBBY_KING_AT := 0.75
+const LOBBY_KING_POSE := "Cheer"   # (v580, review of 567 fix 8: his sword raised high and his jaw open in a roar, beside the hero; the swept blade lay across the hero on every hero)
+const LOBBY_KING_AT := 0.4
 const LOBBY_KING_TURN := -0.3   # (v550: turned a little away from the hero, so the swept blade points back past them; v549 0.0 still crossed the hero on 19.5:9; was 0.32)
 const LOBBY_KING_LOOM := 1.7   # (v557: how many times the hero's height he stands, crown to boots)
 const LOBBY_KING_MAX := 1.5   # (v548: was 0.85, v537: 0.7; looming over the hero, not beside them)
@@ -1891,7 +1905,52 @@ func _lobby_pose_at() -> float:
 	return float(OS.get_environment("KING_POSE_AT")) if OS.has_environment("KING_POSE_AT") else LOBBY_KING_AT   # (lab only)
 
 
-const LOBBY_BOSS_AT := Vector3(1.8, 0, -1.9)   # (v548, review of 539 fix 6: nearly beside the hero, so his feet sit low and he can stand big under the logo on every phone; was -3.7, a small figure far behind on 16:9 and wide phones)
+## v580: the King holds his sword in his far hand on the title (his right hand is on our left,
+## the hero's side, so any pose put the blade across the hero).
+const LOBBY_KING_LEFT := false
+var _lobby_left_done := false
+
+func _lobby_sword_to_left(ks: Skeleton3D) -> void:
+	var right: BoneAttachment3D = null
+	var left: BoneAttachment3D = null
+	for c in ks.get_children():
+		if c is BoneAttachment3D:
+			var b := str((c as BoneAttachment3D).bone_name)
+			if b == "handslot.r":
+				right = c
+			elif b == "handslot.l":
+				left = c
+	if right == null or ks.find_bone("handslot.l") < 0:
+		return
+	if left == null:
+		left = BoneAttachment3D.new()
+		ks.add_child(left)
+		left.bone_name = "handslot.l"
+	for w in right.get_children():
+		if w is Node3D:
+			var keep := (w as Node3D).transform
+			w.reparent(left, false)
+			(w as Node3D).transform = keep
+
+
+## Version 580 (12-critic review of 567, fix 8: "the hero stands in front of the King and the
+## two merge into one lump; his blade runs through the hero"): the camera looks a little to
+## the hero's right, so the hero stands left of the middle and the King beside them, not
+## behind them (LOBBY_BOSS_AT), with his sword in his far hand.
+const LOBBY_SHIFT := 1.2
+
+func _lobby_shift() -> float:
+	return float(OS.get_environment("LOBBY_SHIFT")) if OS.has_environment("LOBBY_SHIFT") else LOBBY_SHIFT   # (lab: env)
+
+
+func _lobby_boss_at() -> Vector3:
+	if OS.has_environment("KING_AT"):   # (lab only: "x,z")
+		var p := OS.get_environment("KING_AT").split(",")
+		return Vector3(float(p[0]), 0.0, float(p[1]))
+	return LOBBY_BOSS_AT
+
+
+const LOBBY_BOSS_AT := Vector3(3.0, 0, -0.8)   # (v580: beside the hero, was (1.8, -1.9) behind their shoulder)   # (v548, review of 539 fix 6: nearly beside the hero, so his feet sit low and he can stand big under the logo on every phone; was -3.7, a small figure far behind on 16:9 and wide phones)
 var _lobby_boss_s := 0.85
 ## v441: how far he steps toward us (lower on the screen) when shrinking alone can't bring
 ## his face under the logo (the Rogue's title on 16:9 and wide phones).
@@ -2422,7 +2481,7 @@ func _place_camera() -> void:
 	if _lobby > 0.0:
 		# The title screen's lobby: lower and in close, the hero filling the space between
 		# the words at the top and the buttons at the bottom.
-		var lp := deg_to_rad(LOBBY_PITCH)
+		var lp := deg_to_rad(_lobby_pitch())
 		pos = pos.lerp(_lobby_camera_position(lp), _lobby)
 		_camera.rotation = Vector3(-lerpf(p, lp, _lobby), 0, 0)
 	if _shake > 0.001:
