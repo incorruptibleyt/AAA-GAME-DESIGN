@@ -44,6 +44,8 @@ var _full_size: Vector2i
 var _root: Node3D
 var _pivot: Node3D
 var _visual: CharacterVisual
+const STAGE_RIM := 0.5
+const STAGE_RIM_POWER := 4.0
 var _ring_mat: StandardMaterial3D
 var _glow_ring: MeshInstance3D
 var _gold_ring: MeshInstance3D
@@ -383,6 +385,14 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 	_visual.aura_boost = 1.8   # the hero is drawn big here: a Master aura's line grows to match
 	_pivot.add_child(_visual)
 	_visual.build(Heroes.look(def, true))
+	# Version 584 (582 review, art ask 4): the edge glow in the hero's colour washed in over
+	# the face up close (the Barbarian's green read as a sickly film on his cheeks and round
+	# his eyes); on the pedestal it only hugs the outline, the back light does the rest.
+	var rim := _visual._tint_mat as ShaderMaterial
+	if rim and rim.get_shader_parameter("power") != null:
+		var rc: Color = rim.get_shader_parameter("rim")
+		rim.set_shader_parameter("rim", Color(rc, rc.a * STAGE_RIM))
+		rim.set_shader_parameter("power", STAGE_RIM_POWER)
 	# Version 230: a hero holding a great two-handed weapon holds it out to the side; the
 	# camera steps back and over so its head (a hammer, a maul, a cleaver) stays in view.
 	_wide = false

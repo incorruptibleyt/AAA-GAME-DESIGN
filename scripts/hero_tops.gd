@@ -42,6 +42,11 @@ static func dress(skel: Skeleton3D, id: String, style: Dictionary) -> void:
 	var bear := _hat(skel, "*Barbarian_Hat*")
 	if bear:
 		_clear(bear)
+		# Version 584 (582 review, art ask 4): the bear hood sat so low its snout and fangs
+		# came down onto his eyes; it sits up on his brow now, his eyes clear under the fangs.
+		if not bear.has_meta("hood_at"):
+			bear.set_meta("hood_at", bear.position)
+		bear.position = bear.get_meta("hood_at") + bear.basis.y * HOOD_LIFT
 	var wizard := _hat(skel, "*Mage_Hat*")
 	if wizard:
 		_clear(wizard)
@@ -80,6 +85,9 @@ static func dress(skel: Skeleton3D, id: String, style: Dictionary) -> void:
 			"barbarian": _fur_pads(chest)
 			"rogue": _guards(chest)
 
+
+## How far the bear hood sits up off the Barbarian's brow (its own up, before its scale).
+const HOOD_LIFT := 0.12
 
 ## How far behind the chest bone the quiver hangs (the chest bone's -z is the back).
 const QUIVER_BACK := -0.42
