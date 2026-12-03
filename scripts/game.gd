@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03zh"
+const BUILD := "2026-12-03zi"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2766,6 +2766,27 @@ func _far_foe_z() -> float:
 	return far
 
 
+## Version 603 (12-critic review of 598, fix 5: "in boss rooms the camera pulls back and the
+## hero shrinks to a hat-sized disc, a quarter of the boss's width"): while a boss fight holds
+## the camera back, the hero is drawn bigger by as much as the camera stepped back, up to
+## HERO_BOSS_MAX, so they keep about the size they have from the camera's own height. Only the
+## drawing grows: their reach, their body for hits and their ring stay as they are.
+const HERO_BOSS_FROM := 1.2    # (the pull at which the hero starts to grow)
+const HERO_BOSS_MAX := 1.32
+var _hero_grow := 1.0
+
+func _hero_boss_size(real_delta: float) -> void:
+	if hero == null or not is_instance_valid(hero.visual):
+		return
+	var want := 1.0
+	if (state == State.PLAYING or state == State.TRANSITION or state == State.PAUSED) and boss_fight_on():
+		want = clampf(_boss_pull / HERO_BOSS_FROM, 1.0, HERO_BOSS_MAX)
+	if absf(want - _hero_grow) < 0.002 and is_equal_approx(hero.visual.scale.x, _hero_grow):
+		return
+	_hero_grow = lerpf(_hero_grow, want, 1.0 - exp(-3.0 * real_delta)) if absf(want - _hero_grow) >= 0.002 else want
+	hero.visual.scale = Vector3.ONE * _hero_grow
+
+
 func _update_camera(real_delta: float) -> void:
 	var pull_goal := 1.0
 	# Version 599 (12-critic review of 598, fix 1: "the Cinder Colossus opens its fight with
@@ -2792,6 +2813,7 @@ func _update_camera(real_delta: float) -> void:
 		_snap_pull = false
 		_boss_pull = pull_goal
 		_cam_focus = _focus_goal()
+	_hero_boss_size(real_delta)
 	var lobby := state == State.TITLE and hud.title_visible() and hero != null
 	_lobby = lerpf(_lobby, 1.0 if lobby else 0.0, 1.0 - exp(-5.0 * real_delta))
 	if _lobby < 0.002:

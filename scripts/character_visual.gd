@@ -224,7 +224,10 @@ func rim_boost(k: float) -> void:
 		c.a = _rim_alpha * k
 		m.set_shader_parameter("rim", c)
 	if not _aura.is_empty():
-		for o: ShaderMaterial in _outlined.values():
+		for head: ShaderMaterial in _outlined.values():
+			var o := head
+			if float(head.get_shader_parameter("back")) > 0.0 and head.next_pass is ShaderMaterial:
+				o = head.next_pass as ShaderMaterial   # (v603: the bright line, not the dark one under it)
 			if _aura_width < 0.0:
 				_aura_width = float(o.get_shader_parameter("width"))
 			o.set_shader_parameter("width", _aura_width * (1.0 + 0.25 * (k - 1.0)))
@@ -1068,7 +1071,7 @@ static func _elite_hit(ink: Color) -> Material:
 		var sh := Shader.new()
 		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
 			+ "uniform vec3 col;\nvoid fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tfloat e = smoothstep(0.4, 0.85, rim);\n\tALBEDO = mix(col, vec3(1.0), e);\n\tALPHA = 0.55 + 0.4 * e;\n}\n"
+			+ "\tfloat e = smoothstep(0.5, 0.88, rim);\n\tALBEDO = mix(col, vec3(1.0), e * 0.6);\n\tALPHA = 0.06 + 0.9 * e;\n}\n"   # (v603, review of 598 fix 5: "elite flash as a rim": a big elite's hit painted its whole body its colour at 55%, a bright blob over the hero in a pile; its edge lights now, the body keeps its look)
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		m.set_shader_parameter("col", Color(ink.r, ink.g, ink.b).lightened(0.35))
@@ -1367,6 +1370,13 @@ void fragment() {
 	# hero's whole shape shows through. The ghost above marks the hidden body, so the line
 	# only draws outside the hero's shape, never across it.
 	var lined := inner as ShaderMaterial
+	# (v603: under a two-tone line the chain starts with the dark under-line; the edge takes
+	# the bright line's colours, with a dark band of its own outside it)
+	var under: ShaderMaterial = null
+	if lined != null and lined.shader == _outline_shader and float(lined.get_shader_parameter("back")) > 0.0 \
+			and lined.next_pass is ShaderMaterial:
+		under = lined
+		lined = lined.next_pass as ShaderMaterial
 	if lined != null and lined.shader == _outline_shader:
 		var edge := ShaderMaterial.new()
 		edge.shader = _edge()
@@ -1376,6 +1386,16 @@ void fragment() {
 		var w = lined.get_shader_parameter("width")
 		edge.set_shader_parameter("width", (float(w) if w != null else OUTLINE_WIDTH) * 1.25)   # a little bolder than the line it covers
 		ghost.next_pass = edge
+		if under != null:
+			var edge_under := ShaderMaterial.new()
+			edge_under.shader = _edge()
+			edge_under.render_priority = 11
+			edge_under.set_shader_parameter("ink", HERO_UNDER_INK)
+			edge_under.set_shader_parameter("ink2", HERO_UNDER_INK)
+			edge_under.set_shader_parameter("width", (float(w) if w != null else OUTLINE_WIDTH) * 1.25 * HERO_UNDER_WIDTH)
+			ghost.next_pass = edge_under
+			edge_under.next_pass = edge
+			edge.render_priority = 12   # (every piece's dark band first, then every bright line over them)
 		edge.next_pass = inner
 	_xrayed[xkey] = head
 	return head
@@ -1483,8 +1503,26 @@ func _with_outline(inner: Material) -> Material:
 		m.set_shader_parameter("shine", 1.0 if _aura.get("shine", false) else 0.0)
 		m.set_shader_parameter("width", AURA_WIDTH * aura_boost)
 	m.next_pass = inner
+	if team_line:
+		# Version 603 (12-critic review of 598, fix 5: "a thick two-tone outline that boss light
+		# never tints"): under the hero's bright line, a wider dark one, so the hero's shape is
+		# cut out of a gold boss glow, a lit floor or a pale pile as well as a dark one. Both
+		# are drawn unlit: no light in the room tints them.
+		var under := outline_material()
+		under.set_shader_parameter("ink", HERO_UNDER_INK)
+		under.set_shader_parameter("ink2", HERO_UNDER_INK)
+		under.set_shader_parameter("width", float(m.get_shader_parameter("width")) * HERO_UNDER_WIDTH)
+		under.set_shader_parameter("back", 0.12)
+		under.next_pass = m
+		_outlined[inner] = under
+		return under
 	_outlined[inner] = m
 	return m
+
+
+## v603: the hero's dark under-line, and how many times wider than the bright line it is.
+const HERO_UNDER_INK := Color(0.03, 0.02, 0.05)
+const HERO_UNDER_WIDTH := 1.7
 
 
 ## The mesh drawn again, inside out and pushed out a few pixels along its normals, in dark
@@ -1501,8 +1539,16 @@ uniform vec4 ink2 : source_color = vec4(0.07, 0.035, 0.1, 1.0);
 uniform float cycle = 0.0;
 uniform float shine = 0.0;
 uniform float width = 0.0026;
+uniform float back = 0.0;
 void vertex() {
-	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 clip = PROJECTION_MATRIX * vp;
+	// (v603: the hero's dark under-line sits a little behind their bright line, so the bright
+	// one wins where both are drawn and only the dark band past it shows)
+	if (back > 0.0) {
+		vec4 cb = PROJECTION_MATRIX * (vp - vec4(0.0, 0.0, back, 0.0));
+		clip.z = cb.z / cb.w * clip.w;
+	}
 	vec3 n = mat3(MODELVIEW_MATRIX) * NORMAL;
 	vec2 d = (PROJECTION_MATRIX * vec4(n, 0.0)).xy;
 	float len = length(d);

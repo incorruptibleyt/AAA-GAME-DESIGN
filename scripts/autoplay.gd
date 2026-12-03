@@ -51,6 +51,7 @@ var _more_shot := false
 var _more_busy := false
 var _shopped := false
 var _gallery_t := -1.0
+var _pile: PackedStringArray = []
 var _paused_once := false
 var _card_pause := 0   # v600 'cardpause': 1 = waiting, 2 = paused over the cards, 3 = done
 var _dumped_room := -1
@@ -170,6 +171,9 @@ func _ready() -> void:
 			Game.coins = int(a.substr(6))
 		elif a == "elites":
 			elites = true
+		elif a.begins_with("pile="):   # v603: a still pile of skeletons on the hero (kinds, the first ones elites)
+			gallery = true
+			_pile = a.substr(5).split(",")
 		elif a == "spiderroom":
 			# Test the spider rooms: make the first rooms the spider nest and spider hall.
 			Game._run[0] = Layouts.MEDIUM[0]
@@ -973,6 +977,34 @@ func _gallery_step(delta: float) -> void:
 				h.rotation.y = PI
 			Game.hero.place_at(Vector3(0, 0, 30))
 			Game.state = Game.State.TRANSITION
+			return
+		if not _pile.is_empty():
+			# Version 603 (review of 598, fix 5: "the hero lost in elite piles"): the hero at the
+			# room's middle with skeletons pressed round them (one on the camera's side, one each
+			# side, one behind), elites where the kind ends in "!" (burst, ward, fury); a hit on the
+			# camera-side one and on the hero after a second; pictures at 1.0, 1.5 and 2.2 s.
+			Game.hero.place_at(Vector3(0, 0, 3.0))
+			var spots := [Vector3(0.15, 0, 3.95), Vector3(-0.95, 0, 3.2), Vector3(0.95, 0, 2.9), Vector3(-0.2, 0, 2.0)]
+			var moves := ["burst", "ward", "fury", "split"]
+			var made: Array = []
+			for i in mini(_pile.size(), spots.size()):
+				var k := _pile[i]
+				var e := Game.spawn_enemy(k.trim_suffix("!"), spots[i])
+				if k.ends_with("!"):
+					e.make_elite(moves[i])
+				e.look_at(Vector3(0, e.global_position.y, 3.0), Vector3.UP, true)
+				made.append(e)
+			Game.state = Game.State.TRANSITION   # everyone stands still
+			Game._snap_camera()
+			get_tree().create_timer(1.0).timeout.connect(_shot)
+			get_tree().create_timer(1.2).timeout.connect(func():
+				if not made.is_empty() and is_instance_valid(made[0]):
+					made[0].take_damage(1.0, Vector3(0, 0, 1), 0.0)
+				Game.hero.take_damage(1.0, Vector3(0, 0, -1), 0.0))
+			get_tree().create_timer(1.3).timeout.connect(_shot)
+			get_tree().create_timer(2.2).timeout.connect(_shot)
+			get_tree().create_timer(2.6).timeout.connect(get_tree().quit)
+			_gallery_t = 200.0
 			return
 		if _props:
 			# The floor's own props: a near corner and wall, the other wall, then the far end
