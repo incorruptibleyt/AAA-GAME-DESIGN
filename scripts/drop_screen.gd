@@ -677,27 +677,55 @@ func _open_all() -> void:
 	var coins := 0
 	var looks := 0
 	var extras := 0
+	var total := 0
+	var reel: Array = []
 	for r: Dictionary in all:
-		if r == best:
+		total += int(r.get("coins", 0))
+		if str(r.get("kind", "")) == "look" and r.has("preview"):
+			if is_same(r, best):
+				reel.push_front(r)
+			else:
+				reel.append(r)
+		if is_same(r, best):
 			continue
 		coins += int(r.get("coins", 0))
 		match str(r.get("kind", "")):
 			"look": looks += 1
 			"coins": pass
 			_: extras += 1
+	# Version 589 (12-critic review of 582, fix 2: "OPEN ALL never moves the purse, and hides 11
+	# looks"): the purse starts from what you had before the drops, and every coin they held
+	# flies into it at the reveal, whatever the best prize was. Every new look is shown in turn
+	# on the hero (a reel, WEAR IT wears the one on show), and the summary is two short lines.
+	if total > 0:
+		_set_purse(maxi(0, Game.coins - total))
 	var out := best.duplicate()
-	var lines: Array[String] = []
+	var line_a := "%d drops opened" % all.size()
+	var line_b: Array[String] = []
 	if str(best.get("kind", "")) == "coins":
 		out.coins = int(best.get("coins", 0)) + coins
 		out.text = "+%s COINS" % Hud.thousands(int(out.coins))
-	elif coins > 0:
-		lines.append("+%s coins" % Hud.thousands(coins))
-	if looks > 0:
-		lines.append("%d more new look%s" % [looks, "" if looks == 1 else "s"])
+	else:
+		if coins > 0:
+			line_a += "  ·  +%s coins" % Hud.thousands(coins)
+			out.batch_coins = coins
+		if str(best.get("kind", "")) == "look":
+			out.text = str(out.text).split("\n")[0]
+	if reel.size() >= 2:
+		out.reel = reel
+		if str(best.get("kind", "")) == "look":
+			# (the count is in "NEW LOOK 1 of 11", so the summary stays one line under it)
+			out.text = "NEW LOOK 1 of %d: %s" % [reel.size(), str(out.text).trim_prefix("NEW LOOK: ")]
+		else:
+			line_b.append("%d new looks" % reel.size())
+	elif looks > 0:
+		line_b.append("%d more new look%s" % [looks, "" if looks == 1 else "s"])
 	if extras > 0:
-		lines.append("%d more prize%s" % [extras, "" if extras == 1 else "s"])
-	var head := "%d drops opened" % all.size()
-	out.text = str(out.text) + "\n" + head + ((": " + ", ".join(lines)) if not lines.is_empty() else "")
+		line_b.append("%d more prize%s" % [extras, "" if extras == 1 else "s"])
+	if str(best.get("kind", "")) == "look" and not line_b.is_empty():
+		line_a += "  ·  " + "  ·  ".join(line_b)
+		line_b.clear()
+	out.text = str(out.text) + "\n" + line_a + ("\n" + "  ·  ".join(line_b) if not line_b.is_empty() else "")
 	_begin_open(out)
 
 
@@ -851,6 +879,40 @@ func _tap() -> void:
 				close()
 
 
+## v589: OPEN ALL's look reel. Each new look takes a turn on the hero, 1.8 s each, with its
+## name and count on the first line; WEAR IT wears the one on show.
+var _reel_i := 0
+var _reel_t := 0.0
+
+func _tick_reel(delta: float) -> void:
+	var reel: Array = _result.get("reel", [])
+	var held := _staged and _chest.holds_look()
+	if _step != Step.OPEN or reel.size() < 2 or not (_look.visible or held):
+		return
+	if _look.visible and _look.revealing():
+		return
+	_reel_t += delta
+	if _reel_t < 1.8:
+		return
+	_reel_t = 0.0
+	_reel_i = (_reel_i + 1) % reel.size()
+	var e: Dictionary = reel[_reel_i]
+	_result.look = e.get("look", [])
+	_result.hero = e.get("hero", "")
+	_result.preview = e.get("preview", {})
+	if held:
+		_chest.swap_look(_result.preview, str(_result.look[0]) if (_result.look as Array).size() >= 1 else "")
+	else:
+		_look.show_hero(_result.preview, false)
+		if (_result.look as Array).size() >= 2:
+			_look.reveal(str(_result.look[0]), true)
+	var lines := _prize.text.split("\n")
+	lines[0] = "NEW LOOK %d of %d: %s" % [_reel_i + 1, reel.size(), str(e.get("text", "")).split("\n")[0].trim_prefix("NEW LOOK: ")]
+	_prize.text = "\n".join(lines)
+	_wear.disabled = false
+	_wear.text = "WEAR IT"
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -861,6 +923,7 @@ func _process(delta: float) -> void:
 	if _burst > 0.0:
 		_burst = move_toward(_burst, 0.0, delta * 1.4)
 		_fx.queue_redraw()
+	_tick_reel(delta)
 	if _step == Step.OPENING:
 		var goal: int = _result.get("tier", 0)
 		var reach := 0
@@ -946,6 +1009,10 @@ func _reveal() -> void:
 	create_tween().tween_property(_prize, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12)
 	if _result.get("kind", "") == "coins" and int(_result.get("coins", 0)) > 0:
 		_coin_shower(int(_result.coins))
+	elif int(_result.get("batch_coins", 0)) > 0:
+		_coin_shower(int(_result.batch_coins), false)   # (v589: OPEN ALL's other coins, into the purse)
+	_reel_i = 0
+	_reel_t = 0.0
 	# Version 122: Epic and Legendary get a bigger moment: the chest lifts and bursts twice
 	# (three times for Legendary) under a beam, the screen flashes white, and a sting plays.
 	if _shown_tier >= 3:
@@ -1022,7 +1089,7 @@ func _set_purse(n: int) -> void:
 
 
 ## Throws `amount` coins out of the chest's mouth, each arcing into the purse.
-func _coin_shower(amount: int) -> void:
+func _coin_shower(amount: int, count := true) -> void:
 	_purse_to = maxi(Game.coins, _purse_shown + amount)
 	var n := clampi(amount / 20, 8, 18)
 	var from := _art.global_position + _art.size * Vector2(0.5, 0.38) - _fx.global_position
@@ -1037,8 +1104,9 @@ func _coin_shower(amount: int) -> void:
 		_flying.append({"a": from, "b": burst, "c": to, "t": -0.3 - i * 0.045, "dur": 0.75,
 				"amt": share, "r": randf_range(17.0, 23.0), "spin": randf_range(-9.0, 9.0)})
 	_ticks = 0
-	_counting = {"from": 0, "to": amount, "t": -0.3, "dur": 0.3 + n * 0.045 + 0.75}
-	_prize.text = "+0 COINS" + _prize_extra
+	if count:
+		_counting = {"from": 0, "to": amount, "t": -0.3, "dur": 0.3 + n * 0.045 + 0.75}
+		_prize.text = "+0 COINS" + _prize_extra
 	_fx.queue_redraw()
 
 

@@ -600,22 +600,41 @@ func begin(goal: int, kind: String, preview := {}, slot := "") -> void:
 	_drop_hero()
 	if style > 0 and kind == "look" and preview.has("key"):
 		# Built now, while the camera is on its way in, so nothing stutters at the burst.
-		_hero = CharacterVisual.new()
-		_hero.outline_me = true
-		_hero_at.add_child(_hero)
-		_hero.build(Heroes.look(preview, true))
-		if preview.has("aura"):
-			if str(preview.aura.get("motif", "")) != "souls":
-				_hero.add_child(Fx.motif(str(preview.aura.get("motif", "wisps")), preview.aura.get("spark", Color.WHITE)))
-			_hero.add_child(LookFx.aura_fx(preview.aura, true))
-		if _hero._anim:
-			_hero._anim.advance(0.0)   # posed now, so they never flash up in a T-pose
-		_hero_id = str(preview.get("id", ""))
-		var ring_col: Color = preview.get("ring", Color.WHITE)
-		LookFx.set_ring(_hero_ring.material_override, ring_col, preview.get("ring2"), str(preview.get("ring_fx", "flow")),
-				int(preview.get("ring_tier", 0)))
-		_hero_pool.albedo_color = Color(ring_col, 0.4)
+		_make_hero(preview)
 	_token.visible = false
+
+
+## v589 (OPEN ALL's look reel): the hand's hero changes into the next new look, in place.
+func swap_look(preview: Dictionary, slot := "") -> void:
+	if not holds_look() or not preview.has("key"):
+		return
+	var was := _hero
+	var pose := was.transform
+	was.queue_free()
+	_hero = null
+	_make_hero(preview)
+	_hero.transform = pose
+	_look_slot = slot
+	_cheered = true
+	_hero.emote(Heroes.get_hero(_hero_id).get("emote", []))   # (each new look gets its own cheer)
+
+
+func _make_hero(preview: Dictionary) -> void:
+	_hero = CharacterVisual.new()
+	_hero.outline_me = true
+	_hero_at.add_child(_hero)
+	_hero.build(Heroes.look(preview, true))
+	if preview.has("aura"):
+		if str(preview.aura.get("motif", "")) != "souls":
+			_hero.add_child(Fx.motif(str(preview.aura.get("motif", "wisps")), preview.aura.get("spark", Color.WHITE)))
+		_hero.add_child(LookFx.aura_fx(preview.aura, true))
+	if _hero._anim:
+		_hero._anim.advance(0.0)   # posed now, so they never flash up in a T-pose
+	_hero_id = str(preview.get("id", ""))
+	var ring_col: Color = preview.get("ring", Color.WHITE)
+	LookFx.set_ring(_hero_ring.material_override, ring_col, preview.get("ring2"), str(preview.get("ring_fx", "flow")),
+			int(preview.get("ring_tier", 0)))
+	_hero_pool.albedo_color = Color(ring_col, 0.4)
 
 
 func _drop_hero() -> void:
