@@ -27,9 +27,9 @@ const SHAPES := {
 	"2H_Crossbow": {"frost": "ice_bow", "gold": "wing_bow", "void": "ring_bow", "crypt": "king_bow"},
 	"Knife": {"ember": "flame_knife"},
 	"Knife_Offhand": {"ember": "flame_knife", "gold": "wing_knife", "void": "void_knife", "crypt": "king_knife"},
-	"1H_Axe": {"frost": "ice_axe"},
-	"1H_Axe_Offhand": {"frost": "ice_axe"},
-	"2H_Axe": {"ember": "magma_maul", "gold": "ram_mace", "void": "moon_axe", "crypt": "king_axe"},
+	"1H_Axe": {"frost": "ice_axe", "twin": "hatchet", "tankard": "cleaver"},
+	"1H_Axe_Offhand": {"frost": "ice_axe", "twin": "hatchet"},
+	"2H_Axe": {"great": "headsman", "ember": "magma_maul", "gold": "ram_mace", "void": "moon_axe", "crypt": "king_axe"},
 }
 ## (Version 253: the Crypt King's arms, finish "crypt", are whole weapons too: CryptArms.)
 ## Shapes added onto the weapon they are built on; every other shape is a whole weapon of its
@@ -99,6 +99,12 @@ static func dress(mi: MeshInstance3D, finish: String) -> void:
 			_ram_mace(root)
 		"moon_axe":
 			_moon_axe(root)
+		"hatchet":
+			_hatchet(root)
+		"headsman":
+			_headsman(root)
+		"cleaver":
+			_cleaver(root)
 		"king_blade", "king_axe", "king_staff", "king_bow", "king_knife":
 			CryptArms.build(root, want)
 	for n in root.find_children("*", "GeometryInstance3D", true, false):
@@ -862,6 +868,82 @@ static func _moon_axe(root: Node3D) -> void:
 	_orb(root, Vector3(0, 1.02, 0.08), 0.14)
 
 
+# ---------------------------------------------------------------- Barbarian's plain arms
+
+## Version 587 (582 review, art ask 7: "Classic, Great axe, Twin axes and Axe and tankard all
+## show the same axe"): the plain Barbarian holds (no finish, `arms` in HeroStyle.HOLDS) each
+## get an axe of their own shape in plain steel, so the Style cards differ by shape, not name.
+## Twin axes: a pair of bearded hatchets, the blade hooked down, a back spike.
+static func _hatchet(root: Node3D) -> void:
+	var still := Node3D.new()
+	root.add_child(still)
+	_rod(still, Vector3(0, -0.3, 0), Vector3(0, 1.0, 0), 0.05, 0.045, _mat("wood"))
+	for y: float in [-0.22, -0.08, 0.06]:
+		_rod(still, Vector3(0, y, 0), Vector3(0, y + 0.08, 0), 0.062, 0.062, _mat("leather"))
+	_slab_part(still, "hatchet blade", PackedVector2Array([Vector2(0.08, 0.98), Vector2(-0.1, 0.96), Vector2(-0.3, 1.02),
+		Vector2(-0.48, 1.12), Vector2(-0.55, 0.95), Vector2(-0.55, 0.6), Vector2(-0.49, 0.4), Vector2(-0.38, 0.5),
+		Vector2(-0.26, 0.66), Vector2(-0.1, 0.74), Vector2(0.08, 0.72)]), 0.04, _mat("steel"))
+	_slab_part(still, "hatchet edge", PackedVector2Array([Vector2(-0.47, 1.12), Vector2(-0.52, 1.16), Vector2(-0.6, 0.95),
+		Vector2(-0.6, 0.6), Vector2(-0.52, 0.36), Vector2(-0.47, 0.42), Vector2(-0.53, 0.6), Vector2(-0.53, 0.95)]), 0.05, _mat("steel edge"))
+	_cone(still, Vector3(0.06, 0.85, 0), Vector3.RIGHT, 0.06, 0.24, _mat("steel"))
+	_rod(still, Vector3(0, 0.98, 0), Vector3(0, 1.06, 0), 0.07, 0.05, _mat("bronze"))
+	FeatHeads.bake(still, "plain hatchet")
+
+
+## Great axe: a headsman's axe. One huge half-moon blade with a hole in it, a hammer back, a
+## spike on top and a bronze pommel on a long wrapped haft.
+static func _headsman(root: Node3D) -> void:
+	var still := Node3D.new()
+	root.add_child(still)
+	_handle(still, -0.45, 1.35, _mat("wood"))
+	for y: float in [-0.3, -0.15, 0.4, 0.55]:
+		_rod(still, Vector3(0, y, 0), Vector3(0, y + 0.09, 0), 0.07, 0.07, _mat("leather"))
+	_slab_part(still, "headsman blade", PackedVector2Array([Vector2(0.06, 1.3), Vector2(-0.2, 1.28), Vector2(-0.52, 1.5),
+		Vector2(-0.8, 1.46), Vector2(-0.9, 1.1), Vector2(-0.85, 0.7), Vector2(-0.62, 0.48), Vector2(-0.42, 0.62),
+		Vector2(-0.2, 0.86), Vector2(0.06, 0.86)]), 0.045, _mat("steel"))
+	_slab_part(still, "headsman edge", PackedVector2Array([Vector2(-0.52, 1.56), Vector2(-0.82, 1.53), Vector2(-0.97, 1.1),
+		Vector2(-0.91, 0.66), Vector2(-0.63, 0.41), Vector2(-0.6, 0.5), Vector2(-0.84, 0.7), Vector2(-0.89, 1.1),
+		Vector2(-0.79, 1.45), Vector2(-0.52, 1.5)]), 0.055, _mat("steel edge"))
+	var hole := CylinderMesh.new()
+	hole.top_radius = 0.1
+	hole.bottom_radius = 0.1
+	hole.height = 0.1
+	hole.radial_segments = 12
+	hole.rings = 1
+	_part(still, hole, _mat("iron"), Vector3(-0.5, 1.08, 0)).rotation.x = PI * 0.5
+	var back := BoxMesh.new()
+	back.size = Vector3(0.3, 0.32, 0.22)
+	_part(still, back, _mat("iron"), Vector3(0.18, 1.08, 0))
+	var pommel := SphereMesh.new()
+	pommel.radius = 0.09
+	pommel.height = 0.18
+	pommel.radial_segments = 8
+	pommel.rings = 4
+	_part(still, pommel, _mat("bronze"), Vector3(0, -0.48, 0))
+	_cone(still, Vector3(0, 1.32, 0), Vector3.UP, 0.07, 0.36, _mat("steel"))
+	FeatHeads.bake(still, "plain headsman")
+
+
+## Axe and tankard: a broad square tavern cleaver with a ring through its corner, short and
+## heavy beside the tankard in the other hand.
+static func _cleaver(root: Node3D) -> void:
+	var still := Node3D.new()
+	root.add_child(still)
+	_rod(still, Vector3(0, -0.2, 0), Vector3(0, 1.0, 0), 0.055, 0.05, _mat("wood"))
+	_rod(still, Vector3(0, -0.24, 0), Vector3(0, -0.14, 0), 0.075, 0.075, _mat("bronze"))
+	_slab_part(still, "cleaver blade", PackedVector2Array([Vector2(0.07, 1.0), Vector2(-0.5, 1.03), Vector2(-0.56, 0.97),
+		Vector2(-0.56, 0.5), Vector2(-0.12, 0.5), Vector2(0.07, 0.58)]), 0.04, _mat("steel"))
+	_slab_part(still, "cleaver edge", PackedVector2Array([Vector2(-0.52, 1.03), Vector2(-0.61, 1.02), Vector2(-0.61, 0.47),
+		Vector2(-0.52, 0.47)]), 0.05, _mat("steel edge"))
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.06
+	ring.outer_radius = 0.1
+	ring.rings = 12
+	ring.ring_segments = 6
+	_part(still, ring, _mat("bronze"), Vector3(-0.38, 0.88, 0)).rotation.x = PI * 0.5
+	FeatHeads.bake(still, "plain cleaver")
+
+
 # ---------------------------------------------------------------- parts
 
 ## A soft flickering flame (Fx.flame, the torches' flame) standing on `at`, about `h` tall.
@@ -1161,6 +1243,24 @@ static func _mat(kind: String) -> Material:
 		"wood":
 			m.albedo_color = Color(0.36, 0.22, 0.13)
 			m.roughness = 0.7
+		"steel":
+			m.albedo_color = Color(0.6, 0.63, 0.68)
+			m.metallic = 0.55
+			m.roughness = 0.35
+		"steel edge":
+			m.albedo_color = Color(0.92, 0.94, 0.97)
+			m.metallic = 0.4
+			m.roughness = 0.2
+			m.emission_enabled = true
+			m.emission = Color(0.7, 0.75, 0.8)
+			m.emission_energy_multiplier = 0.25
+		"leather":
+			m.albedo_color = Color(0.3, 0.17, 0.1)
+			m.roughness = 0.8
+		"bronze":
+			m.albedo_color = Color(0.78, 0.52, 0.26)
+			m.metallic = 0.6
+			m.roughness = 0.3
 		"frost line":
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.albedo_color = Color(0.85, 0.97, 1.0) * 1.15

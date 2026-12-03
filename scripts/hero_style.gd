@@ -96,10 +96,10 @@ const HOLDS := {
 		"emberforged": {"name": "Emberforged greatsword", "hide": ["1H_Sword", "Round_Shield"], "show": ["2H_Sword"], "finish": "ember"},
 	},
 	"barbarian": {
-		"twin_axes": {"name": "Twin axes", "show": ["1H_Axe_Offhand"]},
+		"twin_axes": {"name": "Twin axes", "show": ["1H_Axe_Offhand"], "arms": "twin"},
 		"axe_shield": {"name": "Axe and shield", "show": ["Barbarian_Round_Shield"]},
-		"great_axe": {"name": "Great axe", "hide": ["1H_Axe"], "show": ["2H_Axe"]},
-		"tankard": {"name": "Axe and tankard", "show": ["Mug"]},
+		"great_axe": {"name": "Great axe", "hide": ["1H_Axe"], "show": ["2H_Axe"], "arms": "great"},
+		"tankard": {"name": "Axe and tankard", "show": ["Mug"], "arms": "tankard"},
 		"frostforged": {"name": "Frostforged twin axes", "show": ["1H_Axe_Offhand"], "finish": "frost"},
 		"emberforged": {"name": "Emberforged great axe", "hide": ["1H_Axe"], "show": ["2H_Axe"], "finish": "ember"},
 	},
@@ -786,6 +786,7 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 	# The weapon's material (LookFx.weapon): its finish, and a worn Glow's colour running
 	# along it (version 172: a Glow was only a ring and a faint edge light).
 	style.finish = str(hold.get("finish", ""))
+	style.arms = str(hold.get("arms", ""))   # v587: a plain hold's own weapon shape (ForgedArms)
 	# A pale outfit (ivory, bone, ghost white, polished gold) is close to white already: the
 	# glow's line is softer on it, or the two add up to a white blob (version 175).
 	if style.has("outfit"):
@@ -872,7 +873,7 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 	# it a lit edge, and weapons are a quarter bigger: from the camera above they could not
 	# be seen at all.)
 	var cover = outfit.get("a") if outfit.get("a") is Color else CLASSIC_OUTFIT.get(id, Color(0.3, 0.22, 0.55))
-	_arm(skel, str(style.get("finish", "")), style.get("enchant"), cover, float(style.get("weapon_size", WEAPON_SIZE)))
+	_arm(skel, str(style.get("finish", "")), style.get("enchant"), cover, float(style.get("weapon_size", WEAPON_SIZE)), str(style.get("arms", "")))
 	for extra: String in style.get("extras", []):
 		_extra(skel, id, extra, bool(style.get("hat", false)), float(style.get("hat_h", 0.45)), style)
 	HeroTops.dress(skel, id, style)   # version 369: each hero's own top, seen from the run camera
@@ -881,7 +882,7 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 
 
 ## Everything in the hero's hands takes the weapon material (LookFx.weapon).
-static func _arm(skel: Skeleton3D, finish: String, glow: Variant, book: Variant = null, big := WEAPON_SIZE) -> void:
+static func _arm(skel: Skeleton3D, finish: String, glow: Variant, book: Variant = null, big := WEAPON_SIZE, arms := "") -> void:
 	for c in skel.get_children():
 		var att := c as BoneAttachment3D
 		if att == null or not str(att.bone_name).begins_with("handslot"):
@@ -903,7 +904,7 @@ static func _arm(skel: Skeleton3D, finish: String, glow: Variant, book: Variant 
 						_tankard(mi, skel)
 				# v228-231: forged, gilded and void weapons have their own shapes (last, so a
 				# whole new weapon can hide what was added onto the one it replaces)
-				ForgedArms.dress(mi, finish)
+				ForgedArms.dress(mi, finish if finish != "" else arms)
 
 
 ## The Knight's crest shield (version 177) was a blank cream slab: it gets a crest on its
