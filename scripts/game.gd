@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03v"
+const BUILD := "2026-12-03w"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3724,6 +3724,7 @@ func _back_to_title(keep_run := false) -> void:
 		_open_event()
 	await _fade(1.0, 0.0, 0.4)
 	_maybe_event_splash()
+	_ask_reports_on_title(1.2)   # v591: after a win, the reports question comes here, not over VICTORY
 	_ask_reminders_on_title()
 
 
@@ -5641,7 +5642,9 @@ func _win() -> void:
 	# Version 568 (report check of Dec 2): asked on the tutorial's win screen again. Waiting
 	# for the third run (v306) meant 5 of 12 new players left before being asked, so the
 	# reports never said which phone they had. (Version 142 had moved it off this screen.)
-	_ask_reports()
+	# Version 591 (12-critic review of 582, fix 3: "HELP FIX BUGS? covers the first VICTORY"):
+	# the win screen is the player's own moment, so the question now waits until they tap
+	# back to the title (still the same visit, so it is still asked early: _back_to_title).
 	_ask_review(was_first)
 
 
@@ -6785,17 +6788,25 @@ func note_review(ok: int, detail: String) -> void:
 ## Asked as soon as the opening scene hands over to the title, from the very first launch:
 ## testers often open the game without finishing a run, so the end-of-run question alone
 ## left almost everyone unasked.
-func _ask_reports_on_title() -> void:
+func _ask_reports_on_title(wait := 0.6) -> void:
 	var cfg := _load_save()
 	if not Telemetry.configured() or cfg.has_section_key("settings", "reports"):
 		return
 	if int(cfg.get_value("stats", "wins", 0)) <= 0:
 		return   # asked after the first boss win instead (_ask_reports)
-	await get_tree().create_timer(0.6, true, false, true).timeout
-	if state == State.TITLE and hud.title_visible() and not hud.armory_visible() and not hud.pass_visible() \
-			and not hud.heroes_visible() and not hud.daily_visible() and not hud.modes_visible() and not hud.records_visible() \
-			and not _load_save().has_section_key("settings", "reports"):
-		hud.show_reports_ask(true)
+	await get_tree().create_timer(wait, true, false, true).timeout
+	# (v591: after a run a Mastery card or event splash may be up first: it waits for the
+	# title to be clear, up to 40 s, rather than skipping the question until the next run)
+	for tries in 40:
+		if state != State.TITLE or _load_save().has_section_key("settings", "reports"):
+			return
+		if hud.title_visible() and not hud.covers_world() and not hud.armory_visible() and not hud.pass_visible() \
+				and not hud.heroes_visible() and not hud.daily_visible() and not hud.modes_visible() and not hud.records_visible():
+			hud.show_reports_ask(true)
+			return
+		if wait < 1.0:
+			return   # (the launch ask keeps its old once-only check)
+		await get_tree().create_timer(1.0, true, false, true).timeout
 
 
 ## The note sent once a day when the game opens (with reports on), so the developer can
