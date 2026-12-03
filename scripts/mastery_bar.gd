@@ -105,8 +105,10 @@ func play(info: Dictionary) -> void:
 ## bar; a tappable bar says so on the right.
 func set_points(id: String, hero_name: String, col: Color, p: int, header := "") -> void:
 	_setup(id, hero_name, col)
-	if header != "":
-		_full_name = header
+	# Version 582 (review of 567, fix 10: "MASTERY on the Knight and Barbarian, ROGUE MASTERY
+	# on the others"): on the Heroes screen the hero's name is right above, so the bar always
+	# says just MASTERY, whoever's name would fit.
+	_full_name = header if header != "" else "MASTERY"
 	_fit_name()
 	_gain.text = "LEVELS  >" if mouse_filter == Control.MOUSE_FILTER_STOP else ""
 	_gain.label_settings.font_size = 16 if _gain.text != "" else 19
@@ -141,9 +143,9 @@ func _show(p: int) -> void:
 	_bar.gold = lv >= HeroMastery.MAX_LEVEL
 	_bar.queue_redraw()
 	if lv >= HeroMastery.MAX_LEVEL:
-		# (Version 226: shorter where it would be cut, as on the Heroes screen.)
-		var done := "%s  ·  Every reward earned" % rank.name.to_upper()
-		_sub.text = done if _fits(done) else "%s  ·  All earned" % rank.name.to_upper()
+		# (Version 582: one wording everywhere; it was "Every reward earned" where it fitted
+		# and "All earned" where it did not, so two heroes side by side said it two ways.)
+		_sub.text = "%s  ·  All earned" % rank.name.to_upper()
 	else:
 		# The next level's rewards, shortened until they fit (the Heroes screen's bar is narrow):
 		# "+ 3 new looks" goes first, then the rewards themselves (the LEVELS screen lists them).

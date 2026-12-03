@@ -324,7 +324,7 @@ const EXTRA := {
 		"snow_globe": {"name": "Snow Globe", "ink": Color(0.78, 0.9, 1.0), "ink2": Color(1.0, 0.82, 0.45), "spark": Color(1.0, 1.0, 1.0), "motif": "globe", "shine": true, "event": "frostfall"},
 		"polar_night": {"name": "Polar Night", "ink": Color(0.3, 1.0, 0.7), "ink2": Color(0.68, 0.45, 1.0), "spark": Color(0.6, 1.0, 0.85), "motif": "aurora", "shine": true, "event": "frostfall", "passroad": true},
 		"wisp": {"name": "Coldfire Spirits", "ink": Color(0.35, 0.75, 1.0), "ink2": Color(0.6, 1.0, 0.95), "spark": Color(0.6, 0.9, 1.0), "motif": "wisp", "bazaar": 1500},   # (v553: its own flame-spirits, LookFx.wisp_ring; it was the Fireflies drop aura in blue)
-		"golden_souls": {"name": "Golden Souls", "ink": Color(1.0, 0.66, 0.2), "ink2": Color(1.0, 0.9, 0.5), "spark": Color(1.0, 0.86, 0.5), "motif": "souls", "bazaar": 1500},
+		"golden_souls": {"name": "Golden Souls", "ink": Color(1.0, 0.66, 0.2), "ink2": Color(1.0, 0.9, 0.5), "spark": Color(1.0, 0.86, 0.5), "motif": "skulls", "bazaar": 1500},   # (v582: a halo of gold skulls, LookFx.skull_halo; it was Phantom's souls in gold)
 		# Crypt Race auras: a comet's tail of teal glints streaming behind the hero, and the Bone
 		# King league's own, violet and gold, with the shine.
 		"comet": {"name": "Comet", "ink": Color(0.3, 0.9, 1.0), "ink2": Color(0.9, 1.0, 1.0), "spark": Color(0.55, 0.95, 1.0), "motif": "comet", "race": 500},

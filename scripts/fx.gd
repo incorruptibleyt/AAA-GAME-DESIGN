@@ -228,9 +228,9 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 	var p := sparkle_trail(color)
 	# Round sparks for the Rogue's wisps and the Barbarian's embers, four-pointed glints for
 	# the Knight's motes and the Mage's stars.
-	var shape := "dot" if kind in ["wisps", "embers", "souls", "snow", "fireflies", "wisp", "blades", "bonechain"] else ("soft" if kind == "bubbles" else "glint")
+	var shape := "dot" if kind in ["wisps", "embers", "souls", "skulls", "snow", "fireflies", "wisp", "blades", "bonechain"] else ("soft" if kind == "bubbles" else "glint")
 	p.mesh = _shaped(shape)
-	p.color = Color(color, 0.85 if kind in ["wisps", "snow", "blades"] else (0.45 if kind == "souls" else (0.8 if kind == "bubbles" else 1.0)))
+	p.color = Color(color, 0.85 if kind in ["wisps", "snow", "blades"] else (0.45 if kind in ["souls", "skulls"] else (0.8 if kind == "bubbles" else 1.0)))
 	var run := size > 1.2   # (hero.gd draws a run's aura at 1.4: seen from far above, kept fainter)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	match kind:
@@ -324,8 +324,9 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.5
 			p.emission_ring_inner_radius = 0.2
 			p.position = Vector3(0, 0.6, 0)
-		"souls":
-			# Phantom: pale souls drifting slowly up and fading.
+		"souls", "skulls":
+			# Phantom: pale souls drifting slowly up and fading. (Golden Souls: gold motes rising
+			# to its halo of skulls.)
 			p.amount = 12
 			p.lifetime = 2.0
 			p.spread = 15.0

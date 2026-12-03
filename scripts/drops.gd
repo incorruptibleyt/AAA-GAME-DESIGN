@@ -74,11 +74,13 @@ static func odds_rows(cfg: ConfigFile) -> Array:
 
 
 ## The lines under the odds table.
+## (Version 582, review of 567 fix 10: "the odds footnote runs to 4 lines": now two short ones.)
 static func odds_notes(cfg: ConfigFile) -> String:
-	var lines := ["Epic: 1 in 3 a Lucky Start. Legendary: a free Armory level."]
+	var lines := ["Epic: 1 in 3 a Lucky Start  ·  Legendary: an Armory level"]
 	if found_looks(cfg) < all_looks():
-		lines.append("A new look is certain after %d drops in a row without one." % PITY)
-	lines.append("Looks found: %d of %d. Drops can't be bought; a missing look may turn up in the Bazaar." % [found_looks(cfg), all_looks()])
+		lines.append("A new look within %d drops  ·  %d of %d looks found" % [PITY, found_looks(cfg), all_looks()])
+	else:
+		lines.append("All %d looks found" % all_looks())
 	return "\n".join(lines)
 
 

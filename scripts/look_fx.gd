@@ -191,7 +191,7 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 	# (Version 179: in a run the column, waves and circling lights are fainter and the floor
 	# sunburst is gone. They read as the same haze for every aura and fogged the floor,
 	# where the enemies' warnings are. The aura's own mark() is what tells it apart.)
-	var souls := str(aura.get("motif", "")) == "souls"
+	var souls := str(aura.get("motif", "")) in ["souls", "skulls"]
 	if stage:
 		# (v477, review of 469 fix 9: a souls aura's column is faint; the souls themselves rise
 		# round the hero instead. The full column washed the hero gold: "hero painted gold".)
@@ -222,10 +222,12 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		root.add_child(b)
 	if stage and str(aura.get("motif", "")) == "globe":
 		root.add_child(globe(ink2))
-	if stage and souls:
+	if stage and str(aura.get("motif", "")) == "souls":
 		root.add_child(soul_rise(ink, ink2))
 	if str(aura.get("motif", "")) == "wisp":
 		root.add_child(wisp_ring(ink, ink2, stage))
+	if str(aura.get("motif", "")) == "skulls":
+		root.add_child(skull_halo(ink, ink2, stage))
 	return root
 
 
@@ -331,6 +333,77 @@ class WispRing extends Node3D:
 				to.y = 0.0
 				if to.length() > 0.01:
 					n.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis.from_scale(n.scale)
+
+
+## Version 582 (12-critic review of 567, fix 10: "Golden Souls and Coldfire Spirits are the
+## same round ghost blobs circling the hero, gold vs blue, a recolour sold for coins"): Golden
+## Souls is a crown of small gold skulls instead, a halo turning over the hero's head, each
+## skull bobbing on its own and facing you, with gold motes rising to it.
+class SkullHalo extends Node3D:
+	var _t := 0.0
+	func _process(delta: float) -> void:
+		_t += delta
+		rotation.y = _t * 0.7
+		var cam := get_viewport().get_camera_3d()
+		for c in get_children():
+			var n := c as Node3D
+			var f := float(n.get_meta("phase", 0.0))
+			n.position.y = float(n.get_meta("h", 2.0)) + 0.05 * sin(_t * 2.2 + f)
+			var k := float(n.get_meta("size", 1.0)) * (1.0 + 0.06 * sin(_t * 3.0 + f))
+			if cam:
+				var to := cam.global_position - n.global_position
+				to.y = 0.0
+				if to.length() > 0.01:
+					n.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis.from_scale(Vector3.ONE * k)
+
+
+static var _skull_mats := {}
+
+static func skull_halo(ink: Color, ink2: Color, stage := true) -> Node3D:
+	var root := SkullHalo.new()
+	root.name = "SkullHalo"
+	var n := 7 if stage else 5
+	for i in n:
+		var sk := _gold_skull(ink2 if i % 2 == 0 else ink)
+		var a := TAU * i / n
+		var r := 0.62 if stage else 0.5
+		var h := 2.0 if stage else 1.9
+		sk.position = Vector3(cos(a) * r, h, sin(a) * r)
+		sk.set_meta("phase", a * 1.7)
+		sk.set_meta("h", h)
+		sk.set_meta("size", 1.7 if stage else 1.2)
+		root.add_child(sk)
+	return root
+
+
+static func _gold_skull(col: Color) -> Node3D:
+	var key := col.to_html()
+	if not _skull_mats.has(key):
+		var bone := StandardMaterial3D.new()
+		bone.albedo_color = col.lerp(Color(1.0, 0.95, 0.75), 0.35)
+		bone.metallic = 0.7
+		bone.roughness = 0.3
+		bone.emission_enabled = true
+		bone.emission = col
+		bone.emission_energy_multiplier = 0.55
+		var hole := StandardMaterial3D.new()
+		hole.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hole.albedo_color = Color(0.16, 0.06, 0.0)
+		_skull_mats[key] = [bone, hole]
+	var mats: Array = _skull_mats[key]
+	var n := Node3D.new()
+	var head := U.sphere(n, 0.085, mats[0], Vector3(0, 0.02, 0))
+	head.scale = Vector3(1.0, 0.95, 0.92)
+	var jaw := U.sphere(n, 0.055, mats[0], Vector3(0, -0.055, 0.02))
+	jaw.scale = Vector3(1.0, 0.7, 0.9)
+	for sd in [-1.0, 1.0]:
+		var e := U.sphere(n, 0.026, mats[1], Vector3(sd * 0.033, 0.015, 0.07))
+		e.scale = Vector3(1.0, 1.1, 0.45)
+	var nose := U.sphere(n, 0.012, mats[1], Vector3(0, -0.02, 0.078))
+	nose.scale = Vector3(0.8, 1.2, 0.4)
+	for c in n.get_children():
+		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
 
 
 static var _wisp_mats := {}
@@ -491,7 +564,7 @@ static func shell_for(aura: Dictionary) -> Array:
 		kind = 2
 	elif motif in ["storm", "quick"]:
 		kind = 3
-	elif motif in ["motes", "regal", "snow", "souls", "bubbles", "sun"]:
+	elif motif in ["motes", "regal", "snow", "souls", "skulls", "bubbles", "sun"]:
 		kind = 1
 	return [1.0, kind]
 
