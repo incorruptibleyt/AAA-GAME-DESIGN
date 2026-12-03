@@ -126,9 +126,6 @@ func _find_arrows() -> void:
 			_add_point(cam, t.global_position, view, mid, inner)
 
 
-var _badge: StyleBoxFlat
-
-
 func _draw() -> void:
 	# Version 147 (accessibility review item 3): bigger arrows (about 1.6x) with a white edge,
 	# so they read on any floor and not only by their red colour.
@@ -145,20 +142,13 @@ func _draw() -> void:
 		var k: int = _counts[i / 2] if i / 2 < _counts.size() else 1
 		if k > 1:
 			# (v544: the count sits just inside the arrow, toward the middle of the screen)
-			# Version 598 (review of 582, fix 10: "a '25' next to an arrow's '3' reads as '253'"):
-			# the count is a small dark badge glued to the arrow's base, "x3" in the plain text
-			# face, not loose bold white digits like a damage number.
-			var font: Font = ThemeDB.fallback_font
-			var txt := "x%d" % k
-			var fs := 19
-			var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			var c := at - n * 31.0
-			var box := Rect2(c - Vector2(w * 0.5 + 7.0, 12.0), Vector2(w + 14.0, 24.0))
-			if _badge == null:
-				_badge = StyleBoxFlat.new()
-				_badge.bg_color = Color(0.08, 0.02, 0.04, 0.92)
-				_badge.border_color = RED
-				_badge.set_border_width_all(2)
-				_badge.set_corner_radius_all(12)
-			draw_style_box(_badge, box)
-			draw_string(font, Vector2(c.x - w * 0.5, c.y + fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.92, 0.88))
+			# Version 600 (12-critic review of 598, fix 2: "the x3 badge under the x1.4 chain meter
+			# reads as a second multiplier, and under the coins as a coin bonus"): no number at
+			# all. One small pip per skeleton behind the arrow's base, in a row across it (up to
+			# five), so a count reads as "how many", never as a multiplier or a score.
+			var pips := mini(k, 5)
+			var c := at - n * 27.0
+			for j in pips:
+				var o := c + side * (float(j) - float(pips - 1) * 0.5) * 11.0
+				draw_circle(o, 5.5, Color(0.1, 0, 0.03))
+				draw_circle(o, 3.8, Color.WHITE)

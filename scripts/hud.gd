@@ -210,6 +210,7 @@ var _more_button: Button
 var _quit_armed := false
 var _pause_title: Label
 const PAUSE_VEIL := Color(0.02, 0.015, 0.06, 0.5)   # v374: over a paused room (was black at 0.7 and a purple wash)
+const PAUSE_SOLID := Color(0.03, 0.025, 0.06, 0.985)
 var _pause_run: Control       # v374: the run card (hero, place, room, coins, blessings)
 var _pause_hero: Label
 var _pause_where: Label
@@ -5343,6 +5344,11 @@ func _process(delta: float) -> void:
 		_boss_trail.anchor_right = maxf(_boss_trail.anchor_right, k)
 		# Version 424 (fix 4): how much is left as a share ("62%"); the raw 51,168 barely moved.
 		_boss_hp.text = "%d%%" % ceili(k * 100.0)
+		# Version 600 (12-critic review of 598, fix 2: "the bar reads 100% for five frames while
+		# 17s land on the Forgemaster: hits look like they do nothing"): near the top a tenth
+		# shows, so every early hit moves the number (99.6%).
+		if k > 0.9 and k < 0.9995:
+			_boss_hp.text = "%.1f%%" % (ceilf(k * 1000.0) / 10.0)
 		var two := k <= 0.5
 		if _boss_phase.text != ("PHASE 2" if two else "PHASE 1"):
 			_boss_phase.text = "PHASE 2" if two else "PHASE 1"
@@ -5570,7 +5576,10 @@ func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
 	_callout_time = minf(_callout_time, 0.25)
 	_banner.text = text
 	_banner.label_settings.font_color = col
-	var fs := 40 if text.length() <= 16 else 34
+	# Version 600 (12-critic review of 598, fix 2: "Room 1 · Wave 1/3 is still huge and sits
+	# over the far end where the first wave walks in"): the same slim size as the callouts,
+	# shown for a shorter beat.
+	var fs := 30 if text.length() <= 16 else 26
 	var lane := _callout_lane()
 	_banner.offset_top = lane
 	_banner.offset_bottom = lane + 60.0
@@ -5582,7 +5591,7 @@ func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
 		fs -= 2
 	_banner.label_settings.font_size = fs
 	_banner_w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline if font else 0.0
-	_banner_time = 2.0
+	_banner_time = 1.5
 
 
 ## Updates the spine and the big "x2.4" under it. Each step up punches the number.
@@ -9353,6 +9362,14 @@ func show_pause(v: bool, settings_only := false) -> void:
 	# v374: a paused room keeps its fight in sight (a lighter, cooler veil with no purple
 	# wash); the run card over it says whose run it is.
 	(_pause_box as ColorRect).color = Color(0, 0, 0, 0.9) if _settings_only else PAUSE_VEIL
+	# Version 600 (12-critic review of 598, fix 2: "pausing during a blessing pick stacks two
+	# screens: the cards, their tags and CHOOSE A BLESSING show through the pause menu"): over
+	# the blessing cards or the doors the veil is solid, so only the pause menu is seen.
+	# (cards still fading out as the next room starts are put away at once)
+	if v and not _settings_only and _cards_box.visible and Game._state_before_pause == Game.State.PLAYING:
+		_cards_box.visible = false
+	if v and not _settings_only and (_cards_box.visible or _doors_box.visible):
+		(_pause_box as ColorRect).color = PAUSE_SOLID
 	var wash := _pause_box.get_node_or_null("Glow") as CanvasItem
 	if wash:
 		wash.visible = _settings_only

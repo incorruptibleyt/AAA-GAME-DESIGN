@@ -52,6 +52,7 @@ var _more_busy := false
 var _shopped := false
 var _gallery_t := -1.0
 var _paused_once := false
+var _card_pause := 0   # v600 'cardpause': 1 = waiting, 2 = paused over the cards, 3 = done
 var _dumped_room := -1
 var shots_dir := ""
 var _t := 0.0
@@ -202,6 +203,8 @@ func _ready() -> void:
 			_props = true
 		elif a == "pass":
 			Store.test_owned = true
+		elif a == "cardpause":   # v600: pause once over the blessing cards, picture it, resume
+			_card_pause = 1
 		elif a == "daily":
 			Game._daily_requested = true
 			_skip_first_run()
@@ -696,6 +699,14 @@ func _process(delta: float) -> void:
 			if shots_dir != "" and not _cards_shot:
 				_cards_shot = true
 				_shot()
+				if _card_pause == 1:
+					_card_pause = 2
+					print("[autoplay] pause over the cards")
+					Game._pause()   # (as leaving the app does; the pause button needs PLAYING)
+					get_tree().create_timer(0.8, true, false, true).timeout.connect(_shot)
+					get_tree().create_timer(1.6, true, false, true).timeout.connect(func():
+						_card_pause = 3
+						Game.hud._on_resume_pressed())
 				return
 			_cards_shot = false
 			if Game.rerolls > 0 and Game.hud._cards_age >= 0.45:

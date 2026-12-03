@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03ze"
+const BUILD := "2026-12-03zf"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -534,12 +534,20 @@ func _tip_shown() -> void:
 	_room_tips += 1
 
 
+var _boss_room_won := false
+
 func _teach(key: String, text: String, seconds := 3.5, pic := "hero") -> bool:
 	if taught(key) or first_run or race or hud.tip_busy() or state != State.PLAYING or not _tip_room():
 		return false
 	# v497 (review of 489, fix 8, "fewer words in fights"): no enemy lines while a boss is up;
 	# they wait for the next room.
 	if boss_fight_on() and not key.begins_with("boss"):
+		return false
+	# Version 600 (12-critic review of 598, fix 2: "the first boss win is covered by the CHAIN
+	# card, a speech bubble and a stray number"): the boss's last blow raised the chain just
+	# after the fight ended, so its lesson fired over the win. Nothing is taught from the
+	# boss's death until the next room.
+	if _boss_room_won or (not _bosses.is_empty() and not boss_fight_on()):
 		return false
 	mark_taught(key)
 	_tip_shown()
@@ -4312,6 +4320,7 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	_no_enemies_time = 0.0
 	boss = null
 	_bosses.clear()
+	_boss_room_won = false
 	_boss_lost = 0.0
 	_hourglass_out = false
 	_hourglass_left = Curses.HOURGLASS_BOSS if index == _run.size() - 1 else Curses.HOURGLASS_ROOM
@@ -5121,6 +5130,7 @@ func on_enemy_died(e: Enemy) -> void:
 			hud.callout("ONE DOWN!", Color(1, 0.6, 0.4), true)
 			print("[run] one boss down, %d to go" % _bosses.size())
 			return
+		_boss_room_won = true
 		# Any minions left crumble with their master, even ones still climbing out of the floor
 		# or swimming under the water (those used to be left standing on the victory screen).
 		for a: Actor in Actor.all.duplicate():
