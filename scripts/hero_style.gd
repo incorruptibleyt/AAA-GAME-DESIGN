@@ -23,6 +23,7 @@ const CHANNELS := {
 	"mage": {"a": [0.68, 0.05, 0.22, 0.7, 0.4, 0.5], "b": [0.92, 0.04, 0.6, 1.1, 0.85, 0.65]},
 }
 ## The meshes of each model that take the outfit colours (not the weapons).
+const Painted := preload("res://scripts/painted.gd")
 const PREFIX := {"rogue": "Rogue_", "knight": "Knight_", "barbarian": "Barbarian_", "mage": "Mage_"}
 ## Each hero's own hat or helmet.
 const OWN_HAT := {"knight": "Knight_Helmet", "barbarian": "Barbarian_Hat", "mage": "Mage_Hat"}
@@ -875,6 +876,8 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 	for extra: String in style.get("extras", []):
 		_extra(skel, id, extra, bool(style.get("hat", false)), float(style.get("hat_h", 0.45)), style)
 	HeroTops.dress(skel, id, style)   # version 369: each hero's own top, seen from the run camera
+	# Version 569 (review of 567, fix 1): the hero painted like the sculpted world, not plastic.
+	Painted.apply(model, id)
 
 
 ## Everything in the hero's hands takes the weapon material (LookFx.weapon).
@@ -1137,6 +1140,7 @@ static func _material(id: String, outfit: Dictionary, src: BaseMaterial3D) -> Sh
 	var skey := "%s %s" % [both, fancy]
 	if not _shaders.has(skey):
 		var code := SHADER.replace("shader_type spatial;", "shader_type spatial;\nrender_mode cull_disabled;" if both else "shader_type spatial;")
+		code = Painted.outfit_code(code)   # v569: dyed outfits painted like the plain heroes
 		if not fancy:
 			var a := code.find("\t// <fancy>")
 			var b := code.find("\t// </fancy>")
