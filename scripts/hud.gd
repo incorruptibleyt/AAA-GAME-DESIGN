@@ -5076,7 +5076,13 @@ func _fly_to_tray(i: int) -> void:
 	tw.tween_property(b, "scale", Vector2(0.6, 0.6), 0.24).set_ease(Tween.EASE_IN)
 	tw.tween_property(b, "modulate:a", 0.0, 0.22)
 	tw.tween_property(_cards_have, "modulate:a", 1.0, 0.16)
-	tw.tween_property(fly, "global_position", to - fly.size * 0.5, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	# Version 598 (review of 582, fix 10: "the icon lands on YOUR BLESSINGS and covers 'OUR'"):
+	# the row was not laid out yet when its slot was measured (the panel had only just shown),
+	# so the badge flew to the words. It follows the slot where it is on each frame now.
+	tw.tween_method(func(k: float):
+		if is_instance_valid(fly):
+			var goal := slot.get_global_rect().get_center() if is_instance_valid(slot) else to
+			fly.global_position = from.lerp(goal, k) - fly.size * 0.5, 0.0, 1.0, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(fly, "scale", Vector2(0.62 / 1.85, 0.62 / 1.85), 0.22).set_ease(Tween.EASE_OUT)   # (v437: shrinks early, so it never lands as a big disc over the YOUR BLESSINGS words)
 	tw.chain().tween_callback(func():
 		Sfx.play("chest_tick", 0.8, 1.5)

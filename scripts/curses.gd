@@ -18,7 +18,7 @@ const LIST := [
 	{"id": "blood", "title": "Blood Price", "text": "Your special costs a quarter of your health", "level": 1},
 	{"id": "fragile", "title": "Fragile Chain", "text": "The Bone Chain drains twice as fast", "level": 2},
 	{"id": "famine", "title": "Famine", "text": "Skeletons never drop hearts", "level": 2},
-	{"id": "hourglass", "title": "Hourglass", "text": "45 s a room, then the chain drains fast", "level": 2},
+	{"id": "hourglass", "title": "Hourglass", "text": "45 seconds per room, then the chain drains fast", "level": 2},
 	{"id": "gravepact", "title": "Grave Pact", "text": "The chain only grows right after a dash", "level": 2},
 	{"id": "twin", "title": "Twin Wardens", "text": "Two bosses at once, each a bit weaker", "level": 2},
 	{"id": "brittle", "title": "Brittle Bones", "text": "Start every run with half health", "level": 3},

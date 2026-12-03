@@ -133,7 +133,7 @@ func open_road(cfg: ConfigFile) -> void:
 	if claimable > 0:
 		_sub.text = "%d reward%s ready to claim!" % [claimable, "" if claimable == 1 else "s"]
 	elif ni < BoneRoad.STEPS.size():
-		_sub.text = "Every room cleared adds a bone, a boss adds %d more.\nBones are never lost. Next reward at %d." % [BoneRoad.BOSS_BONES, int(BoneRoad.STEPS[ni].at)]
+		_sub.text = "Every room cleared adds a bone, a boss adds %d more.\nBones are never lost. Next reward at %d bones." % [BoneRoad.BOSS_BONES, int(BoneRoad.STEPS[ni].at)]
 	else:
 		_sub.text = "You walked the whole Bone Road!"
 	var focus: Control = null

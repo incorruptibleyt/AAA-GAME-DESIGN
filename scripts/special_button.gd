@@ -31,6 +31,7 @@ func _process(_delta: float) -> void:
 			_label.label_settings.font_size = 19 if _label.text.length() <= 10 else 16   # SHADOW VOLLEY fits
 		var charged := h.special_ready()
 		_label.modulate.a = 1.0 if charged else 0.75
+		_label.visible = Game.button_names()   # (v598, review of 582 fix 10: the name in the first runs only)
 		var now := [h.get_instance_id(), charged, snappedf(h.special_charge, 0.005), h.bolt_color, size]
 		if charged or now != _drawn:   # a full button pulses, so it draws every frame
 			_drawn = now

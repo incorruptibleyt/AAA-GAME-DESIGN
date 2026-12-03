@@ -26,6 +26,7 @@ func _process(_delta: float) -> void:
 	if visible:
 		var h := Game.hero
 		var lesson := Game.dash_lesson_active() or Game.dash_nudge_active()
+		_label.visible = Game.button_names() or lesson   # (v598: the name in the first runs only)
 		var now := [h.get_instance_id(), lesson, h.dash_ready(), snappedf(clampf(h._dash_cooldown / h.dash_cooldown_time, 0.0, 1.0), 0.005), size]
 		if lesson or now != _drawn:   # the lesson pulse animates; otherwise redraw on change
 			_drawn = now

@@ -129,7 +129,7 @@ func _fit_name() -> void:
 func _setup(id: String, hero_name: String, col: Color) -> void:
 	_id = id
 	_color = col
-	_full_name = "%s MASTERY" % hero_name.to_upper()
+	_full_name = "MASTERY"   # (v598, review of 582 fix 10: one word everywhere; the end screen said "KNIGHT MASTERY", Heroes "MASTERY")
 	_fit_name()
 	_bar.color = col
 

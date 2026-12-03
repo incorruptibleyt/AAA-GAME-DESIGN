@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03zc"
+const BUILD := "2026-12-03zd"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -364,6 +364,20 @@ func first_run_pending() -> bool:
 	return int(cfg.get_value("stats", "best_room", 0)) == 0 and int(cfg.get_value("stats", "wins", 0)) == 0
 
 
+## Version 598 (review of 582, fix 10: "button names always show"): DASH and the special's
+## name under their buttons in the first run only (and while a dash lesson is up).
+var _button_names := -1
+
+func button_names() -> bool:
+	if _button_names < 0:
+		_count_button_names()
+	return _button_names == 1
+
+
+func _count_button_names() -> void:
+	_button_names = 1 if roundi(record(_load_save(), "runs")) <= 1 else 0
+
+
 ## Version 170 (teaching review, change 1): a one-line tip the first time something happens
 ## (the chain, the special move, a synergy card, each new skeleton). Each shows once ever,
 ## kept in the save's [taught] section. Waits (returns false) while another tip is up.
@@ -581,7 +595,7 @@ func _meet_tick() -> void:
 	if not taught("meet_" + n):
 		mark_taught("meet_" + n)
 		_tip_shown()
-		hud.tip(MEET_LINES[n], 3.5, 0.0, true, "foe_" + n)
+		hud.tip(MEET_LINES[n], 2.6, 0.0, true, "foe_" + n)   # (v598, review of 582 fix 10: 2.6 s, was 3.5)
 		print("[teach] " + MEET_LINES[n])
 
 
@@ -3196,6 +3210,7 @@ func _start_run() -> void:
 	if start_floor > 1:
 		floor_num = start_floor
 	record_add("runs", 1)
+	_count_button_names()
 	if race:
 		Telemetry.step("race1")
 	elif not first_run:
@@ -3612,6 +3627,7 @@ func _restart() -> void:
 		_quick_done = false
 		Telemetry.step("quick_start")
 	record_add("runs", 1)
+	_count_button_names()
 	if event != "" and not Events.active():
 		event = ""   # the event ended while on the end screen: a normal run
 	_event_done = false
