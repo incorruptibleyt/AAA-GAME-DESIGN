@@ -96,6 +96,25 @@ static func _fx(n: Node) -> void:
 # ---------------------------------------------------------------- shapes
 
 ## A little skull facing +Z, `size` across (about), its eyes burning amber when `glow`.
+## Version 568 (12-critic review of 567: "the Bone Emperor is the cheapest-looking look in the
+## game"): a real carved skull (the KayKit skeleton's own head and jaw, its brow, cheekbones
+## and teeth), not a ball with dots, in the given material, its sockets dark or burning.
+static var _skull_meshes: Array = []
+
+static func _skull_parts() -> Array:
+	if _skull_meshes.is_empty():
+		var sc: PackedScene = Art.get_model("Skeleton_Minion")
+		if sc:
+			var r := sc.instantiate()
+			for want in ["Head", "Jaw", "Eyes"]:
+				for m in r.find_children("*", "MeshInstance3D", true, false):
+					if str(m.name).ends_with(want):
+						_skull_meshes.append((m as MeshInstance3D).mesh)
+						break
+			r.free()
+	return _skull_meshes
+
+
 static func skull(parent: Node3D, size: float, pos: Vector3, glow := true, mat: Material = null) -> Node3D:
 	_mats()
 	var s := Node3D.new()
@@ -103,6 +122,21 @@ static func skull(parent: Node3D, size: float, pos: Vector3, glow := true, mat: 
 	s.scale = Vector3.ONE * size
 	parent.add_child(s)
 	var m: Material = mat if mat else _bone
+	var parts := _skull_parts()
+	if parts.size() == 3:
+		var k := Node3D.new()
+		k.scale = Vector3.ONE / 0.87   # the KayKit head is 0.87 across
+		k.position = Vector3(0, -1.66 / 0.87, 0)
+		s.add_child(k)
+		for i in 3:
+			var mi := MeshInstance3D.new()
+			mi.mesh = parts[i]
+			mi.material_override = m if i < 2 else (_eye if glow else _dark)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			k.add_child(mi)
+			if i == 2:
+				mi.set_meta("fx", true)
+		return s
 	var head := U.sphere(s, 0.5, m, Vector3(0, 0.1, 0))
 	head.scale = Vector3(1.0, 0.92, 1.05)
 	var jaw := U.sphere(s, 0.3, m, Vector3(0, -0.26, 0.14))
@@ -112,10 +146,6 @@ static func skull(parent: Node3D, size: float, pos: Vector3, glow := true, mat: 
 		if glow:
 			var e := U.sphere(s, 0.085, _eye, Vector3(0.19 * sd, 0.0, 0.47))
 			e.set_meta("fx", true)
-	var nose := U.sphere(s, 0.07, _dark, Vector3(0, -0.15, 0.5))
-	nose.scale = Vector3(0.8, 1.3, 0.6)
-	for k in 4:
-		U.box(s, Vector3(0.06, 0.09, 0.05), _dark, Vector3(-0.15 + 0.1 * k, -0.33, 0.39))   # teeth gaps
 	return s
 
 
@@ -620,26 +650,76 @@ static func throne() -> Node3D:
 	# (Version 415: the throne's and the scepter's skulls turned round to face the way the
 	# throne does, -Z; skull() faces +Z, so they showed the backs of their heads, plain white
 	# balls on posts, and the throne read as a cot.)
-	# The back: a wide velvet panel in a gold frame with gold finials, and a fan of long bones
-	# rising behind it, each topped with a skull; the middle one tallest, with the biggest skull.
-	U.box(t, Vector3(1.7, 1.55, 0.08), _velvet, Vector3(0, 1.45, 0.55))
-	for x in [-0.87, 0.87]:
-		U.box(t, Vector3(0.08, 1.62, 0.12), _gold, Vector3(x, 1.45, 0.55))
-		U.sphere(t, 0.07, _gold, Vector3(x, 2.3, 0.55))
-	U.box(t, Vector3(1.82, 0.07, 0.12), _gold, Vector3(0, 2.24, 0.55))
-	for i in 9:
-		var k := (i - 4) / 4.0
-		var top := Vector3(k * 1.45, 2.62 - absf(k) * 0.6, 0.62 + absf(k) * 0.05)
-		long_bone(t, Vector3(k * 0.6, 0.66, 0.62), top, 0.055 if i != 4 else 0.07)
-		skull(t, 0.42 if i == 4 else 0.27, top + Vector3(0, 0.14 if i == 4 else 0.1, -0.04), i == 4 or i % 2 == 0).rotate_y(PI)
+	# Version 568 (12-critic review of 567, "the cheapest-looking look in the game": a cot of
+	# sticks with ping-pong skulls): a carved throne. A tall pointed-arch back in dark stone,
+	# edged in gold, with a crimson velvet panel; a crest of carved skulls round the top of the
+	# arch, the middle one crowned; two columns of stacked vertebrae beside it, each topped with
+	# a gold finial and a skull; armrests of bone ending in skulls on gold caps.
+	_arch_slab(t, 0.98, 2.95, 0.1, _gold, 0.66)
+	_arch_slab(t, 0.9, 2.82, 0.12, _stone, 0.6)
+	_arch_slab(t, 0.62, 2.35, 0.04, _velvet, 0.53, 0.72)
+	_arch_slab(t, 0.66, 2.42, 0.03, _gold, 0.545, 0.68)
+	for i in 7:   # the crest of skulls following the arch
+		var u := (i - 3) / 3.0
+		var at := _arch_point(0.98, 2.95, u, 0.66)
+		var big := i == 3
+		var sk := skull(t, 0.34 if big else 0.22, at + Vector3(0, 0.06 if big else 0.0, -0.08), big or i % 2 == 0)
+		sk.rotation = Vector3(0, PI, -u * 0.5)
+		if big:
+			for q in 5:   # a little gold crown on the top skull
+				var a := (q - 2) * 0.32
+				U.cone(t, 0.035, 0.16, _gold, at + Vector3(sin(a) * 0.12, 0.22 + cos(a) * 0.04 - absf(q - 2) * 0.02, -0.08))
+	for sd in [-1.0, 1.0]:   # the vertebra columns
+		var x: float = sd * 1.08
+		U.box(t, Vector3(0.3, 0.12, 0.3), _stone, Vector3(x, 0.2, 0.55))
+		for k in 9:
+			var y := 0.32 + k * 0.19
+			var v := U.cylinder(t, 0.1 - 0.004 * k, 0.12, _bone, Vector3(x, y, 0.55))
+			v.scale = Vector3(1.0, 1.0, 0.85)
+			U.cylinder(t, 0.12 - 0.004 * k, 0.03, _gold if k % 3 == 2 else _bone, Vector3(x, y + 0.13, 0.55))
+			U.box(t, Vector3(0.05, 0.06, 0.12), _bone, Vector3(x, y + 0.06, 0.66)).rotation.x = -0.4   # the spinous process
+		U.sphere(t, 0.11, _gold, Vector3(x, 2.1, 0.55))
+		U.cone(t, 0.06, 0.22, _gold, Vector3(x, 2.18, 0.55))
+		skull(t, 0.24, Vector3(x, 2.5, 0.52)).rotate_y(PI)
 	# The armrests: a bone on two bone legs each side, a skull on a gold cap at the front.
 	for sd in [-1.0, 1.0]:
 		var x: float = sd * 0.86
-		long_bone(t, Vector3(x, 1.0, -0.2), Vector3(x, 1.0, 0.5), 0.055)
-		long_bone(t, Vector3(x, 0.14, -0.12), Vector3(x, 0.98, -0.12), 0.05)
-		long_bone(t, Vector3(x, 0.14, 0.45), Vector3(x, 0.98, 0.45), 0.05)
-		U.cylinder(t, 0.1, 0.05, _gold, Vector3(x, 1.02, -0.26))
-		skull(t, 0.3, Vector3(x, 1.18, -0.28)).rotate_y(PI)
+		long_bone(t, Vector3(x, 1.0, -0.2), Vector3(x, 1.0, 0.5), 0.06)
+		long_bone(t, Vector3(x, 0.14, -0.12), Vector3(x, 0.98, -0.12), 0.055)
+		long_bone(t, Vector3(x, 0.14, 0.45), Vector3(x, 0.98, 0.45), 0.055)
+		U.cylinder(t, 0.12, 0.06, _gold, Vector3(x, 1.0, -0.26))
+		skull(t, 0.3, Vector3(x, 1.2, -0.28)).rotate_y(PI)
 	for mi in t.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return t
+
+
+## A point on the pointed arch of half-width `w` and height `h` (u from -1 left to 1 right
+## round its edge, 0 the tip), at depth `z`.
+static func _arch_point(w: float, h: float, u: float, z: float) -> Vector3:
+	var shoulder := h * 0.62
+	if absf(u) > 0.5:   # the straight sides
+		var f := (absf(u) - 0.5) / 0.5
+		return Vector3(signf(u) * w, lerpf(shoulder, 0.75, f), z)
+	var a := absf(u) / 0.5   # 0 at the tip, 1 at the shoulder
+	var x := w * sin(a * PI * 0.5)
+	var y := shoulder + (h - shoulder) * cos(a * PI * 0.5) * (1.0 - 0.25 * a)
+	return Vector3(signf(u) * x, y, z)
+
+
+## A flat slab in the shape of the pointed arch (front towards -Z), `d` thick, its bottom at
+## y `bottom`.
+static func _arch_slab(t: Node3D, w: float, h: float, d: float, mat: Material, z: float, bottom := 0.62) -> void:
+	var poly := PackedVector2Array()
+	poly.append(Vector2(-w, bottom))
+	for i in 25:
+		var p := _arch_point(w, h, -1.0 + 2.0 * i / 24.0, 0.0)
+		poly.append(Vector2(p.x, maxf(p.y, bottom)))
+	poly.append(Vector2(w, bottom))
+	var csg := CSGPolygon3D.new()
+	csg.polygon = poly
+	csg.depth = d
+	csg.material = mat
+	csg.position = Vector3(0, 0, z + d * 0.5)
+	csg.use_collision = false
+	t.add_child(csg)
