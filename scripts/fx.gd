@@ -1910,6 +1910,221 @@ void fragment() {
 """
 
 
+## Version 607 (12-critic review of 598, fix 9: "the aura tab is 5 near-identical tiles: the
+## same pose with a faint purple, green, pink, cyan or violet column"; "give each hero-only
+## aura its own shape: Venom dripping, Shadow King circling"): every Mastery aura under
+## level 20 carries a charm, a small shape of its own that moves its own way round the hero
+## (CHARM_CODE): the Rogue's crescent moons, venom drops, crown of spikes and rising
+## feathers; the Knight's suns, rising stars, standing swords and shields; the Barbarian's
+## flames, falling bolts, spinning axes and rising whirls; the Mage's stars, ice shards,
+## runes and watching eyes. One MultiMesh each, one shader for all of them.
+const CHARM_FORMS := ["drop", "crescent", "spike", "feather", "sun", "star4", "sword", "shield", "flame", "bolt", "axe", "swirl", "star5", "shard", "rune", "eye"]
+const CHARM_MOVES := ["orbit", "fall", "rise", "stand"]
+static var _charm_shader: Shader
+
+
+## A charm (`c` from hero_style.gd AURAS: form, move, n, r, h, s, v and spin, tilt, rock),
+## in the aura's two colours; `scale` grows it for a run's far camera.
+static func charm(c: Dictionary, ink: Color, ink2: Color, scale := 1.0) -> MultiMeshInstance3D:
+	if _charm_shader == null:
+		_charm_shader = Shader.new()
+		_charm_shader.code = CHARM_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _charm_shader
+	m.set_shader_parameter("ink", Color(ink, 1.0))
+	m.set_shader_parameter("ink2", Color(ink2, 1.0))
+	m.set_shader_parameter("size", float(c.get("s", 0.3)) * scale)
+	m.set_shader_parameter("form", maxi(0, CHARM_FORMS.find(str(c.get("form", "star4")))))
+	m.set_shader_parameter("move", maxi(0, CHARM_MOVES.find(str(c.get("move", "orbit")))))
+	m.set_shader_parameter("spin", float(c.get("spin", 0.0)))
+	m.set_shader_parameter("tilt", float(c.get("tilt", 0.0)))
+	m.set_shader_parameter("rock", float(c.get("rock", 0.0)))
+	var n := int(c.get("n", 5))
+	var radius := float(c.get("r", 0.85)) * sqrt(scale)
+	var height := float(c.get("h", 1.0))
+	var speed := float(c.get("v", 1.0))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	mm.mesh = q
+	mm.instance_count = n
+	for i in n:
+		mm.set_instance_transform(i, Transform3D())
+		# phase, radius, height, speed (a little different for each, so they never march)
+		var jitter := fmod(i * 0.618, 1.0)
+		mm.set_instance_custom_data(i, Color(float(i) / n, radius * (0.92 + 0.16 * jitter),
+				height * (0.94 + 0.12 * fmod(i * 0.37, 1.0)), speed * (0.9 + 0.2 * jitter)))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = radius + height + 2.0
+	mi.name = "Charm"
+	return mi
+
+
+## A Master aura's trail of light (motif) with its charm, if it has one: what a hero on a
+## stage, in a run or in a Bone Drop wears.
+static func aura_motif(aura: Dictionary, size := 1.0) -> CPUParticles3D:
+	var p := motif(str(aura.get("motif", "wisps")), aura.get("spark", Color.WHITE), size)
+	if aura.has("charm"):
+		var ink: Color = aura.get("ink", Color.WHITE)
+		var ch := charm(aura.charm, ink, aura.get("ink2", aura.get("spark", ink)), 1.1 if size > 1.2 else 1.0)
+		ch.position = -p.position   # (the motif's emitter stands a little off the floor; the charm counts from the feet)
+		p.add_child(ch)
+	return p
+
+
+const CHARM_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec4 ink : source_color = vec4(1.0);
+uniform vec4 ink2 : source_color = vec4(1.0);
+uniform float size = 0.3;
+uniform int form = 0;
+uniform int move = 0;
+uniform float spin = 0.0;
+uniform float tilt = 0.0;
+uniform float rock = 0.0;
+varying float fade;
+varying float turn;
+void vertex() {
+	vec4 c = INSTANCE_CUSTOM;
+	float ph = c.x * 6.2831853;
+	vec3 at;
+	float k = 1.0;
+	fade = 1.0;
+	if (move == 1) {
+		// fall: from shoulder height to the floor, again and again, a little further round each time
+		float t = TIME * abs(c.w) * 0.5 + c.x * 1.7;
+		float life = fract(t);
+		float a = ph + 0.9 * floor(t);
+		at = vec3(cos(a) * c.y, 0.05 + c.z * (1.0 - life * life), sin(a) * c.y);
+		fade = smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.82, 1.0, life));
+	} else if (move == 2) {
+		// rise: spiralling up off the floor and fading
+		float life = fract(TIME * abs(c.w) * 0.35 + c.x);
+		float a = ph + life * 3.0 * sign(c.w);
+		float r = c.y * (1.0 + 0.25 * life);
+		at = vec3(cos(a) * r, 0.1 + c.z * life, sin(a) * r);
+		fade = sin(3.14159 * life);
+		k = 0.6 + 0.5 * sin(3.14159 * life);
+	} else if (move == 3) {
+		// stand: a ring round the hero, breathing
+		at = vec3(cos(ph) * c.y, c.z + 0.06 * sin(TIME * 2.0 + ph * 3.0), sin(ph) * c.y);
+		k = 1.0 + 0.12 * sin(TIME * abs(c.w) * 3.0 + ph * 5.0);
+	} else {
+		// orbit
+		float a = TIME * c.w + ph;
+		at = vec3(cos(a) * c.y, c.z + 0.1 * sin(TIME * 1.9 + ph * 3.0), sin(a) * c.y);
+	}
+	turn = tilt + TIME * spin * 6.2831853 * sign(c.w) + rock * sin(TIME * 2.0 + ph);
+	vec3 w = MODEL_MATRIX[3].xyz + at + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * size * k;
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+}
+float sdseg(vec2 p, vec2 a, vec2 b) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+	return length(pa - ba * h);
+}
+float sdbox(vec2 p, vec2 b) {
+	vec2 d = abs(p) - b;
+	return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+float spikes(vec2 p, float n, float r0, float r1, float sharp) {
+	float a = atan(p.y, p.x);
+	return length(p) - mix(r0, r1, pow(abs(cos(a * n * 0.5)), sharp));
+}
+float tongue(vec2 q) {
+	float d1 = length(q - vec2(0.0, -0.32)) - 0.44;
+	float d2 = (q.y > -0.32 && q.y < 0.9) ? (abs(q.x) - 0.44 * (0.9 - q.y) / 1.22) * 0.8 : 9.0;
+	return min(d1, d2);
+}
+float shape(vec2 p) {
+	if (form == 0) {   // a drop, its round end down
+		return tongue(p);
+	} else if (form == 1) {   // a crescent moon
+		return max(length(p) - 0.82, -(length(p - vec2(0.36, 0.2)) - 0.66));
+	} else if (form == 2) {   // a crown's spike on a jewel
+		float t = (p.y > -0.7 && p.y < 0.92) ? (abs(p.x) - 0.42 * (0.92 - p.y) / 1.62) * 0.85 : 9.0;
+		return min(t, length(p - vec2(0.0, -0.58)) - 0.27);
+	} else if (form == 3) {   // a feather, slanted, with its quill
+		vec2 q = vec2(p.x * 0.94 - p.y * 0.34, p.x * 0.34 + p.y * 0.94);
+		float d = (length(q / vec2(0.34, 0.82)) - 1.0) * 0.34;
+		return min(d, sdseg(q, vec2(0.0, -0.95), vec2(0.0, -0.6)) - 0.05);
+	} else if (form == 4) {   // a sun
+		return min(length(p) - 0.46, spikes(p, 8.0, 0.4, 0.96, 14.0));
+	} else if (form == 5) {   // a four-pointed star
+		return spikes(p, 4.0, 0.2, 0.96, 8.0);
+	} else if (form == 6) {   // a sword, its point up
+		float blade = max(sdbox(p - vec2(0.0, 0.24), vec2(0.12, 0.6)), p.y - 0.96 + abs(p.x) * 2.2);
+		float guard = sdbox(p - vec2(0.0, -0.4), vec2(0.38, 0.065));
+		float grip = sdbox(p - vec2(0.0, -0.62), vec2(0.055, 0.17));
+		return min(min(blade, guard), min(grip, length(p - vec2(0.0, -0.84)) - 0.1));
+	} else if (form == 7) {   // a heater shield
+		float v = max(length(p - vec2(-0.36, 0.28)) - 0.98, length(p - vec2(0.36, 0.28)) - 0.98);
+		return max(v, max(p.y - 0.74, abs(p.x) - 0.64));
+	} else if (form == 8) {   // a flame, flickering
+		return tongue(vec2(p.x + 0.13 * sin(p.y * 5.0 + TIME * 9.0) * (p.y + 0.6), -p.y));
+	} else if (form == 9) {   // a lightning bolt
+		float d = sdseg(p, vec2(-0.3, 0.9), vec2(0.2, 0.12));
+		d = min(d, sdseg(p, vec2(0.2, 0.12), vec2(-0.18, 0.0)));
+		d = min(d, sdseg(p, vec2(-0.18, 0.0), vec2(0.3, -0.9)));
+		return d - 0.12;
+	} else if (form == 10) {   // a double-bladed axe
+		vec2 q = vec2(abs(p.x), p.y);
+		float head = max(length(q - vec2(0.1, 0.42)) - 0.5, 0.07 - q.x);
+		head = max(head, -(length(q - vec2(0.86, 0.42)) - 0.3));
+		return min(head, sdbox(p - vec2(0.0, -0.05), vec2(0.065, 0.92)));
+	} else if (form == 11) {   // a whirl: two spiral arms
+		float a = atan(p.y, p.x);
+		float r = length(p);
+		float arm = (abs(fract(a / 6.2831853 * 2.0 + r * 1.4) - 0.5) - 0.17) * 0.55;
+		return max(arm, max(r - 0.95, 0.1 - r));
+	} else if (form == 12) {   // a five-pointed star, a point up
+		float a = atan(p.x, p.y);
+		return length(p) - mix(0.4, 0.96, pow(0.5 + 0.5 * cos(a * 5.0), 3.0));
+	} else if (form == 13) {   // an ice shard
+		return (abs(p.x) / 0.42 + abs(p.y) / 0.96 - 1.0) * 0.38;
+	} else if (form == 14) {   // a rune in a ring
+		float ring = abs(length(p) - 0.74) - 0.085;
+		float g = min(sdseg(p, vec2(0.0, -0.45), vec2(0.0, 0.45)), min(sdseg(p, vec2(0.0, 0.45), vec2(-0.32, 0.12)), sdseg(p, vec2(0.0, 0.05), vec2(0.32, -0.25))));
+		return min(ring, g - 0.075);
+	}
+	// an eye
+	return max(length(p - vec2(0.0, -0.52)) - 0.9, length(p - vec2(0.0, 0.52)) - 0.9);
+}
+void fragment() {
+	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0) * 1.12;
+	float cs = cos(turn);
+	float sn = sin(turn);
+	p = vec2(cs * p.x + sn * p.y, -sn * p.x + cs * p.y);
+	float d = shape(p);
+	float aa = max(fwidth(d), 0.01);
+	float body = 1.0 - smoothstep(-aa, aa, d);
+	float rim = 1.0 - smoothstep(-aa, aa, d - 0.08);
+	float halo = (1.0 - smoothstep(0.0, 0.26, d)) * 0.32;
+	if (rim + halo < 0.01) {
+		discard;
+	}
+	vec3 col = mix(ink.rgb, ink2.rgb, clamp(0.5 - p.y * 0.6, 0.0, 1.0)) * 1.15;
+	if (form == 15) {   // the eye's dark pupil, a slit
+		col = mix(col, vec3(0.06, 0.02, 0.1), 1.0 - smoothstep(0.0, 0.04, sdbox(p, vec2(0.07, 0.28))));
+	}
+	if (form == 7) {   // the shield's cross
+		col = mix(col, ink2.rgb * 1.25, 1.0 - smoothstep(0.05, 0.09, min(abs(p.x), abs(p.y - 0.16))));
+	}
+	vec3 dark = ink.rgb * 0.16;
+	vec3 c = mix(dark, col, body);
+	ALBEDO = mix(ink.rgb, c, rim);
+	ALPHA = max(rim, halo) * fade;
+}
+"""
+
+
 const MANE_CODE := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;

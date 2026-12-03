@@ -2857,7 +2857,7 @@ func _build_sparkles() -> void:
 
 ## A Master aura's trail of light (Fx.motif).
 func _build_motif() -> void:
-	var p := Fx.motif(str(_master_aura.get("motif", "wisps")), _master_aura.get("spark", Color.WHITE), 1.4)   # bigger: seen from far above
+	var p := Fx.aura_motif(_master_aura, 1.4)   # bigger: seen from far above (v607: with its charm)
 	add_child(p)
 	_rings.append(p)
 	for c in p.get_children():

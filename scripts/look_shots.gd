@@ -324,6 +324,11 @@ func _take(job: Array) -> void:
 	v.build(Heroes.look(def, true))
 	if def.has("aura") and slot == "aura":
 		v.add_child(LookFx.aura_fx(def.aura, true))
+		if def.aura.has("charm"):
+			# (Version 607, review of 598 fix 9: "five near-identical aura tiles": each aura's own
+			# charm, its moons, drops, swords or axes, stands round the hero on its card too)
+			var ch := Fx.charm(def.aura.charm, def.aura.get("ink", Color.WHITE), def.aura.get("ink2", def.aura.get("spark", Color.WHITE)), 1.15)
+			v.add_child(ch)
 		if not def.aura.get("sigil", false):
 			# (Version 362: the aura's own mark on the floor, again and bolder: on a small card
 			# it is what tells one aura from the next.)
@@ -780,7 +785,9 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			# (v560, review of 552 fix 6: "Wildfire, Thunder and Warlord differ only by a faint
 			# haze": low and close now, near eye height, so the aura's flames, bolts and motes
 			# stand up round the hero and fill the card, not a mark seen from above)
-			return [Vector3(0, 1.75, 4.4), Vector3(0, 0.95, 0)]
+			# (v607, review of 598 fix 9: "tile edges cut off the heads", and each aura's own
+			# charm rises to head height: a step back, the whole hero and the charm in)
+			return [Vector3(0, 1.75, 5.0), Vector3(0, 1.0, 0)]
 		"set":
 			return [Vector3(0, 1.9, 7.2), Vector3(0, 1.22, 0)]
 		"glow":
@@ -790,7 +797,9 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			# colour": closer and more from above, so the ring's outline fills the card.)
 			# (v560, review of 552 fix 6: straight down, the Mage's hat covered the ring; tilted to
 			# about 50 degrees, the ring shows whole in front of the hero)
-			return [Vector3(0, 4.3, 3.5), Vector3(0, 0.2, 0)]
+			# (v607, review of 598 fix 9: "glow tiles crop the hero's head at the top": a little
+			# further back, the hat or helmet inside the card)
+			return [Vector3(0, 4.45, 3.95), Vector3(0, 0.3, 0)]
 		"legend":
 			# Close on the prize itself (a pet flies, and a finisher bursts, at the hero's right on
 			# the screen); the hero is half in the picture, to show it is worn.

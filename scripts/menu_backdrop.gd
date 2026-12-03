@@ -66,6 +66,15 @@ const THEMES := {
 	"sea": {"key": Color(0.25, 0.85, 0.9), "stone": Color(0.5, 0.66, 0.7), "ambient": Color(0.03, 0.07, 0.09), "dust": Color(0.7, 1.0, 1.0), "embers": true, "wall": 7, "pieces": "kelp"},
 	"grove": {"key": Color(0.72, 0.45, 1.0), "stone": Color(0.6, 0.6, 0.7), "ambient": Color(0.05, 0.05, 0.09), "dust": Color(0.85, 1.0, 0.5), "pieces": "vines"},
 	"plague": {"key": Color(0.55, 0.95, 0.35), "stone": Color(0.6, 0.64, 0.56), "ambient": Color(0.04, 0.06, 0.04), "dust": Color(0.7, 1.0, 0.45), "embers": true, "wall": 3},
+	# Version 607 (12-critic review of 598, fix 9: "all four heroes share the same empty arch,
+	# torches and disc; only the ring colour changes"): each hero has a place of their own on
+	# the Heroes screen. The Knight in his castle keep under his own shields, the Barbarian in
+	# a fire-lit cave hung with chains, the Mage in a library under a shaft of starlight, the
+	# Rogue in a plank-walled hideout with wanted notes pinned up.
+	"hero_knight": {"key": Color(0.55, 0.45, 1.0), "stone": Color(0.72, 0.68, 0.66), "ambient": Color(0.08, 0.07, 0.1), "dust": Color(1.0, 0.9, 0.7), "wall": 9, "pieces": "shields_mid"},
+	"hero_barbarian": {"key": Color(1.0, 0.5, 0.2), "stone": Color(0.7, 0.58, 0.56), "ambient": Color(0.09, 0.05, 0.05), "dust": Color(1.0, 0.55, 0.2), "embers": true, "wall": 7, "pieces": "chains"},
+	"hero_mage": {"key": Color(0.6, 0.5, 1.0), "stone": Color(0.66, 0.6, 0.7), "ambient": Color(0.07, 0.06, 0.11), "dust": Color(0.8, 0.85, 1.0), "wall": 4, "pieces": "oculus"},
+	"hero_rogue": {"key": Color(0.4, 0.6, 1.0), "stone": Color(0.62, 0.6, 0.66), "ambient": Color(0.05, 0.055, 0.09), "dust": Color(0.75, 0.85, 1.0), "wall": 5, "pieces": "notes"},
 }
 const TORCH := Color(1.0, 0.52, 0.2)
 
@@ -965,6 +974,10 @@ class _Pieces extends Control:
 			"heraldry":
 				for side in [0.09, 0.91]:
 					_shield(Vector2(s.x * side, s.y * 0.06), s.x * 0.095, key.darkened(0.35), side < 0.5)
+			"shields_mid":
+				# (v607: the Knight's own shields, beside his arch rather than up by the tabs)
+				for side in [0.075, 0.925]:
+					_shield(Vector2(s.x * side, s.y * 0.27), s.x * 0.12, key.darkened(0.35), side < 0.5)
 			"signs":
 				_sign(Vector2(s.x * 0.08, 0.0), s.x * 0.12, s.y * 0.05, -1.0)
 				_sign(Vector2(s.x * 0.92, 0.0), s.x * 0.12, s.y * 0.07, 1.0)

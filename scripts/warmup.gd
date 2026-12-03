@@ -219,7 +219,11 @@ static func run(core := false, from := 0) -> bool:
 			for kind in 5:
 				var mo := Fx.motif(["blades", "mane", "lightning", "orrery", "bonechain"][kind], Color.CYAN, 1.4)
 				holder.add_child(mo)
-				mo.position = at + Vector3(kind - 2.0, 0.3, 4.2))
+				mo.position = at + Vector3(kind - 2.0, 0.3, 4.2)
+			# Version 607: the Mastery auras' charms (one shader for all of them).
+			var cm := Fx.charm({"form": "sun", "move": "orbit"}, Color.CYAN, Color.WHITE)
+			holder.add_child(cm)
+			cm.position = at + Vector3(0, 0.3, 5.2))
 
 	# The Heroes/Style pedestal and the Bone Drop chest: each has its own little 3D world with
 	# its own lights, so their shaders differ from the room's (version 119: the first reveal

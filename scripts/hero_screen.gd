@@ -146,7 +146,9 @@ func _init() -> void:
 		Sfx.play("click")
 		_details.visible = not _details.visible
 		_more_text()
-		_fit_soon())
+		_fit_soon()
+		if _details.visible:
+			_stage.showcase())   # (v607, review of 598 fix 9: the special, played small on the stage)
 	col.add_child(_more)
 	_details = VBoxContainer.new()
 	_details.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -395,6 +397,9 @@ func _row() -> Dictionary:
 	return _rows[_index]
 
 
+const PLACE := {"knight": "hero_knight", "barbarian": "hero_barbarian", "mage": "hero_mage", "rogue": "hero_rogue"}
+const PEDESTAL := {"knight": "gold", "barbarian": "dais", "mage": "sky", "rogue": ""}
+
 func _refresh() -> void:
 	if _rows.is_empty():
 		return
@@ -421,6 +426,10 @@ func _refresh() -> void:
 		t.text = str(Heroes.LIST[i].title)
 		t.add_theme_font_size_override("font_size", 17)
 		t.add_theme_color_override("font_color", Color.WHITE if on else (Hud.GOLD if nl > 0 else (Color(1, 0.93, 0.8) if owned else DIM)))
+	# Version 607 (review of 598, fix 9): each hero stands in a place of their own, on a
+	# pedestal of their own (the same arch, torches and disc for all four before).
+	MenuBackdrop.of(self).set_look(str(PLACE.get(r.id, "keep_bare")))
+	_stage.set_pedestal(str(PEDESTAL.get(r.id, "")))
 	MenuBackdrop.of(self).set_key(_light(ring), not visible)
 	_name.text = Heroes.hero_name(def).to_upper()
 	_name.label_settings.font_color = ring.lightened(0.25)
@@ -490,7 +499,9 @@ func _greet(def: Dictionary) -> void:
 		_bubble.text_size = 18
 		add_child(_bubble)
 	var h := Heroes.get_hero(str(def.id))
-	_stage.emote(h.get("emote", []))
+	# Version 607 (12-critic review of 598, fix 9: "a showcase move, the special played small,
+	# when the hero steps up"): their special, not a stock emote, on the full-size stage.
+	_stage.showcase()
 	_bubble.max_width = clampf(_stage_box.size.x * 0.5 - _bubble_off() - 34.0, 110.0, 150.0)
 	_bubble.say(str(h.get("name", def.title)), Heroes.line(def, "pick"), def.ring, float(h.get("voice", 1.0)))
 	_place_bubble()

@@ -242,6 +242,11 @@ func _zoomed(slot: String) -> Array:
 		"hold":
 			if fit_weapon:
 				return _framing_far()
+			# Version 607 (12-critic review of 598, fix 9: "the WEAPON tab keeps the full-body
+			# shot"): the camera swings onto the hands and what they hold, the whole weapon in.
+			var hf := _held_frame()
+			if not hf.is_empty():
+				return hf
 			if _wide:
 				# (v470, review of 469 fix 1: from 5 m the wide Style stage showed head to waist and
 				# the weapon at the hip fell under the frame; now the whole hero, a little lower)
@@ -265,6 +270,43 @@ func _zoomed(slot: String) -> Array:
 	if _tall:
 		return [Vector3(0, 1.55, 5.0), Vector3(0, 1.2, 0)]
 	return [Vector3(0, 1.35, 4.6), Vector3(0, 1.0, 0)]
+
+
+## Version 607: where the hands and what they hold stand, the hero turned to the front as
+## at rest (worked out once per hero put on the stage), and a camera place that fits it.
+var _held_cache: Array = []
+var _held_for := ""
+var _shown_at := 0.0
+
+func _held_frame() -> Array:
+	if _visual == null or not is_instance_valid(_visual) or not _visual.is_inside_tree():
+		return []
+	var who := str(_def.get("id", "")) + str(_def.get("style", {}).get("hold", ""))
+	if who == _held_for:
+		return _held_cache
+	_held_for = who
+	_held_cache = []
+	var skel := Art._find_skeleton(_visual)
+	if skel == null:
+		return []
+	# (the hands, as they move now: a held mesh's own box is where it was bound, not where
+	# the hand has carried it, so the weapon is judged from the hands)
+	var to_local := _pivot.global_transform.affine_inverse()
+	var hands: Array[Vector3] = []
+	for bn in ["handslot.r", "handslot.l"]:
+		var bi := skel.find_bone(bn)
+		if bi >= 0:
+			hands.append(to_local * (skel.global_transform * skel.get_bone_global_pose(bi).origin))
+	if hands.size() < 2:
+		return []
+	var rest := Transform3D(Basis(Vector3.UP, _rest()), _pivot.position)
+	var c: Vector3 = rest * (hands[0].lerp(hands[1], 0.35) + Vector3(0, 0.22, 0))
+	var reach := clampf(hands[0].distance_to(hands[1]) + 1.05, 1.35, 1.9)
+	var dist := reach * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)) * 1.2
+	_held_cache = [c + Vector3(0.0, dist * 0.14, dist), c]
+	if _time - _shown_at < 0.3:
+		_held_for = ""   # (just put on: the hands may not be in their pose yet; look again)
+	return _held_cache
 
 
 func _build_scene() -> void:
@@ -468,6 +510,8 @@ static func _shaft_fade() -> GradientTexture2D:
 ## a Master's frame round it, in `frame_col` (HeroMastery.frame_color: gold, then the Legend
 ## road's Diamond, Mythic and Legend).
 func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)) -> void:
+	_held_for = ""   # (v607: where the weapon is, worked out again for this hero)
+	_shown_at = _time
 	_def = def
 	_gold = gold
 	_gold_ring.visible = gold
@@ -506,7 +550,7 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 	_frame_camera(tall)
 	if def.has("aura"):
 		if str(def.aura.get("motif", "")) != "souls":   # (v477: souls rise as real souls on the pedestal, LookFx.soul_rise)
-			_visual.add_child(Fx.motif(str(def.aura.get("motif", "wisps")), def.aura.get("spark", Color.WHITE)))   # a Master aura's trail of light
+			_visual.add_child(Fx.aura_motif(def.aura))   # a Master aura's trail of light (v607: with its charm)
 		if def.aura.get("sigil", false):
 			CryptSigil.make(_visual, 2.6, 1.2)   # the Crypt King's sigil on the pedestal
 		_visual.add_child(LookFx.aura_fx(def.aura, true))
@@ -640,6 +684,210 @@ func _signature(id: String) -> void:
 		anim.add_animation_library("stage", lib)
 	_visual._anim_names["idle"] = "stage/pose"
 	anim.play("stage/pose", 0.0)
+
+
+## Version 607 (12-critic review of 598, fix 9: "add a 2-second special preview on the stage
+## when you tap SPECIAL"; "no picture shows the hero acting out who they are"): the hero
+## plays their special, small, on the pedestal. The Knight's Shield Slam (a shield bash, a
+## ring of force and stones thrown up), the Barbarian's Whirlwind (a spin inside rings of
+## steel), the Mage's Meteor (a fireball dropped in front of them, a burst of fire), the
+## Rogue's Shadow Volley (a fan of knives thrown out at you).
+var _show_fx: Node3D
+var _show_tw: Tween
+
+func showcase() -> void:
+	if _visual == null or not is_instance_valid(_visual) or _root == null or show_back or _reveal_t >= 0.0:
+		return
+	if _show_fx != null and is_instance_valid(_show_fx):
+		_show_fx.queue_free()
+	if _show_tw != null and _show_tw.is_valid():
+		_show_tw.kill()
+	_show_fx = Node3D.new()
+	_root.add_child(_show_fx)
+	var fx := _show_fx
+	_hold = 2.4   # (no idle move, sway or turn over it)
+	_pivot.rotation.y = _rest()
+	var ring: Color = _def.get("ring", Color(1.0, 0.8, 0.3))
+	var tw := create_tween()
+	_show_tw = tw
+	match str(_def.get("id", "")):
+		"knight":
+			_visual.play_named("Block_Attack")
+			tw.tween_interval(0.32)
+			tw.tween_callback(func() -> void:
+				_fx_ring(fx, Vector3(0, 0.06, 0.55), Color(1.0, 0.86, 0.45), 0.25, 2.1, 0.6)
+				_fx_ring(fx, Vector3(0, 0.06, 0.55), ring.lightened(0.3), 0.15, 1.4, 0.45)
+				_fx_rocks(fx, Vector3(0, 0.05, 0.55), Color(0.42, 0.38, 0.36), 7, 1.5, 0.8)
+				_fx_flash(fx, Vector3(0, 0.6, 0.8), Color(1.0, 0.85, 0.5)))
+		"barbarian":
+			_visual.play_named("2H_Melee_Attack_Spinning")
+			for k in 2:
+				_fx_swoosh(fx, 0.75 + 0.35 * k, 1.2 - 0.1 * k, k)
+			tw.tween_interval(1.5)
+			tw.tween_callback(func() -> void:
+				if is_instance_valid(_visual) and _visual._anim:
+					_visual._anim.play(str(_visual._anim_names.get("idle", "Idle")), 0.25))
+		"mage":
+			_visual.play_named("Spellcast_Raise")
+			tw.tween_interval(0.35)
+			tw.tween_callback(func() -> void: _fx_meteor(fx, Vector3(0.85, 0.08, 0.9), Color(1.0, 0.5, 0.15)))
+		"rogue":
+			_visual.play_named("Throw")
+			tw.tween_interval(0.28)
+			tw.tween_callback(func() -> void: _fx_knives(fx, Vector3(0.25, 1.15, 0.35), Color(0.62, 0.45, 1.0)))
+	tw.tween_interval(2.2)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(fx):
+			fx.queue_free())
+
+
+func _fx_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # (mixed, not added: the stage's picture is see-through)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = c
+	return m
+
+
+## A flat ring racing out over the floor and fading.
+func _fx_ring(fx: Node3D, at: Vector3, c: Color, from: float, to: float, life: float) -> void:
+	if not is_instance_valid(fx):
+		return   # (the showcase was cut short: another hero stepped up)
+	var t := TorusMesh.new()
+	t.inner_radius = 0.86
+	t.outer_radius = 1.0
+	t.rings = 40
+	var mi := MeshInstance3D.new()
+	mi.mesh = t
+	mi.material_override = _fx_mat(Color(c, 0.9))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = at
+	mi.scale = Vector3(from, 0.25, from)
+	fx.add_child(mi)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(mi, "scale", Vector3(to, 0.12, to), life).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mi.material_override, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
+
+
+## Stones (or embers) thrown up and out from `at`, tumbling, falling back.
+func _fx_rocks(fx: Node3D, at: Vector3, c: Color, n: int, reach: float, life: float, glow := false) -> void:
+	if not is_instance_valid(fx):
+		return   # (the showcase was cut short: another hero stepped up)
+	var m := U.mat(c, 0.9).duplicate() as StandardMaterial3D
+	if glow:
+		m = _fx_mat(c)
+	for i in n:
+		var b := BoxMesh.new()
+		var sz := 0.09 + 0.06 * fmod(i * 0.618, 1.0)
+		b.size = Vector3(sz, sz * 0.8, sz * 1.1)
+		var mi := MeshInstance3D.new()
+		mi.mesh = b
+		mi.material_override = m
+		mi.position = at
+		fx.add_child(mi)
+		var a := TAU * (i + 0.3 * fmod(i * 0.37, 1.0)) / n
+		var to := at + Vector3(cos(a), 0, sin(a)) * reach * (0.6 + 0.4 * fmod(i * 0.53, 1.0))
+		var up := 0.6 + 0.5 * fmod(i * 0.71, 1.0)
+		var spin := Vector3(fmod(i * 1.7, 3.0) + 2.0, fmod(i * 2.3, 3.0) + 1.0, 0.0)
+		var fly := func(k: float) -> void:
+			if is_instance_valid(mi):
+				mi.position = at.lerp(to, k) + Vector3(0, 4.0 * up * k * (1.0 - k), 0)
+				mi.rotation = spin * k * 3.0
+				mi.scale = Vector3.ONE * (1.0 - smoothstep(0.75, 1.0, k))
+		create_tween().tween_method(fly, 0.0, 1.0, life)
+
+
+## A quick light on the stage (an OmniLight3D flaring and dying away).
+func _fx_flash(fx: Node3D, at: Vector3, c: Color) -> void:
+	if not is_instance_valid(fx):
+		return   # (the showcase was cut short: another hero stepped up)
+	var l := OmniLight3D.new()
+	l.light_color = c
+	l.omni_range = 3.5
+	l.light_energy = 3.0
+	l.position = at
+	fx.add_child(l)
+	create_tween().tween_property(l, "light_energy", 0.0, 0.5).set_ease(Tween.EASE_OUT)
+
+
+## Whirlwind: a ring of steel streaks round the spinning hero, turning fast, then gone.
+func _fx_swoosh(fx: Node3D, y: float, r: float, k: int) -> void:
+	if not is_instance_valid(fx):
+		return   # (the showcase was cut short: another hero stepped up)
+	var t := TorusMesh.new()
+	t.inner_radius = r - 0.05
+	t.outer_radius = r + 0.05
+	t.rings = 48
+	var mi := MeshInstance3D.new()
+	mi.mesh = t
+	var m := _fx_mat(Color(0.88, 0.93, 1.0, 0.0))
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(0, y, 0)
+	mi.rotation = Vector3(0.12 * (1 - 2 * k), 0, 0.08)
+	mi.scale = Vector3(1.0, 0.35, 1.0)
+	fx.add_child(mi)
+	var tw := create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.75, 0.15)
+	tw.tween_interval(1.1)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.3)
+	create_tween().tween_property(mi, "rotation:y", -TAU * 3.0, 1.55)
+	# a second, fainter streak trailing it, and sparks flung off the blade's path
+	_fx_rocks(fx, Vector3(0, y, 0), Color(1.0, 0.85, 0.5), 6, r + 0.5, 0.6, true)
+
+
+## Meteor: a fireball dropped in front of the hero; fire and embers where it lands.
+func _fx_meteor(fx: Node3D, at: Vector3, c: Color) -> void:
+	if not is_instance_valid(fx):
+		return   # (the showcase was cut short: another hero stepped up)
+	var ball := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.2
+	sp.height = 0.4
+	ball.mesh = sp
+	ball.material_override = _fx_mat(Color(1.0, 0.75, 0.35))
+	var tail := MeshInstance3D.new()
+	var tm := SphereMesh.new()
+	tm.radius = 0.16
+	tm.height = 1.1
+	tail.mesh = tm
+	tail.material_override = _fx_mat(Color(c, 0.6))
+	tail.position = Vector3(-0.12, 0.45, -0.08)
+	tail.rotation.z = 0.25
+	ball.add_child(tail)
+	fx.add_child(ball)
+	var from := at + Vector3(-0.8, 3.4, -0.6)
+	ball.position = from
+	var tw := create_tween()
+	tw.tween_property(ball, "position", at + Vector3(0, 0.15, 0), 0.42).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(ball):
+			ball.queue_free()
+		_fx_ring(fx, at, Color(1.0, 0.6, 0.2), 0.2, 1.8, 0.6)
+		_fx_ring(fx, at, Color(1.0, 0.9, 0.5), 0.1, 1.1, 0.4)
+		_fx_rocks(fx, at, Color(1.0, 0.55, 0.15), 9, 1.2, 0.7, true)
+		_fx_flash(fx, at + Vector3(0, 0.5, 0.2), Color(1.0, 0.6, 0.25)))
+
+
+## Shadow Volley: a fan of knives thrown out at the camera.
+func _fx_knives(fx: Node3D, at: Vector3, c: Color) -> void:
+	if not is_instance_valid(fx):
+		return   # (the showcase was cut short: another hero stepped up)
+	for i in 5:
+		var b := BoxMesh.new()
+		b.size = Vector3(0.05, 0.035, 0.42)
+		var mi := MeshInstance3D.new()
+		mi.mesh = b
+		mi.material_override = _fx_mat(c.lightened(0.35 * float(i % 2)))
+		fx.add_child(mi)
+		var to := at + Vector3(-1.5 + 0.75 * i, -0.15 + 0.08 * (i % 2), 3.2)
+		mi.position = at
+		mi.look_at_from_position(at, to, Vector3.UP)
+		var tw := create_tween()
+		tw.tween_interval(0.03 * i)
+		tw.tween_property(mi, "position", to, 0.38).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(mi.material_override, "albedo_color:a", 0.0, 0.38).set_delay(0.2)
 
 
 func emote(names: Array) -> void:
