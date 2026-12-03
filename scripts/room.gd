@@ -6,6 +6,7 @@ extends Node3D
 ##
 ## The far end of the room (with the exit door) is towards -Z.
 
+const CryptColumnArt := preload("res://scripts/crypt_column.gd")
 const CELL := 4.0 / 3.0
 const HALF_W := Layouts.COLUMNS * CELL * 0.5   # 6
 const HALF_L := Layouts.ROWS * CELL * 0.5      # 10
@@ -2903,6 +2904,12 @@ func _shrine(p: Vector3, stone: Material) -> void:
 
 
 func _add_pillar(p: Vector3, stone: Material) -> void:
+	# Version 575 (review of 567, fix 3): each place's own carved column (crypt_column.gd)
+	# instead of a plain KayKit block pillar.
+	var kind := str(Floors.current().get("props", ""))
+	if CryptColumnArt.has_look(kind):
+		CryptColumnArt.add(_anchor(p), kind)
+		return
 	var prefab := Art.get_model(str(Floors.current().get("pillar", Art.PILLAR)))
 	if prefab == null:
 		prefab = Art.get_model(Art.PILLAR)
@@ -2947,7 +2954,7 @@ const PIT_LOOKS := {
 	"sand": {"deep": Color(0.42, 0.3, 0.15), "glow": Color(0.95, 0.75, 0.4), "k": 0.3, "flow": 0.6},
 	"mine": {"deep": Color(0.07, 0.02, 0.12), "glow": Color(0.8, 0.4, 1.0), "k": 0.9, "flow": 0.1},
 	"library": {"deep": Color(0.03, 0.03, 0.1), "glow": Color(0.5, 0.55, 1.0), "k": 0.6, "flow": 0.2},
-	"foundry": {"deep": Color(0.4, 0.08, 0.0), "glow": Color(1.0, 0.65, 0.2), "k": 1.1, "flow": 0.8},
+	"foundry": {"deep": Color(0.01, 0.07, 0.13), "glow": Color(0.3, 0.85, 1.0), "k": 1.0, "flow": 0.6},   # (v575: blue coolant; floors 3, 9 and 12 were all orange)
 	"abyss": {"deep": Color(0.03, 0.01, 0.08), "glow": Color(0.55, 0.55, 1.0), "k": 0.5, "flow": 0.1, "stars": 1.0, "depth": 7.0},
 }
 
@@ -3271,8 +3278,36 @@ void fragment() {
 		vec3 h = p + rd * tb;
 		vec2 uv = h.xz;
 		float t = TIME * flow;
-		float n = noise(uv * 1.3 + vec2(t * 0.25, t * 0.15)) * 0.6 + noise(uv * 3.7 - vec2(t * 0.3, -t * 0.2)) * 0.4;
-		col = mix(deep_col, glow_col, smoothstep(0.42, 0.9, n) * clamp(glow, 0.0, 1.0));
+		// Version 575 (review of 567, fix 3: "lava pits are low-res pixel blocks"): the noise is
+		// warped and its octaves turned, so no square grid shows; a molten pit (flow) is dark
+		// crust plates drifting apart over bright cracks.
+		vec2 w = uv + 0.7 * vec2(noise(uv * 0.8 + vec2(t * 0.1, 0.0)), noise(uv * 0.8 + vec2(5.2, -t * 0.1)));
+		mat2 rot = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+		float n = noise(w * 1.3 + vec2(t * 0.25, t * 0.15)) * 0.55 + noise(rot * w * 2.9 - vec2(t * 0.3, -t * 0.2)) * 0.3
+			+ noise(rot * rot * w * 6.3) * 0.15;
+		col = mix(deep_col, glow_col, smoothstep(0.4, 0.85, n) * clamp(glow, 0.0, 1.0));
+		if (flow > 0.7) {
+			vec2 cg = w * 1.5;
+			vec2 ci = floor(cg);
+			vec2 cf = fract(cg);
+			float d1 = 8.0;
+			float d2 = 8.0;
+			for (int j = -1; j <= 1; j++) {
+				for (int i = -1; i <= 1; i++) {
+					vec2 g = vec2(float(i), float(j));
+					vec2 o = vec2(hash(ci + g), hash(ci + g + 19.1));
+					o = 0.5 + 0.38 * sin(TIME * 0.25 * flow + 6.2832 * o);
+					float d = length(g + o - cf);
+					if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+				}
+			}
+			float crack = 1.0 - smoothstep(0.02, 0.16, d2 - d1);
+			float crust = smoothstep(0.1, 0.5, d2 - d1);
+			vec3 plate = deep_col * (0.45 + 0.35 * noise(w * 7.0));
+			vec3 hot = mix(glow_col, vec3(1.0, 0.92, 0.6), crack * crack);
+			col = mix(col, plate, crust * 0.85);
+			col = mix(col, hot * (1.1 + 0.25 * sin(TIME * 2.0 + n * 9.0)), crack * clamp(glow, 0.0, 1.0));
+		}
 		if (bones > 0.5) {
 			// a heap of old bones and skulls at the bottom of the ossuary pit
 			vec2 g = uv * 2.2;

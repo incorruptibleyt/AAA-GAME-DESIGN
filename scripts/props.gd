@@ -279,6 +279,7 @@ static func _corner(room: Room, n: Node3D, p: Vector3, kind: String) -> void:
 ## edges of the room read as a real crypt and not a tiled box. Each sits tight to its wall
 ## with a small collision circle. [model, height] pairs; the sides take them in a different
 ## order, so the two walls don't mirror each other.
+const CryptColumn := preload("res://scripts/crypt_column.gd")
 const KIT := {
 	# Version 277 (floor 1's new look): its own candles and bones (the Blood Moon crypt keeps
 	# its KayKit pieces, under "moon").
@@ -305,7 +306,13 @@ static func _dress_kit(room: Room, layout: Array, kind: String) -> void:
 		return
 	var kit: Dictionary = KIT[kind]
 	var banner := Art.get_model(kit.banner) if kit.banner != "" else null
-	if banner:
+	if banner and CryptColumn.CLOTH.has(kind):
+		# Version 575 (review of 567, fix 3): cloth banners with the crowned skull, not the
+		# KayKit checkered ones (critics: "stock checker banners").
+		for x in [-2.5, 2.5]:
+			var n := _place(room, Vector3(x, 0.75, -Room.HALF_L + 0.12), false)
+			CryptColumn.banner(n, Vector3(0, 1.75, 0), kind)
+	elif banner:
 		for x in [-2.5, 2.5]:
 			var n := _place(room, Vector3(x, 0.75, -Room.HALF_L + 0.12), false)
 			_no_shadow(Art.place_prop(banner, n, 1.75))
@@ -1553,9 +1560,9 @@ static func _mine_mat(key: String) -> Material:
 			"rock_dark": _baked[k] = U.mat(Color(0.13, 0.12, 0.15), 0.95)
 			"wood": _baked[k] = U.mat(Color(0.27, 0.17, 0.095), 0.85)
 			"iron": _baked[k] = U.mat(Color(0.15, 0.15, 0.17), 0.4)
-			"crystal": _baked[k] = U.mat(Color(0.55, 0.22, 0.92), 0.2, 1.0)
-			"crystal_pale": _baked[k] = U.mat(Color(0.74, 0.48, 1.0), 0.2, 0.6)
-			"crystal_dim": _baked[k] = U.mat(Color(0.34, 0.15, 0.52), 0.3, 0.35)
+			"crystal": _baked[k] = U.mat(Color(0.36, 0.32, 1.0), 0.2, 0.9)   # (v575: blue-violet; the magenta read as danger)
+			"crystal_pale": _baked[k] = U.mat(Color(0.62, 0.66, 1.0), 0.2, 0.55)
+			"crystal_dim": _baked[k] = U.mat(Color(0.2, 0.2, 0.52), 0.3, 0.35)
 			"lamp": _baked[k] = U.mat(Color(1.0, 0.7, 0.35), 0.5, 3.0)
 			"hole": _baked[k] = U.mat(Color(0.018, 0.014, 0.024), 1.0)
 			"shell": _baked[k] = U.mat(Color(0.42, 0.38, 0.4), 0.95)
