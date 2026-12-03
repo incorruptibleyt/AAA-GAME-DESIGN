@@ -42,6 +42,19 @@ func _setup() -> void:
 	look.shape = {"scale": {"chest": 0.85, "upperarm.l": 1.4, "upperarm.r": 1.4}, "lift": 0.4}   # (v348: floating, long-armed)
 	look.parts = "lich"
 	make_visual(look)
+	_near_start.call_deferred()
+
+
+## Version 583 (12-critic review of 582, fix 1): it used to wait at the far end of the room,
+## where on a tall phone its face sat under the boss bar for the fight's first seconds. It now
+## starts no more than 5 m beyond the hero (it floats, so there is no walk to undo).
+func _near_start() -> void:
+	var hero := Game.hero
+	if hero == null or not is_instance_valid(hero) or Room.current == null:
+		return
+	var at := global_position
+	at.z = maxf(at.z, hero.global_position.z - 5.0)
+	global_position = Room.current.resolve_move(at, Vector3.ZERO, radius)
 
 
 func can_be_hit() -> bool:
@@ -66,6 +79,29 @@ func _think(hero: Hero, delta: float) -> void:
 	var to := hero.global_position - global_position
 	face(to, 4.0, delta)
 	stand(delta)
+	_drift_into_frame(hero, delta)
+
+
+## Version 584 (12-critic review of 582, fix 1: "the Lich's face is out of the picture for
+## seconds at a time"): it only checked between spells, so during a long volley a hero who ran
+## to the other side left it off the edge of the screen. Now, once its face has been out of the
+## picture for a moment, it floats back toward the hero (a slow ghostly glide, not a walk) until
+## the face is clear of the edges again.
+var _off_for := 0.0
+
+func _drift_into_frame(hero: Hero, delta: float) -> void:
+	if _hidden or dead:
+		_off_for = 0.0
+		return
+	_off_for = _off_for + delta if _off_frame() else 0.0
+	if _off_for < 0.35:
+		return
+	var to := hero.global_position - global_position
+	to.y = 0.0
+	if to.length() < 2.5:
+		return
+	var step := to.normalized() * minf(4.5 * delta, to.length() - 2.5)
+	global_position = Room.current.resolve_move(global_position, step, radius) if Room.current else global_position + step
 
 
 func _off_frame() -> bool:
@@ -77,7 +113,13 @@ func _off_frame() -> bool:
 		return true
 	var p := cam.unproject_position(head)
 	var vs := get_viewport().get_visible_rect().size
-	return p.x < vs.x * 0.06 or p.x > vs.x * 0.94 or p.y < vs.y * 0.12 or p.y > vs.y * 0.78
+	# Version 583 (12-critic review of 582, fix 1: "the Lich opens its fight with its face under
+	# the boss bar"): the top edge is the boss bar's real bottom, not a guess at 12% of the screen
+	# (on a tall phone the bar reaches lower than that).
+	var top := vs.y * 0.12
+	if Game.hud != null:
+		top = maxf(top, Game.hud.arrow_top() + 20.0)
+	return p.x < vs.x * 0.06 or p.x > vs.x * 0.94 or p.y < top or p.y > vs.y * 0.78
 
 
 func _wait(seconds: float) -> void:
@@ -91,6 +133,11 @@ func _alive() -> bool:
 func _brain() -> void:
 	await _wait(1.2)
 	encore_first()
+	# (v583: if the fight opens with it out of the picture, its first move is to blink in front
+	# of the hero, at once, not after its roar and a first spell cast from under the bar)
+	if _alive() and _off_frame():
+		await _teleport()
+		await _wait(0.4)
 	while _alive():
 		await roar_done()
 		if not _alive():
@@ -202,7 +249,7 @@ func _teleport() -> void:
 	var x0 := maxf(-Room.HALF_W + 1.5, hp.x - 3.0)
 	var x1 := minf(Room.HALF_W - 1.5, hp.x + 3.0)
 	# (and no more than 6 m beyond: further up the room its face went under the boss bar)
-	var z0 := maxf(-Room.HALF_L + 2.0, hp.z - 6.0)
+	var z0 := maxf(-Room.HALF_L + 2.0, hp.z - 5.0)   # (v583: 6 m beyond still put its face under the bar on a tall phone)
 	var z1 := minf(Room.HALF_L - 3.0, hp.z - 1.0)
 	if z1 < z0 + 1.0:
 		# Version 460 (review of 456, fix 1): with the hero at the far wall it fell back to

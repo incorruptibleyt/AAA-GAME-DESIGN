@@ -659,8 +659,18 @@ func _think(hero: Hero, delta: float) -> void:
 		return
 	var to := hero.global_position - global_position
 	to.y = 0.0
-	if to.length() > 4.5:
-		walk(to, delta)
+	# Keep the big body at least 2 m in from the side walls, so it never stands half off the
+	# screen with its clock and fist cut (review of 582).
+	var lim := maxf(0.0, Room.HALF_W - 2.2)
+	var goal := hero.global_position
+	goal.x = clampf(goal.x, -lim, lim)
+	var walk_to := goal - global_position
+	walk_to.y = 0.0
+	if absf(global_position.x) > lim:
+		walk_to.x = signf(-global_position.x) * maxf(absf(walk_to.x), 1.0)
+		walk(walk_to, delta)
+	elif to.length() > 4.5 and walk_to.length() > 0.5:
+		walk(walk_to, delta)
 	else:
 		stand(delta)
 		face(to, 6.0, delta)
