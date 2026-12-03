@@ -742,6 +742,7 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 	# What the hand holds out is what was won.
 	_coin.visible = _prize == "coins"
 	var heap: int = PILE_BY_TIER[clampi(tier, 0, PILE_BY_TIER.size() - 1)]
+	_lay_heap(randi() % 3)
 	for i in _heap.get_child_count():
 		(_heap.get_child(i) as Node3D).visible = i < heap
 	_star3.visible = _prize == "lucky"
@@ -752,6 +753,34 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 	_gem_own.emission = col * 0.9
 	_star_own.albedo_color = Color.WHITE.lerp(col, 0.45)
 	_star_own.emission = col.lightened(0.15) * 0.75
+
+
+## Version 581 (12-critic review of 567, fix 9: "two coin drops of the same rarity open the
+## same way, coin for coin"): the small coins at the great coin's foot fall a different way
+## each time: a loose heap (0), standing towers (1) or a fan spilled to one side (2), each
+## tilted at random. How many there are still says the rarity.
+func _lay_heap(form: int) -> void:
+	var side := 1.0 if randf() < 0.5 else -1.0
+	for i in _heap.get_child_count():
+		var mi := _heap.get_child(i) as Node3D
+		var at: Vector3 = PILE[i]
+		var turn := Vector3(0.25 * sin(i * 2.3), i * 1.1, 0.25 * cos(i * 1.7))
+		if form == 1:
+			# Two or three towers either side of the coin's foot, built up coin on coin.
+			var col := i % 3
+			var x: float = [-0.24, 0.24, 0.0][col] * side
+			at = Vector3(x, -0.38 + 0.042 * floorf(i / 3.0), [0.04, 0.02, 0.17][col])
+			turn = Vector3(randf_range(-0.05, 0.05), randf() * TAU, randf_range(-0.05, 0.05))
+		elif form == 2:
+			# Spilled out in a fan, as if poured from the coin's edge.
+			var f := float(i) / 9.0
+			at = Vector3(side * (0.05 + 0.4 * f), -0.37 + 0.02 * sin(f * 9.0), 0.04 + 0.16 * sin(f * PI))
+			turn = Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))
+		else:
+			at += Vector3(randf_range(-0.03, 0.03), 0.0, randf_range(-0.03, 0.03))
+			turn += Vector3(randf_range(-0.2, 0.2), randf() * TAU, randf_range(-0.2, 0.2))
+		mi.position = at
+		mi.rotation = turn
 
 
 ## A ring of light runs out over the floor from the plinth (`head_start` under 0: later).

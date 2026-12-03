@@ -28,6 +28,13 @@ var kind := "ember_steps"
 
 const STRIDE := 0.62   # metres between two steps
 const STAGE_ARC := 7     # (v504: stars in one arc on the pedestal)
+## Version 581 (12-critic review of 567, fix 9: "Stardust Steps still shows a few sparkles at
+## the feet, no joined stars"): the arc 1.05 m out in front fell below the bottom of the
+## offer's picture (one flare showed at its corner). Now it swings almost all the way round
+## the hero, flatter, so the whole joined arc lies on the pedestal top in the picture.
+const ARC_R := 1.0      # how far out the arc is
+const ARC_A := 2.6      # how far round it swings either side (radians)
+const ARC_DEPTH := 0.45 # how flat it is front to back
 const POOL := 18   # marks kept at once (the oldest is reused)
 const FOOT_GAP := 0.17   # each foot this far from the middle of the path
 
@@ -90,9 +97,9 @@ func _process(delta: float) -> void:
 			if _stage_i == 0 and _prev_at.x == INF and _marks[0].age < 0.0:
 				_face_cam()
 				for k in STAGE_ARC:
-					var a0 := lerpf(-1.25, 1.25, float(k) / float(STAGE_ARC - 1))
-					var r0 := 1.05 + (0.12 if k % 2 == 0 else -0.1)
-					_put(Basis(Vector3.UP, _cam_yaw) * Vector3(sin(a0) * r0, 0.012, -cos(a0) * r0 * 0.85), a0 - PI / 2.0 + _cam_yaw)
+					var a0 := lerpf(-ARC_A, ARC_A, float(k) / float(STAGE_ARC - 1))
+					var r0 := ARC_R + (0.1 if k % 2 == 0 else -0.08)
+					_put(Basis(Vector3.UP, _cam_yaw) * Vector3(sin(a0) * r0, 0.012, -cos(a0) * r0 * ARC_DEPTH), a0 - PI / 2.0 + _cam_yaw)
 					_marks[k].age = 0.45 + 0.22 * float(STAGE_ARC - 1 - k)
 				_stage_i = STAGE_ARC
 				_stage_t = 0.0
@@ -104,9 +111,9 @@ func _process(delta: float) -> void:
 					if n == 0:
 						_prev_at = Vector3(INF, 0, 0)
 						_face_cam()
-					var a := lerpf(-1.25, 1.25, float(n) / float(STAGE_ARC - 1))
-					var r := 1.05 + (0.12 if n % 2 == 0 else -0.1)
-					_put(Basis(Vector3.UP, _cam_yaw) * Vector3(sin(a) * r, 0.012, -cos(a) * r * 0.85), a - PI / 2.0 + _cam_yaw)
+					var a := lerpf(-ARC_A, ARC_A, float(n) / float(STAGE_ARC - 1))
+					var r := ARC_R + (0.1 if n % 2 == 0 else -0.08)
+					_put(Basis(Vector3.UP, _cam_yaw) * Vector3(sin(a) * r, 0.012, -cos(a) * r * ARC_DEPTH), a - PI / 2.0 + _cam_yaw)
 			return
 		# A line of steps out from the hero's feet towards the camera, again and again.
 		if _stage_t > 0.42:
@@ -336,7 +343,9 @@ func _star_put(m: Dictionary, at: Vector3) -> void:
 
 func _star_fade(m: Dictionary, t: float) -> void:
 	var n: Node3D = m.node
-	var life := 3.0
+	# (v581: on the pedestal a star lasts longer and its line of light holds until the star
+	# goes, so the still shows the whole arc joined up, not lone flares)
+	var life := 4.6 if _staged else 3.0
 	var ln: MeshInstance3D = m.line_q
 	if t >= life:
 		n.visible = false
@@ -357,11 +366,11 @@ func _star_fade(m: Dictionary, t: float) -> void:
 	var flash := 1.0 - smoothstep(0.0, 0.35, t)
 	var tw := pow(maxf(0.0, sin(t * 4.5 + m.seed)), 8.0) * 0.6 * out
 	(m.flare as StandardMaterial3D).albedo_color.a = maxf(flash, tw)
-	(m.flare_q as Node3D).scale = Vector3.ONE * (0.35 + 1.0 * flash + 0.25 * tw)
+	(m.flare_q as Node3D).scale = Vector3.ONE * (0.35 + (0.45 if _staged else 1.0) * flash + 0.25 * tw)
 	(m.ring as ShaderMaterial).set_shader_parameter("t", clampf(t / 0.55, 0.0, 1.0))
 	# The line of light draws itself from the step before to this one, then fades first.
 	(m.line as ShaderMaterial).set_shader_parameter("grow", clampf(t / 0.16, 0.0, 1.0))
-	(m.line as ShaderMaterial).set_shader_parameter("alpha", 1.0 - smoothstep(life * 0.4, life * 0.85, t))
+	(m.line as ShaderMaterial).set_shader_parameter("alpha", 1.0 - (smoothstep(life * 0.75, life * 0.95, t) if _staged else smoothstep(life * 0.4, life * 0.85, t)))
 	# Two motes rise off it, drifting and fading.
 	var motes: Array = m.motes
 	for i in motes.size():

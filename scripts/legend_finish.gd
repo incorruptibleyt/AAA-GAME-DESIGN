@@ -728,6 +728,7 @@ class Show extends Node3D:
 		_face = lerp_angle(atan2(lc.x, lc.z), atan2(lh.x, lh.z), 0.4) + PI
 
 	var _face := -0.7
+	var _jack: Node3D
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -746,10 +747,16 @@ class Show extends Node3D:
 			_foe.hit()
 		if was < 0.95 and k >= 0.95:
 			LegendFinish.play(kind, _skull.global_position - Vector3(0, 0.3, 0), get_parent().get_parent() as Node3D, _hero)
+			_jack = LegendFinish.last_jackpot if kind == "gold_rush" else null
 			if not _primed and kind == "gold_rush" and LegendFinish.last_jackpot is LegendFinish.Jackpot:
 				# (v504: the stage opens with the column already standing, for the first look)
 				(LegendFinish.last_jackpot as LegendFinish.Jackpot)._t = LegendFinish.Jackpot.COLUMN_RISE + 0.3
 			_primed = true
+		# Version 581 (review of 567, fix 9: the first look at Gold Rush had its column of coins
+		# standing over the hero's face, set where the skeleton was before the camera glided in):
+		# the standing column keeps to the fallen skeleton's spot.
+		if is_instance_valid(_jack):
+			_jack.global_position = Vector3(_skull.global_position.x, _jack.global_position.y, _skull.global_position.z)
 		if kind == "soul_harvest" and was < 1.6 and k >= 1.6:
 			LegendFinish.play(kind, _skull.global_position - Vector3(0, 0.1, 0), get_parent().get_parent() as Node3D, _hero)   # (a second ghost from the fallen bones)
 		# It falls on its back where it stood while the finisher plays, crumbles away, and
