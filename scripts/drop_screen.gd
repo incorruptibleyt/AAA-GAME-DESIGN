@@ -298,9 +298,14 @@ func _init() -> void:
 			_tap())
 
 
+var _one_by_one := 0
+var _one_by_one_coins := 0
+
 ## Shows the screen with `waiting` drops to open.
 func open_screen(waiting: int, is_casket := false) -> void:
 	casket = is_casket
+	_one_by_one = 0
+	_one_by_one_coins = 0
 	_offer = {}
 	_look.show_back = false
 	_look.front_turn = 0.0
@@ -677,6 +682,7 @@ func _open_all() -> void:
 	var coins := 0
 	var looks := 0
 	var extras := 0
+	var extra_names := {}
 	var total := 0
 	var reel: Array = []
 	for r: Dictionary in all:
@@ -692,7 +698,12 @@ func _open_all() -> void:
 		match str(r.get("kind", "")):
 			"look": looks += 1
 			"coins": pass
-			_: extras += 1
+			_:
+				extras += 1
+				# Version 601 (12-critic review of 598, fix 3: "'2 more prizes' never says what
+				# they are"): each extra prize by its own name (LUCKY START, FREE ARMORY UPGRADE).
+				var nm := str(r.get("text", "")).split("\n")[0].capitalize()
+				extra_names[nm] = int(extra_names.get(nm, 0)) + 1
 	# Version 589 (12-critic review of 582, fix 2: "OPEN ALL never moves the purse, and hides 11
 	# looks"): the purse starts from what you had before the drops, and every coin they held
 	# flies into it at the reveal, whatever the best prize was. Every new look is shown in turn
@@ -721,7 +732,9 @@ func _open_all() -> void:
 	elif looks > 0:
 		line_b.append("%d more new look%s" % [looks, "" if looks == 1 else "s"])
 	if extras > 0:
-		line_b.append("%d more prize%s" % [extras, "" if extras == 1 else "s"])
+		for nm: String in extra_names:
+			var n := int(extra_names[nm])
+			line_b.append(nm if n == 1 else "%s x%d" % [nm, n])
 	if str(best.get("kind", "")) == "look" and not line_b.is_empty():
 		line_a += "  ·  " + "  ·  ".join(line_b)
 		line_b.clear()
@@ -864,6 +877,9 @@ func _tap() -> void:
 			if not _offer.is_empty():
 				close()
 				return
+			if _reel_i < (_result.get("reel", []) as Array).size() - 1:
+				_reel_step()   # (v601: a tap shows the next new look)
+				return
 			if _feat_mode:
 				if not _feat_queue.is_empty():
 					_next_feat()
@@ -891,12 +907,41 @@ func _tick_reel(delta: float) -> void:
 		return
 	if _look.visible and _look.revealing():
 		return
+	if _reel_i >= reel.size() - 1:
+		return   # (v601: the reel stops on the last look, it no longer loops)
 	_reel_t += delta
-	if _reel_t < 1.8:
+	if _reel_t < REEL_STEP:
 		return
+	_reel_step()
+
+
+## Version 601 (12-critic review of 598, fix 3: "OPEN ALL stamps every look LEGENDARY, and
+## the reel loops every 1.8 s, a slideshow"): each look shows its own rarity, in its own
+## colour and burst, a tap brings the next one (or it moves on by itself after a while), and
+## the reel ends on the last look with all of them counted.
+const REEL_STEP := 2.6
+
+func _reel_step() -> void:
+	var reel: Array = _result.get("reel", [])
+	if _reel_i >= reel.size() - 1:
+		return
+	var held := _staged and _chest.holds_look()
 	_reel_t = 0.0
-	_reel_i = (_reel_i + 1) % reel.size()
+	_reel_i += 1
 	var e: Dictionary = reel[_reel_i]
+	var tier := clampi(int(e.get("tier", 0)), 0, Drops.TIERS.size() - 1)
+	_result.tier = tier
+	_result.name = e.get("name", Drops.TIERS[tier].name)
+	_result.color = e.get("color", Drops.TIERS[tier].color)
+	_shown_tier = tier
+	_rarity.text = str(_result.name)
+	_rarity.label_settings.font_color = _result.color
+	_rarity.pivot_offset = _rarity.size * 0.5
+	_rarity.scale = Vector2(1.6, 1.6)
+	create_tween().tween_property(_rarity, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_burst = 0.55 + 0.15 * tier
+	_fx.queue_redraw()
+	Sfx.play("upgrade" if tier < 3 else "victory", 0.45)
 	_result.look = e.get("look", [])
 	_result.hero = e.get("hero", "")
 	_result.preview = e.get("preview", {})
@@ -908,6 +953,8 @@ func _tick_reel(delta: float) -> void:
 			_look.reveal(str(_result.look[0]), true)
 	var lines := _prize.text.split("\n")
 	lines[0] = "NEW LOOK %d of %d: %s" % [_reel_i + 1, reel.size(), str(e.get("text", "")).split("\n")[0].trim_prefix("NEW LOOK: ")]
+	if _reel_i == reel.size() - 1:
+		lines[0] += "  ·  all %d are yours" % reel.size()
 	_prize.text = "\n".join(lines)
 	_wear.disabled = false
 	_wear.text = "WEAR IT"
@@ -996,6 +1043,14 @@ func _reveal() -> void:
 	for ln in _prize.text.split("\n"):
 		if not ln.contains("COINS"):
 			_prize_extra += "\n" + ln
+	# Version 601 (12-critic review of 598, fix 3: "seven '+30 COINS' in a row, the same card
+	# every time"): opening drops one by one keeps a running count under the coins, so a row
+	# of small ones adds up to something you can see grow.
+	if not _result.has("reel") and not _result.has("batch_coins") and _offer.is_empty() and not _feat_mode:
+		_one_by_one += 1
+		_one_by_one_coins += int(_result.get("coins", 0))
+		if _one_by_one >= 2 and _one_by_one_coins > 0:
+			_prize_extra += "\n%d opened  ·  +%s coins so far" % [_one_by_one, Hud.thousands(_one_by_one_coins)]
 	_prize.label_settings.font_color = Hud.GOLD if _result.get("kind", "") == "coins" else c.lightened(0.35)
 	_prize.label_settings.font_size = 34 if _result.get("kind", "") == "coins" else 22
 	if big:
