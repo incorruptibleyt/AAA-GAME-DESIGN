@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03y"
+const BUILD := "2026-12-03z"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4247,7 +4247,7 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	_snap_camera()
 	if not spawn_enemies:
 		return
-	hud.set_room(index + 1, _combat_rooms(), _in_boss_room(), 1 if event == "hunt" else floor_num)   # (the hunt has no floors)
+	hud.set_room(index + 1, _combat_rooms(), _in_boss_room(), 0 if event == "hunt" else floor_num)   # (the hunt has no floors: 0, no tag)
 	if first_run and floor_num == 1:
 		Telemetry.step(_step_room())   # version 157: how far new players get
 	elif index == 0 and floor_num == 2 and not race and event == "":

@@ -1299,8 +1299,8 @@ func _build_hud() -> void:
 	_boss_badge.anchor_right = 1.0
 	_boss_badge.offset_left = -BOSS_BADGE_ROOM - 10.0   # v424: half as big again, its face sits on the plate's end
 	_boss_badge.offset_right = 14.0
-	_boss_badge.offset_top = -10.0
-	_boss_badge.offset_bottom = BOSS_BADGE_ROOM + 14.0
+	_boss_badge.offset_top = 6.0   # (v594, review of 582 fix 6: at -10 its ring cut into the pause button's lip)
+	_boss_badge.offset_bottom = BOSS_BADGE_ROOM + 30.0
 	_boss_box.add_child(_boss_badge)
 	var bar_holder := Control.new()
 	bar_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1352,16 +1352,22 @@ func _build_hud() -> void:
 	bar_holder.add_child(_boss_hp)
 	# Version 424 (fix 4): which phase the fight is in, at the bar's left end (the share left
 	# is at its right end).
-	_boss_phase = label("PHASE 1", 21, Color(1.0, 0.86, 0.5))
+	# Version 594 (12-critic review of 582, fix 6: "below 22% the PHASE 2 pill hides all the
+	# health left, so the bar looks empty at the tensest moment"): the phase word sits on the
+	# name row, at its left end, never over the bar.
+	_boss_phase = label("PHASE 1", 18, Color(1.0, 0.86, 0.5))
 	chunky(_boss_phase.label_settings)
-	_boss_phase.label_settings.outline_size = 7
+	_boss_phase.label_settings.outline_size = 6
 	_boss_phase.label_settings.outline_color = Color(0.1, 0.02, 0.03)
 	_boss_phase.autowrap_mode = TextServer.AUTOWRAP_OFF
-	full(_boss_phase)
-	_boss_phase.offset_top = -2
-	_boss_phase.offset_left = 10
+	_boss_phase.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_boss_phase.offset_left = 4
+	_boss_phase.offset_right = 140
+	_boss_phase.offset_top = 0
+	_boss_phase.offset_bottom = 26
 	_boss_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	bar_holder.add_child(_boss_phase)
+	_boss_phase.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_boss_box.add_child(_boss_phase)
 	# Version 380 (visual review of 375, fix 5): a broken chain in a boss fight is told just
 	# under the boss bar. Before, the chain strip faded in over the boss's name to say it.
 	_boss_broken = label("", 18, Color(1, 0.38, 0.32))
@@ -1529,11 +1535,14 @@ func _build_hud() -> void:
 	root.add_child(_callout)
 
 	_banner = label("", 48, Color(1, 0.9, 0.7))
-	_banner.set_anchors_preset(Control.PRESET_CENTER)
-	_banner.offset_left = -260
-	_banner.offset_right = 260
-	_banner.offset_top = -250
-	_banner.offset_bottom = -150
+	# Version 594 (12-critic review of 582, fix 6: "the big Room 1 · Wave 1/3 caption is drawn
+	# mid-field, exactly where wave 1 comes in"): the room's caption sits in the top band, in
+	# the callout lane under the top bar (see banner()), never over the fight.
+	_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_banner.offset_left = 20
+	_banner.offset_right = -20
+	_banner.offset_top = CALLOUT_LANE
+	_banner.offset_bottom = CALLOUT_LANE + 60
 	_banner.modulate.a = 0.0
 	root.add_child(_banner)
 
@@ -1726,6 +1735,7 @@ func _phase_strip_show(move: String, col: Color) -> void:
 	_phase_strip.visible = true
 	_phase_strip.modulate.a = 1.0
 	_boss_name.modulate.a = 0.0   # (v510: the strip covers the name row; the name waits under it, hidden)
+	_boss_phase.modulate.a = 0.0   # (v594: the phase word is on that row too now)
 	_phase_strip.scale = Vector2(1.0, 0.2)
 	_phase_strip.pivot_offset = Vector2(0, 16)
 	if _phase_strip_tw:
@@ -1736,6 +1746,7 @@ func _phase_strip_show(move: String, col: Color) -> void:
 	_phase_strip_tw.tween_property(_phase_strip, "modulate:a", 0.0, 0.35)
 	_phase_strip_tw.tween_callback(func():
 		_phase_strip.visible = false
+		_boss_phase.modulate.a = 1.0
 		_boss_name.modulate.a = 1.0)
 
 
@@ -5396,7 +5407,7 @@ func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 	var heroic := Game.curses.has("heroic")
 	_heroic_crest.visible = heroic
 	_room_label.label_settings.font_color = Color(1.0, 0.86, 0.5) if heroic else Color(1, 0.95, 0.85)
-	if floor_num > 1:
+	if floor_num >= 1:   # (v594, review of 582 fix 6: floor 1 and the Daily said "Room 1/5" with no floor tag; every floor says it now)
 		_room_label.text = "F%d · %s" % [floor_num, _room_label.text]
 	_boss_box.visible = boss
 
@@ -5531,7 +5542,10 @@ func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
 	_callout_time = minf(_callout_time, 0.25)
 	_banner.text = text
 	_banner.label_settings.font_color = col
-	var fs := 48 if text.length() <= 16 else 38
+	var fs := 40 if text.length() <= 16 else 34
+	var lane := _callout_lane()
+	_banner.offset_top = lane
+	_banner.offset_bottom = lane + 60.0
 	# Long banners ("Loop 2 · Floor 6: Drowned Vault") shrink until they fit the screen.
 	var room := get_viewport().get_visible_rect().size.x - 40.0
 	var font: Font = _banner.label_settings.font if _banner.label_settings.font else ThemeDB.fallback_font
@@ -6156,7 +6170,7 @@ func fight_top() -> float:
 func arrow_top() -> float:
 	var y := 60.0
 	if _boss_box.visible:
-		y = float(_boss_box.offset_bottom)
+		y = maxf(float(_boss_box.offset_bottom), float(_boss_box.offset_top) + _boss_badge.offset_bottom - 12.0)   # (v594: the face ring hangs lower now)
 	if race_bar != null and race_bar.visible:
 		y = maxf(y, race_bar.position.y + race_bar.size.y)
 	return float(_safe.get_theme_constant("margin_top")) + y + 14.0
