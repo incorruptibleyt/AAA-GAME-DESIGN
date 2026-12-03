@@ -312,6 +312,15 @@ func _elite_sculpt() -> bool:
 	var skel := Art._find_skeleton(visual._model)
 	if skel == null or not FoeSculpt.dress_skel(skel, FoeSculpt.path(sid)):
 		return false
+	# Version 578 (fix 6, "the Mender looks like a stretched green tube"): the sculpt is its
+	# own build. The skeleton kind's bone shape (the Drowned Skeleton's wide chest and short
+	# legs, the crowd's smaller skull) pulled the sculpt out of shape, so it goes, and the
+	# bones get their own size back.
+	for c in skel.get_children():
+		if c is BodyShape:
+			for i: int in (c as BodyShape).scales:
+				skel.set_bone_pose_scale(i, skel.get_bone_rest(i).basis.get_scale())
+			c.queue_free()
 	skel.scale *= float(FoeSculpt.SIZE.get(sid, 1.0))
 	visual.rescan_meshes()
 	return true
@@ -346,9 +355,19 @@ func make_elite(pick := "") -> void:
 	# Version 372 (visual review fix 5): no purple wash. A purple glow round its edges and a
 	# purple pool with the kind's sign on the floor, and the kind's own pieces (EliteParts).
 	var own: Color = ELITE_MOVES[elite_move].col if ELITE_MOVES.has(elite_move) else Color(0.78, 0.38, 1.0)
-	visual.line_ink = own
+	# Version 578 (12-critic review of 567, fix 6: "three elites side by side read as yellow,
+	# orange and red static"): a sculpted elite keeps its own colours. No wash of the kind's
+	# colour over the whole body and no jagged coloured line round every spike: the plain dark
+	# ink line, a thin edge of its colour, and its own parts glowing (the Burst's fuses, the
+	# Fury's ember eyes, the Mender's runes, the Splitter's seam, the Warded's ice runes:
+	# art/original/foes/elite_*_glow.webp, tools/blender/elite_glow.py). The floor ring and
+	# its sign still carry the kind's colour.
+	visual.line_ink = Color(0, 0, 0, 0) if sculpted else own
 	visual.outline_me = true
-	visual.set_rim(Color(own, 0.85), 2.3)
+	if sculpted:
+		visual.set_rim(Color(own, 0.4), 4.0)
+	else:
+		visual.set_rim(Color(own, 0.85), 2.3)
 	_pool = U.floor_quad(self, Vector2(EliteParts.SIGN, EliteParts.SIGN), EliteParts.sign_mat(elite_move), Vector3(0, 0.05, 0))
 	_parts = {} if sculpted else EliteParts.dress(self, elite_move)
 	# Version 439 (12-critic review fix 7): no floating crown (v424-v438). It hung under the
@@ -670,7 +689,7 @@ func _fury() -> void:
 	Fx.magic(center(), col, 26)
 	Fx.shockwave(global_position, col, 2.2)
 	if visual:
-		visual.set_rim(Color(col, 1.0), 1.8)   # its purple edge turns to an angry red
+		visual.set_rim(Color(col, 0.75), 2.6)   # its edge turns an angry red (v578: an edge, not a wash)
 		_punch_scale(1.14, 0.08, 0.25)
 	if _parts.has("flames"):
 		(_parts.flames as Node3D).visible = true   # (v372) a mane of flames

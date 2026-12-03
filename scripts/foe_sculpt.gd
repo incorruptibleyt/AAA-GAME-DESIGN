@@ -12,7 +12,7 @@ const SIZE := {"lich": 1.35, "tidecaller": 1.4, "sporemother": 1.15, "sand_phara
 ## Critic review of the sculpts (Dec 1): a few were washed out by the rim light or blown out by
 ## their glow, so both are softer by default, with a few foes set on their own.
 const RIM := {"lich": 0.1, "forgemaster": 0.15, "rootbinder": 0.12}
-const GLOW := {"forgemaster": 0.9, "blood_queen": 1.0, "archivist": 1.0}
+const GLOW := {"forgemaster": 0.9, "blood_queen": 1.0, "archivist": 1.0, "elite_burst": 2.0, "elite_fury": 2.6, "elite_mender": 2.4, "elite_split": 1.8, "elite_ward": 2.0}   # (v578: elites' own parts glow)
 ## Matte sculpts: no shine (the Rootbinder's flat leaves caught the top light and went white).
 const MATTE := ["rootbinder"]
 ## A sculpt's own bone scales (BodyShape), e.g. sturdier legs under a huge iron chest.
