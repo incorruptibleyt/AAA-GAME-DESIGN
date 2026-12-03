@@ -64,15 +64,19 @@ func _ready() -> void:
 		_build_coin()
 		return
 	# Green since version 116: pink hearts looked like the pink enemy shots.
-	var red := U.mat(Color(0.3, 1.0, 0.45), 0.3, 2.2)
+	# Version 593 (review of 582, fix 5: "the heal hearts are the mint of the Lich's wisps"):
+	# a leaf green well away from mint and cyan, with a white shine on the left bump.
+	const LEAF := Color(0.22, 0.95, 0.18)
+	var red := U.mat(LEAF, 0.3, 2.2)
 	# Two bumps and a point: a little heart.
 	U.sphere(_gem, 0.17, red, Vector3(-0.12, 0.08, 0))
 	U.sphere(_gem, 0.17, red, Vector3(0.12, 0.08, 0))
 	var tip := U.box(_gem, Vector3(0.27, 0.27, 0.2), red, Vector3(0, -0.07, 0))
 	tip.rotation.z = PI / 4
-	var glow := U.floor_quad(self, Vector2(1.3, 1.3), U.unlit(Color(0.3, 1.0, 0.45, 0.5), U.soft_circle()), Vector3(0, 0.04, 0))
+	U.sphere(_gem, 0.06, U.unlit(Color(1, 1, 1)), Vector3(-0.15, 0.15, 0.12))   # (v593: the shine)
+	var glow := U.floor_quad(self, Vector2(1.3, 1.3), U.unlit(Color(LEAF, 0.5), U.soft_circle()), Vector3(0, 0.04, 0))
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Fx.magic(global_position + Vector3.UP * 0.6, Color(0.4, 1.0, 0.5), 8)
+	Fx.magic(global_position + Vector3.UP * 0.6, LEAF.lightened(0.2), 8)
 
 
 static var _gold: ShaderMaterial

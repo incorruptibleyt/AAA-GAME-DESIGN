@@ -2,7 +2,7 @@ class_name ChainSpine
 extends Control
 ## The Bone Chain meter across the top: six vertebrae, one lighting up for every 0.5 of
 ## chain above x1 (four at x3, all six at x4 with Marrow). The next one fills in as you
-## kill. Bone-white, then gold, then red-hot. When the chain breaks the spine shatters.
+## kill. Bone-white, then ember, then red-hot (v593: never gold). When the chain breaks the spine shatters.
 
 const COUNT := 6
 const BONE := Color(0.96, 0.93, 0.84)
@@ -20,10 +20,16 @@ var _pop := 0.0
 
 ## (Version 416, re-review of v410 fix 6: gold by x1.25, not still bone-white, so the number
 ## reads as the chain's colour from the first kills; red-hot by x4.)
+## Version 593 (12-critic review of 582, fix 5: "the chain turns coin-gold, so a long chain
+## reads as treasure"): bone-white, then ember orange, then red-hot. Never gold: gold is coins.
+const EMBER := Color(1.0, 0.56, 0.22)
+
 static func color_for(m: float) -> Color:
 	if m <= 1.5:
-		return BONE.lerp(GOLD, clampf((m - 1.0) / 0.25, 0.0, 1.0))
-	return GOLD.lerp(HOT, clampf((m - 1.5) / 2.5, 0.0, 1.0))
+		return BONE
+	if m <= 3.0:
+		return BONE.lerp(EMBER, clampf((m - 1.5) / 1.5, 0.0, 1.0))
+	return EMBER.lerp(HOT, clampf(m - 3.0, 0.0, 1.0))
 
 
 func _ready() -> void:

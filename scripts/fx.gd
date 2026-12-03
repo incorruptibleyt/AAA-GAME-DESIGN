@@ -1404,7 +1404,7 @@ static func wisps(parent: Node3D, color: Color, count: int, half_w: float, half_
 			m.shader = _wisp_shader
 			m.set_shader_parameter("tint", color)
 			m.set_shader_parameter("pool", 1.0 if pool else 0.0)
-			m.set_shader_parameter("size", 3.0 if pool else 1.1)
+			m.set_shader_parameter("size", 3.0 if pool else 0.42)   # (v593, review of 582 fix 5: 1.1 m glows were the size of an orb shot and read as slow shots; tiny motes now)
 			_wisp_mats[key] = m
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D

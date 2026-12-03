@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03x"
+const BUILD := "2026-12-03y"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4237,7 +4237,8 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 			air.gravity = Vector3(0.4, -0.05, 0)
 			air.emission_box_extents = Vector3(Room.HALF_W + 3.0, 1.0, Room.HALF_L - 0.5)
 			air.position = Vector3(-5.0, 1.2, 0)
-	Fx.wisps(room, look.get("wisp", Color(0.6, 1.0, 0.85)), [2, 3, 4, 5][graphics_level], Room.HALF_W - 0.8, Room.HALF_L - 0.8)
+	if not _in_boss_room():   # (v593, review of 582 fix 5: no drifting glows in a boss fight, where every glow could be a shot)
+		Fx.wisps(room, look.get("wisp", Color(0.6, 1.0, 0.85)), [2, 3, 4, 5][graphics_level], Room.HALF_W - 0.8, Room.HALF_L - 0.8)
 	if hero == null:
 		hero = Hero.spawn(world, room.player_start(), _run_hero_id if _run_hero_id != "" else Heroes.selected(_load_save()))
 	hero.place_at(room.player_start())
