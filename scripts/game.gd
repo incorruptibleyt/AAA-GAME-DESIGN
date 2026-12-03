@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03z"
+const BUILD := "2026-12-03za"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2276,7 +2276,11 @@ func _focus_goal() -> Vector3:
 		return Vector3(boss.global_position.x * 0.5, 0, boss.global_position.z + 1.5)
 	var goal := _room_focus()
 	if _zoom_hold > 0.0:
-		goal = goal.lerp(Vector3(_zoom_point.x * 0.6, 0, _zoom_point.z), 0.7)
+		# (v595, review of 582 fix 7: "the Shield Slam close-up pushes the Knight half off the
+		# left edge": a close-up on the hero's own move, a slam at their feet, centres on them;
+		# the 0.6 pull to the room's middle is only for a kill somewhere else)
+		var on_hero := Vector2(_zoom_point.x - hero.global_position.x, _zoom_point.z - hero.global_position.z).length() < 1.5
+		goal = goal.lerp(Vector3(hero.global_position.x if on_hero else _zoom_point.x * 0.6, 0, _zoom_point.z), 1.0 if on_hero else 0.7)
 		goal = _keep_hero(goal, 1.0 - 0.32 * maxf(_zoom, shake_scale))
 	return goal
 

@@ -683,15 +683,25 @@ func _shadow_volley() -> void:
 				return
 			Sfx.play("shoot", 0.9)
 			Fx.shockwave(global_position, Color(0.85, 0.93, 1.0), 2.6 + wave * 0.6, 0.28)
+			# v595 (12-critic review of 582, fix 7: "20 knives fly into the empty middle while the
+			# skeletons stand at both sides, untouched"): the first ring goes at the pack, each
+			# next ring at the next skeleton in another direction, and a knife with a skeleton
+			# close to its path flies straight at it.
+			var foes := _volley_foes()
+			var ring_aim = aim_at
+			if wave > 0 and not foes.is_empty():
+				ring_aim = foes[(wave - 1) % foes.size()]
 			for i in 12:
 				# v467 (fix 8, "Shadow Volley a fan of blades"): the knives fan out over 120 degrees
 				# towards the biggest pack (a full ring before, two thirds of it into bare floor);
 				# with nobody near, the ring as before.
 				var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + wave * 0.33) / 12.0)
-				if aim_at != null:
-					var to: Vector3 = aim_at - global_position
+				if ring_aim != null:
+					var to: Vector3 = ring_aim - global_position
 					to.y = 0.0
-					d = to.normalized().rotated(Vector3.UP, deg_to_rad(-60.0 + 120.0 * (i + wave * 0.33) / 11.0))
+					if to.length_squared() > 0.01:
+						d = to.normalized().rotated(Vector3.UP, deg_to_rad(-60.0 + 120.0 * (i + wave * 0.33) / 11.0))
+				d = _volley_snap(d, foes)
 				var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 1.1 + d * 0.5, d, damage * 1.4 * Game.chain, bolt_speed, bolt_color.lerp(Color(0.9, 0.95, 1.0), 0.45), bolt_size, "Shot", "volley")
 				p.pierce = pierce + 1
 				p.stick = true   # (v504: the knife stays stuck in the first it hits, a moment)
@@ -700,6 +710,50 @@ func _shadow_volley() -> void:
 	if perks.has("quiver"):
 		get_tree().create_timer(QUIVER_TURN + 0.05, false).timeout.connect(func():
 			Game._teach("quiver", "SHADOW QUIVER: knives fly back, cutting again!"))
+
+
+## v595: the skeletons a volley can reach, nearest first, one per direction (each at least
+## 35 degrees from the ones before), at most 6.
+func _volley_foes() -> Array:
+	var near: Array = []
+	for a: Actor in Actor.all:
+		if a.team != Team.UNDEAD or not a.can_be_hit() or a.dead:
+			continue
+		var to := a.global_position - global_position
+		to.y = 0.0
+		if to.length() < 11.0 and to.length() > 0.5:
+			near.append(a.global_position)
+	near.sort_custom(func(x: Vector3, y: Vector3): return x.distance_squared_to(global_position) < y.distance_squared_to(global_position))
+	var out: Array = []
+	for p: Vector3 in near:
+		var dp := p - global_position
+		dp.y = 0.0
+		var apart := true
+		for q: Vector3 in out:
+			var dq := q - global_position
+			dq.y = 0.0
+			if absf(dp.signed_angle_to(dq, Vector3.UP)) < deg_to_rad(35.0):
+				apart = false
+				break
+		if apart:
+			out.append(p)
+			if out.size() >= 6:
+				break
+	return out
+
+
+## v595: a knife whose path passes within 18 degrees of a skeleton flies straight at it.
+func _volley_snap(d: Vector3, foes: Array) -> Vector3:
+	var best := deg_to_rad(18.0)
+	var out := d
+	for p: Vector3 in foes:
+		var to := p - global_position
+		to.y = 0.0
+		var ang := absf(d.signed_angle_to(to, Vector3.UP))
+		if ang < best:
+			best = ang
+			out = to.normalized()
+	return out
 
 
 const SHIELD_GHOST_SIZE := 2.6   # metres across (v406 was about 4.4)
@@ -1423,7 +1477,13 @@ func _whirlwind(delta: float) -> void:
 				Sfx.play("boom", 0.5, 1.2)
 				for a: Actor in Actor.all.duplicate():
 					if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(global_position) < WHIRL_R + 1.4 + a.radius:
+						# v595 (review of 582, fix 7: "Whirlwind has no impact"): each skeleton the
+						# last spin flings out sprays shards in the hero's colour as it goes.
+						var out := a.global_position - global_position
+						out.y = 0.0
+						Fx.hit_spray(a.center(), out, hero_col.lerp(Color.WHITE, 0.3), 1.3)
 						_special_hit(a, damage * 1.2, global_position, 12.0)
+				Fx.floor_cracks(global_position, hero_col, WHIRL_R + 0.6, 2.4)   # (v595: the ground scar the last spin leaves)
 
 
 ## Endless Whirl (version 308): the whirlwind drags skeletons (not bosses) in towards the
