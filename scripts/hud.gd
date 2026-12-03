@@ -2874,35 +2874,12 @@ func _mode_card(pic: String, title: String, col: Color, on_press: Callable) -> A
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 4)
 	m.add_child(v)
-	var img := TextureRect.new()
-	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Version 608 (review of 598, fix 10: "the Modes banners crop the heroes at the chin and
+	# are plain gradients"): the whole picture, every hero head to toe, standing on a band
+	# painted for the mode: a race's speed lines and finish flag, the day's sun, a curse's fire.
+	var img := ModeArt.new(pic, col)
 	img.custom_minimum_size = Vector2(0, 92)
 	img.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var path := "res://art/ui/pass_%s.png" % pic
-	if ResourceLoader.exists(path):
-		img.texture = load(path)
-		# Version 439 (12-critic review fix 10: "Modes banners crop heads"): the picture is
-		# cut to the card's shape from near its top, not from its middle, so the heroes'
-		# and skeletons' heads stay in.
-		var src: Texture2D = img.texture
-		var at := AtlasTexture.new()
-		at.atlas = src
-		at.region = Rect2(Vector2.ZERO, src.get_size())
-		img.texture = at
-		img.stretch_mode = TextureRect.STRETCH_SCALE
-		img.resized.connect(func():
-			if img.size.x < 1.0 or img.size.y < 1.0:
-				return
-			var ts := src.get_size()
-			var want := img.size.x / img.size.y
-			if ts.x / ts.y < want:
-				var rh := ts.x / want
-				at.region = Rect2(0.0, (ts.y - rh) * 0.15, ts.x, rh)
-			else:
-				var rw := ts.y * want
-				at.region = Rect2((ts.x - rw) * 0.5, 0.0, rw, ts.y))
 	v.add_child(img)
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4034,7 +4011,7 @@ func _build_pass() -> void:
 	_pass_deal = _deal_ribbon(28)
 	col.add_child(_centered(_pass_deal))
 	col.add_child(label("CRYPT PASS", 48, GOLD))
-	col.add_child(label("One-time purchase. No ads. No subscription.\nYours forever.", 18, Color(0.88, 0.85, 0.78)))
+	col.add_child(label("Pay once. No ads, no subscription. Yours forever.", 18, Color(0.88, 0.85, 0.78)))   # (v608: one line)
 	col.add_child(_centered(_pass_bosses()))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4208,7 +4185,7 @@ func _pass_bosses() -> Control:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 2)
 	v.add_child(row)
-	for b in [["tidecaller", "Tidecaller", "Vault"], ["tyrant", "Crystal Tyrant", "Mine"],
+	for b in [["tidecaller", "Tidecaller", "Vault"], ["tyrant", "Tyrant", "Mine"],
 			["archivist", "Archivist", "Library"], ["forgemaster", "Forgemaster", "Foundry"],
 			["star_eater", "Star Eater", "Abyss"]]:
 		var cell := VBoxContainer.new()
@@ -4237,9 +4214,8 @@ func _pass_bosses() -> Control:
 		frame.add_child(img)
 		cell.add_child(frame)
 		var n := label(b[1], 16, Color(1, 0.93, 0.8))
-		n.custom_minimum_size = Vector2(95, 50)
-		if not " " in str(b[1]):
-			n.autowrap_mode = TextServer.AUTOWRAP_OFF   # one word is never broken
+		n.custom_minimum_size = Vector2(95, 0)
+		n.autowrap_mode = TextServer.AUTOWRAP_OFF   # (v608: every name on one line, "Tyrant" for the Crystal Tyrant)
 		n.add_theme_constant_override("line_spacing", -4)
 		cell.add_child(n)
 		var where := label(b[2], 16, Color(0.72, 0.72, 0.8))
@@ -4378,13 +4354,14 @@ func show_pass(v: bool, owned := false, price := "", status := "") -> void:
 	var coins_of_heroes := 0
 	for h: Dictionary in Heroes.LIST:
 		coins_of_heroes += int(h.cost)
-	_pass_tiles[0].text = "The grandest looks,\nfor every hero"
-	_pass_tiles[1].text = "Play today's Daily\nagain and again"
-	_pass_tiles[2].text = "Curse Level %d,\nplus hero rewards" % Curses.max_level()
-	_pass_more.text = "Plus all 4 heroes now (no need to spend %s coins)." % Hud.thousands(coins_of_heroes)
+	# (v608, review of 598 fix 10: "the Crypt Pass is paragraph after paragraph": one line each)
+	_pass_tiles[0].text = "for every hero"
+	_pass_tiles[1].text = "replay any time"
+	_pass_tiles[2].text = "up to Level %d" % Curses.max_level()
+	_pass_more.text = "Plus all 4 heroes now (worth %s coins)." % Hud.thousands(coins_of_heroes)
 	# v220 (v219 review): the event perks while an event runs.
 	if not Events.current().is_empty():
-		_pass_more.text = "Plus all 4 heroes now, and while the event runs:\n%s, +50%% %s." % [Events.word("pass_set"), Events.word("unit")]
+		_pass_more.text = "Plus all 4 heroes. Event: %s, +50%% %s." % [Events.word("pass_set"), Events.word("unit")]
 	_pass_buy.disabled = owned
 	# On a Play install the button waits for Play's price in the player's own currency;
 	# elsewhere (the test build, which can't buy) it shows the US price.
@@ -4526,12 +4503,14 @@ func show_daily(v: bool, info := {}) -> void:
 		return
 	_daily_open = info.open
 	_daily_title.text = info.title
-	_daily_theme.text = "%s\n%s" % [info.theme, info.theme_text]
-	_daily_info.text = "Hero: %s\n%d floors  ·  Score x%s" % [info.hero, Curses.DAILY_FLOORS, info.mult]
+	# (v608, review of 598 fix 10: "the Daily header stacks six lines": the day's name, what it
+	# does, then hero, floors and score on one line; the weather by its name alone)
+	_daily_theme.text = str(info.theme)
+	_daily_info.text = "%s\n%s  ·  %d floors  ·  x%s" % [info.theme_text, info.hero, Curses.DAILY_FLOORS, info.mult]
 	if not def.is_empty():
 		_daily_hero.show_hero(def)
 	var sky: Dictionary = info.get("weather", {})
-	_daily_sky.text = "%s\n%s" % [sky.get("name", ""), sky.get("text", "")]
+	_daily_sky.text = str(sky.get("name", ""))
 	_daily_sky_icon.show_icon("w_" + str(sky.get("id", "clear")), "bolt", Color(1.0, 0.8, 0.4))
 	for c in _daily_rules.get_children():
 		c.queue_free()
@@ -9895,3 +9874,110 @@ class FightDeck extends TextureRect:
 			position = Vector2(0, r.position.y - 70.0)
 			size = Vector2(vs.x, vs.y - position.y)
 
+
+## Version 608 (review of 598, fix 10): a Modes card's picture band. The mode's picture
+## whole (heroes head to toe), its edges melting into a band painted for the mode: Crypt
+## Race's speed streaks and chequered finish, the Daily Crypt's turning sun rays and
+## dial, the Curses' flames along the floor and skulls in the dark either side.
+class ModeArt extends Control:
+	var kind := ""
+	var col := Color.WHITE
+	var _t := 0.0
+	static var _fade: Shader
+
+	func _init(k: String, c: Color) -> void:
+		kind = k
+		col = c
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+		var path := "res://art/ui/pass_%s.png" % k
+		if ResourceLoader.exists(path):
+			if _fade == null:
+				_fade = Shader.new()
+				_fade.code = "shader_type canvas_item;\nvoid fragment() {\n\tvec4 c = texture(TEXTURE, UV);\n\tfloat e = smoothstep(0.0, 0.2, UV.x) * smoothstep(1.0, 0.8, UV.x) * smoothstep(0.0, 0.06, UV.y) * smoothstep(1.0, 0.9, UV.y);\n\tCOLOR = vec4(c.rgb, c.a * e);\n}\n"
+			var pic := TextureRect.new()
+			pic.texture = load(path)
+			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			# (the picture's dark top and bottom run past the band, so the heroes stand
+			# bigger in it, still head to toe)
+			pic.offset_top = -12
+			pic.offset_bottom = 16
+			var m := ShaderMaterial.new()
+			m.shader = _fade
+			pic.material = m
+			add_child(pic)
+		visibility_changed.connect(func(): set_process(is_visible_in_tree()))
+
+	func _ready() -> void:
+		set_process(is_visible_in_tree())
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		if r.size.x < 2.0 or r.size.y < 2.0:
+			return
+		var c := r.size * 0.5
+		var h := r.size.y
+		# the ground: the card's dark, warmed by the mode's colour toward the middle
+		draw_rect(r, Color(col.darkened(0.88), 1.0))
+		for i in 6:
+			var k := float(6 - i) / 6.0
+			draw_circle(c + Vector2(0, h * 0.1), h * (0.5 + 1.1 * k), Color(col.darkened(0.55), 0.05 + 0.03 * (1.0 - k)))
+		match kind:
+			"race":
+				# speed streaks racing left, either side of the runners
+				for i in 14:
+					var y := h * (0.12 + 0.76 * fmod(i * 0.618, 1.0))
+					var ln := r.size.x * (0.08 + 0.1 * fmod(i * 0.37, 1.0))
+					var x := fmod(r.size.x * fmod(i * 0.41, 1.0) - _t * (160.0 + 60.0 * fmod(i * 0.29, 1.0)), r.size.x + ln)
+					if x < 0.0:
+						x += r.size.x + ln
+					draw_line(Vector2(x - ln, y), Vector2(x, y), Color(col.lightened(0.2), 0.12 + 0.14 * fmod(i * 0.53, 1.0)), 2.0 + 2.0 * fmod(i * 0.7, 1.0), true)
+				# a chequered finish flag down the right-hand side, a start line on the left
+				var sq := maxf(h / 9.0, 8.0)
+				for row in int(ceil(h / sq)):
+					for cc in 2:
+						if (row + cc) % 2 == 0:
+							draw_rect(Rect2(r.size.x - sq * (2 - cc) - 10.0, row * sq, sq, sq), Color(0.9, 0.95, 1.0, 0.3))
+				draw_line(Vector2(14, 0), Vector2(14, h), Color(col, 0.35), 4.0)
+			"daily":
+				# the day's sun: long rays turning slowly behind the heroes, a dial ring
+				var sc := c + Vector2(0, h * 0.18)
+				for i in 16:
+					var a := TAU * i / 16.0 + _t * 0.12
+					var w := 0.07
+					var pts := PackedVector2Array([sc, sc + Vector2(cos(a - w), sin(a - w)) * r.size.x, sc + Vector2(cos(a + w), sin(a + w)) * r.size.x])
+					draw_colored_polygon(pts, Color(col.lightened(0.1), 0.07 if i % 2 == 0 else 0.035))
+				for ring in 2:
+					draw_arc(sc, h * (0.72 + 0.32 * ring), PI, TAU, 48, Color(col, 0.22 - 0.08 * ring), 3.0, true)
+				# the week's seven days as pips along the floor, today's lit
+				var today: int = int(Time.get_date_dict_from_system().weekday)
+				for d in 7:
+					var px := r.size.x * (0.06 + 0.035 * d)
+					draw_circle(Vector2(px, h * 0.86), 4.5, Color(col, 0.95) if d == today else Color(col, 0.25))
+					draw_circle(Vector2(r.size.x - px, h * 0.86), 4.5, Color(col, 0.95) if 6 - d == today else Color(col, 0.25))
+			"curses":
+				# fire along the floor, flickering, and dim skulls watching from either side
+				for i in 22:
+					var x := r.size.x * (i + 0.5) / 22.0
+					var fl := 0.5 + 0.5 * sin(_t * (5.0 + fmod(i * 1.3, 3.0)) + i * 1.7)
+					var tall := h * (0.16 + 0.16 * fmod(i * 0.61, 1.0) + 0.06 * fl)
+					var w := r.size.x / 22.0 * 0.75
+					draw_colored_polygon(PackedVector2Array([Vector2(x - w, h), Vector2(x + 0.25 * w * sin(_t * 3.0 + i), h - tall), Vector2(x + w, h)]), Color(1.0, 0.3 + 0.25 * fl, 0.15, 0.32))
+					draw_colored_polygon(PackedVector2Array([Vector2(x - w * 0.5, h), Vector2(x, h - tall * 0.55), Vector2(x + w * 0.5, h)]), Color(1.0, 0.75, 0.3, 0.3))
+				for side in 2:
+					for j in 2:
+						var sx := r.size.x * (0.09 + 0.1 * j) if side == 0 else r.size.x * (0.91 - 0.1 * j)
+						var sy := h * (0.34 + 0.2 * j)
+						var sr := h * (0.11 - 0.025 * j)
+						var a := 0.2 + 0.1 * sin(_t * 1.5 + side + j)
+						draw_circle(Vector2(sx, sy), sr, Color(col.darkened(0.3), a))
+						draw_rect(Rect2(sx - sr * 0.55, sy + sr * 0.6, sr * 1.1, sr * 0.55), Color(col.darkened(0.3), a))
+						for ex in [-1.0, 1.0]:
+							draw_circle(Vector2(sx + ex * sr * 0.38, sy + sr * 0.05), sr * 0.24, Color(1.0, 0.8, 0.3, a * 1.6))

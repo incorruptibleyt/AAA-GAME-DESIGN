@@ -28,6 +28,8 @@ var EDGE := Color(0.3, 0.19, 0.21)
 var HEAD := Color(1.0, 0.87, 0.78)
 var _hunt_head: Label
 var _hunt_text: Label
+var _hunt_queen: Control
+var _crown_lit: Array = []
 
 var _main: Control
 var _road_page: Control
@@ -195,13 +197,28 @@ func _build_main() -> void:
 	var hunt := _card(col, "QUEEN HUNT", "Straight to the Queen, with blessings to start. Each tier pays in full once a day.")
 	_hunt_head = hunt.get_child(0)
 	_hunt_text = hunt.get_child(1)
-	# v479 (review of 469, fix 10, "Queen Hunt tiers as pictures"): the five tiers as a row
-	# of the Queen's face, lit when open, gold when beaten, dark with when it opens under it.
+	# Version 608 (review of 598, fix 10: "Queen Hunt is a wall of text, and its five tier
+	# icons all use the same Queen portrait"): the Queen herself, big, on the left, and the
+	# tiers as a road of her crowns on the right, growing tier by tier to the Eclipse's.
+	var stage := HBoxContainer.new()
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.alignment = BoxContainer.ALIGNMENT_CENTER
+	stage.add_theme_constant_override("separation", 6)
+	hunt.add_child(stage)
+	_hunt_queen = Control.new()
+	_hunt_queen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hunt_queen.custom_minimum_size = Vector2(132, 132)
+	_hunt_queen.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	stage.add_child(_hunt_queen)
 	_ladder = HBoxContainer.new()
 	_ladder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ladder.alignment = BoxContainer.ALIGNMENT_CENTER
-	_ladder.add_theme_constant_override("separation", 10)
-	hunt.add_child(_ladder)
+	_ladder.add_theme_constant_override("separation", 4)
+	_ladder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# (a road between the crowns: gold as far as you have beaten, dark ahead)
+	_ladder.draw.connect(_draw_crown_road)
+	_ladder.sort_children.connect(_ladder.queue_redraw)
+	stage.add_child(_ladder)
 	_tiers = VBoxContainer.new()
 	_tiers.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tiers.add_theme_constant_override("separation", 6)
@@ -261,10 +278,12 @@ func _build_head(col: VBoxContainer) -> void:
 	_moon = EventArt.Moon.new()
 	_moon.anchor_left = 0.5
 	_moon.anchor_right = 0.5
-	_moon.offset_left = -150
-	_moon.offset_right = 150
-	_moon.offset_top = 46
-	_moon.offset_bottom = 346
+	# (v608, review of 598 fix 10: "the Moonlight glow label sits over the moon ring": a
+	# little smaller, so the set's pieces either side stand clear of it)
+	_moon.offset_left = -128
+	_moon.offset_right = 128
+	_moon.offset_top = 64
+	_moon.offset_bottom = 320
 	head.add_child(_moon)
 	_title = Hud.label("BLOOD MOON", 54, Color(1.0, 0.9, 0.84) if not Events.frost() else Color(0.92, 0.97, 1.0))
 	_title.label_settings.outline_color = EventArt.c("ink")
@@ -355,7 +374,9 @@ func _fill_set(cfg: ConfigFile) -> void:
 			v.remove_child(c)
 			c.queue_free()
 		var reached := s >= int(st.at)
-		var badge := EventArt.SetBadge.new(64.0)
+		# (v608, review of 598 fix 10: "the four set prizes are tiny, near-identical dark
+		# thumbnails": bigger, each the piece's own picture, a crown close, a glow's ring)
+		var badge := EventArt.SetBadge.new(88.0)
 		badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		badge.setup(id, str(st.look[0]), str(st.look[1]), base, got, reached)
 		v.add_child(badge)
@@ -369,6 +390,43 @@ func _fill_set(cfg: ConfigFile) -> void:
 	_set_title.text = "%s  %d/4  ·  for every hero" % [Events.word("set").to_upper(), found]
 	_set_stage.show_hero(HeroStyle.dressed(Heroes.get_hero(id), p), found >= 4, CRIMSON)
 	_set_stage.set_active(visible and _main.visible)
+
+
+## Version 608: the prizes waiting on the road, added up: "Moon Crown, 6 Moon Caskets,
+## 3 Bone Drops, 420 coins" (and the Pass's, counted).
+func _ready_words(cfg: ConfigFile, e: Dictionary) -> String:
+	var s := Events.shards(cfg, e)
+	var looks := []
+	var sums := {"casket": 0, "drop": 0, "lucky": 0, "coins": 0}
+	for i in Events.road(e).size():
+		if s < int(Events.road(e)[i].at) or Events.claimed(cfg, i, e):
+			continue
+		var st := Events.step_for(cfg, i, e)
+		if str(st.kind) == "look":
+			looks.append(HeroStyle.item_label(Heroes.selected(cfg), str(st.look[0]), str(st.look[1])))
+		elif sums.has(str(st.kind)):
+			sums[str(st.kind)] += int(st.n)
+	var parts := []
+	if looks.size() == 1:
+		parts.append(str(looks[0]))
+	elif looks.size() > 1:
+		parts.append("%d set pieces" % looks.size())
+	for k in ["casket", "drop", "lucky"]:
+		if int(sums[k]) > 0:
+			parts.append(Events.step_text({"kind": k, "n": int(sums[k])}, e))
+	if int(sums.coins) > 0:
+		parts.append("%s coins" % Hud.thousands(int(sums.coins)))
+	var p := Events.pass_ready(cfg, e)
+	if p > 0:
+		parts.append("%d Pass prize%s" % [p, "" if p == 1 else "s"])
+	# (one line: as many as fit, biggest first, then "and more")
+	var out := ""
+	for i in parts.size():
+		var next := str(parts[i]) if out == "" else out + ", " + str(parts[i])
+		if next.length() > 44 and out != "":
+			return out + " and more"
+		out = next
+	return out
 
 
 ## A near-black card with a heading and a line of text; returns its column.
@@ -559,7 +617,8 @@ func refresh(cfg: ConfigFile) -> void:
 	var face := "res://art/ui/heroes/%s.png" % who
 	_road_bar.hero_tex = load(face) if ResourceLoader.exists(face) else null
 	if ready > 0:
-		_road_sub.text = "%d prize%s ready to claim. Tap the road!" % [ready, "" if ready == 1 else "s"]
+		# (v608, review of 598 fix 10: "CLAIM 18! doesn't show what you'd get": what waits)
+		_road_sub.text = "Ready: " + _ready_words(cfg, e)
 	elif ni < Events.road().size():
 		_road_sub.text = "Next prize: %s in %s %s" % [Events.step_text(Events.road()[ni]), Hud.thousands(int(Events.road()[ni].at) - s), Events.word("unit")]
 	else:
@@ -592,8 +651,12 @@ func refresh(cfg: ConfigFile) -> void:
 	for c in _ladder.get_children():
 		_ladder.remove_child(c)
 		c.queue_free()
+	_crown_lit.clear()
 	for t in Events.tiers().size():
 		_ladder.add_child(_tier_medal(cfg, e, t, open_n, live))
+		_crown_lit.append(Events.best_tier(cfg, e) > t + 1)
+	_fill_queen(cfg, e, open_n, live)
+	_ladder.queue_redraw()
 	var n := Events.caskets(cfg, e)
 	_caskets.text = ("OPEN " + Events.word("casket", e) if n == 1 else "OPEN %d %s" % [n, Events.word("caskets", e)]).to_upper()
 	_caskets.visible = n > 0
@@ -666,64 +729,33 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 	var beaten := Events.best_tier(cfg, e) > t
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 2)
-	# v485 (review of 479, fix 7, "the ladder escalates"): the Queen grows tier by tier, a
-	# fiercer blaze behind each, a padlock on a locked tier and a gold tick on a beaten one
-	# (five copies of one picture, told apart only by a ring colour before).
-	var d := 84.0 if eclipse else 50.0 + 6.0 * t
+	v.add_theme_constant_override("separation", 1)
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# Version 608 (review of 598, fix 10: "five tier icons all use the same Queen portrait"):
+	# each tier is the Queen's crown for it, not her face again: a plain circlet at I, more
+	# points and gems each tier, flames from IV, and the Eclipse's black sun behind the last.
+	var d := 62.0 if eclipse else 40.0 + 5.0 * t
 	var holder := Control.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.custom_minimum_size = Vector2(d, d)
 	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	holder.size_flags_vertical = Control.SIZE_SHRINK_END
 	v.add_child(holder)
-	var ring := Hud.GOLD if beaten else (Color(1.0, 0.45, 0.2) if eclipse else Color(0.9, 0.16, 0.18))
-	if not open and not beaten:
-		ring = Color(0.32, 0.22, 0.24)
-	var halo := TierArt.new(t, eclipse, open or beaten, "back")
-	halo.size = Vector2(d, d)
-	holder.add_child(halo)
-	if not Events.frost(e) and ResourceLoader.exists(QUEEN_PIC):
-		var m := FoeMedal.new(load(QUEEN_PIC), ring)
-		m.size = Vector2(d, d)
-		m.grade = TIER_GRADE[mini(t, TIER_GRADE.size() - 1)] if not eclipse else TIER_GRADE[-1]
-		m.flip = t % 2 == 1
-		holder.add_child(m)
-	else:
-		var p := Panel.new()
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p.size = Vector2(d, d)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.1, 0.14, 0.24)
-		sb.border_color = ring
-		sb.set_border_width_all(6)
-		sb.set_corner_radius_all(int(d))
-		p.add_theme_stylebox_override("panel", sb)
-		holder.add_child(p)
-	if not open and not beaten:
-		for k in holder.get_children():
-			(k as CanvasItem).modulate = Color(0.45, 0.4, 0.45)
-	# v499 (review of 489, fix 10, "one Queen portrait five times"): the Queen is crowned more
-	# grandly each tier: no crown, then a circlet, a crown, a jewelled crown, and flames.
-	if t > 0:
-		var crown := TierArt.new(t, eclipse, open or beaten, "crown")
-		crown.size = Vector2(d, d)
-		holder.add_child(crown)
-		if not open and not beaten:
-			crown.modulate = Color(0.45, 0.4, 0.45)
-	var mark := TierArt.new(t, eclipse, open or beaten, "tick" if beaten else ("lock" if not open else ""))
-	mark.size = Vector2(d, d)
-	holder.add_child(mark)
-	var num := Hud.label(str(tier.name).trim_prefix("TIER ") if not eclipse else "ECLIPSE", 15 if eclipse else 18, Color.WHITE)
+	if eclipse:
+		var halo := TierArt.new(t, eclipse, open or beaten, "back")
+		halo.size = Vector2(d, d)
+		holder.add_child(halo)
+	var badge := TierArt.new(t, eclipse, open or beaten, "badge")
+	badge.ring = Hud.GOLD if beaten else (CRIMSON if open else Color(0.32, 0.22, 0.24))
+	badge.frost = Events.frost(e)
+	badge.size = Vector2(d, d)
+	holder.add_child(badge)
+	if beaten or not open:
+		var mark := TierArt.new(t, eclipse, open or beaten, "tick" if beaten else "lock")
+		mark.size = Vector2(d, d)
+		mark.small = true
+		holder.add_child(mark)
+	var num := Hud.label(str(tier.name).trim_prefix("TIER ") if not eclipse else "ECLIPSE", 14 if eclipse else 16, Color.WHITE if open or beaten else DIM.lightened(0.15))
 	num.autowrap_mode = TextServer.AUTOWRAP_OFF
-	var tab := StyleBoxFlat.new()
-	tab.bg_color = ring.darkened(0.35)
-	tab.border_color = Color(0.08, 0.02, 0.03)
-	tab.set_border_width_all(2)
-	tab.set_corner_radius_all(8)
-	tab.content_margin_left = 6
-	tab.content_margin_right = 6
-	num.add_theme_stylebox_override("normal", tab)
 	num.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(num)
 	var word := ""
@@ -743,10 +775,56 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 				elif t > 0:
 					word = "beat " + str(tiers[t - 1].name).trim_prefix("TIER ")
 				break
-	var w := Hud.label(word, 14, GOLD if beaten or open else DIM)
+	var w := Hud.label(word, 13, GOLD if beaten or open else DIM)
 	w.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(w)
 	return v
+
+
+## Version 608: the road under the crowns, from each crown's middle to the next: gold up to
+## the last tier beaten, dark after it.
+func _draw_crown_road() -> void:
+	var kids := _ladder.get_children()
+	var at := []
+	for k in kids:
+		var holder := (k as Control).get_child(0) as Control
+		at.append(holder.global_position - _ladder.global_position + holder.size * 0.5)
+	for i in range(1, at.size()):
+		var lit: bool = i - 1 < _crown_lit.size() and bool(_crown_lit[i - 1])
+		_ladder.draw_line(at[i - 1], at[i], Color(0.08, 0.02, 0.03), 9.0, true)
+		_ladder.draw_line(at[i - 1], at[i], Hud.GOLD if lit else Color(0.3, 0.2, 0.22), 5.0, true)
+
+
+## Version 608: the Queen herself at the head of the Hunt card, in the blaze of the highest
+## tier open to you, her portrait graded to it (Frostfall: the storm's snowflake).
+func _fill_queen(cfg: ConfigFile, e: Dictionary, open_n: int, live: bool) -> void:
+	for c in _hunt_queen.get_children():
+		_hunt_queen.remove_child(c)
+		c.queue_free()
+	var top := clampi(maxi(open_n, Events.best_tier(cfg, e)) - 1, 0, Events.tiers(e).size() - 1)
+	var d := _hunt_queen.custom_minimum_size.x
+	var inset := 14.0
+	var halo := TierArt.new(top, top == Events.tiers(e).size() - 1, live, "back")
+	halo.position = Vector2(inset, inset)
+	halo.size = Vector2(d - 2.0 * inset, d - 2.0 * inset)
+	_hunt_queen.add_child(halo)
+	if not Events.frost(e) and ResourceLoader.exists(QUEEN_PIC):
+		var m := FoeMedal.new(load(QUEEN_PIC), Color(0.9, 0.12, 0.14))
+		m.grade = TIER_GRADE[mini(top, TIER_GRADE.size() - 1)]
+		m.position = halo.position
+		m.size = halo.size
+		_hunt_queen.add_child(m)
+	else:
+		var flake := Control.new()
+		flake.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		flake.position = halo.position
+		flake.size = halo.size
+		flake.draw.connect(func():
+			var c := flake.size * 0.5
+			flake.draw_circle(c, c.x, Color(0.08, 0.14, 0.26))
+			EventArt.draw_flake(flake, c, c.x * 0.8, 1.0)
+			flake.draw_arc(c, c.x - 3.0, 0, TAU, 48, Color(0.75, 0.92, 1.0), 6.0, true))
+		_hunt_queen.add_child(flake)
 
 
 func _locked_line(e: Dictionary, open_n: int, live: bool) -> String:
@@ -844,51 +922,47 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 8)
 	panel.add_child(h)
-	if not fr and ResourceLoader.exists(QUEEN_PIC):
-		# (v509: each row her face at that tier, so the rows are not three of one card)
-		var qm := FoeMedal.new(load(QUEEN_PIC), (Hud.GOLD if beaten else Color(0.9, 0.16, 0.18)) if open else Color(0.32, 0.22, 0.24))
-		qm.custom_minimum_size = Vector2(58, 58)
-		qm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		qm.grade = TIER_GRADE[mini(t, TIER_GRADE.size() - 1)]
-		qm.flip = t % 2 == 1
-		if not open:
-			qm.modulate = Color(0.55, 0.5, 0.55)
-		h.add_child(qm)
+	# Version 608 (review of 598, fix 10: "3 rows of 3 text lines each"): each row is the
+	# tier's crown (as on the road above it), then two short lines: the tier and its floor,
+	# then what it pays. The starting blessings are said once, under QUEEN HUNT.
+	var badge := TierArt.new(t, eclipse, open, "badge")
+	badge.ring = (Hud.GOLD if beaten else CRIMSON) if open else Color(0.32, 0.22, 0.24)
+	badge.frost = fr
+	badge.custom_minimum_size = Vector2(50, 50)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(badge)
 	var texts := VBoxContainer.new()
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	texts.add_theme_constant_override("separation", 0)
 	h.add_child(texts)
-	var name_text := str(tier.name) + ("  ·  BEATEN" if beaten else "")
-	texts.add_child(Hud.label(name_text, 22, ((Color(1.0, 0.6, 0.3) if not fr else Color(0.75, 0.95, 1.0)) if eclipse else HEAD) if open else DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	var name_text := "%s  ·  Floor %d" % [str(tier.name), int(tier.floor)]
+	var nl := Hud.label(name_text, 20, ((Color(1.0, 0.6, 0.3) if not fr else Color(0.75, 0.95, 1.0)) if eclipse else HEAD) if open else DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	nl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	texts.add_child(nl)
 	var shards := int(tier.shards)
-	# (Version 192: "Queen health x0.6" on the hardest tier read as the easiest. The number
-	# is a factor on health that already grows with the floor. Say how hard it is instead,
-	# and name the Eclipse tier's own prize, which nothing on this screen mentioned.)
 	var unit := Events.word("unit", e)
-	# v517 (review of 509, fix 9: "each tier row is 4 lines, the same sentence three times"):
-	# one line under the name, the reward in it: what it pays today, and the casket's name.
-	var line := "Floor %d  ·  %d blessings" % [int(tier.floor), int(tier.gifts)]
 	var pay := ""
 	if open:
 		if won:
-			pay = "won today, %d again" % roundi(shards / 3.0)
+			pay = "Won today. Again: %d %s" % [roundi(shards / 3.0), unit]
 		else:
-			# (v536, review of 519 fix 8: "35 shards +50% + Moon Casket" had no noun: the first
-			# win's real pay, in words; Events.record_hunt pays it x1.5)
-			pay = "First win: %d %s" % [roundi(shards * 1.5), unit] + ((" + " + Events.word("casket", e)) if Events.casket_ready(cfg, "hunt", e) else "")
+			# (v536: the first win's real pay, in words; Events.record_hunt pays it x1.5)
+			pay = "%d %s" % [roundi(shards * 1.5), unit]
+			var gk: Array = Events.top_look(e)
+			if eclipse and not Events.has_look(cfg, str(gk[0]), str(gk[1])):
+				pay += " + %s glow" % Events.word("top", e)
+			elif Events.casket_ready(cfg, "hunt", e):
+				pay += " + " + Events.word("casket", e)
 	elif not live:
 		pay = "opens with the event"
 	else:
 		pay = "%d %s" % [shards, unit]
-	if eclipse:
-		var gk: Array = Events.top_look(e)
-		if not Events.has_look(cfg, str(gk[0]), str(gk[1])):
-			line += "  ·  %s glow" % Events.word("top", e)
-	# (v550, review of 539 fix 8: "never more than 2 lines"; on wide phones the one long
-	# line wrapped a lone "Casket" onto a third. Now two set lines: where and how hard, then
-	# the pay; the Eclipse tier's glow prize joins the first line.)
-	var info := Hud.label(line + ("\n" + pay if pay != "" else ""), 14, (GOLD if not won else TEXT) if open else DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	var info := Hud.label(pay, 15, (GOLD if not won else TEXT) if open else DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	info.autowrap_mode = TextServer.AUTOWRAP_OFF
+	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	info.clip_text = true
 	texts.add_child(info)
 	if open:
 		# (v509: a tier already beaten says AGAIN in slate; FIGHT in gold is for the next one)
@@ -1242,6 +1316,11 @@ class TierArt extends Control:
 	var _eclipse := false
 	var _lit := false
 	var _kind := ""
+	## Version 608: "badge" is the tier's crown alone on a dark disc in a `ring` (the road of
+	## crowns on the Hunt card, and each tier row); `small` makes the tick and lock fit it.
+	var ring := Color(0.9, 0.16, 0.18)
+	var frost := false
+	var small := false
 	func _init(t: int, eclipse: bool, lit: bool, kind: String) -> void:
 		_t = t
 		_eclipse = eclipse
@@ -1274,50 +1353,70 @@ class TierArt extends Control:
 			return
 		if _kind == "":
 			return
+		if _kind == "badge":
+			draw_circle(c, r, ink)
+			draw_circle(c, r - 2.0, Color(0.16, 0.05, 0.07) if not frost else Color(0.06, 0.1, 0.2))
+			if _lit:
+				draw_circle(c, r * 0.72, Color(ring, 0.16))
+			draw_arc(c, r - 3.5, 0, TAU, 40, ring, maxf(3.0, r * 0.11), true)
+			# the crown fills the disc: wider and taller each tier
+			var bw := r * (0.5 + 0.05 * _t)
+			var bh := r * (0.36 + 0.06 * _t)
+			_crown(c.x, c.y + bh * 0.55, bw, bh, maxf(1.6, r * 0.06))
+			return
 		if _kind == "crown":
 			# (on top of the medal: wider and taller each tier, more points, gems from tier 3,
 			# flames from tier 4)
 			var w := r * (0.62 + 0.1 * _t)
 			var h := r * (0.2 + 0.045 * _t)   # (kept low: tier 4's flames ran into the line above)
 			var base_y := c.y - r * 0.56
-			var pts := PackedVector2Array([Vector2(c.x - w, base_y)])
-			var n := 2 + _t
-			for k in n + 1:
-				var x := c.x - w + 2.0 * w * k / n
-				pts.append(Vector2(x, base_y - h))
-				if k < n:
-					pts.append(Vector2(x + w / n, base_y - h * 0.45))
-			pts.append(Vector2(c.x + w, base_y))
-			if _t >= 3:
-				for k in n + 1:
-					var fx := c.x - w + 2.0 * w * k / n
-					var fl := PackedVector2Array([Vector2(fx - 5.0, base_y - h), Vector2(fx, base_y - h - 6.0 - 1.5 * _t), Vector2(fx + 5.0, base_y - h)])
-					draw_colored_polygon(fl, Color(1.0, 0.45, 0.1, 0.95) if _lit else Color(0.5, 0.3, 0.3))
-			var grown := PackedVector2Array()
-			for q in pts:
-				grown.append(c + (q - c) * 1.0 + (q - Vector2(c.x, base_y - h * 0.5)).normalized() * 2.5)
-			draw_colored_polygon(grown, ink)
-			draw_colored_polygon(pts, Hud.GOLD if _lit else Color(0.55, 0.48, 0.4))
-			draw_rect(Rect2(c.x - w, base_y - 4.0, 2.0 * w, 5.0), Color(0.75, 0.5, 0.12) if _lit else Color(0.4, 0.35, 0.3))
-			if _t >= 2:
-				for k in n:
-					var gx := c.x - w + 2.0 * w * (k + 0.5) / n
-					draw_circle(Vector2(gx, base_y - 2.0), 2.6 + 0.3 * _t, Color(0.9, 0.1, 0.2) if _lit else Color(0.4, 0.3, 0.3))
+			_crown(c.x, base_y, w, h, 2.5)
 			return
 		var b := c + Vector2(r * 0.62, r * 0.62)
 		var s := clampf(r * 0.38, 13.0, 19.0)
+		if small:
+			b = c + Vector2(r * 0.7, r * 0.7)
+			s = maxf(r * 0.3, 7.0)
 		if _kind == "tick":
 			draw_circle(b, s + 3.0, ink)
 			draw_circle(b, s, Hud.GOLD)
 			var pts := PackedVector2Array([b + Vector2(-s * 0.5, 0), b + Vector2(-s * 0.12, s * 0.42), b + Vector2(s * 0.55, -s * 0.4)])
-			draw_polyline(pts, ink, 4.0, true)
+			draw_polyline(pts, ink, maxf(2.5, s * 0.3), true)
 		else:
 			# a padlock on a dark disc: the shackle, then the body with a keyhole
 			draw_circle(b, s + 4.0, Color(0.08, 0.02, 0.03, 0.85))
-			draw_arc(b + Vector2(0, -s * 0.35), s * 0.5, PI, TAU, 12, ink, 6.0, true)
-			draw_arc(b + Vector2(0, -s * 0.35), s * 0.5, PI, TAU, 12, Color(0.78, 0.74, 0.7), 3.0, true)
+			draw_arc(b + Vector2(0, -s * 0.35), s * 0.5, PI, TAU, 12, ink, maxf(3.0, s * 0.45), true)
+			draw_arc(b + Vector2(0, -s * 0.35), s * 0.5, PI, TAU, 12, Color(0.78, 0.74, 0.7), maxf(1.5, s * 0.22), true)
 			var body := Rect2(b + Vector2(-s * 0.75, -s * 0.4), Vector2(s * 1.5, s * 1.2))
 			draw_rect(body.grow(2.0), ink)
 			draw_rect(body, Color(0.62, 0.5, 0.36))
 			draw_circle(b + Vector2(0, s * 0.1), s * 0.18, ink)
 
+	## A crown standing on `base_y`, `w` either side of `cx`, `h` tall: more points each tier,
+	## gems from tier 3, flames from tier 4 (Frostfall: ice blue and frost-white points).
+	func _crown(cx: float, base_y: float, w: float, h: float, edge: float) -> void:
+		var ink := Color(0.08, 0.02, 0.03)
+		var c := Vector2(cx, base_y - h * 0.5)
+		var pts := PackedVector2Array([Vector2(cx - w, base_y)])
+		var n := 2 + _t
+		for k in n + 1:
+			var x := cx - w + 2.0 * w * k / n
+			pts.append(Vector2(x, base_y - h))
+			if k < n:
+				pts.append(Vector2(x + w / n, base_y - h * 0.45))
+		pts.append(Vector2(cx + w, base_y))
+		if _t >= 3:
+			for k in n + 1:
+				var fx := cx - w + 2.0 * w * k / n
+				var fl := PackedVector2Array([Vector2(fx - w * 0.1, base_y - h), Vector2(fx, base_y - h - h * (0.3 + 0.06 * _t)), Vector2(fx + w * 0.1, base_y - h)])
+				draw_colored_polygon(fl, Color(1.0, 0.45, 0.1, 0.95) if _lit else Color(0.5, 0.3, 0.3))
+		var grown := PackedVector2Array()
+		for q in pts:
+			grown.append(q + (q - c).normalized() * edge)
+		draw_colored_polygon(grown, ink)
+		draw_colored_polygon(pts, (Hud.GOLD if not frost else Color(0.82, 0.94, 1.0)) if _lit else Color(0.55, 0.48, 0.4))
+		draw_rect(Rect2(cx - w, base_y - h * 0.16, 2.0 * w, h * 0.2), Color(0.75, 0.5, 0.12) if _lit else Color(0.4, 0.35, 0.3))
+		if _t >= 2:
+			for k in n:
+				var gx := cx - w + 2.0 * w * (k + 0.5) / n
+				draw_circle(Vector2(gx, base_y - h * 0.08), h * (0.09 + 0.01 * _t), (Color(0.9, 0.1, 0.2) if not frost else Color(0.3, 0.6, 1.0)) if _lit else Color(0.4, 0.3, 0.3))

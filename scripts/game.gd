@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03zm"
+const BUILD := "2026-12-03zn"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -7702,7 +7702,12 @@ func _show_curses() -> void:
 	var m := Curses.mastery(cfg, hero_id)
 	var next := Curses.next_reward(m)
 	# Version 509 (review of 499, fix 10): one sentence, no "beaten 0" line.
-	var goal := ("Beat the floor %d boss at Curse Level %d to earn %s." % [Store.FREE_FLOORS, next.level, next.title]) if not next.is_empty() else "Every Curse reward earned!"
+	# (v608, review of 598 fix 10: "Beat the floor 5 boss at Curse Level 1 to earn Cursed."
+	# read like a rule book: the step, then the prize, in plain words)
+	var goal := "Every Curse reward earned!"
+	if not next.is_empty():
+		goal = ("Turn on a Curse and beat floor %d: earn the title %s." % [Store.FREE_FLOORS, next.title]) if int(next.level) <= 1 \
+				else ("Beat floor %d at Curse Level %d: earn the title %s." % [Store.FREE_FLOORS, next.level, next.title])
 	if m > 0:
 		goal = "%s's best: Curse Level %d.  " % [Heroes.get_hero(hero_id).title, m] + goal
 	# version 227: with none on, the head says how to turn one on (the rows only said OFF)
@@ -8776,7 +8781,7 @@ func next_goal() -> String:
 		# (Version 398: one short line. It was two lines, "NEXT: turn on a Curse in MODES,
 		# then beat the floor 5 boss to win the title Cursed", the longest thing on the title.)
 		if int(reward.level) <= 1:
-			return "NEXT: beat floor %d with a Curse on" % Store.FREE_FLOORS   # (v562: no "(MODES)" aside)
+			return "NEXT: turn on a Curse, beat floor %d" % Store.FREE_FLOORS   # (v608: the step first)
 		return "NEXT: beat floor %d on Curse Level %d" % [Store.FREE_FLOORS, int(reward.level)]
 	if not cheapest.is_empty():
 		return "NEXT: %d more coins for %s" % [int(cheapest.cost) - coins, cheapest.name]

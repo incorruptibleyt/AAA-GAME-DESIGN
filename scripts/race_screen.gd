@@ -729,7 +729,7 @@ func open_road(cfg: ConfigFile) -> void:
 	_road_count.text = "Best %s" % Hud.thousands(b)
 	var ready := Race.road_ready(cfg)
 	_road_sub.text = ("%d reward%s ready to claim!" % [ready, "" if ready == 1 else "s"]) if ready > 0 \
-		else "Steps open with your best trophies, and stay open\nif you drop. Six looks are found only here."
+		else "Your best trophies open each step for good.\nSix looks are found only here."
 	var focus: Control = null
 	var ni := Race.road_next(cfg)
 	for i in Race.ROAD.size():
