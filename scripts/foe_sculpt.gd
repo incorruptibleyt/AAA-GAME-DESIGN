@@ -16,7 +16,14 @@ const GLOW := {"forgemaster": 0.9, "blood_queen": 1.0, "archivist": 1.0, "elite_
 ## Matte sculpts: no shine (the Rootbinder's flat leaves caught the top light and went white).
 const MATTE := ["rootbinder"]
 ## A sculpt's own bone scales (BodyShape), e.g. sturdier legs under a huge iron chest.
-const SHAPE := {"forgemaster": {"scale": {"upperleg.l": Vector3(1.35, 1.0, 1.35), "upperleg.r": Vector3(1.35, 1.0, 1.35)}}}
+const SHAPE := {"forgemaster": {"scale": {"upperleg.l": Vector3(1.35, 1.0, 1.35), "upperleg.r": Vector3(1.35, 1.0, 1.35)}},
+	# Version 586 (582 review, art ask 6): from the run camera the Pharaoh showed only its
+	# headcloth and the Tyrant's skull sank among its spikes; both heads are bigger now
+	# (and turn further up to the camera, in their own scripts: FACE_TURN).
+	"sand_pharaoh": {"scale": {"head": HEAD_PHARAOH}},
+	"crystal_tyrant": {"scale": {"head": HEAD_TYRANT}}}
+const HEAD_PHARAOH := 1.3
+const HEAD_TYRANT := 1.35
 ## Code-built extras a sculpt keeps (character_visual.gd drops the rest).
 const KEEP := {"cinder_skeleton": ["parts"], "moon_howler": ["weapon"], "tidecaller": ["weapon"], "skeleton_minion": ["weapon"], "skeleton_warrior": ["weapon"]}
 

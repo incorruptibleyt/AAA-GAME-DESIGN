@@ -94,6 +94,10 @@ static func _danger_crystal() -> StandardMaterial3D:
 	return _danger_xtal
 
 
+## How far (degrees) its face may turn up to the camera (other bosses: 42).
+const FACE_TURN := 60.0
+
+
 func _setup() -> void:
 	is_boss = true
 	roar_sound = "roar_tyrant"
@@ -116,6 +120,13 @@ func _setup() -> void:
 	look.attack_anim = "1H_Melee_Attack_Chop"
 	make_visual(look)
 	_dress()
+	# v586 (582 review, art ask 6): its face turns further up to the camera (as the
+	# Colossus's), so the run camera sees eyes and jaw, not the top of its head.
+	var skel := Art._find_skeleton(visual)
+	if skel:
+		for c in skel.get_children():
+			if "max_turn" in c:
+				c.max_turn = deg_to_rad(FACE_TURN)
 
 
 func display_name() -> String:
