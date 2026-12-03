@@ -1608,6 +1608,7 @@ void fragment() {
 	m.set_shader_parameter("ink", OUTLINE_INK)
 	m.set_shader_parameter("ink2", OUTLINE_INK)
 	m.set_shader_parameter("width", OUTLINE_WIDTH)
+	m.set_shader_parameter("back", 0.0)   # (v604 fix: read back by rim_boost and _with_xray; never unset)
 	return m
 
 

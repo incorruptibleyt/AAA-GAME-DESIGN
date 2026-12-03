@@ -377,7 +377,7 @@ func _process(delta: float) -> void:
 		_glow[i].set_shader_parameter("lit", lit)
 		_lights[i].light_energy = 3.4 * lit
 		_gems[i].emission_energy_multiplier = 0.35 + 0.55 * lit   # (a lit jewel, not a white lamp)
-		_inner[i].light_energy = 1.3 * lit   # (v510: at 2.6 the hero walking in washed out to white)
+		_inner[i].light_energy = 1.3 * minf(lit, 1.15)   # (v510: at 2.6 the hero walking in washed out to white)
 		_orbs[i].position.y = 1.5 + 0.12 * sin(_age * 2.2 + i * 1.7)
 		_orbs[i].scale = Vector3.ONE * (0.6 + 0.4 * lit) * (1.0 + 0.25 * _press[i])
 	if _walk_door >= 0:
@@ -395,12 +395,17 @@ func _process(delta: float) -> void:
 
 ## Version 506: the hero walks into door `i` while the camera pushes in after them;
 ## `done` is called as they pass under the arch.
-const WALK_TIME := 0.7
+## Version 605 (review of 598, fix 7): a little longer than it was (0.7 s), so the door's light can grow
+## over the second half of the walk (Game.door_flood); the chosen door's light swells well
+## past a thumb's press and the other door's dims, so the pick reads at a glance.
+const WALK_TIME := 0.9
 
 func walk_through(i: int, done: Callable) -> void:
 	_walk_door = i
 	_walk = 0.0
-	_press_to[i] = 1.0
+	_press_to[i] = 1.8
+	if 1 - i >= 0 and 1 - i < _press_to.size():
+		_press_to[1 - i] = -0.9
 	var h := Game.hero
 	if h != null and is_instance_valid(h) and h.visual != null:
 		h.visual.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -427,6 +432,8 @@ func _passage_floor() -> Material:
 
 ## A thumb is on door `i` (its light swells).
 func press(i: int, on: bool) -> void:
+	if _walk_door >= 0:
+		return   # (v605: the thumb lifting off the picked door doesn't put its light out)
 	if i >= 0 and i < _press_to.size():
 		_press_to[i] = 1.0 if on else 0.0
 

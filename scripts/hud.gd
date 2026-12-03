@@ -259,6 +259,7 @@ var _phase_sub: Label
 var _phase_tw: Tween
 var _cards_age := 0.0
 var _fade: ColorRect
+var _wipe: ColorRect   # (v605: the door hand-off's light and chain wipe)
 var _coin_label: Label
 var _coins_box: Control
 var _title_coins: Label
@@ -638,6 +639,20 @@ void fragment() {
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.z_index = 3   # (v437: over the coin count, z 2, which floated alone on the black between rooms)
 	add_child(_fade)
+	# Version 605 (12-critic review of 598, fix 7: "the door is a menu, then a black cut"):
+	# the chosen door's light floods the screen, and the next room opens under a chain that
+	# is drawn up across it.
+	_wipe = ColorRect.new()
+	_wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wipe.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_wipe.z_index = 3
+	var wsh := Shader.new()
+	wsh.code = WIPE_CODE
+	var wm := ShaderMaterial.new()
+	wm.shader = wsh
+	_wipe.material = wm
+	_wipe.visible = false
+	add_child(_wipe)
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_apply_safe_area()
 
@@ -9437,6 +9452,123 @@ func settings_visible() -> bool:
 func set_fade(a: float) -> void:
 	_fade.color.a = a
 	_fade.visible = a > 0.003   # version 384: no full-screen pass while it's clear
+
+
+## Version 605 (review of 598, fix 7): the door hand-off. The chosen door's light (`col`)
+## grows out of the doorway (`from`, a spot on the screen, 0 to 1) until it fills the
+## screen (flood 1); then a chain drawn across the screen rises (reveal 0 to 1) and the next
+## room opens under it. The light and the chain are one shader over the whole screen.
+const WIPE_CODE := """shader_type canvas_item;
+uniform vec4 col : source_color = vec4(1.0, 0.8, 0.4, 1.0);
+uniform float flood = 0.0;
+uniform float reveal = 0.0;
+uniform vec2 from = vec2(0.5, 0.55);
+uniform float aspect = 0.5;
+const float P = 0.095;      // a link's pitch, in screen heights
+const float LEAN = -0.1;    // the chain runs a little uphill to the right
+
+float capsule(vec2 p, float half_len, float r) {
+	return length(vec2(max(abs(p.x) - half_len, 0.0), p.y)) - r;
+}
+
+void fragment() {
+	vec2 p = vec2(UV.x * aspect, UV.y);   // in screen heights
+	// The door's light: out of the doorway, white-hot at its heart, until it fills the screen.
+	float d = length(p - vec2(from.x * aspect, from.y));
+	float reach = flood * 1.65;   // the light's edge, spreading out of the doorway
+	float a = (1.0 - smoothstep(reach - 0.32, reach, d)) * smoothstep(0.0, 0.12, flood);
+	vec3 hot = mix(col.rgb, vec3(1.0), 0.62);
+	vec3 rgb = mix(col.rgb * 0.55, hot, exp(-d * d * 2.6));
+	// rays of it, turning slowly, out of the doorway (a light, not a flat colour card)
+	vec2 dv = p - vec2(from.x * aspect, from.y);
+	float ang = atan(dv.y, dv.x);
+	float rays = 0.5 + 0.5 * sin(ang * 13.0 + TIME * 0.7) * sin(ang * 5.0 - TIME * 0.4);
+	rgb *= 1.0 + 0.22 * (rays - 0.5) * smoothstep(0.05, 0.4, d);
+	rgb *= 1.0 - 0.28 * smoothstep(0.45, 1.1, d);   // darker toward the corners
+	// The chain's line: below the screen at reveal 0, above it at 1.
+	float span = 0.5 * aspect * abs(LEAN) + P * 0.9;
+	float base = mix(1.0 + span, -span, reveal);
+	vec2 t = normalize(vec2(1.0, LEAN));
+	vec2 nrm = vec2(-t.y, t.x);
+	vec2 o = vec2(aspect * 0.5, base);
+	float s = dot(p - o, t) + reveal * 0.55;   // (the chain slides along as it is drawn up)
+	float n = dot(p - o, nrm);                 // > 0: below the line, the next room
+	float aa = max(fwidth(n), 0.0008);
+	// Above the line, the light; just above it, brighter (light spills past the chain);
+	// below it, the room, with the chain's soft shadow on it.
+	float cover = 1.0 - smoothstep(-aa, aa, n);
+	rgb = mix(rgb, vec3(1.0), 0.35 * exp(n * 22.0) * cover);
+	vec4 c = vec4(rgb, a * cover);
+	c = mix(c, vec4(0.0, 0.0, 0.0, 0.5), (1.0 - cover) * exp(-n * 26.0) * step(0.0005, reveal) * step(reveal, 0.999));
+	// The links, round ones seen flat and thin ones seen edge-on, in turn, with a dark ink.
+	vec3 iron = vec3(0.13, 0.12, 0.15);
+	vec3 shine = mix(col.rgb, vec3(1.0), 0.55);
+	float ink = 0.0055;
+	float link = floor(s / P + 0.5);
+	for (int pass = 0; pass < 2; pass++) {
+		for (int k = -1; k <= 1; k++) {
+			float li = link + float(k);
+			bool flat_link = mod(li, 2.0) < 0.5;
+			if (flat_link != (pass == 0)) {
+				continue;
+			}
+			vec2 q = vec2(s - li * P, n);
+			float dl;
+			float body;
+			if (flat_link) {
+				float hl = 0.7 * P;
+				float hw = 0.33 * P;
+				float w = 0.095 * P;
+				dl = abs(capsule(q, hl - hw, hw - w)) - w;
+				body = clamp(-dl / w, 0.0, 1.0);
+			} else {
+				float w = 0.11 * P;
+				dl = capsule(q, 0.7 * P - w, w);
+				body = clamp(-dl / w, 0.0, 1.0);
+			}
+			if (dl < ink) {
+				float lit = clamp(0.5 - q.y / (0.6 * P), 0.0, 1.0);   // lit from above, by the door's light
+				vec3 m = mix(iron, shine, (0.22 + 0.75 * body * body) * (0.4 + 0.6 * lit));
+				m += vec3(1.0) * 0.5 * pow(body, 6.0) * lit;   // a glint along the top of each link
+				float fill = 1.0 - smoothstep(-aa, aa, dl);
+				vec3 inked = mix(vec3(0.03, 0.02, 0.05), m, fill);
+				float alpha = 1.0 - smoothstep(ink - aa, ink + aa, dl);
+				c = mix(c, vec4(inked, 1.0), alpha * step(0.0005, reveal));
+			}
+		}
+	}
+	COLOR = c;
+}
+"""
+
+
+## The door's light over the screen: `k` 0 to 1 (0 hides it). `col` and `from` (where on the
+## screen the light comes out, 0 to 1) are kept from the last call that gave them.
+func door_flood(k: float, col: Variant = null, from: Variant = null) -> void:
+	var m := _wipe.material as ShaderMaterial
+	if col != null:
+		m.set_shader_parameter("col", col)
+	if from != null:
+		m.set_shader_parameter("from", from)
+	var size := get_viewport().get_visible_rect().size
+	m.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
+	m.set_shader_parameter("flood", k)
+	m.set_shader_parameter("reveal", 0.0)
+	_wipe.visible = k > 0.003
+
+
+## The chain rises across the light (`r` 0 to 1) and the next room opens under it; 1 hides it.
+func chain_wipe(r: float) -> void:
+	var m := _wipe.material as ShaderMaterial
+	m.set_shader_parameter("flood", 1.0)
+	m.set_shader_parameter("reveal", r)
+	_wipe.visible = r < 0.999
+
+
+func door_flood_level() -> float:
+	if not _wipe.visible:
+		return 0.0
+	return float((_wipe.material as ShaderMaterial).get_shader_parameter("flood"))
 
 
 # ---------------------------------------------------------------- the Blood Moon event

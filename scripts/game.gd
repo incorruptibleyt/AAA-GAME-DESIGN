@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03zj"
+const BUILD := "2026-12-03zk"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4433,7 +4433,17 @@ func enter_next_room() -> void:
 
 func _go_to_room(index: int) -> void:
 	_set_state(State.TRANSITION)
-	if index > 0:
+	# Version 605 (review of 598, fix 7): after a door, the door's light already covers the
+	# screen (no cut to black), and the next room opens under the chain wipe.
+	var hand_off := _hand_off and index > 0
+	_hand_off = false
+	if _flood_tw != null and _flood_tw.is_valid():
+		_flood_tw.kill()
+	if hand_off:
+		hud.door_flood(1.0)
+	else:
+		hud.door_flood(0.0)
+	if index > 0 and not hand_off:
 		await _fade(0.0, 1.0, 0.35)
 	# Version 568 (report check of Dec 2): the Nokia G310 closed twice while changing rooms
 	# (floor 1 and 4, into room 6). Each part of the change is noted, so a report from a
@@ -4445,7 +4455,24 @@ func _go_to_room(index: int) -> void:
 	note_spot()
 	await get_tree().process_frame
 	loading = ""
-	await _fade(1.0, 0.0, 0.35)
+	if hand_off:
+		await _chain_wipe(0.6)
+	else:
+		await _fade(1.0, 0.0, 0.35)
+
+
+var _hand_off := false   # (v605: the door's light is coming up over the screen)
+var _flood_tw: Tween
+
+
+## Version 605: the chain is drawn up across the door's light and the room opens under it.
+func _chain_wipe(seconds: float) -> void:
+	Sfx.play("chest_rattle", 0.5, 1.2)
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.set_ignore_time_scale(true)
+	tw.tween_method(hud.chain_wipe, 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
 
 
 func _load_room(index: int, spawn_enemies: bool) -> void:
@@ -5623,9 +5650,34 @@ func _on_door_picked(i: int) -> void:
 	print("[run] door: %s%s" % [Doors.describe(_door).title, (" (%s)" % _curse_omen) if _curse_omen != "" else ""])
 	# Version 506 (review of 499, fix 7): the hero walks through the chosen doorway first.
 	if DoorHall.showing():
+		# Version 605 (12-critic review of 598, fix 7, "a designed hand-off"): the chosen door's
+		# light swells and the other's dims (DoorHall), the hero walks in with the camera
+		# pushing after them, and over the last half of the walk the door's light grows out
+		# of the doorway until it fills the screen. The next room then opens under a chain
+		# wipe (_go_to_room), not a cut to black.
+		var cam := get_viewport().get_camera_3d()
+		var vs := get_viewport().get_visible_rect().size
+		var from := Vector2(0.5, 0.55)
+		if cam != null and vs.x > 0.0 and vs.y > 0.0:
+			from = (DoorHall.current.door_rect(cam, i).get_center() / vs).lerp(Vector2(0.5, 0.5), 0.45)
+		hud.door_flood(0.0, Doors.describe(_door).color, from)
+		_hand_off = true
+		if _flood_tw != null and _flood_tw.is_valid():
+			_flood_tw.kill()
+		_flood_tw = create_tween()
+		_flood_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		_flood_tw.set_ignore_time_scale(true)
+		_flood_tw.tween_interval(DoorHall.WALK_TIME * 0.42)
+		_flood_tw.tween_callback(func(): Sfx.play("shimmer", 0.55))
+		_flood_tw.tween_method(func(k: float): hud.door_flood(k), 0.0, 1.0, DoorHall.WALK_TIME * 0.58).set_ease(Tween.EASE_IN)
 		DoorHall.current.walk_through(i, func():
 			if state == State.UPGRADE:
-				_leave_room())
+				_leave_room()
+			else:
+				_hand_off = false
+				if _flood_tw != null and _flood_tw.is_valid():
+					_flood_tw.kill()
+				hud.door_flood(0.0))
 		return
 	_leave_room()
 
