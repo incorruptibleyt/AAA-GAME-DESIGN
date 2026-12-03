@@ -363,6 +363,7 @@ func make_elite(pick := "") -> void:
 	# art/original/foes/elite_*_glow.webp, tools/blender/elite_glow.py). The floor ring and
 	# its sign still carry the kind's colour.
 	visual.line_ink = Color(0, 0, 0, 0) if sculpted else own
+	visual.hit_ink = own   # (v596: its hits and its faded edge in its kind's colour)
 	visual.outline_me = true
 	if sculpted:
 		visual.set_rim(Color(own, 0.4), 4.0)
@@ -1905,7 +1906,7 @@ func _hit_spark_col() -> Color:
 
 
 static var _deaths_frame := -1
-const SHOVE := 1.6
+const SHOVE := 1.9   # (v596, review of 582 fix 8: "no still shows a push": about 0.4 m now, was 0.3)
 var _spark_ms := -100000
 static var _pause_ms := -100000   # (v453: the last close hit's blink of a pause)
 static var _deaths_n := 0

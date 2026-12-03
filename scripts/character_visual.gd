@@ -63,6 +63,8 @@ var outline_me := false
 ## Version 436 (re-review of v428, fix 8): an elite's outline in its kind's colour (alpha 0
 ## for the plain dark ink). Set with outline_me, then set_rim or set_tint to redraw.
 var line_ink := Color(0, 0, 0, 0)
+## v596: an elite's kind colour for its hit flash and faded edge (alpha 0 = a plain skeleton).
+var hit_ink := Color(0, 0, 0, 0)
 static var _outline_shader: Shader
 const OUTLINE_INK := Color(0.07, 0.035, 0.1)
 ## Outline width as a share of the screen height (about 3 pixels on a 1200-pixel screen).
@@ -569,7 +571,7 @@ func _hit_punch(now: int) -> void:
 	_model.scale = _base_scale * Vector3(1.0 + k, 1.0 - k, 1.0 + k)
 	_model.rotation.x = -0.13 if soft_flash else -0.34
 	_punch_tw = create_tween()
-	_punch_tw.tween_interval(0.12)   # (v493, fix 4: held a little longer, so a still catches the squash)
+	_punch_tw.tween_interval(0.18)   # (v493, fix 4: held a little longer, so a still catches the squash) (v596, review of 582 fix 8: 0.12 was still too short to catch)
 	_punch_tw.tween_property(_model, "scale", _base_scale, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_punch_tw.parallel().tween_property(_model, "rotation:x", 0.0, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -983,6 +985,8 @@ func _set_flash(on: bool) -> void:
 	var pop: Material = _warm_pop_mat if warm and not _white_hot else _pop_mat
 	var after: Material = _warm_flash_mat if warm else _flash_mat
 	var hit_mat: Material = _hero_flash_mat if hero_flash else ((_soft_pop_mat if soft_flash else pop) if _popping else (_soft_flash_mat if soft_flash else after))
+	if on and not hero_flash and not soft_flash and hit_ink.a > 0.0:
+		hit_mat = _elite_hit(hit_ink)   # (v596: an elite flashes in its own colour)
 	if on and _body_overlay and _tint_mat != null:
 		# Version 387 (visual review of v383, fix 7): a body drawn by its overlay (the Star
 		# Eater's night sky, the Cinder Skeleton's charring) keeps it when hit, with the flash
@@ -1030,7 +1034,46 @@ func _set_flash(on: bool) -> void:
 				# the boss's white edge instead, light on its outline, not a hot body)
 				# (v540: a skeleton gets the dim cool edge, a boss keeps its white one)
 				var thin_hit: Material = (_soft_pop_mat if _popping else _soft_flash_mat) if soft_flash else (_thin_pop_mat if _white_hot else _thin_hit_mat)
-				m.material_overlay = (thin_hit if not hero_flash and thin_hit != null else hit_mat) if on else null
+				# (v596, 12-critic review of 582, fix 8: "a skeleton pressed on the hero fades into
+				# a see-through smear, and you can't tell which elite it is"): while faded it keeps
+				# a crisp edge, pale bone or the elite's own colour, so it still reads as itself.
+				m.material_overlay = (thin_hit if not hero_flash and thin_hit != null else hit_mat) if on else _thin_edge(hit_ink)
+
+
+## v596: the faded skeleton's edge, one material per colour (alpha 0 = plain bone).
+static var _thin_edges := {}
+
+static func _thin_edge(ink: Color) -> Material:
+	var col := Color(0.93, 0.9, 0.82) if ink.a <= 0.0 else Color(ink.r, ink.g, ink.b).lightened(0.25)
+	var key := col.to_html()
+	if not _thin_edges.has(key):
+		var sh := Shader.new()
+		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
+			+ "uniform vec3 col;\nvoid fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
+			+ "\tALBEDO = col;\n\tALPHA = smoothstep(0.55, 0.9, rim) * 0.85;\n}\n"
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("col", col)
+		_thin_edges[key] = m
+	return _thin_edges[key]
+
+
+## v596 (fix 8: "use a coloured flash for elites instead of the white posterised one"): an
+## elite's hit lights its body in its own colour with a white edge, so the hit says which elite.
+static var _elite_hits := {}
+
+static func _elite_hit(ink: Color) -> Material:
+	var key := ink.to_html()
+	if not _elite_hits.has(key):
+		var sh := Shader.new()
+		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
+			+ "uniform vec3 col;\nvoid fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
+			+ "\tfloat e = smoothstep(0.4, 0.85, rim);\n\tALBEDO = mix(col, vec3(1.0), e);\n\tALPHA = 0.55 + 0.4 * e;\n}\n"
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("col", Color(ink.r, ink.g, ink.b).lightened(0.35))
+		_elite_hits[key] = m
+	return _elite_hits[key]
 
 
 ## Version 442 (road to 9.5, rebuild 3, "the hero is always found"): a skeleton standing
