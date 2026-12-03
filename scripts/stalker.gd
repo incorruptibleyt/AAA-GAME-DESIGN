@@ -108,6 +108,7 @@ func _come_up(at: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	_tag_clear()
 	if Game.state == Game.State.PAUSED:
 		return
 	var hero := Game.hero
@@ -169,6 +170,20 @@ func _touch(dir: Vector3) -> void:
 	Fx.shockwave(global_position, COL, 1.6)
 	Sfx.play("swing", 0.5, 0.7)
 	_sink = SINK
+
+
+## Version 579 (12-critic review of 567, fix 7: "STALKER prints right over the Wave 2/3 call",
+## and it glowed through the blessing cards): the name shows only in the fight, and not while
+## it stands in the top strip of the screen where the wave is called and the boss bar sits.
+func _tag_clear() -> void:
+	if _tag == null:
+		return
+	var show := Game.state == Game.State.PLAYING and not get_tree().paused
+	var cam := get_viewport().get_camera_3d()
+	if show and cam:
+		var at := global_position + Vector3.UP * (HEIGHT + 0.5)
+		show = not cam.is_position_behind(at) and cam.unproject_position(at).y > get_viewport().get_visible_rect().size.y * 0.2
+	_tag.visible = show
 
 
 func _set_alpha(a: float) -> void:

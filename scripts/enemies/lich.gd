@@ -209,13 +209,22 @@ func _teleport() -> void:
 		# the whole room and came back at the near end, off the bottom of the screen for
 		# seconds (the Lich's face was on screen 62% of a Mage fight). Now just in front.
 		z0 = maxf(-Room.HALF_L + 2.0, hp.z + 1.0)
-		z1 = minf(Room.HALF_L - 3.0, hp.z + 3.5)
+		z1 = minf(Room.HALF_L - 3.0, hp.z + 4.0)
+	# Version 579 (12-critic review of 567, fix 7: "the Lich in phase 2 is off the bottom of the
+	# screen, then on the DASH button"): with the hero at the far wall no spot in that box was
+	# 4.5 m from them, so it stayed where it was, often off the bottom of the screen. Now it
+	# takes the farthest spot in the box it found (still at least 2.5 m away), never its old one.
+	var best := -1.0
 	for tries in 16:
 		var c := Vector3(randf_range(x0, x1), 0, randf_range(z0, z1))
 		c = Room.current.resolve_move(c, Vector3.ZERO, radius)
-		if c.distance_to(hero.global_position) > 4.5:
+		var far := c.distance_to(hero.global_position)
+		if far > 4.5:
 			spot = c
 			break
+		if far > 2.5 and far > best and absf(c.z - hp.z) < 4.5:
+			best = far
+			spot = c
 	var mark := Telegraph.circle(spot, 1.6, 0.8, Callable())
 	mark.harmless = true   # only shows where it comes back; it never hurts
 	track(mark)

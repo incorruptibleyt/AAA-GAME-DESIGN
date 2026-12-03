@@ -106,7 +106,7 @@ func _find_arrows() -> void:
 	# the room number ("F3 Room" had an arrow on it).
 	# (v497, review of 489 fix 8: a clear gap under the top bar, so an arrow pointing up never
 	# sits jammed against the combo plate)
-	var top := maxf(inner.position.y, (Game.hud.fight_top() + 22.0) if Game.hud else 0.0)   # (v558: was + 30, it sat out in the field)
+	var top := maxf(inner.position.y, Game.hud.arrow_top() if Game.hud else 0.0)   # (v579: right under the bar, was under the wave-call lane)
 	inner = Rect2(inner.position.x, top, inner.size.x, maxf(40.0, inner.end.y - top))
 	_buttons = Game.hud.button_rect() if Game.hud else Rect2()
 	var mid := inner.get_center()

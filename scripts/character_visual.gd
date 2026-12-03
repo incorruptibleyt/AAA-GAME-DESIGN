@@ -537,7 +537,11 @@ func hit() -> void:
 	# Version 403 (critic of fix 3): only on the red floors and the Blood Moon now; elsewhere
 	# the hit is red from its first frame (white read as a dash or a heal, not a hurt).
 	if hero_flash and _hero_flash_mat:
-		_hero_flash_mat.set_shader_parameter("white", 1.0 if (Floors.hot() or Floors.blood_moon()) else 0.0)
+		# Version 579 (12-critic review of 567, fix 7: "the red hurt tint turns the Mage the same
+		# red and grey as the elite beside her, so for that frame she reads as an enemy"): the
+		# hurt hero flashes a white edge on every floor (the red screen edge and the health bar
+		# say it hurt); red belongs to the skeletons.
+		_hero_flash_mat.set_shader_parameter("white", 1.0)
 
 
 ## Version 339 (visual review fix 4, "kills that pop"): a hit squashes the body for a blink

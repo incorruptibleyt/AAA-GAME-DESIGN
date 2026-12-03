@@ -6150,6 +6150,18 @@ func fight_top() -> float:
 	return _callout_lane()
 
 
+## Version 579 (12-critic review of 567, fix 7: "arrows pointing up sit about 250px under the
+## top bar, inside the field, and land on the enemy they point at"): the screen-edge arrows
+## sit right under the top bar (or the boss bar), not under the wave-call lane.
+func arrow_top() -> float:
+	var y := 60.0
+	if _boss_box.visible:
+		y = float(_boss_box.offset_bottom)
+	if race_bar != null and race_bar.visible:
+		y = maxf(y, race_bar.position.y + race_bar.size.y)
+	return float(_safe.get_theme_constant("margin_top")) + y + 14.0
+
+
 func top_band() -> float:
 	return float(_safe.get_theme_constant("margin_top")) + 225.0
 
