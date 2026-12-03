@@ -80,6 +80,7 @@ void fragment() {
 
 ## Steel for the Knight's pale plate: rgb, strength.
 const STEEL := {"knight": Vector4(0.44, 0.56, 0.9, 0.95)}
+const NO_STEEL := Vector4(0.5, 0.6, 0.8, 0.0)
 
 static var _shaders := {}
 static var _mats := {}
@@ -104,35 +105,37 @@ static func outfit_code(code: String) -> String:
 
 
 ## Paint every plain part of a hero (weapons keep their own finish: LookFx.weapon).
-static func apply(model: Node, id: String) -> void:
-	_walk(model, id)
+## `steel`: the Knight's blued steel (only on his own plate: an outfit that sets its own
+## armour colour, Ivory, keeps it).
+static func apply(model: Node, id: String, steel := true) -> void:
+	_walk(model, id, STEEL.get(id, NO_STEEL) if steel else NO_STEEL)
 
 
-static func _walk(n: Node, id: String) -> void:
+static func _walk(n: Node, id: String, st: Vector4) -> void:
 	var mi := n as MeshInstance3D
 	if mi and mi.mesh and mi.visible:
 		if id == "rogue" and str(mi.name).begins_with("Rogue_Head"):
 			_smooth(mi)
 		if mi.material_override != null:
-			var p := _painted(mi.material_override, id)
+			var p := _painted(mi.material_override, st)
 			if p:
 				mi.material_override = p
 			elif mi.material_override is ShaderMaterial:
-				(mi.material_override as ShaderMaterial).set_shader_parameter("steel", STEEL.get(id, Vector4(0.5, 0.6, 0.8, 0.0)))
+				(mi.material_override as ShaderMaterial).set_shader_parameter("steel", st)
 		else:
 			for s in mi.mesh.get_surface_count():
 				var src: Material = mi.get_surface_override_material(s)
 				if src == null:
 					src = mi.mesh.surface_get_material(s)
-				var p := _painted(src, id)
+				var p := _painted(src, st)
 				if p:
 					mi.set_surface_override_material(s, p)
 	for c in n.get_children():
-		_walk(c, id)
+		_walk(c, id, st)
 
 
 ## A painted copy of a plain lit material (null: leave it, e.g. glowing, see-through or unlit).
-static func _painted(src: Material, id: String) -> ShaderMaterial:
+static func _painted(src: Material, st: Vector4) -> ShaderMaterial:
 	var b := src as StandardMaterial3D
 	if b == null or b.shading_mode != BaseMaterial3D.SHADING_MODE_PER_PIXEL:
 		return null
@@ -140,7 +143,7 @@ static func _painted(src: Material, id: String) -> ShaderMaterial:
 		return null
 	if b.emission_enabled and b.emission_energy_multiplier > 0.6:
 		return null   # (eyes, gems, flames: they glow, they aren't paint)
-	var key := [b, id]
+	var key := [b, st]
 	if _mats.has(key):
 		return _mats[key]
 	var m := ShaderMaterial.new()
@@ -150,7 +153,7 @@ static func _painted(src: Material, id: String) -> ShaderMaterial:
 	m.set_shader_parameter("albedo", b.albedo_color)
 	m.set_shader_parameter("metal", b.metallic)
 	m.set_shader_parameter("rough", b.roughness)
-	m.set_shader_parameter("steel", STEEL.get(id, Vector4(0.5, 0.6, 0.8, 0.0)))
+	m.set_shader_parameter("steel", st)
 	if b.emission_enabled:
 		var e := b.emission * b.emission_energy_multiplier
 		m.set_shader_parameter("glow", Vector3(e.r, e.g, e.b))

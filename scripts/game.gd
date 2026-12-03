@@ -109,7 +109,8 @@ var _mastery_callout := ""   # a mid-run level-up, for the blessing screen to sh
 var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
-const BUILD := "2026-12-03e"
+const KillChainFx := preload("res://scripts/kill_chain.gd")
+const BUILD := "2026-12-03f"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -199,6 +200,7 @@ func chain_damage() -> float:
 func chain_coins() -> float:
 	return 1.0 + (chain - 1.0) * 0.25
 var _combo_left := 0.0
+var _last_kill_at := Vector3.INF   # (v574: where the last kill in the chain fell)
 
 ## Run score: every kill is worth points times the full Bone Chain.
 var score := 0
@@ -4898,6 +4900,10 @@ func on_enemy_died(e: Enemy) -> void:
 		Fx.magic(hero.center(), Color(0.8, 0.9, 1.0), 20)
 		hud.callout("WARD!", Color(0.85, 0.92, 1.0), true)
 	hud.show_chain(chain)
+	# Version 574 (review of 567, fix 2): the chain you can see, kill to kill (kill_chain.gd).
+	if _combo >= 2 and chain_unlocked() and _last_kill_at.is_finite():
+		KillChainFx.link(_last_kill_at, e.global_position, chain)
+	_last_kill_at = e.global_position
 	if hero:
 		hero.add_charge(0.3 if e.elite else 0.1)
 	if chain >= 1.5 and chain_unlocked():
