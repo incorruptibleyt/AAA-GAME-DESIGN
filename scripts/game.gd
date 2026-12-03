@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03zi"
+const BUILD := "2026-12-03zj"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2883,6 +2883,16 @@ func _update_camera(real_delta: float) -> void:
 	_cam_focus = _cam_focus.lerp(_focus_goal(), 1.0 - exp(-8.0 * real_delta))
 	_shake = move_toward(_shake, 0.0, real_delta * 2.5)
 	_place_camera()
+
+
+## Version 604 (review of 598, fix 6: "a camera punch on every special's impact"): the camera
+## pushes in on `pos` for `seconds` of real time and eases back (the kill close-up's move,
+## without its slow motion). Follows the Screen shake setting, like the close-up.
+func camera_punch(pos: Vector3, seconds := 0.16) -> void:
+	if state != State.PLAYING or hero == null:
+		return
+	_zoom_point = pos
+	_zoom_hold = maxf(_zoom_hold, seconds)
 
 
 ## Slow motion and a close-up on the last kill of a room. Time runs at `time_scale`

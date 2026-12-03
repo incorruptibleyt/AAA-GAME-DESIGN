@@ -425,6 +425,9 @@ func _process(delta: float) -> void:
 		if owner_team == Actor.Team.HERO:
 			pop_col = Color(1.0, 0.8, 0.28) if crit else _col.lerp(Color.WHITE, 0.35)
 		Fx.impact(Vector3(next.x, global_position.y, next.z), pop_col, radius * ((3.0 if crit else 2.0) if owner_team == Actor.Team.HERO else 4.0))
+		if owner_team == Actor.Team.HERO and Game.hero:
+			# v604 (review of 598, fix 6): the hero's own mark where the shot strikes
+			Fx.hero_mark(Game.hero.hero_id, Vector3(next.x, global_position.y + 0.15, next.z), dir, pop_col if crit else _col, 1.25 if crit else 0.95)
 		if a is Hero:
 			Game.hit_source = source
 		if stick and a is Enemy and not (a as Enemy).is_boss:
@@ -438,8 +441,11 @@ func _process(delta: float) -> void:
 			Game._teach("barbarian_axe", "AXES: they fly back and cut again!")
 		else:
 			Enemy.special_hit = special
+			var hp_was := a.health
 			a.take_damage(damage * crit_mult if crit else damage, dir, push, crit)
 			Enemy.special_hit = false
+			if special and owner_team == Actor.Team.HERO and Game.hero:
+				Game.hero.volley_hit(a, hp_was - maxf(a.health, 0.0))   # (v604: the volley lands like a special)
 		if burn_dps > 0.0 and not a.dead:
 			Burning.apply(a, burn_dps, 2.5)
 		elif crit and owner_team == Actor.Team.HERO and not a.dead and Game.hero and Game.hero.perks.has("flashfire"):

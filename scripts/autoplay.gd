@@ -52,6 +52,8 @@ var _more_busy := false
 var _shopped := false
 var _gallery_t := -1.0
 var _pile: PackedStringArray = []
+var _speclab := false   # v604: a pack ahead of the hero, the special cast, pictures through it
+var _spec_spin := 0
 var _paused_once := false
 var _card_pause := 0   # v600 'cardpause': 1 = waiting, 2 = paused over the cards, 3 = done
 var _dumped_room := -1
@@ -196,6 +198,9 @@ func _ready() -> void:
 			_force_special = true
 		elif a == "gallery":
 			gallery = true
+		elif a == "speclab":   # v604 (review of 598, fix 6): the special landing on a pack
+			gallery = true
+			_speclab = true
 		elif a == "newfoes":
 			gallery = true
 			_new_foes = true
@@ -1006,6 +1011,38 @@ func _gallery_step(delta: float) -> void:
 			get_tree().create_timer(2.6).timeout.connect(get_tree().quit)
 			_gallery_t = 200.0
 			return
+		if _speclab:
+			# Version 604 (review of 598, fix 6: "no still shows a special land"): six skeletons
+			# 2-3.5 m ahead of the hero (and one each side), the special cast at 1.8 s, and
+			# pictures through its wind-up, impact and aftermath (game time, so hit-stops count).
+			Game.hero.place_at(Vector3(0, 0, 4.6))
+			var spots := [Vector3(-0.9, 0, 2.4), Vector3(0.5, 0, 2.1), Vector3(1.5, 0, 2.8), Vector3(-0.3, 0, 1.2),
+				Vector3(-2.6, 0, 4.4), Vector3(2.7, 0, 5.4)]
+			var foes: Array = []
+			for i in spots.size():
+				var e := Game.spawn_enemy(["w", "m", "a", "w", "m", "g"][i], spots[i])
+				e.look_at(Vector3(0, e.global_position.y, 4.6), Vector3.UP, true)
+				foes.append(e)
+			Game.hero.look_at(Vector3(0, Game.hero.global_position.y, 2.0), Vector3.UP, true)
+			Game.state = Game.State.TRANSITION
+			Game._snap_camera()
+			get_tree().create_timer(1.6).timeout.connect(_shot)
+			get_tree().create_timer(1.8).timeout.connect(func():
+				Game.state = Game.State.PLAYING
+				for e: Enemy in foes:
+					if is_instance_valid(e):
+						e._spawn_timer = 0.0
+				Game.hero.special_charge = 1.0
+				Game.hero.use_special()
+				print("[autoplay] speclab: special cast")
+				for t in [0.05, 0.15, 0.3, 0.45, 0.62, 0.8, 1.0, 1.3, 1.8, 2.6]:
+					get_tree().create_timer(t, true, false, false).timeout.connect(_shot)
+				if Game.hero.hero_id == "barbarian":
+					_spec_spin = 1   # (and the spin's last blast, the fling: see below)
+				else:
+					get_tree().create_timer(3.1, true, false, false).timeout.connect(get_tree().quit))
+			_gallery_t = 200.0
+			return
 		if _props:
 			# The floor's own props: a near corner and wall, the other wall, then the far end
 			# and a far corner.
@@ -1088,7 +1125,16 @@ var _cover_told := false
 
 func _drive(delta: float) -> void:
 	var hero := Game.hero
-	if hero == null:
+	if _speclab and hero and _spec_spin > 0:
+		# (the Whirlwind's end is watched, not timed: a slow lab frame stretches the spin)
+		if _spec_spin == 1 and hero._spin_left > 0.0:
+			_spec_spin = 2
+		elif _spec_spin == 2 and hero._spin_left <= 0.0:
+			_spec_spin = -1
+			for t in [0.0, 0.1, 0.25]:
+				get_tree().create_timer(t, true, false, false).timeout.connect(_shot)
+			get_tree().create_timer(0.8, true, false, false).timeout.connect(get_tree().quit)
+	if hero == null or _speclab:   # (v604: the hero stands and lets the special do its work)
 		return
 	if god:
 		hero.health = hero.max_health

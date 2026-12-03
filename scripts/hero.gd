@@ -611,11 +611,31 @@ func _special_hit(a: Actor, amount: float, from: Vector3, push: float) -> void:
 	# hits now bursts white where it stands)
 	if is_instance_valid(a):
 		Fx.impact(a.global_position + Vector3.UP * 0.9, Color(1.0, 0.98, 0.9), 1.3)
-	if _payoff_landed != _payoff_id:
-		_payoff_landed = _payoff_id
-		Game.hit_stop(0.08)
-		Game.shake(0.55)
-		Game.hud.flash(Color(1, 1, 1), 0.3)
+		_special_land(a.global_position)
+
+
+## The first blow of each cast: time stops for a blink, a hard shake, a white flash, and
+## (v604, review of 598 fix 6: "a camera punch and freeze-frame on every special's impact")
+## the camera pushes in on where it landed.
+func _special_land(at: Vector3) -> void:
+	if _payoff_landed == _payoff_id:
+		return
+	_payoff_landed = _payoff_id
+	Game.hit_stop(0.08)
+	Game.shake(0.55)
+	Game.hud.flash(Color(1, 1, 1), 0.3)
+	Game.camera_punch(at)
+
+
+## v604 (review of 598, fix 6: "Volley shows no landed hit"): a Shadow Volley knife that
+## strikes counts towards the cast's big number, lands the cast's freeze and camera punch
+## like every other special, and knocks a skeleton up and back.
+func volley_hit(a: Actor, dealt: float) -> void:
+	_payoff_sum += maxf(0.0, dealt)
+	if is_instance_valid(a) and a is Enemy and not a.dead and (a as Enemy)._thrown_left <= 0.0:
+		(a as Enemy).thrown(0.9)
+	if is_instance_valid(a):
+		_special_land(a.global_position)
 
 
 ## Version 406 (fix 6): the special's pay-off. While it lasts the small white numbers are
@@ -692,15 +712,18 @@ func _shadow_volley() -> void:
 			if wave > 0 and not foes.is_empty():
 				ring_aim = foes[(wave - 1) % foes.size()]
 			for i in 12:
-				# v467 (fix 8, "Shadow Volley a fan of blades"): the knives fan out over 120 degrees
-				# towards the biggest pack (a full ring before, two thirds of it into bare floor);
-				# with nobody near, the ring as before.
+				# v467 (fix 8, "Shadow Volley a fan of blades"): the knives fan out towards the
+				# biggest pack (a full ring before, two thirds of it into bare floor); with nobody
+				# near, the ring as before.
+				# v604 (review of 598, fix 6: "a peacock tail of knives, mostly into pillars"): a
+				# tight cone of VOLLEY_CONE degrees at the pack, not a 120-degree fan, so the
+				# knives are seen to fly at the skeletons and stick in them.
 				var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + wave * 0.33) / 12.0)
 				if ring_aim != null:
 					var to: Vector3 = ring_aim - global_position
 					to.y = 0.0
 					if to.length_squared() > 0.01:
-						d = to.normalized().rotated(Vector3.UP, deg_to_rad(-60.0 + 120.0 * (i + wave * 0.33) / 11.0))
+						d = to.normalized().rotated(Vector3.UP, deg_to_rad(VOLLEY_CONE * (-0.5 + (i + wave * 0.33) / 11.0)))
 				d = _volley_snap(d, foes)
 				var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 1.1 + d * 0.5, d, damage * 1.4 * Game.chain, bolt_speed, bolt_color.lerp(Color(0.9, 0.95, 1.0), 0.45), bolt_size, "Shot", "volley")
 				p.pierce = pierce + 1
@@ -711,6 +734,8 @@ func _shadow_volley() -> void:
 		get_tree().create_timer(QUIVER_TURN + 0.05, false).timeout.connect(func():
 			Game._teach("quiver", "SHADOW QUIVER: knives fly back, cutting again!"))
 
+
+const VOLLEY_CONE := 44.0   # v604: degrees across the knives' cone at a pack
 
 ## v595: the skeletons a volley can reach, nearest first, one per direction (each at least
 ## 35 degrees from the ones before), at most 6.
@@ -1121,7 +1146,7 @@ func _meteor(spot: Vector3) -> void:
 ## Version 406 (fix 6): chunks of the meteor's rock, glowing at one end, thrown out in
 ## arcs from where it lands, and gone.
 static var _shard_mesh: PrismMesh
-static var _slab_mesh: BoxMesh
+static var _slab_mesh: ArrayMesh
 static var _deb_mats := {}
 
 func _debris(spot: Vector3, hot_rock := true) -> void:
@@ -1138,12 +1163,14 @@ func _debris(spot: Vector3, hot_rock := true) -> void:
 	if _shard_mesh == null:
 		_shard_mesh = PrismMesh.new()
 		_shard_mesh.size = Vector3(1.0, 1.0, 1.0)
-		_slab_mesh = BoxMesh.new()
-		_slab_mesh.size = Vector3(1.0, 0.32, 0.8)
+		# v604 (review of 598, fix 6: "the Slam's rocks are flat pink boxes with black
+		# outlines"): torn-up lumps of dark floor stone, each a broken rock with flat faces,
+		# a thin dark edge, not pale boxes (pale grey went pink under the warm room light).
+		_slab_mesh = _rock_chunk_mesh()
 		_deb_mats = {
 			"molten": U.mat(Color(0.95, 0.34, 0.07), 0.55, 1.1),   # (lit, so each face of a shard shades: flat unlit read as cut paper)
 			"core": _flat(Color(1.0, 0.92, 0.6)),
-			"slab": U.mat(Color(0.55, 0.54, 0.58), 0.95),
+			"slab": U.mat(Color(0.3, 0.28, 0.27), 0.9),
 			"ink": _flat(Color(0.05, 0.03, 0.03)),
 		}
 		(_deb_mats.ink as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_FRONT
@@ -1152,11 +1179,11 @@ func _debris(spot: Vector3, hot_rock := true) -> void:
 		Room.current.add_child(ch)
 		var s := randf_range(0.3, 0.5) if hot_rock else randf_range(0.44, 0.66)   # (a blind critic found the slam's slabs sparse and weak)
 		var mesh: Mesh = _shard_mesh if hot_rock else _slab_mesh
-		for layer in [["ink", 1.22], ["molten" if hot_rock else "slab", 1.0]]:
+		for layer in [["ink", 1.22 if hot_rock else 1.1], ["molten" if hot_rock else "slab", 1.0]]:
 			var mi := MeshInstance3D.new()
 			mi.mesh = mesh
 			mi.material_override = _deb_mats[layer[0]]
-			mi.scale = Vector3(s, s * (1.5 if hot_rock else 1.0), s * (0.7 if hot_rock else 1.0)) * float(layer[1])
+			mi.scale = Vector3(s, s * (1.5 if hot_rock else 0.62), s * (0.7 if hot_rock else 0.85)) * float(layer[1])
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			ch.add_child(mi)
 		if hot_rock:   # the white-hot heart of each shard
@@ -1181,6 +1208,29 @@ func _debris(spot: Vector3, hot_rock := true) -> void:
 			ch.rotation = spin * t, 0.0, 1.0, 0.42)
 		tw.tween_property(ch, "scale", Vector3(0.01, 0.01, 0.01), 0.35).set_delay(0.25)
 		tw.tween_callback(ch.queue_free)
+
+
+## v604: a broken lump of stone, about 1 m across: a squashed ball of 7 sides by 4 rings,
+## each corner pushed in or out, every face flat.
+static func _rock_chunk_mesh() -> ArrayMesh:
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 7
+	sm.rings = 4
+	var arr := sm.get_mesh_arrays()
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		var p := v[i]
+		var k := 1.0 + 0.22 * sin(p.x * 13.0 + p.z * 7.0) * cos(p.y * 11.0 + p.x * 5.0)
+		v[i] = Vector3(p.x * k, p.y * k * (0.75 if p.y < 0.0 else 1.0), p.z * k)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	for j in idx:
+		st.add_vertex(v[j])
+	st.generate_normals()
+	return st.commit()
 
 
 ## A dark burn mark on the floor that fades away (a meteor's landing).
@@ -1320,20 +1370,69 @@ func _axes_show(on: bool) -> bool:
 			# the grip sits at WHIRL_AXE_R - half the axe, so the axe spans out to the edge
 			mi.transform = Transform3D(Basis(Vector3.RIGHT, -0.35) * bb, Vector3(WHIRL_AXE_R - WHIRL_AXE_LEN * 0.45, 0, 0))
 			arm.add_child(mi)
-			# two fading after-images behind each axe, in the hero's colour, so a still frame
-			# shows them sweeping round (blind check of v436: alone they looked frozen)
-			for g in 2:
-				var ghost := MeshInstance3D.new()
-				ghost.mesh = src.mesh
-				var gm := U.unlit(Color(hero_col.lerp(Color.WHITE, 0.15), 0.5 - 0.2 * g)).duplicate() as StandardMaterial3D
-				gm.no_depth_test = false
-				ghost.material_override = gm
-				ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var turn := Basis(Vector3.UP, -0.3 * (g + 1))
-				ghost.transform = Transform3D(turn, Vector3.ZERO) * mi.transform
-				arm.add_child(ghost)
+			# Version 604 (review of 598, fix 6: "translucent green copies of the axes read as
+			# motion blur"): no after-images. Behind each solid axe its blade cuts a bright
+			# swoosh through the air: a white cutting edge on an amber sweep that thins and
+			# fades over a third of a turn, with a dark line along its outer rim.
+			var sw := MeshInstance3D.new()
+			sw.mesh = _swoosh_mesh()
+			sw.material_override = _swoosh_mat(shot_tint)
+			sw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sw.position = Vector3(0, 0.05, 0)
+			arm.add_child(sw)
 	_axes.visible = true
 	return true
+
+
+static var _swoosh_plane: PlaneMesh
+static var _swoosh_mats := {}
+
+static func _swoosh_mesh() -> PlaneMesh:
+	if _swoosh_plane == null:
+		_swoosh_plane = PlaneMesh.new()
+		_swoosh_plane.size = Vector2(5.4, 5.4)
+	return _swoosh_plane
+
+
+static func _swoosh_mat(col: Color) -> ShaderMaterial:
+	var key := col.to_html()
+	if not _swoosh_mats.has(key):
+		var sh := Shader.new()
+		sh.code = SWOOSH_CODE
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("col", col)
+		m.render_priority = 4
+		_swoosh_mats[key] = m
+	return _swoosh_mats[key]
+
+
+## The axe sits on +X of its arm and turns towards -Z (rotation.y grows), so the air it has
+## just cut is at angles from 0 towards +Z.
+const SWOOSH_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec4 col : source_color = vec4(1.0, 0.7, 0.3, 1.0);
+varying vec2 lp;
+void vertex() { lp = VERTEX.xz; }
+void fragment() {
+	float r = length(lp);
+	float ph = atan(lp.y, lp.x);
+	float t = clamp(ph / 1.9, 0.0, 1.0);
+	float lead = smoothstep(-0.05, 0.03, ph) * step(ph, 1.9);
+	float outer = 2.5 - 0.22 * t;
+	float inner = 1.55 + 0.55 * t;
+	float band = smoothstep(inner, inner + 0.1, r) * (1.0 - smoothstep(outer - 0.04, outer, r));
+	float edge = 1.0 - smoothstep(0.0, 0.08 * (1.0 - t) + 0.02, abs(r - (outer - 0.12)));
+	float ink = smoothstep(outer - 0.01, outer + 0.02, r) * (1.0 - smoothstep(outer + 0.05, outer + 0.09, r));
+	float fade = pow(1.0 - t, 1.7) * lead;
+	vec3 c = mix(col.rgb, vec3(1.0, 0.98, 0.94), clamp(edge + (1.0 - t) * 0.25, 0.0, 1.0));
+	float a = max(band * 0.8, edge * step(inner, r)) * fade;
+	float ai = ink * fade * 0.8;
+	ALBEDO = mix(vec3(0.06, 0.03, 0.02), c, a / max(a + ai, 0.001));
+	ALPHA = clamp(a + ai, 0.0, 1.0);
+}
+"""
 
 
 func _blades_show(on: bool) -> void:
@@ -1473,6 +1572,11 @@ func _whirlwind(delta: float) -> void:
 				Fx.shockwave(global_position, hero_col.lerp(Color.WHITE, 0.3), WHIRL_R + 1.4, 0.3)
 				Game.hud.special_edge(hero_col, 0.7)   # (v525: the end burst gets its own screen reaction)
 				Game.shake(0.4)
+				# (v604, review of 598 fix 6: "pulls them in and flings them out": the fling is
+				# the spin's real impact, so it freezes a blink and the camera punches in)
+				Game.hit_stop(0.07)
+				Game.camera_punch(global_position, 0.2)
+				Fx.impact(center(), Color(1.0, 0.96, 0.85), 2.6)
 				Fx.dust_ring(global_position, Color(0.78, 0.72, 0.66, 0.75), WHIRL_R + 1.0)
 				Sfx.play("boom", 0.5, 1.2)
 				for a: Actor in Actor.all.duplicate():
@@ -2224,6 +2328,9 @@ func _update_orbit(delta: float) -> void:
 		return
 	_orbit_a = fmod(_orbit_a + ORBIT_SPIN * delta, TAU)
 	_orbit.global_rotation = Vector3(0, _orbit_a, 0)
+	for ice: Node3D in _orbit_ice:
+		if is_instance_valid(ice):
+			ice.rotation.y += delta * 5.0   # (v604: each shard spins as it circles)
 	var k := 0.4 + 0.6 * _orbit_on
 	_orbit.scale = Vector3(k, 1.0, k)
 	if _orbit_on < 0.6:
@@ -2258,16 +2365,63 @@ func _build_orbit() -> void:
 	_orbit.name = "FrostOrbit"
 	_orbit.position = Vector3(0, 1.0, 0)
 	add_child(_orbit)
-	var orb := ShotLook.hero_mat(ShotLook.K_ORB, ORBIT_COL, true)
+	# v604 (review of 598, fix 6: "Frost Orbit orbs are cyan balls with dark rims that read as
+	# bombs"): each is a spinning shard of ice, pale and lit, in a soft frost glow with a
+	# frost trail, and no dark rim (the round orb was the Mage's own shot, ink rim and all).
+	var glow := ShotLook.hero_mat(ShotLook.K_GLOW, Color(ORBIT_COL.r, ORBIT_COL.g, ORBIT_COL.b, 0.6), true)
 	var tail := ShotLook.hero_mat(ShotLook.K_TAIL, Color(ORBIT_COL.r, ORBIT_COL.g, ORBIT_COL.b, 0.65))
+	_orbit_ice.clear()
 	for i in ORBIT_N:
 		var a := TAU * i / ORBIT_N
 		var m := Node3D.new()
 		_orbit.add_child(m)
 		m.position = Vector3(cos(a), 0, sin(a)) * ORBIT_R
 		m.rotation.y = -a   # its tail trails round the circle behind it
-		ShotLook._put(m, ShotLook._card, orb, Vector3(0.62, 0.62, 1.0))
+		ShotLook._put(m, ShotLook._card, glow, Vector3(0.95, 0.95, 1.0))
 		ShotLook._put(m, ShotLook._flat, tail, Vector3(0.34, 1.0, 1.3), Vector3(0, 0, 0.62))
+		var ice := MeshInstance3D.new()
+		ice.mesh = _ice_shard()
+		ice.material_override = _ice_mat()
+		ice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ice.rotation = Vector3(0.5, a, 0.35)
+		m.add_child(ice)
+		_orbit_ice.append(ice)
+
+
+var _orbit_ice: Array = []
+static var _ice_mesh: ArrayMesh
+static var _ice_material: StandardMaterial3D
+
+## A six-sided ice shard, pointed at both ends, each face flat (lit on its own).
+static func _ice_shard() -> ArrayMesh:
+	if _ice_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var top := Vector3(0, 0.34, 0)
+		var bot := Vector3(0, -0.26, 0)
+		for i in 6:
+			var p0 := Vector3(cos(TAU * i / 6.0), 0, sin(TAU * i / 6.0)) * 0.16
+			var p1 := Vector3(cos(TAU * (i + 1) / 6.0), 0, sin(TAU * (i + 1) / 6.0)) * 0.16
+			for v in [top, p1, p0, bot, p0, p1]:
+				st.add_vertex(v)
+		st.generate_normals()
+		_ice_mesh = st.commit()
+	return _ice_mesh
+
+
+static func _ice_mat() -> StandardMaterial3D:
+	if _ice_material == null:
+		_ice_material = StandardMaterial3D.new()
+		_ice_material.albedo_color = Color(0.82, 0.96, 1.0)
+		_ice_material.emission_enabled = true
+		_ice_material.emission = Color(0.35, 0.75, 1.0)
+		_ice_material.emission_energy_multiplier = 0.9
+		_ice_material.roughness = 0.15
+		_ice_material.metallic_specular = 0.9
+		_ice_material.rim_enabled = true
+		_ice_material.rim = 0.8
+		_ice_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _ice_material
 
 ## Static Shots (version 307): a spark of lightning jumps from `a` to the nearest other
 ## skeleton (and on again with a second pick). Called on a hero shot's or swing's hit.

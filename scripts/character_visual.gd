@@ -210,6 +210,7 @@ func set_run_marks(on: bool) -> void:
 	team_line = on
 	xray = on
 	_outlined.clear()
+	_arm_lined.clear()
 	_set_flash(false)
 
 
@@ -1019,12 +1020,20 @@ func _set_flash(on: bool) -> void:
 	# Version 401: the weapon is not part of the solid figure (a staff or crossbow drawn over
 	# the heads of a pile looked pasted on): it keeps its line and its mark only.
 	var arm: Material = _marked_chain(lined) if xray and not _dead else lined
+	# v604 (review of 598, fix 6: "the Mage's bolt is the same lime as the hero line"): it was
+	# the Mage's staff, its glowing tip ringed in the hero's lime line, read as a lime shot. In
+	# a run what the hero holds (not a shield, part of the hero's shape) takes a dark line only.
+	var arm_dark: Material = arm
+	if team_line and outline_me and _aura.is_empty() and not _dead:
+		var ld := _with_arm_line(mat)
+		arm_dark = _marked_chain(ld) if xray else ld
 	for m in _meshes:
 		if is_instance_valid(m):
 			# (v543: each piece's hidden figure in that piece's own colours: one shared picture
 			# painted the helmet and armour in the body's beige, a pale tan blob in a pile)
 			var seen_m: Material = _with_xray(lined, _mesh_look(m)) if xray and not _dead else seen
-			m.material_overlay = (arm if m.has_meta("big") else seen_m) if _outline_set.has(m) else plain
+			var held: Material = arm if str(m.name).contains("Shield") else arm_dark
+			m.material_overlay = (held if m.has_meta("big") else seen_m) if _outline_set.has(m) else plain
 	for m in _marked:
 		if is_instance_valid(m):
 			m.material_overlay = _xray_mark if xray and not _dead else null
@@ -1517,6 +1526,22 @@ func _with_outline(inner: Material) -> Material:
 		_outlined[inner] = under
 		return under
 	_outlined[inner] = m
+	return m
+
+
+## v604: a dark line only, round what the hero holds in a run (see _set_flash).
+var _arm_lined := {}
+
+func _with_arm_line(inner: Material) -> Material:
+	if _arm_lined.has(inner):
+		return _arm_lined[inner]
+	var m := outline_material()
+	m.set_shader_parameter("ink", HERO_UNDER_INK)
+	m.set_shader_parameter("ink2", HERO_UNDER_INK)
+	m.set_shader_parameter("width", TEAM_WIDTH_RUN * 1.2)
+	m.set_shader_parameter("back", 0.0)   # (read by _with_xray: never left unset)
+	m.next_pass = inner
+	_arm_lined[inner] = m
 	return m
 
 

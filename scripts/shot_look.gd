@@ -693,12 +693,17 @@ void fragment() {
 		inner = 1.0 - smoothstep(0.11, 0.15, band);
 		paint = col.rgb * (0.78 + 0.32 * sin(atan(p.y, p.x) * 3.0 - TIME * 26.0));
 	} else {
-		// A ball with a light side (version 402: flat, under the glow, it read as a soft haze).
+		// v604 (review of 598, fix 6: "cyan balls with dark rims read as bombs", next to the
+		// round blue Bomber): the Mage's orb is a spinning four-point star of light, white in
+		// the middle, not a solid ball.
 		float r = length(p);
-		m = 1.0 - smoothstep(0.56, 0.62, r);
-		inner = 1.0 - smoothstep(0.41, 0.47, r);
-		halo = 1.0 - smoothstep(0.64, 0.72, r);
-		paint = col.rgb * (0.7 + 0.45 * (1.0 - smoothstep(0.0, 0.5, length(p - vec2(-0.13, 0.15)))));
+		float a = atan(p.y, p.x) + TIME * 5.0;
+		float star = mix(0.24, 0.66, pow(abs(cos(a * 2.0)), 5.0));
+		float d = r - star;
+		m = 1.0 - smoothstep(-0.02, 0.03, d);
+		inner = 1.0 - smoothstep(-0.1, -0.05, d);
+		halo = 1.0 - smoothstep(0.04, 0.12, d);
+		paint = mix(col.rgb, vec3(1.0), 1.0 - smoothstep(0.05, 0.3, r));
 	}
 	vec3 ink = mix(vec3(0.92, 0.95, 1.0), vec3(0.05, 0.03, 0.07), m);
 	ALBEDO = mix(ink, paint, inner);

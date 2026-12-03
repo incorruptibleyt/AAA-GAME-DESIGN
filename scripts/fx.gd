@@ -1019,6 +1019,149 @@ void fragment() {
 	tw.tween_callback(f.hide)
 
 
+## Version 604 (review of 598, fix 6: "hero shots end in a generic sparkle; no shot makes an
+## impact shape on the enemy"): each hero's shot leaves its own mark where it strikes, drawn
+## over everything for about a fifth of a second: the Knight's wave a curved sword cut, the
+## Barbarian's axe a cross of two chops, the Mage's orb a four-point burst in a ring, the
+## Rogue's knife a stab with a glint across it. White-hot middle, the shot's colour round it,
+## a dark ink edge so it reads on any floor. Turned to the way the shot flew (the angle rides
+## in the quad's unused depth scale, see the shader).
+const MARK_KIND := {"knight": 0, "barbarian": 1, "mage": 2, "rogue": 3}
+static var _mark_sh: Shader
+static var _mark_mats := {}
+static var _marks: Array = []
+const MAX_MARKS := 8
+
+static func hero_mark(hero_id: String, pos: Vector3, dir: Vector3, col: Color, size := 1.0) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	var key := Engine.get_process_frames()
+	if key != _impact_frame:
+		_impact_frame = key
+		_impacts_now = 0
+	_impacts_now += 1
+	if _impacts_now > BURSTS_PER_FRAME:
+		return
+	if _mark_sh == null:
+		_mark_sh = Shader.new()
+		_mark_sh.code = HERO_MARK_CODE
+	var kind: int = MARK_KIND.get(hero_id, 3)
+	var mkey := "%d|%s" % [kind, col.to_html()]
+	if not _mark_mats.has(mkey):
+		var m := ShaderMaterial.new()
+		m.shader = _mark_sh
+		m.set_shader_parameter("kind", kind)
+		m.set_shader_parameter("col", col)
+		m.render_priority = 110
+		_mark_mats[mkey] = m
+	var f: MeshInstance3D = null
+	for n in _marks:
+		if is_instance_valid(n) and not (n as MeshInstance3D).visible:
+			f = n
+			break
+	if f == null:
+		_marks = _marks.filter(func(n): return is_instance_valid(n))
+		if _marks.size() >= MAX_MARKS:
+			return
+		if _impact_quad == null:
+			_impact_quad = QuadMesh.new()
+		f = MeshInstance3D.new()
+		f.mesh = _impact_quad
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(f)
+		_marks.append(f)
+	f.material_override = _mark_mats[mkey]
+	f.visible = true
+	f.global_position = pos
+	# The angle on screen: world +x is screen right and world -z is screen up (the camera
+	# looks down the room), kept in the depth scale as 1 + (angle + PI) / TAU.
+	var ang := atan2(-dir.z, dir.x) if Vector2(dir.x, dir.z).length_squared() > 0.0001 else 0.0
+	if kind == 1:
+		ang += randf_range(-0.35, 0.35)   # (an axe chops at whatever slant it lands)
+	var zs := 1.0 + (ang + PI) / TAU
+	f.scale = Vector3(size * 0.5, size * 0.5, zs)
+	var old: Tween = f.get_meta("tw") if f.has_meta("tw") else null
+	if old and old.is_valid():
+		old.kill()
+	var tw := f.create_tween()
+	f.set_meta("tw", tw)
+	tw.tween_property(f, "scale", Vector3(size, size, zs), 0.04).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.12)
+	tw.tween_property(f, "scale", Vector3(size * 1.12, size * 0.04, zs), 0.08).set_ease(Tween.EASE_IN)
+	tw.tween_callback(f.hide)
+
+
+const HERO_MARK_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;
+uniform int kind = 0;
+uniform vec4 col : source_color = vec4(1.0, 0.85, 0.35, 1.0);
+varying vec2 q;
+void vertex() {
+	float ang = (length(MODEL_MATRIX[2].xyz) - 1.0) * 6.2831853 - 3.14159265;
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
+		vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	vec2 p = VERTEX.xy * 2.0;
+	float c = cos(ang);
+	float s = sin(ang);
+	q = vec2(c * p.x + s * p.y, -s * p.x + c * p.y);   // x along the way the shot flew
+}
+// distance to a segment from a to b
+float seg(vec2 p, vec2 a, vec2 b) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+	return length(pa - ba * h);
+}
+// a blade stroke from a to b, widest in the middle, sharp at both ends: < 0 inside
+float stroke(vec2 p, vec2 a, vec2 b, float w) {
+	vec2 ba = b - a;
+	float h = clamp(dot(p - a, ba) / dot(ba, ba), 0.0, 1.0);
+	return seg(p, a, b) - w * sqrt(max(4.0 * h * (1.0 - h), 0.0));
+}
+void fragment() {
+	float d = 1.0;     // signed distance to the shape's edge (< 0 inside)
+	float core = 0.0;  // how white-hot here
+	if (kind == 0) {
+		// the Knight: one curved sword cut across the shot's path, bowed forward
+		vec2 p = vec2(q.y, q.x);
+		float r = length(p - vec2(0.0, -1.15));
+		float along = clamp(p.x / 0.92, -1.0, 1.0);
+		float w = 0.15 * (1.0 - along * along);
+		d = max(abs(r - 1.3) - w, abs(p.x) - 0.92);
+		core = 1.0 - smoothstep(0.0, w * 0.7 + 0.001, abs(r - 1.3 - 0.03));
+	} else if (kind == 1) {
+		// the Barbarian: two heavy chops crossed
+		float a1 = stroke(q, vec2(-0.82, -0.62), vec2(0.82, 0.62), 0.17);
+		float a2 = stroke(q, vec2(-0.7, 0.78), vec2(0.7, -0.78), 0.14);
+		d = min(a1, a2);
+		core = 1.0 - smoothstep(-0.09, -0.02, min(a1, a2));
+	} else if (kind == 2) {
+		// the Mage: a four-point burst inside a thin ring
+		float a = atan(q.y, q.x);
+		float r = length(q);
+		float star = mix(0.16, 0.95, pow(abs(cos(a * 2.0)), 9.0));
+		float ring = abs(r - 0.72) - 0.05;
+		d = min(r - star, ring);
+		core = 1.0 - smoothstep(0.0, 0.42, r / max(star, 0.01));
+	} else {
+		// the Rogue: a stab along the knife's path with a short glint across it
+		float a1 = stroke(q, vec2(-0.98, 0.0), vec2(0.9, 0.0), 0.13);
+		float a2 = stroke(q, vec2(0.18, -0.46), vec2(0.18, 0.46), 0.08);
+		d = min(a1, a2);
+		core = 1.0 - smoothstep(-0.07, -0.015, d);
+	}
+	float fill = 1.0 - smoothstep(-0.015, 0.005, d);
+	float ink = 1.0 - smoothstep(0.05, 0.075, d);
+	vec3 c = mix(col.rgb, vec3(1.0, 0.99, 0.95), clamp(core, 0.0, 1.0));
+	ALBEDO = mix(vec3(0.05, 0.02, 0.05), c, fill);
+	ALPHA = ink;
+}
+"""
+
+
 static var _impact_quad: QuadMesh
 static var _impacts: Array = []   # every hit flash made, shown or waiting
 const MAX_IMPACTS := 10

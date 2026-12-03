@@ -230,6 +230,13 @@ func _liven(delta: float) -> void:
 		visual.position.y = MENDER_FLOAT + sin(_live_t * 2.2) * 0.09   # (v508: it floats; no steps)
 	visual.rotation.x = -0.17 * _live_step + 0.3 * _live_rear - _hunch
 	visual.rotation.z = sin(_live_t * 4.25 * _gait) * 0.09 * _live_step + _lean
+	if _recoil_left > 0.0:
+		# Version 604 (review of 598, fix 6: "no still shows a skeleton shoved or squashed"):
+		# a hit snaps the skeleton back away from the blow, and it rights itself.
+		_recoil_left -= delta
+		var rk := pow(maxf(_recoil_left, 0.0) / RECOIL_TIME, 1.6)
+		visual.rotation.x += _recoil.z * rk
+		visual.rotation.z -= _recoil.x * rk
 	if _whirl_left > 0.0:
 		# Version 556 (review of 552, fix 2, "the Whirlwind shows no payoff"): caught in the
 		# Barbarian's blades, a skeleton is lifted off its feet and tumbles round in the spin
@@ -250,6 +257,29 @@ func _liven(delta: float) -> void:
 		if _thrown_left <= 0.0 and not dead:
 			Fx.dust(global_position, 10)
 			Fx.dust_ring(global_position, Color(0.75, 0.7, 0.66, 0.6), 1.3, 18, 0.4)   # (v494: lands in a ring of dust)
+
+
+## v604: how long a hit's snap back lasts, and how far it tips the skeleton (radians).
+const RECOIL_TIME := 0.24
+const RECOIL_TILT := 0.42
+var _recoil_left := 0.0
+var _recoil := Vector3.ZERO   # the tip, in the model's own turn (x: sideways, z: back)
+
+## Tips the model away from a blow along `dir` (world), `k` times the usual, and squashes it.
+func _recoil_from(dir: Vector3, k := 1.0) -> void:
+	if is_boss or visual == null or dir.length_squared() < 0.0001:
+		return
+	dir.y = 0.0
+	var local := (global_basis.orthonormalized() * Basis(Vector3.UP, visual.rotation.y)).inverse() * dir.normalized()
+	_recoil = local * RECOIL_TILT * k
+	_recoil_left = RECOIL_TIME
+	if _vis_scale == Vector3.ZERO:
+		_vis_scale = visual.scale
+	if _scale_tw:
+		_scale_tw.kill()
+	_scale_tw = visual.create_tween()
+	_scale_tw.tween_property(visual, "scale", _vis_scale * Vector3(1.0 + 0.13 * k, 1.0 - 0.15 * k, 1.0 + 0.13 * k), 0.035)
+	_scale_tw.tween_property(visual, "scale", _vis_scale, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 var _whirl_left := 0.0
@@ -1892,6 +1922,7 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		# a still.
 		Fx.hit_spray(hit_at, direction, _hit_spark_col(), 1.3 if crit else 1.0)
 		Fx.hit_burst(hit_at, 1.5 if crit else 1.15, _hit_spark_col())
+		_recoil_from(direction, 1.3 if crit else 1.0)   # (v604: the body snaps back and squashes)
 		# v485 (review of 479, fix 6): every shove kicks up a puff at its feet (only hard
 		# shoves did), so the push-back shows as a skid, not just a slide.
 		if not dead:
