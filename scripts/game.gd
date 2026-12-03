@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03zb"
+const BUILD := "2026-12-03zc"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1805,6 +1805,8 @@ func _lobby_looming(on: bool) -> void:
 			_lobby_boss.visible = false
 			_lobby_red.visible = false
 			_lobby_clash.visible = false
+			if _lobby_chain:
+				_lobby_chain.visible = false
 		_lobby_pillars(false)
 		return
 	if _lobby_boss == null:
@@ -1832,7 +1834,7 @@ func _lobby_looming(on: bool) -> void:
 		_lobby_red.shadow_enabled = false
 		world.add_child(_lobby_red)
 		_lobby_clash = OmniLight3D.new()
-		_lobby_clash.light_color = Color(0.62, 0.78, 1.0)
+		_lobby_clash.light_color = Color(1.0, 0.62, 0.32)   # (v597, review of 582 fix 9: a warm rim between them, the chain's ember; was cold blue)
 		_lobby_clash.light_energy = 1.6
 		_lobby_clash.omni_range = 4.0
 		_lobby_clash.shadow_enabled = false
@@ -1885,6 +1887,95 @@ func _lobby_looming(on: bool) -> void:
 		# and the King's raised blade, the line the eye follows from one to the other)
 		_lobby_clash.visible = _lobby_posed
 		_lobby_clash.global_position = hero.global_position.lerp(_lobby_boss.global_position, 0.45) + Vector3(0, 2.6, 0)
+		_lobby_chain_update(ks)
+
+
+## Version 597 (review of 582, fix 9: "a bone chain strung between them"): the King's chain,
+## red-hot bone links running from his free fist, sagging to the floor and shackled round the
+## hero's ankle; the game's name, between the two of them. One MultiMesh, the kill chain's
+## links and its ember colour, bent anew each frame as he sways.
+const LOBBY_CHAIN_LINKS := 48
+var _lobby_chain: MultiMeshInstance3D
+
+func _lobby_chain_update(ks: Skeleton3D) -> void:
+	var hs := Art._find_skeleton(hero.visual) if hero != null and is_instance_valid(hero.visual) else null
+	var fist := ks.find_bone("hand.l") if ks else -1
+	if fist < 0 or hs == null or OS.has_environment("NOCHAIN"):
+		if _lobby_chain:
+			_lobby_chain.visible = false
+		return
+	if _lobby_chain == null:
+		var kc: GDScript = load("res://scripts/kill_chain.gd")
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = kc._link_mesh()
+		mm.instance_count = LOBBY_CHAIN_LINKS
+		_lobby_chain = MultiMeshInstance3D.new()
+		_lobby_chain.multimesh = mm
+		_lobby_chain.material_override = kc._mat(3.75)   # (red-hot)
+		_lobby_chain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_lobby_chain.extra_cull_margin = 8.0
+		world.add_child(_lobby_chain)
+	_lobby_chain.visible = true
+	var a := ks.global_transform * ks.get_bone_global_pose(fist).origin
+	var ankle := hs.find_bone("foot.l")
+	var b := (hs.global_transform * hs.get_bone_global_pose(ankle).origin) if ankle >= 0 else hero.global_position + Vector3(0.25, 0.2, 0)
+	b.y = maxf(b.y, hero.global_position.y + 0.14)
+	var floor_y := hero.global_position.y + 0.09
+	var sag := maxf(a.y - floor_y, 0.5) * 0.9 + 0.4
+	var curve: Array[Vector3] = []
+	var lens: Array[float] = [0.0]
+	for i in 65:
+		var u := float(i) / 64.0
+		var p := a.lerp(b, u) - Vector3(0, 4.0 * u * (1.0 - u) * sag, 0)
+		p.y = maxf(p.y, floor_y)   # (the slack lies on the floor between them)
+		if i > 0:
+			lens.append(lens[-1] + p.distance_to(curve[-1]))
+		curve.append(p)
+	# (links an even step apart along it, each about its own length)
+	var size := clampf(_lobby_boss_s, 0.8, 1.4) * 1.15
+	var n := clampi(int(lens[-1] / (0.3 * size)), 6, LOBBY_CHAIN_LINKS)
+	var pts: Array[Vector3] = []
+	var j := 0
+	for i in n + 1:
+		var want := lens[-1] * float(i) / float(n)
+		while j < 63 and lens[j + 1] < want:
+			j += 1
+		var f := clampf((want - lens[j]) / maxf(lens[j + 1] - lens[j], 0.0001), 0.0, 1.0)
+		pts.append(curve[j].lerp(curve[j + 1], f))
+	var mm := _lobby_chain.multimesh
+	mm.visible_instance_count = n
+	for i in n:
+		var d := pts[i + 1] - pts[i]
+		var bs := Basis.looking_at(d.normalized() if d.length() > 0.001 else Vector3.FORWARD, Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.RIGHT)
+		if i % 2 == 1:
+			bs = bs * Basis(Vector3.FORWARD, PI * 0.5)
+		mm.set_instance_transform(i, Transform3D(bs.scaled(Vector3(size, size, size * 1.4)), (pts[i] + pts[i + 1]) * 0.5))
+
+
+## Version 597 (review of 582, fix 9: "stage a face-off: the hero lunges or braces toward the
+## King"): on the title the hero is caught squaring up to him, weapon drawn back to strike
+## (an attack's wind-up, `at` of the way in), breathing a little so the still pose lives. The
+## Knight's shield block had hidden his face; the guard idle stays under it for other screens.
+const LOBBY_HERO_POSE := {"knight": ["1H_Melee_Attack_Chop", 0.28], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["Spellcast_Raise", 0.45], "rogue": ["1H_Ranged_Aiming", 0.5]}
+var _lobby_hero_held: CharacterVisual
+
+func _lobby_hero_pose(on: bool) -> void:
+	var v: CharacterVisual = hero.visual if hero != null and is_instance_valid(hero.visual) and hero.visual is CharacterVisual else null
+	if is_instance_valid(_lobby_hero_held) and (not on or _lobby_hero_held != v):
+		_lobby_hero_held.release_pose()
+		_lobby_hero_held = null
+	if not on or v == null:
+		return
+	var pick: Array = LOBBY_HERO_POSE.get(hero.hero_id, [])
+	if OS.has_environment("HPOSE"):   # (lab only: name:at)
+		var hp := OS.get_environment("HPOSE").split(":")
+		pick = [hp[0], float(hp[1]) if hp.size() > 1 else 0.3]
+	if pick.is_empty():
+		return
+	var t := Time.get_ticks_msec() * 0.001
+	if v.hold_pose(str(pick[0]), float(pick[1]) + 0.018 * sin(t * 2.3)):
+		_lobby_hero_held = v
 
 
 ## v537: the King's raised-sword moment (an animation and how far into it), and how far he
@@ -1955,6 +2046,7 @@ var _lobby_boss_s := 0.85
 ## v441: how far he steps toward us (lower on the screen) when shrinking alone can't bring
 ## his face under the logo (the Rogue's title on 16:9 and wide phones).
 var _lobby_boss_dz := 0.0
+var _lobby_gap := INF   # (v597: room between the King's body and the hero's, in hero heights; the title probe reads it)
 var _lobby_boss_dx := 0.0   # (v557: how far he comes in toward the middle, on a narrow phone)
 var _lobby_cover_t := 0
 var _lobby_hid: Array[Node3D] = []
@@ -2037,14 +2129,29 @@ func _lobby_face_clear() -> void:
 	var hero_h := hf.y - cam.unproject_position(hero.global_position + Vector3.UP * _lobby_hero_tall()).y
 	var kh := feet.y - kr.position.y
 	var floor_y := hud.title_hero_space().end.y - vp.y * 0.05
-	if high and (_lobby_boss_s <= 0.36 or feet.y <= want):
+	# Version 597 (review of 582, fix 9: "lock the hero to the King's open side on every shape
+	# and state"): on a tall phone he had come in and forward over the hero, and the King's cape
+	# and arm hid half of a new player's Barbarian. His body (not his raised blade) keeps clear
+	# of the hero's: he steps out to the side (and shrinks for the edge) instead.
+	var gap := INF
+	if hero_h > 4.0 and not OS.has_environment("OLDKING"):
+		var hx := cam.unproject_position(hero.global_position + Vector3.UP * _lobby_hero_tall() * 0.5).x
+		gap = ((feet.x + head.x) * 0.5 - kh * 0.36) - (hx + hero_h * 0.36)   # (his cape spreads wide of his ribs)
+	_lobby_gap = gap / maxf(hero_h, 1.0)
+	var crowd := gap < 0.0
+	var room_in := gap > hero_h * 0.12   # (a little play, so he doesn't rock in and out)
+	if crowd:
+		_lobby_boss_dx = minf(_lobby_boss_dx + 0.06, 3.0)
+		_lobby_boss_dz = maxf(_lobby_boss_dz - 0.06, 0.0)
+	elif high and (_lobby_boss_s <= 0.36 or feet.y <= want):
 		_lobby_boss_dz = minf(_lobby_boss_dz + 0.12, 2.6)
 	elif kr.size.y > 0.0 and hero_h > 4.0 and kh < hero_h * LOBBY_KING_LOOM and _lobby_boss_s < LOBBY_KING_MAX - 0.01:
 		# (held small by the screen's side, on a narrow phone: he comes in behind the hero,
 		# looming over their shoulder; otherwise held by the logo: he steps toward us)
 		if kr.end.x > vp.x * 0.94 and _lobby_boss_dx > -1.3:
-			_lobby_boss_dx = maxf(_lobby_boss_dx - 0.06, -1.3)
-		elif feet.y < floor_y:
+			if room_in:
+				_lobby_boss_dx = maxf(_lobby_boss_dx - 0.06, -1.3)
+		elif feet.y < floor_y and room_in:
 			_lobby_boss_dz = minf(_lobby_boss_dz + 0.06, 2.6)
 	elif _lobby_boss_dz > 0.0 and not crown_in_logo and (feet.y > floor_y + vp.y * 0.02 or (hero_h > 4.0 and kh > hero_h * (LOBBY_KING_LOOM + 0.35))):
 		_lobby_boss_dz = maxf(_lobby_boss_dz - 0.04, 0.0)
@@ -2588,8 +2695,10 @@ func _update_camera(real_delta: float) -> void:
 		# Version 557 (review of 552, fix 3): and on guard against him, in their own stance.
 		if is_instance_valid(hero.visual) and hero.visual.has_method("set_guard"):
 			hero.visual.set_guard(str(LOBBY_GUARD.get(hero.hero_id, "")) if king_up else "")
+		_lobby_hero_pose(king_up)
 	elif hero != null and is_instance_valid(hero.visual) and hero.visual.has_method("set_guard"):
 		hero.visual.set_guard("")
+		_lobby_hero_pose(false)
 	# Version 382 (visual review of 375, fix 7): on the title the hero is seen up close from
 	# the front, where the run's bright edge glow (added light) washed a silver Knight milky
 	# and the bright cyan "this is you" line read as a sticker's cut edge. Both belong to the

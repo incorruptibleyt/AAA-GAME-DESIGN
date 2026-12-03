@@ -429,7 +429,10 @@ static func title_face(game: Node) -> String:
 	var kr: Rect2 = g.lobby_king_rect() if g.has_method("lobby_king_rect") else Rect2()
 	var whole := kr.size.x > 0.0 and kr.position.x >= 0.0 and kr.end.x <= vs.x and (kr.position.y > letters_bottom or kr.end.x < r.position.x or kr.position.x > r.end.x)
 	ok = ok and whole
-	return "TITLEFACE %s eye %.0f,%.0f king %.0f-%.0f top %.0f logo bottom %.0f screen %.0fx%.0f" % ["PASS" if ok else "FAIL", eye.x, eye.y, kr.position.x, kr.end.x, kr.position.y, letters_bottom, vs.x, vs.y]
+	# v597 (review of 582, fix 9): and the hero on his open side, not behind his cape.
+	var gap: float = g.get("_lobby_gap") if g.get("_lobby_gap") != null else INF
+	ok = ok and gap > -0.12
+	return "TITLEFACE %s gap %.2f eye %.0f,%.0f king %.0f-%.0f top %.0f logo bottom %.0f screen %.0fx%.0f" % ["PASS" if ok else "FAIL", gap, eye.x, eye.y, kr.position.x, kr.end.x, kr.position.y, letters_bottom, vs.x, vs.y]
 
 
 func _mark_on() -> bool:

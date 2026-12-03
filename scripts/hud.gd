@@ -232,6 +232,7 @@ var _title_logo: TextureRect
 var _title_best: Label
 ## Gold lines under the best score: the Daily streak, today's coin bonus, the next goal.
 var _title_goal: Label
+var _title_band: TextureRect   # v597: the dark band behind the NEXT and name lines
 var _end_box: Control
 var _end_col: VBoxContainer
 var _pause_build: Label
@@ -2606,6 +2607,26 @@ func _build_title() -> void:
 	col.offset_top = -40
 	col.offset_bottom = -40
 	col.add_theme_constant_override("separation", 14)
+	# Version 597 (review of 582, fix 9: "clear a dark band behind the NEXT and name lines"):
+	# they sat on the floor's bones and skulls. A soft dark band, full width, fading out above
+	# and below, sits behind just those two lines (placed each frame, _place_title_band).
+	var band := TextureRect.new()
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.stretch_mode = TextureRect.STRETCH_SCALE
+	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var gt := GradientTexture2D.new()
+	gt.width = 4
+	gt.height = 64
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
+	gr.colors = PackedColorArray([Color(0.02, 0.01, 0.02, 0.0), Color(0.02, 0.01, 0.02, 0.74), Color(0.02, 0.01, 0.02, 0.74), Color(0.02, 0.01, 0.02, 0.0)])
+	gt.gradient = gr
+	band.texture = gt
+	band.visible = false
+	holder.add_child(band)
+	_title_band = band
 	holder.add_child(col)
 	_title_bottom = col
 	# Gold lines under the hero, just above PLAY: why to play today and what's next.
@@ -5119,6 +5140,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(_title_pass_row):
 			# (v408: and over the Crypt Race lobby, which isn't one of covers_world's screens)
 			_title_pass_row.z_index = 0 if covers_world() or race_screen.visible else 1
+	_place_title_band()
 	# The OPEN BONE DROP buttons glow gently, so a drop waiting isn't missed.
 	if _title_drops.is_visible_in_tree() or _end_drop.is_visible_in_tree():
 		var glow := 1.0 + 0.16 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 3.2))
@@ -7226,6 +7248,28 @@ func set_retry_floor(f: int) -> void:
 ## Version 279: true while another screen (or the splash) covers the title.
 func title_covered() -> bool:
 	return not _title_box.get_child(0).visible
+
+
+## v597: the dark band over the title's NEXT and name lines, as tall as they are and a fade
+## more above and below; hidden when neither shows.
+func _place_title_band() -> void:
+	if _title_band == null:
+		return
+	var r := Rect2()
+	var any := false
+	if _title_box.visible:
+		for l: Label in [_title_goal, _title_hero]:
+			if l.is_visible_in_tree() and l.text != "":
+				var g := l.get_global_rect()
+				r = g if not any else r.merge(g)
+				any = true
+	_title_band.visible = any
+	if any:
+		var pad := maxf(r.size.y * 0.75, 28.0)
+		var top := r.position.y - pad
+		var parent_y := (_title_band.get_parent() as Control).get_global_rect().position.y
+		_title_band.position = Vector2(0, top - parent_y)
+		_title_band.size = Vector2(get_viewport().get_visible_rect().size.x, r.size.y + pad * 2.0)
 
 
 ## The free space on the title screen between the words at the top and the buttons at the
