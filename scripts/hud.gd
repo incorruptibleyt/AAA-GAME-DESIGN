@@ -2490,9 +2490,41 @@ func _on_door(i: int) -> void:
 	door_picked.emit(i)
 
 
+## Version 602 (12-critic review of 598, fix 4: "the King is the brightest, biggest thing on
+## the title and the hero sits in his shadow"): the title's veil, which darkens the room under
+## its words, opens softly round the hero (Game sets where, each frame), so the hero stands in
+## the light and the room and the King round them stay dimmer.
+const TITLE_SPOT_CODE := """shader_type canvas_item;
+uniform vec2 hole = vec2(0.4, 0.5);
+uniform vec2 radii = vec2(0.3, 0.15);
+uniform float inner = 1.0;
+void fragment() {
+	float k = smoothstep(0.55, 1.3, length((UV - hole) / max(radii, vec2(0.001))));
+	COLOR = vec4(COLOR.rgb, COLOR.a * mix(inner, 1.0, k));
+}
+"""
+const TITLE_SPOT_OPEN := 0.2   # (how much of the veil is left over the hero)
+var _title_spot: ShaderMaterial
+
+
+## Version 602: where the title veil's opening is (`centre` and `radii` in fractions of the
+## screen) and how far open (0 shut, 1 open).
+func title_spot(centre: Vector2, radii: Vector2, k: float) -> void:
+	if _title_spot == null:
+		return
+	_title_spot.set_shader_parameter("hole", centre)
+	_title_spot.set_shader_parameter("radii", radii)
+	_title_spot.set_shader_parameter("inner", lerpf(1.0, TITLE_SPOT_OPEN, clampf(k, 0.0, 1.0)))
+
+
 func _build_title() -> void:
 	_title_box = overlay(Color(0.01, 0.01, 0.03, 0.55))
 	add_child(_title_box)
+	var spot := Shader.new()
+	spot.code = TITLE_SPOT_CODE
+	_title_spot = ShaderMaterial.new()
+	_title_spot.shader = spot
+	_title_box.material = _title_spot
 	# The hero stands in the middle of the screen, so the words sit above them (anchored
 	# to the top) and the buttons below (anchored to the bottom), on any phone shape.
 	var holder := Control.new()

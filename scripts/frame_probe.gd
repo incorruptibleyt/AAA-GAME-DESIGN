@@ -432,7 +432,100 @@ static func title_face(game: Node) -> String:
 	# v597 (review of 582, fix 9): and the hero on his open side, not behind his cape.
 	var gap: float = g.get("_lobby_gap") if g.get("_lobby_gap") != null else INF
 	ok = ok and gap > -0.12
-	return "TITLEFACE %s gap %.2f eye %.0f,%.0f king %.0f-%.0f top %.0f logo bottom %.0f screen %.0fx%.0f" % ["PASS" if ok else "FAIL", gap, eye.x, eye.y, kr.position.x, kr.end.x, kr.position.y, letters_bottom, vs.x, vs.y]
+	# Version 602 (12-critic review of 598, fix 4: "a hero-face check in TITLEFACE"): and the
+	# hero's own face seen, not hidden under a hat's brim, a hood or a staff.
+	var face := await hero_face_seen(g)
+	ok = ok and face >= HERO_FACE_MIN
+	return "TITLEFACE %s gap %.2f hero face %.0f%% eye %.0f,%.0f king %.0f-%.0f top %.0f logo bottom %.0f screen %.0fx%.0f" % ["PASS" if ok else "FAIL", gap, face * 100.0, eye.x, eye.y, kr.position.x, kr.end.x, kr.position.y, letters_bottom, vs.x, vs.y]
+
+
+## Version 602: the least share of the title hero's face that must show.
+const HERO_FACE_MIN := 0.7
+## Where the face is, from the head bone (in the bone's own space, in the model's units):
+## up from the neck to the eyes, and out to the front of the face.
+const FACE_UP := 0.55
+const FACE_OUT := 0.3
+## (the Knight's face is in his helmet: the marker sits a little lower, on the front of it)
+const FACE_HERO := {"knight": [0.47, 0.5]}
+const FACE_MARK := Color(1.0, 0.0, 1.0)
+
+
+## Version 602 (12-critic review of 598, fix 4): how much of the title hero's face the camera
+## sees, 0 to 1 (-1: no hero to look at). A small marker sits on the face, between the eyes; it
+## is drawn once hidden by whatever stands in front of it (a hat's brim, a hood, a staff, the
+## King's cape) and once over everything, and its pixels are counted both times. It is drawn
+## for two frames only, after the picture.
+static func hero_face_seen(game: Node) -> float:
+	var g = game
+	if g.hero == null or not is_instance_valid(g.hero.visual):
+		return -1.0
+	var sk := Art._find_skeleton(g.hero.visual)
+	var cam: Camera3D = g.get_viewport().get_camera_3d()
+	if sk == null or cam == null or sk.find_bone("head") < 0:
+		return -1.0
+	var mark := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	mark.mesh = ball
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = FACE_MARK
+	m.disable_fog = true
+	mark.material_override = m
+	sk.add_child(mark)
+	# (three pictures: without the marker, so a purple hat already there isn't counted, then
+	# hidden behind what is in front of it, then over everything)
+	var counts: Array[int] = []
+	var plain: Image = null
+	for pass_n in 3:
+		mark.visible = pass_n > 0
+		m.no_depth_test = pass_n == 2
+		m.render_priority = 100 if pass_n == 2 else 0
+		for f in 3:
+			_face_mark_place(sk, mark, FACE_HERO.get(str(g.hero.hero_id), [FACE_UP, FACE_OUT]))
+			await g.get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var img := g.get_viewport().get_texture().get_image()
+		if pass_n == 0:
+			plain = img
+		else:
+			if OS.has_environment("FACEMARK"):   # (lab only: a picture with the marker, to place it)
+				img.save_png(OS.get_environment("FACEMARK") + "_%d.png" % pass_n)
+			# (the picture is drawn at the window's size; the camera's points are in the
+			# viewport's own, smaller, units on a stretched screen)
+			var to_px := float(img.get_width()) / maxf(g.get_viewport().get_visible_rect().size.x, 1.0)
+			counts.append(_face_mark_pixels(img, plain, cam.unproject_position(mark.global_position) * to_px))
+	mark.queue_free()
+	if OS.has_environment("FACEMARK"):
+		print("[probe] face marker pixels hidden %d / all %d" % [counts[0], counts[1]])
+	return clampf(float(counts[0]) / float(counts[1]), 0.0, 1.0) if counts[1] > 8 else -1.0
+
+
+static func _face_mark_place(sk: Skeleton3D, mark: MeshInstance3D, at_face: Array) -> void:
+	var hb := sk.find_bone("head")
+	var rest := sk.get_bone_global_rest(hb)
+	var fwd := (rest.basis.inverse() * Vector3(0, 0, 1)).normalized()
+	var up := (rest.basis.inverse() * Vector3(0, 1, 0)).normalized()
+	var pose := sk.get_bone_global_pose(hb)
+	var at := pose * (up * float(at_face[0]) + fwd * float(at_face[1]))
+	mark.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.16), at)
+
+
+static func _face_mark_pixels(img: Image, plain: Image, p: Vector2) -> int:
+	var n := 0
+	var r := 60
+	for y in range(maxi(int(p.y) - r, 0), mini(int(p.y) + r, img.get_height())):
+		for x in range(maxi(int(p.x) - r, 0), mini(int(p.x) + r, img.get_width())):
+			if _magenta(img.get_pixel(x, y)) and not _magenta(plain.get_pixel(x, y)):
+				n += 1
+	return n
+
+
+static func _magenta(c: Color) -> bool:
+	# (the title's veil darkens the whole scene, the marker with it: a hue test, not a level)
+	return c.r > 0.18 and c.b > 0.18 and c.g < minf(c.r, c.b) * 0.3 and absf(c.r - c.b) < maxf(c.r, c.b) * 0.3
 
 
 func _mark_on() -> bool:

@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03zg"
+const BUILD := "2026-12-03zh"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1760,7 +1760,7 @@ const LOBBY_TURN := -0.42   # v410: the title hero turned three-quarters to us, 
 ## Version 367: the lobby lamp's strength (was 5) and how much of the moon is left under it.
 const LOBBY_LAMP := 2.2
 const LOBBY_MOON := 0.3
-const LOBBY_KEY := 2.3   # v398: the warm lamp from the front
+const LOBBY_KEY := 3.2   # v398: the warm lamp from the front (v602, review of 598 fix 4: was 2.3; the King outshone the hero)
 const LOBBY_RIM := 0.25   # v382: the edge glow on the title hero (1 = as in a run)
 var _lobby_rim := 1.0
 
@@ -1979,7 +1979,11 @@ func _lobby_chain_update(ks: Skeleton3D) -> void:
 ## King"): on the title the hero is caught squaring up to him, weapon drawn back to strike
 ## (an attack's wind-up, `at` of the way in), breathing a little so the still pose lives. The
 ## Knight's shield block had hidden his face; the guard idle stays under it for other screens.
-const LOBBY_HERO_POSE := {"knight": ["1H_Melee_Attack_Chop", 0.28], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["Spellcast_Raise", 0.45], "rogue": ["1H_Ranged_Aiming", 0.5]}
+## Version 602 (12-critic review of 598, fix 4: "every hero's face clear: the Mage's staff off
+## the face, the Rogue aiming at the King's skull"): the Mage holds the staff out to the side,
+## its orb toward the King (Spellcast_Raise held it up in front of the face), and the Rogue
+## raises the crossbow in both hands to aim at him (held low across the body before).
+const LOBBY_HERO_POSE := {"knight": ["1H_Melee_Attack_Chop", 0.28], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["1H_Melee_Attack_Stab", 0.3], "rogue": ["2H_Ranged_Aiming", 0.5]}
 var _lobby_hero_held: CharacterVisual
 
 func _lobby_hero_pose(on: bool) -> void:
@@ -1998,6 +2002,106 @@ func _lobby_hero_pose(on: bool) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	if v.hold_pose(str(pick[0]), float(pick[1]) + 0.018 * sin(t * 2.3)):
 		_lobby_hero_held = v
+
+
+## Version 602 (12-critic review of 598, fix 4: "every hero's face clear: the Barbarian's bear
+## hood sat over his eyes"): the title camera looks down on the hero, so a hood or a hat's brim
+## hid the eyes. On the title the hero lifts their chin to the camera (face_camera.gd, chin
+## only: they still face the King), faded out as the title goes.
+const LOBBY_CHIN := deg_to_rad(26.0)
+var _lobby_chin: Node
+var _lobby_chin_on: Node   # (the hero's visual it was put on)
+
+func _lobby_chin_lift(k: float) -> void:
+	var v: Node = hero.visual if hero != null and is_instance_valid(hero.visual) else null
+	if not is_instance_valid(_lobby_chin) or _lobby_chin_on != v:
+		if is_instance_valid(_lobby_chin):
+			_lobby_chin.queue_free()
+		_lobby_chin = null
+		_lobby_chin_on = v
+		if v == null or k <= 0.0:
+			return
+		_lobby_chin = load("res://scripts/face_camera.gd").add_to(v)
+		if _lobby_chin == null:
+			return
+		_lobby_chin.set("pitch_only", true)
+		_lobby_chin.set("max_turn", LOBBY_CHIN)
+	_lobby_chin.set("weight", k)
+
+
+## Version 602 (fix 4): the title veil's opening, round the hero: a little wider than them
+## and as tall, centred on their middle (Hud.title_spot).
+func _lobby_spot() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or hero == null:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var tall := _lobby_hero_tall()
+	var feet := cam.unproject_position(hero.global_position)
+	var top := cam.unproject_position(hero.global_position + Vector3.UP * tall)
+	var h := maxf(feet.y - top.y, 8.0)
+	var mid := Vector2(feet.x, (feet.y + top.y) * 0.5)
+	hud.title_spot(mid / vp, Vector2(h * 0.8 / vp.x, h * 0.75 / vp.y), 0.0 if hud.title_covered() else _lobby)
+
+
+## Version 602 (fix 4: "a key light and an edge light on the hero so they match the King in
+## brightness; embers filling the lower floor"): a warm light behind the hero's far shoulder
+## draws their outline off the dark wall, and embers drift up off the floor in front of them,
+## round the chain's foot. Title only.
+const LOBBY_EDGE := 9.0
+var _lobby_edge: SpotLight3D
+var _lobby_embers: CPUParticles3D
+
+func _lobby_glamour(k: float) -> void:
+	if _lobby_edge == null:
+		_lobby_edge = SpotLight3D.new()
+		_lobby_edge.light_color = Color(1.0, 0.8, 0.5)
+		_lobby_edge.spot_range = 6.0
+		_lobby_edge.spot_angle = 16.0
+		_lobby_edge.spot_attenuation = 0.4
+		_lobby_edge.light_specular = 0.6
+		_lobby_edge.shadow_enabled = false
+		world.add_child(_lobby_edge)
+		_lobby_embers = CPUParticles3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.13, 0.13)
+		var sm := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
+		sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		sm.vertex_color_use_as_albedo = true
+		q.material = sm
+		_lobby_embers.mesh = q
+		_lobby_embers.amount = 56
+		_lobby_embers.lifetime = 3.2
+		_lobby_embers.preprocess = 3.2
+		_lobby_embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_lobby_embers.emission_box_extents = Vector3(3.4, 0.05, 1.2)
+		_lobby_embers.direction = Vector3.UP
+		_lobby_embers.spread = 30.0
+		_lobby_embers.initial_velocity_min = 0.25
+		_lobby_embers.initial_velocity_max = 0.7
+		_lobby_embers.gravity = Vector3(0.12, 0.12, 0)
+		_lobby_embers.scale_amount_min = 0.5
+		_lobby_embers.scale_amount_max = 1.4
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(1.0, 0.75, 0.35, 0.0))
+		ramp.set_color(1, Color(1.0, 0.3, 0.08, 0.0))
+		ramp.add_point(0.15, Color(1.0, 0.7, 0.3, 1.0))
+		ramp.add_point(0.7, Color(1.0, 0.42, 0.12, 0.8))
+		_lobby_embers.color_ramp = ramp
+		_lobby_embers.local_coords = false
+		world.add_child(_lobby_embers)
+	var on := k > 0.0 and hero != null
+	_lobby_edge.visible = on
+	_lobby_embers.visible = on and k > 0.5
+	_lobby_embers.emitting = _lobby_embers.visible
+	if not on:
+		return
+	var tall := _lobby_hero_tall()
+	_lobby_edge.light_energy = LOBBY_EDGE * k
+	_lobby_edge.global_position = hero.global_position + Vector3(-1.4, tall * 1.25, -2.6)
+	_lobby_edge.look_at(hero.global_position + Vector3(0, tall * 0.6, 0))
+	_lobby_embers.global_position = hero.global_position + Vector3(_lobby_shift() * 0.8, 0.05, 1.4)
 
 
 ## v537: the King's raised-sword moment (an animation and how far into it), and how far he
@@ -2705,12 +2809,15 @@ func _update_camera(real_delta: float) -> void:
 		_lobby_key.global_position = hero.global_position + Vector3(-1.6, 3.4, 5.2)
 		_lobby_key.look_at(hero.global_position + Vector3(0, 1.0, 0))
 		_lobby_looming(true)
+		_lobby_glamour(_lobby if state == State.TITLE else 0.0)
 		if _moon:
 			_moon.light_energy = _moon_energy * lerpf(1.0, LOBBY_MOON, _lobby)
 	elif was_lobby and _moon:
 		_moon.light_energy = _moon_energy
 	if not _lobby_light.visible and _lobby_boss != null:
 		_lobby_looming(false)
+	if not _lobby_light.visible and _lobby_edge != null and _lobby_edge.visible:
+		_lobby_glamour(0.0)
 	if lobby:
 		# (v410: a three-quarter turn, not straight on: the hero reads as a figure, not a badge)
 		# (v548, review of 539 fix 6, "the hero faces the camera without reacting"): with the
@@ -2722,9 +2829,13 @@ func _update_camera(real_delta: float) -> void:
 		if is_instance_valid(hero.visual) and hero.visual.has_method("set_guard"):
 			hero.visual.set_guard(str(LOBBY_GUARD.get(hero.hero_id, "")) if king_up else "")
 		_lobby_hero_pose(king_up)
+		_lobby_chin_lift(_lobby if king_up else 0.0)
+		_lobby_spot()
 	elif hero != null and is_instance_valid(hero.visual) and hero.visual.has_method("set_guard"):
 		hero.visual.set_guard("")
 		_lobby_hero_pose(false)
+		_lobby_chin_lift(0.0)
+		hud.title_spot(Vector2(0.5, 0.5), Vector2(0.3, 0.2), 0.0)
 	# Version 382 (visual review of 375, fix 7): on the title the hero is seen up close from
 	# the front, where the run's bright edge glow (added light) washed a silver Knight milky
 	# and the bright cyan "this is you" line read as a sticker's cut edge. Both belong to the
