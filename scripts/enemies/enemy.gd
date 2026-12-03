@@ -1917,9 +1917,10 @@ func _on_death() -> void:
 	# Version 386 (visual review of v383, fix 5): a kill read as a white puff (a big white pop
 	# and 22 white dots). Now it is mostly bones: more of them, fewer dots, and a smaller pop
 	# in the chain's colour (bone, then gold, then red-hot), so a streak shows in every kill.
-	Fx.bones(global_position, int(9 * bones_k))
+	# Version 576 (review of 567, fix 4: round white puffs, "popcorn"): splinters and one sharp
+	# star flash in the chain's colour (Fx.kill_burst), never a round pop on the hero.
+	Fx.kill_burst(global_position, ChainSpine.color_for(Game.chain).lerp(Color.WHITE, 0.15), int(10 * bones_k), radius >= 0.8)
 	Fx.bone_chunks(global_position, int((12 if radius < 0.8 else 17) * bones_k))
-	Fx.impact(center(), ChainSpine.color_for(Game.chain).lerp(Color.WHITE, 0.15), 1.5 if radius < 0.8 else 2.4)
 	# The crunch climbs as the chain grows (x3 is about two semitones up), so a good streak
 	# sounds like one.
 	Sfx.play(die_sound, 0.8, 1.0 + 0.065 * clampf(Game.chain - 1.0, 0.0, 3.0))

@@ -46,9 +46,41 @@ static func _burst(pos: Vector3, count: int, color: Color, size: float, speed: f
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.15
 	p.flatness = 0.0   # (dust_ring lays its emitter flat; pooled emitters are shared)
+	p.angle_min = 0.0
+	p.angle_max = 360.0 if shape == "shard" else 0.0   # (v576: splinters land every way)
 	p.position = pos
 	p.restart()
 	return p
+
+
+## Version 576 (review of 567, fix 4: "kill puffs are round popcorn"): a kill splinters.
+## Thin bone shards fly out every way (no round dots), and one sharp four-pointed flash in the
+## chain's colour, which is left out when the kill is right on the hero (a pop on the hero
+## read as the hero being hurt).
+static func kill_burst(pos: Vector3, color: Color, count: int, big := false) -> void:
+	_burst(pos + Vector3.UP * 0.6, count, Color(0.97, 0.93, 0.82), 0.5 if big else 0.4, 7.0, 0.55, 1.6, true, "shard")
+	var hero = Game.hero
+	if hero and is_instance_valid(hero) and Vector2(hero.global_position.x - pos.x, hero.global_position.z - pos.z).length() < 1.3:
+		return
+	_burst(pos + Vector3.UP * 0.9, 1, Color(color, 0.95), 2.6 if big else 1.9, 0.0, 0.16, 0.0, true, "glint")
+
+
+static var _shard: ImageTexture
+
+## A thin splinter: a long narrow diamond, sharp at both ends.
+static func shard_tex() -> ImageTexture:
+	if _shard:
+		return _shard
+	var n := 32
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0) / (n / 2.0)
+			var w := 0.2 * (1.0 - absf(p.y))
+			var a := clampf((w - absf(p.x)) / 0.06, 0.0, 1.0) * clampf((1.0 - absf(p.y)) / 0.1, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	_shard = ImageTexture.create_from_image(img)
+	return _shard
 
 
 ## Version 436 (re-review of v428, fix 7): a ring of dust thrown out flat along the ground
@@ -153,7 +185,7 @@ static func _shaped(shape: String) -> QuadMesh:
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		m.billboard_keep_scale = true
 		m.vertex_color_use_as_albedo = true
-		m.albedo_texture = {"soft": U.soft_circle(), "dot": U.dot(), "glint": U.glint()}.get(shape, U.soft_circle())
+		m.albedo_texture = {"soft": U.soft_circle(), "dot": U.dot(), "glint": U.glint(), "shard": shard_tex()}.get(shape, U.soft_circle())
 		q.material = m
 		_shapes[shape] = q
 	return _shapes[shape]

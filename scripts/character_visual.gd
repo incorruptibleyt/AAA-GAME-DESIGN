@@ -891,9 +891,9 @@ func _set_flash(on: bool) -> void:
 		# little), held a touch longer (FLASH_TIME), so each hit reads at a glance.
 		var fsh := Shader.new()
 		fsh.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;\n" \
-			+ "uniform vec3 col = vec3(1.0, 0.9, 0.72);\nuniform float fill = 0.22;\nuniform float edge = 1.0;\n" \
+			+ "uniform vec3 col = vec3(1.0, 0.9, 0.72);\nuniform float fill = 0.22;\nuniform float edge = 1.0;\nuniform vec2 band = vec2(0.35, 0.8);\n" \
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tALBEDO = col * (fill + edge * smoothstep(0.35, 0.8, rim));\n}\n"
+			+ "\tALBEDO = col * (fill + edge * smoothstep(band.x, band.y, rim));\n}\n"
 		var fm := ShaderMaterial.new()
 		fm.shader = fsh
 		_flash_mat = fm
@@ -903,6 +903,12 @@ func _set_flash(on: bool) -> void:
 		# inside stay dark and a hit never blanks the face; a 0.26 fill whited it out)
 		sm.set_shader_parameter("fill", 0.05)
 		sm.set_shader_parameter("edge", 1.35)
+		# Version 576 (review of 567, fix 4: "the hit flash bleaches the whole Forgemaster
+		# white"): from the run camera a boss's many plates all face sideways, so a wide rim
+		# band lit all of them. Only the outermost edge lights now, warm, not white.
+		sm.set_shader_parameter("band", Vector2(0.66, 0.94))
+		sm.set_shader_parameter("col", Vector3(1.0, 0.82, 0.55))
+		sm.set_shader_parameter("edge", 1.0)
 		_soft_flash_mat = sm
 		# v453 (review of 446, fix 7): a skeleton's pop is PAINTED hot amber over its body,
 		# white at the edge (it was a white light added on, which a pale bone or frost
@@ -933,7 +939,8 @@ func _set_flash(on: bool) -> void:
 		spm.shader = fsh
 		spm.set_shader_parameter("col", Vector3(1.0, 1.0, 0.95))
 		spm.set_shader_parameter("fill", 0.06)   # (a boss: lifted, not whited: at 0.42 the Tyrant's bones glowed through its crystals like an X-ray; v513: 0.3 still blanked the face, the edge carries it now)
-		spm.set_shader_parameter("edge", 1.5)
+		spm.set_shader_parameter("edge", 1.1)
+		spm.set_shader_parameter("band", Vector2(0.62, 0.93))   # (v576: the outer edge only)
 		_soft_pop_mat = spm
 		# Version 540 (review of 539): a see-through skeleton in front of the hero flashes a
 		# dim cool edge; the boss's white edge drew a bright scribble right over the hero.
