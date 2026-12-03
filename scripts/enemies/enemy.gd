@@ -188,6 +188,8 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 		# size; from the run camera they were small grey shapes. (Their reach is unchanged.)
 		e.visual.scale *= FOE_GROW
 		e.center_height *= FOE_GROW
+		# Version 577 (review of 567, fix 5): each one its own size, build, stance and extra.
+		CrowdVariety.vary(e)
 	# Deeper floors make skeletons tougher and a little quicker.
 	# Bosses get an extra 30% per floor on top, up to 2.2x from floor 5 (version 124: uncapped,
 	# the floor 20 King took 18 minutes). The tutorial's King has 50% (version 169, was 70%).
@@ -204,6 +206,10 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 const FOE_GROW := 1.2
 
 var _live_t := randf() * 10.0
+## Version 577 (fix 5): this skeleton's own step speed, lean and hunch (crowd_variety.gd).
+var _gait := 1.0
+var _lean := 0.0
+var _hunch := 0.0
 var _live_step := 0.0
 var _live_rear := 0.0
 
@@ -219,11 +225,11 @@ func _liven(delta: float) -> void:
 	var moving := visual._moving and _frozen_left <= 0.0
 	_live_step = move_toward(_live_step, 1.0 if moving else 0.0, delta * 5.0)
 	_live_rear = move_toward(_live_rear, 1.0 if is_instance_valid(_swipe) else 0.0, delta * 4.0)
-	visual.position.y = absf(sin(_live_t * 8.5)) * 0.11 * _live_step + sin(_live_t * 2.4) * 0.02 * (1.0 - _live_step)
+	visual.position.y = absf(sin(_live_t * 8.5 * _gait)) * 0.11 * _live_step + sin(_live_t * 2.4) * 0.02 * (1.0 - _live_step)
 	if elite_move == "mender":
 		visual.position.y = MENDER_FLOAT + sin(_live_t * 2.2) * 0.09   # (v508: it floats; no steps)
-	visual.rotation.x = -0.17 * _live_step + 0.3 * _live_rear
-	visual.rotation.z = sin(_live_t * 4.25) * 0.09 * _live_step
+	visual.rotation.x = -0.17 * _live_step + 0.3 * _live_rear - _hunch
+	visual.rotation.z = sin(_live_t * 4.25 * _gait) * 0.09 * _live_step + _lean
 	if _whirl_left > 0.0:
 		# Version 556 (review of 552, fix 2, "the Whirlwind shows no payoff"): caught in the
 		# Barbarian's blades, a skeleton is lifted off its feet and tumbles round in the spin
@@ -334,6 +340,7 @@ func make_elite(pick := "") -> void:
 	# the Burst a quill-backed keg bomber, the Splitter a skeleton cracked in two, the Mender a
 	# hooded healer with a lantern staff, the Warded a crystal-armoured guard), so its own
 	# body names it and the code-built pieces stay off.
+	CrowdVariety.undo(self)   # (v577: an elite keeps its kind's own build, not a runt's)
 	var sculpted := _elite_sculpt()
 	visual.scale *= (Vector3.ONE * ELITE_SCULPT_SCALE) if sculpted else ELITE_BODY.get(elite_move, Vector3.ONE * 1.38)
 	# Version 372 (visual review fix 5): no purple wash. A purple glow round its edges and a

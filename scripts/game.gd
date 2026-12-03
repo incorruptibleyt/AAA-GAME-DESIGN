@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03h"
+const BUILD := "2026-12-03i"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5055,6 +5055,7 @@ func _next_wave() -> void:
 		for i in kinds.size():
 			if kinds[i] == "g" and i != first:
 				kinds[i] = "m"
+	_mix_pack(kinds)
 	var spots := _wave_spots(kinds.size())
 	for p in spots:
 		Fx.dust(p, 10)
@@ -5081,6 +5082,36 @@ func _next_wave() -> void:
 ## Free floor spots at least 4.5 away from the hero, spread around the room.
 ## Version 168: Bone Spitters dealt the most damage in the tutorial deaths of real new
 ## players (75 and 68 of their health). The tutorial has at most one a wave.
+## Version 577 (12-critic review of 567, fix 5: "F9 is a row of identical bombers"): no wave is
+## mostly one kind. Past two of a kind (two bombers at most, and fewer than half of any big
+## wave) the rest become the room's other kinds, in turn. A room of one kind stays as it is.
+func _mix_pack(kinds: Array) -> void:
+	var others := []
+	for k in kinds:
+		if not others.has(k):
+			others.append(k)
+	if others.size() < 2:
+		return
+	var cap_all := maxi(2, int(ceil(kinds.size() * 0.45)))
+	var seen := {}
+	var turn := 0
+	for i in kinds.size():
+		var k: String = kinds[i]
+		seen[k] = int(seen.get(k, 0)) + 1
+		var cap := 2 if k == "x" else cap_all
+		if int(seen[k]) <= cap:
+			continue
+		for j in others.size():
+			var o: String = others[(turn + j) % others.size()]
+			var o_cap := 2 if o == "x" else cap_all
+			if o != k and int(seen.get(o, 0)) < o_cap:
+				kinds[i] = o
+				seen[k] = int(seen[k]) - 1
+				seen[o] = int(seen.get(o, 0)) + 1
+				turn += j + 1
+				break
+
+
 func _one_spitter(kinds: Array) -> void:
 	if not first_run:
 		return
