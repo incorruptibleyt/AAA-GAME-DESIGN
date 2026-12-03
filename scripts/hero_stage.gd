@@ -20,6 +20,10 @@ var hide_shield := false
 ## The Knight's raised-shield stance hides his chest, so only the Heroes screen (where the
 ## hero, not the outfit, is on show) asks for it; Style and prize stages keep him open.
 var knight_block := false
+## Art list of the 567 review: on the Heroes screen each hero does a short move of their own
+## every few seconds (IDLE_MOVE), then goes back to their stance.
+var idle_moves := false
+var _flourish := 3.0
 var steps := false
 var back_angle := BACK   # (a grand set: from the side, so its mantle and crown both show)
 
@@ -406,6 +410,7 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 	_pivot.rotation.y = _rest()
 	_hold = 0.0
 	_time = 0.0
+	_flourish = 3.0
 	_reveal_t = -1.0
 	_settle = 0.0
 	_light(0.0, 0.0)
@@ -498,6 +503,9 @@ func _update_reveal(delta: float) -> void:
 ## raised shield, the Barbarian in a fighter's crouch, the Mage weaving a spell, the Rogue
 ## aiming the crossbow. (A looping copy, so the game's own one-shot animations are untouched.)
 const SIGNATURE := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "Spellcasting", "rogue": "1H_Ranged_Aiming"}
+## The short idle moves: the Knight bashes with his shield, the Barbarian takes a practice
+## swing, the Mage flicks a spell, the Rogue reloads the crossbow.
+const IDLE_MOVE := {"knight": "Block_Attack", "barbarian": "2H_Melee_Attack_Slice", "mage": "Spellcast_Shoot", "rogue": "1H_Ranged_Reload"}
 
 func _signature(id: String) -> void:
 	var n: String = SIGNATURE.get(id, "")
@@ -772,6 +780,13 @@ func _process(delta: float) -> void:
 	if _hold > 0.0:
 		_hold -= delta
 		return
+	if idle_moves and not show_back and _visual and _visual._anim:
+		_flourish -= delta
+		if _flourish <= 0.0:
+			_flourish = randf_range(5.5, 7.5)
+			var a := String(_visual._anim.current_animation)
+			if a == "" or a.begins_with("stage/") or a == str(_visual._anim_names.get("idle", "")):
+				_visual.play_named(str(IDLE_MOVE.get(str(_def.get("id", "")), "")))
 	var target := _rest() + sin(_time * 0.6) * (0.55 if show_back else 0.4)
 	_pivot.rotation.y = lerp_angle(_pivot.rotation.y, target, minf(1.0, delta * 2.0))
 
