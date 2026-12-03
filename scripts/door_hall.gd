@@ -122,17 +122,9 @@ func _doorway(x: float, col: Color, trim: Material, dark: Material, kind := "", 
 	d.position = Vector3(x, 0, WALL_Z)
 	add_child(d)
 	var hw := ARCH_W * 0.5
-	# the frame stands a little proud of the wall
-	for side: float in [-1.0, 1.0]:
-		U.box(d, Vector3(0.42, ARCH_H, 0.5), trim, Vector3(side * (hw + 0.21), ARCH_H * 0.5, 0.05))
-		# corbels: two steps closing the top corners, as a pointed arch built of blocks
-		U.box(d, Vector3(0.82, 0.5, 1.3), trim, Vector3(side * (hw - 0.41), ARCH_H - 0.25, -0.35))
-		U.box(d, Vector3(0.44, 0.5, 1.3), trim, Vector3(side * (hw - 0.22), ARCH_H - 0.75, -0.35))
-		U.box(d, Vector3(0.2, 0.45, 1.3), trim, Vector3(side * (hw - 0.1), ARCH_H - 1.22, -0.35))
-		# a block at the foot of each jamb
-		U.box(d, Vector3(0.6, 0.5, 0.66), trim, Vector3(side * (hw + 0.21), 0.25, 0.1))
-	U.box(d, Vector3(ARCH_W + 1.2, 0.62, 0.6), trim, Vector3(0, ARCH_H + 0.31, 0.08))
-	U.box(d, Vector3(0.62, 0.95, 0.7), trim, Vector3(0, ARCH_H + 0.36, 0.14))
+	# Version 588 (582 review, art ask 5: "the door hall is one model recoloured"): each
+	# place builds its doorways in its own shape (_frame below); the Crypt keeps its corbels.
+	_frame(d, FRAME.get(props, "corbel"), trim)
 	var gem := U.mat(col.lerp(Color(col.r * 0.6, col.g * 0.6, col.b * 0.6), 0.5), 0.3, 0.35)
 	_gems.append(gem)
 	var g := U.sphere(d, 0.2, gem, Vector3(0, ARCH_H + 0.4, 0.5))
@@ -198,6 +190,162 @@ func _doorway(x: float, col: Color, trim: Material, dark: Material, kind := "", 
 	l.position = Vector3(0, 1.3, 0.9)
 	d.add_child(l)
 	_lights.append(l)
+
+
+## Version 588: which doorway each place builds (by its "props"); any other: "corbel".
+const FRAME := {"ice": "round", "water": "round", "abyss": "round", "library": "lancet",
+	"ember": "forge", "foundry": "iron", "furnace": "iron", "sand": "pylon", "mine": "rock"}
+
+
+## The doorway's frame: its jambs, its head and what closes the corners above the opening.
+## (The gem in the keystone and the step are the same for all: they sit at ARCH_H.)
+func _frame(d: Node3D, kind: String, trim: Material) -> void:
+	var hw := ARCH_W * 0.5
+	match kind:
+		"round", "lancet":
+			_arch(d, trim, 0.0 if kind == "round" else 0.62)
+		"forge":
+			_forge(d)
+		"pylon":
+			_pylon(d, trim)
+		"rock":
+			_rock(d)
+		"iron":
+			_iron(d)
+		_:
+			# the frame stands a little proud of the wall
+			for side: float in [-1.0, 1.0]:
+				U.box(d, Vector3(0.42, ARCH_H, 0.5), trim, Vector3(side * (hw + 0.21), ARCH_H * 0.5, 0.05))
+				# corbels: two steps closing the top corners, as a pointed arch built of blocks
+				U.box(d, Vector3(0.82, 0.5, 1.3), trim, Vector3(side * (hw - 0.41), ARCH_H - 0.25, -0.35))
+				U.box(d, Vector3(0.44, 0.5, 1.3), trim, Vector3(side * (hw - 0.22), ARCH_H - 0.75, -0.35))
+				U.box(d, Vector3(0.2, 0.45, 1.3), trim, Vector3(side * (hw - 0.1), ARCH_H - 1.22, -0.35))
+				# a block at the foot of each jamb
+				U.box(d, Vector3(0.6, 0.5, 0.66), trim, Vector3(side * (hw + 0.21), 0.25, 0.1))
+			U.box(d, Vector3(ARCH_W + 1.2, 0.62, 0.6), trim, Vector3(0, ARCH_H + 0.31, 0.08))
+			U.box(d, Vector3(0.62, 0.95, 0.7), trim, Vector3(0, ARCH_H + 0.36, 0.14))
+
+
+## A true arch of wedge stones on two jambs with capitals: round (`e` 0) or pointed (each
+## half an arc centred `e` past the middle). Its crown meets ARCH_H; the corners above the
+## curve are filled with the wall behind the ring.
+func _arch(d: Node3D, trim: Material, e: float) -> void:
+	var hw := ARCH_W * 0.5
+	var r := hw + e
+	var rise := sqrt(r * r - e * e)
+	var ys := ARCH_H - rise   # where the arch springs
+	var t := 0.44
+	var fill := U.mat(look_wall(), 0.95)
+	for side: float in [-1.0, 1.0]:
+		U.box(d, Vector3(0.42, ys, 0.5), trim, Vector3(side * (hw + 0.21), ys * 0.5, 0.05))
+		U.box(d, Vector3(0.62, 0.5, 0.66), trim, Vector3(side * (hw + 0.21), 0.25, 0.1))
+		U.box(d, Vector3(0.66, 0.24, 0.62), trim, Vector3(side * (hw + 0.21), ys - 0.12, 0.08))   # capital
+		# the wedge stones, from the springing to the crown
+		var top := acos(clampf(e / r, -1.0, 1.0))
+		var n := 5
+		for k in n:
+			var a := (k + 0.5) / n * top
+			var dir := Vector3(-side * cos(a), sin(a), 0.0)
+			var c := Vector3(side * e, ys, 0.0) + dir * (r + t * 0.5)
+			var b := U.box(d, Vector3(t, r * top / n * 0.9, 0.5), trim, c + Vector3(0, 0, 0.05))
+			b.rotation.z = atan2(dir.y, dir.x)
+		# the wall closing the corner between the curve and the opening's square top
+		var steps := 10
+		var h := rise / steps
+		for k in steps:
+			var y := ys + (k + 0.5) * h
+			var dy := y - ys
+			var inner := (r - sqrt(maxf(r * r - dy * dy, 0.0))) - e   # how far in from the jamb the curve is
+			var w := clampf(inner, 0.0, hw)
+			if w > 0.01:
+				U.box(d, Vector3(w + 0.02, h + 0.02, 1.3), fill, Vector3(side * (hw - w * 0.5), y, -0.35))
+	U.box(d, Vector3(0.56, 0.86, 0.7), trim, Vector3(0, ARCH_H + 0.3, 0.14))   # keystone
+
+
+## Ember Catacomb and Foundry: a forge mouth. Black basalt jambs in two steps, magma running
+## in cracks down them and along a heavy lintel, iron teeth hanging under it.
+func _forge(d: Node3D) -> void:
+	var hw := ARCH_W * 0.5
+	var basalt := U.mat(Color(0.11, 0.095, 0.1), 0.9)
+	var magma := U.mat(Color(1.0, 0.36, 0.07), 0.5, 1.1)
+	var iron := U.mat(Color(0.36, 0.34, 0.37), 0.4)
+	for side: float in [-1.0, 1.0]:
+		U.box(d, Vector3(0.72, ARCH_H + 0.2, 0.7), basalt, Vector3(side * (hw + 0.46), (ARCH_H + 0.2) * 0.5, 0.0))
+		U.box(d, Vector3(0.3, ARCH_H, 0.5), basalt, Vector3(side * (hw - 0.05), ARCH_H * 0.5, 0.2))
+		# a crack of magma zig-zagging down the outer jamb's face
+		for k in 6:
+			var c := U.box(d, Vector3(0.11, 0.86, 0.04), magma, Vector3(side * (hw + 0.46) + (0.1 if k % 2 == 0 else -0.1), 0.55 + k * 0.78, 0.36))
+			c.rotation.z = 0.42 if k % 2 == 0 else -0.42
+	U.box(d, Vector3(ARCH_W + 2.0, 0.9, 0.85), basalt, Vector3(0, ARCH_H + 0.45, 0.05))
+	U.box(d, Vector3(ARCH_W + 1.4, 0.1, 0.04), magma, Vector3(0, ARCH_H + 0.32, 0.49))
+	U.box(d, Vector3(0.7, 1.05, 0.9), basalt, Vector3(0, ARCH_H + 0.45, 0.15))
+	for k in 7:
+		var tooth := U.cone(d, 0.09, 0.5, iron, Vector3(-hw + 0.22 + k * (ARCH_W - 0.44) / 6.0, ARCH_H - 0.5, 0.3))
+		tooth.rotation.x = PI
+
+
+## Sandfall Tomb: a temple pylon. Jambs that lean in as they rise, a turquoise inlay down
+## each, a flat lintel under a flared cornice and a winged sun around the gem.
+func _pylon(d: Node3D, trim: Material) -> void:
+	var hw := ARCH_W * 0.5
+	var inlay := U.mat(Color(0.18, 0.62, 0.68), 0.5, 0.3)
+	var gold := U.mat(Color(0.95, 0.74, 0.3), 0.35, 0.5)
+	for side: float in [-1.0, 1.0]:
+		var j := U.box(d, Vector3(0.6, ARCH_H + 0.1, 0.6), trim, Vector3(side * (hw + 0.3), ARCH_H * 0.5, 0.05))
+		j.rotation.z = side * 0.05
+		var s := U.box(d, Vector3(0.12, ARCH_H - 0.8, 0.04), inlay, Vector3(side * (hw + 0.3) - side * 0.12, ARCH_H * 0.5 - 0.1, 0.36))
+		s.rotation.z = side * 0.05
+		var w := U.box(d, Vector3(0.95, 0.16, 0.06), gold, Vector3(side * 0.62, ARCH_H + 0.36, 0.5))
+		w.rotation.z = -side * 0.16
+		var w2 := U.box(d, Vector3(0.7, 0.12, 0.06), gold, Vector3(side * 0.55, ARCH_H + 0.2, 0.5))
+		w2.rotation.z = -side * 0.1
+	U.box(d, Vector3(ARCH_W + 1.4, 0.62, 0.62), trim, Vector3(0, ARCH_H + 0.31, 0.08))
+	var c := U.box(d, Vector3(ARCH_W + 1.9, 0.36, 0.7), trim, Vector3(0, ARCH_H + 0.78, 0.16))
+	c.rotation.x = -0.3
+	U.box(d, Vector3(ARCH_W + 1.9, 0.14, 0.5), inlay, Vector3(0, ARCH_H + 1.0, 0.05))
+
+
+## Clockwork Foundry: a riveted iron portal. Plated jambs with brass rivets, a girder for a
+## lintel and a great brass cog over the doorway, half sunk in the wall.
+func _iron(d: Node3D) -> void:
+	var hw := ARCH_W * 0.5
+	var plate := U.mat(Color(0.3, 0.3, 0.33), 0.4)
+	var dark := U.mat(Color(0.14, 0.14, 0.16), 0.5)
+	var brass := U.mat(Color(0.85, 0.62, 0.28), 0.3, 0.3)
+	for side: float in [-1.0, 1.0]:
+		U.box(d, Vector3(0.56, ARCH_H, 0.55), plate, Vector3(side * (hw + 0.28), ARCH_H * 0.5, 0.05))
+		U.box(d, Vector3(0.14, ARCH_H, 0.6), dark, Vector3(side * (hw + 0.07), ARCH_H * 0.5, 0.05))
+		for k in 7:
+			for e: float in [-0.16, 0.16]:
+				U.sphere(d, 0.055, brass, Vector3(side * (hw + 0.28) + e, 0.4 + k * 0.75, 0.34))
+	U.box(d, Vector3(ARCH_W + 1.3, 0.24, 0.7), plate, Vector3(0, ARCH_H + 0.12, 0.05))
+	U.box(d, Vector3(ARCH_W + 1.3, 0.24, 0.7), plate, Vector3(0, ARCH_H + 0.68, 0.05))
+	U.box(d, Vector3(ARCH_W + 1.1, 0.4, 0.2), dark, Vector3(0, ARCH_H + 0.4, 0.05))
+	var cog := Node3D.new()
+	cog.position = Vector3(0, ARCH_H + 0.45, 0.42)
+	d.add_child(cog)
+	var hub := U.cylinder(cog, 0.48, 0.16, brass, Vector3.ZERO)
+	hub.rotation.x = PI * 0.5
+	for k in 10:
+		var a := k / 10.0 * TAU
+		var tooth := U.box(cog, Vector3(0.16, 0.2, 0.14), brass, Vector3(sin(a), cos(a), 0) * 0.55)
+		tooth.rotation.z = -a
+	var axle := U.cylinder(cog, 0.14, 0.22, dark, Vector3.ZERO)
+	axle.rotation.x = PI * 0.5
+
+
+## Amethyst Mine: a doorway hacked through the rock, rough boulders for jambs and head (its
+## timber frame and lantern stand in front, _frame_extras).
+func _rock(d: Node3D) -> void:
+	var hw := ARCH_W * 0.5
+	var rock := U.mat(look_wall().lightened(0.08), 0.95)
+	for side: float in [-1.0, 1.0]:
+		for k in 5:
+			var b := U.box(d, Vector3(0.7 + 0.12 * ((k + int(side)) % 3), 1.15, 0.75), rock, Vector3(side * (hw + 0.32 + 0.06 * (k % 2)), 0.55 + k * 1.05, 0.0))
+			b.rotation = Vector3(0.12 * (k % 3 - 1), 0.2 * side, 0.1 * ((k * 2 + 1) % 3 - 1))
+	for k in 4:
+		var b := U.box(d, Vector3(1.25, 0.75 + 0.1 * (k % 2), 0.8), rock, Vector3(-hw - 0.2 + k * 1.15, ARCH_H + 0.35 + 0.08 * (k % 2), 0.02))
+		b.rotation = Vector3(0.1 * (k % 2), 0.15 * (k - 1.5), 0.12 * ((k % 3) - 1))
 
 
 ## Light rising from beyond the threshold: bright at the foot, dark at the top (where the
@@ -442,8 +590,16 @@ func _frame_extras(d: Node3D, props: String, trim: Material, col: Color) -> void
 				for k in 3:
 					var b := U.box(d, Vector3(0.7 - k * 0.08, 0.14, 0.5), U.mat(cols[k], 0.8), Vector3(side * (hw + 0.1), top + 0.07 + k * 0.14, 0.12))
 					b.rotation.y = 0.2 * (k - 1) * side
-		"ice", "abyss":
-			# a peaked gable over the lintel, and icicles or star chips under it
+		"abyss":
+			# v588: stars caught round the arch, glowing (it shared the Ice gable before)
+			var star := U.mat(col.lerp(Color(0.85, 0.9, 1.0), 0.7), 0.2, 2.0)
+			for k in 9:
+				var a := -PI * 0.5 + k / 8.0 * PI
+				var p := Vector3(sin(a) * (hw + 0.5), ARCH_H - hw + cos(a) * (hw + 0.5), 0.4)
+				var st := U.sphere(d, 0.07 + 0.05 * (k % 2), star, p)
+				st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"ice":
+			# a peaked gable over the lintel, and icicles under it
 			for side: float in [-1.0, 1.0]:
 				var g := U.box(d, Vector3(hw + 0.9, 0.34, 0.5), trim, Vector3(side * (hw + 0.9) * 0.42, top + 0.5, 0.08))
 				g.rotation.z = -side * 0.5
