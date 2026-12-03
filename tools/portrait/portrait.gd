@@ -8,6 +8,7 @@ var _t := 0
 var dist := 8.6
 var px := 1024
 var elite := ""
+var jaw := false   # (opens the Crypt King's jaw for the picture)
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -16,6 +17,7 @@ func _initialize() -> void:
 		if a.begins_with("dist="): dist = float(a.substr(5))
 		if a.begins_with("px="): px = int(a.substr(3))
 		if a.begins_with("elite="): elite = a.substr(6)
+		if a == "jaw": jaw = true
 
 func _process(_d: float) -> bool:
 	_t += 1
@@ -63,6 +65,8 @@ func _stage() -> void:
 	if elite != "":
 		n.call("make_elite", elite)
 	n.set_process(false); n.set_physics_process(false)
+	if jaw:
+		KingJaw.shout(n, 99.0)
 
 	var aabb := _aabb(n)
 	_h = max(aabb.size.y, 0.5); _k = _h / 2.4

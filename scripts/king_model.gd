@@ -34,9 +34,12 @@ static func dress_ai(skel: Skeleton3D) -> bool:
 	for c in skel.get_children():
 		if c is MeshInstance3D:
 			(c as MeshInstance3D).visible = false
+	var jaw := _add_jaw(skel, root)   # (v571: the sculpt's jaw has its own bone, which the KayKit rig lacks)
 	mi.get_parent().remove_child(mi)
 	root.free()
 	skel.add_child(mi)
+	if jaw:
+		skel.add_child(jaw)
 	mi.skeleton = NodePath("..")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for i in mi.mesh.get_surface_count():
@@ -46,6 +49,33 @@ static func dress_ai(skel: Skeleton3D) -> bool:
 			sm.metallic = minf(sm.metallic, 0.2)   # no reflections in this renderer: full metal reads black
 			mi.set_surface_override_material(i, sm)
 	return true
+
+
+## Copies the sculpt's "jaw" bone (a child of "head") onto the KayKit skeleton, so the skin finds
+## it, and returns the KingJaw that opens it on roars and swings. Null for an older model.
+static func _add_jaw(skel: Skeleton3D, root: Node) -> KingJaw:
+	var src: Skeleton3D = null
+	for n in root.find_children("*", "Skeleton3D", true, false):
+		src = n
+		break
+	if src == null or src.find_bone("jaw") < 0 or skel.find_bone("head") < 0:
+		return null
+	var sj := src.find_bone("jaw")
+	var j := skel.find_bone("jaw")
+	if j < 0:
+		j = skel.get_bone_count()
+		skel.add_bone("jaw")
+		skel.set_bone_parent(j, skel.find_bone("head"))
+	var rest := src.get_bone_rest(sj)
+	skel.set_bone_rest(j, rest)
+	skel.set_bone_pose(j, rest)
+	var jw := KingJaw.new()
+	jw.name = "KingJaw"
+	jw.bone = j
+	jw.rest = rest.basis.get_rotation_quaternion()
+	# the hinge turns about the body's side-to-side axis, written in the jaw bone's own frame
+	jw.axis = (src.get_bone_global_rest(sj).basis.inverse() * Vector3.RIGHT).normalized()
+	return jw
 
 
 static func _first_mesh(n: Node) -> MeshInstance3D:

@@ -52,6 +52,7 @@ func _think(hero: Hero, delta: float) -> void:
 	if not _started:
 		_started = true
 		Sfx.play(roar_sound)
+		KingJaw.shout(self, 1.1)
 		Game.shake(0.5)
 		_brain()
 	if not _enraged and health < max_health * 0.5:
@@ -130,6 +131,7 @@ const RUSH_REST := 0.35
 const RUSH_HIT := 20.0
 func _royal_rush() -> void:
 	Sfx.play(roar_sound, 0.7)
+	KingJaw.shout(self, 1.1)
 	var tutorial: bool = Game.first_run and Game.floor_num == 1
 	for i in (2 if tutorial else 3):
 		if not _alive():
@@ -204,6 +206,7 @@ func _meteors() -> void:
 func _summon() -> void:
 	visual.attack(true)
 	Sfx.play(roar_sound, 0.6)
+	KingJaw.shout(self, 1.1)
 	var n := 4 if _enraged else 2
 	for i in n:
 		if Game.alive_enemies >= 7:
@@ -229,6 +232,7 @@ func _kings_leap() -> void:
 	var warn := 0.85 if _enraged else 1.05
 	visual.attack(true)
 	Sfx.play(roar_sound, 0.5, 1.25)
+	KingJaw.shout(self, 1.1)
 	track(Telegraph.circle(spot, LEAP_R, warn, Callable()))
 	var from := global_position
 	var t := 0.0
@@ -280,6 +284,7 @@ func _spikes(o: Vector3, d: Vector3) -> void:
 
 func _on_death() -> void:
 	Sfx.play(roar_sound, 0.8)
+	KingJaw.shout(self, 1.1)
 	Game.hit_stop(0.25)
 	Game.shake(0.8)
 	for i in 4:
