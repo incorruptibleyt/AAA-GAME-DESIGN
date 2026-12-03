@@ -91,9 +91,17 @@ static func _shape_of(skel: Skeleton3D) -> BodyShape:
 
 
 ## Older or fresher bones: each skeleton's colours a shade lighter or darker, warmer or cooler.
+## Version 584 (review of 582, fix 1): the tinted copies are kept here (5 shades x 3 warmths
+## per bone material) and shared, not one fresh copy per skeleton. Fresh copies were freed while
+## the renderer still used them ("Parameter material is null" in every run since v577), and
+## each one was another material for the phone to draw.
+static var _aged := {}
+
 static func _age(model: Node, r: RandomNumberGenerator) -> void:
-	var v := r.randf_range(0.74, 1.06)
-	var warm := r.randf_range(-0.1, 0.12)
+	var vi := r.randi() % 5
+	var wi := r.randi() % 3
+	var v: float = [0.76, 0.84, 0.92, 0.99, 1.05][vi]
+	var warm: float = [-0.09, 0.01, 0.11][wi]
 	var mul := Color(v * (1.0 + warm), v, v * (1.0 - warm))
 	for n in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -102,8 +110,13 @@ static func _age(model: Node, r: RandomNumberGenerator) -> void:
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(i)
 			if m is StandardMaterial3D:
-				var sm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
-				sm.albedo_color = Color(sm.albedo_color.r * mul.r, sm.albedo_color.g * mul.g, sm.albedo_color.b * mul.b, sm.albedo_color.a)
+				var key := "%d|%d|%d" % [m.get_instance_id(), vi, wi]
+				var sm: StandardMaterial3D = _aged.get(key)
+				if sm == null:
+					sm = (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+					sm.albedo_color = Color(sm.albedo_color.r * mul.r, sm.albedo_color.g * mul.g, sm.albedo_color.b * mul.b, sm.albedo_color.a)
+					_aged[key] = sm
+					_aged["src" + key] = m   # (holds the source too, so its id is never reused)
 				mi.set_surface_override_material(i, sm)
 
 
