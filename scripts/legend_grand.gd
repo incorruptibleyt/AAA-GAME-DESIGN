@@ -243,6 +243,7 @@ func _sit() -> void:
 ## scepter (LegendEmperor.scepter), upright in his right hand, and the hero's weapons are put
 ## away (the Knight's sword ran through his arm). In a run the hero keeps their weapon.
 var _scepter: Node3D
+const SCEPTER_OUT := 0.3
 var _hand := -1
 var _skel: Skeleton3D
 func _hold_scepter() -> void:
@@ -266,7 +267,11 @@ func _hold_scepter() -> void:
 					(w as Node3D).visible = false
 	var at := _skel.global_transform * _skel.get_bone_global_pose(_hand)
 	var s := v.global_transform.basis.get_scale().y
-	_scepter.global_transform = Transform3D(v.global_transform.basis.orthonormalized().scaled(Vector3.ONE * s), at.origin - v.global_transform.basis.y.normalized() * LegendEmperor.SCEPTER_GRIP * s)
+	# (v583, review of 582: "a skull clipping the crown": the scepter stands out beside the
+	# throne's arm, its skull clear of the crown, the hand reaching out to it)
+	var bx := v.global_transform.basis
+	var out_dir := (bx.x.normalized() * signf((v.global_transform.affine_inverse() * at.origin).x)) if absf((v.global_transform.affine_inverse() * at.origin).x) > 0.01 else -bx.x.normalized()
+	_scepter.global_transform = Transform3D(bx.orthonormalized().scaled(Vector3.ONE * s), at.origin - bx.y.normalized() * LegendEmperor.SCEPTER_GRIP * s + out_dir * SCEPTER_OUT * s)
 
 
 func _exit_tree() -> void:

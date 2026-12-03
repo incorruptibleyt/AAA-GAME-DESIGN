@@ -36,7 +36,7 @@ static var _stone: StandardMaterial3D
 static func _mats() -> void:
 	if _bone:
 		return
-	_bone = _hero_mat(Color(0.93, 0.88, 0.76), 0.55, 0.0)
+	_bone = _hero_mat(Color(0.93, 0.83, 0.63), 0.55, 0.0)   # (v583: warm enough that the Knight's blued-steel paint leaves it bone)
 	_bone.rim_enabled = true
 	_bone.rim = 0.3
 	_bone.rim_tint = 0.4
@@ -115,7 +115,7 @@ static func _skull_parts() -> Array:
 	return _skull_meshes
 
 
-static func skull(parent: Node3D, size: float, pos: Vector3, glow := true, mat: Material = null) -> Node3D:
+static func skull(parent: Node3D, size: float, pos: Vector3, glow := true, mat: Material = null, with_jaw := true) -> Node3D:
 	_mats()
 	var s := Node3D.new()
 	s.position = pos
@@ -129,6 +129,8 @@ static func skull(parent: Node3D, size: float, pos: Vector3, glow := true, mat: 
 		k.position = Vector3(0, -1.66 / 0.87, 0)
 		s.add_child(k)
 		for i in 3:
+			if i == 1 and not with_jaw:
+				continue
 			var mi := MeshInstance3D.new()
 			mi.mesh = parts[i]
 			mi.material_override = m if i < 2 else (_eye if glow else _dark)
@@ -445,6 +447,16 @@ static func breastplate(skel: Skeleton3D) -> void:
 			rib.rotation.z = sd * -0.28
 			U.sphere(p, 0.035, _bone, Vector3(sd * (0.06 + w), y - sd * sd * 0.05, 0.02))
 	skull(p, 0.17, Vector3(0, 0.02, 0.1))
+	# v583 (review of 582: "a bone mantle"): long bones fanned from the neck over the shoulders
+	# and down the back, gold at the knuckles, over the ermine.
+	var neck := Vector3(0, 0.26, -0.27)
+	for k in 9:
+		var th := deg_to_rad(68.0 + 224.0 * k / 8.0)
+		var d := Vector3(sin(th), 0, cos(th))
+		var a := neck + d * 0.24 + Vector3(0, 0.06, 0)
+		var b := neck + d * (0.62 if k % 2 == 0 else 0.52) + Vector3(0, -0.3 if absf(d.x) > 0.6 else -0.42, 0)
+		long_bone(p, a, b, 0.045 if k % 2 == 0 else 0.038)
+		U.sphere(p, 0.034, _gold, a)
 	# the ermine collar: a thick ring of white fur with black tails
 	var fur := _hero_mat(Color(0.97, 0.96, 0.93), 1.0, 0.0)
 	var col := Node3D.new()
@@ -483,19 +495,26 @@ static func crown(id: String, y: float) -> Node3D:
 	# crimson back behind it), and the gold arches stand on the velvet, a little thicker.
 	var dome_h := dome_r * (1.3 if id == "knight" else 1.16)
 	var base := y - 0.2   # (where the coif sits, see HeroStyle.CAP_Y)
+	# v583 (12-critic review of 582: "ends on a bald head with a skull clipping the crown"):
+	# the hero wears the top of a great skull as a helm, its burning sockets over the brow and
+	# its upper teeth along the forehead, the hero's own face looking out from under it; the
+	# crown sits on its crown, the old velvet dome only a cap inside the band.
+	var helm := skull(c, dome_r * HELM_SIZE, Vector3(0, base + dome_r * HELM_Y, dome_r * HELM_Z), true, null, false)
+	helm.name = "SkullHelm"
+	var band_y := base + dome_r * BAND_Y
+	var r := dome_r * BAND_R
 	var cap := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = dome_r
-	sm.height = dome_h
+	sm.radius = r * 0.95
+	sm.height = r * 0.95 * 1.1
 	sm.is_hemisphere = true
 	sm.radial_segments = 24
 	sm.rings = 8
 	cap.mesh = sm
 	cap.material_override = _cap_velvet()
-	cap.position = Vector3(0, base, 0)
+	cap.position = Vector3(0, band_y, 0)
 	c.add_child(cap)
-	var band_y := base + 0.1
-	var r := dome_r * sqrt(1.0 - pow(0.1 / dome_h, 2.0)) + 0.03
+	dome_h = r * 0.95 * 1.1 + (band_y - base)
 	var band := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = r
@@ -509,15 +528,16 @@ static func crown(id: String, y: float) -> Node3D:
 	band.material_override = _gold
 	band.position = Vector3(0, band_y, 0)
 	c.add_child(band)
-	# Five little skulls round the band, the front one biggest; gold spikes between them.
+	# Four little skulls round the band (the helm's face is the front); gold spikes between.
 	for i in 5:
 		var a := TAU * i / 5.0
 		var out := Vector3(sin(a), 0, cos(a))
-		var holder := Node3D.new()
-		holder.position = out * (r + 0.03) + Vector3(0, band_y + 0.04, 0)
-		holder.rotation.y = a
-		c.add_child(holder)
-		skull(holder, 0.4 if i == 0 else 0.24, Vector3(0, 0.06, 0) if i == 0 else Vector3.ZERO)   # (v469: the front one a crest over the face)
+		if i > 0:
+			var holder := Node3D.new()
+			holder.position = out * (r + 0.03) + Vector3(0, band_y + 0.04, 0)
+			holder.rotation.y = a
+			c.add_child(holder)
+			skull(holder, 0.22, Vector3.ZERO)
 		var b := a + TAU / 10.0
 		var spike := Node3D.new()
 		spike.position = Vector3(sin(b), 0, cos(b)) * r + Vector3(0, band_y + 0.07, 0)
@@ -525,6 +545,11 @@ static func crown(id: String, y: float) -> Node3D:
 		c.add_child(spike)
 		spike.rotate_object_local(Vector3.RIGHT, 0.18)
 		U.cone(spike, 0.05, 0.3, _gold, Vector3.ZERO)
+	var front := Node3D.new()   # the tallest spike at the front, over the helm's brow
+	front.position = Vector3(0, band_y + 0.08, r)
+	c.add_child(front)
+	U.cone(front, 0.065, 0.42, _gold, Vector3.ZERO)
+	U.sphere(front, 0.055, _eye, Vector3(0, 0.05, 0.05)).set_meta("fx", true)
 	# Two gold arches crossing over the cap, and a gold skull where they meet.
 	var top := base + dome_h + 0.05
 	for turn in [0.0, PI / 2.0]:
@@ -560,6 +585,13 @@ static func _cap_velvet() -> StandardMaterial3D:
 		_cap_mat.emission_energy_multiplier = 0.25
 	return _cap_mat
 
+
+## The skull helm (v583), in units of the crown's dome radius.
+const HELM_SIZE := 1.95
+const HELM_Y := 0.78
+const HELM_Z := 0.02
+const BAND_Y := 1.42
+const BAND_R := 0.6
 
 const EMPEROR_MASK := 0.7   # (v439: 0.88 was bigger than the body, critics: "hides the hero")
 const MASK_Y := -0.36
@@ -597,32 +629,33 @@ static func _arch_mesh(r: float, h: float) -> Mesh:
 ## holds it (GRIP up from its foot), and on top a big skull wearing a gold crown of spikes,
 ## its eyes burning, over a ring of gold fangs. Its foot rests on the throne's step.
 const SCEPTER_GRIP := 0.95
+const SCEPTER_DROP := 0.0   # (v583: the scepter's skull rose into the crown on the throne)
 static func scepter() -> Node3D:
 	_mats()
 	var t := Node3D.new()
 	t.name = "BoneScepter"
-	long_bone(t, Vector3(0, 0.05, 0), Vector3(0, 1.95, 0), 0.055)
+	long_bone(t, Vector3(0, 0.05, 0), Vector3(0, 1.95 - SCEPTER_DROP, 0), 0.055)
 	U.sphere(t, 0.1, _gold, Vector3(0, 0.03, 0))   # the gold foot
-	for y in [0.42, 1.5]:
+	for y in [0.42, 1.5 - SCEPTER_DROP]:
 		U.cylinder(t, 0.08, 0.08, _gold, Vector3(0, y, 0))   # gold bands
 	U.cylinder(t, 0.072, 0.26, _velvet, Vector3(0, SCEPTER_GRIP - 0.13, 0))   # the grip, wrapped in crimson
 	for y in [SCEPTER_GRIP - 0.15, SCEPTER_GRIP + 0.13]:
 		U.cylinder(t, 0.085, 0.035, _gold, Vector3(0, y, 0))
 	# A ring of gold fangs curling up round the skull's jaw.
-	U.cylinder(t, 0.2, 0.07, _gold, Vector3(0, 1.98, 0))
+	U.cylinder(t, 0.2, 0.07, _gold, Vector3(0, 1.98 - SCEPTER_DROP, 0))
 	for i in 7:
 		var a := TAU * i / 7.0
 		var f := Node3D.new()
-		f.position = Vector3(sin(a) * 0.18, 2.02, cos(a) * 0.18)
+		f.position = Vector3(sin(a) * 0.18, 2.02 - SCEPTER_DROP, cos(a) * 0.18)
 		f.rotation = Vector3(cos(a) * 0.55, 0, -sin(a) * 0.55)
 		t.add_child(f)
 		U.cone(f, 0.05, 0.28, _gold, Vector3.ZERO)
-	skull(t, 0.66, Vector3(0, 2.36, 0)).rotate_y(PI)
+	skull(t, 0.56, Vector3(0, 2.3 - SCEPTER_DROP, 0)).rotate_y(PI)
 	# The skull's crown: a gold band with five spikes, the front one tallest.
-	U.cylinder(t, 0.29, 0.1, _gold, Vector3(0, 2.6, -0.02))
+	U.cylinder(t, 0.23, 0.08, _gold, Vector3(0, 2.47 - SCEPTER_DROP, -0.02))
 	for i in 5:
 		var a := TAU * i / 5.0
-		U.cone(t, 0.07, 0.3 if i == 0 else 0.22, _gold, Vector3(sin(a) * 0.25, 2.69, cos(a) * 0.25 - 0.02))
+		U.cone(t, 0.06, 0.24 if i == 0 else 0.17, _gold, Vector3(sin(a) * 0.2, 2.55 - SCEPTER_DROP, cos(a) * 0.2 - 0.02))
 	for mi in t.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fx(t)

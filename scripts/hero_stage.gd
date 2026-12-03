@@ -54,6 +54,9 @@ var _env: Environment
 var _sparks: CPUParticles3D
 var _tall := false
 var _wide := false   # holding a great two-handed weapon (version 230)
+## v583 (review of 582: the Bone Emperor's moment ended cut off at the brow): a hero seated
+## on the Emperor's throne sits higher and wears a tall crown, framed whole.
+var _seated := false
 var _duo := false   # a Legend finisher is on show, on a skeleton beside the hero (version 397)
 var _time := 0.0
 ## The reveal under way: seconds into it (-1 for none), how long it lasts, and the slot.
@@ -214,6 +217,8 @@ func _framing_far() -> Array:
 		return [Vector3(-0.45, 1.5 + y, 6.4 + y * 4.0), Vector3(-0.45, 0.92 + y, 0)]
 	if fit_weapon:
 		return [Vector3(-0.45, 1.65, 6.7), Vector3(-0.45, 1.0, 0)]
+	if _seated:
+		return [Vector3(0, 2.05, 7.4), Vector3(0, 1.5, 0)]
 	if _tall:
 		return [Vector3(0, 1.6, 6.0), Vector3(0, 1.1, 0)]
 	return [Vector3(0, 1.45, 5.2), Vector3(0, 0.95, 0)]
@@ -253,6 +258,8 @@ func _zoomed(slot: String) -> Array:
 			# (v552, review of 539 fix 10: from 4.4 m the title cut the Barbarian's helmet
 			# off; a step back and a little lower, head to ring with room above)
 			return [Vector3(0, 3.0, 5.5), Vector3(0, 0.55, 0)]
+	if _seated:
+		return [Vector3(0, 2.2, 6.0), Vector3(0, 1.75, 0)]
 	if _tall:
 		return [Vector3(0, 1.55, 5.0), Vector3(0, 1.2, 0)]
 	return [Vector3(0, 1.35, 4.6), Vector3(0, 1.0, 0)]
@@ -383,6 +390,7 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		if str(n.name) in ["2H_Sword", "2H_Axe"] and (n as Node3D).visible and (n.get_parent() as Node3D).visible:
 			_wide = true
 	_duo = str(def.get("style", {}).get("legend", {}).get("finisher", "")) != ""
+	_seated = str(def.get("style", {}).get("legend", {}).get("grand", "")) == "emperor" and not show_back
 	_frame_camera(tall)
 	if def.has("aura"):
 		if str(def.aura.get("motif", "")) != "souls":   # (v477: souls rise as real souls on the pedestal, LookFx.soul_rise)
