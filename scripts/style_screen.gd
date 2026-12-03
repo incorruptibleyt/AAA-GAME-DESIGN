@@ -122,6 +122,9 @@ func _init() -> void:
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
 	_scroll.add_child(_grid)
+	# Version 608 (review of 598, fix 10: "the wide phone gets the tall layout squeezed"): four
+	# cards a row when the window is wide enough for four of the usual size.
+	_scroll.resized.connect(func(): _grid.columns = Hud.grid_cols(_scroll.size.x, 3))
 	# Version 122: BACK bottom-left, the other action on the right, as on every screen.
 	var back := Hud.button("BACK", 24)
 	back.custom_minimum_size = Vector2(180, 72)

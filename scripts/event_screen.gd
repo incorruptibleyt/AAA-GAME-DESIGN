@@ -1215,15 +1215,31 @@ func _grow_head() -> void:
 	if _head_box == null or _moon == null:
 		return
 	var extra := clampf(get_viewport_rect().size.y - 960.0, 0.0, 300.0)
-	if absf(extra - _grown) < 1.0:
+	if absf(extra - _grown) < 1.0 and _grown >= 0.0:
 		return
 	_grown = extra
 	_head_box.custom_minimum_size.y = 400.0 + extra * 0.6
-	var r := 150.0 + extra * 0.25
+	# (v608: the moon a little smaller, so the set's labels stand clear of its ring)
+	var r := 128.0 + extra * 0.2
 	_moon.offset_left = -r
 	_moon.offset_right = r
-	_moon.offset_top = 46.0 + extra * 0.1
+	_moon.offset_top = 64.0 + extra * 0.12
 	_moon.offset_bottom = _moon.offset_top + r * 2.0
+	# Version 608 (review of 598, fix 10: "on the tall phone, empty bands above the SET line"):
+	# the spare height goes to the set: the hero wearing it stands taller (drawn sharp at its
+	# new size), and the pieces spread down either side of them.
+	var sw := 220.0 + extra * 0.15   # (the pieces keep their columns either side)
+	var sh := 272.0 + extra * 0.45
+	_set_stage.offset_left = -sw * 0.5
+	_set_stage.offset_right = sw * 0.5
+	_set_stage.offset_top = 96.0 + extra * 0.08
+	_set_stage.offset_bottom = _set_stage.offset_top + sh
+	_set_stage.custom_minimum_size = Vector2(sw, sh)
+	_set_stage.fit_to(Vector2(sw, sh))
+	for i in _badges.size():
+		var v: VBoxContainer = _badges[i]
+		v.offset_top = (96.0 + extra * 0.08) if i < 2 else (232.0 + extra * 0.42)
+		v.offset_bottom = v.offset_top + 130.0
 
 
 func _process(delta: float) -> void:

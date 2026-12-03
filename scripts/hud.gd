@@ -7672,11 +7672,18 @@ func _fill_shop(rows: Array, coins: int) -> void:
 				_armory_rows.add_child(_shop_card(r, coins))
 
 
+## Version 608 (review of 598, fix 10): how many cards a row a list `width` wide holds, at
+## least `base` (3 on a usual phone, 4 on a wide one), each card about as wide as on a phone.
+static func grid_cols(width: float, base := 3) -> int:
+	return maxi(base, int(floor((width + 8.0) / 160.0)))
+
+
 ## Version 418: the Vault blessings you own, as a grid of collected badges.
 func _badge_grid(have: Array) -> Control:
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grid.columns = 3
+	# (v608: four a row on a wide phone; the tenth badge was cut in half under three rows)
+	grid.columns = grid_cols(get_viewport().get_visible_rect().size.x - 60.0, 3)
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	for r: Dictionary in have:
