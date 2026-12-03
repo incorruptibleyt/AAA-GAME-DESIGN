@@ -304,6 +304,7 @@ var _one_by_one_coins := 0
 ## Shows the screen with `waiting` drops to open.
 func open_screen(waiting: int, is_casket := false) -> void:
 	casket = is_casket
+	_plain_stage()
 	_one_by_one = 0
 	_one_by_one_coins = 0
 	_offer = {}
@@ -336,6 +337,7 @@ func close() -> void:
 		_finish()   # the prize was already given; show it before leaving
 		return
 	_land_all()
+	_end_seal()
 	_show_look(false)
 	_look.show_back = false
 	_look.front_turn = 0.0
@@ -379,6 +381,7 @@ func reveal_feats(list: Array) -> void:
 	if list.is_empty():
 		return
 	_offer = {}
+	_plain_stage()
 	_feat_queue = list.duplicate()
 	_feat_mode = true
 	visible = true
@@ -442,6 +445,15 @@ func show_offer(o: Dictionary) -> void:
 	# knight's shield stood right over the face and chest it was selling)
 	_look.hide_shield = legend or (o.look.size() >= 1 and str(o.look[0]) != "hold")
 	_look.steps = slot == "steps"
+	# Version 606 (12-critic review of 598, fix 8): each look on sale in a place of its own,
+	# the Vault's by price, the Bazaar's by what they are (MenuBackdrop), and the hero on a
+	# pedestal that says the price (HeroStage.set_pedestal).
+	_end_seal()
+	var full := int(o.get("full", o.price))
+	MenuBackdrop.of(self).set_look(offer_place(o, full, slot))
+	_look.set_pedestal(("sky" if slot == "wings" else ("dais" if full >= THRONE_PRICE else ("gold" if full >= TREASURY_PRICE else ""))) if legend else "")
+	if full > int(o.price) and not o.get("owned", false):
+		_count.text = "%s  ·  %d%% off today" % [str(o.kind), roundi(100.0 * (1.0 - float(o.price) / float(full)))]
 	_show_look(true)
 	_wear.visible = true
 	_offer_buttons()
@@ -508,14 +520,46 @@ func _lock_wear(on: bool) -> void:
 		_wear_pad.position = Vector2(w * 0.5 - tw * 0.5 - 58.0, h * 0.5 - 27.0)
 
 
+## Version 606: where a look on sale stands. The Legend Vault by price (wings under the
+## sky); the Bazaar by the look itself; anything else in the treasure cave.
+const TREASURY_PRICE := 100000
+const THRONE_PRICE := 400000
+const PLACE_OF := {"sunforged": "forge", "tidecaller": "sea", "abyssal": "sea", "nightbloom": "grove",
+	"fireflies": "grove", "toxic": "plague", "plaguebone": "plague", "bubbles": "plague", "prism": "frost",
+	"snowfall": "frost", "antlers": "bone", "phantom_horns": "bone", "bone_crown": "bone",
+	"golden_souls": "vault", "gilded": "vault", "wisp": "teal", "spectral": "teal", "eclipse": "curse",
+	"voidsteel": "curse"}
+
+static func offer_place(o: Dictionary, full: int, slot: String) -> String:
+	if o.get("legend", false):
+		if slot == "wings":
+			return "sky"
+		return "throne" if full >= THRONE_PRICE else ("treasury" if full >= TREASURY_PRICE else "vault")
+	var look: Array = o.get("look", [])
+	return str(PLACE_OF.get(str(look[1]) if look.size() >= 2 else "", "cave"))
+
+
+## Back to the treasure cave and the plain drum (the Bone Drops and feat reveals).
+func _plain_stage() -> void:
+	MenuBackdrop.of(self).set_look("cave")
+	if _look:
+		_look.set_pedestal("")
+
+
 ## Bought: coins fly out of the purse, and BUY turns into WEAR IT.
 func offer_bought(coins_left: int) -> void:
 	_offer.owned = true
 	var legend: bool = _offer.get("legend", false)
 	if legend:
 		_offer.worn = false   # (v469: WEAR IT ends the moment; Game._legend_buy no longer wears it)
+		_seal_moment(coins_left)
+		return
 	_set_purse(coins_left)
 	_offer_buttons()
+	_unlocked(legend)
+
+
+func _unlocked(legend: bool) -> void:
 	_head.text = "UNLOCKED!" if legend else "YOURS!"
 	_flash = 1.0 if legend else 0.8
 	_pop = 1.0
@@ -527,6 +571,98 @@ func offer_bought(coins_left: int) -> void:
 		Input.vibrate_handheld(60 if not legend else 140)
 	if legend:
 		_vault_moment()
+
+
+## Version 606 (12-critic review of 598, fix 8: "the unlock has no build-up: UNLOCKED!, the
+## name and Yours for good are on screen from the first frame; the purse reads 200,000 from
+## the first frame to the last"): a Vault look comes sealed. The name and words go, the hero
+## goes dim behind a gold seal on crossed chains, and coins pour out of the purse into it
+## while the purse counts down; it cracks and shakes as the last coins go in, then bursts,
+## and only then the hero, UNLOCKED! and the name. The dearer the look, the longer it holds.
+var _seal: _VaultSeal
+var _seal_tw: Tween
+
+func _seal_moment(coins_left: int) -> void:
+	var from := _purse_shown
+	var full := int(_offer.get("full", _offer.get("price", 0)))
+	var hold := 1.0 if full < TREASURY_PRICE else (1.35 if full < THRONE_PRICE else 1.8)
+	_end_seal()
+	_wear.disabled = true
+	_wear.modulate.a = 0.0
+	_action.disabled = true
+	_save_bar.visible = false
+	_head.text = "BREAKING THE SEAL"
+	_rarity.modulate.a = 0.0
+	_prize.modulate.a = 0.0
+	_look.modulate = Color(0.4, 0.38, 0.45)
+	_seal = _VaultSeal.new()
+	Hud.full(_seal)
+	add_child(_seal)
+	move_child(_seal, get_child_count() - 1)
+	var lr := _look.get_global_rect()
+	_seal.centre = lr.get_center() - get_global_rect().position + Vector2(0, lr.size.y * 0.04)
+	_seal.radius = minf(lr.size.x, lr.size.y) * 0.3
+	_seal.purse_at = _purse_icon.get_global_rect().get_center() - get_global_rect().position
+	var n := 14 if hold < 1.3 else (20 if hold < 1.7 else 26)
+	for i in n:
+		_seal.throw_coin(0.2 + hold * float(i) / n)
+	Sfx.play("chest_rattle", 0.7, 0.9)
+	var tw := create_tween()
+	_seal_tw = tw
+	tw.tween_property(_seal, "appear", 1.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var drain := func(k: float) -> void:
+		var shown := roundi(lerpf(from, coins_left, k))
+		if shown != _purse_shown:
+			_purse_shown = shown
+			_purse_label.text = Hud.thousands(shown)
+		if _seal == null:
+			return
+		_seal.cracks = k
+		_seal.shake = k * k
+		var tick := int(k * n)
+		if tick > _ticks:
+			_ticks = tick
+			Sfx.play("chest_tick" if Sfx.has("chest_tick") else "coin", 0.45, 0.9 + 0.5 * k)
+	tw.tween_method(drain, 0.0, 1.0, hold).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		_set_purse(coins_left)
+		if _seal == null:
+			return
+		_seal.broken = 0.0
+		Sfx.play("chest_snap" if Sfx.has("chest_snap") else "boom", 1.0)
+		Sfx.play("boom", 0.5)
+		_look.modulate = Color.WHITE
+		_action.disabled = false
+		_offer_buttons()   # (WEAR IT, and "Yours for good" under the name)
+		_prize.modulate.a = 0.0
+		_unlocked(true)
+		_rarity.pivot_offset = _rarity.size * 0.5
+		_rarity.scale = Vector2(1.35, 1.35)
+		var nt := create_tween()
+		nt.tween_interval(0.15)
+		nt.tween_property(_rarity, "modulate:a", 1.0, 0.2)
+		nt.parallel().tween_property(_rarity, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		nt.tween_property(_prize, "modulate:a", 1.0, 0.3))
+	tw.tween_property(_seal, "broken", 1.0, 0.8).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func() -> void:
+		if _seal != null and is_instance_valid(_seal):
+			_seal.queue_free()
+		_seal = null)
+	_ticks = 0
+
+
+func _end_seal() -> void:
+	if _seal_tw != null and _seal_tw.is_valid():
+		_seal_tw.kill()
+	_seal_tw = null
+	if _seal != null and is_instance_valid(_seal):
+		_seal.queue_free()
+	_seal = null
+	_rarity.modulate.a = 1.0
+	_rarity.scale = Vector2.ONE
+	_prize.modulate.a = 1.0
+	_look.modulate = Color.WHITE
+	_action.disabled = false
 
 
 ## Version 469 (review of 456, fix 10, "a vault unlock moment ending on WEAR IT"): a Legend
@@ -603,6 +739,145 @@ class _VaultRing extends Control:
 		var burst := 1.0 - smoothstep(0.0, 0.18, t)
 		if burst > 0.0:
 			draw_circle(centre, 160.0 * burst, Color(1.0, 0.95, 0.8, burst * 0.5))
+
+
+## Version 606 (12-critic review of 598, fix 8: "the unlock has no build-up: UNLOCKED!, the
+## name and Yours for good are on screen at the first frame, and the purse reads 200,000
+## from first frame to last"): the Vault's seal over the hero. Coins stream out of the purse
+## into it while the purse counts down; it cracks, shakes and bursts, and only then does
+## the hero step out with the name. A dearer look holds the seal longer.
+class _VaultSeal extends Control:
+	var centre := Vector2.ZERO
+	var radius := 150.0
+	var purse_at := Vector2.ZERO
+	var cracks := 0.0      # 0 whole .. 1 about to burst
+	var broken := -1.0     # -1 whole; 0..1 the shards flying out
+	var shake := 0.0
+	var appear := 0.0      # 0..1 it drops in
+	var coins: Array[Dictionary] = []
+	var _t := 0.0
+	var _seed := 0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_seed = randi()
+
+	func _process(delta: float) -> void:
+		_t += delta
+		for i in range(coins.size() - 1, -1, -1):
+			var c: Dictionary = coins[i]
+			c.t += delta
+			if c.t >= c.dur:
+				coins.remove_at(i)
+		queue_redraw()
+
+	func throw_coin(delay: float) -> void:
+		coins.append({"t": -delay, "dur": 0.42, "lift": randf_range(60.0, 150.0), "x": randf_range(-40.0, 40.0)})
+
+	func _draw() -> void:
+		var gold := Color(1.0, 0.8, 0.3)
+		var deep := Color(0.42, 0.22, 0.05)
+		var c := centre + Vector2(sin(_t * 61.0), cos(_t * 47.0)) * 7.0 * shake
+		# coins streaming from the purse up into the seal
+		for k: Dictionary in coins:
+			if k.t < 0.0:
+				continue
+			var f: float = k.t / k.dur
+			var mid := purse_at.lerp(c, 0.5) + Vector2(k.x, -k.lift)
+			var p := purse_at.lerp(mid, f).lerp(mid.lerp(c, f), f)
+			var sx := absf(cos(k.t * 14.0))
+			draw_set_transform(p, 0.0, Vector2(maxf(0.25, sx), 1.0) * lerpf(1.0, 0.6, f))
+			Hud.draw_coin(self, Vector2.ZERO, 18.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if broken >= 0.0:
+			_draw_shards(c, gold, deep)
+			return
+		var s := ease(appear, 0.4) * (1.0 + 0.05 * cracks * sin(_t * 30.0))
+		var r := radius * s
+		if r < 2.0:
+			return
+		# the dark veil round it, so the seal is the one bright thing
+		draw_circle(c, r * 1.9, Color(0.02, 0.01, 0.04, 0.45 * appear))
+		# chains crossed behind it, out to the screen's edges
+		for ang: float in [PI * 0.25, PI * 0.75]:
+			var dir := Vector2.from_angle(ang)
+			var n := 16
+			for i in range(-n, n + 1):
+				var p := c + dir * (i * r * 0.2)
+				if i % 2 == 0:
+					draw_set_transform(p, ang, Vector2.ONE)
+					draw_rect(Rect2(-r * 0.12, -r * 0.055, r * 0.24, r * 0.11), Color(0.08, 0.06, 0.07), false, r * 0.03)
+					draw_rect(Rect2(-r * 0.1, -r * 0.04, r * 0.2, r * 0.08), Color(0.62, 0.55, 0.5), false, r * 0.018)
+				else:
+					draw_set_transform(p, ang, Vector2.ONE)
+					draw_rect(Rect2(-r * 0.12, -r * 0.014, r * 0.24, r * 0.028), Color(0.62, 0.55, 0.5))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# the seal: a gold disc with a raised rim, a ring of studs and the crowned skull
+		draw_circle(c, r * 1.04, Color(0.05, 0.03, 0.02))
+		draw_circle(c, r, deep)
+		draw_circle(c, r * 0.93, gold)
+		draw_circle(c, r * 0.8, gold.darkened(0.22))
+		draw_arc(c, r * 0.8, 0.0, TAU, 64, deep, r * 0.035, true)
+		for i in 16:
+			draw_circle(c + Vector2.from_angle(TAU * i / 16.0) * r * 0.865, r * 0.035, gold.lightened(0.35))
+		_skull(c + Vector2(0, r * 0.06), r * 0.42, deep)
+		# a glint sweeping over it
+		var g := fmod(_t * 0.7, 1.6) - 0.3
+		if g > 0.0 and g < 1.0:
+			var gx := lerpf(-r, r, g)
+			draw_line(c + Vector2(gx - r * 0.3, -r * 0.7), c + Vector2(gx + r * 0.1, r * 0.7), Color(1, 1, 0.9, 0.35), r * 0.12, true)
+		# cracks, growing out from the middle as coins pour in
+		if cracks > 0.0:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = _seed
+			for i in 7:
+				var a := TAU * i / 7.0 + rng.randf_range(-0.3, 0.3)
+				var p := c
+				var steps := 5
+				var reach := r * 0.95 * clampf(cracks * 1.3 - i * 0.06, 0.0, 1.0)
+				for j in steps:
+					var q := c + Vector2.from_angle(a + rng.randf_range(-0.35, 0.35)) * reach * float(j + 1) / steps
+					draw_line(p, q, Color(0.1, 0.03, 0.0), r * 0.05, true)
+					draw_line(p, q, Color(1.0, 0.95, 0.7, 0.9 * cracks), r * 0.018, true)
+					p = q
+			# light leaking through
+			draw_circle(c, r * 0.3 * cracks, Color(1.0, 0.95, 0.75, 0.35 * cracks))
+
+	func _skull(at: Vector2, s: float, ink: Color) -> void:
+		# a crowned skull, in the seal's deep gold
+		draw_circle(at + Vector2(0, -s * 0.15), s * 0.55, ink)
+		draw_rect(Rect2(at.x - s * 0.32, at.y + s * 0.15, s * 0.64, s * 0.38), ink)
+		for side in [-1.0, 1.0]:
+			draw_circle(at + Vector2(side * s * 0.22, -s * 0.12), s * 0.15, Color(1.0, 0.86, 0.45))
+		draw_colored_polygon(PackedVector2Array([at + Vector2(0, s * 0.05), at + Vector2(-s * 0.08, s * 0.2), at + Vector2(s * 0.08, s * 0.2)]), Color(1.0, 0.86, 0.45))
+		for i in 4:
+			draw_line(at + Vector2(-s * 0.22 + i * s * 0.147, s * 0.3), at + Vector2(-s * 0.22 + i * s * 0.147, s * 0.5), Color(1.0, 0.86, 0.45), s * 0.05)
+		var crown := PackedVector2Array([at + Vector2(-s * 0.45, -s * 0.62), at + Vector2(-s * 0.5, -s * 1.0),
+				at + Vector2(-s * 0.22, -s * 0.8), at + Vector2(0, -s * 1.12), at + Vector2(s * 0.22, -s * 0.8),
+				at + Vector2(s * 0.5, -s * 1.0), at + Vector2(s * 0.45, -s * 0.62)])
+		draw_colored_polygon(crown, ink)
+
+	func _draw_shards(c: Vector2, gold: Color, deep: Color) -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = _seed + 7
+		var k := ease(broken, 0.5)
+		var fade := 1.0 - smoothstep(0.55, 1.0, broken)
+		for i in 14:
+			var a := TAU * i / 14.0 + rng.randf_range(-0.2, 0.2)
+			var dist := radius * (0.3 + 2.6 * k * rng.randf_range(0.7, 1.3))
+			var p := c + Vector2.from_angle(a) * dist + Vector2(0, 260.0 * broken * broken)
+			var sz := radius * rng.randf_range(0.22, 0.36) * (1.0 - 0.4 * k)
+			var spin := a + broken * rng.randf_range(-8.0, 8.0)
+			var pts := PackedVector2Array()
+			for j in 3:
+				pts.append(p + Vector2.from_angle(spin + TAU * j / 3.0 + rng.randf_range(-0.4, 0.4)) * sz)
+			draw_colored_polygon(pts, Color(gold.darkened(0.1 * (i % 3)), fade))
+			pts.append(pts[0])
+			draw_polyline(pts, Color(deep, fade), 3.0, true)
+		# the burst of light the seal held
+		var b := 1.0 - smoothstep(0.0, 0.45, broken)
+		if b > 0.0:
+			draw_circle(c, radius * (0.6 + 1.6 * k), Color(1.0, 0.95, 0.8, 0.55 * b))
 
 
 func _next_feat() -> void:

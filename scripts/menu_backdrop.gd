@@ -53,6 +53,19 @@ const THEMES := {
 	# skull lanterns on chains and red embers.
 	"sundial": {"key": Color(1.0, 0.8, 0.42), "stone": Color(0.86, 0.72, 0.56), "ambient": Color(0.1, 0.075, 0.06), "dust": Color(1.0, 0.92, 0.65), "pieces": "sundial"},
 	"curse": {"key": Color(1.0, 0.16, 0.22), "stone": Color(0.6, 0.48, 0.58), "ambient": Color(0.08, 0.03, 0.07), "dust": Color(1.0, 0.3, 0.3), "embers": true, "pieces": "runes"},
+	# Version 606 (12-critic review of 598, fix 8: "all 12 vault pages and all Bazaar offer
+	# pages use the same stage, so price is the only thing that tells a 25k look from a 1M
+	# look"): a look on sale stands in a place of its own. The Legend Vault by price: its
+	# cheaper looks in the vault of gold bricks, the middle ones in a treasury heaped with
+	# gold, the dearest in a throne hall between great bone pillars; wings under an opening
+	# to the night sky with its light falling through. The Bazaar's looks by what they are:
+	# a sea cave for the sea outfits, a night garden for the flowering ones, a plague crypt.
+	"treasury": {"key": Color(1.0, 0.76, 0.36), "stone": Color(0.72, 0.6, 0.6), "ambient": Color(0.1, 0.065, 0.05), "dust": Color(1.0, 0.86, 0.45), "wall": 2, "pieces": "hoard"},
+	"throne": {"key": Color(1.0, 0.7, 0.42), "stone": Color(0.66, 0.6, 0.66), "ambient": Color(0.08, 0.05, 0.06), "dust": Color(1.0, 0.75, 0.4), "embers": true, "wall": 3, "pieces": "pillars"},
+	"sky": {"key": Color(0.75, 0.85, 1.0), "stone": Color(0.6, 0.62, 0.78), "ambient": Color(0.05, 0.055, 0.11), "dust": Color(0.9, 0.95, 1.0), "pieces": "oculus"},
+	"sea": {"key": Color(0.25, 0.85, 0.9), "stone": Color(0.5, 0.66, 0.7), "ambient": Color(0.03, 0.07, 0.09), "dust": Color(0.7, 1.0, 1.0), "embers": true, "wall": 7, "pieces": "kelp"},
+	"grove": {"key": Color(0.72, 0.45, 1.0), "stone": Color(0.6, 0.6, 0.7), "ambient": Color(0.05, 0.05, 0.09), "dust": Color(0.85, 1.0, 0.5), "pieces": "vines"},
+	"plague": {"key": Color(0.55, 0.95, 0.35), "stone": Color(0.6, 0.64, 0.56), "ambient": Color(0.04, 0.06, 0.04), "dust": Color(0.7, 1.0, 0.45), "embers": true, "wall": 3},
 }
 const TORCH := Color(1.0, 0.52, 0.2)
 
@@ -196,6 +209,17 @@ func _apply() -> void:
 		_dust.initial_velocity_max = 26.0
 		_dust.scale_amount_min = 0.1
 		_dust.scale_amount_max = 0.28
+	else:
+		# (v606: one backdrop now changes place, from an offer's ember-lit throne hall back
+		# to the treasure cave: the dust goes back to hanging in the air)
+		_dust.amount = 26
+		_dust.lifetime = 7.0
+		_dust.preprocess = 7.0
+		_dust.gravity = Vector2(0, -5)
+		_dust.initial_velocity_min = 3.0
+		_dust.initial_velocity_max = 12.0
+		_dust.scale_amount_min = 0.12
+		_dust.scale_amount_max = 0.42
 
 
 func _notification(what: int) -> void:
@@ -951,6 +975,138 @@ class _Pieces extends Control:
 				_rune_ring(Vector2(s.x * 0.5, s.y * 0.066), s.x * 0.33)
 				for side in [0.07, 0.93]:
 					_lantern(Vector2(s.x * side, -6.0), s.y * 0.012)
+			"pillars":
+				for side in [0.065, 0.935]:
+					_bone_pillar(s.x * side, s.x * 0.12, s.y)
+			"hoard":
+				for side in [0.0, 1.0]:
+					_hoard(Vector2(s.x * side, s.y * 0.64), s.x * 0.3, side < 0.5)
+			"oculus":
+				_oculus(Vector2(s.x * 0.5, -s.y * 0.02), s.x * 0.3, s.y)
+			"kelp":
+				for i in 6:
+					var x: float = s.x * float([0.02, 0.07, 0.12, 0.88, 0.93, 0.98][i])
+					_kelp(Vector2(x, s.y * 0.7), s.y * (0.22 + 0.06 * (i % 3)), i)
+			"vines":
+				for side in [0.0, 1.0]:
+					_vines(Vector2(s.x * side, -4.0), s.x * 0.2, s.y * 0.36, side < 0.5)
+
+	## Version 606: a great pillar of stacked bone drums up the side of the throne hall,
+	## a skull with burning eyes for its capital and gold bands between the drums.
+	func _bone_pillar(x: float, w: float, h: float) -> void:
+		var bone := Color(0.78, 0.72, 0.62)
+		var shade := Color(0.46, 0.4, 0.34)
+		var gold := Color(1.0, 0.76, 0.32)
+		var y := h * 0.26
+		draw_rect(Rect2(x - w * 0.5 + 6.0, y, w, h - y), Color(0, 0, 0, 0.35))   # its shadow on the wall
+		var drum := w * 0.42
+		var i := 0
+		while y < h:
+			var ww := w * (0.86 if i % 2 == 0 else 0.7)
+			draw_rect(Rect2(x - ww * 0.5, y, ww, drum), bone)
+			draw_rect(Rect2(x - ww * 0.5, y, ww * 0.28, drum), bone.lightened(0.15))
+			draw_rect(Rect2(x + ww * 0.24, y, ww * 0.26, drum), shade)
+			draw_rect(Rect2(x - w * 0.5, y + drum - 5.0, w, 7.0), gold.darkened(0.3))
+			draw_rect(Rect2(x - w * 0.5, y + drum - 5.0, w, 3.0), gold)
+			y += drum + 2.0
+			i += 1
+		# the capital: a skull with a crown of gold, eyes burning
+		var c := Vector2(x, h * 0.26 - w * 0.32)
+		draw_texture_rect(MenuBackdrop.dot(), Rect2(c - Vector2(w * 1.2, w * 1.2), Vector2(w * 2.4, w * 2.4)), false, Color(1.0, 0.5, 0.15, 0.3))
+		draw_circle(c, w * 0.48, bone)
+		draw_rect(Rect2(c.x - w * 0.27, c.y + w * 0.25, w * 0.54, w * 0.3), bone)
+		for ex in [-1.0, 1.0]:
+			draw_circle(c + Vector2(ex * w * 0.18, -w * 0.02), w * 0.13, Color(0.2, 0.05, 0.02))
+			draw_circle(c + Vector2(ex * w * 0.18, 0.0), w * 0.07, Color(1.0, 0.62, 0.2))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-w * 0.06, w * 0.2), c + Vector2(w * 0.06, w * 0.2), c + Vector2(0, w * 0.1)]), Color(0.2, 0.05, 0.02))
+		for k in 5:
+			var px := c.x - w * 0.4 + k * w * 0.2
+			draw_colored_polygon(PackedVector2Array([Vector2(px - w * 0.09, c.y - w * 0.36), Vector2(px + w * 0.09, c.y - w * 0.36),
+				Vector2(px, c.y - w * (0.62 if k % 2 == 0 else 0.5))]), gold)
+		draw_rect(Rect2(c.x - w * 0.48, c.y - w * 0.4, w * 0.96, w * 0.08), gold.darkened(0.2))
+
+	## Version 606: a heap of gold coins against the wall, with a chest's lid and a goblet in it.
+	func _hoard(c: Vector2, w: float, left: bool) -> void:
+		var gold := Color(1.0, 0.78, 0.3)
+		var dark := Color(0.55, 0.36, 0.08)
+		var sgn := 1.0 if left else -1.0
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 606 if left else 607
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -w * 0.05), c + Vector2(sgn * w * 0.55, w * 0.2),
+			c + Vector2(sgn * w * 1.0, w * 0.6), c + Vector2(0, w * 0.7)]), dark)
+		for i in 46:
+			var t := rng.randf()
+			var p := c + Vector2(sgn * w * (0.05 + 0.9 * t), w * (0.05 + 0.6 * t * t + rng.randf_range(0.0, 0.5)))
+			var r := w * rng.randf_range(0.05, 0.08)
+			draw_set_transform(p, 0.0, Vector2(1.0, 0.45))
+			draw_circle(Vector2.ZERO, r, dark)
+			draw_circle(Vector2(0, -2.0), r * 0.92, gold)
+			draw_circle(Vector2(-r * 0.25, -r * 0.35), r * 0.35, gold.lightened(0.45))
+		draw_set_transform(Vector2.ZERO)
+		# a goblet standing in the heap
+		var g := c + Vector2(sgn * w * 0.3, w * 0.02)
+		draw_rect(Rect2(g.x - w * 0.015, g.y - w * 0.12, w * 0.03, w * 0.12), gold.darkened(0.15))
+		draw_colored_polygon(PackedVector2Array([g + Vector2(-w * 0.08, -w * 0.26), g + Vector2(w * 0.08, -w * 0.26), g + Vector2(w * 0.03, -w * 0.12), g + Vector2(-w * 0.03, -w * 0.12)]), gold)
+		draw_circle(g + Vector2(0, -w * 0.2), w * 0.025, Color(0.9, 0.15, 0.2))
+
+	## Version 606: a round opening in the ceiling onto the night sky, and its light falling
+	## through to the floor in a wide shaft.
+	func _oculus(c: Vector2, r: float, h: float) -> void:
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.75, r * 0.3), c + Vector2(r * 0.75, r * 0.3),
+			c + Vector2(r * 1.45, h * 0.86), c + Vector2(-r * 1.45, h * 0.86)]), Color(0.75, 0.85, 1.0, 0.1))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.45, r * 0.3), c + Vector2(r * 0.45, r * 0.3),
+			c + Vector2(r * 0.95, h * 0.86), c + Vector2(-r * 0.95, h * 0.86)]), Color(0.85, 0.92, 1.0, 0.09))
+		draw_set_transform(c, 0.0, Vector2(1.0, 0.5))
+		draw_circle(Vector2.ZERO, r * 1.12, Color(0.12, 0.1, 0.14))
+		draw_circle(Vector2.ZERO, r, Color(0.06, 0.08, 0.2))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 6060
+		for i in 26:
+			var p := Vector2.from_angle(rng.randf() * TAU) * r * sqrt(rng.randf()) * 0.95
+			draw_circle(p, rng.randf_range(1.2, 3.2), Color(1, 1, 1, rng.randf_range(0.5, 1.0)))
+		draw_circle(Vector2(r * 0.38, r * 0.1), r * 0.2, Color(0.95, 0.96, 1.0))   # the moon
+		draw_circle(Vector2(r * 0.46, r * 0.04), r * 0.17, Color(0.06, 0.08, 0.2))
+		draw_arc(Vector2.ZERO, r * 1.06, 0.0, TAU, 48, Color(0.55, 0.5, 0.58), r * 0.1)
+		draw_set_transform(Vector2.ZERO)
+
+	## Version 606: a strand of kelp swaying up from the sea cave's floor.
+	func _kelp(base: Vector2, length: float, i: int) -> void:
+		var green := Color(0.12, 0.45, 0.38) if i % 2 == 0 else Color(0.18, 0.55, 0.42)
+		var pts := PackedVector2Array()
+		var n := 14
+		for k in n + 1:
+			var t := float(k) / n
+			pts.append(base + Vector2(sin(t * 5.0 + i * 1.7) * 14.0 * t, -length * t))
+		draw_polyline(pts, green.darkened(0.4), 13.0)
+		draw_polyline(pts, green, 8.0)
+		for k in range(2, n, 2):
+			var p: Vector2 = pts[k]
+			var sgn := 1.0 if k % 4 == 0 else -1.0
+			draw_colored_polygon(PackedVector2Array([p, p + Vector2(sgn * 22.0, -10.0), p + Vector2(sgn * 8.0, -22.0)]), green.lightened(0.1))
+
+	## Version 606: vines hanging from the top corner of the night garden, with glowing lilies.
+	func _vines(top: Vector2, w: float, length: float, left: bool) -> void:
+		var sgn := 1.0 if left else -1.0
+		var leaf := Color(0.16, 0.36, 0.2)
+		for v in 4:
+			var x := top.x + sgn * w * (0.15 + 0.25 * v)
+			var ln := length * (0.55 + 0.15 * ((v * 7) % 3))
+			var pts := PackedVector2Array()
+			for k in 13:
+				var t := k / 12.0
+				pts.append(Vector2(x + sin(t * 6.0 + v) * 10.0, top.y + ln * t))
+			draw_polyline(pts, leaf.darkened(0.35), 6.0)
+			draw_polyline(pts, leaf, 3.0)
+			for k in range(1, 12, 3):
+				var p: Vector2 = pts[k]
+				var sg := 1.0 if (k + v) % 2 == 0 else -1.0
+				draw_colored_polygon(PackedVector2Array([p, p + Vector2(sg * 16.0, 4.0), p + Vector2(sg * 6.0, 14.0)]), leaf.lightened(0.15))
+			var end: Vector2 = pts[pts.size() - 1]
+			draw_texture_rect(MenuBackdrop.dot(), Rect2(end - Vector2(40, 40), Vector2(80, 80)), false, Color(0.75, 0.45, 1.0, 0.45))
+			for pk in 5:
+				var a := TAU * pk / 5.0 - PI * 0.5
+				draw_colored_polygon(PackedVector2Array([end, end + Vector2.from_angle(a - 0.3) * 13.0, end + Vector2.from_angle(a) * 19.0, end + Vector2.from_angle(a + 0.3) * 13.0]), Color(0.85, 0.65, 1.0))
+			draw_circle(end, 4.0, Color(1.0, 0.95, 0.6))
 
 	## An iron chain hanging from `top`, `length` long, a hook at its end.
 	func _chain(top: Vector2, length: float) -> void:

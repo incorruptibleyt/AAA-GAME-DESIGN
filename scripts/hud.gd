@@ -7608,13 +7608,13 @@ func _fill_shop(rows: Array, coins: int) -> void:
 		# (The Bazaar was three small cards and a third of an empty panel.)
 		var star := {}
 		for r: Dictionary in rows:
-			if r.has("look") and r.has("preview") and int(r.cost) >= 0 and (star.is_empty() or int(r.cost) > int(star.cost)):
+			if r.has("look") and r.has("preview") and int(r.cost) >= 0 and not r.get("back_room", false) and (star.is_empty() or int(r.cost) > int(star.cost)):
 				star = r
 		if not star.is_empty():
 			_armory_rows.add_child(_bazaar_feature(star, coins))
 			shown += 1
 		for r: Dictionary in rows:
-			if r.has("look") and not is_same(r, star):
+			if r.has("look") and not r.get("back_room", false) and not is_same(r, star):
 				_armory_rows.add_child(_bazaar_row(r, coins))
 				shown += 1
 		if shown == 0:
@@ -7653,19 +7653,25 @@ func _fill_shop(rows: Array, coins: int) -> void:
 		# Version 436 (re-review of v428, fix 9: "the Armory leads with the featured look"): the
 		# look of the day comes first now, then the next Legend look and the spare-coin Bone
 		# Drop, and the maxed upgrades fold to the bottom (a veteran opened on the MAX strip).
-		var star := {}
-		var legend := {}
+		# Version 606 (12-critic review of 598, fix 8: "two tabs each show a different featured
+		# look"; "a maxed player's UPGRADES tab is mostly empty panel"): the day's deal shelf,
+		# with things no other tab shows: a Legend look a quarter off and a Bazaar look from
+		# off today's shelf, a fifth off (Deals). New ones come with the daily reset.
+		var vault_deal := {}
+		var back_room := {}
 		for r: Dictionary in rows:
-			if r.has("look") and r.has("preview") and int(r.cost) >= 0 and (star.is_empty() or int(r.cost) > int(star.cost)):
-				star = r
-			if r.has("legend") and int(r.cost) >= 0 and r.get("ready", false) and (legend.is_empty() or int(r.cost) < int(legend.cost)):
-				legend = r
-		if not star.is_empty() or not legend.is_empty():
-			_armory_rows.add_child(_shop_head("SPEND YOUR COINS"))
-		if not star.is_empty():
-			_armory_rows.add_child(_bazaar_feature(star, coins))
-		if not legend.is_empty():
-			_armory_rows.add_child(_legend_row(legend, coins))
+			if r.get("deal", false) and r.has("legend") and int(r.cost) >= 0:
+				vault_deal = r
+			if r.get("back_room", false) and int(r.cost) >= 0:
+				back_room = r
+		if not vault_deal.is_empty() or not back_room.is_empty():
+			_armory_rows.add_child(_shop_head("TODAY'S DEALS", Bazaar.refresh_text().replace("New looks", "New deals")))
+		if not vault_deal.is_empty():
+			_armory_rows.add_child(_legend_row(vault_deal, coins))
+		if not back_room.is_empty():
+			var br := back_room.duplicate()
+			br.tag = "BACK ROOM  ·  %d%% OFF" % roundi(Deals.BACK_ROOM_OFF * 100.0)
+			_armory_rows.add_child(_bazaar_feature(br, coins))
 		if not spare.is_empty():
 			_armory_rows.add_child(_shop_head("SPARE COINS", "Every upgrade is maxed"))
 			for r: Dictionary in spare:
@@ -7839,6 +7845,8 @@ func _legend_row(r: Dictionary, coins: int) -> Button:
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.add_theme_constant_override("separation", 1)
 	h.add_child(texts)
+	if r.get("deal", false) and not owned:
+		texts.add_child(_deal_tag("VAULT DEAL  ·  %d%% OFF TODAY" % roundi(Deals.VAULT_OFF * 100.0), gold))
 	var t := label(r.title, 24, gold.lightened(0.3) if ready else Color(0.62, 0.6, 0.66), HORIZONTAL_ALIGNMENT_LEFT)
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
 	texts.add_child(t)
@@ -7860,6 +7868,8 @@ func _legend_row(r: Dictionary, coins: int) -> Button:
 		cost_label.text = thousands(int(r.cost))
 		if not afford:
 			cost_label.label_settings.font_color = Color(0.62, 0.56, 0.48) if ready else Color(0.45, 0.42, 0.48)
+		if r.has("full") and int(r.full) > int(r.cost):
+			price.add_child(_struck_price(int(r.full), 18))
 		if not ready:
 			var soon := label("   COMING SOON", 15, Color(0.6, 0.56, 0.66), HORIZONTAL_ALIGNMENT_LEFT)
 			soon.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -7894,6 +7904,35 @@ func _shop_head(text: String, count := "") -> Control:
 	line.custom_minimum_size = Vector2(0, 2)
 	v.add_child(line)
 	return v
+
+
+## Version 606: a deal's ribbon over a card's name.
+func _deal_tag(text: String, col: Color) -> Label:
+	var tag := label(text, 14, Color(0.16, 0.08, 0.02), HORIZONTAL_ALIGNMENT_LEFT)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col.lightened(0.1)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
+	tag.add_theme_stylebox_override("normal", sb)
+	tag.autowrap_mode = TextServer.AUTOWRAP_OFF
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return tag
+
+
+## Version 606: the price before the deal, struck through.
+func _struck_price(n: int, fs: int) -> Control:
+	var l := label("  " + thousands(n), fs, Color(0.7, 0.62, 0.56), HORIZONTAL_ALIGNMENT_LEFT)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.draw.connect(func() -> void:
+		var font: Font = l.label_settings.font if l.label_settings.font else ThemeDB.fallback_font
+		var w := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var y := l.size.y * 0.52
+		l.draw_line(Vector2(fs * 0.45, y), Vector2(w + 2.0, y), Color(0.95, 0.35, 0.3), 3.0, true))
+	return l
 
 
 ## A quiet line of words in the card window.
@@ -7953,7 +7992,7 @@ func _bazaar_feature(r: Dictionary, coins: int) -> Button:
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.add_theme_constant_override("separation", 2)
 	h.add_child(texts)
-	var tag := label("TODAY'S FEATURED LOOK", 14, Color(0.16, 0.08, 0.02), HORIZONTAL_ALIGNMENT_LEFT)
+	var tag := label(str(r.get("tag", "TODAY'S FEATURED LOOK")), 14, Color(0.16, 0.08, 0.02), HORIZONTAL_ALIGNMENT_LEFT)
 	var tsb := StyleBoxFlat.new()
 	tsb.bg_color = amber.lightened(0.15)
 	tsb.set_corner_radius_all(8)
@@ -7999,6 +8038,8 @@ func _bazaar_feature(r: Dictionary, coins: int) -> Button:
 	cost_label.text = thousands(int(r.cost))
 	if not afford:
 		cost_label.label_settings.font_color = Color(0.6, 0.55, 0.5)
+	if r.has("full") and int(r.full) > int(r.cost):
+		price.add_child(_struck_price(int(r.full), 20))
 	texts.add_child(label("Tap to try it on", 15, Color(0.7, 0.66, 0.7), HORIZONTAL_ALIGNMENT_LEFT))
 	return b
 
@@ -8423,7 +8464,10 @@ func _shop_card(r: Dictionary, coins: int) -> Control:
 	b.custom_minimum_size = Vector2(0, 84)
 	(b.get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(3 if afford else 2)
 	var id := str(r.id)
-	_shop_tap(b, func(): armory_buy.emit(id))
+	if r.get("open", false):
+		_shop_tap(b, func(): drops_pressed.emit())   # (v606: FULL opens the waiting drops)
+	else:
+		_shop_tap(b, func(): armory_buy.emit(id))
 	card.add_child(b)
 	var m := MarginContainer.new()
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -8464,7 +8508,7 @@ func _shop_card(r: Dictionary, coins: int) -> Control:
 	if have:
 		var done: String = r.get("done", "IN RUNS" if vault else ("OWNED" if int(r.max) <= 1 else "MAX"))
 		var green := Color(0.55, 0.95, 0.6)
-		h.add_child(_shop_chip(done, green if r.get("done", "") == "" else Color(0.75, 0.72, 0.8)))
+		h.add_child(_shop_chip(done, green if r.get("done", "") == "" or r.get("open", false) else Color(0.75, 0.72, 0.8)))
 	else:
 		h.add_child(_price_pill(int(r.cost), afford))
 	return card

@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03zk"
+const BUILD := "2026-12-03zl"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -6725,6 +6725,8 @@ func _open_one_drop() -> Dictionary:
 
 func _drops_closed() -> void:
 	hud.set_drops(Drops.waiting(_load_save()))
+	if hud.armory_visible():
+		hud.show_armory(true, _armory_rows(), coins)   # (v606: opened from the Armory's Bone Drop row)
 	hud.refresh_event()
 	if state == State.TITLE and hud.title_visible():
 		hud.show_title(true, _best_text(), coins)
@@ -8373,9 +8375,17 @@ func _armory_rows() -> Array:
 			"max": u.max, "cost": Armory.next_cost(cfg, u)})
 	if Drops.armory_full(cfg):
 		var left := Drops.buys_left(cfg, Curses.today())
+		var waiting := Drops.waiting(cfg)
 		rows.append({"id": "buy_drop", "title": "Bone Drop", "text": "Spare coins buy a drop  ·  %d left today" % left,
-			"level": 0, "max": 1, "cost": Drops.BUY_COST if left > 0 and Drops.waiting(cfg) < Drops.MAX_WAITING else -1,
+			"level": 0, "max": 1, "cost": Drops.BUY_COST if left > 0 and waiting < Drops.MAX_WAITING else -1,
 			"done": "TOMORROW" if left <= 0 else "FULL"})
+		if waiting >= Drops.MAX_WAITING:
+			# Version 606 (12-critic review of 598, fix 8: "the title says buy a Bone Drop in the
+			# Armory; the Armory shows Bone Drop as FULL and 77 drops sit unopened: a dead
+			# end"): a full row says why and opens the waiting drops.
+			rows[-1].text = "%d drops are waiting for you. Open them first!" % waiting
+			rows[-1].done = "OPEN"
+			rows[-1].open = true
 	for v: Dictionary in Armory.VAULT:
 		var u := Upgrades.get_def(v.id)
 		var has := Armory.vault_has(cfg, v.id)
@@ -8402,7 +8412,7 @@ func _armory_rows() -> Array:
 		nth += 1
 		rows.append({"id": "bazaar", "look": l, "title": HeroStyle.item_name(hero_id, slot, key),
 			"text": "%s  ·  every hero" % Bazaar.slot_name(slot), "level": 0, "max": 1,
-			"cost": -1 if Bazaar.has(cfg, slot, key) else Bazaar.price(slot, key),
+			"cost": -1 if Bazaar.has(cfg, slot, key) else Deals.bazaar_price(cfg, slot, key),
 			"hero": on_id, "base": Heroes.get_hero(on_id), "preview": _bazaar_def(cfg, on_id, slot, key)})
 		var e := HeroStyle.extra(slot, key)
 		if e.has("drop"):
@@ -8412,11 +8422,31 @@ func _armory_rows() -> Array:
 		else:
 			rows[-1].from = "Only in the Bazaar"
 			rows[-1].from_color = Color(1.0, 0.75, 0.45)
+	# Version 606 (review of 598, fix 8): today's deals (Deals), kept in the save from the
+	# first look at them, so buying one doesn't swap in another until tomorrow.
+	var had_deals := str(cfg.get_value(Deals.SECTION, "day", "")) == Curses.today()
+	var deals := Deals.today(cfg)
+	if not had_deals:
+		write_save(cfg)
 	# The Legend Vault (version 312): the dearest looks, for players with everything else.
 	for d: Dictionary in Legends.LIST:
 		rows.append({"id": "legend", "legend": d.id, "title": d.name, "text": d.text, "slot": d.slot,
-			"cost": -1 if Legends.owns(cfg, d.id) else int(d.price), "ready": bool(d.ready),
+			"cost": -1 if Legends.owns(cfg, d.id) else Deals.legend_price(cfg, d.id), "ready": bool(d.ready),
 			"worn": Legends.is_worn(cfg, d.id), "level": 0, "max": 1, "hero": Heroes.selected(cfg)})
+		if str(deals.vault) == str(d.id) and not Legends.owns(cfg, d.id):
+			rows[-1].deal = true
+			rows[-1].full = int(d.price)
+	# The Bazaar's back room (v606): a look off today's shelf, a fifth off, on the deal shelf.
+	var back: Array = deals.back
+	if back.size() == 2 and not Bazaar.has(cfg, back[0], back[1]):
+		var bslot := str(back[0])
+		var bkey := str(back[1])
+		var on_id := Heroes.selected(cfg)
+		rows.append({"id": "bazaar", "look": [bslot, bkey], "back_room": true, "title": HeroStyle.item_name(on_id, bslot, bkey),
+			"text": "%s  ·  every hero" % Bazaar.slot_name(bslot), "level": 0, "max": 1,
+			"cost": Deals.bazaar_price(cfg, bslot, bkey), "full": Bazaar.price(bslot, bkey), "deal": true,
+			"hero": on_id, "base": Heroes.get_hero(on_id), "preview": _bazaar_def(cfg, on_id, bslot, bkey),
+			"from": "Not on today's Bazaar shelf", "from_color": Color(1.0, 0.75, 0.45)})
 	return rows
 
 
@@ -8427,9 +8457,9 @@ func _bazaar_preview(slot: String, key: String) -> void:
 		return
 	var cfg := _load_save()
 	var id := Heroes.selected(cfg)
-	var price := Bazaar.price(slot, key)
+	var price := Deals.bazaar_price(cfg, slot, key)
 	hud.show_offer({"name": HeroStyle.item_name(id, slot, key), "kind": Bazaar.slot_name(slot), "look": [slot, key],
-		"hero": id, "preview": _bazaar_def(cfg, id, slot, key), "price": price,
+		"hero": id, "preview": _bazaar_def(cfg, id, slot, key), "price": price, "full": Bazaar.price(slot, key),
 		"owned": Bazaar.has(cfg, slot, key), "afford": coins >= price, "text": Bazaar.says(slot, key)})
 
 
@@ -8464,17 +8494,17 @@ func _legend_preview(id: String) -> void:
 	var def := HeroStyle.dressed(Heroes.get_hero(hero_id), picks)
 	def.style.legend = legend
 	HeroStyle.crown_grand(def, legend)   # (version 315: a grand set's crown)
-	var price := int(d.price)
+	var price := Deals.legend_price(cfg, id)
 	hud.show_offer({"name": d.name, "kind": str(Legends.SLOT_NAMES.get(str(d.slot), "")).capitalize(),
-		"look": ["legend", id], "hero": hero_id, "preview": def, "price": price, "legend": true, "text": str(d.get("text", "")),
+		"look": ["legend", id], "hero": hero_id, "preview": def, "price": price, "full": int(d.price), "legend": true, "text": str(d.get("text", "")),
 		"worn": Legends.is_worn(cfg, id), "owned": Legends.owns(cfg, id), "afford": coins >= price})
 
 
 func _legend_buy(id: String) -> void:
 	var cfg := _load_save()
 	var d := Legends.def(id)
-	var price := int(d.get("price", 0))
-	if d.is_empty() or not d.ready or Legends.owns(cfg, id) or coins < price:
+	var price := Deals.legend_price(cfg, id)   # (v606: a quarter off on the day's Vault deal)
+	if d.is_empty() or not d.ready or Legends.owns(cfg, id) or coins < price or price <= 0:
 		Sfx.play("hurt")
 		return
 	coins -= price
@@ -8511,8 +8541,8 @@ func _bazaar_buy(slot: String, key: String) -> void:
 		_legend_buy(key)
 		return
 	var cfg := _load_save()
-	var price := Bazaar.price(slot, key)
-	if price <= 0 or Bazaar.has(cfg, slot, key) or coins < price or not Bazaar.today(cfg).has([slot, key]):
+	var price := Deals.bazaar_price(cfg, slot, key)   # (v606: the back room's look is a fifth off)
+	if price <= 0 or Bazaar.has(cfg, slot, key) or coins < price or not Deals.bazaar_on_sale(cfg, slot, key):
 		Sfx.play("hurt")
 		return
 	coins -= price
@@ -8726,6 +8756,11 @@ func next_goal() -> String:
 	if not cheapest.is_empty() and coins >= int(cheapest.cost):
 		return "NEXT: buy %s in the Armory" % cheapest.name
 	if cheapest.is_empty():
+		# Version 606 (review of 598, fix 8): drops waiting come before buying more (the line
+		# sent a player with 77 unopened drops to buy one, and the Armory said FULL).
+		var waiting := Drops.waiting(cfg)
+		if waiting > 0:
+			return "NEXT: open your %s Bone Drop%s" % [Hud.thousands(waiting), "" if waiting == 1 else "s"]
 		var spare := _spare_coins_goal(cfg)
 		if spare != "":
 			return spare

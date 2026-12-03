@@ -362,6 +362,108 @@ func _build_scene() -> void:
 	_root.add_child(_sparks)
 
 
+## Version 606 (12-critic review of 598, fix 8: "a 1,000,000 look gets the same arch room,
+## gold ring and buttons as a 900-coin Bazaar outfit"): what the hero stands on says the
+## price. "" the stone drum; "gold" a drum banded in gold on a gold step (the Vault's
+## middle looks); "dais" a stepped bone dais ringed with skulls (its dearest); "sky" the
+## drum in a shaft of pale light from above (wings).
+var _pedestal := ""
+var _pedestal_bits: Node3D
+
+func set_pedestal(kind: String) -> void:
+	if kind == _pedestal and (_pedestal_bits != null or kind == ""):
+		return
+	_pedestal = kind
+	if _pedestal_bits != null:
+		_pedestal_bits.queue_free()
+		_pedestal_bits = null
+	if kind == "" or _root == null:
+		return
+	_pedestal_bits = Node3D.new()
+	_root.add_child(_pedestal_bits)
+	var gold := U.mat(Color(1.0, 0.74, 0.28), 0.35).duplicate() as StandardMaterial3D   # (U's are shared)
+	gold.metallic = 0.7
+	gold.emission_enabled = true
+	gold.emission = Color(0.45, 0.28, 0.05)
+	match kind:
+		"gold":
+			var band := TorusMesh.new()
+			band.inner_radius = 1.13
+			band.outer_radius = 1.22
+			var b := MeshInstance3D.new()
+			b.mesh = band
+			b.material_override = gold
+			b.scale = Vector3(1, 0.7, 1)
+			b.position = Vector3(0, -0.16, 0)
+			_pedestal_bits.add_child(b)
+			var step := U.cylinder(_pedestal_bits, 1.42, 0.22, U.mat(Color(0.24, 0.16, 0.08), 0.8), Vector3(0, -0.56, 0))
+			step.mesh = step.mesh.duplicate()
+			(step.mesh as CylinderMesh).radial_segments = 8   # an eight-sided gold-edged step
+			var rim := U.cylinder(_pedestal_bits, 1.46, 0.06, gold, Vector3(0, -0.44, 0))
+			rim.mesh = rim.mesh.duplicate()
+			(rim.mesh as CylinderMesh).radial_segments = 8
+		"dais":
+			var bone := U.mat(Color(0.8, 0.74, 0.64), 0.75)
+			var dark := U.mat(Color(0.2, 0.17, 0.16), 0.9)
+			for i in 2:
+				var r := 1.5 + 0.38 * i
+				var y := -0.6 - 0.3 * i
+				var st := U.cylinder(_pedestal_bits, r, 0.3, bone if i == 0 else dark, Vector3(0, y, 0))
+				st.mesh = st.mesh.duplicate()
+				(st.mesh as CylinderMesh).radial_segments = 40
+				var trim := U.cylinder(_pedestal_bits, r + 0.03, 0.05, gold, Vector3(0, y + 0.26, 0))
+				trim.mesh = trim.mesh.duplicate()
+				(trim.mesh as CylinderMesh).radial_segments = 40
+			# a ring of skulls round the first step, their eyes lit
+			var eye := U.unlit(Color(1.0, 0.55, 0.15))
+			for k in 10:
+				var a := TAU * k / 10.0 + 0.15
+				var at := Vector3(cos(a) * 1.52, -0.47, sin(a) * 1.52)
+				var skull := Node3D.new()
+				skull.position = at
+				skull.rotation.y = -a + PI * 0.5
+				_pedestal_bits.add_child(skull)
+				U.sphere(skull, 0.14, bone, Vector3(0, 0.03, 0))
+				U.box(skull, Vector3(0.14, 0.08, 0.1), bone, Vector3(0, -0.08, 0.02))
+				for sx in [-0.05, 0.05]:
+					U.sphere(skull, 0.035, eye, Vector3(sx, 0.04, 0.12))
+		"sky":
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.55
+			cone.bottom_radius = 1.25
+			cone.height = 5.5
+			cone.cap_top = false
+			cone.cap_bottom = false
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.albedo_color = Color(0.6, 0.75, 1.0, 0.16)
+			m.albedo_texture = _shaft_fade()
+			m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			var shaft := MeshInstance3D.new()
+			shaft.mesh = cone
+			shaft.material_override = m
+			shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			shaft.position = Vector3(0, 2.6, 0)
+			_pedestal_bits.add_child(shaft)
+
+
+## A shaft of light's fade: bright at the floor, gone at the top.
+static func _shaft_fade() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.0))
+	g.set_color(1, Color(1, 1, 1, 1.0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill_from = Vector2(0, 0)
+	t.fill_to = Vector2(0, 1)
+	t.width = 4
+	t.height = 64
+	return t
+
+
 ## Puts `def` (an entry of Heroes.LIST) on the pedestal, with a little flourish; `gold` adds
 ## a Master's frame round it, in `frame_col` (HeroMastery.frame_color: gold, then the Legend
 ## road's Diamond, Mythic and Legend).
