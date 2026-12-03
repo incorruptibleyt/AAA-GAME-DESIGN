@@ -380,6 +380,9 @@ static func _beetle_mesh() -> ArrayMesh:
 	return _meshes["beetle"]
 
 
+const EYE_SIZE := 0.08
+const EYE_AT := Vector3(0.13, 0.16, 0.42)
+
 func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
 	# (Art overhaul: the sculpted Pharaoh wears its own headcloth, sun, collar, crook and
@@ -402,6 +405,17 @@ func _dress() -> void:
 		_sun_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_sun_glow.position.z = -0.05
 		_sun.add_child(_sun_glow)
+		# Version 599 (12-critic review of 598, fix 1: "the Pharaoh's face under its headdress
+		# is a pale smudge with two faint dots"): two burning eyes in the shadow of the cloth.
+		for sx in [-1.0, 1.0]:
+			var eye := MeshInstance3D.new()
+			eye.mesh = Props._sphere()
+			eye.material_override = _mat("eye")
+			eye.scale = Vector3(1.0, 0.75, 0.6) * EYE_SIZE
+			eye.position = Vector3(sx * EYE_AT.x, EYE_AT.y, EYE_AT.z)
+			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			eye.set_meta("fx", true)
+			top.add_child(eye)
 	if skel and skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)

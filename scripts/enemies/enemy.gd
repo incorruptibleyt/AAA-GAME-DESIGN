@@ -1110,6 +1110,9 @@ func _process(delta: float) -> void:
 		return
 	visual.position.y = 0.0
 	_liven(delta)
+	if is_boss:
+		_live_t += delta
+		_boss_windup(delta)
 	_slow_left -= delta
 	if _frozen_left > 0.0:
 		_frozen_left -= delta
@@ -1774,7 +1777,64 @@ func stand(delta: float) -> void:
 func track(t: Telegraph) -> Telegraph:
 	_telegraphs = _telegraphs.filter(func(x): return is_instance_valid(x))
 	_telegraphs.append(t)
+	if is_boss and t != null and not t.harmless and t.duration >= 0.35 and _wind_left <= 0.0:
+		_wind_len = minf(t.duration, 1.6)
+		_wind_left = _wind_len
 	return t
+
+
+## Version 599 (12-critic review of 598, fix 1: "tells are only floor circles; the body never
+## winds up", and "the King's face is lost under his crown near the camera"): while a boss's
+## floor warning fills, the boss itself coils for the blow: it sinks and rears back, trembling
+## as the warning ends, then lunges forward as the blow lands. And a boss the camera sees
+## steeply from above (near the bottom of the screen) leans its head back a little, so its
+## face shows instead of the top of its crown. (Leaning back near the bottom only; a boss up
+## by the boss bar stays upright, so its face never rises under the bar.)
+var _wind_left := 0.0
+var _wind_len := 0.0
+var _strike_left := 0.0
+var _wound := false
+var _face_tilt := 0.0
+const WIND_REAR := 0.15
+const WIND_SINK := 0.12
+const STRIKE_TIME := 0.24
+const FACE_TILT_MAX := 0.26
+
+func _boss_windup(delta: float) -> void:
+	if visual == null:
+		return
+	var tilt := 0.0
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null:
+		var head := global_position + Vector3.UP * head_top()
+		var to := cam.global_position - head
+		var pitch := atan2(to.y, Vector2(to.x, to.z).length())
+		tilt = clampf((pitch - deg_to_rad(50.0)) * 0.9, 0.0, FACE_TILT_MAX)
+	_face_tilt = move_toward(_face_tilt, tilt, delta * 0.8)
+	var h := clampf(center_height / 1.2, 1.0, 3.0)
+	# (the face tilt leans the head away from the camera, whichever way the boss faces: in
+	# the body's own frame, the world's "away" (-z) split between its two lean axes)
+	var away := global_transform.basis.orthonormalized().inverse() * Vector3(0, 0, -1)
+	var rx := _face_tilt * away.z
+	var rz := -_face_tilt * away.x
+	if _wind_left > 0.0:
+		_wind_left -= delta
+		var u := 1.0 - clampf(_wind_left / maxf(_wind_len, 0.01), 0.0, 1.0)
+		var k := smoothstep(0.0, 0.6, u)
+		rx += WIND_REAR * k
+		visual.position.y -= WIND_SINK * h * k
+		rz += sin(_live_t * 46.0) * 0.035 * smoothstep(0.55, 1.0, u)
+		if _wind_left <= 0.0:
+			_strike_left = STRIKE_TIME
+	elif _strike_left > 0.0:
+		_strike_left -= delta
+		var s := clampf(_strike_left / STRIKE_TIME, 0.0, 1.0)
+		rx -= 0.16 * s
+		visual.position.y += 0.1 * h * s
+	if rx != 0.0 or rz != 0.0 or _wound:
+		visual.rotation.x = rx
+		visual.rotation.z = rz
+		_wound = rx != 0.0 or rz != 0.0
 
 
 func take_damage(amount: float, direction: Vector3, push: float, crit := false) -> void:

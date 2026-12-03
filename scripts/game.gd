@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03zd"
+const BUILD := "2026-12-03ze"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2656,7 +2656,11 @@ func _far_foe_z() -> float:
 
 func _update_camera(real_delta: float) -> void:
 	var pull_goal := 1.0
-	if state == State.PLAYING and boss_fight_on():
+	# Version 599 (12-critic review of 598, fix 1: "the Cinder Colossus opens its fight with
+	# its head under the boss bar"): the entrance ends in TRANSITION, and the snap there took
+	# the plain pull (1.0), so the first frames of play eased out from too close. The fight's
+	# own pull is solved from the moment the entrance's close-up lets go.
+	if (state == State.PLAYING or (state == State.TRANSITION and not _intro_focus)) and boss_fight_on():
 		# (v437, fix 3: the camera looks where the boss's head is drawn; if it is still under
 		# the bar, as the hero's band won, it steps back a little more, slowly, and comes back
 		# once the head is well clear)
