@@ -446,77 +446,85 @@ static func _velvet(skel: Skeleton3D, o: String, wings: bool) -> void:
 	_keep(root)
 
 
-## Forest: a mantle of big leaves laid over the shoulders and down the back, light and dark.
+## Forest (v573, art list of the 567 review: the old leaves were squashed balls that read as
+## white blobs): a mantle of real leaves, each pointed and folded along its midrib, fanning
+## over the shoulders and down the back, dark and light, held by an acorn clasp at the chest.
 static func _forest(skel: Skeleton3D, o: String) -> void:
 	var c := _on(skel, "chest")
 	if c == null:
 		return
 	var root := _root(c)
 	for side in [-1.0, 1.0]:
-		for k in 4:
-			var leaf := U.sphere(root, 0.2, _m(o, "a" if k % 2 == 0 else "leaf_light"), Vector3.ZERO)
-			leaf.scale = Vector3(0.55, 0.12, 1.25)   # a flat, long leaf
-			leaf.position = Vector3(side * (0.36 + 0.07 * k), 0.24 - 0.05 * k, 0.18 - 0.16 * k)
-			leaf.rotation = Vector3(0.2 * k, side * (0.5 + 0.25 * k), -side * (0.45 + 0.12 * k))
-			var vein := U.box(root, Vector3(0.02, 0.02, 0.38), _m(o, "bark"), Vector3.ZERO)
-			vein.position = leaf.position + Vector3(0, 0.03, 0)
-			vein.rotation = leaf.rotation
-	for k in 3:   # and down the back
-		var leaf := U.sphere(root, 0.22, _m(o, "a" if k != 1 else "leaf_light"), Vector3(0.12 * (k - 1), 0.05 - 0.18 * k, -0.34 - 0.02 * k))
-		leaf.scale = Vector3(1.0, 1.35, 0.14)
-		leaf.rotation.z = 0.4 * (k - 1)
-	FeatHeads.bake(root, "outfit forest")
+		for k in 5:   # fanning out and down over the shoulder, front to back
+			var a := -0.5 + 0.25 * k
+			var dir := Vector3(side * 0.85, -0.35 - 0.1 * absf(a), a * 0.9).normalized()
+			_leaf(root, _m(o, "a" if k % 2 == 0 else "leaf_light", 0.6, 0.15), Vector3(side * 0.3, 0.3, 0.2 - 0.09 * k), dir, side, 0.55 - 0.04 * absf(k - 2), 0.32)
+	for k in 4:   # and down the back
+		var x := 0.15 * (k - 1.5)
+		_leaf(root, _m(o, "a" if k % 2 == 0 else "a_dark", 0.6, 0.1), Vector3(x * 0.6, 0.28, -0.3), Vector3(x * 0.8, -0.9, -0.35).normalized(), 1.0 if x > 0 else -1.0, 0.62, 0.3, Vector3(x, 0.2, -1.0))
+	# the acorn clasp
+	var nut := U.sphere(root, 0.07, _m(o, "b", 0.5, 0.15), Vector3(0, 0.18, 0.31))
+	nut.scale = Vector3(0.9, 1.15, 0.9)
+	var cap := U.sphere(root, 0.075, _m(o, "bark", 0.85, 0.0), Vector3(0, 0.235, 0.31))
+	cap.scale = Vector3(1.05, 0.55, 1.05)
+	U.cylinder(root, 0.012, 0.05, _m(o, "bark", 0.85, 0.0), Vector3(0, 0.26, 0.31))
+	FeatHeads.bake(root, "outfit forest v573")
 	_keep(root)
 
 
-## Midnight: a tall stiff collar standing up behind the head, starred in silver, a silver
-## crescent at its top.
+## Midnight (v573, art list of the 567 review: the stiff collar panels read as a grey board
+## behind the head): a curved high collar flaring up behind the head, night blue outside,
+## starred in silver, a silver rim, and a silver crescent moon pinned at the chest.
 static func _midnight(skel: Skeleton3D, o: String, wings: bool) -> void:
 	var c := _on(skel, "chest")
 	if c == null:
 		return
 	var root := _root(c)
 	var hat := _wizard_hat(skel) != null   # (the tall collar would stick up through its brim)
-	for side in ([] if hat else [-1.0, 1.0]):
-		var panel := U.box(root, Vector3(0.5, 0.75, 0.05), _m(o, "a"), Vector3(side * 0.26, 0.5, -0.28))
-		panel.rotation = Vector3(-0.35, side * 0.55, -side * 0.28)
-		var edge := U.box(root, Vector3(0.52, 0.05, 0.06), _m(o, "b", 0.3, 0.5), Vector3(side * 0.31, 0.86, -0.4))
-		edge.rotation = Vector3(-0.35, side * 0.55, -side * 0.28)
-		for k in 3:
-			var st := U.sphere(root, 0.04, _m(o, "silver", 0.3, 0.9), Vector3(side * (0.18 + 0.1 * k), 0.4 + 0.13 * k, -0.33 - 0.04 * k))
-			st.scale = Vector3(1.0, 1.0, 0.5)
 	if not hat:
-		var moon := U.cylinder(root, 0.11, 0.04, _m(o, "silver", 0.3, 0.9), Vector3(0, 0.98, -0.5))
-		moon.rotation.x = PI * 0.5 - 0.35
+		var xf := Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0, 0.2, -0.02))
+		_mesh(root, _collar_mesh(0.0, 0.9), _m(o, "a_light", 0.55, 0.2), xf)
+		_mesh(root, _collar_mesh(0.88, 1.0, 1.04), _m(o, "silver", 0.3, 0.9), xf)
+		for k in 5:   # a silver star on each point of the collar
+			var ang := -1.4 + 0.7 * k
+			var r := (0.36 + 0.26) * 1.0
+			var pk := pow(absf(cos(ang * 5.0 / 3.5 * PI / 2.0)), 3.0)
+			var at := xf * Vector3(sin(ang) * r, 0.8 + 0.12 * pk + 0.04, -cos(ang) * r)
+			_star(root, _m(o, "silver", 0.3, 0.9), at, 0.1 if k % 2 == 0 else 0.075, (xf.basis * Vector3(0, 0.3, 1.0)).normalized())
+	# the crescent moon at the chest
+	_mesh(root, _crescent_mesh(), _m(o, "silver", 0.3, 0.9), Transform3D(Basis(Vector3.FORWARD, 0.5), Vector3(0, 0.16, 0.31)))
 	if not wings:   # a short shoulder cape, its hem silver
 		var cape := U.cone(root, 0.55, 0.5, _m(o, "a_dark"), Vector3(0, -0.35, -0.12), 0.38)
 		cape.scale = Vector3(1.0, 1.0, 0.72)
 		var hem := U.cylinder(root, 0.56, 0.04, _m(o, "b", 0.3, 0.5), Vector3(0, -0.37, -0.12))
 		hem.scale = Vector3(1.0, 1.0, 0.73)
-	FeatHeads.bake(root, "outfit midnight %s %s" % [wings, hat])
+	FeatHeads.bake(root, "outfit midnight v573 %s %s" % [wings, hat])
 	_keep(root)
 
 
-## Ivory: a paladin's great rounded pauldrons, three plates stacked down each shoulder,
-## trimmed in the outfit's blue, gold studs.
+## Ivory (v573, art list of the 567 review: the stacked plates read as layered cakes): a
+## paladin's domed pauldrons, one smooth shell on each shoulder with a gold rim and a gold
+## boss, and a blue winged crest of three feathers rising off each.
 static func _ivory(skel: Skeleton3D, o: String) -> void:
 	var c := _on(skel, "chest")
 	if c == null:
 		return
 	var root := _root(c)
 	for side in [-1.0, 1.0]:
-		for k in 3:
-			var r := 0.27 - 0.03 * k
-			var y := 0.2 - 0.11 * k
-			var x := 0.44 + 0.05 * k
-			var plate := U.sphere(root, r, _m(o, "a", 0.35, 0.1), Vector3(side * x, y, 0.0))
-			plate.scale = Vector3(1.05, 0.55, 1.1)
-			var trim := U.sphere(root, r + 0.015, _m(o, "b", 0.4, 0.35), Vector3(side * x, y - 0.03, 0.0))
-			trim.scale = Vector3(1.05, 0.22, 1.1)
-		U.sphere(root, 0.055, _m(o, "gold", 0.3, 0.3), Vector3(side * 0.47, 0.35, 0.0))
-		var crest := U.cone(root, 0.06, 0.28, _m(o, "b", 0.4, 0.35), Vector3(side * 0.46, 0.33, -0.05))
-		crest.rotation.z = -side * 0.25
-	FeatHeads.bake(root, "outfit ivory")
+		var xf := Transform3D(Basis(Vector3.BACK, -side * 0.38), Vector3(side * 0.42, 0.14, 0.0))
+		var shell := SphereMesh.new()
+		shell.radius = 0.26; shell.height = 0.26; shell.is_hemisphere = true
+		shell.radial_segments = 24; shell.rings = 8
+		_mesh(root, shell, _m(o, "a", 0.3, 0.12), xf * Transform3D(Basis.from_scale(Vector3(1.0, 1.25, 1.1)), Vector3.ZERO))
+		var rim := TorusMesh.new()
+		rim.inner_radius = 0.24; rim.outer_radius = 0.3; rim.rings = 24; rim.ring_segments = 8
+		_mesh(root, rim, _m(o, "gold", 0.3, 0.3), xf * Transform3D(Basis.from_scale(Vector3(1.05, 0.7, 1.15)), Vector3(0, 0.0, 0)))
+		U.sphere(root, 0.05, _m(o, "gold", 0.3, 0.3), xf * Vector3(0, 0.33, 0))
+		for k in 3:   # the winged crest
+			var d := (xf.basis * Vector3(side * (0.25 + 0.3 * k), 1.0, -0.15 * (k - 1))).normalized()
+			var f := _ray(root, 0.05, 0.28 - 0.04 * k, _m(o, "b", 0.4, 0.35), xf * Vector3(0, 0.3, -0.05 * (k - 1)), d)
+			f.scale = Vector3(1.0, 1.0, 0.35) * f.scale
+	FeatHeads.bake(root, "outfit ivory v573")
 	_keep(root)
 
 
@@ -773,11 +781,11 @@ static func _legend(skel: Skeleton3D, o: String) -> void:
 ## another colour", and the Mastery outfits Gilded, Diamond, Mythic and Legend as tints).
 ## (Sea's starfish and Gilded's sun rays sit on the back, so those two take no cloak.)
 const CUTS := {
-	"knight": {"crimson": ["", "train"], "forest": ["tassets", "fur"], "midnight": ["", "long"], "ivory": ["tassets", ""],
+	"knight": {"crimson": ["", "train"], "forest": ["tassets", ""], "midnight": ["", "long"], "ivory": ["tassets", ""],
 		"shadow": ["", "ragged"], "royal": ["tassets", "train"], "ember": ["tassets", "ragged"], "frost": ["tassets", "long"],
 		"rose": ["tassets", ""], "sea": ["tassets", ""], "gold": ["tassets", ""], "bone": ["tassets", "ragged"],
 		"diamond": ["tassets", "long"], "mythic": ["tassets", "ragged"], "legend": ["tassets", "train"], "crypt": ["tassets", "long"]},
-	"mage": {"crimson": ["robe", ""], "forest": ["robe", "fur"], "midnight": ["robe", "long"], "ivory": ["robe", ""],
+	"mage": {"crimson": ["robe", ""], "forest": ["robe", ""], "midnight": ["robe", "long"], "ivory": ["robe", ""],
 		"shadow": ["robe_rag", ""], "royal": ["robe", "train"], "ember": ["robe_rag", "ragged"], "frost": ["robe_ice", ""],
 		"rose": ["robe", ""], "sea": ["robe", ""], "gold": ["robe", ""], "bone": ["robe_rag", ""],
 		"diamond": ["robe_ice", "long"], "mythic": ["robe", "ragged"], "legend": ["robe", "train"], "crypt": ["robe", ""]},
@@ -785,7 +793,7 @@ const CUTS := {
 		"shadow": ["sash", "ragged"], "royal": ["coat", "long"], "ember": ["sash", "ragged"], "frost": ["coat", ""],
 		"rose": ["sash", ""], "sea": ["coat", ""], "gold": ["coat", ""], "bone": ["sash", "ragged"],
 		"diamond": ["coat", "long"], "mythic": ["sash", "ragged"], "legend": ["coat", "train"], "crypt": ["coat", "ragged"]},
-	"barbarian": {"crimson": ["kilt", ""], "forest": ["", "fur"], "midnight": ["kilt", "long"], "ivory": ["kilt", ""],
+	"barbarian": {"crimson": ["kilt", ""], "forest": ["", ""], "midnight": ["kilt", "long"], "ivory": ["kilt", ""],
 		"shadow": ["kilt", "ragged"], "royal": ["kilt", "train"], "ember": ["kilt", "fur"], "frost": ["", "fur"],
 		"rose": ["kilt", ""], "sea": ["kilt", ""], "gold": ["kilt", ""], "bone": ["kilt", "fur"],
 		"diamond": ["kilt", "long"], "mythic": ["kilt", "ragged"], "legend": ["kilt", "fur"], "crypt": ["kilt", "fur"]},
@@ -1514,3 +1522,99 @@ static func _more_hat(root: Node3D, o: String) -> void:
 			"yule_knit": U.sphere(root, 0.11, _m(o, "a" if k % 2 == 0 else "b", 0.95, 0.1), at)
 			"tidecaller": U.sphere(root, 0.12, _m(o, "a_light", 0.5, 0.15), at).scale = Vector3(1.0, 0.4, 1.0)
 			"sunforged", "pacesetter": U.box(root, Vector3(0.08, 0.08, 0.3), _m(o, "b_glow", 0.3, 1.2), at).rotation.y = -ang
+
+
+## v573 (art list of the 567 review) shaped parts: real meshes where squashed balls and boxes
+## read as blobs, boards and cakes.
+static var _shaped := {}
+
+static func _mesh(root: Node3D, mesh: Mesh, mat: Material, xf: Transform3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.transform = xf
+	root.add_child(mi)
+	return mi
+
+
+## Adds a triangle seen from both sides (the parts are thin shells).
+static func _tri2(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	for v in [[a, n], [b, n], [c, n], [a, -n], [c, -n], [b, -n]]:
+		st.set_normal(v[1]); st.add_vertex(v[0])
+
+
+## A leaf, length 1 along +Z, pointed at both ends, folded up along its midrib and curling
+## down towards the tip.
+static func _leaf_mesh() -> Mesh:
+	if _shaped.has("leaf"):
+		return _shaped.leaf
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 10
+	var rib := []; var lft := []; var rgt := []
+	for i in n + 1:
+		var t := float(i) / n
+		var w := 0.5 * pow(sin(PI * pow(t, 0.8)), 0.9)
+		var y := -0.28 * t * t
+		rib.append(Vector3(0, y, t)); lft.append(Vector3(-w, y + 0.22 * w, t)); rgt.append(Vector3(w, y + 0.22 * w, t))
+	for i in n:
+		_tri2(st, rib[i], lft[i], lft[i + 1]); _tri2(st, rib[i], lft[i + 1], rib[i + 1])
+		_tri2(st, rib[i], rib[i + 1], rgt[i + 1]); _tri2(st, rib[i], rgt[i + 1], rgt[i])
+	_shaped.leaf = st.commit()
+	return _shaped.leaf
+
+
+static func _leaf(root: Node3D, mat: Material, at: Vector3, dir: Vector3, side: float, length: float, width: float, face := Vector3.ZERO) -> void:
+	var z := dir.normalized()
+	var nd := face if face != Vector3.ZERO else Vector3(side * 0.6, 0.6, 0.55)   # (faces out, up and forward: seen from the front and from above)
+	var x := nd.cross(z).normalized()
+	var y := z.cross(x).normalized()
+	_mesh(root, _leaf_mesh(), mat, Transform3D(Basis(x * width, y * width, z * length), at))
+
+
+## A high collar: an arc round the back of the neck, wider at the top, its top edge in five
+## soft points; `t0`..`t1` the band of it (0 the base, 1 the top), `grow` pushes it out.
+static func _collar_mesh(t0: float, t1: float, grow := 1.0) -> Mesh:
+	var key := "collar%.2f%.2f%.2f" % [t0, t1, grow]
+	if _shaped.has(key):
+		return _shaped[key]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var na := 20; var nt := 4
+	var pts := []
+	for j in nt + 1:
+		var row := []
+		for i in na + 1:
+			var a := -1.75 + 3.5 * i / na
+			var tt := lerpf(t0, t1, float(j) / nt)
+			var pk := pow(absf(cos(a * 5.0 / 3.5 * PI / 2.0)), 3.0)
+			var r := (0.36 + 0.26 * tt) * grow
+			var h := tt * (0.8 + 0.12 * pk * tt)
+			row.append(Vector3(sin(a) * r, h, -cos(a) * r))
+		pts.append(row)
+	for j in nt:
+		for i in na:
+			_tri2(st, pts[j][i], pts[j + 1][i], pts[j + 1][i + 1]); _tri2(st, pts[j][i], pts[j + 1][i + 1], pts[j][i + 1])
+	_shaped[key] = st.commit()
+	return _shaped[key]
+
+
+## A crescent moon, flat, facing +Z, about 0.2 across.
+static func _crescent_mesh() -> Mesh:
+	if _shaped.has("crescent"):
+		return _shaped.crescent
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 16
+	var prev_o := Vector3.ZERO; var prev_i := Vector3.ZERO
+	for k in n + 1:
+		var a := lerpf(0.55, TAU - 0.55, float(k) / n)
+		var d := Vector3(cos(a), sin(a), 0)
+		var ro := 0.1
+		# the inner edge: the circle of radius 0.085 centred 0.045 to the right, along the same ray
+		var cx := 0.045; var b := d.x * cx; var disc := b * b - (cx * cx - 0.085 * 0.085)
+		var ri := clampf(b + sqrt(maxf(disc, 0.0)), 0.0, ro - 0.012)
+		var po := d * ro; var pi := d * ri
+		if k > 0:
+			_tri2(st, prev_i, prev_o, po); _tri2(st, prev_i, po, pi)
+		prev_o = po; prev_i = pi
+	_shaped.crescent = st.commit()
+	return _shaped.crescent
