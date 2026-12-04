@@ -499,8 +499,99 @@ func _pick_move() -> String:
 	return bag[Game._room_rng.randi() % bag.size()]
 
 
+## Version 621 (12-critic review of 609, fix 3: "the elites have no move of their own: the
+## Burst walks, gets hit and flashes exactly like a grunt"; "one signature animated move per
+## elite with a 0.5 s body tell"): before its move an elite stops and shows it with its body.
+## The Fury beats its chest and swells before it goes berserk; the Mender raises its lantern
+## staff high before each mend; the Warded plants its shield before its bubble regrows. (The
+## Burst's keg swells and spits from its fuse as it dies, the Splitter's halves crawl apart:
+## see _keg_swell and _split.)
+const TELL := 0.5
+var _tell_left := 0.0
+var _tell_kind := ""
+var _tell_t := 0.0
+const TELL_POSES := {
+	"fury": ["Taunt", 0.55],          # the chest beat, arms flexed
+	"mend": ["Spellcast_Raise", 0.5],  # the staff up high
+	"ward": ["Block", 0.6],            # the shield planted
+}
+
+func _tell(kind: String) -> void:
+	_tell_kind = kind
+	_tell_left = TELL
+	_tell_t = 0.0
+	_flinch_left = maxf(_flinch_left, TELL + 0.05)   # (it stands still for it: the opening)
+	var col: Color = ELITE_MOVES[elite_move].col if ELITE_MOVES.has(elite_move) else Color.WHITE
+	if visual:
+		var p: Array = TELL_POSES[kind]
+		visual.wind_pose(str(p[0]), float(p[1]))
+	match kind:
+		"fury":
+			Sfx.play("roar", 0.22, 0.75)   # (a low growl first; the roar comes when it breaks loose)
+			_punch_scale(1.1, TELL * 0.8, 0.2)
+		"mend":
+			Sfx.play("shimmer", 0.12, 0.9)
+			Fx.magic(global_position + Vector3.UP * 0.3, col, 6)
+		"ward":
+			Sfx.play("shimmer", 0.15, 0.7)
+			if _bubble:
+				_bubble.visible = true
+				_bubble.scale = Vector3.ONE * 0.08
+				_bubble.create_tween().tween_property(_bubble, "scale", Vector3.ONE * 0.3, TELL).set_trans(Tween.TRANS_SINE)
+
+
+func _tell_tick(delta: float) -> void:
+	_tell_t += delta
+	var col: Color = ELITE_MOVES[elite_move].col if ELITE_MOVES.has(elite_move) else Color.WHITE
+	var k := clampf(_tell_t / TELL, 0.0, 1.0)
+	if visual:
+		visual.rotation.z = sin(_tell_t * 48.0) * 0.05 * k   # (trembling harder as it builds)
+	match _tell_kind:
+		"fury":
+			if randf() < delta * 24.0:
+				Fx.magic(center() + Vector3(randf_range(-0.4, 0.4), 0.3, randf_range(-0.4, 0.4)), col, 1)
+		"mend":
+			if randf() < delta * 18.0:
+				Fx.magic(global_position + Vector3.UP * (center_height * 2.4 + 0.4), col, 1)   # (light gathers at the staff's head)
+		"ward":
+			if randf() < delta * 14.0:
+				Fx.sparks(global_position + Vector3(randf_range(-0.6, 0.6), 0.1, randf_range(-0.6, 0.6)), col)
+	_tell_left -= delta
+	if _tell_left <= 0.0:
+		var kind := _tell_kind
+		_tell_kind = ""
+		if visual:
+			visual.rotation.z = 0.0
+			visual.wind_release()
+		match kind:
+			"fury":
+				_fury()
+			"mend":
+				_mend()
+			"ward":
+				_ward_up()
+
+
+## A hurt skeleton the Mender would heal right now (so it only raises its staff for a mend).
+func _mend_wanted() -> bool:
+	for a: Actor in Actor.all:
+		if a == self or a.team != team or a.dead or not (a is Enemy) or (a as Enemy).is_boss or not a.can_be_hit():
+			continue
+		if a.health >= a.max_health - 0.5 or (a as Enemy).elite_move == "mender":
+			continue
+		if Game._run_time - (a as Enemy)._mended_at < MEND_EVERY * 0.9:
+			continue
+		var d := a.global_position - global_position
+		d.y = 0.0
+		if d.length() <= MEND_RANGE + a.radius:
+			return true
+	return false
+
+
 ## Each frame once it is up and the fight is on: the move's own timers.
 func _elite_tick(delta: float) -> void:
+	if _tell_kind != "":
+		_tell_tick(delta)
 	if _tag and not _tag.visible:
 		# Version 296: the tag only until this kind of elite has been explained once.
 		# v497 (review of 489, fix 8, "fewer words in fights"): and only on the first elite of
@@ -536,8 +627,8 @@ func _elite_tick(delta: float) -> void:
 		(_parts.plates as Node3D).visible = _bubble != null and _bubble.visible
 	match elite_move:
 		"fury":
-			if not _furious and health < max_health * FURY_AT:
-				_fury()
+			if not _furious and health < max_health * FURY_AT and _tell_kind == "":
+				_tell("fury")
 			elif _furious and randf() < delta * 10.0:
 				Fx.magic(center(), ELITE_MOVES.fury.col, 1)
 		"mender":
@@ -545,14 +636,17 @@ func _elite_tick(delta: float) -> void:
 				var halo := _parts.halo as Node3D
 				halo.position.y = float(halo.get_meta("base_y", center_height * 2.0 + EliteParts.HALO_Y)) + sin(Time.get_ticks_msec() * 0.003 + get_instance_id()) * 0.06
 			_mend_left -= delta
-			if _mend_left <= 0.0:
+			if _mend_left <= TELL and _tell_kind == "" and _mend_wanted():
+				_mend_left = MEND_EVERY + TELL
+				_tell("mend")
+			elif _mend_left <= 0.0:
 				_mend_left = MEND_EVERY
-				_mend()
 		"ward":
 			if _ward_hits <= 0 and _ward_regrown < WARD_REGROWS:
 				_ward_left -= delta
-				if _ward_left <= 0.0:
-					_ward_up()
+				if _ward_left <= TELL and _tell_kind == "":
+					_ward_left = 999.0   # (the tell brings the bubble up)
+					_tell("ward")
 			elif _bubble:
 				var s := 1.0 + sin(Time.get_ticks_msec() * 0.004 + get_instance_id()) * 0.04
 				_bubble.scale = Vector3(s, s, s)
@@ -884,16 +978,24 @@ func _split() -> void:
 			side = to.normalized().cross(Vector3.UP)
 	Fx.magic(center(), ELITE_MOVES.split.col, 24)
 	Sfx.play("crack", 0.6, 0.8)
+	# Version 621 (fix 3): the crack flashes down its middle and the two halves crawl apart
+	# from it, each leaning away, instead of popping up already a step apart.
+	Fx.impact(center(), ELITE_MOVES.split.col, 1.3)
 	for k in [-1.0, 1.0]:
 		var off: Vector3 = side * k * 0.8
 		var spot: Vector3 = Room.current.resolve_move(at, off, 0.4) if Room.current else at + off
-		var m := Game.spawn_enemy("m", spot)
+		var m := Game.spawn_enemy("m", at + side * k * 0.12)
 		m.init_health(m.max_health * SPLIT_HEALTH)
-		m._spawn_timer = 0.3   # pops up, rather than climbing out
+		m._spawn_timer = 0.42   # (it crawls out, rather than climbing out of the floor)
 		m.radius *= 0.85
 		m.visual.scale *= 0.8
 		m.drop_chance = 0.0
 		m.rotation.y = rotation.y
+		var tw := m.create_tween()
+		tw.tween_property(m, "global_position", Vector3(spot.x, m.global_position.y, spot.z), 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		var lean := m._lean   # (each half leans away from the crack, and rights itself)
+		m._lean = lean - k * 0.45
+		m.create_tween().tween_property(m, "_lean", lean, 0.45).set_delay(0.1)
 
 
 ## Burst: DART_LINES strips fan out from where it fell, one straight at the hero, and a
@@ -910,6 +1012,40 @@ static func _dart_fan(at: Vector3, hero_at: Vector3, src: String) -> void:
 			var p := Projectile.fire(Team.UNDEAD, at + Vector3.UP * 0.9 + d * 0.4, d, DART_DAMAGE, DART_SPEED, col, 0.24, src, "dart")
 			p.life = DART_LENGTH / DART_SPEED
 		Telegraph.line(at + d * 0.3, d, DART_LENGTH, 0.45, DART_WARN, fly, 0.6 if i == 0 else 0.0)
+
+
+## Version 621 (fix 3: "the Burst: no swell before its darts"): where the Burst fell, its keg
+## of powder swells red-hot while its fuse spits, and bursts as the darts fly.
+static func _keg_swell(at: Vector3) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	var col: Color = ELITE_MOVES.burst.col
+	var keg := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 16
+	ball.rings = 8
+	keg.mesh = ball
+	var mat := U.unlit(Color(col.r, col.g * 0.7, col.b * 0.4, 0.85)).duplicate() as StandardMaterial3D   # (its own: the cached one is shared)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	keg.material_override = mat
+	keg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(keg)
+	keg.global_position = at
+	keg.scale = Vector3.ONE * 0.35
+	var tw := keg.create_tween()
+	tw.tween_property(keg, "scale", Vector3.ONE * 1.25, DART_WARN * 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		Fx.impact(keg.global_position, col, 1.6)
+		Sfx.play("slam", 0.35, 1.5)
+		keg.queue_free())
+	for i in 6:
+		keg.get_tree().create_timer(DART_WARN * 0.12 * i, false).timeout.connect(func():
+			if is_instance_valid(keg):
+				Fx.sparks(keg.global_position + Vector3.UP * 0.55 * keg.scale.y, Color(1.0, 0.85, 0.4)))
 
 
 ## Elites hit 30% harder (make_elite). Skeletons that change their touch damage mid-fight
@@ -2154,6 +2290,7 @@ func _on_death() -> void:
 		if elite_move == "split":
 			_split()
 		elif elite_move == "burst":
+			_keg_swell(global_position + Vector3.UP * 0.9)
 			_dart_fan(global_position, Game.hero.global_position if Game.hero else global_position, kind_name())
 	var hearts := (FIRST_RUN_HEARTS if Game.first_run else 1.0) * Game.assist_hearts()
 	if randf() < drop_chance * hearts + (Game.heart_bonus if drop_chance > 0.0 else 0.0) and not Game.curses.has("famine"):
