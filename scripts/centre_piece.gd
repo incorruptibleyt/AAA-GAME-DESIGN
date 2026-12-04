@@ -210,6 +210,32 @@ static func _cyl(parts: Array, at: Vector3, top: float, bottom: float, h: float,
 	parts.append([P._cone(top, bottom, h, sides), P._xf(at, Vector3.ONE, b), mat])
 
 
+static func _ring(parts: Array, at: Vector3, r: float, thick: float, mat: Material, b := Basis.IDENTITY) -> void:
+	var t := TorusMesh.new()
+	t.inner_radius = r - thick
+	t.outer_radius = r + thick
+	t.rings = 24
+	t.ring_segments = 8
+	parts.append([t, Transform3D(b, at), mat])
+
+
+## A chain of `n` links from `a` to `b`, sagging by `sag`, every other link turned a quarter.
+static func _chain(parts: Array, a: Vector3, b: Vector3, n: int, sag: float, link: float, mat: Material) -> void:
+	for i in n:
+		var t := (i + 0.5) / float(n)
+		var at := a.lerp(b, t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
+		var nxt := a.lerp(b, minf(1.0, t + 0.05)) + Vector3.DOWN * sag * 4.0 * (t + 0.05) * (0.95 - t)
+		var d := (nxt - at).normalized()
+		var side := d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT).normalized()
+		var basis := Basis(d, side, d.cross(side)) if i % 2 == 0 else Basis(d, d.cross(side), -side)
+		var tl := TorusMesh.new()
+		tl.inner_radius = link * 0.55
+		tl.outer_radius = link
+		tl.rings = 10
+		tl.ring_segments = 6
+		parts.append([tl, Transform3D(basis * Basis.from_scale(Vector3(1.5, 1.0, 1.0)), at), mat])
+
+
 ## A skull: the dome, the cheeks, two dark eyes and a nose, a jaw of teeth. `s` its size.
 static func _skull(parts: Array, at: Vector3, s: float, bone: Material, dark: Material) -> void:
 	_ball(parts, at + Vector3(0, 0.1, 0) * s, Vector3(0.42, 0.4, 0.44) * s, bone)
@@ -304,45 +330,144 @@ static func _fire_bowl(parts: Array) -> void:
 		P._prism(parts, Vector3(cos(a) * 0.15, 1.3, sin(a) * 0.15), Vector3(cos(a) * 0.25, 1.0, sin(a) * 0.25).normalized(), 0.9 - (i % 2) * 0.3, 0.16, hot)
 
 
-## Drowned Vault: a round fountain, a basin of glowing water round a column with a bowl.
+## Version 636 (review of 609, art 5, "the floor 6 fountain reads as a toy"): the Drowned
+## Vault's fountain is a sea serpent coiled round a cracked, barnacled basin, rearing up to
+## pour water from its jaws into it; kelp hangs from the rim and old coins shine under the
+## water.
 static func _fountain(parts: Array) -> void:
-	var stone := _m(Color(0.32, 0.42, 0.42), 0.85)
+	var stone := _m(Color(0.3, 0.38, 0.38), 0.85)
+	var dark := _m(Color(0.16, 0.22, 0.24), 0.9)
 	var moss := _m(Color(0.2, 0.38, 0.26), 0.9)
 	var water := _m(Color(0.2, 0.65, 0.8), 0.1, 0.9)
 	var foam := _m(Color(0.85, 0.98, 1.0), 0.3, 0.6)
-	_cyl(parts, Vector3(0, 0.22, 0), 1.05, 1.1, 0.44, stone, 16)
-	_cyl(parts, Vector3(0, 0.46, 0), 1.12, 1.12, 0.06, moss, 16)
-	_cyl(parts, Vector3(0, 0.4, 0), 0.92, 0.92, 0.06, water, 16)
-	_cyl(parts, Vector3(0, 0.9, 0), 0.16, 0.22, 1.0, stone, 10)
-	_cyl(parts, Vector3(0, 1.45, 0), 0.55, 0.18, 0.2, stone, 12)
-	_cyl(parts, Vector3(0, 1.55, 0), 0.5, 0.5, 0.04, water, 12)
-	_ball(parts, Vector3(0, 1.75, 0), Vector3(0.14, 0.22, 0.14), foam)
-	for i in 6:
-		var a := i / 6.0 * TAU
-		_cyl(parts, Vector3(cos(a) * 0.52, 1.0, sin(a) * 0.52), 0.03, 0.045, 0.95, foam, 5, Basis(Vector3(sin(a), 0, -cos(a)), 0.12))
-		_ball(parts, Vector3(cos(a) * 0.6, 0.44, sin(a) * 0.6), Vector3(0.16, 0.05, 0.16), foam)
+	var scale := _m(Color(0.12, 0.42, 0.4), 0.45, 0.15)
+	var belly := _m(Color(0.62, 0.72, 0.5), 0.6)
+	var fin := _m(Color(0.25, 0.75, 0.68), 0.4, 0.5)
+	var eye := _m(Color(0.6, 1.0, 0.9), 0.3, 3.0)
+	var coin := _m(Color(1.0, 0.78, 0.3), 0.3, 0.4)
+	var kelp := _m(Color(0.15, 0.45, 0.2), 0.8)
+	# the basin: thick, cracked, a dark crack notched out of its rim, barnacles round it
+	_cyl(parts, Vector3(0, 0.26, 0), 1.08, 1.15, 0.52, stone, 18)
+	_cyl(parts, Vector3(0, 0.53, 0), 1.16, 1.16, 0.07, moss, 18)
+	_cyl(parts, Vector3(0, 0.47, 0), 0.94, 0.94, 0.06, water, 18)
+	_box(parts, Vector3(0.62, 0.35, 0.86), Vector3(0.06, 0.42, 0.1), dark, Basis(Vector3.UP, -0.6) * Basis(Vector3.BACK, 0.3))
+	var barnacle := _m(Color(0.62, 0.64, 0.6), 0.9)
+	for i in 10:
+		var a := i * 0.83 + 0.3
+		_cyl(parts, Vector3(cos(a) * 1.14, 0.12 + 0.3 * fmod(i * 0.37, 1.0), sin(a) * 1.14), 0.025, 0.05, 0.05, barnacle, 6, Basis(Vector3(-sin(a), 0, cos(a)), -PI / 2))
+	for i in 7:
+		var a := i / 7.0 * TAU + 0.2
+		_ball(parts, Vector3(cos(a) * 0.5 * fmod(i * 0.61, 1.0), 0.5, sin(a) * 0.55 * fmod(i * 0.43 + 0.3, 1.0)), Vector3(0.07, 0.015, 0.07), coin)
+	for i in 6:   # kelp over the rim
+		var a := i / 6.0 * TAU + 0.5
+		var at := Vector3(cos(a) * 1.15, 0.5, sin(a) * 1.15)
+		_box(parts, at + Vector3(cos(a), 0, sin(a)) * 0.04 + Vector3(0, -0.2, 0), Vector3(0.08, 0.45, 0.025), kelp, Basis(Vector3.UP, -a + PI / 2) * Basis(Vector3.BACK, 0.15))
+	# the serpent: its body coils once round the basin's rim, then rears up from the back
+	var n := 34
+	var prev := Vector3.ZERO
+	for i in n:
+		var t := float(i) / float(n - 1)
+		var a := lerpf(-0.6, TAU * 0.92, t)
+		var r := 1.05
+		var y := 0.6 + 0.05 * sin(t * 16.0)
+		var w := lerpf(0.11, 0.19, t)
+		var at := Vector3(cos(a) * r, y, sin(a) * r)
+		_ball(parts, at, Vector3(w, w * 0.85, w), scale)
+		if i > 0:
+			var d := at - prev
+			_cyl(parts, (at + prev) * 0.5, w * 0.95, w * 0.95, d.length(), scale, 8, Basis(Quaternion(Vector3.UP, d.normalized())))
+		prev = at
+		if i % 4 == 2:   # a fin along its back
+			P._prism(parts, at + Vector3(0, w * 0.6, 0), Vector3(cos(a) * 0.3, 1.0, sin(a) * 0.3), 0.1, 0.035, fin)
+	var end_a := TAU * 0.92
+	var base := Vector3(cos(end_a) * 1.05, 0.6, sin(end_a) * 1.05)
+	var neck := [base, Vector3(0.75, 1.15, -0.55), Vector3(0.35, 1.75, -0.45), Vector3(0.05, 2.05, -0.1)]
+	for k in 3:
+		for j in 6:
+			var t := j / 6.0
+			var at: Vector3 = (neck[k] as Vector3).lerp(neck[k + 1], t)
+			var w := lerpf(0.2, 0.17, (k * 6 + j) / 18.0)
+			_ball(parts, at, Vector3(w, w, w), scale)
+			if j % 2 == 0:
+				_ball(parts, at + Vector3(0, -0.02, 0.1), Vector3(w * 0.7, w * 0.55, w * 0.5), belly)
+	for k in 5:   # the crest down its neck
+		var at: Vector3 = (neck[1] as Vector3).lerp(neck[3], k / 4.0)
+		P._prism(parts, at + Vector3(0, 0.12, -0.12), Vector3(0, 0.6, -1.0), 0.2 - 0.02 * k, 0.04, fin)
+	# the head, looking down at the water, jaws open
+	var head := Vector3(0.02, 2.02, 0.12)
+	var look := Basis(Vector3.RIGHT, 0.55)
+	_ball(parts, head, Vector3(0.24, 0.2, 0.3), scale, look)
+	_box(parts, head + look * Vector3(0, -0.02, 0.28), Vector3(0.24, 0.1, 0.32), scale, look)
+	_box(parts, head + look * Vector3(0, -0.18, 0.22), Vector3(0.2, 0.07, 0.3), belly, look * Basis(Vector3.RIGHT, 0.45))
+	for sx: float in [-1.0, 1.0]:
+		_ball(parts, head + look * Vector3(sx * 0.15, 0.08, 0.12), Vector3(0.05, 0.045, 0.04), eye)
+		P._prism(parts, head + look * Vector3(sx * 0.12, 0.12, -0.12), look * Vector3(sx * 0.6, 0.4, -1.0), 0.28, 0.04, fin)
+	# the water pouring from its jaws into the basin, splashing up where it lands
+	var mouth := head + look * Vector3(0, -0.12, 0.38)
+	var land := Vector3(0.05, 0.5, 0.55)
+	var d := land - mouth
+	_cyl(parts, (mouth + land) * 0.5, 0.06, 0.1, d.length(), water, 8, Basis(Quaternion(Vector3.UP, d.normalized())))
+	for i in 7:
+		var a := i / 7.0 * TAU
+		_ball(parts, land + Vector3(cos(a) * 0.2, 0.04 + 0.06 * (i % 2), sin(a) * 0.2), Vector3(0.08, 0.05, 0.08), foam)
 
 
-## Glowcap Grotto: a giant mushroom, its cap dotted with glowing spots, little ones at its foot.
+## Version 636 (review of 609, art 5, "the floor 4 discs read as toys"): the Grotto's piece
+## is a stand of three giant glowcaps on a mossy root mound: each a deep domed cap on a bent
+## stalk, a frilled, glowing gill skirt under it, raised glowing warts on top, a ring on the
+## stalk; shelf fungi stepping up a fallen log, and spore threads hanging from the caps.
 static func _mushroom(parts: Array) -> void:
 	var stalk := _m(Color(0.86, 0.8, 0.7), 0.8)
-	var cap := _m(Color(0.22, 0.32, 0.72), 0.6, 0.35)
+	var cap := _m(Color(0.2, 0.28, 0.66), 0.6, 0.3)
+	var cap2 := _m(Color(0.34, 0.2, 0.6), 0.6, 0.3)
 	var spot := _m(Color(0.6, 0.95, 1.0), 0.5, 2.5)
-	var gill := _m(Color(0.5, 0.42, 0.6), 0.9)
-	_cyl(parts, Vector3(0, 0.75, 0), 0.24, 0.38, 1.5, stalk, 10)
-	_cyl(parts, Vector3(0, 0.12, 0), 0.42, 0.5, 0.24, stalk, 10)
-	_ball(parts, Vector3(0, 1.62, 0), Vector3(1.05, 0.48, 1.05), cap)
-	_cyl(parts, Vector3(0, 1.48, 0), 1.0, 0.3, 0.12, gill, 14)
-	for i in 9:
-		var a := i * 2.4
-		var r := 0.35 + 0.45 * float(i % 3) / 2.0
-		_ball(parts, Vector3(cos(a) * r, 1.62 + 0.45 * sqrt(maxf(0.0, 1.0 - r * r)), sin(a) * r), Vector3(0.11, 0.05, 0.11), spot)
-	for i in 3:
-		var a := i * 2.1 + 0.5
-		var at := Vector3(cos(a) * 0.8, 0, sin(a) * 0.8)
-		_cyl(parts, at + Vector3(0, 0.2, 0), 0.06, 0.09, 0.4, stalk, 6)
-		_ball(parts, at + Vector3(0, 0.42, 0), Vector3(0.24, 0.12, 0.24), cap)
-		_ball(parts, at + Vector3(0, 0.5, 0), Vector3(0.05, 0.03, 0.05), spot)
+	var gill := _m(Color(0.45, 0.85, 1.0), 0.7, 1.3)
+	var moss := _m(Color(0.18, 0.34, 0.22), 0.95)
+	var bark := _m(Color(0.3, 0.22, 0.16), 0.9)
+	var shelf := _m(Color(0.85, 0.6, 0.3), 0.7, 0.2)
+	var thread := _m(Color(0.65, 1.0, 0.95), 0.5, 1.8)
+	# the mound
+	_ball(parts, Vector3(0, 0.05, 0), Vector3(1.1, 0.28, 1.0), moss)
+	for i in 5:
+		var a := i * 1.3 + 0.4
+		_cyl(parts, Vector3(cos(a) * 0.75, 0.1, sin(a) * 0.7), 0.05, 0.09, 0.5, bark, 6, Basis(Vector3(sin(a), 0, -cos(a)), 1.2))
+	# the fallen log at the front left, shelf fungi stepping up it
+	_cyl(parts, Vector3(-0.55, 0.22, 0.5), 0.17, 0.2, 1.0, bark, 8, Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, PI / 2 - 0.2))
+	for k in 4:
+		_ball(parts, Vector3(-0.95 + 0.25 * k, 0.32 + 0.07 * k, 0.55 + 0.12 * k), Vector3(0.15, 0.035, 0.11), shelf)
+	# three caps: [base, top, cap radius, cap height, material]
+	var stems := [[Vector3(0.1, 0.1, -0.15), Vector3(-0.05, 1.85, -0.1), 0.95, 0.55, cap],
+		[Vector3(0.6, 0.1, 0.3), Vector3(0.82, 1.15, 0.45), 0.55, 0.36, cap2],
+		[Vector3(-0.55, 0.1, -0.3), Vector3(-0.8, 0.85, -0.35), 0.42, 0.28, cap]]
+	for st in stems:
+		var b0: Vector3 = st[0]
+		var top: Vector3 = st[1]
+		var r: float = st[2]
+		var h: float = st[3]
+		var mid := b0.lerp(top, 0.5) + Vector3(0.12, 0, 0.08) * r
+		for seg in [[b0, mid], [mid, top]]:
+			var d: Vector3 = seg[1] - seg[0]
+			var w := 0.16 * r + 0.06
+			_cyl(parts, (seg[0] + seg[1]) * 0.5, w, w * 1.25, d.length() + 0.05, stalk, 10, Basis(Quaternion(Vector3.UP, d.normalized())))
+		_cyl(parts, b0 + Vector3(0, 0.1, 0), 0.22 * r + 0.08, 0.34 * r + 0.1, 0.2, stalk, 10)
+		_cyl(parts, top.lerp(mid, 0.35), 0.24 * r + 0.06, 0.2 * r + 0.06, 0.06, stalk, 12)   # the ring
+		# the gill skirt: a glowing frill of little wedges round the underside
+		for i in 18:
+			var a := i / 18.0 * TAU
+			var at := top + Vector3(cos(a) * r * 0.62, -0.02 + 0.03 * (i % 2), sin(a) * r * 0.62)
+			_box(parts, at, Vector3(r * 0.62, 0.05, 0.035), gill, Basis(Vector3.UP, -a) * Basis(Vector3.BACK, -0.35))
+		# the cap: a deep dome with a curled rim
+		_ball(parts, top + Vector3(0, h * 0.35, 0), Vector3(r, h, r), st[4])
+		for i in int(7 + 6 * r):
+			var a := i * 2.4
+			var rr := r * (0.25 + 0.6 * fmod(i * 0.37, 1.0))
+			var y := h * 0.35 + h * sqrt(maxf(0.0, 1.0 - (rr / r) * (rr / r))) * 0.98
+			_ball(parts, top + Vector3(cos(a) * rr, y, sin(a) * rr), Vector3(0.09, 0.06, 0.09) * (0.6 + 0.6 * r), spot)
+		for i in 4:   # spore threads hanging from the rim
+			var a := i / 4.0 * TAU + 0.7
+			var hang := 0.25 + 0.2 * fmod(i * 0.53, 1.0)
+			_cyl(parts, top + Vector3(cos(a) * r * 0.9, -hang * 0.5, sin(a) * r * 0.9), 0.008, 0.008, hang, thread, 4)
+			_ball(parts, top + Vector3(cos(a) * r * 0.9, -hang, sin(a) * r * 0.9), Vector3(0.03, 0.03, 0.03), thread)
 
 
 ## Sandfall Tomb: the Pharaoh's painted coffin lying in state on a gold bier, jars at its feet.
@@ -445,29 +570,45 @@ static func _anvil(parts: Array) -> void:
 		_box(parts, Vector3(-0.75 + i * 0.12, 0.08 + (0.1 if i == 1 else 0.0), 0.55), Vector3(0.18, 0.1, 0.4), cooled, Basis(Vector3.UP, 0.2 * i))
 
 
-## Starfall Abyss: a star held in a ring of floating stones above a rune disc.
+## Version 636 (review of 609, art 5, "the floor 10 star well reads as a toy"): the Abyss's
+## piece is a fallen star held prisoner: a ring of leaning obsidian monoliths cut with glowing
+## runes, chains running from each one to an armillary cage of two crossed bronze rings, and
+## the cold violet star burning inside it, its rays bursting through the bars.
 static func _star_well(parts: Array) -> void:
-	var rock := _m(Color(0.2, 0.18, 0.3), 0.9)
+	var rock := _m(Color(0.13, 0.11, 0.2), 0.35)
 	var rune := _m(Color(0.95, 0.78, 0.4), 0.5, 2.0)
-	# (v553, review of 552: the star at glow 4 blew out to a flat white disc, brighter than the
-	# hero and the same white as a hit's pop; now a gold star with an amber heart and rays)
-	# (v559, review of 552 fix 5: gold read as a coin; a cold violet star, the Abyss's own
-	# colour: not gold like loot, pink like danger or white like a hit)
+	var bronze := _m(Color(0.62, 0.44, 0.22), 0.35, 0.15)
+	var iron := _m(Color(0.25, 0.24, 0.3), 0.5)
 	var star := _m(Color(0.62, 0.56, 1.0), 0.5, 1.3)
 	var halo := _m(Color(0.5, 0.46, 0.95), 0.5, 0.9)
+	var core := Vector3(0, 1.15, 0)
 	_cyl(parts, Vector3(0, 0.06, 0), 1.05, 1.1, 0.12, rock, 16)
 	for i in 8:
 		var a := i / 8.0 * TAU
 		_box(parts, Vector3(cos(a) * 0.85, 0.13, sin(a) * 0.85), Vector3(0.16, 0.03, 0.08), rune, Basis(Vector3.UP, -a))
-	_ball(parts, Vector3(0, 1.45, 0), Vector3(0.36, 0.36, 0.36), star)
-	for i in 4:
-		var a := i / 4.0 * TAU
-		P._prism(parts, Vector3(0, 1.45, 0), Vector3(cos(a), 0.15 * (i % 2), sin(a)).normalized(), 0.6, 0.06, halo)
-	for i in 6:
-		var a := i / 6.0 * TAU
-		var y := 1.1 + 0.35 * sin(a * 2.0)
-		_ball(parts, Vector3(cos(a) * 0.95, y, sin(a) * 0.95), Vector3(0.24, 0.18, 0.22), rock, Basis(Vector3.UP, a))
-		_ball(parts, Vector3(cos(a) * 0.95, y + 0.14, sin(a) * 0.95), Vector3(0.06, 0.04, 0.06), rune)
+	# five monoliths leaning out, each with a rune line and an iron ring near its top
+	for i in 5:
+		var a := i / 5.0 * TAU + 0.3
+		var out := Vector3(cos(a), 0, sin(a))
+		var h := 1.4 + 0.3 * fmod(i * 0.61, 1.0)
+		var lean := Basis(Vector3(-sin(a), 0, cos(a)), -0.18)
+		var foot := out * 0.95
+		var up := lean * Vector3.UP
+		_box(parts, foot + up * h * 0.5, Vector3(0.26, h, 0.18), rock, lean * Basis(Vector3.UP, -a + PI / 2))
+		P._prism(parts, foot + up * (h - 0.05), up, 0.1, 0.13, rock)
+		_box(parts, foot + up * h * 0.5 - out * 0.1, Vector3(0.04, h * 0.7, 0.02), rune, lean * Basis(Vector3.UP, -a + PI / 2))
+		var hook := foot + up * (h - 0.25) - out * 0.12
+		_ring(parts, hook, 0.08, 0.02, iron, Basis(Vector3.UP, -a))
+		_chain(parts, hook, core + out * 0.5, 7, 0.12, 0.06, iron)
+	# the cage: two crossed rings and a band, and the star inside
+	_ring(parts, core, 0.55, 0.035, bronze, Basis(Vector3.RIGHT, PI / 2))
+	_ring(parts, core, 0.55, 0.035, bronze, Basis(Vector3.BACK, PI / 2) * Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.FORWARD, 0.0))
+	_ring(parts, core, 0.52, 0.03, bronze, Basis(Vector3.FORWARD, 0.4))
+	_ball(parts, core, Vector3(0.36, 0.36, 0.36), star)
+	for i in 8:
+		var a := i / 8.0 * TAU
+		var d := Vector3(cos(a), 0.35 * sin(a * 2.0) + (0.25 if i % 2 == 0 else -0.25), sin(a)).normalized()
+		P._prism(parts, core + d * 0.25, d, 0.55 if i % 2 == 0 else 0.36, 0.06, halo)
 
 
 ## Furnace Catacomb (floor 12): an iron crucible of molten metal hung in a frame of chains.

@@ -140,11 +140,34 @@ func _build() -> void:
 	var under := U.cylinder(_cap, R * 0.92, 0.04, gill, Vector3(0, 0.16, 0))
 	under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var spot := U.mat(Color(1.0, 0.97, 0.75), 0.6, 0.6)
-	for i in 6:
-		var a := TAU * i / 6.0 + randf() * 0.5
-		var r := randf_range(0.25, 0.55)
-		var s := U.sphere(_cap, randf_range(0.09, 0.13), spot, Vector3(cos(a) * r, 0.5 - r * 0.35, sin(a) * r))
-		s.scale.y = 0.4
+	# (v636: the spots sat under the crown's skin; now raised warts on it)
+	var rc := R * 0.72
+	for i in 7:
+		var a := TAU * i / 7.0 + randf() * 0.5
+		var r := randf_range(0.12, 0.42) if i > 0 else 0.0
+		var s := U.sphere(_cap, randf_range(0.08, 0.12), spot, Vector3(cos(a) * r, 0.36 + 0.45 * sqrt(maxf(0.0, rc * rc - r * r)) - 0.01, sin(a) * r))
+		s.scale.y = 0.5
+	# Version 636 (review of 609, art 5, "the floor 4 discs read as toys"): a real fungus,
+	# not a smooth lump: a frilled, drooping rim, a pale ridge round the crown, warts, and
+	# little glowcaps and roots at its foot.
+	var deco := Node3D.new()
+	_cap.add_child(deco)
+	for i in 14:   # a wavy rim of lobes
+		var a := TAU * (i + 0.5) / 14.0
+		var lobe := U.sphere(deco, 0.2, rim, Vector3(cos(a) * R * 0.86, 0.17 + 0.03 * (i % 2), sin(a) * R * 0.86))
+		lobe.scale = Vector3(1.0, 0.35, 0.8)
+		lobe.rotation.y = -a
+	var root_m := U.mat(Color(0.5, 0.42, 0.32), 0.9)
+	var baby := U.mat(Color(0.45, 0.85, 1.0), 0.5, 0.9)
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.5
+		var at := Vector3(cos(a), 0, sin(a)) * (R + 0.12)
+		var rt := U.box(deco, Vector3(0.06, 0.05, 0.5), root_m, Vector3(cos(a) * 0.45, 0.03, sin(a) * 0.45))
+		rt.rotation.y = -a + PI / 2
+		U.cylinder(deco, 0.035, 0.16, stalk, at)
+		var bc := U.sphere(deco, 0.09, baby, at + Vector3(0, 0.17, 0))
+		bc.scale.y = 0.55
+	FeatHeads.bake(deco, "bounce cap deco")
 	# The arrows: three yellow chevrons on the floor pointing the way it throws.
 	var holder := Node3D.new()
 	add_child(holder)
