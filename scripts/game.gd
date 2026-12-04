@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-05s"
+const BUILD := "2026-12-05t"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8431,8 +8431,8 @@ func _show_daily() -> void:
 	var best := Curses.daily_best(cfg)
 	var status := "Your Official run is ready.\nOnly that one counts!"
 	var gift := Curses.streak_reward(Curses.streak(cfg) + 1)
-	if not used and gift > 0:
-		status += "\nPlaying it today: streak day %d, +%d coins!" % [Curses.streak(cfg) + 1, gift]
+	# (v657, review of 633 fix 5: the streak gift stands on a plinth beside these words now)
+	var shown_gift := gift if not used and gift > 0 else 0
 	var best_text := "  ·  best " + Hud.thousands(best) if best > 0 else ""
 	if used and not owned:
 		status = "Official run done%s.\nCome back tomorrow, or get the Crypt Pass\nfor practice runs." % best_text
@@ -8444,6 +8444,7 @@ func _show_daily() -> void:
 		"hero": Heroes.get_hero(Curses.daily_hero()).title, "hero_def": HeroStyle.styled(cfg, Heroes.get_hero(Curses.daily_hero())),
 		"weather": Curses.weather(), "mult": _mult_text(Curses.score_mult(Curses.daily_rules())),
 		"rules": rules, "status": status, "open": Curses.can_play(owned, cfg), "practice": used,
+		"gift": shown_gift, "day": Curses.streak(cfg) + 1,
 		"next": "Next Daily Crypt in %dh %02dm" % [left / 3600, (left % 3600) / 60]})
 
 

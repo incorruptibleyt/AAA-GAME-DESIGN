@@ -55,6 +55,15 @@ func show_curses(rows: Array, level: int, mult: String, lit_now := "") -> void:
 	queue_redraw()
 
 
+## Version 658 (review of 633, fix 5): what the Curse just turned on or off does, written on
+## the altar under its Curse Level (the tablets under the altar carry no words of their own).
+func say(text: String) -> void:
+	_sub.text = text
+	_sub.label_settings.font_color = Color(1.0, 0.86, 0.78)
+	if _level > 0:
+		_lv.text = "CURSE LEVEL %d  ·  x%s" % [_level, _mult]   # (the score moves up beside it)
+
+
 func _place() -> void:
 	if _lv == null:
 		return

@@ -515,7 +515,10 @@ var _daily_hero: HeroStage   # v396: the day's hero on the Daily screen
 var _daily_hero_box: Control
 var _daily_sky: Label   # the day's weather
 var _daily_sky_icon: BlessingIcon
-var _daily_rules: VBoxContainer
+var _daily_rules: HBoxContainer   # (v657: three rule medallions in a row; was a list of rows)
+var _daily_tip: Label   # (v657: the rule tapped last, in words)
+var _daily_tip_t := 0.0
+var _daily_prize: Stall.Plinth   # (v657: today's streak gift on a plinth)
 var _daily_status: Label
 var _daily_go: Button
 var _daily_next: Label
@@ -4769,13 +4772,33 @@ func _build_daily() -> void:
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_daily_gaps.append(gap)
 	col.add_child(_daily_gaps[0])
-	_daily_rules = VBoxContainer.new()
+	# Version 657 (12-critic review of 633, fix 5: "each mode one picture"; critic I: "The Daily
+	# is three rows of rule text, and it never shows what you win ... three rule icons with one
+	# word each, and the prize on a plinth"): the day's three rules are medallions, each its
+	# picture in a ring of its kind's colour (green helps, red curses, gold trades) and its name;
+	# a tap says what it does, under them. Today's streak gift stands on a plinth by the words.
+	_daily_rules = HBoxContainer.new()
 	_daily_rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_daily_rules.add_theme_constant_override("separation", 8)
+	_daily_rules.alignment = BoxContainer.ALIGNMENT_CENTER
+	_daily_rules.add_theme_constant_override("separation", 10)
 	col.add_child(_daily_rules)
+	_daily_tip = label("", 17, Color(0.86, 0.84, 0.9))
+	_daily_tip.custom_minimum_size = Vector2(0, 48)
+	col.add_child(_daily_tip)
 	col.add_child(_daily_gaps[1])
+	var prize_row := HBoxContainer.new()
+	prize_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prize_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	prize_row.add_theme_constant_override("separation", 12)
+	col.add_child(prize_row)
+	_daily_prize = Stall.Plinth.new()
+	_daily_prize.tint = GOLD
+	_daily_prize.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_daily_prize.custom_minimum_size = Vector2(150, Stall.ROW_H - Stall.BOARD)
+	prize_row.add_child(_daily_prize)
 	_daily_status = label("", 18, Color(1, 0.8, 0.6))
-	col.add_child(_daily_status)
+	_daily_status.custom_minimum_size = Vector2(250, 0)
+	prize_row.add_child(_daily_status)
 	_daily_go = button("START", 30, Color(0.45, 0.3, 0.08, 0.98), GOLD)
 	_daily_go.custom_minimum_size = Vector2(340, 86)
 	_daily_go.pressed.connect(func():
@@ -4822,8 +4845,17 @@ func show_daily(v: bool, info := {}) -> void:
 	for c in _daily_rules.get_children():
 		c.queue_free()
 	for r: Dictionary in info.rules:
-		_daily_rules.add_child(_rule_row(r))
+		_daily_rules.add_child(_rule_medal(r))
+	_daily_tip.text = "Tap a rule to read it"
+	_daily_tip.label_settings.font_color = Color(0.62, 0.6, 0.68)
+	_daily_tip_t = 0.0
 	_daily_status.text = info.status
+	var gift := int(info.get("gift", 0))
+	_daily_prize.visible = gift > 0
+	_daily_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if gift > 0 else HORIZONTAL_ALIGNMENT_CENTER
+	if gift > 0:
+		_daily_prize.setup("DAY %d GIFT" % int(info.get("day", 1)), gift, "buy")
+		_daily_prize.prize_figure(HaulShelf.coins_kind(gift))
 	_daily_go.text = ("PLAY PRACTICE" if info.practice else "START OFFICIAL RUN") if info.open else "GET THE CRYPT PASS"
 	_daily_go.add_theme_font_size_override("font_size", 26)
 	_daily_next.text = info.next
@@ -5066,6 +5098,69 @@ func reports_ask_visible() -> bool:
 
 
 ## A daily rule: green helps, red is a curse, gold is a trade-off.
+## Version 657: a rule of the day as a medallion: its picture in a ring of its kind's colour,
+## its name under it. A tap writes what it does under the three (_daily_tip).
+func _rule_medal(r: Dictionary) -> Button:
+	var kinds := {"help": ["HELPS", Color(0.5, 0.95, 0.55)], "harm": ["CURSE", Color(0.95, 0.4, 0.42)], "trade": ["TRADE", GOLD]}
+	var k: Array = kinds.get(r.kind, kinds.harm)
+	var col: Color = k[1]
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.custom_minimum_size = Vector2(150, 156)
+	var ring := Control.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.position = Vector2(19, 0)
+	ring.size = Vector2(112, 112)
+	ring.draw.connect(func() -> void:
+		var c := ring.size * 0.5
+		ring.draw_circle(c, 54.0, Color(0.06, 0.04, 0.08, 0.96))
+		ring.draw_circle(c, 52.0, Color(col, 0.12))
+		ring.draw_arc(c, 54.0, 0.0, TAU, 48, col, 5.0, true)
+		ring.draw_arc(c, 46.0, 0.0, TAU, 48, Color(col, 0.35), 2.0, true))
+	b.add_child(ring)
+	if r.has("id"):
+		var icon := BlessingIcon.new()
+		icon.zoom = 1.15
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.show_icon("c_" + str(r.id), "bone", col)
+		ring.add_child(icon)
+		icon.resized.connect(func() -> void: icon.position = (ring.size - icon.size) * 0.5)
+		icon.position = (ring.size - icon.custom_minimum_size) * 0.5
+	var kind := label(str(k[0]), 13, Color(0.08, 0.05, 0.04))
+	kind.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var ksb := StyleBoxFlat.new()
+	ksb.bg_color = col
+	ksb.set_corner_radius_all(8)
+	ksb.content_margin_left = 7
+	ksb.content_margin_right = 7
+	kind.add_theme_stylebox_override("normal", ksb)
+	b.add_child(kind)
+	kind.reset_size()
+	kind.position = Vector2(75 - kind.size.x * 0.5, 100)
+	var t := label(str(r.title), 18, Color.WHITE)
+	t.autowrap_mode = TextServer.AUTOWRAP_OFF
+	t.position = Vector2(0, 124)
+	t.size = Vector2(150, 28)
+	var font: Font = t.label_settings.font if t.label_settings.font else ThemeDB.fallback_font
+	while t.label_settings.font_size > 13 and font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.label_settings.font_size).x > 144.0:
+		t.label_settings.font_size -= 1
+	b.add_child(t)
+	var title := str(r.title)
+	var text := str(r.text)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_daily_tip.text = "%s: %s" % [title, text]
+		_daily_tip.label_settings.font_color = col.lightened(0.35)
+		_daily_tip_t = 0.0
+		var tw := _daily_tip.create_tween()
+		_daily_tip.modulate.a = 0.0
+		tw.tween_property(_daily_tip, "modulate:a", 1.0, 0.15))
+	return b
+
+
 func _rule_row(r: Dictionary) -> Control:
 	var kinds := {"help": ["HELP", Color(0.5, 0.95, 0.55)], "harm": ["CURSE", Color(0.95, 0.4, 0.42)], "trade": ["TRADE", GOLD]}
 	var k: Array = kinds.get(r.kind, kinds.harm)
@@ -7988,13 +8083,24 @@ func show_curses(v: bool, rows := [], info := "", goal := "") -> void:
 		for id: String in on_ids:
 			if not _curses_was_on.has(id):
 				lit_now = id
+	# Version 658 (12-critic review of 633, fix 5: "each mode one picture"; critic I: "Curses
+	# becomes the altar with one tappable skull per Curse and the text in a pop-up"): the
+	# Curses are small tablets now, three a row, picture, name and level; what the one just
+	# turned on or off does is written on the altar, under its Curse Level.
+	var changed := ""
+	if again:
+		for r: Dictionary in rows:
+			if bool(r.on) != _curses_was_on.has(str(r.id)):
+				changed = "%s%s: %s" % ["" if r.on else "Off: ", str(r.title), str(r.text)]
 	_curses_was_on = on_ids
 	var altar := CurseAltar.new()
 	_armory_rows.add_child(altar)
 	altar.show_curses(rows, Curses.level_of(on_ids), str(snappedf(Curses.score_mult(on_ids), 0.01)), lit_now)
+	if changed != "":
+		altar.say(changed)
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grid.columns = 2
+	grid.columns = grid_cols(_armory_rows.size.x if _armory_rows.size.x > 100.0 else 476.0)
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	for r: Dictionary in rows:
@@ -8757,7 +8863,7 @@ func _curse_card(r: Dictionary) -> Button:
 	var tint: Color = CURSE_TINTS[lv - 1]
 	var red := Color(0.95, 0.3, 0.32)
 	var b := button("", 18, Color(0.26, 0.05, 0.07, 0.98) if on else Color(0.13, 0.11, 0.15, 0.98), red if on else Color(0.42, 0.37, 0.46, 0.7))
-	b.custom_minimum_size = Vector2(0, 214)
+	b.custom_minimum_size = Vector2(0, 160)   # (v658: a tablet, its words on the altar)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	(b.get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(4 if on else 2)
 	var cid: String = r.id
@@ -8789,15 +8895,14 @@ func _curse_card(r: Dictionary) -> Button:
 	v.add_child(icon)
 	var t := label(str(r.title), 19, red.lightened(0.35) if on else (Color(0.6, 0.58, 0.62) if locked else Color.WHITE))
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var tf: Font = t.label_settings.font if t.label_settings.font else ThemeDB.fallback_font
+	while t.label_settings.font_size > 13 and tf.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.label_settings.font_size).x > 132.0:
+		t.label_settings.font_size -= 1
 	v.add_child(t)
 	var pips := label("LEVEL %d" % lv, 14, tint if not on else red.lightened(0.2))
 	chunky(pips.label_settings)
 	pips.label_settings.outline_size = 3
 	v.add_child(pips)
-	var d := label(str(r.text), 13, Color(0.8, 0.78, 0.84))
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	even(d)   # (v617: "Skeletons never drop / hearts" left one word alone)
-	v.add_child(d)
 	var tag := label(str(r.get("lock", "PASS")) if locked else ("CURSED" if on else "OFF"), 17, GOLD.darkened(0.2) if locked else (red.lightened(0.15) if on else Color(0.58, 0.56, 0.6)))
 	chunky(tag.label_settings)
 	tag.label_settings.outline_size = 4
@@ -9813,6 +9918,32 @@ func _draw_daily_sun() -> void:
 	_daily_hero_box.draw_circle(c, 62.0, Color(0.34, 0.22, 0.06, 0.95))
 	_daily_hero_box.draw_arc(c, 62.0, 0.0, TAU, 48, Color(glow, 0.9), 4.0, true)
 	_daily_hero_box.draw_circle(c, 50.0, Color(glow, 0.12))
+	# Version 657 (review of 633, fix 5: "the Daily becomes a gate with today's hero"): the
+	# crypt's gate round the hero, its stone arch and pillars, the iron teeth of its raised
+	# portcullis under the keystone, and today's sun behind.
+	var sz := _daily_hero_box.size
+	var stone := Color(0.32, 0.29, 0.3)
+	var dark := Color(0.12, 0.1, 0.11)
+	var ac := Vector2(sz.x * 0.5, sz.y * 0.42)
+	var ar := sz.x * 0.44
+	for side: float in [-1.0, 1.0]:
+		var x := ac.x + side * ar
+		_daily_hero_box.draw_rect(Rect2(Vector2(x - 11.0, ac.y), Vector2(22.0, sz.y - ac.y)), dark)
+		_daily_hero_box.draw_rect(Rect2(Vector2(x - 9.0, ac.y), Vector2(18.0, sz.y - ac.y - 2.0)), stone)
+		for j in 4:
+			_daily_hero_box.draw_line(Vector2(x - 9.0, ac.y + 16.0 + j * 22.0), Vector2(x + 9.0, ac.y + 16.0 + j * 22.0), dark, 2.0)
+	_daily_hero_box.draw_arc(ac, ar, PI, TAU, 40, dark, 24.0, true)
+	_daily_hero_box.draw_arc(ac, ar, PI, TAU, 40, stone, 19.0, true)
+	for j in 7:
+		var a := PI + PI * (j + 0.5) / 7.0
+		_daily_hero_box.draw_line(ac + Vector2.from_angle(a) * (ar - 9.0), ac + Vector2.from_angle(a) * (ar + 9.0), dark, 2.0, true)
+	var key := ac + Vector2(0, -ar)
+	_daily_hero_box.draw_colored_polygon(PackedVector2Array([key + Vector2(-12, -12), key + Vector2(12, -12), key + Vector2(8, 13), key + Vector2(-8, 13)]), Color(glow, 0.95))
+	for j in 7:
+		var x := ac.x - ar * 0.62 + ar * 1.24 * j / 6.0
+		var top := ac.y - sqrt(maxf(0.0, ar * ar * 0.62 - pow(x - ac.x, 2.0))) + 6.0
+		_daily_hero_box.draw_line(Vector2(x, top), Vector2(x, top + 12.0), Color(0.2, 0.18, 0.2), 3.0, true)
+		_daily_hero_box.draw_colored_polygon(PackedVector2Array([Vector2(x - 3, top + 12), Vector2(x + 3, top + 12), Vector2(x, top + 18)]), Color(0.2, 0.18, 0.2))
 
 
 ## A line like "Coins this run  45" or "Bone Road  +12 bones" counts up; text lines (and
