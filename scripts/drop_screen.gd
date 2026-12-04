@@ -49,6 +49,13 @@ var _pop := 0.0
 var _art: Control
 var _look: HeroStage   # a drop-only look found: the hero wearing it, in place of the box
 var _chest: ChestShow
+## Version 628 (12-critic review of 609, fix 5: "OPEN ALL ends on a shelf of everything
+## won"): after OPEN ALL the chest makes way for a cabinet, and everything the drops held flies
+## out onto its shelves (HaulShelf). It comes after the last new look, by itself or on a tap.
+var _haul: HaulShelf
+var _haul_on := false
+var _haul_wait := 0.0
+const HAUL_AFTER := 2.6
 var _wear: Button
 ## Feats won this run, shown one by one like a found look (reveal_feats): [{name, look, hero}].
 var _feat_queue: Array = []
@@ -154,6 +161,8 @@ func _init() -> void:
 	_look.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_look.visible = false
 	col.add_child(_look)
+	_haul = HaulShelf.new()
+	col.add_child(_haul)
 	MenuBackdrop.of(self).show_off([_art, _look], Vector2(0.5, 0.5), 0.8, 0.82)
 	_rarity = Hud.label("", 34, Color.WHITE)
 	col.add_child(_rarity)
@@ -346,6 +355,8 @@ func close() -> void:
 	_land_all()
 	_end_seal()
 	_show_look(false)
+	_haul_on = false
+	_haul.clear()
 	_look.show_back = false
 	_look.front_turn = 0.0
 	_look.fit_weapon = false
@@ -1021,7 +1032,7 @@ func _open_all() -> void:
 		out.text = "+%s COINS" % Hud.thousands(int(out.coins))
 	else:
 		if coins > 0:
-			line_a += "  ·  +%s coins" % Hud.thousands(coins)
+			line_a += "  ·  +%s\u00a0coins" % Hud.thousands(coins)
 			out.batch_coins = coins
 		if str(best.get("kind", "")) == "look":
 			out.text = str(out.text).split("\n")[0]
@@ -1031,17 +1042,51 @@ func _open_all() -> void:
 			# (the count is in "NEW LOOK 1 of 11", so the summary stays one line under it)
 			out.text = "NEW LOOK 1 of %d: %s" % [reel.size(), str(out.text).trim_prefix("NEW LOOK: ")]
 		else:
-			line_b.append("%d new looks" % reel.size())
+			line_b.append("%d\u00a0new\u00a0looks" % reel.size())
 	elif looks > 0:
 		line_b.append("%d more new look%s" % [looks, "" if looks == 1 else "s"])
 	if extras > 0:
 		for nm: String in extra_names:
 			var n := int(extra_names[nm])
-			line_b.append(nm if n == 1 else "%s x%d" % [nm, n])
+			line_b.append((nm if n == 1 else "%s x%d" % [nm, n]).replace(" ", "\u00a0"))   # (v628: a prize's words stay on one line)
 	if str(best.get("kind", "")) == "look" and not line_b.is_empty():
 		line_a += "  ·  " + "  ·  ".join(line_b)
 		line_b.clear()
 	out.text = str(out.text) + "\n" + line_a + ("\n" + "  ·  ".join(line_b) if not line_b.is_empty() else "")
+	# (v628: everything won, for the shelf OPEN ALL ends on: the coins in one heap, each new
+	# look by itself, best first, and the other prizes counted)
+	var haul: Array = []
+	var total_all := 0
+	for r: Dictionary in all:
+		total_all += int(r.get("coins", 0))
+	if total_all > 0:
+		haul.append({"kind": "coins", "n": total_all, "color": Hud.GOLD})
+	var looks_won := all.filter(func(r: Dictionary) -> bool: return str(r.get("kind", "")) == "look")
+	looks_won.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("tier", 0)) > int(b.get("tier", 0)))
+	for r: Dictionary in looks_won:
+		haul.append({"kind": "look", "hero": r.get("hero", ""), "look": r.get("look", []), "color": r.get("color", Color.WHITE)})
+	var counted := {}
+	for r: Dictionary in all:
+		var k := str(r.get("kind", ""))
+		if k == "coins" or k == "look":
+			continue
+		if not counted.has(k):
+			counted[k] = {"kind": k, "n": 0, "color": r.get("color", Color.WHITE), "name": str(r.get("text", "")).split("\n")[0].capitalize()}
+			haul.append(counted[k])
+		counted[k].n = int(counted[k].n) + 1
+	var parts: Array[String] = []
+	if total_all > 0:
+		parts.append("+%s coins" % Hud.thousands(total_all))
+	if not looks_won.is_empty():
+		parts.append("%d new look%s" % [looks_won.size(), "" if looks_won.size() == 1 else "s"])
+	for k: String in counted:
+		var n := int(counted[k].n)
+		parts.append(str(counted[k].name) if n == 1 else "%s x%d" % [counted[k].name, n])
+	out.haul = haul
+	var kept: Array[String] = []
+	for p: String in parts:
+		kept.append(p.replace(" ", "\u00a0"))
+	out.haul_text = "%d drops opened\n%s" % [all.size(), "  ·  ".join(kept)]
 	_begin_open(out)
 
 
@@ -1080,6 +1125,8 @@ func _ready_next() -> void:
 	_land_all()
 	_set_purse(Game.coins)
 	_show_look(false)
+	_haul_on = false
+	_haul.clear()
 	_wear.visible = false
 	_odds_btn.visible = true
 	_head.label_settings.font_color = Color(1, 0.85, 0.55)
@@ -1183,6 +1230,9 @@ func _tap() -> void:
 			if _reel_i < (_result.get("reel", []) as Array).size() - 1:
 				_reel_step()   # (v601: a tap shows the next new look)
 				return
+			if _result.has("haul") and not _haul_on:
+				_show_haul()   # (v628: OPEN ALL ends on the shelf of everything won)
+				return
 			if _feat_mode:
 				if not _feat_queue.is_empty():
 					_next_feat()
@@ -1230,6 +1280,7 @@ func _reel_step() -> void:
 		return
 	var held := _staged and _chest.holds_look()
 	_reel_t = 0.0
+	_haul_wait = 0.0
 	_reel_i += 1
 	var e: Dictionary = reel[_reel_i]
 	var tier := clampi(int(e.get("tier", 0)), 0, Drops.TIERS.size() - 1)
@@ -1279,6 +1330,12 @@ func _process(delta: float) -> void:
 		_burst = move_toward(_burst, 0.0, delta * 1.4)
 		_fx.queue_redraw()
 	_tick_reel(delta)
+	if _step == Step.OPEN and not _haul_on and not _await_reveal and _result.has("haul"):
+		var reel: Array = _result.get("reel", [])
+		if reel.size() < 2 or _reel_i >= reel.size() - 1:
+			_haul_wait += delta
+			if _haul_wait >= HAUL_AFTER:
+				_show_haul()
 	if _step == Step.OPENING:
 		var goal: int = _result.get("tier", 0)
 		var reach := 0
@@ -1376,6 +1433,7 @@ func _reveal() -> void:
 		_coin_shower(int(_result.batch_coins), false)   # (v589: OPEN ALL's other coins, into the purse)
 	_reel_i = 0
 	_reel_t = 0.0
+	_haul_wait = 0.0
 	# Version 122: Epic and Legendary get a bigger moment: the chest lifts and bursts twice
 	# (three times for Legendary) under a beam, the screen flashes white, and a sting plays.
 	if _shown_tier >= 3:
@@ -1390,7 +1448,7 @@ func _reveal() -> void:
 			# Let the chest's moment play before the hero steps out wearing the look.
 			var r := _result
 			get_tree().create_timer(0.8).timeout.connect(func():
-				if _step == Step.OPEN and _result == r and visible:
+				if _step == Step.OPEN and _result == r and visible and not _haul_on:
 					_show_look(true))
 		else:
 			_show_look(true)
@@ -1411,6 +1469,34 @@ func _reveal() -> void:
 
 
 ## Plays a chest sound if this build has it (falls back to nothing).
+## v628: the chest makes way for the cabinet, and every prize flies out of it onto a shelf.
+func _show_haul() -> void:
+	_haul_on = true
+	_land_all()
+	var from := global_position + Vector2(size.x * 0.5, size.y * 0.3)
+	if _staged:
+		from = _fx.global_position + _chest.spot(_chest.prize_at())
+	elif _art.visible:
+		from = _art.global_position + _art.size * Vector2(0.5, 0.4)
+	_look.visible = false
+	_look.set_active(false)
+	_art.visible = false
+	_chest.visible = false
+	_burst = 0.0
+	_haul.custom_minimum_size = Vector2(0, maxf(_art.custom_minimum_size.y, 240.0))
+	_haul.fill(_result.get("haul", []), from)
+	_head.text = "YOUR HAUL"
+	_head.label_settings.font_color = Color(1, 0.85, 0.55)
+	_rarity.text = ""
+	_prize.text = str(_result.get("haul_text", ""))
+	_prize.label_settings.font_color = Hud.GOLD
+	_prize.label_settings.font_size = 24
+	_wear.visible = false
+	_action.text = "OPEN NEXT" if _left > 0 else "DONE"
+	_fx.queue_redraw()
+	Sfx.play("victory", 0.5)
+
+
 func _sound(n: String, vol := 1.0, pitch := 1.0) -> void:
 	if Sfx.has(n):
 		Sfx.play(n, vol, pitch)
@@ -1521,16 +1607,19 @@ func _land_all() -> void:
 
 
 func _draw_fx() -> void:
+	# Version 628 (12-critic review of 609, fix 5: the burst's rings and rays covered the hero
+	# held out in the new look): they start outside the hero.
+	var held_r := 150.0 if _staged and _chest.holds_look() and not _haul_on else 0.0
 	if _burst > 0.0:
 		var k := 1.0 - _burst
 		var bc := _burst_col
 		for j in 3:
 			var kk := clampf(k * 1.3 - j * 0.15, 0.0, 1.0)
 			if kk > 0.0 and kk < 1.0:
-				_fx.draw_arc(_burst_at, 60.0 + 360.0 * kk, 0.0, TAU, 64, Color(bc.lightened(0.25), 0.85 * (1.0 - kk)), 14.0 * (1.0 - kk) + 2.0, true)
+				_fx.draw_arc(_burst_at, 60.0 + held_r + 360.0 * kk, 0.0, TAU, 64, Color(bc.lightened(0.25), 0.85 * (1.0 - kk)), 14.0 * (1.0 - kk) + 2.0, true)
 		for i in 16:
 			var ang := TAU * i / 16.0 + 0.2
-			var r0 := 70.0 + 220.0 * k
+			var r0 := 70.0 + held_r + 220.0 * k
 			var r1 := r0 + 120.0 * (1.0 - k) + 40.0
 			_fx.draw_line(_burst_at + Vector2.from_angle(ang) * r0, _burst_at + Vector2.from_angle(ang) * r1, Color(bc.lightened(0.4), 0.8 * _burst), 6.0 * _burst + 1.0, true)
 	for c: Dictionary in _flying:

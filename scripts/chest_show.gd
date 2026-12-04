@@ -612,11 +612,12 @@ func swap_look(preview: Dictionary, slot := "") -> void:
 	var pose := was.transform
 	was.queue_free()
 	_hero = null
+	_look_slot = slot   # (v628: before the hero is built, so they know which part of them is new)
 	_make_hero(preview)
 	_hero.transform = pose
-	_look_slot = slot
 	_cheered = true
 	_hero.emote(Heroes.get_hero(_hero_id).get("emote", []))   # (each new look gets its own cheer)
+	_lower_arms()
 
 
 func _make_hero(preview: Dictionary) -> void:
@@ -641,6 +642,15 @@ func _drop_hero() -> void:
 	if _hero != null and is_instance_valid(_hero):
 		_hero.queue_free()
 	_hero = null
+
+
+## Version 628 (12-critic review of 609, fix 5: "the camera holds on the prize while the hero
+## lowers weapon and shield"): once the cheer is over the hero stands easy, arms down at their
+## sides, so the shield no longer covers a new outfit, glow or aura. (A new weapon is held up.)
+func _lower_arms() -> void:
+	if _hero == null or not is_instance_valid(_hero) or _look_slot in ["hold", "weapon"]:
+		return
+	_hero.set_guard("Unarmed_Idle")
 
 
 ## The hand holds the hero out wearing the new look (so the screen needn't show them).
@@ -734,7 +744,7 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 		return
 	_show_col = col
 	_stop = 0.07
-	_shake = 1.2
+	_shake = 1.2 + 0.3 * float(tier)   # (v628: a rarer burst throws the camera harder)
 	flash = 0.3
 	# (Held back until the held frame lets go; and coins only fly when coins were won.)
 	for p: CPUParticles3D in [_burst, _coins]:
@@ -749,8 +759,8 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 	_lid_t = 0.0
 	light_cap = 0.38
 	_light.light_energy = 1.2
-	_lid_vel = Vector3(-5.6, 3.2, -1.8)    # off to the side, out of the picture
-	_lid_spin = Vector3(5.0, 3.0, -12.0)
+	_lid_vel = Vector3(-5.6 - 0.6 * tier, 3.2 + 0.9 * tier, -1.8)    # off to the side, out of the picture (v628: higher and faster the rarer it is)
+	_lid_spin = Vector3(5.0, 3.0, -12.0) * (1.0 + 0.25 * tier)
 	_arm.visible = true
 	_wave(col, 0.0)
 	if tier >= 3:
@@ -1052,9 +1062,15 @@ func _gift(step: int, col: Color, tier: int, delta: float, since: float, left: f
 		_lid.rotation.x = -lift
 		var kick := pop if _punch < 0.17 else 0.0
 		_root.position.y = 0.09 * kick * (_punch_size / 0.3)
-		_root.position.x = sin(t * 61.0) * 0.014 * strain
+		# Version 628 (12-critic review of 609, fix 5: "it shakes harder for rarer drops"): the
+		# strain grows with the rarity reached: a Rare rattles, an Epic bucks on the plinth,
+		# a Legendary hops clear of it.
+		var rage := 1.0 + 0.6 * float(tier)
+		_root.position.x = sin(t * 61.0) * 0.014 * strain * rage
+		if tier >= 3:
+			_root.position.y += 0.035 * strain * float(tier - 2) * absf(sin(t * 19.0))
 		_root.scale = Vector3(1.0 + 0.05 * kick + 0.05 * strain, 1.0 + 0.08 * kick - 0.07 * strain, 1.0 + 0.05 * kick + 0.05 * strain)
-		_root.rotation.z = sin(t * 55.0) * (0.006 + 0.012 * float(tier) + 0.05 * strain)
+		_root.rotation.z = sin(t * 55.0) * (0.006 + 0.012 * float(tier) + 0.05 * strain * rage)
 		# The light that gets out, the fist that struck.
 		leak = clampf(pop * 1.2 + 0.9 * drawn * (0.7 + 0.3 * sin(t * 30.0)), 0.0, 1.2)
 		leak_col = col
@@ -1143,6 +1159,7 @@ func _gift(step: int, col: Color, tier: int, delta: float, since: float, left: f
 		if not _cheered and s > 1.35 and _hero != null and is_instance_valid(_hero):
 			_cheered = true
 			_hero.emote(Heroes.get_hero(_hero_id).get("emote", []))
+			_lower_arms()
 		# A new Glow or aura flares as the hero is held out, and stays a little brighter:
 		# they are the quietest looks, and this is their moment (as on the Style screen).
 		var shines := _look_slot == "glow" or _look_slot == "aura"
