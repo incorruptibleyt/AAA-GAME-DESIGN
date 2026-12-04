@@ -722,7 +722,7 @@ func _cast() -> void:
 
 
 func _slam() -> void:
-	if not visual.play_named("1H_Melee_Attack_Jump_Chop"):
+	if not visual.play_named("2H_Melee_Attack_Chop"):   # (v620, review of 609 fix 3: "its lunge pitches the clock face into the floor so you see a hat": an upright overhead blow, the face to the camera, not a diving jump chop)
 		visual.attack(false)
 
 

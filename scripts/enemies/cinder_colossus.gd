@@ -313,7 +313,7 @@ func _nova() -> void:
 	var here := global_position
 	var r := 3.2
 	track(Telegraph.circle(here, r, 0.95, func(): _slam(here, r, source)))
-	if not visual.play_named("1H_Melee_Attack_Jump_Chop"):
+	if not visual.play_named("2H_Melee_Attack_Chop"):   # (v620, review of 609 fix 3: "its lunge pitches the clock face into the floor so you see a hat": an upright overhead blow, the face to the camera, not a diving jump chop)
 		visual.attack()
 	await _wait(1.0)
 	var waves := 3 if _enraged else 2

@@ -119,7 +119,7 @@ func _setup() -> void:
 	look.parts = "tyrant"
 	look.attack_anim = "1H_Melee_Attack_Chop"
 	make_visual(look)
-	poses = {"near": ["1H_Melee_Attack_Jump_Chop", 0.3]}   # (v619: its own wind-up poses)
+	poses = {"near": ["2H_Melee_Attack_Chop", 0.34]}   # (v619: its own wind-up poses)
 	_dress()
 	# v586 (582 review, art ask 6): its face turns further up to the camera (as the
 	# Colossus's), so the run camera sees eyes and jaw, not the top of its head.
@@ -1195,7 +1195,7 @@ func _ripple() -> void:
 	if not _alive():
 		_clear_rings()
 		return
-	if not visual.play_named("1H_Melee_Attack_Jump_Chop"):
+	if not visual.play_named("2H_Melee_Attack_Chop"):   # (v620, review of 609 fix 3: "its lunge pitches the clock face into the floor so you see a hat": an upright overhead blow, the face to the camera, not a diving jump chop)
 		visual.attack(false)
 	await _wait(0.25)
 	if not _alive():

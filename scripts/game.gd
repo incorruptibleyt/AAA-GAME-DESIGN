@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-04j"
+const BUILD := "2026-12-04k"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2609,10 +2609,22 @@ func _room_focus() -> Vector3:
 			near_boss = b
 	if near_boss != null and not _intro_focus:
 		var k := clampf((_boss_pull - 1.0) / (BOSS_PULL - 1.0), 0.0, 1.0)
-		x = lerpf(x, near_boss.global_position.x, BOSS_SIDE_LEAN * k)
-		# (but never so far that the hero comes nearer than about 30% to the screen's edge)
-		var lim := VIEW_HALF_WIDTH * BOSS_LEAN_HERO
-		x = clampf(x, hero.global_position.x - lim, hero.global_position.x + lim)
+		# Version 620 (12-critic review of 609, fix 3: "the Forgemaster drifts half off the
+		# left edge mid-fight"; "a camera that keeps the whole boss framed all fight"): the aim
+		# is the middle of the span that holds the boss's whole body and the hero, not a fixed
+		# lean toward the boss's middle (60% of the way, held 2 m from the hero, left a big boss
+		# at the far wall half off the screen); the pull solver then steps back until both fit.
+		var hx := hero.global_position.x
+		var bx := near_boss.global_position.x
+		var rb := maxf(0.9, near_boss.radius * 1.1)
+		var mid := (minf(hx - 1.0, bx - rb) + maxf(hx + 1.0, bx + rb)) * 0.5
+		x = lerpf(x, mid, k)
+		# (the hero never nearer than about 40% of the way to the screen's edge)
+		var lim := VIEW_HALF_WIDTH * _boss_pull * 0.6
+		x = clampf(x, hx - lim, hx + lim)
+		# (and the walls: what is seen at this pull, not at the plain distance, at most a
+		# little over a metre past the wall's line, so stepping back recentres the room)
+		x_room = maxf(0.0, Room.HALF_W + 1.2 - seen * _boss_pull)
 	return _keep_hero(Vector3(clampf(x, -x_room, x_room), 0, z))
 
 
@@ -2700,6 +2712,19 @@ func _solve_pull() -> float:
 			if lx.x < 0.03 or rx.x > 0.97:
 				ok = false
 				break
+			# Version 620 (fix 3): the whole body, not only the head: both sides of it at the
+			# waist and at the feet, and the feet on the screen.
+			var body := maxf(0.7, e.radius * 0.95)
+			var waist := e.head_top() * 0.45
+			var ok_body := true
+			for at: Vector3 in [Vector3(-body, waist, 0), Vector3(body, waist, 0), Vector3(-body, 0, 0), Vector3(body, 0, 0)]:
+				var sp := _screen_at(f, e.global_position + at)
+				if sp.x < 0.02 or sp.x > 0.98 or sp.y > 0.985:
+					ok_body = false
+					break
+			if not ok_body:
+				ok = false
+				break
 		if ok:
 			best = pull
 			break
@@ -2768,8 +2793,8 @@ const BOSS_PULL_MAX := 1.8   # (v441: was 1.34; the Lich far off and the hero ne
 var _snap_pull := false
 var _boss_pull_goal := BOSS_PULL
 ## Version 394: how far the camera leans sideways toward the boss (0 none, 1 centred on it).
-const BOSS_SIDE_LEAN := 0.6   # (v405: was 0.45)
-const BOSS_LEAN_HERO := 0.5   # (v405: was 0.4; the Skeleton King by a side wall was half off)
+# (v620: was BOSS_SIDE_LEAN := 0.6   # (v405: was 0.45), the lean is the middle of boss and hero now)
+# (v620: was BOSS_LEAN_HERO := 0.5   # (v405: was 0.4; the Skeleton King by a side wall was half off), the lean is the middle of boss and hero now)
 var _boss_pull := 1.0
 ## Version 368: the farthest skeleton ahead of the hero (its head), followed slowly, and how
 ## much the camera leans toward it (see _room_focus).
