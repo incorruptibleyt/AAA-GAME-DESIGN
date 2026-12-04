@@ -155,6 +155,8 @@ func _bone_spikes() -> void:
 	var dir := Vector3(h._dash_dir.x, 0, h._dash_dir.z).normalized()
 	var across := Vector3(-dir.z, 0, dir.x)
 	var start := h.global_position
+	if kind == "emperor":
+		_rise_throne(start - dir * 0.3)
 	var bone := LegendEmperor.bone_mat()
 	var dark := LegendEmperor.dark_mat()
 	for i in 6:
@@ -188,6 +190,43 @@ func _bone_spikes() -> void:
 		tw.tween_interval(0.55)
 		tw.tween_property(clump, "scale", Vector3(1.0, 0.05, 1.0), 0.22).set_ease(Tween.EASE_IN)
 		tw.tween_callback(clump.queue_free)
+
+
+## Version 654 (12-critic review of 633, fix 4: "the top looks change the outline in runs";
+## the critics: "a throne that only exists in the menu"): in a run each dash raises the bone
+## throne out of the floor where the Emperor stood, facing the camera, for a moment: the
+## dearest look in the crypt puts its whole shape on the screen. One throne, built once a
+## room and lifted again on every dash.
+var _run_throne: Node3D
+var _rise_tw: Tween
+const RISE_SIZE := 1.15   # (the throne a little bigger than on the title, so it reads from above)
+
+func _rise_throne(at: Vector3) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	if not is_instance_valid(_run_throne) or not _run_throne.is_inside_tree() or _run_throne.get_parent() != world:
+		if is_instance_valid(_run_throne):
+			_run_throne.queue_free()
+		_run_throne = LegendEmperor.throne()
+		world.add_child(_run_throne)
+	var sc := (get_parent() as Node3D).global_basis.get_scale().x * RISE_SIZE
+	_run_throne.global_position = Vector3(at.x, 0.0, at.z)
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var look := Vector3(cam.global_position.x, 0.0, cam.global_position.z)
+		if look.distance_to(_run_throne.global_position) > 0.1:
+			_run_throne.look_at(look, Vector3.UP)
+	_run_throne.visible = true
+	_run_throne.scale = Vector3(sc, sc * 0.03, sc)
+	if _rise_tw and _rise_tw.is_valid():
+		_rise_tw.kill()
+	_rise_tw = _run_throne.create_tween()
+	_rise_tw.tween_property(_run_throne, "scale", Vector3.ONE * sc, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_rise_tw.tween_interval(0.85)
+	_rise_tw.tween_property(_run_throne, "scale", Vector3(sc, sc * 0.03, sc), 0.28).set_ease(Tween.EASE_IN)
+	_rise_tw.tween_callback(_run_throne.hide)
+	Fx._burst(at + Vector3(0, 0.15, 0), 10, Color(0.88, 0.82, 0.7), 0.45, 2.6, 0.5, 0.9, true, "soft")
 
 
 ## The bone throne stands behind the hero on the title screen and on a pedestal (built the
