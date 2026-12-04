@@ -19,6 +19,12 @@ const ROAD := Color(1.0, 0.85, 0.55)   # the Bone Road's last prize (version 254
 ## The pedestal's height; on short (16:9) screens it shrinks so the looks keep their room.
 const STAGE_H := 300.0
 const PIC_H := 92.0   # v340: a card's picture (was a 58 px drawn symbol)
+## Version 660 (12-critic review of 633, fix 6: "on outfit cards the hero fills only about 35%
+## of the card height"; "redraw the cards with the hero at 60-70% of the card height, framed
+## on the slot"): a card that shows the whole hero (an outfit, glow, aura or set) has a taller
+## picture, cut down to the hero and what they wear (Swatch.fill).
+const PIC_BODY := 26.0
+const BODY_SLOTS := ["outfit", "glow", "aura", "set"]
 const STAGE_MIN := 190.0
 
 var _id := ""
@@ -439,7 +445,8 @@ func _card(it: Dictionary) -> Button:
 		if not worn and not trying:
 			(b.get_theme_stylebox("normal") as StyleBoxFlat).border_color = Hud.GOLD
 	var sw := Swatch.new()
-	sw.custom_minimum_size = Vector2(0, PIC_H + (22.0 if it.slot == "hold" else 0.0))   # (v468, fix 9: a weapon card's picture bigger; it is cut down to the weapon, LookShots._fill_crop)
+	sw.custom_minimum_size = Vector2(0, PIC_H + (22.0 if it.slot == "hold" else (PIC_BODY if it.slot in BODY_SLOTS else 0.0)))   # (v468, fix 9: a weapon card's picture bigger; it is cut down to the weapon, LookShots._fill_crop)
+	sw.fill = it.slot in BODY_SLOTS   # (v660: the hero fills the picture)
 	sw.pic_grow = Vector2(12, 6)   # the picture reaches up under the NEW tag's row
 	sw.setup(_id, it.slot, it.key, _base)
 	# (Special looks stay bright when locked: they are what the player is working toward.)
@@ -568,6 +575,43 @@ class Padlock extends Control:
 		draw_line(kc, kc + Vector2(0, r * 0.2), Hud.INK, r * 0.1, true)
 
 
+## The part of picture `tex` (key `k`) that holds what is drawn: a square round everything
+## seen, with a margin; worked out once per picture.
+static var _crops := {}
+
+static func filled_pic(tex: Texture2D, k: String) -> Texture2D:
+	var w := tex.get_width()
+	var h := tex.get_height()
+	var r := Rect2(0, 0, w, h)
+	if _crops.has(k):
+		r = _crops[k]
+	else:
+		var img := tex.get_image()
+		if img != null and not img.is_empty():
+			if img.is_compressed():
+				img.decompress()
+			var lo := Vector2i(img.get_width(), img.get_height())
+			var hi := Vector2i(-1, -1)
+			for y in range(0, img.get_height(), 3):
+				for x in range(0, img.get_width(), 3):
+					if img.get_pixel(x, y).a > 0.3:
+						lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
+						hi = Vector2i(maxi(hi.x, x), maxi(hi.y, y))
+			if hi.x > lo.x + 8 and hi.y > lo.y + 8:
+				var side := clampf(maxf(hi.x - lo.x, hi.y - lo.y) * 1.08 + 6.0, 40.0, float(mini(w, h)))
+				var c := Vector2(lo + hi) * 0.5
+				r = Rect2(clampf(c.x - side * 0.5, 0.0, w - side), clampf(c.y - side * 0.5, 0.0, h - side), side, side)
+		if _crops.size() > 400:
+			_crops.clear()
+		_crops[k] = r
+	if r.size.x >= w - 2:
+		return tex
+	var at := AtlasTexture.new()
+	at.atlas = tex
+	at.region = r
+	return at
+
+
 class Swatch extends Control:
 	var slot := ""
 	var key := ""
@@ -689,6 +733,9 @@ class Swatch extends Control:
 	## Bone Bazaar. The symbol shows until the picture is ready, or if it can't be taken.
 	## `pic_grow`: extra room the picture may use above (x) and below (y) the swatch.
 	var pic_grow := Vector2.ZERO
+	## Version 660 (review of 633, fix 6): the picture cut down to what is drawn in it (a
+	## square round the hero and their look, a little margin), so the hero fills the card.
+	var fill := false
 	var _pic: TextureRect
 	var _asked := ""
 	var _wait_t := 0.0
@@ -720,7 +767,7 @@ class Swatch extends Control:
 		_asked = me
 		LookShots.want(id, slot, key, func(tex: Texture2D):
 			if _asked == me and _pic:
-				_pic.texture = tex
+				_pic.texture = StyleScreen.filled_pic(tex, me) if fill else tex
 				picture = true
 				set_process(false)
 				queue_redraw())

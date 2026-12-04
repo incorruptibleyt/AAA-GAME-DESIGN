@@ -319,7 +319,7 @@ const EXTRA := {
 		# The set's crown jewel: a blood-red outline pulsing to gold, a swarm of little bats
 		# circling the hero, and a blood moon on the floor under them.
 		"blood_moon": {"name": "Blood Moon", "ink": Color(1.0, 0.58, 0.12), "ink2": Color(1.0, 0.8, 0.36), "spark": Color(1.0, 0.66, 0.2), "motif": "bats", "shine": true, "event": "blood_moon"},
-		"silver_moon": {"name": "Silver Moon", "ink": Color(0.72, 0.82, 1.0), "ink2": Color(0.95, 0.97, 1.0), "spark": Color(0.85, 0.92, 1.0), "motif": "bats", "shine": true, "event": "blood_moon", "passroad": true},
+		"silver_moon": {"name": "Silver Moon", "ink": Color(0.72, 0.82, 1.0), "ink2": Color(0.95, 0.97, 1.0), "spark": Color(0.85, 0.92, 1.0), "motif": "bats", "shine": true, "event": "blood_moon", "passroad": true, "charm": {"form": "crescent", "move": "orbit", "n": 4, "r": 0.9, "h": 1.55, "s": 0.42, "v": 0.7, "rock": 0.3}},
 		# Frostfall (version 244): a snow globe round the hero (snowflakes swirling in a glass
 		# dome on a gold base, a snowflake on the floor), and the Pass row's northern lights
 		# hanging round them under a compass star.
@@ -329,8 +329,12 @@ const EXTRA := {
 		"golden_souls": {"name": "Golden Souls", "ink": Color(1.0, 0.66, 0.2), "ink2": Color(1.0, 0.9, 0.5), "spark": Color(1.0, 0.86, 0.5), "motif": "skulls", "bazaar": 1500},   # (v582: a halo of gold skulls, LookFx.skull_halo; it was Phantom's souls in gold)
 		# Crypt Race auras: a comet's tail of teal glints streaming behind the hero, and the Bone
 		# King league's own, violet and gold, with the shine.
-		"comet": {"name": "Comet", "ink": Color(0.3, 0.9, 1.0), "ink2": Color(0.9, 1.0, 1.0), "spark": Color(0.55, 0.95, 1.0), "motif": "comet", "race": 500},
-		"bone_comet": {"name": "Bone King Comet", "ink": Color(0.86, 0.52, 1.0), "ink2": Color(1.0, 0.82, 0.35), "spark": Color(1.0, 0.85, 0.5), "motif": "comet", "shine": true, "race": 1400},
+		# Version 660 (12-critic review of 633, fix 6: "Comet and Bone King Comet are the same
+		# effect in two colours"; "Silver Moon ... a faint light column"): each its own charm.
+		# The Comet's teal stars shoot up round the hero; the Bone King Comet wears a crown of
+		# gold stars wheeling round the head; the Silver Moon is circled by silver crescents.
+		"comet": {"name": "Comet", "ink": Color(0.3, 0.9, 1.0), "ink2": Color(0.9, 1.0, 1.0), "spark": Color(0.55, 0.95, 1.0), "motif": "comet", "race": 500, "charm": {"form": "star4", "move": "rise", "n": 8, "r": 0.7, "h": 2.1, "s": 0.32, "v": 1.6, "spin": 0.8}},
+		"bone_comet": {"name": "Bone King Comet", "ink": Color(0.86, 0.52, 1.0), "ink2": Color(1.0, 0.82, 0.35), "spark": Color(1.0, 0.85, 0.5), "motif": "comet", "shine": true, "race": 1400, "charm": {"form": "star5", "move": "orbit", "n": 6, "r": 0.5, "h": 1.95, "s": 0.3, "v": 1.2, "spin": 0.5}},
 		# Version 254 (whole-game review fix 14): the Bone Road's last prize, found nowhere else.
 		# A chain of bone vertebrae circling the hero that burns gold, then red-hot, with the
 		# run's Bone Chain (Fx.motif "bonechain").
