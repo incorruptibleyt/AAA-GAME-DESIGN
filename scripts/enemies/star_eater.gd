@@ -41,9 +41,12 @@ var _hole: Node3D
 ## Version 619 (12-critic review of 609, fix 3: "the Star Eater's maw"): while it winds up a
 ## blow its head is thrown back, maw open, and the star in its ribs swells.
 var _maw := false
+var _act_on := false   # (v647: its big pose before a floor attack: the star blazes bigger still)
 
-func _posed(_kind: String, on: bool) -> void:
+func _posed(kind: String, on: bool) -> void:
 	_maw = on
+	if kind == "act":
+		_act_on = on
 
 
 func _setup() -> void:
@@ -73,6 +76,8 @@ func _setup() -> void:
 	look.parts = "planet"
 	make_visual(look)
 	poses = {"far": ["Taunt", 0.38], "near": ["Taunt", 0.38]}   # the head thrown back, the maw open, the star swelling   # (v619: its own wind-up poses)
+	act_pose = ["Taunt", 0.4]   # (v647: head thrown back, maw open, held through every floor attack)
+	act_col = VIOLET
 	_dress()
 
 
@@ -374,6 +379,64 @@ func _dress() -> void:
 		_moons.add_child(m)
 
 
+## Version 647 (12-critic review of 633, fix 3, "phase 2 changes the body"): in phase 2 a
+## black eclipse opens behind its shoulders, ringed in violet fire with a corona round it,
+## and its little moons grow: the night sky's giant with the sky going dark behind it.
+func _own_phase_two(col: Color) -> bool:
+	var hk := _p2_holder("chest")
+	if hk.is_empty():
+		return false
+	var holder: Node3D = hk[0]
+	var k: float = hk[1]
+	var ecl := Node3D.new()
+	holder.add_child(ecl)
+	ecl.position = Vector3(0, 0.95 * k, -0.5 * k)
+	ecl.rotation.x = -0.5   # (tipped back, facing up at the camera)
+	var corona := MeshInstance3D.new()
+	var cq := QuadMesh.new()
+	cq.size = Vector2(3.9, 3.9) * k
+	corona.mesh = cq
+	corona.material_override = U.unlit(Color(col, 0.75), U.soft_circle())
+	corona.position.z = -0.06 * k
+	corona.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ecl.add_child(corona)
+	var dark := MeshInstance3D.new()
+	var dm := CylinderMesh.new()
+	dm.top_radius = 1.0
+	dm.bottom_radius = 1.0
+	dm.height = 0.05
+	dm.radial_segments = 32
+	dark.mesh = dm
+	var ink := U.unlit(Color(0.03, 0.01, 0.06)).duplicate()
+	(ink as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	dark.material_override = ink
+	dark.rotation.x = PI * 0.5
+	dark.scale = Vector3(1.15, 1.0, 1.15) * k
+	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ecl.add_child(dark)
+	var rim := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.12
+	tm.outer_radius = 1.3
+	tm.rings = 32
+	tm.ring_segments = 8
+	rim.mesh = tm
+	rim.material_override = U.unlit(col.lerp(Color.WHITE, 0.35))
+	rim.rotation.x = PI * 0.5
+	rim.scale = Vector3.ONE * k
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ecl.add_child(rim)
+	var pulse := rim.create_tween().set_loops()
+	pulse.tween_property(rim, "scale", Vector3.ONE * k * 1.06, 0.5).set_trans(Tween.TRANS_SINE)
+	pulse.tween_property(rim, "scale", Vector3.ONE * k, 0.5).set_trans(Tween.TRANS_SINE)
+	ecl.scale = Vector3.ONE * 0.01
+	ecl.create_tween().tween_property(ecl, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_p2_parts.append(ecl)
+	if _moons:
+		_moons.create_tween().tween_property(_moons, "scale", Vector3.ONE * 1.8, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return true
+
+
 ## Phase 2: the star in its ribs burns violet.
 func _turn_violet() -> void:
 	if _halo:
@@ -395,7 +458,7 @@ func _think(hero: Hero, delta: float) -> void:
 	if _moons:
 		_moons.rotation.y += delta * (2.4 if _enraged else 1.4)
 	if _star:
-		var k := 0.95 * (1.0 + 0.08 * sin(_t * 3.0)) * (1.45 if _pulling else 1.0) * (1.15 if _enraged else 1.0) * (1.3 if _maw else 1.0)   # (v475, review of 469 fix 6: 1.35 hid its body; the star shows the body round it now)
+		var k := 0.95 * (1.0 + 0.08 * sin(_t * 3.0)) * (1.45 if _pulling else 1.0) * (1.15 if _enraged else 1.0) * (1.3 if _maw else 1.0) * (1.25 if _act_on else 1.0)   # (v475, review of 469 fix 6: 1.35 hid its body; the star shows the body round it now)
 		_star.scale = _star.scale.lerp(Vector3.ONE * k, 1.0 - exp(-6.0 * delta))
 		_star.rotation.z += delta * (1.6 if _pulling else 0.35)
 	if not _enraged and health < max_health * 0.5:
@@ -436,12 +499,17 @@ func _brain() -> void:
 			moves.append("starfall")   # phase 2's own move
 		if returning():
 			moves.append("encore")     # Black Hole, when met again
-		match next_move(moves):
+		var pick := next_move(moves)
+		await act_begin()   # (v647: the big pose first, held through the move)
+		if not _alive():
+			break
+		match pick:
 			"constellation": await _constellation()
 			"well": await _gravity_well()
 			"moons": await _moon_sweep()
 			"starfall": await _starfall()
 			"encore": await _black_hole()
+		act_end()
 		_busy = false
 		await _wait(1.0 if _enraged else 1.5)
 

@@ -1589,6 +1589,9 @@ func phase_two(col: Color, move := "", move_name := "") -> void:
 		# (v619, fix 3: "a stagger before the change": the blow that broke it knocks it reeling)
 		if _wind_left > 0.0:
 			_wind_left = 0.0
+		if _acting:   # (v647: and out of its big pose)
+			_acting = false
+			_posed("act", false)
 		visual.wind_release()
 		if not visual.play_named("Hit_B"):
 			visual.play_named("Hit_A")
@@ -1665,6 +1668,14 @@ func _phase_two_look(col: Color) -> void:
 	(ink as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	_p2_look = Node3D.new()
 	add_child(_p2_look)
+	# Version 647 (12-critic review of 633, fix 3, "phase 2 changes the body"): a boss with
+	# its own change (the Pharaoh's sunburst, the Archivist's great book, the Star Eater's
+	# eclipse) wears that instead of the shared crown of shards and back spines.
+	if _own_phase_two(col):
+		var ring2 := U.floor_quad(_p2_look, Vector2(body_r() * 2.6, body_r() * 2.6), U.unlit(Color(col, 0.55), U.ring()).duplicate(), Vector3.UP * 0.05)
+		ring2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Fx.bone_chunks(center(), 12, col.lerp(Color(0.85, 0.8, 0.72), 0.6))
+		return
 	var crown := Node3D.new()
 	_p2_look.add_child(crown)
 	crown.position = Vector3(0, 0.3 * k, 0)
@@ -1695,6 +1706,23 @@ func _phase_two_look(col: Color) -> void:
 	_phase_two_spines(col, glow, ink)
 	# (v561: and it sheds: a burst of its armour and bone flies off as the spines break out)
 	Fx.bone_chunks(center(), 12, col.lerp(Color(0.85, 0.8, 0.72), 0.6))
+
+
+## A boss's own phase-2 body (v647); returns true when it built one (no shared spines then).
+## Parts on its bones go in _p2_parts, so they go with it when it dies.
+func _own_phase_two(_col: Color) -> bool:
+	return false
+
+
+## A node on bone `bone` of this boss's model, and the size one unit of the boss's body has
+## there (so parts come out the same size whatever the bone's scale). [node, k] or [].
+func _p2_holder(bone: String) -> Array:
+	var skel: Skeleton3D = Art._find_skeleton(visual._model) if visual != null and visual._model else null
+	var holder: Node3D = FoeBodies._on(skel, bone) if skel else null
+	if holder == null:
+		return []
+	var k := clampf(body_r() / 1.6, 0.8, 1.6) / maxf(holder.global_transform.basis.get_scale().x, 0.05)
+	return [holder, k]
 
 
 ## Version 561 (review of 552, fix 7: "phase 2 should change the shape, not only the
@@ -2088,7 +2116,7 @@ func stand(delta: float) -> void:
 func track(t: Telegraph) -> Telegraph:
 	_telegraphs = _telegraphs.filter(func(x): return is_instance_valid(x))
 	_telegraphs.append(t)
-	if is_boss and t != null and not t.harmless and t.duration >= 0.35 and _wind_left <= 0.0:
+	if is_boss and t != null and not t.harmless and t.duration >= 0.35 and _wind_left <= 0.0 and not _acting:   # (v647: an acting boss keeps its pose)
 		_wind_len = minf(t.duration, 1.6)
 		_wind_left = _wind_len
 		_wind_pose(t)
@@ -2122,8 +2150,77 @@ func _wind_pose(t: Telegraph) -> void:
 
 
 ## A boss's own flourish on its wind-up (wings out, the star swelling); `on` false at the blow.
+## `_kind` "act": the big pose before a floor attack (act_begin), held to its end.
 func _posed(_kind: String, _on: bool) -> void:
 	pass
+
+
+## Version 647 (12-critic review of 633, fix 3, "monsters act": "the Pharaoh, Archivist and
+## Star Eater stand still while the floor attacks"): a boss calling a floor attack first
+## strikes a big pose for half a second, then holds it while the attack plays out, so any
+## picture of the attack shows who is making it. It rises off the floor and rears back,
+## throws its arms up (act_pose, its own), a ring of its colour bursts out at its feet, a
+## pool of its light opens under it and its body is lit in that colour; at the end of the
+## move it sinks back down. The boss's brain calls act_begin() before a move (awaiting it)
+## and act_end() after.
+const ACT_TIME := 0.5
+const ACT_LIFT := 0.24      # how high it rises, times its height scale
+const ACT_REAR := 0.12      # how far it rears back (radians)
+var act_pose := ["Spellcast_Raise", 0.55]
+var act_col := Color(1.0, 0.8, 0.45)
+var _acting := false
+var _act := 0.0             # 0 standing .. 1 posed
+var _act_pool: MeshInstance3D
+var _act_light: OmniLight3D
+
+func act_begin() -> void:
+	if visual == null or dead or not is_inside_tree():
+		return
+	if _wind_left > 0.0:
+		_wind_left = 0.0
+	_strike_left = 0.0
+	_acting = true
+	visual.wind_release()
+	if not visual.wind_pose(str(act_pose[0]), float(act_pose[1])):
+		visual.wind_pose("Spellcast_Raise", 0.55)
+	_posed("act", true)
+	var r := body_r()
+	Fx.shockwave(global_position, act_col, r * 2.6, 0.5)
+	Fx.dust_ring(global_position, Color(act_col, 0.75), r * 1.9, 30, 0.5)
+	Fx.magic(center(), act_col, 16)
+	Sfx.play(roar_sound, 0.32, 1.3)
+	Game.shake(0.12)
+	if _act_pool == null:
+		_act_pool = U.floor_quad(self, Vector2(r * 3.4, r * 3.4), U.unlit(Color(act_col, 0.5), U.soft_circle()).duplicate(), Vector3.UP * 0.045)
+		_act_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_act_light = OmniLight3D.new()
+		_act_light.light_color = act_col
+		_act_light.omni_range = r * 3.2 + 2.0
+		_act_light.shadow_enabled = false
+		add_child(_act_light)
+		_act_light.position = Vector3(0, center_height * 0.9, 0.6)
+	_act_glow(0.0)
+	await get_tree().create_timer(ACT_TIME, false).timeout
+
+
+func act_end() -> void:
+	if not _acting:
+		return
+	_acting = false
+	if visual != null and not dead:
+		visual.wind_release()
+		_posed("act", false)
+
+
+## The pool and light follow the pose (`k` 0..1).
+func _act_glow(k: float) -> void:
+	if _act_pool == null:
+		return
+	_act_pool.visible = k > 0.01
+	_act_light.visible = k > 0.01
+	_act_pool.scale = Vector3.ONE * (0.6 + 0.4 * k)
+	(_act_pool.material_override as StandardMaterial3D).albedo_color.a = 0.5 * k
+	_act_light.light_energy = 2.6 * k
 
 
 ## Version 599 (12-critic review of 598, fix 1: "tells are only floor circles; the body never
@@ -2160,6 +2257,12 @@ func _boss_windup(delta: float) -> void:
 	var away := global_transform.basis.orthonormalized().inverse() * Vector3(0, 0, -1)
 	var rx := _face_tilt * away.z
 	var rz := -_face_tilt * away.x
+	if _acting or _act > 0.0:   # (v647: the big pose of a floor attack)
+		_act = move_toward(_act, 1.0 if _acting and not dead else 0.0, delta / (ACT_TIME * 0.7 if _acting else 0.3))
+		var ak := _act * _act * (3.0 - 2.0 * _act)
+		visual.position.y += (ACT_LIFT + 0.03 * sin(_live_t * 3.0)) * h * ak
+		rx += ACT_REAR * ak
+		_act_glow(ak)
 	if _wind_left > 0.0:
 		_wind_left -= delta
 		var u := 1.0 - clampf(_wind_left / maxf(_wind_len, 0.01), 0.0, 1.0)
@@ -2369,6 +2472,9 @@ func _on_death() -> void:
 		if is_instance_valid(n):
 			(n as Node).queue_free()
 	_p2_parts.clear()
+	_acting = false
+	_act = 0.0
+	_act_glow(0.0)   # (v647: its pool and light go out)
 	for t in _telegraphs:
 		if is_instance_valid(t):
 			t.cancel()

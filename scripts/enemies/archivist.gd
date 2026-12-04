@@ -123,6 +123,8 @@ func _setup() -> void:
 	look.parts = "scholar"
 	make_visual(look)
 	poses = {"far": ["2H_Melee_Attack_Chop", 0.34], "near": ["2H_Melee_Attack_Chop", 0.34]}   # the tome raised overhead to slam   # (v619: its own wind-up poses)
+	act_pose = ["2H_Melee_Attack_Chop", 0.36]   # (v647: the tome hauled up overhead before every floor attack)
+	act_col = TEAL
 	_page_mat().set_shader_parameter("blaze", 0.0)
 	_dress()
 
@@ -469,6 +471,93 @@ static func warm(parent: Node3D, at: Vector3) -> void:
 	s.position = at + Vector3(0, 0.04, 1.0)
 
 
+## Version 647 (12-critic review of 633, fix 3): in its big pose before a floor attack its
+## page wings spread wide and beat, and the loose pages round it whirl.
+var _act_on := false
+
+func _posed(kind: String, on: bool) -> void:
+	if kind != "act":
+		return
+	_act_on = on
+	if _wings:
+		var base := 1.2 if _enraged else 1.0
+		_wings.create_tween().tween_property(_wings, "scale", Vector3.ONE * base * (1.3 if on else 1.0), 0.35 if on else 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Version 647 (12-critic review of 633, fix 3, "phase 2 changes the body"): in phase 2 its
+## great book tears free and floats open over its head, pages turning by themselves in a teal
+## glow, and the pages circling it swing out wide: a new outline, not the same body glowing.
+func _own_phase_two(col: Color) -> bool:
+	var hk := _p2_holder("head")
+	if hk.is_empty():
+		return false
+	var holder: Node3D = hk[0]
+	var k: float = hk[1]
+	var book := Node3D.new()
+	holder.add_child(book)
+	book.position = Vector3(0, 1.05 * k, 0.05 * k)
+	book.rotation.x = 0.55   # (its open pages tipped towards the camera above)
+	var bob := book.create_tween().set_loops()
+	bob.tween_property(book, "position:y", 1.2 * k, 0.9).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(book, "position:y", 1.05 * k, 0.9).set_trans(Tween.TRANS_SINE)
+	var paper := U.unlit(Color(0.97, 0.92, 0.76)).duplicate()
+	(paper as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	var leather := U.unlit(Color(0.16, 0.1, 0.2)).duplicate()
+	(leather as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	var line := U.unlit(INK)
+	var slab := BoxMesh.new()
+	slab.size = Vector3(1.0, 1.0, 1.0)
+	var glow := MeshInstance3D.new()
+	var gq := QuadMesh.new()
+	gq.size = Vector2(2.6, 1.9) * k
+	glow.mesh = gq
+	glow.material_override = U.unlit(Color(col, 0.6), U.soft_circle())
+	glow.rotation.x = -PI * 0.5
+	glow.position.y = -0.08 * k
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	book.add_child(glow)
+	for side in [-1.0, 1.0]:
+		var half := Node3D.new()
+		book.add_child(half)
+		half.rotation.z = -side * 0.22   # (open in a shallow V)
+		for part in [[leather, Vector3(0.86, 0.05, 1.12), -0.03], [paper, Vector3(0.8, 0.07, 1.04), 0.0]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = slab
+			mi.material_override = part[0]
+			mi.scale = (part[1] as Vector3) * k
+			mi.position = Vector3(side * 0.44 * k, float(part[2]) * k, 0)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			half.add_child(mi)
+		for r in 4:   # lines of ink on each page
+			var ln := MeshInstance3D.new()
+			ln.mesh = slab
+			ln.material_override = line
+			ln.scale = Vector3(0.56, 0.02, 0.05) * k
+			ln.position = Vector3(side * 0.44 * k, 0.045 * k, (-0.3 + 0.2 * r) * k)
+			ln.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			half.add_child(ln)
+	for i in 2:   # pages turning over by themselves, in its glow
+		var turn := Node3D.new()
+		book.add_child(turn)
+		var pg := MeshInstance3D.new()
+		pg.mesh = slab
+		pg.material_override = U.unlit(PALE.lerp(Color.WHITE, 0.3))
+		pg.scale = Vector3(0.78, 0.02, 1.0) * k
+		pg.position = Vector3(0.42 * k, 0.06 * k, 0)
+		pg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		turn.add_child(pg)
+		var tw := turn.create_tween().set_loops()
+		tw.tween_interval(0.6 * i + 0.01)
+		tw.tween_property(turn, "rotation:z", PI, 0.9).from(0.0).set_trans(Tween.TRANS_SINE)
+		tw.tween_interval(0.6 * (1 - i) + 0.3)
+	book.scale = Vector3.ONE * 0.01
+	book.create_tween().tween_property(book, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_p2_parts.append(book)
+	if _orbit:
+		_orbit.create_tween().tween_property(_orbit, "scale", Vector3.ONE * 1.5, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return true
+
+
 ## Phase 2: its pages blaze and its wings spread wider and beat harder.
 func _blaze() -> void:
 	_page_mat().set_shader_parameter("blaze", 1.0)
@@ -525,7 +614,7 @@ func _process(delta: float) -> void:
 		_wing_r.rotation = Vector3(0, -0.15 + beat * 0.5, beat)
 		_wing_l.rotation = Vector3(0, 0.15 - beat * 0.5, -beat)
 	if _orbit:
-		_orbit.rotation.y += delta * 0.5 * _flap
+		_orbit.rotation.y += delta * 0.5 * _flap * (2.4 if _act_on else 1.0)   # (v647: whirling in its big pose)
 	if not _books.is_empty() and Game.state == Game.State.PLAYING:
 		_fly_books(delta)
 
@@ -562,12 +651,17 @@ func _brain() -> void:
 			moves.append("mirror")   # phase 2's own move
 		if returning():
 			moves.append("encore")   # Turning Page (version 302)
-		match next_move(moves):
+		var pick := next_move(moves)
+		await act_begin()   # (v647: the big pose first, held through the move)
+		if not _alive():
+			break
+		match pick:
 			"words": await _words()
 			"retell": await _retell()
 			"books": await _bookstorm()
 			"mirror": await _mirror_page()
 			"encore": await _turning_page()
+		act_end()
 		_busy = false
 		_face_to = Vector3.ZERO
 		await _wait(0.9 if _enraged else 1.4)

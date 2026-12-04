@@ -87,16 +87,22 @@ const FACE_TURN := 60.0
 
 ## Version 619 (12-critic review of 609, fix 3: "the Pharaoh's wings"): while it winds up a
 ## blow its arms spread and the sun disc on its crown swells and blazes.
-func _posed(_kind: String, on: bool) -> void:
+## (v647: in its big pose before a floor attack ("act") the sun swells further and the wings
+## open all the way; in phase 2 the sun stays big and the wings stay half raised.)
+func _posed(kind: String, on: bool) -> void:
 	if _sun == null or not is_instance_valid(_sun):
 		return
+	var base := 1.35 if _enraged else 0.72   # (v647: phase 2's blazing sun no longer shrinks back after a blow)
+	var big := base * (2.0 if kind == "act" else 1.65)
 	var tw := _sun.create_tween()
-	tw.tween_property(_sun, "scale", Vector3.ONE * (1.2 if on else 0.72), 0.4 if on else 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_sun, "scale", Vector3.ONE * (big if on else base), 0.4 if on else 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var rest := WING_LIFT * 0.5 if _enraged else 0.0
+	var open := WING_LIFT * (1.5 if kind == "act" else 1.0)
 	for w in _wings:   # (v635: and its wings lift and open)
 		if is_instance_valid(w):
 			var side: float = w.get_meta("side")
 			var wt := w.create_tween()
-			wt.tween_property(w, "rotation:z", side * (WING_LIFT if on else 0.0), 0.4 if on else 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			wt.tween_property(w, "rotation:z", side * (open if on else rest), 0.4 if on else 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _setup() -> void:
@@ -119,6 +125,8 @@ func _setup() -> void:
 	look.attack_anim = "1H_Melee_Attack_Chop"
 	make_visual(look)
 	poses = {"far": ["Spellcast_Raise", 0.5], "near": ["Spellcast_Raise", 0.5]}   # arms spread wide, the sun disc swells   # (v619: its own wind-up poses)
+	act_pose = ["Spellcast_Raise", 0.62]   # (v647: arms thrown high, the sun disc blazing, before every floor attack)
+	act_col = SUN
 	_dress()
 	# v586 (582 review, art ask 6): its face turns further up to the camera (as the
 	# Colossus's), so the run camera sees eyes and jaw, not the top of its head.
@@ -723,6 +731,65 @@ static func warm(parent: Node3D, at: Vector3) -> void:
 	mmi.position = at + Vector3(0, 0, 0.8)
 
 
+## Version 647 (12-critic review of 633, fix 3, "phase 2 changes the body"): in phase 2 a
+## great sunburst of gold rays opens behind its head and turns, and its wings grow and stay
+## half raised: its outline is a sun king's, not the same body in a new glow.
+func _own_phase_two(col: Color) -> bool:
+	var hk := _p2_holder("chest")
+	if hk.is_empty():
+		return false
+	var holder: Node3D = hk[0]
+	var k: float = hk[1]
+	var burst := Node3D.new()
+	holder.add_child(burst)
+	burst.position = Vector3(0, 0.8 * k, -0.42 * k)
+	burst.rotation.x = -0.5   # (tipped back, so its face looks up at the camera)
+	var spin := Node3D.new()
+	burst.add_child(spin)
+	var ray := PrismMesh.new()
+	ray.size = Vector3(1.0, 1.0, 0.25)
+	var gold := U.unlit(SUN.lerp(Color.WHITE, 0.15))
+	var hot := U.unlit(Color(1.0, 0.95, 0.75))
+	var ink := U.unlit(Color(0.12, 0.05, 0.02)).duplicate()
+	(ink as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	for i in 16:
+		var a := TAU * float(i) / 16.0
+		var piv := Node3D.new()
+		spin.add_child(piv)
+		piv.rotation.z = a
+		var long := i % 2 == 0
+		var ln := (1.35 if long else 0.85) * k
+		var w := (0.3 if long else 0.22) * k
+		for layer in [[ink, 1.28, -0.03], [gold, 1.0, 0.0], [hot, 0.45, 0.02]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = ray
+			mi.material_override = layer[0]
+			var m: float = layer[1]
+			mi.scale = Vector3(w * m, ln * (0.92 + 0.08 * m), k)
+			mi.position = Vector3(0, 0.62 * k + ln * 0.5, float(layer[2]) * k)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			piv.add_child(mi)
+	var disc := MeshInstance3D.new()   # a glow filling the middle of the burst, behind the head
+	var dq := QuadMesh.new()
+	dq.size = Vector2(1.5, 1.5) * k
+	disc.mesh = dq
+	disc.material_override = U.unlit(Color(col, 0.55), U.soft_circle())
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.position.z = -0.05 * k
+	burst.add_child(disc)
+	spin.create_tween().set_loops().tween_property(spin, "rotation:z", -TAU, 14.0).from(0.0)
+	burst.scale = Vector3.ONE * 0.01
+	burst.create_tween().tween_property(burst, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_p2_parts.append(burst)
+	for w in _wings:
+		if is_instance_valid(w):
+			var side: float = w.get_meta("side")
+			var wt := w.create_tween().set_parallel()
+			wt.tween_property(w, "scale", w.scale * 1.3, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			wt.tween_property(w, "rotation:z", side * WING_LIFT * 0.5, 0.4)
+	return true
+
+
 ## Phase 2: the sun blazes, bigger and white-hot.
 func _blaze() -> void:
 	if _sun:
@@ -790,12 +857,17 @@ func _brain() -> void:
 			moves.append("sunbeam")   # phase 2's own move
 		if returning():
 			moves.append("encore")   # Hourglass (version 300)
-		match next_move(moves):
+		var pick := next_move(moves)
+		await act_begin()   # (v647: the big pose first, held through the move)
+		if not _alive():
+			break
+		match pick:
 			"bandages": await _bandages()
 			"sandfall": await _sandfall()
 			"scarabs": await _scarabs()
 			"sunbeam": await _sunbeam()
 			"encore": await _hourglass()
+		act_end()
 		_busy = false
 		_face_to = Vector3.ZERO
 		await _wait(1.0 if _enraged else 1.5)
