@@ -480,7 +480,10 @@ var _title_free: Label
 var _title_play: Button
 var _title_start: Button   # version 309
 var _title_quick: Button   # version 310
-var _title_small_row: Control   # version 310: START ON FLOOR and QUICK PLAY side by side
+var _title_small_row: Control   # version 310: START ON FLOOR and QUICK PLAY side by side (v623: PLAY's row, they on its sides)
+var _title_lpad: Control   # v623: holds QUICK PLAY's place when only the start floor shows
+var _title_rpad: Control
+var _title_lowrow: Array = []   # v623: PASS, HEROES, ARMORY, MODES
 ## Version 311: TODAY'S GOALS (today.gd), a row on REWARDS and its own screen.
 var _rw_today: Button
 var _rw_today_sub: Label
@@ -2685,8 +2688,8 @@ func _build_title() -> void:
 	holder.add_child(settings)
 	# REWARDS (version 116): the Bone Road, Bone Drops, Feats and Records in one place, so
 	# the returning title has 7 buttons, not 9.
-	var records := button("REWARDS", 18, Color(0.3, 0.2, 0.06, 0.97), GOLD)
-	records.custom_minimum_size = Vector2(134, 66)
+	var records := button("REWARDS", 17, Color(0.3, 0.2, 0.06, 0.97), GOLD)
+	records.custom_minimum_size = Vector2(122, 66)
 	records.position = Vector2(96, 20)
 	records.pressed.connect(func(): show_rewards(true))
 	holder.add_child(records)
@@ -2696,20 +2699,21 @@ func _build_title() -> void:
 	_title_records = records
 	_title_settings = settings
 	# The Crypt Pass sits in the top bar (version 342), its deal tag hanging under it.
-	var pass_button := button("PASS", 20, Color(0.3, 0.2, 0.06, 0.97), GOLD)
-	pass_button.custom_minimum_size = Vector2(100, 66)
-	pass_button.position = Vector2(240, 20)
+	# Version 623 (review of 609, fix 4: "cut the buttons to PLAY plus one row"; the top to one
+	# strip): the Crypt Pass is in the row of HEROES, ARMORY and MODES now, gold, first in it,
+	# its deal tag over its top edge.
+	var pass_button := button("PASS", 21, Color(0.3, 0.2, 0.06, 0.97), GOLD)
+	pass_button.custom_minimum_size = Vector2(118, 72)
 	pass_button.pressed.connect(func(): pass_pressed.emit())
-	holder.add_child(pass_button)
 	_title_pass_badge = _deal_pill()
 	_title_pass_badge.label_settings.font_size = 13
 	_title_pass_badge.anchor_left = 0.0
 	_title_pass_badge.anchor_right = 0.0
-	_title_pass_badge.offset_left = -10
+	_title_pass_badge.offset_left = -6
 	_title_pass_badge.offset_right = 110
-	_title_pass_badge.offset_top = 50
-	_title_pass_badge.offset_bottom = 72
-	pass_button.z_index = 1   # (its tag hangs over the event strip)
+	_title_pass_badge.offset_top = -14
+	_title_pass_badge.offset_bottom = 8
+	pass_button.z_index = 1   # (its tag hangs over the next button's corner)
 	_title_pass_badge.grow_horizontal = Control.GROW_DIRECTION_END
 	pass_button.add_child(_title_pass_badge)
 	_title_pass_row = pass_button
@@ -2723,23 +2727,11 @@ func _build_title() -> void:
 	top.offset_top = 30
 	top.add_theme_constant_override("separation", 10)
 	holder.add_child(top)
-	_title_coins = coin_row(26, top)
+	_title_coins = coin_row(24, top)
 	(_title_coins.get_parent() as HBoxContainer).alignment = BoxContainer.ALIGNMENT_END
-	# Version 520: the build, faint under the coins. Tapping it 7 times marks this install as a
-	# test phone (its reports say dev=1), or unmarks it.
-	_title_build = label("", 16, Color(0.62, 0.6, 0.68, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
-	_title_build.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_title_build.anchor_left = 1.0
-	_title_build.anchor_right = 1.0
-	_title_build.offset_left = -300
-	_title_build.offset_right = 0
-	_title_build.offset_top = 36
-	_title_build.offset_bottom = 66
-	_title_build.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_title_build.mouse_filter = Control.MOUSE_FILTER_STOP
-	_title_build.gui_input.connect(_on_build_tap)
-	_title_coins.add_child(_title_build)
-	_show_build_line()
+	# Version 623 (12-critic review of 609, fix 4: "a dev 'Build 2026-12-03zo' string shows
+	# on every title: it reads as a menu, not key art"): the build line is in Settings now,
+	# under the menu (its 7 taps for a test phone with it).
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 40)
 	top.add_child(gap)
@@ -2749,12 +2741,13 @@ func _build_title() -> void:
 	# The Blood Moon (events.gd): the event's banner under the logo while it's on, and a
 	# countdown to it the week before.
 	# Version 342: a slim strip above the logo, not a big card over the hero's head.
+	# Version 623 (review of 609, fix 4: "put REWARDS and the event in one slim strip"): the
+	# event is a chip in the top row, beside REWARDS (placed each frame, _place_title_chip).
 	_title_event = EventArt.Banner.new()
-	_title_event.slim()
+	_title_event.chip()
 	_title_event.visible = false
 	_title_event.pressed.connect(func(): event_pressed.emit())
-	top.add_child(_title_event)
-	top.move_child(_title_event, _title_gap.get_index() + 1)
+	holder.add_child(_title_event)
 	_title_hint = label("Drag to move. Lift to shoot.", 20, Color(0.85, 0.85, 0.9))
 	top.add_child(_title_hint)
 	# Said up front, so nobody is surprised when the free floors end.
@@ -2782,7 +2775,7 @@ func _build_title() -> void:
 	col.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	col.offset_top = -40
 	col.offset_bottom = -40
-	col.add_theme_constant_override("separation", 14)
+	col.add_theme_constant_override("separation", 16)
 	# Version 597 (review of 582, fix 9: "clear a dark band behind the NEXT and name lines"):
 	# they sat on the floor's bones and skulls. A soft dark band, full width, fading out above
 	# and below, sits behind just those two lines (placed each frame, _place_title_band).
@@ -2832,36 +2825,44 @@ func _build_title() -> void:
 	_title_play_badge = _badge_pill("HEROIC")
 	_title_play_badge.offset_left = -84
 	play.add_child(_title_play_badge)
-	col.add_child(_centered(play))
 	# Version 309: which floor a new run starts on, once floor 3 has been reached (a tap
 	# goes on to the next open floor, then back to floor 1).
-	var start := button("START ON FLOOR 1  >", 17, Color(0.1, 0.09, 0.12, 0.95), Color(0.55, 0.5, 0.45))   # (slate: a quiet choice)
-	start.custom_minimum_size = Vector2(238, 50)
-	start.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	# Version 623 (12-critic review of 609, fix 4: "cut the buttons to PLAY plus one row"): it
+	# and QUICK PLAY are small square buttons on either side of PLAY, in PLAY's own row (they
+	# were a row of their own under it).
+	var start := button("START\nFLOOR 1 >", 16, Color(0.1, 0.09, 0.12, 0.95), Color(0.55, 0.5, 0.45))   # (slate: a quiet choice)
+	start.custom_minimum_size = Vector2(104, 92)
 	start.pressed.connect(func(): start_floor_pressed.emit())
 	start.visible = false
 	_title_start = start
 	# Version 310 (short sessions, part 2): QUICK PLAY beside it, two rooms and a boss.
-	var quick := button("QUICK PLAY  2 MIN", 17, Color(0.25, 0.1, 0.6, 0.95), Color(0.85, 0.7, 1.0))   # (purple)
-	quick.custom_minimum_size = Vector2(238, 50)
-	quick.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var quick := button("QUICK\n2 MIN", 17, Color(0.25, 0.1, 0.6, 0.95), Color(0.85, 0.7, 1.0))   # (purple)
+	quick.custom_minimum_size = Vector2(104, 92)
 	quick.pressed.connect(func(): quick_pressed.emit())   # (no guard: a saved run stays saved)
 	quick.visible = false
 	_title_quick = quick
-	var small := HBoxContainer.new()
-	small.alignment = BoxContainer.ALIGNMENT_CENTER
-	small.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	small.add_theme_constant_override("separation", 10)
-	small.custom_minimum_size.y = 58   # (room under it for the HEROES and ARMORY tags)
-	small.add_child(start)
-	small.add_child(quick)
-	small.visible = false
-	_title_small_row = small
-	col.add_child(small)
+	var prow := HBoxContainer.new()
+	prow.alignment = BoxContainer.ALIGNMENT_CENTER
+	prow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prow.add_theme_constant_override("separation", 8)
+	_title_lpad = Control.new()
+	_title_lpad.custom_minimum_size = Vector2(104, 0)
+	_title_lpad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_rpad = Control.new()
+	_title_rpad.custom_minimum_size = Vector2(104, 0)
+	_title_rpad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prow.add_child(quick)
+	prow.add_child(_title_lpad)
+	prow.add_child(play)
+	prow.add_child(_title_rpad)
+	prow.add_child(start)
+	_title_small_row = prow
+	col.add_child(prow)
 	# Version 342: HEROES, ARMORY and MODES in one row (two rows of big buttons covered the
 	# hero's feet; the Pass moved to the top bar).
 	var heroes := button("HEROES", 21)
 	heroes.custom_minimum_size = Vector2(152, 72)
+	_title_lowrow = [pass_button, heroes]
 	heroes.pressed.connect(func(): heroes_pressed.emit())
 	_title_heroes = heroes
 	# A gold tag when a hero has new looks to try on the Style screen.
@@ -2874,7 +2875,10 @@ func _build_title() -> void:
 	_title_armory_badge = _badge_pill("UPGRADE")
 	armory.add_child(_title_armory_badge)
 	_title_shop_row = _pair(heroes, armory)
-	(_title_shop_row as HBoxContainer).add_theme_constant_override("separation", 10)
+	(_title_shop_row as HBoxContainer).add_theme_constant_override("separation", 8)
+	_title_shop_row.add_child(pass_button)
+	_title_shop_row.move_child(pass_button, 0)
+	_title_lowrow.append(armory)
 	col.add_child(_title_shop_row)
 	# MODES holds the Daily Crypt, Curses and the tutorial run; then the Crypt Pass.
 	var modes := button("MODES", 21)
@@ -2885,6 +2889,7 @@ func _build_title() -> void:
 	modes.add_child(_title_modes_badge)
 	_title_shop_row.add_child(modes)
 	_title_modes_row = modes
+	_title_lowrow.append(modes)
 	_title_lock = label("Finish the tutorial to open\nHeroes and the Armory", 20, Color(0.7, 0.68, 0.62))
 	col.add_child(_title_lock)
 
@@ -3691,6 +3696,9 @@ func _build_pause() -> void:
 	# Testers can say which build they were playing; the install number is what the privacy
 	# policy asks for to delete someone's reports (shown even with reports off).
 	_pause_build = label("Build " + Game.BUILD, 16, Color(0.6, 0.57, 0.65))
+	_pause_build.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pause_build.mouse_filter = Control.MOUSE_FILTER_STOP   # (v623: 7 taps mark a test phone; it was on the title)
+	_pause_build.gui_input.connect(_on_build_tap)
 	col.add_child(_pause_build)
 	# Version 227: the title's Settings has BACK in the bottom-left corner like every other
 	# screen (it used to be the pause menu's big RESUME button, renamed, at the top).
@@ -5056,10 +5064,11 @@ func _apply_safe_area() -> void:
 
 ## Version 520: the title's build line, and "TEST PHONE" when this install is marked.
 func _show_build_line(note := "") -> void:
-	if not is_instance_valid(_title_build):
+	if not is_instance_valid(_pause_build):
 		return
-	var dev := bool(Game._load_save().get_value("telemetry", "dev", false))
-	_title_build.text = "Build %s%s%s" % [Game.BUILD, "  ·  TEST PHONE" if dev else "", "  ·  " + note if note != "" else ""]
+	var cfg := Game._load_save()
+	var dev := bool(cfg.get_value("telemetry", "dev", false))
+	_pause_build.text = "Build %s  ·  Install %s%s%s" % [Game.BUILD, Telemetry.install_id(cfg), "  ·  TEST PHONE" if dev else "", "  ·  " + note if note != "" else ""]
 
 
 ## 7 taps on the build line, each within 1.5 s of the last, switch the test-phone mark.
@@ -5091,9 +5100,6 @@ func _place_title_buttons() -> void:
 	_title_settings.position = Vector2(20 + left, 20 + top)
 	if is_instance_valid(_title_records):
 		_title_records.position = Vector2(96 + left, 20 + top)
-	if is_instance_valid(_title_pass_row):
-		var rec_on := is_instance_valid(_title_records) and _title_records.visible
-		_title_pass_row.position = Vector2((240.0 if rec_on else 96.0) + left, 20 + top)
 	# Version 125: the coins, logo and the button column keep clear of the notch and the
 	# gesture bar too (the corner buttons above already did).
 	if is_instance_valid(_title_top):
@@ -5363,6 +5369,7 @@ func _process(delta: float) -> void:
 			# (v408: and over the Crypt Race lobby, which isn't one of covers_world's screens)
 			_title_pass_row.z_index = 0 if covers_world() or race_screen.visible else 1
 	_place_title_band()
+	_place_title_chip()
 	# The OPEN BONE DROP buttons glow gently, so a drop waiting isn't missed.
 	if _title_drops.is_visible_in_tree() or _end_drop.is_visible_in_tree():
 		var glow := 1.0 + 0.16 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 3.2))
@@ -7437,6 +7444,14 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	_tb(_title_pass_badge, _title_pass_badge.visible)
 	_title_modes_row.visible = stage >= 3 or has_pass
 	_title_records.visible = stage >= 3
+	# (v623: four in the row narrower, three or fewer as before)
+	var low := 0
+	for b: Button in _title_lowrow:
+		if b.visible:
+			low += 1
+	for b: Button in _title_lowrow:
+		b.custom_minimum_size.x = 118.0 if low >= 4 else 152.0
+		b.add_theme_font_size_override("font_size", 19 if low >= 4 else 21)
 	_place_title_buttons()
 	_title_road.visible = stage >= 2
 	if v:
@@ -7494,7 +7509,9 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	_title_best.visible = not tight and locked and best != ""
 	# Version 342: with the event's strip above the logo, the gap only clears the top bar.
 	# Version 520: 28, not 8, with the strip, so it clears the build line under the coins.
-	_title_gap.custom_minimum_size.y = 28.0 if _title_event.visible else (14.0 if tight else 40.0)
+	# Version 623: the event is in the top row and the build line in Settings, so the logo
+	# sits just under the top row, and the hero has the room.
+	_title_gap.custom_minimum_size.y = 12.0
 	_continue_where.text = where
 	_title_spacer.visible = not _title_continue.visible
 	_title_play.text = "NEW RUN" if _title_continue.visible else "PLAY"
@@ -7502,12 +7519,16 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	# room for it (the hero would be hidden), so NEW RUN names the floor instead.
 	var start_line := Game.start_text() if v and not locked else ""
 	var show_start := start_line != "" and not _title_continue.visible
-	_title_start.text = start_line.replace("START ON FLOOR", "START: FLOOR")
+	_title_start.text = "START\n" + start_line.replace("START ON ", "").strip_edges()
 	_title_start.visible = show_start
 	# Version 310: QUICK PLAY from the second run, also beside a saved run's CONTINUE.
 	_title_quick.visible = v and not locked and Game.quick_open(tcfg)
-	_title_small_row.visible = show_start or _title_quick.visible
-	if _title_small_row.visible:
+	# (v623: on PLAY's two sides; an empty place keeps PLAY in the middle)
+	var sides := show_start or _title_quick.visible
+	_title_lpad.visible = sides and not _title_quick.visible
+	_title_rpad.visible = sides and not show_start
+	_title_play.custom_minimum_size.x = 272.0 if sides else 300.0
+	if sides:
 		_title_spacer.visible = false
 	if start_line != "" and _title_continue.visible and Game.chosen_start(tcfg) > 1:
 		_title_play.text = "NEW RUN: FLOOR %d" % Game.chosen_start(tcfg)
@@ -7533,6 +7554,21 @@ func set_retry_floor(f: int) -> void:
 ## Version 279: true while another screen (or the splash) covers the title.
 func title_covered() -> bool:
 	return not _title_box.get_child(0).visible
+
+
+## v623: the event's chip in the title's top row: from beside REWARDS (or the gear) to the coins.
+func _place_title_chip() -> void:
+	if _title_event == null or not _title_event.visible or not _title_box.visible:
+		return
+	var left := float(_safe.get_theme_constant("margin_left"))
+	var top := float(_safe.get_theme_constant("margin_top"))
+	var x := (_title_records.position.x + _title_records.size.x + 8.0) if _title_records.visible else 96.0 + left
+	var right := get_viewport().get_visible_rect().size.x - 20.0
+	for c in (_title_coins.get_parent() as Control).get_children():
+		if c is Control and (c as Control).visible and (c as Control).size.x > 0.0:
+			right = minf(right, (c as Control).global_position.x - 12.0)
+	_title_event.position = Vector2(x, 20 + top)
+	_title_event.size = Vector2(maxf(150.0, right - x), 66)
 
 
 ## v597: the dark band over the title's NEXT and name lines, as tall as they are and a fade
@@ -9752,7 +9788,7 @@ func show_pause(v: bool, settings_only := false) -> void:
 		_fill_pause_run()
 	_pause_box.visible = v
 	if v:
-		_pause_build.text = "Build %s  ·  Install %s" % [Game.BUILD, Telemetry.install_id(Game._load_save())]
+		_show_build_line()
 	if _quit_armed:
 		_disarm_quit()
 
@@ -9929,10 +9965,10 @@ func refresh_event_banner() -> void:
 			badge = "%d %s" % [n, Events.word("casket" if n == 1 else "caskets", e).get_slice(" ", 1).to_upper()]
 		elif Events.double_today(e):
 			badge = "2X " + Events.word("unit", e).to_upper()
-		sub = "%s  ·  ends in %s" % [str(Events.chapter_info(e).name), Events.time_text(Events.seconds_left(e))]
+		sub = "Ends in %s" % Events.time_text(Events.seconds_left(e))   # (v623: a chip in the top row now; the chapter is on the event's own screen)
 	else:
 		badge = "SOON"
-		sub = "Event begins in %s" % Events.time_text(Events.seconds_left(e))
+		sub = "Begins in %s" % Events.time_text(Events.seconds_left(e))
 	_title_event.set_info(str(e.name), sub, badge, live and Events.eclipse(e))
 
 

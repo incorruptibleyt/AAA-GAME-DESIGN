@@ -88,6 +88,7 @@ static func dress(skel: Skeleton3D, id: String, style: Dictionary) -> void:
 
 ## How far the bear hood sits up off the Barbarian's brow (its own up, before its scale).
 const HOOD_LIFT := 0.12
+const BROW_Y := 0.74   # (v623: the fur roll over the hood's eye holes, in the hood's space)
 
 ## How far behind the chest bone the quiver hangs (the chest bone's -z is the back).
 const QUIVER_BACK := -0.42
@@ -121,6 +122,11 @@ static func _helm(hat: MeshInstance3D) -> void:
 	cap.scale = Vector3(1.0, 0.62, 1.08)
 	var band := U.cylinder(root, 0.53, 0.1, brass, Vector3(0, 0.84, 0.04))
 	band.scale = Vector3(1.0, 1.0, 1.08)
+	# Version 623 (12-critic review of 609, fix 4: "the bear-hood eye holes sit on his own eyes,
+	# so he looks four-eyed"): a fur roll round the helm's foot, over the hood's eye holes.
+	var by := float(OS.get_environment("BROW_Y")) if OS.has_environment("BROW_Y") else BROW_Y
+	var brow := U.cylinder(root, 0.56, 0.14, U.mat(FUR.darkened(0.25), 0.9), Vector3(0, by, 0.06))
+	brow.scale = Vector3(1.0, 1.0, 1.12)
 	for k in 5:
 		var a := -0.9 + 0.45 * k
 		var r := U.box(root, Vector3(0.1, 0.07, 0.24), green, Vector3(0, 0.92 + cos(a) * 0.31, 0.04 + sin(a) * 0.55))

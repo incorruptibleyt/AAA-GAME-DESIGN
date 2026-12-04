@@ -474,6 +474,28 @@ class Banner extends Button:
 		_badge.label_settings.font_size = 13
 		_badge.position = Vector2(300, -12)
 
+	## Version 623 (12-critic review of 609, fix 4: "REWARDS and the event in one slim
+	## strip"): a chip in the title's top row, as tall as its buttons, beside REWARDS; the
+	## title sets its width (Hud._place_title_chip) and the words fit it.
+	func chip() -> void:
+		slim()
+		custom_minimum_size = Vector2(150, 66)
+		size_flags_horizontal = Control.SIZE_FILL
+		_moon.position = Vector2(-4, 4)
+		_moon.size = Vector2(58, 58)
+		_name.label_settings.font_size = 18
+		_name.position = Vector2(54, 9)
+		_sub.label_settings.font_size = 14
+		_sub.position = Vector2(55, 35)
+		for l: Label in [_name, _sub]:
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			l.clip_text = true
+		_badge.label_settings.font_size = 12
+		resized.connect(func():
+			_name.size.x = maxf(size.x - 62.0, 40.0)
+			_sub.size.x = maxf(size.x - 62.0, 40.0)
+			_badge.position.x = size.x - _badge.size.x + 6.0)
+
 	## `sub`: the line under the name ("Ends in 6d 4h"); `badge`: a gold tag ("CLAIM!", "2X").
 	func set_info(title: String, sub: String, badge: String, eclipse: bool) -> void:
 		_name.text = title
