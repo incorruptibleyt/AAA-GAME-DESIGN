@@ -273,6 +273,7 @@ var _title_coins: Label
 var _armory_box: Control
 var _armory_coins: Label
 var _armory_rows: VBoxContainer
+var _curses_was_on: Array = []   # (v626: the Curses on at the last showing, for the altar's flare)
 var _shop_title: Label
 var _shop_sub: Label
 ## The Armory's two tabs: UPGRADES and the VAULT (new blessings), and the rows last shown.
@@ -7799,6 +7800,7 @@ func show_curses(v: bool, rows := [], info := "", goal := "") -> void:
 	_shop_title.text = "CURSES"
 	MenuBackdrop.of(_armory_box).set_look("curse")   # (version 408: a cursed shrine of its own)
 	_shop_sub.text = "%s\n%s" % [info, goal]
+	_shop_sub.text = goal   # (v626: the altar carries the Curse Level and the score now)
 	_armory_tabs.visible = false
 	_armory_purse.visible = false
 	var keep := _armory_scroll.scroll_vertical if again else 0
@@ -7807,6 +7809,22 @@ func show_curses(v: bool, rows := [], info := "", goal := "") -> void:
 	# Version 418 (re-review of v410, fix 8: "Curses is still a list of OFF rows"): the curses
 	# are cards, two a row, each a dark stone tablet with its picture big; one that is on
 	# cracks open red (CurseCracks) and says CURSED. Heroic, the gold one, keeps its wide row.
+	# Version 626 (12-critic review of 609, fix 4: "Curses is a list of cards on the shrine
+	# backdrop; an altar of skulls you light"): the altar at the head, a skull for each Curse,
+	# lit while it is on; the one just turned on flares up (CurseAltar).
+	var on_ids := []
+	for r: Dictionary in rows:
+		if r.on:
+			on_ids.append(str(r.id))
+	var lit_now := ""
+	if again:
+		for id: String in on_ids:
+			if not _curses_was_on.has(id):
+				lit_now = id
+	_curses_was_on = on_ids
+	var altar := CurseAltar.new()
+	_armory_rows.add_child(altar)
+	altar.show_curses(rows, Curses.level_of(on_ids), str(snappedf(Curses.score_mult(on_ids), 0.01)), lit_now)
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grid.columns = 2

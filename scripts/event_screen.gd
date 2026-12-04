@@ -27,8 +27,14 @@ var CARD := Color(0.075, 0.05, 0.065, 0.95)
 var EDGE := Color(0.3, 0.19, 0.21)
 var HEAD := Color(1.0, 0.87, 0.78)
 var _hunt_head: Label
+var _hunt_word := "QUEEN HUNT"   # (v626: the Hunt's own name on the fold button: KRAMPUS HUNT in Frostfall)
 var _hunt_text: Label
 var _hunt_queen: Control
+var _hunt_stage: HuntStage   # (v626: the Hunt's foe whole, on a stage of their own)
+var _hunt_frost := false
+## Version 626: the foe's stage on the Hunt card (as tall as the ladder of crowns beside it
+## leaves room for on a 540-wide screen).
+const HUNT_STAGE := Vector2(168, 236)
 var _crown_lit: Array = []
 
 var _main: Control
@@ -241,7 +247,7 @@ func _build_main() -> void:
 		var open := not folded[0].visible
 		for f in folded:
 			f.visible = open
-		_more_btn.text = "QUEEN HUNT  ·  CHAPTERS  " + ("-" if open else "+")
+		_more_btn.text = _hunt_word + "  ·  CHAPTERS  " + ("-" if open else "+")
 		if open:
 			_show_folded(folded[0]))
 	var pad := Control.new()
@@ -638,6 +644,9 @@ func refresh(cfg: ConfigFile) -> void:
 	_double.text = "DOUBLE %s TODAY!" % Events.word("shards", e).to_upper()
 	_pass_btn.text = "CRYPT PASS: +50%% %s" % Events.word("unit", e).to_upper()
 	_hunt_head.text = Events.word("hunt", e).to_upper()
+	# (v626: Frostfall's fold button said QUEEN HUNT over the Krampus Hunt)
+	_hunt_word = _hunt_head.text
+	_more_btn.text = _hunt_word + "  ·  CHAPTERS  " + ("-" if _more_btn.text.ends_with("-") else "+")
 	_hunt_text.text = "Straight to %s. Each tier pays once a day." % Events.word("foe", e)
 	# Tiers: the open ones as rows, the locked ones in one line under them.
 	for c in _tiers.get_children():
@@ -798,10 +807,27 @@ func _draw_crown_road() -> void:
 ## Version 608: the Queen herself at the head of the Hunt card, in the blaze of the highest
 ## tier open to you, her portrait graded to it (Frostfall: the storm's snowflake).
 func _fill_queen(cfg: ConfigFile, e: Dictionary, open_n: int, live: bool) -> void:
+	var top := clampi(maxi(open_n, Events.best_tier(cfg, e)) - 1, 0, Events.tiers(e).size() - 1)
+	# Version 626 (12-critic review of 609, fix 4: "stage the Queen Hunt like the Blood Moon
+	# page: the Queen big and full-body, a crown that grows per tier"): the Hunt's foe (the
+	# Queen; in Frostfall, Krampus) whole, on a stage of their own; the crown of points round
+	# the moon behind them grows with the tier (HuntStage). The old medal below is kept for
+	# the lab's before pictures (HUNT_MEDAL).
+	if not OS.has_environment("HUNT_MEDAL"):
+		var fr := Events.frost(e)
+		if _hunt_stage == null or not is_instance_valid(_hunt_stage) or _hunt_frost != fr:
+			for c in _hunt_queen.get_children():
+				_hunt_queen.remove_child(c)
+				c.queue_free()
+			_hunt_queen.custom_minimum_size = HUNT_STAGE
+			_hunt_stage = HuntStage.new(HUNT_STAGE, fr)
+			_hunt_frost = fr
+			_hunt_queen.add_child(_hunt_stage)
+		_hunt_stage.set_tier(top, top == Events.tiers(e).size() - 1, live)
+		return
 	for c in _hunt_queen.get_children():
 		_hunt_queen.remove_child(c)
 		c.queue_free()
-	var top := clampi(maxi(open_n, Events.best_tier(cfg, e)) - 1, 0, Events.tiers(e).size() - 1)
 	var d := _hunt_queen.custom_minimum_size.x
 	var inset := 14.0
 	var halo := TierArt.new(top, top == Events.tiers(e).size() - 1, live, "back")
