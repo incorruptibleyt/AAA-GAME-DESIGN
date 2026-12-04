@@ -658,8 +658,17 @@ class Show extends Node3D:
 	const SOUL_CYCLE := 2.0
 	const AT := Vector3(-1.3, 0.0, 0.4)
 	const FALL := 1.45
+	## Version 653 (12-critic review of 633, fix 4: "effect looks get a live demo on
+	## skeletons"; the critics: "a skeleton standing half-hidden behind the hero, the effect
+	## you pay for doesn't show"): on a stage a small pack stands in front of the hero, one on
+	## each side a step towards the camera, and the hero cuts them down in turn, each falling
+	## into the finisher. (A card's still picture keeps the one skeleton it is framed on.)
+	const PACK_LAG := 0.7   # the second skeleton falls this long after the first
+	const TO_LENS := 0.55   # metres nearer the camera than the hero
 
 	var _at := AT
+	var _pack := false
+	var _foes: Array = []     # each: {foe: CharacterVisual, skull: Node3D, side: float, lag: float, face: float}
 
 	func _ready() -> void:
 		_hero = get_parent() as Node3D
@@ -673,24 +682,30 @@ class Show extends Node3D:
 				_at = Vector3(-0.85, 0.0, -0.6)
 				break
 			n = n.get_parent()
-		_skull = Node3D.new()
-		add_child(_skull)
-		_skull.position = _at + Vector3(0, 0.3, 0)
-		_foe = CharacterVisual.new()
-		add_child(_foe)
-		_foe.build(Enemy.bones(Art.SKELETON_MINION, 2.0, Color(1.0, 0.75, 0.3) if kind == "gold_rush" else Color(0.5, 0.9, 1.0)))
-		_foe.position = _at
-		_foe.basis = Basis(Vector3.UP, -0.7)   # (half towards the hero, half towards the camera)
+		_pack = not (get_viewport().get_parent() is LookShots)
+		for side: float in ([1.0, -1.0] if _pack else [1.0]):
+			var sk := Node3D.new()
+			add_child(sk)
+			sk.position = _at + Vector3(0, 0.3, 0)
+			var foe := CharacterVisual.new()
+			add_child(foe)
+			foe.build(Enemy.bones(Art.SKELETON_MINION, 2.0, Color(1.0, 0.75, 0.3) if kind == "gold_rush" else Color(0.5, 0.9, 1.0)))
+			foe.position = _at
+			foe.basis = Basis(Vector3.UP, -0.7)   # (half towards the hero, half towards the camera)
+			_foes.append({"foe": foe, "skull": sk, "side": side, "lag": 0.0 if side > 0.0 else PACK_LAG, "face": -0.7, "placed": false})
+		_foe = _foes[0].foe
+		_skull = _foes[0].skull
 
 	## Version 480 (review of 479 fix 1): the ChestShow check missed the Vault's own stage, so
 	## the skeleton still stood half behind the arch, dark, and the coins burst out of frame.
 	## Now it is placed from the camera: at the hero's side as seen, a step towards the lens.
 	var _placed := false
 
-	func _place() -> void:
+	func _place(f: Dictionary) -> void:
 		var cam := get_viewport().get_camera_3d()
 		if cam == null:
 			return
+		f.placed = true
 		_placed = true
 		var hp := _hero.global_position
 		var to_cam := cam.global_position - hp
@@ -701,33 +716,37 @@ class Show extends Node3D:
 		var right := cam.global_transform.basis.x
 		right.y = 0.0
 		right = right.normalized()
+		var side: float = f.side
 		# (Version 492, review of 489 fix 3: 1.55 m to the side was past the edge of the Vault's
 		# narrow picture, so the skeleton and its coins played out of sight. Now it stands where
 		# it shows: a quarter of the picture's width right of the hero, never past 80% of it.)
 		var vs := get_viewport().get_visible_rect().size
+		var near := to_cam * (TO_LENS if _pack else 0.0)
 		var hx := cam.unproject_position(hp).x
-		var want := minf(hx + vs.x * 0.5, vs.x * 0.84)   # (v563, review of 552 fix 9: still over the Knight's legs at 0.42; v551: was 0.36)
+		var want := minf(hx + vs.x * 0.5, vs.x * 0.84) if side > 0.0 else maxf(hx - vs.x * 0.5, vs.x * 0.16)   # (v563, review of 552 fix 9: still over the Knight's legs at 0.42; v551: was 0.36)
 		var lo := 0.4
 		var hi := 3.0
 		for i in 20:
 			var mid := (lo + hi) * 0.5
-			if cam.unproject_position(hp + right * mid).x < want:
+			var x := cam.unproject_position(hp + near + right * side * mid).x
+			if (x < want) == (side > 0.0):
 				lo = mid
 			else:
 				hi = mid
-		var w := hp + right * lo
+		var w := hp + near + right * side * lo
 		w.y = hp.y
 		# (in the world, not on the hero: the hero's sway swung it in front of him)
-		_foe.top_level = true
-		_skull.top_level = true
-		_foe.global_position = w
-		_skull.global_position = w + Vector3(0, 0.3, 0)
+		var foe: CharacterVisual = f.foe
+		var sk: Node3D = f.skull
+		foe.top_level = true
+		sk.top_level = true
+		foe.global_position = w
+		sk.global_position = w + Vector3(0, 0.3, 0)
 		# (it turns half to the hero, half to the camera)
 		var lh := hp - w
 		var lc := cam.global_position - w
-		_face = lerp_angle(atan2(lc.x, lc.z), atan2(lh.x, lh.z), 0.4) + PI
+		f.face = lerp_angle(atan2(lc.x, lc.z), atan2(lh.x, lh.z), 0.4) + PI
 
-	var _face := -0.7
 	var _jack: Node3D
 
 	func _process(delta: float) -> void:
@@ -736,38 +755,49 @@ class Show extends Node3D:
 		# the knight": its ghost lives about a second of the 3 s round. On the pedestal the
 		# Soul Harvest round runs faster and lets two ghosts rise, so one is nearly always up.)
 		var pace := CYCLE / SOUL_CYCLE if kind == "soul_harvest" else 1.0
-		var k := fmod(_t * pace, CYCLE)
-		var was := k - delta * pace
+		for f: Dictionary in _foes:
+			_round(f, fmod(_t * pace - float(f.lag) + CYCLE * 4.0, CYCLE), delta * pace)
+
+	## One skeleton's round: struck, it falls and the finisher bursts out of it, it crumbles
+	## away and a new one climbs out for the next round. `k`: seconds into its round.
+	func _round(f: Dictionary, k: float, step: float) -> void:
+		var was := k - step
+		var foe: CharacterVisual = f.foe
+		var sk: Node3D = f.skull
+		var first := is_same(f, _foes[0])
 		# (v492: placed afresh at the start of each round, while it is out of sight: placed
 		# once, on the first frame, it kept the spot worked out from where the stage's camera
 		# was before it glided in, and lay behind the hero's legs for good)
-		if not _placed or (was < 2.36 and k >= 2.36) or _t < 0.75:
-			_place()
+		if not f.placed or (was < 2.36 and k >= 2.36) or _t < 0.75:
+			_place(f)
+		if _pack and was < 0.55 and k >= 0.55 and _hero is CharacterVisual:
+			(_hero as CharacterVisual).attack()   # (v653: the hero cuts each one down)
 		if was < 0.75 and k >= 0.75:
-			_foe.hit()
+			foe.hit()
 		if was < 0.95 and k >= 0.95:
-			LegendFinish.play(kind, _skull.global_position - Vector3(0, 0.3, 0), get_parent().get_parent() as Node3D, _hero)
-			_jack = LegendFinish.last_jackpot if kind == "gold_rush" else null
-			if not _primed and kind == "gold_rush" and LegendFinish.last_jackpot is LegendFinish.Jackpot:
-				# (v504: the stage opens with the column already standing, for the first look)
-				(LegendFinish.last_jackpot as LegendFinish.Jackpot)._t = LegendFinish.Jackpot.COLUMN_RISE + 0.3
-			_primed = true
+			LegendFinish.play(kind, sk.global_position - Vector3(0, 0.3, 0), get_parent().get_parent() as Node3D, _hero)
+			if first:
+				_jack = LegendFinish.last_jackpot if kind == "gold_rush" else null
+				if not _primed and kind == "gold_rush" and LegendFinish.last_jackpot is LegendFinish.Jackpot:
+					# (v504: the stage opens with the column already standing, for the first look)
+					(LegendFinish.last_jackpot as LegendFinish.Jackpot)._t = LegendFinish.Jackpot.COLUMN_RISE + 0.3
+				_primed = true
 		# Version 581 (review of 567, fix 9: the first look at Gold Rush had its column of coins
 		# standing over the hero's face, set where the skeleton was before the camera glided in):
 		# the standing column keeps to the fallen skeleton's spot.
-		if is_instance_valid(_jack):
-			_jack.global_position = Vector3(_skull.global_position.x, _jack.global_position.y, _skull.global_position.z)
-		if kind == "soul_harvest" and was < 1.6 and k >= 1.6:
-			LegendFinish.play(kind, _skull.global_position - Vector3(0, 0.1, 0), get_parent().get_parent() as Node3D, _hero)   # (a second ghost from the fallen bones)
+		if first and is_instance_valid(_jack):
+			_jack.global_position = Vector3(sk.global_position.x, _jack.global_position.y, sk.global_position.z)
+		if kind == "soul_harvest" and not _pack and was < 1.6 and k >= 1.6:
+			LegendFinish.play(kind, sk.global_position - Vector3(0, 0.1, 0), get_parent().get_parent() as Node3D, _hero)   # (a second ghost from the fallen bones)
 		# It falls on its back where it stood while the finisher plays, crumbles away, and
 		# a new one pops up. (Its own death throws it a metre back, out of the picture.)
 		var flat := smoothstep(0.95, 1.12, k) * (0.0 if k >= 2.35 else 1.0)
 		# (on its side, away from the hero, its skull and ribs to the camera; on its back
 		# only the soles of its feet showed)
-		_foe.basis = Basis(Vector3(0, 0, 1), FALL * flat) * Basis(Vector3.UP, _face)
+		foe.basis = Basis(Vector3(0, 0, 1), FALL * flat * float(f.side)) * Basis(Vector3.UP, float(f.face))
 		var size := 1.0 - smoothstep(2.0, 2.3, k)
 		if k >= 2.35:
 			var up := smoothstep(2.42, 2.7, k)
 			size = up * (1.0 + 0.18 * sin(up * PI))   # (pops in a little too big, then settles)
-		_foe.scale = Vector3.ONE * maxf(size, 0.001)
-		_foe.visible = size > 0.02
+		foe.scale = Vector3.ONE * maxf(size, 0.001)
+		foe.visible = size > 0.02
