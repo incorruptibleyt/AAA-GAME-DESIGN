@@ -434,9 +434,14 @@ static func title_face(game: Node) -> String:
 	ok = ok and gap > -0.12
 	# Version 602 (12-critic review of 598, fix 4: "a hero-face check in TITLEFACE"): and the
 	# hero's own face seen, not hidden under a hat's brim, a hood or a staff.
-	var face := await hero_face_seen(g)
+	# Version 658 (12-critic review of 633, fix 6: "the hero in a three-quarter back view on the
+	# near side, the King looming across a lit gap"): with the hero's back to us their face is
+	# not meant to show; then it is the King's face that must not be hidden (by the hero's
+	# head, a weapon or the chain).
+	var back: bool = g.has_method("_lobby_back") and float(g._lobby_back()) > PI * 0.5
+	var face := await hero_face_seen(g, back)
 	ok = ok and face >= HERO_FACE_MIN
-	return "TITLEFACE %s gap %.2f hero face %.0f%% eye %.0f,%.0f king %.0f-%.0f top %.0f logo bottom %.0f screen %.0fx%.0f" % ["PASS" if ok else "FAIL", gap, face * 100.0, eye.x, eye.y, kr.position.x, kr.end.x, kr.position.y, letters_bottom, vs.x, vs.y]
+	return "TITLEFACE %s gap %.2f " % ["PASS" if ok else "FAIL", gap] + ("king face %.0f%% (hero from behind)" % (face * 100.0) if back else "hero face %.0f%%" % (face * 100.0)) + " eye %.0f,%.0f king %.0f-%.0f top %.0f logo bottom %.0f screen %.0fx%.0f" % [eye.x, eye.y, kr.position.x, kr.end.x, kr.position.y, letters_bottom, vs.x, vs.y]
 
 
 ## Version 602: the least share of the title hero's face that must show.
@@ -447,6 +452,9 @@ const FACE_UP := 0.55
 const FACE_OUT := 0.3
 ## (the Knight's face is in his helmet: the marker sits a little lower, on the front of it)
 const FACE_HERO := {"knight": [0.47, 0.5]}
+## (v658: the King's face, from his head bone, for the title seen over the hero's shoulder;
+## on his brow, in front of his eye sockets)
+const FACE_KING := [0.42, 0.6]
 const FACE_MARK := Color(1.0, 0.0, 1.0)
 
 
@@ -455,11 +463,13 @@ const FACE_MARK := Color(1.0, 0.0, 1.0)
 ## is drawn once hidden by whatever stands in front of it (a hat's brim, a hood, a staff, the
 ## King's cape) and once over everything, and its pixels are counted both times. It is drawn
 ## for two frames only, after the picture.
-static func hero_face_seen(game: Node) -> float:
+static func hero_face_seen(game: Node, king := false) -> float:
 	var g = game
-	if g.hero == null or not is_instance_valid(g.hero.visual):
+	if not king and (g.hero == null or not is_instance_valid(g.hero.visual)):
 		return -1.0
-	var sk := Art._find_skeleton(g.hero.visual)
+	if king and (g._lobby_boss == null or not is_instance_valid(g._lobby_boss)):
+		return -1.0
+	var sk := Art._find_skeleton(g._lobby_boss if king else g.hero.visual)
 	var cam: Camera3D = g.get_viewport().get_camera_3d()
 	if sk == null or cam == null or sk.find_bone("head") < 0:
 		return -1.0
@@ -473,6 +483,11 @@ static func hero_face_seen(game: Node) -> float:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = FACE_MARK
 	m.disable_fog = true
+	# (v658: drawn after everything see-through, both times: the King's glowing eyes are added
+	# light drawn over a solid marker, which tinted it orange and counted it as hidden on an
+	# open face; still hidden by anything solid in front of it)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.render_priority = 100
 	mark.material_override = m
 	sk.add_child(mark)
 	# (three pictures: without the marker, so a purple hat already there isn't counted, then
@@ -482,9 +497,8 @@ static func hero_face_seen(game: Node) -> float:
 	for pass_n in 3:
 		mark.visible = pass_n > 0
 		m.no_depth_test = pass_n == 2
-		m.render_priority = 100 if pass_n == 2 else 0
 		for f in 3:
-			_face_mark_place(sk, mark, FACE_HERO.get(str(g.hero.hero_id), [FACE_UP, FACE_OUT]))
+			_face_mark_place(sk, mark, FACE_KING if king else FACE_HERO.get(str(g.hero.hero_id), [FACE_UP, FACE_OUT]))
 			await g.get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img := g.get_viewport().get_texture().get_image()

@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-05t"
+const BUILD := "2026-12-05u"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1757,6 +1757,17 @@ func _lobby_pitch() -> float:
 const LOBBY_FILL := 0.86   # (v537: was 0.95, for the King raising his sword over them; v410: was 0.8)
 const LOBBY_CAP := 0.6   # (v623: the hero at most this share of the screen's width tall; was 0.46)
 const LOBBY_FACE_KING := 0.5
+## Version 658 (12-critic review of 633, fix 6: "menus as key art"; critics G and H on the
+## title: "a lineup, not a staged scene: the hero and the King both face the camera, the hero
+## pressed against the King's legs, no gap and no dramatic light between them ... rebuild it as
+## key art: the hero in a three-quarter back view on the near side, the King looming centre-back
+## across a lit gap, the chain pulled tight; back light, fog and embers up to the logo; a
+## 3-second loop: the King lifts his sword and the chain jerks"): the hero turns their back
+## three-quarters to us, squaring up to him; he faces them across a pool of firelight.
+const LOBBY_BACK := 2.3   # (radians from facing us; PI is their back)
+
+func _lobby_back() -> float:
+	return float(OS.get_environment("LOBBY_BACK")) if OS.has_environment("LOBBY_BACK") else LOBBY_BACK   # (lab: env)
 ## v557: each hero's guard against the title's King (as on the Heroes screen's stage).
 const LOBBY_GUARD := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "2H_Melee_Idle", "rogue": "1H_Ranged_Aiming"}   # (the Mage's Spellcasting turned their back to us)
 const LOBBY_TURN := -0.42   # v410: the title hero turned three-quarters to us, face toward the lamp
@@ -1884,7 +1895,7 @@ func _lobby_looming(on: bool) -> void:
 		var wide := vpw.x / maxf(vpw.y, 1.0) > 0.62
 		var at := _lobby_boss_at()
 		var up := at.z < -1.0
-		var side := at.x + (0.8 if wide and not up else (0.5 if wide else 0.0))
+		var side := at.x + (0.8 if wide and not up else (LOBBY_KING_WIDE_UP if wide else 0.0))
 		var wz := 1.0 if wide and not up else 0.0
 		_lobby_boss.global_position = hero.global_position + Vector3(side + _lobby_boss_dx, 0, at.z + _lobby_boss_dz + wz)
 		_lobby_boss.scale = Vector3.ONE * _lobby_boss_s
@@ -1898,8 +1909,8 @@ func _lobby_looming(on: bool) -> void:
 		# confrontation"): he is caught with his greatsword raised over his head, about to
 		# bring it down on the hero, turned toward them. (Held low, the sword ran across in
 		# front of the hero, so it was put away; raised, it stands clear above them.)
-		if not _lobby_posed:
-			_lobby_posed = _lobby_boss.hold_pose(OS.get_environment("KING_POSE") if OS.has_environment("KING_POSE") else LOBBY_KING_POSE, _lobby_pose_at())
+		# (v658: every LOBBY_LOOP seconds he lifts the sword higher, and the chain jerks)
+		_lobby_posed = _lobby_boss.hold_pose(OS.get_environment("KING_POSE") if OS.has_environment("KING_POSE") else LOBBY_KING_POSE, _lobby_pose_at() + LOBBY_LIFT * _lobby_lift())
 		var ks := Art._find_skeleton(_lobby_boss)
 		if ks and not _lobby_left_done and (LOBBY_KING_LEFT or OS.has_environment("KING_LEFT")):
 			_lobby_left_done = true
@@ -1912,7 +1923,7 @@ func _lobby_looming(on: bool) -> void:
 							(w as Node3D).visible = _lobby_posed
 		# (a slow menacing sway, so the still pose breathes)
 		var t := Time.get_ticks_msec() * 0.001
-		_lobby_boss.rotation = Vector3(-0.05 + 0.025 * sin(t * 1.3), PI - LOBBY_KING_TURN, 0.02 * sin(t * 0.9))
+		_lobby_boss.rotation = Vector3(-0.05 + 0.025 * sin(t * 1.3), PI - _lobby_king_turn(), 0.02 * sin(t * 0.9))
 		_lobby_red.global_position = _lobby_boss.global_position + Vector3(0.4, 2.4, -1.3)   # (behind him: a red edge round his shape)
 		# (v537: a cold light between them, low on the hero's side: it rims the hero's back
 		# and the King's raised blade, the line the eye follows from one to the other)
@@ -2039,13 +2050,14 @@ func _lobby_chain_update(ks: Skeleton3D) -> void:
 	var floor_y := hero.global_position.y + 0.09
 	# Version 623 (review of 609, fix 4: "the chain pulled tight between them"): it no longer
 	# lies slack on the floor; it runs taut from his fist to the hero's ankle, quivering.
-	var sag := a.distance_to(b) * LOBBY_CHAIN_SAG
+	var lift := _lobby_lift()
+	var sag := a.distance_to(b) * LOBBY_CHAIN_SAG * (1.0 - 0.8 * lift)   # (v658: snapped tight as he lifts)
 	var curve: Array[Vector3] = []
 	var lens: Array[float] = [0.0]
 	for i in 65:
 		var u := float(i) / 64.0
 		var p := a.lerp(b, u) - Vector3(0, 4.0 * u * (1.0 - u) * sag, 0)
-		p.y += sin(Time.get_ticks_msec() * 0.045 + u * 9.0) * 0.012 * sin(u * PI)   # (it quivers with the pull)
+		p.y += sin(Time.get_ticks_msec() * 0.045 + u * 9.0) * (0.012 + 0.06 * lift * (1.0 - lift) * 4.0) * sin(u * PI)   # (it quivers with the pull; v658: whips as it jerks)
 		p.y = maxf(p.y, floor_y)
 		if i > 0:
 			lens.append(lens[-1] + p.distance_to(curve[-1]))
@@ -2144,6 +2156,49 @@ func _lobby_spot() -> void:
 	hud.title_spot(mid / vp, Vector2(h * 0.8 / vp.x, h * 0.75 / vp.y), 0.0 if hud.title_covered() else _lobby)
 
 
+## Version 658 (review of 633, fix 6): a pool of firelight on the floor between the hero and
+## the King (the gap the two face each other across), and a red haze rising behind him up to
+## the logo (on a tall phone the wall there was a dead black band).
+const LOBBY_POOL := 7.0
+var _lobby_pool: SpotLight3D
+var _lobby_fog: MeshInstance3D
+
+func _lobby_haze(k: float) -> void:
+	if _lobby_pool == null:
+		if k <= 0.0:
+			return
+		_lobby_pool = SpotLight3D.new()
+		_lobby_pool.light_color = Color(1.0, 0.58, 0.28)
+		_lobby_pool.spot_range = 9.0
+		_lobby_pool.spot_angle = 24.0
+		_lobby_pool.spot_attenuation = 0.6
+		_lobby_pool.shadow_enabled = false
+		world.add_child(_lobby_pool)
+		_lobby_fog = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(11.0, 8.0)
+		var fm := U.unlit(Color(1.0, 0.24, 0.12, 0.5), U.soft_circle()).duplicate() as StandardMaterial3D
+		fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		fm.no_depth_test = false
+		q.material = fm
+		_lobby_fog.mesh = q
+		_lobby_fog.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(_lobby_fog)
+	_lobby_pool.visible = k > 0.0
+	_lobby_fog.visible = k > 0.0
+	if k <= 0.0 or hero == null or _lobby_boss == null:
+		return
+	var mid := hero.global_position.lerp(_lobby_boss.global_position, 0.5)
+	_lobby_pool.global_position = mid + Vector3(0, 6.0, 0.4)
+	_lobby_pool.look_at(mid, Vector3.FORWARD)
+	_lobby_pool.light_energy = LOBBY_POOL * k * (1.0 + 0.25 * _lobby_lift())
+	_lobby_fog.global_position = _lobby_boss.global_position + Vector3(0, 3.6 * _lobby_boss_s + 1.0, -1.6)
+	var fm := (_lobby_fog.mesh as QuadMesh).material as StandardMaterial3D
+	var beat := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.0017)
+	fm.albedo_color = Color(1.0, 0.24, 0.12, 0.42 * k * beat)
+
+
 ## Version 602 (fix 4: "a key light and an edge light on the hero so they match the King in
 ## brightness; embers filling the lower floor"): a warm light behind the hero's far shoulder
 ## draws their outline off the dark wall, and embers drift up off the floor in front of them,
@@ -2195,6 +2250,7 @@ func _lobby_glamour(k: float) -> void:
 	_lobby_edge.visible = on
 	_lobby_embers.visible = on and k > 0.5
 	_lobby_embers.emitting = _lobby_embers.visible
+	_lobby_haze(k if on and _lobby_boss != null and _lobby_boss.visible else 0.0)
 	if not on:
 		return
 	var tall := _lobby_hero_tall()
@@ -2217,6 +2273,21 @@ const LOBBY_KING_LOOM := 1.7   # (v557: how many times the hero's height he stan
 const LOBBY_KING_MAX := 1.5   # (v548: was 0.85, v537: 0.7; looming over the hero, not beside them)
 var _lobby_posed := false
 var _lobby_clash: OmniLight3D
+
+## v658: he turns toward the hero across the gap (was LOBBY_KING_TURN, turned away from them).
+const LOBBY_KING_FACE := 0.35
+const LOBBY_LOOP := 3.0
+const LOBBY_LIFT := 0.1   # (how much further into his pose the sword goes at the top of the loop)
+
+func _lobby_king_turn() -> float:
+	return float(OS.get_environment("KING_TURN")) if OS.has_environment("KING_TURN") else LOBBY_KING_FACE
+
+
+## 0 to 1 and back once every LOBBY_LOOP seconds, quickly up and slowly down.
+func _lobby_lift() -> float:
+	var ph := fmod(Time.get_ticks_msec() * 0.001, LOBBY_LOOP) / LOBBY_LOOP
+	return smoothstep(0.55, 0.66, ph) * (1.0 - smoothstep(0.72, 0.98, ph))
+
 
 func _lobby_pose_at() -> float:
 	return float(OS.get_environment("KING_POSE_AT")) if OS.has_environment("KING_POSE_AT") else LOBBY_KING_AT   # (lab only)
@@ -2254,10 +2325,17 @@ func _lobby_sword_to_left(ks: Skeleton3D) -> void:
 ## two merge into one lump; his blade runs through the hero"): the camera looks a little to
 ## the hero's right, so the hero stands left of the middle and the King beside them, not
 ## behind them (LOBBY_BOSS_AT), with his sword in his far hand.
-const LOBBY_SHIFT := 0.6   # (v623: was 1.2; the King is behind the hero now, not out to the side)
+const LOBBY_SHIFT := 0.9   # (v658: the hero on the near left, the King in the middle; v623: 0.6, was 1.2)
+## v658: on a wide phone (wider than 0.62) the hero stands further left and the King further
+## right (LOBBY_KING_WIDE_UP): close together, the Knight's raised sword ran across his face.
+const LOBBY_SHIFT_WIDE := 1.2
+const LOBBY_KING_WIDE_UP := 0.9   # (upstage, on a wide phone; was 0.5)
 
 func _lobby_shift() -> float:
-	return float(OS.get_environment("LOBBY_SHIFT")) if OS.has_environment("LOBBY_SHIFT") else LOBBY_SHIFT   # (lab: env)
+	if OS.has_environment("LOBBY_SHIFT"):
+		return float(OS.get_environment("LOBBY_SHIFT"))   # (lab: env)
+	var vp := get_viewport().get_visible_rect().size
+	return LOBBY_SHIFT_WIDE if vp.x / maxf(vp.y, 1.0) > 0.62 else LOBBY_SHIFT
 
 
 func _lobby_boss_at() -> Vector3:
@@ -2270,7 +2348,7 @@ func _lobby_boss_at() -> Vector3:
 ## Version 623 (12-critic review of 609, fix 4: "one full-screen face-off: the King above them"):
 ## he stands upstage, a step behind the hero and to the side, so he looms over their shoulder;
 ## the hero stands in front of him (was (3.0, -0.8), beside them).
-const LOBBY_BOSS_AT := Vector3(1.4, 0, -2.3)
+const LOBBY_BOSS_AT := Vector3(1.0, 0, -3.0)   # (v658: centre-back across the gap; v623: (1.4, -2.3))
 const LOBBY_KING_LOOM_UP := 1.3   # (v623: upstage, he stands this many times the hero's height)
 const LOBBY_BOSS_AT_V580 := Vector3(3.0, 0, -0.8)   # (v580: beside the hero, was (1.8, -1.9) behind their shoulder)   # (v548, review of 539 fix 6: nearly beside the hero, so his feet sit low and he can stand big under the logo on every phone; was -3.7, a small figure far behind on 16:9 and wide phones)
 var _lobby_boss_s := 0.85
@@ -3014,13 +3092,13 @@ func _update_camera(real_delta: float) -> void:
 		# (v548, review of 539 fix 6, "the hero faces the camera without reacting"): with the
 		# King on the title the hero turns three-quarters toward him, into the face-off.
 		var king_up := _lobby_boss != null and _lobby_boss.visible
-		var turn := LOBBY_FACE_KING if king_up else LOBBY_TURN
+		var turn := _lobby_back() if king_up else LOBBY_TURN
 		hero.rotation.y = lerp_angle(hero.rotation.y, PI + turn, 1.0 - exp(-6.0 * real_delta))   # turned to face us
 		# Version 557 (review of 552, fix 3): and on guard against him, in their own stance.
 		if is_instance_valid(hero.visual) and hero.visual.has_method("set_guard"):
 			hero.visual.set_guard(str(LOBBY_GUARD.get(hero.hero_id, "")) if king_up else "")
 		_lobby_hero_pose(king_up)
-		_lobby_chin_lift(_lobby if king_up else 0.0)
+		_lobby_chin_lift(_lobby if king_up and _lobby_back() < 1.5 else 0.0)   # (v658: no chin to lift with their back to us)
 		_lobby_spot()
 	elif hero != null and is_instance_valid(hero.visual) and hero.visual.has_method("set_guard"):
 		hero.visual.set_guard("")
