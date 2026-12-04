@@ -844,7 +844,7 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			glow = 2.6
 		"axe":
 			# (v493, fix 4: no solid disc under the axe; it read as a blue pickup)
-			_axe(p, size * 4.0)
+			_axe(p, size * 4.0, tint)
 			_put(p, _flat, hero_mat(K_AXE, Color(tint.r, tint.g, tint.b, 0.55)), Vector3(size * 4.0, 1.0, size * 4.0))
 			# (v613, review of 609 fix 1: "Barbarian axes fly with no trail": a long bright wake)
 			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.85)), Vector3(size * 3.4, 1.0, size * 10.0), Vector3(0, 0, size * 5.6))
@@ -854,9 +854,11 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			# bright orb with a long streak behind it)
 			# (v613, review of 609 fix 1: "the Mage bolt is a small cyan glint with no trail": a
 			# bigger orb with a wide comet tail behind it)
-			_put(p, _card, base_mat(K_ORB, tint, true), Vector3(size * 4.4, size * 4.4, 1.0))
-			_put(p, _card, hero_mat(K_ORB, Color(col.r, col.g, col.b, 0.5), true), Vector3(size * 4.4, size * 4.4, 1.0))
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.95)), Vector3(size * 3.2, 1.0, size * 13.0), Vector3(0, 0, size * 6.8))
+			# (v641, review of 633 fix 1: "the Mage's bolt is tiny at play distance": a quarter
+			# bigger, with a wider tail)
+			_put(p, _card, base_mat(K_ORB, tint, true), Vector3(size * 5.5, size * 5.5, 1.0))
+			_put(p, _card, hero_mat(K_ORB, Color(col.r, col.g, col.b, 0.5), true), Vector3(size * 5.5, size * 5.5, 1.0))
+			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.95)), Vector3(size * 4.0, 1.0, size * 14.0), Vector3(0, 0, size * 7.4))
 			glow = 0.0
 		"shard":
 			# (The Rogue's knives: a thin white streak before version 402.)
@@ -894,8 +896,40 @@ static var _axe_checked := false
 static var _axe_proto: Node3D
 static var _axe_holder: Node3D
 
+## Version 641 (12-critic review of 633, fix 1: "the Barbarian's axes, in flight and in the
+## ring round him, look like skeleton weapons and debris"; "glowing edge, never grey like
+## skeleton weapons"): his axe burns in his own colour: the steel is washed in it and its
+## edges glow white-hot, so a thrown axe reads as his shot, not a skeleton's dropped weapon.
+static var _axe_glows := {}
+
+static func axe_glow(col: Color) -> ShaderMaterial:
+	var key := col.to_html()
+	if not _axe_glows.has(key):
+		var sh: Shader = _axe_glows.get("_sh")
+		if sh == null:
+			sh = Shader.new()
+			sh.code = """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;
+uniform vec4 col : source_color = vec4(0.35, 1.0, 0.5, 1.0);
+void fragment() {
+	float rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float e = smoothstep(0.35, 0.85, rim);
+	// (the colour at full strength, so a pale steel axe reads as his colour, not grey)
+	vec3 c = col.rgb / max(max(col.r, max(col.g, col.b)), 0.01);
+	ALBEDO = mix(c * 0.95, vec3(1.0, 1.0, 0.96), smoothstep(0.86, 0.98, rim));
+	ALPHA = 0.72 + 0.28 * e;
+}
+"""
+			_axe_glows["_sh"] = sh
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("col", Color(col.r, col.g, col.b, 1.0))
+		_axe_glows[key] = m
+	return _axe_glows[key]
+
+
 ## The Barbarian's real axe, laid flat and spinning (the shot turns `p.spin`).
-static func _axe(p: Projectile, length: float) -> void:
+static func _axe(p: Projectile, length: float, col := Color(0.35, 1.0, 0.5)) -> void:
 	if not _axe_checked:
 		_axe_checked = true
 		_axe_scene = Art.get_model("Skeleton_Axe")
@@ -919,4 +953,9 @@ static func _axe(p: Projectile, length: float) -> void:
 	axe.scale = _axe_proto.scale * length
 	axe.position = _axe_proto.position * length
 	axe.position.y -= length * 0.6   # turn around a point near the head, like a real throw
+	var glow := axe_glow(Game.hero.hero_col if is_instance_valid(Game.hero) else col)   # (v641: his colour, white-hot at the edges; his ring's colour, as the shot's tint can be pale)
+	for m in axe.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).material_overlay = glow
+	if axe is GeometryInstance3D:
+		(axe as GeometryInstance3D).material_overlay = glow
 	p.spin = spin

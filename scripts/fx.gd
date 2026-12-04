@@ -1091,7 +1091,7 @@ static func hero_mark(hero_id: String, pos: Vector3, dir: Vector3, col: Color, s
 	var tw := f.create_tween()
 	f.set_meta("tw", tw)
 	tw.tween_property(f, "scale", Vector3(size, size, zs), 0.04).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.12)
+	tw.tween_interval(0.2)   # (v641: 0.12, gone before most stills caught it)
 	tw.tween_property(f, "scale", Vector3(size * 1.12, size * 0.04, zs), 0.08).set_ease(Tween.EASE_IN)
 	tw.tween_callback(f.hide)
 

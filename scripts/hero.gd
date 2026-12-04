@@ -1557,6 +1557,7 @@ func _axes_show(on: bool) -> bool:
 			mi.mesh = src.mesh
 			for j in src.mesh.get_surface_count():
 				mi.set_surface_override_material(j, src.get_active_material(j))
+			mi.material_overlay = ShotLook.axe_glow(hero_col)   # (v641: his colour, glowing edges, never skeleton grey)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var flip := Basis(Vector3.UP, PI) if head_out < 0.0 else Basis.IDENTITY
 			var bb := flip * b
@@ -2228,6 +2229,11 @@ func _swing(fwd: Vector3) -> void:
 			continue
 		var crit := randf() < crit_chance
 		Fx.impact(a.center(), Color.WHITE.lerp(col, 0.5) if crit else col, 1.6 if crit else 1.1)
+		# (v641, review of 633 fix 1: "each hero its own impact: a cleave slash for the Knight"):
+		# every body the blade meets takes his curved cut across it, toward the camera
+		var cam := get_viewport().get_camera_3d()
+		var at := a.center() + ((cam.global_position - a.center()).normalized() * a.body_r() if cam else Vector3.ZERO)
+		Fx.hero_mark("knight", at, dn, Color(1.0, 0.8, 0.28) if crit else col, 1.9 if crit else 1.55)
 		a.take_damage(dmg * crit_mult if crit else dmg, dn, bolt_push * 1.4, crit)
 		hits += 1
 		cut.append(a)

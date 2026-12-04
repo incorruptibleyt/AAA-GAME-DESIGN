@@ -427,7 +427,9 @@ func _process(delta: float) -> void:
 		Fx.impact(Vector3(next.x, global_position.y, next.z), pop_col, radius * ((3.0 if crit else 2.0) if owner_team == Actor.Team.HERO else 4.0))
 		if owner_team == Actor.Team.HERO and Game.hero:
 			# v604 (review of 598, fix 6): the hero's own mark where the shot strikes
-			Fx.hero_mark(Game.hero.hero_id, Vector3(next.x, global_position.y + 0.15, next.z), dir, pop_col if crit else _col, 1.25 if crit else 0.95)
+			# (v641, review of 633 fix 1: "all four heroes end in the same small white star":
+			# each hero's own mark is the hit now, half as big again and held longer)
+			Fx.hero_mark(Game.hero.hero_id, Vector3(next.x, global_position.y + 0.15, next.z), dir, pop_col if crit else _col, 1.85 if crit else 1.45)
 		if a is Hero:
 			Game.hit_source = source
 		if stick and a is Enemy and not (a as Enemy).is_boss:
