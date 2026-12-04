@@ -2526,7 +2526,7 @@ static var _soul_flame_mat: ShaderMaterial
 ## A flickering flame that always faces the camera, drawn by the graphics card (no script,
 ## no light): `size` is its width and height in metres, standing on `pos`. `soul`: the Crypt
 ## King's teal soul fire instead of orange (version 253, CryptArms).
-static func flame(parent: Node3D, size: Vector2, pos := Vector3.ZERO, soul := false) -> MeshInstance3D:
+static func flame(parent: Node3D, size: Vector2, pos := Vector3.ZERO, soul := false, halo := true) -> MeshInstance3D:
 	if _flame_mat == null:
 		var sh := Shader.new()
 		sh.code = """
@@ -2569,4 +2569,12 @@ void fragment() {
 	f.scale = Vector3(size.x, size.y, 1.0)
 	f.position = pos + Vector3.UP * size.y * 0.5
 	parent.add_child(f)
+	# Version 633 (review of 609, fix 6): on Low, with no glow pass, a halo round the fire.
+	# It hangs from the flame, so it hides, moves and grows with it (a fire seam's flames
+	# wait hidden); a small side flame or a candle's gets none, so a brazier's don't stack.
+	if halo and size.x >= 0.45:
+		var d := minf(maxf(size.x * 4.0, size.y * 2.6), 3.2)
+		var h := LowGlow.halo(f, Vector3(0, -0.1, 0), d,
+			Color(0.3, 1.0, 0.85, 0.8) if soul else Color(1.0, 0.5, 0.16, 0.8))
+		h.scale = Vector3(d / size.x, d / size.y, 1.0)   # (round, under the flame's own stretch)
 	return f

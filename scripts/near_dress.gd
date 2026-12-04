@@ -409,6 +409,7 @@ static func _candles(room: Room, c: Vector3, look: Dictionary) -> void:
 	P._no_shadow(P._mesh(n, P._baked["near_candles"]))
 	var tc: Color = look.get("torch", Color(1.0, 0.65, 0.35))
 	P._glow_pool(n, 2.6, Color(tc.r, tc.g * 0.85, tc.b * 0.6, 0.34))
+	LowGlow.halo(n, Vector3(0, 0.45, 0), 1.5, Color(tc.r, tc.g * 0.8, tc.b * 0.5, 0.55))   # (v633: Low)
 
 
 ## A ring of pale moonstone let into the floor, gold rings round it and stars in it (the

@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-04w"
+const BUILD := "2026-12-04x"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -7594,6 +7594,7 @@ func _set_graphics(level: int, save := true, by_watch := false) -> void:
 	vp.scaling_3d_scale = _scale_3d(level)
 	_env.glow_enabled = high
 	_env.adjustment_enabled = high   # an extra full-screen pass; Low skips it
+	LowGlow.set_high(get_tree(), high)   # (v633: Low's halo cards stand in for the glow pass)
 	_moon.shadow_enabled = level == 3
 	_high_graphics = high
 	Engine.max_fps = 30 if level == 0 else 60   # no need to drain the battery past what phones show

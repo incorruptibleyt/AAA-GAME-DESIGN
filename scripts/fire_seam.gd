@@ -123,7 +123,7 @@ func _build() -> void:
 	var m := int(length / STEP)
 	for i in m:
 		var x := (i + 0.5) / m * length - length * 0.5
-		var f := Fx.flame(self, Vector2(0.9, 1.0), Vector3(x, 0, randf_range(-0.06, 0.06)))
+		var f := Fx.flame(self, Vector2(0.9, 1.0), Vector3(x, 0, randf_range(-0.06, 0.06)), false, false)   # (v633: no Low halos, they'd stack 0.34 m apart)
 		f.visible = false
 		_flames.append(f)
 	# v452 (review of 446, fix 6): the danger edge round where the wall will stand.

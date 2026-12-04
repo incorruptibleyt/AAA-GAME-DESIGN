@@ -255,6 +255,7 @@ var _danger: TextureRect
 ## The dark edge shade round the screen. Low graphics goes without it (v398): it is a
 ## see-through layer over every pixel of the screen, every frame.
 var _vignette: TextureRect
+var _edge_shade: Control   # (v633: Low's painted edge shade)
 var _beat_phase := 0.0
 var _hint: Label
 var _end_tap: Label
@@ -1967,6 +1968,42 @@ func _build_danger() -> void:
 	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	full(vig)
 	add_child(vig)
+	# Version 633 (12-critic review of 609, fix 6: "Low drops the dark edge shade, so rooms are
+	# evenly lit to the screen edges"): on Low the full-screen vignette (a blend over every
+	# pixel) gives way to a shade painted only along the sides and the top, a third of the
+	# screen's pixels, darker where two meet in the corners. The fight deck darkens the bottom.
+	_edge_shade = Control.new()
+	_edge_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	full(_edge_shade)
+	add_child(_edge_shade)
+	for side in ["left", "right", "top"]:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0.46))
+		g.set_color(1, Color(0, 0, 0, 0))
+		g.add_point(0.45, Color(0, 0, 0, 0.16))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.width = 64 if side != "top" else 4
+		gt.height = 4 if side != "top" else 64
+		gt.fill_from = Vector2(1, 0) if side == "right" else Vector2(0, 0)
+		gt.fill_to = Vector2(0, 0) if side == "right" else (Vector2(0, 1) if side == "top" else Vector2(1, 0))
+		var strip := TextureRect.new()
+		strip.texture = gt
+		strip.stretch_mode = TextureRect.STRETCH_SCALE
+		strip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		match side:
+			"left":
+				strip.anchor_bottom = 1.0
+				strip.anchor_right = 0.13
+			"right":
+				strip.anchor_left = 0.87
+				strip.anchor_right = 1.0
+				strip.anchor_bottom = 1.0
+			_:
+				strip.anchor_right = 1.0
+				strip.anchor_bottom = 0.09
+		_edge_shade.add_child(strip)
 	add_child(FightDeck.new())   # v430 (re-review of v428, fix 1)
 	var g := Gradient.new()
 	g.set_color(0, Color(0.7, 0, 0, 0))
@@ -7701,6 +7738,8 @@ func set_graphics_label(level: int) -> void:
 	_graphics_button.text = "Graphics: " + Game.GRAPHICS_NAMES[level]
 	if _vignette:
 		_vignette.visible = level >= 2
+	if _edge_shade:
+		_edge_shade.visible = level < 2
 
 
 ## Screen shake level: 2 full, 1 reduced, 0 off.

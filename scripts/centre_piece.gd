@@ -32,6 +32,11 @@ static func build(parent: Node3D, p: Vector3, kind: String) -> bool:
 	n.add_child(mi)
 	_extras(n, kind)
 	_heart(n, kind)
+	# Version 633 (review of 609, fix 6, "on Low the centre pieces go flat"): halos on its
+	# glowing parts and round its heart, shown while there's no glow pass
+	LowGlow.scan(mi, 4)
+	var hc: Color = HEART.get("furnace" if P._furnace() else kind, Color(1.0, 0.8, 0.5))
+	LowGlow.halo(n, Vector3.UP * 1.6, 5.2, Color(hc.r, hc.g, hc.b, 0.55))
 	return true
 
 
