@@ -2552,7 +2552,7 @@ func _build_doors() -> void:
 		var plate := PanelContainer.new()
 		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var psb := StyleBoxFlat.new()
-		psb.bg_color = Color(0.03, 0.02, 0.06, 0.78)
+		psb.bg_color = Color(0.03, 0.02, 0.06, 0.94)   # (v645: F2's icicles showed through the words at 0.78)
 		psb.border_color = Color(1, 1, 1, 0.14)
 		psb.set_border_width_all(2)
 		psb.set_corner_radius_all(12)
@@ -2601,7 +2601,11 @@ func _door_press(i: int, on: bool) -> void:
 func show_doors(doors: Array, boss_next := false, dolly := false) -> void:
 	DamageNumber.clear_all()
 	_park_toast()   # v526 (as show_cards)
-	_doors_next.text = "Waits behind both doors. Take one gift in." if boss_next else "Pick a door: each one leads deeper"   # (v436 copy pass)
+	# (v645 copy pass, review of 633: "Pick a door: each one leads deeper" said nothing; now how
+	# far the boss is)
+	var left := _room_at.y - _room_at.x
+	_doors_next.text = "Waits behind both doors. Take one gift in." if boss_next else \
+		("One more room, then the boss" if left <= 1 else "%d rooms to the boss" % left)
 	# Version 616 (review of 609, fix 2): before a boss the title is the boss's own name, in
 	# its colour, over its face in the hall's medallion.
 	var bk := Game.boss_kind() if boss_next else ""
@@ -3634,7 +3638,10 @@ func _build_end() -> void:
 	_loop_deeper_button.pressed.connect(func(): loop_deeper.emit())
 	loop.add_child(_centered(_loop_deeper_button))
 	_loop_bank_button = button("BANK AND LEAVE", 24, Color(0.3, 0.2, 0.06, 0.97), GOLD)
-	_loop_bank_button.custom_minimum_size = Vector2(380, 74)
+	# (v645, review of 633: "two orange buttons compete": OPEN BONE DROP is the reward, DESCEND
+	# the one big way on; banking is the quiet slate choice)
+	paint(_loop_bank_button, "slate")
+	_loop_bank_button.custom_minimum_size = Vector2(380, 70)
 	_loop_bank_button.pressed.connect(func(): loop_bank.emit())
 	loop.add_child(_centered(_loop_bank_button))
 	_end_loop = loop
@@ -5797,11 +5804,14 @@ func _see_through(delta: float) -> void:
 
 # ---------------------------------------------------------------- API used by game.gd
 
+var _room_at := Vector2i(1, 5)   # (v645: this room's number and the floor's count, for the doors' line)
+
 func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 	_room_age = 0.0
 	_room_label.modulate.a = 1.0
 	_room_label.text = "Boss" if boss else "Room %d / %d" % [index, total]
 	_room_text = "Boss room" if boss else _room_label.text
+	_room_at = Vector2i(index, total)
 	var heroic := Game.curses.has("heroic")
 	_heroic_crest.visible = heroic
 	_room_label.label_settings.font_color = Color(1.0, 0.86, 0.5) if heroic else Color(1, 0.95, 0.85)
@@ -8331,7 +8341,7 @@ func _legend_row(r: Dictionary, coins: int) -> Button:
 	var t := label(r.title, 24, gold.lightened(0.3) if ready else Color(0.62, 0.6, 0.66), HORIZONTAL_ALIGNMENT_LEFT)
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
 	texts.add_child(t)
-	var kind := label(Legends.SLOT_NAMES.get(str(r.slot), "") + "  ·  every hero", 14, Color(0.85, 0.7, 0.45) if ready else Color(0.5, 0.48, 0.55), HORIZONTAL_ALIGNMENT_LEFT)
+	var kind := label(Legends.SLOT_NAMES.get(str(r.slot), ""), 14, Color(0.85, 0.7, 0.45) if ready else Color(0.5, 0.48, 0.55), HORIZONTAL_ALIGNMENT_LEFT)
 	kind.autowrap_mode = TextServer.AUTOWRAP_OFF
 	texts.add_child(kind)
 	var d := label(r.text, 15, Color(0.82, 0.8, 0.86) if ready else Color(0.58, 0.56, 0.62), HORIZONTAL_ALIGNMENT_LEFT)

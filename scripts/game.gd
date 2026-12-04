@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-05g"
+const BUILD := "2026-12-05h"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -6122,7 +6122,7 @@ func _win() -> void:
 	elif _event_done:
 		extra += "\n\n" + Events.word("fallen") + (("  +1 %s (today's)" % Events.word("casket")) if _caskets_run > 0 else "")
 	elif _loop_choice:
-		extra += "\n\n" + _loop_text()
+		pass   # (v645 copy pass, review of 633: "+21 coins" was said twice; the two buttons say it)
 	elif _quick_done:
 		extra += "\n\n" + _quick_text(cfg)
 	# v389 (review v388 fix 1): the win screen gives one piece of news, the biggest, in a

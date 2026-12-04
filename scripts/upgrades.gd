@@ -54,11 +54,11 @@ const LIST := [
 	# but Bouncing Shots ("heroes": only those heroes are offered it; the Knight's sword and
 	# the Barbarian's axes, which already come back off walls, have no use for it).
 	{"id": "bounce", "heroes": ["rogue", "mage"], "family": "bolt", "rarity": "rare", "title": "Bouncing Shots", "text": "Shots bounce off walls once", "max": 1},
-	{"id": "spark", "family": "bolt", "rarity": "rare", "title": "Static Shots", "text": "Hits spark lightning onward", "max": 2},
+	{"id": "spark", "family": "bolt", "rarity": "rare", "title": "Static Shots", "text": "Hits spark to the nearest foe", "max": 2},
 	{"id": "orbit", "family": "bone", "rarity": "rare", "title": "Spinning Bones", "text": "Two bone blades circle you", "max": 2},
 	{"id": "blaze_dash", "family": "flame", "rarity": "rare", "title": "Blazing Dash", "text": "Your dash leaves a trail of fire", "max": 1},
 	{"id": "phantom", "family": "bone", "rarity": "rare", "title": "Phantom Dash", "text": "Dash through foes to cut them", "max": 1},
-	{"id": "cold_snap", "family": "frost", "rarity": "rare", "title": "Cold Snap", "text": "Your special freezes foes near", "max": 1},
+	{"id": "cold_snap", "family": "frost", "rarity": "rare", "title": "Cold Snap", "text": "Your special freezes foes around you", "max": 1},
 	# Hero blessings: only the named hero is offered these. Version 239 (whole-game review fix
 	# 8): two of each hero's three were plain number bumps (Nimble, Backstab, Bulwark, Broad
 	# Swing, Bloodlust, Heavy Axes, Volatile Orbs, Arcane Flow). Now each one changes how that

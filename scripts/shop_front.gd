@@ -114,7 +114,7 @@ func show_look(r: Dictionary, coins: int) -> void:
 	_tag.add_theme_stylebox_override("normal", tsb)
 	_name.text = str(r.get("title", ""))
 	_name.label_settings.font_color = _col.lightened(0.4)
-	_kind.text = (str(Legends.SLOT_NAMES.get(str(r.slot), "")) + "  ·  every hero") if legend else str(r.get("text", ""))
+	_kind.text = str(Legends.SLOT_NAMES.get(str(r.slot), "")) if legend else str(r.get("text", ""))   # (v645: "every hero" once, under the Vault's title)
 	for c in _price.get_children():
 		_price.remove_child(c)
 		c.queue_free()
