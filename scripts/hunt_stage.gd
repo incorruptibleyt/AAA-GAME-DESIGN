@@ -33,6 +33,9 @@ var _flourish := 3.5
 var _moon_at := Vector2.ZERO
 var _moon_r := 0.0
 var _stage := Vector2.ZERO
+## Version 656 (review of 633, fix 5): on the event screen's launch she walks out of the
+## screen's own moon, so this stage draws none of its own.
+var bare := false
 
 
 func _init(sz: Vector2, is_frost := false) -> void:
@@ -120,11 +123,25 @@ func _build() -> void:
 	_q = _foe.get("visual") as CharacterVisual
 	var halo = _foe.get("_halo")   # (the fight's moon sits at the room's centre: this stage draws its own)
 	if halo is Node3D:
-		(halo as Node3D).visible = false
+		# (gone, not hidden: the foe's own _process shows it again each frame if it ever runs,
+		# and its additive quad writes no alpha, so over a see-through picture it is a black
+		# square behind her head; seen on the Blood Moon launch, v656)
+		(halo as Node3D).queue_free()
+		_foe.set("_halo", null)
 	rim.light_color = ICE if frost else RED
 	_pic.texture = _vp.get_texture()
 	_pic.material = HeroStage._see_through()
 	_fit_n = 2   # (the model's size is known a frame or two after it is built)
+
+
+## Version 656: the event's launch: she walks out to the front, then raises her hand.
+func walk_out() -> void:
+	if _q == null:
+		return
+	for n: String in ["Walking_A", "Walking_B", "Running_A"]:
+		if _q.play_named(n):
+			break
+	_flourish = 1.1
 
 
 ## Kept out of the fighters' list: nothing in a run may aim at, hit or count it.
@@ -134,6 +151,9 @@ func _keep_out() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _foe and _foe.is_processing():   # (built before it was in the tree, its _ready turned its own fight logic back on)
+		_foe.set_process(false)
+		_foe.set_physics_process(false)
 	if _fit_n > 0:
 		_fit_n -= 1
 		if _fit_n == 0:
@@ -182,7 +202,7 @@ func _fit() -> void:
 
 
 func _draw_moon() -> void:
-	if _moon_r <= 0.0:
+	if _moon_r <= 0.0 or bare:
 		return
 	var c := _moon_at
 	var r := _moon_r

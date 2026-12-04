@@ -281,6 +281,11 @@ func _build_head(col: VBoxContainer) -> void:
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(head)
 	_head_box = head
+	_banners = Control.new()
+	_banners.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Hud.full(_banners)
+	_banners.draw.connect(_draw_banners)
+	head.add_child(_banners)
 	_moon = EventArt.Moon.new()
 	_moon.anchor_left = 0.5
 	_moon.anchor_right = 0.5
@@ -387,9 +392,8 @@ func _fill_set(cfg: ConfigFile) -> void:
 		badge.setup(id, str(st.look[0]), str(st.look[1]), base, got, reached)
 		v.add_child(badge)
 		# (v469, fix 10: two lines at most, the name on one; the price says what it is in)
-		var nm := Hud.label(HeroStyle.item_label(id, str(st.look[0]), str(st.look[1])), 15, TEXT if got or reached else DIM.lightened(0.2))
-		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
-		v.add_child(nm)
+		# (v656, review of 633 fix 5: "about 40 words of labels": the names are gone, the
+		# pieces' own pictures say what they are, and only the price or FOUND stays)
 		var need := Hud.label("FOUND" if got else ("ON THE ROAD!" if reached else "%s %s" % [Hud.thousands(int(st.at)), Events.word("unit")]), 15, GOLD if got or reached else DIM)
 		need.autowrap_mode = TextServer.AUTOWRAP_OFF
 		v.add_child(need)
@@ -547,8 +551,164 @@ func _build_road() -> void:
 
 ## Shows the screen, filled from the save (also after a claim or a casket).
 func open_event(cfg: ConfigFile) -> void:
+	skip_launch()   # (one left half-way when the screen closed)
 	visible = true
 	refresh(cfg)
+	var e := Events.current()
+	if e.is_empty() or _road_page.visible:
+		return
+	var key := "%s:%d" % [str(e.get("id", e.get("name", ""))), Events.chapter(e)]
+	var c2 := Game._load_save()
+	if str(c2.get_value("event_launch", "seen", "")) != key:
+		c2.set_value("event_launch", "seen", key)
+		Game.write_save(c2)
+		_start_launch()
+
+
+## Version 656: the launch (see LAUNCH_LEN).
+func _start_launch() -> void:
+	_launch_t = 0.0
+	_walked = false
+	_drop = 0.0
+	_road_goal = _road_bar.frac
+	_later = [_run_btn.get_parent().get_parent() as Control, _caskets, _more_btn]
+	for c in _later:
+		c.modulate.a = 0.0
+	_road_bar.modulate.a = 0.0
+	_road_sub.modulate.a = 0.0
+	_pass_btn.modulate.a = 0.0
+	_set_stage.modulate.a = 0.0
+	for v in _badges:
+		v.scale = Vector2.ZERO
+	_moon.modulate.a = 0.0
+	if _walker == null:
+		_walker = HuntStage.new(Vector2(240, 320), Events.frost())
+		_walker.bare = true
+		_head_box.add_child(_walker)
+	_walker.visible = true
+	_walker.modulate.a = 0.0
+	if _skip == null:
+		_skip = Button.new()
+		_skip.flat = true
+		_skip.focus_mode = Control.FOCUS_NONE
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+			_skip.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		Hud.full(_skip)
+		_skip.pressed.connect(skip_launch)
+		add_child(_skip)
+	_skip.visible = true
+	Sfx.play("sting", 0.7)
+
+
+## Ends the launch at once (a tap, BACK, or the lab): everything where it stays.
+func skip_launch() -> void:
+	if _launch_t < 0.0:
+		return
+	_launch_t = LAUNCH_LEN
+	_launch_step(0.0)
+
+
+static func _ease_back(k: float) -> float:
+	k = clampf(k, 0.0, 1.0)
+	var c := 1.9
+	return 1.0 + (c + 1.0) * pow(k - 1.0, 3.0) + c * pow(k - 1.0, 2.0)
+
+
+func _launch_step(delta: float) -> void:
+	_launch_t += delta
+	var t := _launch_t
+	# the moon rises out of the dark
+	var m := smoothstep(0.0, 0.7, t)
+	_moon.modulate.a = m
+	_moon.pivot_offset = _moon.size * 0.5
+	_moon.scale = Vector2.ONE * lerpf(0.7, 1.0, m)
+	# the banners drop, a little bounce at the end
+	_drop = _ease_back((t - 0.2) / 0.55)
+	# the Queen walks out of the moon to the front, raises her hand, and goes back
+	if _walker:
+		var sz := Vector2(_set_stage.size.x * 1.05, _set_stage.size.y * 1.12)
+		_walker.size = sz
+		var home := _set_stage.position + Vector2((_set_stage.size.x - sz.x) * 0.5, _set_stage.size.y - sz.y)
+		var from := _moon.position + _moon.size * 0.5 - Vector2(sz.x * 0.5, sz.y * 0.45)
+		var k := smoothstep(0.45, 1.55, t)
+		_walker.pivot_offset = Vector2(sz.x * 0.5, sz.y)
+		_walker.scale = Vector2.ONE * lerpf(0.42, 1.0, k)
+		_walker.position = from.lerp(home, k)
+		var out := smoothstep(2.05, 2.45, t)
+		_walker.modulate.a = smoothstep(0.45, 0.8, t) * (1.0 - out)
+		_walker.modulate = Color(1.0 + 0.5 * out, 1.0, 1.0, _walker.modulate.a)
+		if t >= 0.45 and not _walked:
+			_walked = true
+			_walker.walk_out()
+	_set_stage.modulate.a = smoothstep(2.1, 2.5, t)
+	# the road unrolls to where you are, the set's pieces pop up one by one
+	var r := smoothstep(2.2, 2.9, t)
+	_road_bar.modulate.a = smoothstep(2.1, 2.3, t)
+	_road_bar.frac = _road_goal * r
+	_road_bar.queue_redraw()
+	_road_sub.modulate.a = smoothstep(2.6, 2.9, t)
+	_pass_btn.modulate.a = _road_sub.modulate.a
+	for i in _badges.size():
+		var v: VBoxContainer = _badges[i]
+		v.pivot_offset = Vector2(v.size.x * 0.5, 44.0)
+		v.scale = Vector2.ONE * _ease_back((t - 2.25 - 0.1 * i) / 0.35)
+	# last, PLAY lands
+	var p := clampf((t - 2.75) / 0.4, 0.0, 1.0)
+	for c in _later:
+		c.modulate.a = smoothstep(0.0, 0.5, p)
+	var play: Control = _later[0] if not _later.is_empty() else null
+	if play:
+		play.pivot_offset = play.size * 0.5
+		play.scale = Vector2.ONE * lerpf(0.75, 1.0, _ease_back(p))
+	if t >= LAUNCH_LEN:
+		_launch_t = -1.0
+		_drop = 1.0
+		_road_bar.frac = _road_goal
+		if _walker:
+			_walker.visible = false
+		if _skip:
+			_skip.visible = false
+		for v in _badges:
+			v.scale = Vector2.ONE
+		for c in _later:
+			c.modulate.a = 1.0
+			c.scale = Vector2.ONE
+		_moon.scale = Vector2.ONE
+		_moon.modulate.a = 1.0
+		_set_stage.modulate.a = 1.0
+		_road_bar.modulate.a = 1.0
+		_road_sub.modulate.a = 1.0
+		_pass_btn.modulate.a = 1.0
+
+
+## Version 656: the event's two banners, hanging at the sides of the head (they drop at the
+## launch): crimson cloth with a gold edge and the shard on it, cut in a swallowtail, swaying.
+func _draw_banners() -> void:
+	var w := _banners.size.x
+	if w < 10.0:
+		return
+	var main := EventArt.c("main")
+	var dark := EventArt.c("dark")
+	var gold := Color(1.0, 0.78, 0.36) if not Events.frost() else Color(0.85, 0.95, 1.0)
+	var bw := 46.0
+	var bl := 150.0
+	for side in 2:
+		var x := 8.0 if side == 0 else w - 8.0 - bw
+		var sway := sin(_t * 1.3 + side * 1.7) * 2.0
+		var y := lerpf(-bl - 20.0, 0.0, _drop)
+		# the rod, then the cloth
+		_banners.draw_rect(Rect2(Vector2(x - 6.0, y - 2.0), Vector2(bw + 12.0, 6.0)), Color(0.25, 0.17, 0.1))
+		var tip := y + bl
+		var pts := PackedVector2Array([Vector2(x, y), Vector2(x + bw, y), Vector2(x + bw + sway, tip),
+				Vector2(x + bw * 0.5 + sway, tip - 22.0), Vector2(x + sway, tip)])
+		_banners.draw_colored_polygon(pts, dark.lerp(main, 0.55))
+		_banners.draw_colored_polygon(PackedVector2Array([Vector2(x + 4, y + 4), Vector2(x + bw * 0.42, y + 4),
+				Vector2(x + bw * 0.42 + sway, tip - 18.0), Vector2(x + 4 + sway, tip - 6.0)]), Color(1, 1, 1, 0.06))
+		var edge := pts.duplicate()
+		edge.append(pts[0])
+		_banners.draw_polyline(edge, gold, 3.0, true)
+		_banners.draw_line(Vector2(x + 3, y + 14), Vector2(x + bw - 3, y + 14), Color(gold, 0.7), 2.0, true)
+		EventArt.draw_shard(_banners, Vector2(x + bw * 0.5 + sway * 0.5, y + bl * 0.42), 34.0, 0.6)
 
 
 func road_open() -> bool:
@@ -564,6 +724,9 @@ func show_road() -> void:
 
 ## BACK on Android: the road page goes back to the event, the event to the title.
 func back() -> void:
+	if _launch_t >= 0.0:
+		skip_launch()
+		return
 	if _road_page.visible:
 		_road_page.visible = false
 		_main.visible = true
@@ -1236,6 +1399,23 @@ func _pass_row(cfg: ConfigFile, j: int, s: int, id: String, base: Dictionary) ->
 ## below the list), the moon with it.
 var _head_box: Control
 var _grown := -1.0
+## Version 656 (12-critic review of 633, fix 5: "nothing feels like a launch. There is no
+## arrival moment"; critic J: "an event launch sequence (the Queen walks out under the
+## eclipse, banners drop, the road unrolls), and cut each screen to a picture, the road and one
+## button"): the first time a chapter's screen opens, it opens as a launch, about three
+## seconds, a tap skips it. The moon rises out of the dark and two of the event's banners drop
+## at the sides; the Queen (Krampus in Frostfall) walks out of the moon to the front, raises her
+## hand, and goes back into it as your hero steps up in the set; the road unrolls to where you
+## are and its pieces pop up one by one; last, PLAY lands. The banners stay, swaying.
+const LAUNCH_LEN := 3.3
+var _launch_t := -1.0
+var _walker: HuntStage
+var _skip: Button
+var _banners: Control
+var _drop := 1.0   # how far the banners have come down (0 up out of sight, 1 hanging)
+var _road_goal := 0.0
+var _later: Array[Control] = []   # what comes in last (the button and what is under it)
+var _walked := false
 
 func _grow_head() -> void:
 	if _head_box == null or _moon == null:
@@ -1276,6 +1456,10 @@ func _process(delta: float) -> void:
 		return
 	_grow_head()
 	_t += delta
+	if _launch_t >= 0.0:
+		_launch_step(delta)
+	if _banners:
+		_banners.queue_redraw()
 	# The countdown ticks; the double-shards line glows.
 	if _double.visible:
 		var g := 0.85 + 0.15 * sin(_t * 4.0)
