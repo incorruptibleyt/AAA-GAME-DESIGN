@@ -430,6 +430,7 @@ func _refresh() -> void:
 	# pedestal of their own (the same arch, torches and disc for all four before).
 	MenuBackdrop.of(self).set_look(str(PLACE.get(r.id, "keep_bare")))
 	_stage.set_pedestal(str(PEDESTAL.get(r.id, "")))
+	_stage.set_place(r.id)   # (v624, review of 609 fix 4: the hero's own built set round the pedestal)
 	MenuBackdrop.of(self).set_key(_light(ring), not visible)
 	_name.text = Heroes.hero_name(def).to_upper()
 	_name.label_settings.font_color = ring.lightened(0.25)

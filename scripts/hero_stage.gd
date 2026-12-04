@@ -404,6 +404,332 @@ func _build_scene() -> void:
 	_root.add_child(_sparks)
 
 
+## Version 624 (12-critic review of 609, fix 4: "give each hero a built 3D set: Knight banners
+## and a weapon rack, Rogue crates, rope and a lantern, Barbarian an anvil and fire"; "the
+## Mage's dome brought down into view"): the hero's own set, in 3D round the pedestal, on the
+## Heroes screen and the Style screen (set_place). Plain shapes in the hero's colours, lit by
+## the stage's lights and one light of their own, each with one thing that moves: the Knight's
+## banners stir, the Rogue's lantern swings, the Barbarian's forge spits embers, and the Mage's
+## book turns its pages over a slowly turning orrery.
+var _place := ""
+var _place_bits: Node3D
+var _place_anim: Array = []   # [node, kind, phase]
+## How far out to the sides and back the set stands (the pedestal is 1.15 across).
+const SET_X := 1.75
+const SET_Z := -1.35
+const SET_FLOOR := -0.3
+
+func set_place(id: String) -> void:
+	if id == _place and (_place_bits != null or id == ""):
+		return
+	_place = id
+	_place_anim.clear()
+	if _place_bits != null:
+		_place_bits.queue_free()
+		_place_bits = null
+	if id == "" or _root == null:
+		return
+	_place_bits = Node3D.new()
+	_place_bits.name = "HeroSet"
+	_root.add_child(_place_bits)
+	var ring: Color = Heroes.get_hero(id).get("ring", Color(0.6, 0.5, 1.0))
+	match id:
+		"knight":
+			_set_keep(_place_bits, ring)
+		"rogue":
+			_set_den(_place_bits, ring)
+		"barbarian":
+			_set_forge(_place_bits, ring)
+		"mage":
+			_set_study(_place_bits, ring)
+	for m in _place_bits.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _set_tick(delta: float) -> void:
+	if _place_bits == null:
+		return
+	for a in _place_anim:
+		var n: Node3D = a[0]
+		if not is_instance_valid(n):
+			continue
+		var ph: float = a[2]
+		match str(a[1]):
+			"banner":   # (cloth stirring in a draught)
+				n.rotation.x = sin(_time * 1.3 + ph) * 0.07
+				n.rotation.z = sin(_time * 0.9 + ph * 1.7) * 0.035
+			"swing":   # (the lantern on its chain)
+				n.rotation.z = sin(_time * 1.6 + ph) * 0.16
+				n.rotation.x = sin(_time * 1.1 + ph) * 0.05
+			"spin":
+				n.rotation.y += delta * ph
+			"bob":
+				if not n.has_meta("y0"):
+					n.set_meta("y0", n.position.y)
+				n.position.y = float(n.get_meta("y0")) + sin(_time * 1.8 + ph) * 0.06
+			"page":   # (a page lifting over the spine and falling back)
+				n.rotation.z = -PI * 0.5 + (0.5 - 0.5 * cos(fmod(_time * 0.7 + ph, TAU))) * PI
+			"flicker":
+				(n as OmniLight3D).light_energy = float(n.get_meta("e", 1.0)) * (0.82 + 0.18 * sin(_time * 13.0 + ph) * sin(_time * 7.3))
+
+
+func _set_anim(n: Node3D, kind: String, ph := 0.0) -> void:
+	_place_anim.append([n, kind, ph])
+
+
+func _glow_light(parent: Node3D, col: Color, energy: float, rng: float, at: Vector3) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = rng
+	l.shadow_enabled = false
+	l.position = at
+	l.set_meta("e", energy)
+	parent.add_child(l)
+	_set_anim(l, "flicker", randf() * 6.0)
+	return l
+
+
+## The Knight's keep: two banners in his colours with a gold lion's ring, and a rack of swords
+## and a spear behind his shoulder.
+func _set_keep(root: Node3D, ring: Color) -> void:
+	var pole := U.mat(Color(0.32, 0.22, 0.14), 0.7)
+	var gold := U.mat(Color(1.0, 0.76, 0.3), 0.35, 0.25)
+	var cloth := U.mat(Color(ring.r * 0.55, ring.g * 0.55, ring.b * 0.75), 0.85)
+	var steel := U.mat(Color(0.78, 0.8, 0.86), 0.3)
+	for side in [-1.0, 1.0]:
+		var x: float = side * SET_X
+		U.cylinder(root, 0.045, 3.1, pole, Vector3(x, SET_FLOOR, SET_Z))
+		var bar := U.cylinder(root, 0.03, 0.95, pole, Vector3(x, 2.55, SET_Z))
+		bar.rotation.z = PI * 0.5
+		bar.position = Vector3(x, 2.6, SET_Z + 0.05)
+		U.sphere(root, 0.07, gold, Vector3(x, 2.83, SET_Z))
+		var hang := Node3D.new()
+		hang.position = Vector3(x, 2.58, SET_Z + 0.08)
+		root.add_child(hang)
+		U.box(hang, Vector3(0.82, 1.55, 0.03), cloth, Vector3(0, -0.8, 0))
+		U.box(hang, Vector3(0.84, 0.07, 0.04), gold, Vector3(0, -0.06, 0.01))
+		# (a swallowtail foot)
+		for k in [-1.0, 1.0]:
+			var tail := U.box(hang, Vector3(0.3, 0.42, 0.03), cloth, Vector3(k * 0.24, -1.68, 0))
+			tail.rotation.z = k * 0.32
+		var crest := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = 0.17
+		t.outer_radius = 0.25
+		crest.mesh = t
+		crest.material_override = gold
+		crest.rotation.x = PI * 0.5
+		crest.position = Vector3(0, -0.75, 0.04)
+		hang.add_child(crest)
+		U.sphere(hang, 0.1, gold, Vector3(0, -0.75, 0.05)).scale = Vector3(1, 1, 0.4)
+		_set_anim(hang, "banner", side * 1.7)
+	# the weapon rack, behind his right shoulder
+	var rack := Node3D.new()
+	rack.position = Vector3(-1.05, SET_FLOOR, SET_Z - 0.75)
+	rack.rotation.y = 0.35
+	root.add_child(rack)
+	for k in [-1.0, 1.0]:
+		U.box(rack, Vector3(0.08, 1.5, 0.08), pole, Vector3(k * 0.55, 0.75, 0))
+	U.box(rack, Vector3(1.25, 0.07, 0.1), pole, Vector3(0, 1.3, 0))
+	U.box(rack, Vector3(1.25, 0.07, 0.1), pole, Vector3(0, 0.25, 0.05))
+	for k in 3:
+		var sw := Node3D.new()
+		sw.position = Vector3(-0.3 + 0.3 * k, 0.28, 0.08)
+		sw.rotation.z = (k - 1) * 0.06
+		rack.add_child(sw)
+		U.box(sw, Vector3(0.09, 1.25, 0.025), steel, Vector3(0, 0.75, 0))
+		U.box(sw, Vector3(0.32, 0.05, 0.06), gold, Vector3(0, 0.12, 0))
+		U.box(sw, Vector3(0.05, 0.2, 0.05), pole, Vector3(0, 0.0, 0))
+	var spear := Node3D.new()
+	spear.position = Vector3(0.45, 0.0, 0.12)
+	spear.rotation.z = -0.08
+	rack.add_child(spear)
+	U.cylinder(spear, 0.025, 2.2, pole, Vector3.ZERO)
+	U.cone(spear, 0.07, 0.3, steel, Vector3(0, 2.2, 0))
+
+
+## The Rogue's den: crates stacked under a swinging lantern, a barrel with a coil of rope,
+## and a sack.
+func _set_den(root: Node3D, ring: Color) -> void:
+	var wood := U.mat(Color(0.5, 0.33, 0.19), 0.85)
+	var dark := U.mat(Color(0.24, 0.15, 0.09), 0.9)
+	var rope := U.mat(Color(0.78, 0.64, 0.42), 0.9)
+	var iron := U.mat(Color(0.2, 0.2, 0.24), 0.5)
+	for c in [[Vector3(SET_X - 0.05, 0, SET_Z), 0.78, 0.2], [Vector3(SET_X + 0.05, 0.78, SET_Z - 0.05), 0.6, -0.35], [Vector3(SET_X + 0.75, 0, SET_Z - 0.7), 0.7, 0.5]]:
+		var at: Vector3 = c[0]
+		var s: float = c[1]
+		var cr := Node3D.new()
+		cr.position = Vector3(at.x, SET_FLOOR + at.y, at.z)
+		cr.rotation.y = float(c[2])
+		root.add_child(cr)
+		U.box(cr, Vector3(s, s, s), wood, Vector3(0, s * 0.5, 0))
+		for k in [-1.0, 1.0]:   # (the planks' dark edges and a cross brace)
+			U.box(cr, Vector3(s + 0.02, 0.06, s + 0.02), dark, Vector3(0, s * 0.5 + k * s * 0.42, 0))
+		var brace := U.box(cr, Vector3(0.07, s * 1.3, 0.02), dark, Vector3(0, s * 0.5, s * 0.5 + 0.01))
+		brace.rotation.z = 0.78
+	# the barrel and its coil of rope
+	var bx := -SET_X
+	var barrel := U.cylinder(root, 0.4, 0.95, wood, Vector3(bx, SET_FLOOR, SET_Z))
+	barrel.scale = Vector3(1, 1, 1)
+	for y in [0.15, 0.8]:
+		var band := U.cylinder(root, 0.415, 0.06, iron, Vector3(bx, SET_FLOOR + y, SET_Z))
+		band.scale = Vector3(1, 1, 1)
+	for k in 3:
+		var coil := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = 0.16 - 0.025 * k
+		t.outer_radius = 0.24 - 0.025 * k
+		coil.mesh = t
+		coil.material_override = rope
+		coil.position = Vector3(bx, SET_FLOOR + 1.0 + 0.07 * k, SET_Z)
+		root.add_child(coil)
+	U.sphere(root, 0.32, U.mat(Color(0.55, 0.46, 0.32), 0.95), Vector3(bx + 0.55, SET_FLOOR + 0.25, SET_Z - 0.55)).scale = Vector3(1, 0.8, 1)   # (a sack)
+	# the lantern, swinging on its chain over the crates
+	var pivot := Node3D.new()
+	pivot.position = Vector3(SET_X - 0.5, 2.85, SET_Z + 0.2)
+	root.add_child(pivot)
+	U.cylinder(pivot, 0.015, 0.75, iron, Vector3(0, -0.75, 0))
+	U.box(pivot, Vector3(0.24, 0.05, 0.24), iron, Vector3(0, -0.78, 0))
+	U.box(pivot, Vector3(0.24, 0.05, 0.24), iron, Vector3(0, -1.12, 0))
+	for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		U.box(pivot, Vector3(0.03, 0.34, 0.03), iron, Vector3(k.x * 0.1, -0.95, k.y * 0.1))
+	var flame := U.sphere(pivot, 0.09, U.unlit(Color(1.0, 0.75, 0.35)), Vector3(0, -0.95, 0))
+	flame.scale = Vector3(1, 1.3, 1)
+	var halo := U.sphere(pivot, 0.2, U.unlit(Color(1.0, 0.6, 0.2, 0.25)), Vector3(0, -0.95, 0))
+	halo.material_override = halo.material_override
+	_glow_light(pivot, Color(1.0, 0.7, 0.35), 1.6, 3.2, Vector3(0, -0.95, 0.1))
+	_set_anim(pivot, "swing", 0.0)
+
+
+## The Barbarian's forge: a fire in a stone hearth spitting embers, an anvil with his hammer
+## leaning on it, and an axe bitten into a stump.
+func _set_forge(root: Node3D, ring: Color) -> void:
+	var stone := U.mat(Color(0.3, 0.27, 0.27), 0.95)
+	var iron := U.mat(Color(0.17, 0.17, 0.2), 0.45)
+	var wood := U.mat(Color(0.42, 0.28, 0.17), 0.85)
+	var hot := U.mat(Color(1.0, 0.45, 0.12), 0.6, 2.5)
+	# the hearth: a ring of stones round glowing coals and flames
+	var hx := -SET_X
+	U.cylinder(root, 0.62, 0.45, stone, Vector3(hx, SET_FLOOR, SET_Z))
+	U.cylinder(root, 0.5, 0.08, hot, Vector3(hx, SET_FLOOR + 0.42, SET_Z))
+	for k in 3:
+		var f := U.cone(root, 0.22 - 0.04 * k, 0.6 - 0.1 * k, U.unlit(Color(1.0, 0.55 + 0.15 * k, 0.15, 0.75)), Vector3(hx + (k - 1) * 0.18, SET_FLOOR + 0.48, SET_Z + 0.05 * k))
+		_set_anim(f, "bob", k * 2.1)
+	_glow_light(root, Color(1.0, 0.5, 0.18), 2.4, 3.6, Vector3(hx + 0.2, SET_FLOOR + 1.1, SET_Z + 0.4))
+	var em := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.05)
+	var sm := U.unlit(Color(1.0, 0.6, 0.2), U.soft_circle()).duplicate() as StandardMaterial3D
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	q.material = sm
+	em.mesh = q
+	em.amount = 24
+	em.lifetime = 1.8
+	em.direction = Vector3.UP
+	em.spread = 18.0
+	em.initial_velocity_min = 0.6
+	em.initial_velocity_max = 1.4
+	em.gravity = Vector3(0, 0.15, 0)
+	em.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	em.emission_sphere_radius = 0.3
+	em.position = Vector3(hx, SET_FLOOR + 0.7, SET_Z)
+	root.add_child(em)
+	# the anvil and his hammer
+	var av := Node3D.new()
+	av.position = Vector3(SET_X - 0.05, SET_FLOOR, SET_Z + 0.1)
+	av.rotation.y = -0.4
+	root.add_child(av)
+	U.box(av, Vector3(0.5, 0.3, 0.42), iron, Vector3(0, 0.15, 0))
+	U.box(av, Vector3(0.28, 0.25, 0.26), iron, Vector3(0, 0.42, 0))
+	U.box(av, Vector3(0.82, 0.2, 0.34), iron, Vector3(0.05, 0.64, 0))
+	var horn := U.cone(av, 0.14, 0.38, iron, Vector3.ZERO)
+	horn.rotation.z = -PI * 0.5
+	horn.position = Vector3(0.62, 0.66, 0)
+	var ham := Node3D.new()
+	ham.position = Vector3(-0.32, 0.0, 0.3)
+	ham.rotation.z = -0.32
+	av.add_child(ham)
+	U.cylinder(ham, 0.035, 0.95, wood, Vector3.ZERO)
+	U.box(ham, Vector3(0.3, 0.17, 0.17), iron, Vector3(0, 0.95, 0))
+	U.box(av, Vector3(0.5, 0.04, 0.3), hot, Vector3(0.05, 0.76, 0))   # (a bar of red-hot iron on it)
+	# the stump with an axe bitten in
+	var st := U.cylinder(root, 0.36, 0.5, wood, Vector3(SET_X + 0.55, SET_FLOOR, SET_Z - 0.85))
+	st.scale = Vector3(1, 1, 1)
+	var axe := Node3D.new()
+	axe.position = Vector3(SET_X + 0.55, SET_FLOOR + 0.5, SET_Z - 0.85)
+	axe.rotation = Vector3(0, 0.6, 0.45)
+	root.add_child(axe)
+	U.cylinder(axe, 0.035, 0.9, wood, Vector3(0, 0.0, 0))
+	U.box(axe, Vector3(0.36, 0.3, 0.04), U.mat(Color(0.72, 0.74, 0.8), 0.3), Vector3(0.12, 0.08, 0))
+
+
+## The Mage's study under the stars: an orrery slowly turning on its stand, a lectern with a
+## book floating over it, turning its own pages, and candles floating in the air.
+func _set_study(root: Node3D, ring: Color) -> void:
+	var brass := U.mat(Color(0.9, 0.68, 0.3), 0.35, 0.15)
+	var wood := U.mat(Color(0.34, 0.22, 0.16), 0.8)
+	var glow := Color(ring.r * 0.6 + 0.4, ring.g * 0.6 + 0.4, 1.0)
+	# the orrery
+	var ox := SET_X
+	U.cylinder(root, 0.035, 1.3, brass, Vector3(ox, SET_FLOOR, SET_Z))
+	U.cylinder(root, 0.26, 0.06, brass, Vector3(ox, SET_FLOOR, SET_Z))
+	var orr := Node3D.new()
+	orr.position = Vector3(ox, SET_FLOOR + 1.55, SET_Z)
+	root.add_child(orr)
+	U.sphere(orr, 0.13, U.unlit(Color(1.0, 0.85, 0.45)), Vector3.ZERO)
+	for k in 2:
+		var arm := Node3D.new()
+		arm.rotation = Vector3(0.35 * (k * 2 - 1), 0, 0.25 * k)
+		orr.add_child(arm)
+		var t := TorusMesh.new()
+		t.inner_radius = 0.33 + 0.16 * k
+		t.outer_radius = 0.355 + 0.16 * k
+		var rm := MeshInstance3D.new()
+		rm.mesh = t
+		rm.material_override = brass
+		arm.add_child(rm)
+		var spin := Node3D.new()
+		arm.add_child(spin)
+		U.sphere(spin, 0.07 + 0.02 * k, U.mat(glow if k == 0 else Color(0.85, 0.45, 0.3), 0.5, 0.6), Vector3(0.345 + 0.16 * k, 0, 0))
+		_set_anim(spin, "spin", 0.9 - 0.4 * k)
+	_glow_light(root, glow, 1.2, 2.6, Vector3(ox, SET_FLOOR + 1.6, SET_Z + 0.3))
+	# the lectern and its floating book
+	var lx := -SET_X
+	U.cylinder(root, 0.07, 1.0, wood, Vector3(lx, SET_FLOOR, SET_Z))
+	U.cylinder(root, 0.3, 0.06, wood, Vector3(lx, SET_FLOOR, SET_Z))
+	var top := U.box(root, Vector3(0.6, 0.05, 0.42), wood, Vector3(lx, SET_FLOOR + 1.02, SET_Z))
+	top.rotation.x = 0.35
+	var book := Node3D.new()
+	book.position = Vector3(lx, SET_FLOOR + 1.45, SET_Z + 0.05)
+	book.rotation = Vector3(0.5, 0.2, 0)
+	root.add_child(book)
+	var cover := U.mat(Color(ring.r * 0.5, ring.g * 0.4, ring.b * 0.8), 0.7)
+	var paper := U.mat(Color(0.95, 0.9, 0.78), 0.9)
+	for k in [-1.0, 1.0]:
+		var half := U.box(book, Vector3(0.3, 0.02, 0.4), cover, Vector3(k * 0.16, 0, 0))
+		half.rotation.z = -k * 0.18
+		var pg := U.box(book, Vector3(0.28, 0.04, 0.37), paper, Vector3(k * 0.15, 0.02, 0))
+		pg.rotation.z = -k * 0.18
+	var hinge := Node3D.new()
+	hinge.position = Vector3(0, 0.04, 0)
+	book.add_child(hinge)
+	U.box(hinge, Vector3(0.27, 0.008, 0.36), paper, Vector3(0.14, 0, 0))
+	_set_anim(hinge, "page", 0.0)
+	_set_anim(book, "bob", 0.5)
+	var bg := U.sphere(book, 0.3, U.unlit(Color(glow, 0.18)), Vector3(0, 0.05, 0))
+	bg.scale = Vector3(1, 0.5, 1)
+	# candles floating in the air behind
+	for c in [Vector3(-1.2, 2.25, SET_Z - 0.6), Vector3(-0.55, 2.55, SET_Z - 0.9), Vector3(0.6, 2.5, SET_Z - 0.9), Vector3(1.25, 2.2, SET_Z - 0.6)]:
+		var cn := Node3D.new()
+		cn.position = c
+		root.add_child(cn)
+		U.cylinder(cn, 0.045, 0.22, U.mat(Color(0.92, 0.88, 0.76), 0.8), Vector3(0, -0.22, 0))
+		U.sphere(cn, 0.045, U.unlit(Color(1.0, 0.8, 0.4)), Vector3(0, 0.03, 0)).scale = Vector3(1, 1.5, 1)
+		_set_anim(cn, "bob", c.x * 2.0)
+
+
 ## Version 606 (12-critic review of 598, fix 8: "a 1,000,000 look gets the same arch room,
 ## gold ring and buttons as a 900-coin Bazaar outfit"): what the hero stands on says the
 ## price. "" the stone drum; "gold" a drum banded in gold on a gold step (the Vault's
@@ -670,6 +996,9 @@ const SIGNATURE := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": 
 ## The short idle moves: the Knight bashes with his shield, the Barbarian takes a practice
 ## swing, the Mage flicks a spell, the Rogue reloads the crossbow.
 const IDLE_MOVE := {"knight": "Block_Attack", "barbarian": "2H_Melee_Attack_Slice", "mage": "Spellcast_Shoot", "rogue": "1H_Ranged_Reload"}
+## Version 624 (review of 609, fix 4: "the Knight lowers his shield and salutes"): without his
+## raised-shield stance (Heroes since v610) he raises his sword in salute now and then.
+const IDLE_MOVE_OPEN := {"knight": "Cheer"}
 
 func _signature(id: String) -> void:
 	var n: String = SIGNATURE.get(id, "")
@@ -1132,6 +1461,7 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_set_tick(delta)   # (v624: the hero's set: banners, lantern, embers, the Mage's book)
 	var bk := 1.0 if browse in LEAN_SLOTS else 0.0
 	if browse != _browse_was:
 		if _browse_was in LEAN_SLOTS and browse in LEAN_SLOTS:
@@ -1154,7 +1484,8 @@ func _process(delta: float) -> void:
 			_flourish = randf_range(5.5, 7.5)
 			var a := String(_visual._anim.current_animation)
 			if a == "" or a.begins_with("stage/") or a == str(_visual._anim_names.get("idle", "")):
-				_visual.play_named(str(IDLE_MOVE.get(str(_def.get("id", "")), "")))
+				var hid := str(_def.get("id", ""))
+				_visual.play_named(str(IDLE_MOVE_OPEN.get(hid, IDLE_MOVE.get(hid, ""))) if (hid == "knight" and not knight_block) else str(IDLE_MOVE.get(hid, "")))
 	var target := _rest() + sin(_time * 0.6) * (0.55 if show_back else 0.4)
 	_pivot.rotation.y = lerp_angle(_pivot.rotation.y, target, minf(1.0, delta * 2.0))
 
