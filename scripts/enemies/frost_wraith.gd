@@ -17,6 +17,7 @@ static var _cloak_mesh: ArrayMesh
 
 
 func _setup() -> void:
+	walk_style = "glide"   # (v622: its own walk, see Enemy.WALKS)
 	die_sound = "die_frost"
 	init_health(40.0)
 	move_speed = 2.0

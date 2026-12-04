@@ -20,6 +20,7 @@ static var _ink_mat: StandardMaterial3D
 
 
 func _setup() -> void:
+	walk_style = "glide"   # (v622: its own walk, see Enemy.WALKS)
 	die_sound = "die_frost"
 	init_health(38.0)
 	move_speed = 2.0

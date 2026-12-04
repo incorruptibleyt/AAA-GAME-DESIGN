@@ -190,6 +190,7 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 		e.center_height *= FOE_GROW
 		# Version 577 (review of 567, fix 5): each one its own size, build, stance and extra.
 		CrowdVariety.vary(e)
+		e._pick_walk()
 	# Deeper floors make skeletons tougher and a little quicker.
 	# Bosses get an extra 30% per floor on top, up to 2.2x from floor 5 (version 124: uncapped,
 	# the floor 20 King took 18 minutes). The tutorial's King has 50% (version 169, was 70%).
@@ -204,6 +205,51 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 
 ## How much bigger than their build every skeleton but a boss is drawn (version 365).
 const FOE_GROW := 1.2
+
+## Version 622 (12-critic review of 609, fix 3: "every grunt moves alike: one KayKit rig with
+## one shared walk"; "each with its own walk: drowned shamble, clockwork hop, wraith glide,
+## miner scuttle"): a skeleton kind (or a floor's crowd) walks its own way. Each walk is a
+## different animation for the legs and its own body motion in _liven:
+##  drag     the Sandfall Tomb's mummies: arms out, a lurch onto the good leg and a slow drag
+##           of the other, leaning onto the dragging side, a puff of sand behind it,
+##  hop      the Foundry's clockworks: feet together, stiff hops with a snap forward at each,
+##  glide    wraiths and the Abyss's void walkers: no steps at all, a slow sway, leaning in,
+##  stomp    the Mine's geode guards: slow heavy strides, a big roll from side to side,
+##  shamble  the Drowned Vault's crowd: a slow lopsided sway, arms out, waterlogged,
+##  scuttle  the Mine's crowd: quick short steps, low and hunched.
+var walk_style := ""
+const WALKS := {
+	"drag": "Walking_D_Skeletons",
+	"hop": "Jump_Idle",
+	"glide": "Idle",
+	"stomp": "Walking_A",
+	"shamble": "Walking_D_Skeletons",
+	"scuttle": "Walking_C",
+}
+var _drag_side := 1.0
+var _walk_ph := 0.0
+
+func _pick_walk() -> void:
+	if is_boss or visual == null:
+		return
+	if walk_style == "":
+		# A floor's own crowd: most of it, not all (a few still march the plain way).
+		var r := randf()
+		if Floors.drowned() and r < 0.7:
+			walk_style = "shamble"
+		elif Floors.sandfall() and r < 0.6:
+			walk_style = "drag"
+		elif Floors.index(Game.floor_num) == Floors.MINE and r < 0.6:
+			walk_style = "scuttle"
+	if walk_style == "" or visual._anim == null:
+		return
+	_drag_side = 1.0 if randf() < 0.5 else -1.0
+	var n: String = WALKS.get(walk_style, "")
+	if n != "" and visual._anim.has_animation(n):
+		visual._anim_names["run"] = n
+		visual._anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+		if visual._moving:
+			visual._play("run")
 
 var _live_t := randf() * 10.0
 ## Version 577 (fix 5): this skeleton's own step speed, lean and hunch (crowd_variety.gd).
@@ -230,6 +276,8 @@ func _liven(delta: float) -> void:
 		visual.position.y = MENDER_FLOAT + sin(_live_t * 2.2) * 0.09   # (v508: it floats; no steps)
 	visual.rotation.x = -0.17 * _live_step + 0.3 * _live_rear - _hunch
 	visual.rotation.z = sin(_live_t * 4.25 * _gait) * 0.09 * _live_step + _lean
+	if walk_style != "" and elite_move != "mender":
+		_walk_style(delta)
 	if _recoil_left > 0.0:
 		# Version 604 (review of 598, fix 6: "no still shows a skeleton shoved or squashed"):
 		# a hit snaps the skeleton back away from the blow, and it rights itself.
@@ -497,6 +545,44 @@ func _pick_move() -> String:
 	if not fresh.is_empty():
 		bag = fresh
 	return bag[Game._room_rng.randi() % bag.size()]
+
+
+## v622: the body's own motion for this skeleton's walk (see WALKS), over the plain one.
+func _walk_style(delta: float) -> void:
+	var s := _live_step
+	match walk_style:
+		"drag":
+			var was := _walk_ph
+			_walk_ph = fposmod(_walk_ph + delta * 1.7 * _gait, 1.0)
+			var lurch := sin(clampf(_walk_ph / 0.35, 0.0, 1.0) * PI)   # (up on the good leg, quick)
+			visual.position.y = lurch * 0.12 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = (0.15 + 0.07 * (1.0 - lurch)) * _drag_side * s + _lean
+			visual.rotation.x = -0.22 * s + 0.3 * _live_rear - _hunch
+			if s > 0.5 and was < 0.5 and _walk_ph >= 0.5 and Game.alive_enemies < 14:
+				Fx.dust(global_position - global_basis.z * -0.35 + global_basis.x * 0.25 * _drag_side, 3)   # (the dragged foot)
+		"hop":
+			_walk_ph = fposmod(_walk_ph + delta * 2.3 * _gait, 1.0)
+			var up := pow(sin(_walk_ph * PI), 0.7)
+			visual.position.y = up * 0.26 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = _lean   # (stiff: no sway)
+			visual.rotation.x = (-0.06 - 0.16 * (1.0 if _walk_ph < 0.18 else 0.0)) * s + 0.3 * _live_rear - _hunch   # (a snap forward as it springs)
+		"glide":
+			visual.position.y = sin(_live_t * 1.8) * 0.04
+			visual.rotation.x = -0.26 * s + 0.3 * _live_rear - _hunch
+			visual.rotation.z = sin(_live_t * 1.3 * _gait) * 0.06 + _lean
+		"stomp":
+			var ph := _live_t * 4.6 * _gait
+			visual.position.y = absf(sin(ph)) * 0.07 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(ph) * 0.15 * s + _lean
+			visual.rotation.x = -0.08 * s + 0.3 * _live_rear - _hunch
+		"shamble":
+			visual.position.y = absf(sin(_live_t * 5.2 * _gait)) * 0.06 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(_live_t * 2.6 * _gait) * 0.19 * s + _lean
+			visual.rotation.x = -0.1 * s + 0.3 * _live_rear - _hunch
+		"scuttle":
+			visual.position.y = absf(sin(_live_t * 13.0 * _gait)) * 0.05 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(_live_t * 6.5 * _gait) * 0.05 * s + _lean
+			visual.rotation.x = -0.3 * s + 0.3 * _live_rear - _hunch
 
 
 ## Version 621 (12-critic review of 609, fix 3: "the elites have no move of their own: the
@@ -1849,7 +1935,10 @@ func _separate() -> void:
 	if not is_boss and h != null and is_instance_valid(h) and not h.dead:
 		var dh := global_position - h.global_position
 		dh.y = 0.0
-		var mh := radius + h.radius
+		# Version 622 (12-critic review of 609, fix 3: "the commons walk up and stand inside
+		# the hero; a banner skeleton sits on the Knight's head"): a step off the hero's edge,
+		# a longer one behind the hero (up the screen), where its body stood on the hero's head.
+		var mh := radius + h.radius + STAND_GAP + (STAND_BEHIND if dh.z < -0.2 else 0.0)
 		var sqh := dh.length_squared()
 		if sqh < mh * mh:
 			var dist_h := sqrt(sqh)
@@ -1872,6 +1961,8 @@ func _separate() -> void:
 		global_position = Room.current.resolve_move(global_position, push, radius) if Room.current else global_position + push
 
 
+const STAND_GAP := 0.25   # (v622: how far off the hero's edge a skeleton stands)
+const STAND_BEHIND := 0.2   # (v622: and further when it stands behind the hero)
 const KEEP_SIDE := 0.85   # (v491: how far either side of the hero, across the screen, is kept clear)
 const KEEP_NEAR := 2.6
 const KEEP_TURN := 0.05   # (radians a frame, at the middle of the lane)
@@ -1884,6 +1975,8 @@ func _touch(hero: Hero, delta: float) -> void:
 	var d := hero.global_position - global_position
 	d.y = 0.0
 	var reach := radius + (body_extra if is_boss else 0.0) + hero.radius + 0.1   # (v424: a solid boss still hurts at its edge)
+	if not is_boss:
+		reach += STAND_GAP + 0.1 + (STAND_BEHIND if d.z > 0.2 else 0.0)   # (v622: it stands a step off, and still reaches)
 	if swipe_time > 0.0:
 		if d.length_squared() < (reach + SWIPE_REACH) * (reach + SWIPE_REACH):
 			_start_swipe(d)
@@ -1892,6 +1985,9 @@ func _touch(hero: Hero, delta: float) -> void:
 		_contact_cooldown = 0.8
 		Game.hit_source = kind_name()
 		hero.take_damage(contact_damage, d, 9.0)
+		if visual and not is_boss:
+			visual.attack()   # (v622: the blow is its own swing, not a touch while it stands there)
+			face(d, 30.0, 0.1)
 
 
 func _start_swipe(d: Vector3) -> void:

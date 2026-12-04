@@ -31,6 +31,7 @@ var _base_contact := 10.0
 
 
 func _setup() -> void:
+	walk_style = "hop"   # (v622: its own walk, see Enemy.WALKS)
 	die_sound = "die_clock"
 	init_health(64.0)
 	move_speed = 2.0

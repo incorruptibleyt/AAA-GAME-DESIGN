@@ -52,6 +52,7 @@ var _tear := Vector3.ZERO  # where it tore
 
 
 func _setup() -> void:
+	walk_style = "drag"   # (v622: its own walk, see Enemy.WALKS)
 	die_sound = "die_mummy"
 	init_health(42.0)
 	move_speed = 1.6

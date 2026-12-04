@@ -29,6 +29,7 @@ var _float := randf() * TAU
 
 
 func _setup() -> void:
+	walk_style = "glide"   # (v622: its own walk, see Enemy.WALKS)
 	die_sound = "die_void"
 	init_health(46.0)
 	move_speed = 2.3

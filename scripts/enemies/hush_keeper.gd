@@ -31,6 +31,7 @@ var _quill: Node3D
 
 
 func _setup() -> void:
+	walk_style = "glide"   # (v622: its own walk, see Enemy.WALKS)
 	die_sound = "die_hush"
 	init_health(34.0)
 	move_speed = 2.0

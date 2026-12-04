@@ -40,6 +40,7 @@ var _blocks := 0
 
 
 func _setup() -> void:
+	walk_style = "stomp"   # (v622: its own walk, see Enemy.WALKS)
 	die_sound = "die_geode"
 	init_health(52.0)
 	move_speed = 1.7
