@@ -46,6 +46,7 @@ func _setup() -> void:
 		"turn": {"spine": Vector3(18, 0, 0), "head": Vector3(-16, 0, 0)}}   # (v348: an ape of a giant)
 	look.parts = "magma"
 	make_visual(look)
+	poses = {"near": ["Dualwield_Melee_Attack_Chop", 0.35]}   # (v619: its own wind-up poses)
 	_dress()
 	# v434 (fix 4 of the v428 re-review): it stoops, so its face turns further up to the
 	# camera than other bosses' (it showed its face in 12% of a fight, 58% at the usual turn).

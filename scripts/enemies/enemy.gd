@@ -1329,6 +1329,12 @@ func phase_two(col: Color, move := "", move_name := "") -> void:
 	if is_boss and visual:
 		_roar_left = 1.55
 		_flinch_left = maxf(_flinch_left, 1.55)
+		# (v619, fix 3: "a stagger before the change": the blow that broke it knocks it reeling)
+		if _wind_left > 0.0:
+			_wind_left = 0.0
+		visual.wind_release()
+		if not visual.play_named("Hit_B"):
+			visual.play_named("Hit_A")
 		if _vis_scale == Vector3.ZERO:
 			_vis_scale = visual.scale
 		if _scale_tw:
@@ -1351,6 +1357,10 @@ func _phase_burst(col: Color, move_name: String) -> void:
 		return
 	Game.buzz(70)
 	Sfx.play(roar_sound)
+	if visual:   # (v619, fix 3: it rears up and roars with its whole body as the change bursts)
+		visual.wind_release()
+		if not visual.play_named("Taunt_Longer"):
+			visual.play_named("Taunt")
 	Game.shake(0.5)
 	Game.hit_stop(0.12)
 	Fx.magic(center(), col, 40)
@@ -1619,6 +1629,10 @@ func _cancel_attacks() -> void:
 	if _swipe != null and is_instance_valid(_swipe):
 		_swipe.cancel()
 	_swipe = null
+	if _wind_left > 0.0 and visual:   # (v619: no blow comes, so the held pose lets go)
+		_wind_left = 0.0
+		visual.wind_release()
+		_posed("", false)
 
 
 ## v437 (12-critic review fix 3, "boss faces under the boss bar"): how high the top of this
@@ -1810,7 +1824,39 @@ func track(t: Telegraph) -> Telegraph:
 	if is_boss and t != null and not t.harmless and t.duration >= 0.35 and _wind_left <= 0.0:
 		_wind_len = minf(t.duration, 1.6)
 		_wind_left = _wind_len
+		_wind_pose(t)
 	return t
+
+
+## Version 619 (12-critic review of 609, fix 3, "monsters that act": "every boss raises the
+## same arms for every move"): the body says what is coming. A blow on the ground round the
+## boss: it hauls its weapon up overhead and holds it (the chop lands with the blow). A line
+## out from it (a charge, a beam, a breath): it draws back, coiled. Marks away from it (a
+## rain of spells): it lifts both arms and calls them down. Each boss can set its own
+## (POSES), so the Pharaoh spreads its arms like wings, the Star Eater throws its head back
+## to open its maw, and the Archivist raises its tome to slam it.
+const POSES := {
+	"near": ["2H_Melee_Attack_Chop", 0.34],
+	"line": ["1H_Melee_Attack_Stab", 0.3],
+	"far": ["Spellcast_Summon", 0.42],
+}
+var poses := {}   # a boss's own: {"near"|"line"|"far": [animation, where to hold]}
+
+func _wind_pose(t: Telegraph) -> void:
+	if visual == null:
+		return
+	var at := t.global_position
+	var d := Vector2(at.x - global_position.x, at.z - global_position.z).length()
+	var kind := "line" if t._is_line and d < radius + 2.5 else ("near" if d < radius + 2.2 else "far")
+	var p: Array = poses.get(kind, POSES[kind])
+	if not visual.wind_pose(str(p[0]), float(p[1])):
+		visual.wind_pose(str(POSES[kind][0]), float(POSES[kind][1]))
+	_posed(kind, true)
+
+
+## A boss's own flourish on its wind-up (wings out, the star swelling); `on` false at the blow.
+func _posed(_kind: String, _on: bool) -> void:
+	pass
 
 
 ## Version 599 (12-critic review of 598, fix 1: "tells are only floor circles; the body never
@@ -1856,6 +1902,8 @@ func _boss_windup(delta: float) -> void:
 		rz += sin(_live_t * 46.0) * 0.035 * smoothstep(0.55, 1.0, u)
 		if _wind_left <= 0.0:
 			_strike_left = STRIKE_TIME
+			visual.wind_release()   # (v619: the held pose plays out: the blow lands)
+			_posed("", false)
 	elif _strike_left > 0.0:
 		_strike_left -= delta
 		var s := clampf(_strike_left / STRIKE_TIME, 0.0, 1.0)

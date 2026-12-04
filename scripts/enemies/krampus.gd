@@ -62,6 +62,7 @@ func _setup() -> void:
 	look.attack_anim = "1H_Melee_Attack_Slice_Diagonal"
 	look.hide = ["Skeleton_Warrior_Helmet", "Skeleton_Warrior_Cloak"]
 	make_visual(look)
+	poses = {"near": ["2H_Melee_Attack_Spinning", 0.15], "line": ["2H_Melee_Attack_Spin", 0.2]}   # (v619: its own wind-up poses)
 	visual.scale.x *= 1.18   # hulking: broader than any skeleton
 	visual.scale.z *= 1.12
 	_dress()

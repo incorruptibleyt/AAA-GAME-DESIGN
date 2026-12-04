@@ -486,7 +486,7 @@ func set_moving(m: bool) -> void:
 
 
 func attack(spell := false) -> void:
-	if _dead or _held:
+	if _dead or _held or _hold_at >= 0.0:   # (v619: a held wind-up pose plays out as the blow)
 		return
 	_queue.clear()
 	_punch = 1.0
@@ -503,11 +503,45 @@ func emote(names: Array) -> void:
 		play_named(_queue.pop_front())
 
 
+## Version 619 (12-critic review of 609, fix 3: "bosses attack with floor circles; their
+## bodies only twitch"): a boss's wind-up pose. Plays `n` up to `at` of its length (the arms
+## up, the weapon drawn back, the head thrown back) and holds it there, trembling a little,
+## until wind_release(), when the rest of it plays: the blow, the cast, the roar. Returns false
+## when the model has no such animation.
+var _hold_at := -1.0     # where in the animation to stop (seconds); -1 = not holding
+var _holding := false
+
+func wind_pose(n: String, at: float) -> bool:
+	if _dead or _held or _anim == null or not _anim.has_animation(n):
+		return false
+	_queue.clear()
+	_anim.speed_scale = 1.0
+	_anim.play(n, 0.12)
+	_anim.seek(0.0, true)
+	_hold_at = _anim.get_animation(n).length * clampf(at, 0.05, 0.95)
+	_holding = false
+	return true
+
+
+func wind_release() -> void:
+	_hold_at = -1.0
+	_holding = false
+	if _anim:
+		_anim.speed_scale = 1.0
+	_punch = 1.0
+
+
+func is_winding() -> bool:
+	return _hold_at >= 0.0
+
+
 ## Plays one of the model's own animations once, by name (a boss's leap or summon).
 ## Returns false when the model doesn't have it.
 func play_named(n: String) -> bool:
 	if _dead or _anim == null or not _anim.has_animation(n):
 		return false
+	if _hold_at >= 0.0:
+		return true   # (v619: a held wind-up pose keeps the body until the blow lands)
 	_punch = 1.0
 	_anim.play(n, 0.1)
 	_anim.seek(0.0, true)
@@ -584,6 +618,9 @@ func die() -> void:
 	if _dead:
 		return
 	_dead = true
+	_hold_at = -1.0   # (v619: a boss killed mid wind-up falls at full speed)
+	if _anim:
+		_anim.speed_scale = 1.0
 	_end_flinch()
 	if _punch_tw and _punch_tw.is_valid():
 		_punch_tw.kill()
@@ -912,6 +949,14 @@ func _process(delta: float) -> void:
 			_popping = false
 			_set_flash(true)   # (the pop is over: the hot edge, fading)
 
+	if _anim and _hold_at >= 0.0:
+		# (v619: the wind-up pose, held where it stopped until wind_release())
+		if not _holding and _anim.current_animation_position >= _hold_at:
+			_holding = true
+			_anim.speed_scale = 0.0
+		if _dead or not _anim.is_playing():
+			wind_release()
+		return
 	if _anim:
 		# Return to idle/run once a one-shot (attack, hit) finishes.
 		if not _dead and not _held and (_anim.current_animation == "" or (not _anim.is_playing())):

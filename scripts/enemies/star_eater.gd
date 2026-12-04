@@ -38,6 +38,14 @@ var _sweep: Array[Node3D] = []
 var _hole: Node3D
 
 
+## Version 619 (12-critic review of 609, fix 3: "the Star Eater's maw"): while it winds up a
+## blow its head is thrown back, maw open, and the star in its ribs swells.
+var _maw := false
+
+func _posed(_kind: String, on: bool) -> void:
+	_maw = on
+
+
 func _setup() -> void:
 	is_boss = true
 	roar_sound = "roar_star"
@@ -64,6 +72,7 @@ func _setup() -> void:
 	look.shape = {"scale": {"chest": 0.95, "head": 0.85, "upperarm.l": 1.5, "upperarm.r": 1.5, "upperleg.l": 1.35, "upperleg.r": 1.35}}   # (v351: towering and lanky)
 	look.parts = "planet"
 	make_visual(look)
+	poses = {"far": ["Taunt", 0.38], "near": ["Taunt", 0.38]}   # the head thrown back, the maw open, the star swelling   # (v619: its own wind-up poses)
 	_dress()
 
 
@@ -386,7 +395,7 @@ func _think(hero: Hero, delta: float) -> void:
 	if _moons:
 		_moons.rotation.y += delta * (2.4 if _enraged else 1.4)
 	if _star:
-		var k := 0.95 * (1.0 + 0.08 * sin(_t * 3.0)) * (1.45 if _pulling else 1.0) * (1.15 if _enraged else 1.0)   # (v475, review of 469 fix 6: 1.35 hid its body; the star shows the body round it now)
+		var k := 0.95 * (1.0 + 0.08 * sin(_t * 3.0)) * (1.45 if _pulling else 1.0) * (1.15 if _enraged else 1.0) * (1.3 if _maw else 1.0)   # (v475, review of 469 fix 6: 1.35 hid its body; the star shows the body round it now)
 		_star.scale = _star.scale.lerp(Vector3.ONE * k, 1.0 - exp(-6.0 * delta))
 		_star.rotation.z += delta * (1.6 if _pulling else 0.35)
 	if not _enraged and health < max_health * 0.5:

@@ -56,6 +56,7 @@ func _setup() -> void:
 	look.shape = {"scale": {"chest": 0.9, "upperarm.l": 1.3, "upperarm.r": 1.3}, "lift": 0.2}   # (v349: tall and floating)
 	look.parts = "queen"
 	make_visual(look)
+	poses = {"far": ["Spellcast_Long", 0.4], "near": ["Spellcast_Raise", 0.5]}   # (v619: its own wind-up poses)
 	_dress()
 
 

@@ -84,6 +84,15 @@ var _rim: MeshInstance3D
 const FACE_TURN := 60.0
 
 
+## Version 619 (12-critic review of 609, fix 3: "the Pharaoh's wings"): while it winds up a
+## blow its arms spread and the sun disc on its crown swells and blazes.
+func _posed(_kind: String, on: bool) -> void:
+	if _sun == null or not is_instance_valid(_sun):
+		return
+	var tw := _sun.create_tween()
+	tw.tween_property(_sun, "scale", Vector3.ONE * (1.2 if on else 0.72), 0.4 if on else 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func _setup() -> void:
 	is_boss = true
 	roar_sound = "roar_pharaoh"
@@ -103,6 +112,7 @@ func _setup() -> void:
 	look.parts = "pharaoh"
 	look.attack_anim = "1H_Melee_Attack_Chop"
 	make_visual(look)
+	poses = {"far": ["Spellcast_Raise", 0.5], "near": ["Spellcast_Raise", 0.5]}   # arms spread wide, the sun disc swells   # (v619: its own wind-up poses)
 	_dress()
 	# v586 (582 review, art ask 6): its face turns further up to the camera (as the
 	# Colossus's), so the run camera sees eyes and jaw, not the top of its head.

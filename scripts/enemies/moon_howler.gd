@@ -38,6 +38,7 @@ func _setup() -> void:
 		"turn": {"spine": Vector3(22, 0, 0), "head": Vector3(-18, 0, 0)}}   # (v347: a lean wolf, hunched to pounce)
 	look.parts = "howl"
 	make_visual(look)
+	poses = {"line": ["Taunt", 0.4], "far": ["Taunt", 0.4]}   # a howl before every blow   # (v619: its own wind-up poses)
 	_timer = randf_range(1.2, 2.2)
 
 

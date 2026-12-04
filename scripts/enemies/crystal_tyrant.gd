@@ -119,6 +119,7 @@ func _setup() -> void:
 	look.parts = "tyrant"
 	look.attack_anim = "1H_Melee_Attack_Chop"
 	make_visual(look)
+	poses = {"near": ["1H_Melee_Attack_Jump_Chop", 0.3]}   # (v619: its own wind-up poses)
 	_dress()
 	# v586 (582 review, art ask 6): its face turns further up to the camera (as the
 	# Colossus's), so the run camera sees eyes and jaw, not the top of its head.

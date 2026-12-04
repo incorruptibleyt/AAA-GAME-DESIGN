@@ -122,6 +122,7 @@ func _setup() -> void:
 		"turn": {"spine": Vector3(12, 0, 0), "head": Vector3(-8, 0, 0)}}   # (v351: a tall stooped scholar)
 	look.parts = "scholar"
 	make_visual(look)
+	poses = {"far": ["2H_Melee_Attack_Chop", 0.34], "near": ["2H_Melee_Attack_Chop", 0.34]}   # the tome raised overhead to slam   # (v619: its own wind-up poses)
 	_page_mat().set_shader_parameter("blaze", 0.0)
 	_dress()
 

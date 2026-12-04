@@ -42,6 +42,7 @@ func _setup() -> void:
 	look.shape = {"scale": {"chest": 0.85, "upperarm.l": 1.4, "upperarm.r": 1.4}, "lift": 0.4}   # (v348: floating, long-armed)
 	look.parts = "lich"
 	make_visual(look)
+	poses = {"far": ["Spellcast_Long", 0.4], "near": ["Spellcast_Raise", 0.5]}   # (v619: its own wind-up poses)
 	_near_start.call_deferred()
 
 
