@@ -558,6 +558,12 @@ const FLASH_TIME := 0.3   # (v493, review of 489 fix 4: 0.18 still missed in mos
 ## The hero's red flush lasts longer (version 403), so a hit is seen on the hero.
 const HERO_FLASH_TIME := 0.16
 const FLASH_GAP := 0.25
+## v639: a boss's white-hot blink, how long, and how often at most (ms).
+const BOSS_HOT_TIME := 0.07
+const BOSS_HOT_GAP := 450
+var _boss_hot := false
+var _boss_hot_ms := -100000
+static var _boss_hot_mat: ShaderMaterial
 const SOFT_FLASH_GAP := 0.2   # (v437: was 0.3) (v434, fix 6 of the v428 re-review: 0.5, and fainter, read as no flash at all)
 
 func hit() -> void:
@@ -571,6 +577,13 @@ func hit() -> void:
 	_flash = HERO_FLASH_TIME if hero_flash else FLASH_TIME
 	_popping = not hero_flash
 	_white_hot = _popping and not soft_flash
+	# Version 639 (12-critic review of 633, fix 1: "a boss hit is a white star and a number;
+	# the edge flash is invisible"; "a two-frame white-hot fill flash"): a boss's plates flash
+	# white-hot for two frames, at most about twice a second (more often whited the face out,
+	# v513), then the warm edge as before.
+	_boss_hot = soft_flash and now - _boss_hot_ms > BOSS_HOT_GAP
+	if _boss_hot:
+		_boss_hot_ms = now
 	_set_flash(true)
 	# Version 218 (review 4): the hero's hit starts white for 0.04 s, so it isn't told by
 	# red alone (red bats, red Shades and red bars all around in the Blood Moon).
@@ -941,7 +954,11 @@ func _process(delta: float) -> void:
 		if _flash <= 0.0:
 			_popping = false
 			_white_hot = false
+			_boss_hot = false
 			_set_flash(false)
+		elif _boss_hot and _flash < FLASH_TIME - BOSS_HOT_TIME:
+			_boss_hot = false
+			_set_flash(true)   # (v639: the boss's white-hot blink is over: its warm edge)
 		elif _white_hot and _flash < FLASH_TIME - WHITE_TIME:
 			_white_hot = false
 			_set_flash(true)   # (the white-hot blink is over: the warm pop)
@@ -1140,6 +1157,15 @@ func _set_flash(on: bool) -> void:
 		spm.set_shader_parameter("edge", 1.1)
 		spm.set_shader_parameter("band", Vector2(0.62, 0.93))   # (v576: the outer edge only)
 		_soft_pop_mat = spm
+		# (v639: the boss's two-frame white-hot blink: its plates lit from the edge in, the
+		# middle of each face lifted only a little, so the face and eyes still read)
+		var bh := ShaderMaterial.new()
+		bh.shader = fsh
+		bh.set_shader_parameter("col", Vector3(1.0, 0.97, 0.88))
+		bh.set_shader_parameter("fill", 0.24)
+		bh.set_shader_parameter("edge", 1.25)
+		bh.set_shader_parameter("band", Vector2(0.3, 0.85))
+		_boss_hot_mat = bh
 		# Version 540 (review of 539): a see-through skeleton in front of the hero flashes a
 		# dim cool edge; the boss's white edge drew a bright scribble right over the hero.
 		var tm := ShaderMaterial.new()
@@ -1177,6 +1203,8 @@ func _set_flash(on: bool) -> void:
 	var pop: Material = _warm_pop_mat if warm and not _white_hot else _pop_mat
 	var after: Material = _warm_flash_mat if warm else _flash_mat
 	var hit_mat: Material = _hero_flash_mat if hero_flash else ((_soft_pop_mat if soft_flash else pop) if _popping else (_soft_flash_mat if soft_flash else after))
+	if on and soft_flash and _boss_hot and _boss_hot_mat != null and not hero_flash:
+		hit_mat = _boss_hot_mat
 	if on and not hero_flash and not soft_flash and hit_ink.a > 0.0:
 		hit_mat = _elite_hit(hit_ink)   # (v596: an elite flashes in its own colour)
 	if on and _body_overlay and _tint_mat != null:

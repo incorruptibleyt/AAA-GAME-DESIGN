@@ -281,10 +281,21 @@ func _liven(delta: float) -> void:
 	if _recoil_left > 0.0:
 		# Version 604 (review of 598, fix 6: "no still shows a skeleton shoved or squashed"):
 		# a hit snaps the skeleton back away from the blow, and it rights itself.
+		# Version 639 (12-critic review of 633, fix 1: "a heavy brute takes 33, then 66, and
+		# never moves"; "every blow that doesn't kill tilts the whole body about 15 degrees away
+		# and slides it about 0.3 m whatever its weight"): the tip snaps out in two frames,
+		# holds for two more, then springs back, so a still a frame or three after the blow
+		# shows the body thrown back (the old tip faded from its first frame); and a body too
+		# heavy to be shoved that far is slid back by its picture and springs home.
 		_recoil_left -= delta
-		var rk := pow(maxf(_recoil_left, 0.0) / RECOIL_TIME, 1.6)
+		var rk := _recoil_curve(RECOIL_TIME - maxf(_recoil_left, 0.0))
 		visual.rotation.x += _recoil.z * rk
 		visual.rotation.z -= _recoil.x * rk
+		visual.position.x = _slide.x * rk
+		visual.position.z = _slide.z * rk
+		if _recoil_left <= 0.0:
+			visual.position.x = 0.0
+			visual.position.z = 0.0
 	if _whirl_left > 0.0:
 		# Version 556 (review of 552, fix 2, "the Whirlwind shows no payoff"): caught in the
 		# Barbarian's blades, a skeleton is lifted off its feet and tumbles round in the spin
@@ -308,10 +319,27 @@ func _liven(delta: float) -> void:
 
 
 ## v604: how long a hit's snap back lasts, and how far it tips the skeleton (radians).
-const RECOIL_TIME := 0.24
-const RECOIL_TILT := 0.42
+## (v639: 0.3 s: out in 0.06 s, held to 0.12 s, back by 0.3 s; about 17 degrees)
+const RECOIL_TIME := 0.3
+const RECOIL_TILT := 0.3
+const RECOIL_OUT := 0.06
+const RECOIL_HOLD := 0.12
+## v639: how far a blow seems to slide any body that is not a boss (its picture makes up
+## what its weight takes off the real shove), metres.
+const SLIDE_SEEN := 0.3
 var _recoil_left := 0.0
 var _recoil := Vector3.ZERO   # the tip, in the model's own turn (x: sideways, z: back)
+var _slide := Vector3.ZERO    # (v639) the picture's slide, in the body's own space
+var _last_shove := 0.0        # (v639) the speed the last blow shoved it with
+
+## v639: how far into its snap back a hit is, `t` seconds after it landed (0..1).
+static func _recoil_curve(t: float) -> float:
+	if t < RECOIL_OUT:
+		return ease(t / RECOIL_OUT, 0.4)
+	if t < RECOIL_HOLD:
+		return 1.0
+	var u := clampf((t - RECOIL_HOLD) / (RECOIL_TIME - RECOIL_HOLD), 0.0, 1.0)
+	return 1.0 - u * u * (3.0 - 2.0 * u)
 
 ## Tips the model away from a blow along `dir` (world), `k` times the usual, and squashes it.
 func _recoil_from(dir: Vector3, k := 1.0) -> void:
@@ -321,6 +349,13 @@ func _recoil_from(dir: Vector3, k := 1.0) -> void:
 	var local := (global_basis.orthonormalized() * Basis(Vector3.UP, visual.rotation.y)).inverse() * dir.normalized()
 	_recoil = local * RECOIL_TILT * k
 	_recoil_left = RECOIL_TIME
+	# (v639: the real shove slides it v*v/80 m; the picture makes up the rest of SLIDE_SEEN,
+	# so an elite or a brute is seen to give as much as a plain skeleton)
+	var v := _last_shove
+	var real := v * v / 80.0
+	var extra := clampf(SLIDE_SEEN * minf(k, 1.3) - real, 0.0, SLIDE_SEEN * 1.3)
+	_slide = global_basis.orthonormalized().inverse() * (dir.normalized() * extra)
+	_slide.y = 0.0
 	if _vis_scale == Vector3.ZERO:
 		_vis_scale = visual.scale
 	if _scale_tw:
@@ -2182,6 +2217,7 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	# v467 (review of 456, fix 8, "a visible push"): a skeleton is shoved a third further by
 	# a hit (it slid about 20 cm, too little to see).
 	var hp_before := health
+	_last_shove = push * knockback_scale * (1.0 if is_boss else SHOVE)
 	super.take_damage(amount, direction, push * knockback_scale * (1.0 if is_boss else SHOVE), crit)
 	Game.report_event("dealt", maxf(0.0, hp_before - health))   # version 520: damage dealt (match report)
 	Game.note_progress()
@@ -2224,7 +2260,9 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		_impact_at = Time.get_ticks_msec()
 		var toward := direction * -1.0
 		toward.y = 0.0
-		var at := center() + (toward.normalized() * minf(body_r(), 1.6) if toward.length_squared() > 0.0001 else Vector3.ZERO)
+		# (v639: a third of the way out to its side, not the whole body width: with the hero
+		# below the boss on the screen, the full width put the burst under the body)
+		var at := center() + (toward.normalized() * minf(body_r() * 0.35, 0.6) if toward.length_squared() > 0.0001 else Vector3.ZERO)
 		var cam := get_viewport().get_camera_3d()
 		if cam:
 			at += (cam.global_position - at).normalized() * minf(body_r(), 1.2)   # (in front of the body, not inside it)
@@ -2233,14 +2271,22 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		# (v443, rebuild 4: no inked star sticker over the face; the boss's body pops white and
 		# a burst of light in the shot's colour flares where the shot lands, at chest height)
 		at.y = lerpf(global_position.y, at.y, 0.7)
+		# (v639, review of 633 fix 1: "the flash lands below the Pharaoh's body": a boss whose
+		# middle sits low, or who floats, took the burst at its feet; it lands at the middle of
+		# the body as the camera sees it now, half way up to the top of its head)
+		at.y = maxf(at.y, global_position.y + head_top() * 0.5)
 		Fx.impact(at, Color(1.0, 0.96, 0.85), big * (1.1 if crit else 0.85), 0.05)
 		Fx.hit_burst(at, big * (1.3 if crit else 1.1), _hit_spark_col())
 		Fx.hit_sparks(at, _hit_spark_col())
 		# Version 611 (12-critic review of 609, fix 1: "boss hits are only a spark, and the
 		# boss body never flinches"): the whole body gives a little along the blow, rocks
 		# back from it and springs back, so a hit on a boss lands on the body, not beside it.
+		# Version 639 (12-critic review of 633, fix 1: "the Pharaoh never flinches"; "bosses
+		# snap their head back"): the rock back is a real snap now, about 13 degrees (20 on a
+		# critical hit), the body giving a quarter of its width, and the plates flash white-hot
+		# for two frames (CharacterVisual.hit).
 		if visual and _roar_left <= 0.0:
-			visual.flinch(direction, clampf(body_r() * 0.16, 0.16, 0.42), 0.16 if crit else 0.11)
+			visual.flinch(direction, clampf(body_r() * 0.24, 0.25, 0.6), 0.34 if crit else 0.23)
 	elif not dead and not is_boss and crit and amount < Actor.KILL:
 		# (v437, fix 5: a critical hit on a skeleton pops a small star too, so crits show)
 		var cam2 := get_viewport().get_camera_3d()
@@ -2254,7 +2300,9 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		# v453 (review of 446, fix 7, "every hit is felt"): a hit up close (a swing, a point-
 		# blank shot) stops time for a blink too, at most about 6 times a second.
 		_pause_ms = Time.get_ticks_msec()
-		Game.hit_stop(HIT_PAUSE)   # (v545, review of 539 fix 3: a 2-3 frame pause within 3 m) (v485: 0.025)
+		# (v639, review of 633 fix 1: "hit-stop scaled to damage": two frames for a light blow,
+		# three for one that takes a third of its health)
+		Game.hit_stop(clampf(0.055 + 0.1 * amount / maxf(max_health, 1.0), 0.055, 0.1))   # (v545, review of 539 fix 3: a 2-3 frame pause within 3 m) (v485: 0.025)
 	if not dead and is_boss and amount >= max_health * 0.08 and Time.get_ticks_msec() - _big_hit_at > 400:
 		_big_hit_at = Time.get_ticks_msec()
 		_punch_scale(1.08, 0.06, 0.18)
@@ -2265,6 +2313,12 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	elif not dead and is_boss and crit and amount < Actor.KILL and Time.get_ticks_msec() - _pause_ms > 350:
 		_pause_ms = Time.get_ticks_msec()
 		Game.hit_stop(0.04)   # (v485: and a boss crit, a shorter one)
+	elif not dead and is_boss and amount < Actor.KILL and Game.hero and Time.get_ticks_msec() - _pause_ms > 350 \
+			and global_position.distance_to(Game.hero.global_position) < body_r() + 3.0:
+		# (v639, review of 633 fix 1: "every melee contact gets a two-frame pause": a blow on a
+		# boss from up close stops time for two frames too, at most about three times a second)
+		_pause_ms = Time.get_ticks_msec()
+		Game.hit_stop(0.05)
 	if not dead and not is_boss and (amount >= max_health * 0.25 or special_hit):
 		# (v612, review of 609 fix 1: "the pack survives the special and keeps hitting her": a
 		# special's blow staggers whatever it doesn't kill, so it is seen to land)
