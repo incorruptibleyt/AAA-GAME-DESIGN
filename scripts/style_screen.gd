@@ -70,6 +70,7 @@ func _init() -> void:
 	col.add_child(_stage_box)
 	_stage = HeroStage.new(Vector2(504, STAGE_H))
 	_stage.custom_minimum_size = Vector2.ZERO
+	_stage.idle_moves = true   # (v625, review of 609 fix 4: "the hero on it stands still")
 	Hud.full(_stage)
 	_stage_box.add_child(_stage)
 	MenuBackdrop.of(self).show_off(_stage_box, Vector2(0.5, 0.42), 0.86, 0.6)
@@ -197,6 +198,11 @@ func open_hero(cfg: ConfigFile, id: String) -> void:
 	var def := HeroStyle.dressed(_base, _picks)
 	_title.text = "%s STYLE" % str(_base.title).to_upper()
 	MenuBackdrop.of(self).set_key(HeroScreen._light(Color(def.ring)), not again)
+	# Version 625 (12-critic review of 609, fix 4: "the Style stage is one brick arch with a
+	# retinted shield for each hero; reuse each hero's place as the Style stage"): the hero
+	# tries looks on in their own place, the Heroes screen's, with their own set round them.
+	MenuBackdrop.of(self).set_look(str(HeroScreen.PLACE.get(id, "keep")))
+	_stage.set_place(id)
 	_title.label_settings.font_color = Color(def.ring).lightened(0.25)
 	_show_preview()
 	_show_tab(_slot, not again)
@@ -426,7 +432,8 @@ func _card(it: Dictionary) -> Button:
 		sb.content_margin_bottom = 1
 		tag.add_theme_stylebox_override("normal", sb)
 		tag.autowrap_mode = TextServer.AUTOWRAP_OFF
-		tag.position = Vector2(6, 6)
+		tag.position = Vector2(6, -11)   # (v625, review of 609 fix 4: "the NEW badge sits on the face": on the card's top edge now)
+		tag.z_index = 1
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(tag)
 		if not worn and not trying:

@@ -197,6 +197,11 @@ func _send(cbs: Array, tex: Texture2D) -> void:
 		(pair[0] as Callable).call(tex)
 
 
+## Version 625 (12-critic review of 609, fix 4: "crop aura cards on a charm three times
+## bigger"): how much bigger an aura's charm stands on its card (it was 1.15).
+const CARD_CHARM := 2.6
+
+
 func _path(k: String) -> String:
 	return "%s/%s/%s.png" % [DIR, Game.BUILD, k.validate_filename()]
 
@@ -327,7 +332,7 @@ func _take(job: Array) -> void:
 		if def.aura.has("charm"):
 			# (Version 607, review of 598 fix 9: "five near-identical aura tiles": each aura's own
 			# charm, its moons, drops, swords or axes, stands round the hero on its card too)
-			var ch := Fx.charm(def.aura.charm, def.aura.get("ink", Color.WHITE), def.aura.get("ink2", def.aura.get("spark", Color.WHITE)), 1.15)
+			var ch := Fx.charm(def.aura.charm, def.aura.get("ink", Color.WHITE), def.aura.get("ink2", def.aura.get("spark", Color.WHITE)), CARD_CHARM)
 			v.add_child(ch)
 		if not def.aura.get("sigil", false):
 			# (Version 362: the aura's own mark on the floor, again and bolder: on a small card
@@ -765,7 +770,9 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			if extras.has("crypt_crown"):   # (the tallest: its wings, horns and soul flame)
 				return [Vector3(0.0, 2.2, 4.7), Vector3(0, 1.95, 0)]
 			# (v426, re-review of v420 fix 9: closer, the hat or crown fills the card)
-			return [Vector3(0.0, y + 0.2, 3.5 if tall else 2.6), Vector3(0, y + 0.05, 0)]
+			# (Version 625, 12-critic review of 609 fix 4: "head cards chop faces at the nose
+			# under the label": a step back and lower, head and shoulders above the name)
+			return [Vector3(0.0, y + 0.1, 3.8 if tall else 3.05), Vector3(0, y - 0.14, 0)]
 		"hold":
 			var wide := false
 			for n in v.find_children("2H_*", "MeshInstance3D", true, false):
@@ -787,7 +794,9 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			# stand up round the hero and fill the card, not a mark seen from above)
 			# (v607, review of 598 fix 9: "tile edges cut off the heads", and each aura's own
 			# charm rises to head height: a step back, the whole hero and the charm in)
-			return [Vector3(0, 1.75, 5.0), Vector3(0, 1.0, 0)]
+			# (Version 625, review of 609 fix 4: "horns and hoods break through the card top";
+			# "the charms are too tiny to read": further back, and the charm far bigger)
+			return [Vector3(0, 1.85, 5.8), Vector3(0, 1.08, 0)]
 		"set":
 			return [Vector3(0, 1.9, 7.2), Vector3(0, 1.22, 0)]
 		"glow":
