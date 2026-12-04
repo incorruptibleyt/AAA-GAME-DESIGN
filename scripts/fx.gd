@@ -57,8 +57,8 @@ static func _burst(pos: Vector3, count: int, color: Color, size: float, speed: f
 ## Thin bone shards fly out every way (no round dots), and one sharp four-pointed flash in the
 ## chain's colour, which is left out when the kill is right on the hero (a pop on the hero
 ## read as the hero being hurt).
-static func kill_burst(pos: Vector3, color: Color, count: int, big := false) -> void:
-	_burst(pos + Vector3.UP * 0.6, count, Color(0.97, 0.93, 0.82), 0.5 if big else 0.4, 7.0, 0.55, 1.6, true, "shard")
+static func kill_burst(pos: Vector3, color: Color, count: int, big := false, bone := Color(0.97, 0.93, 0.82)) -> void:
+	_burst(pos + Vector3.UP * 0.6, count, bone.lerp(Color(0.97, 0.93, 0.82), 0.2), 0.5 if big else 0.4, 7.0, 0.55, 1.6, true, "shard")
 	var hero = Game.hero
 	if hero and is_instance_valid(hero) and Vector2(hero.global_position.x - pos.x, hero.global_position.z - pos.z).length() < 1.3:
 		return

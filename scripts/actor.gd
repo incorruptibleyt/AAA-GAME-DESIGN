@@ -21,6 +21,7 @@ var health := 100.0
 var dead := false
 var visual: CharacterVisual
 var knockback := Vector3.ZERO
+var last_blow := Vector3.ZERO   # (v611) the way the last hit came from, flat
 
 ## Height of the body centre, for aiming and effects.
 var center_height := 0.8
@@ -179,6 +180,7 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	direction.y = 0.0
 	if direction.length_squared() > 0.0001:
 		knockback += direction.normalized() * push
+		last_blow = direction.normalized()   # (v611: a kill is thrown along it)
 	if amount < KILL:
 		DamageNumber.hit(self, amount, crit)
 	Fx.sparks(center())

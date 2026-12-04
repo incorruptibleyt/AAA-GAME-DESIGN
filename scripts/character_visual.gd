@@ -559,7 +559,7 @@ var _punch_ms := -100000
 var _base_scale := Vector3.ZERO
 
 func _hit_punch(now: int) -> void:
-	if _anim == null or _model == null or hero_flash or now - _punch_ms < 120:
+	if _anim == null or _model == null or hero_flash or now - _punch_ms < 120 or (_flinch_tw != null and _flinch_tw.is_valid()):
 		return
 	_punch_ms = now
 	if _base_scale == Vector3.ZERO:
@@ -584,6 +584,7 @@ func die() -> void:
 	if _dead:
 		return
 	_dead = true
+	_end_flinch()
 	if _punch_tw and _punch_tw.is_valid():
 		_punch_tw.kill()
 	if _base_scale != Vector3.ZERO and _model:
@@ -602,6 +603,147 @@ func die() -> void:
 		tw.tween_property(_model, "position:y", -1.5, 0.8)
 
 
+## Version 611 (12-critic review of 609, fix 1: "kills pop: a sculpted skeleton becomes generic
+## white bones in one frame"; "on a kill the skeleton breaks into its own skull, ribs and
+## weapon, which fly along the blow"): the killed body is thrown along the blow, tumbling back
+## in a low arc for a third of a second while its death throes play fast, the weapon in its
+## hand spins away on an arc of its own, and only where it lands does it break (on_land gets
+## the spot: bones in the family's colour and dust).
+const FLING_TIME := 0.34
+
+func fling(dir: Vector3, dist: float, on_land: Callable) -> void:
+	if _dead:
+		return
+	_dead = true
+	_end_flinch()
+	if _punch_tw and _punch_tw.is_valid():
+		_punch_tw.kill()
+	_set_flash(false)
+	if _model == null or not is_inside_tree():
+		on_land.call(global_position)
+		return
+	if _base_scale != Vector3.ZERO:
+		_model.scale = _base_scale
+	_model.rotation.x = 0.0
+	dir.y = 0.0
+	dir = dir.normalized() if dir.length_squared() > 0.0001 else Vector3.BACK
+	_throw_held(dir)
+	if _anim and _anim_names.has("death"):
+		_play("death", true)
+		_anim.speed_scale = 1.8
+	var par := _model.get_parent() as Node3D
+	var inv := par.global_basis.inverse()
+	var p0 := _model.position
+	var move := inv * (dir * dist)
+	var up := inv * Vector3.UP
+	var axis := (inv * Vector3.UP.cross(dir)).normalized()
+	var b0 := _model.basis
+	var tw := create_tween()
+	tw.tween_method(func(k: float):
+		if not is_instance_valid(_model):
+			return
+		var e := 1.0 - (1.0 - k) * (1.0 - k)
+		_model.position = p0 + move * e + up * sin(k * PI) * 0.7
+		_model.basis = Basis(axis, 1.25 * k) * b0, 0.0, 1.0, FLING_TIME)
+	tw.tween_callback(func():
+		if is_instance_valid(_model):
+			on_land.call(_model.global_position))
+	tw.tween_method(func(k: float):
+		if is_instance_valid(_model):
+			_model.basis = Basis(axis, 1.25) * b0 * lerpf(1.12, 0.02, k), 0.0, 1.0, 0.13).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): _model.visible = false)
+
+
+## v611: what the dying skeleton holds (a sword, a staff, a bow) leaves its hand and spins
+## away on its own arc, to the side of the blow, and lies a moment before it goes.
+func _throw_held(dir: Vector3) -> void:
+	var world := Game.world
+	if world == null or _model == null:
+		return
+	var held: Array[Node3D] = []
+	for att in _model.find_children("*", "BoneAttachment3D", true, false):
+		for c in att.get_children():
+			if c is Node3D and (c as Node3D).visible:
+				held.append(c)
+	var side := 1.0 if randf() < 0.5 else -1.0
+	for item in held:
+		var gt := item.global_transform
+		item.get_parent().remove_child(item)
+		world.add_child(item)
+		item.global_transform = gt
+		var to := dir.rotated(Vector3.UP, side * 0.9) * 1.5
+		var p0 := gt.origin
+		var floor_y := global_position.y + 0.08
+		var b0 := gt.basis
+		var spin_axis := Vector3(randf_range(-1, 1), randf_range(0.3, 1), randf_range(-1, 1)).normalized()
+		var tw := item.create_tween()
+		tw.tween_method(func(k: float):
+			if not is_instance_valid(item):
+				return
+			var pos := p0 + to * k + Vector3.UP * sin(k * PI) * 1.0
+			pos.y = lerpf(pos.y, floor_y, k * k)
+			item.global_transform = Transform3D(Basis(spin_axis, k * TAU * 1.6) * b0, pos), 0.0, 1.0, 0.5)
+		tw.tween_interval(0.55)
+		tw.tween_property(item, "scale", item.scale * 0.02, 0.2).set_ease(Tween.EASE_IN)
+		tw.tween_callback(item.queue_free)
+
+
+## Version 611 (12-critic review of 609, fix 1: "boss hits are only a spark, and the boss body
+## never flinches"): a boss's body gives along the blow by `dist` metres and rocks back from
+## it by `tilt` radians, squashing a little, then springs back; at most about three a second.
+var _flinch_tw: Tween
+var _flinch_ms := -100000
+var _flinch_p0 := Vector3.ZERO
+var _flinch_b0 := Basis.IDENTITY
+
+func flinch(dir: Vector3, dist: float, tilt: float) -> void:
+	if _dead or _held or _model == null or not is_inside_tree():
+		return
+	var now := Time.get_ticks_msec()
+	if now - _flinch_ms < 320:
+		return
+	dir.y = 0.0
+	if dir.length_squared() < 0.0001:
+		return
+	dir = dir.normalized()
+	_flinch_ms = now
+	if _flinch_tw != null and _flinch_tw.is_valid():
+		_flinch_tw.kill()
+		_model.position = _flinch_p0
+		_model.basis = _flinch_b0
+	if _punch_tw and _punch_tw.is_valid():
+		_punch_tw.kill()
+		if _base_scale != Vector3.ZERO:
+			_model.scale = _base_scale
+		_model.rotation.x = 0.0
+	_flinch_p0 = _model.position
+	_flinch_b0 = _model.basis
+	var par := _model.get_parent() as Node3D
+	var inv := par.global_basis.inverse()
+	var move := inv * (dir * dist)
+	var axis := (inv * Vector3.UP.cross(dir)).normalized()
+	var p0 := _flinch_p0
+	var b0 := _flinch_b0
+	var set_k := func(k: float):
+		if not is_instance_valid(_model):
+			return
+		_model.position = p0 + move * k
+		_model.basis = Basis(axis, tilt * k) * b0 * Basis.from_scale(Vector3(1.0 + 0.07 * k, 1.0 - 0.08 * k, 1.0 + 0.07 * k))
+	_flinch_tw = create_tween()
+	_flinch_tw.set_ignore_time_scale(true)
+	_flinch_tw.tween_method(set_k, 0.0, 1.0, 0.06).set_ease(Tween.EASE_OUT)
+	_flinch_tw.tween_interval(0.06)
+	_flinch_tw.tween_method(set_k, 1.0, 0.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _end_flinch() -> void:
+	if _flinch_tw != null and _flinch_tw.is_valid():
+		_flinch_tw.kill()
+		if _model:
+			_model.position = _flinch_p0
+			_model.basis = _flinch_b0
+
+
 ## Version 403 (re-review of v400, fix 3, "real kill bursts"): a plain skeleton doesn't fall
 ## over and sink for two seconds; it breaks apart. The body jolts up and wide, then caves in
 ## flat to the floor in a fifth of a second and is gone, while its bones fly (Enemy._on_death).
@@ -609,6 +751,7 @@ func crumble() -> void:
 	if _dead:
 		return
 	_dead = true
+	_end_flinch()
 	if _punch_tw and _punch_tw.is_valid():
 		_punch_tw.kill()
 	if _model == null:
@@ -929,7 +1072,7 @@ func _set_flash(on: bool) -> void:
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
 			+ "\tfloat e = smoothstep(0.32, 0.8, rim);\n" \
 			+ "\tALBEDO = mix(body, vec3(0.12, 0.03, 0.01), e);\n" \
-			+ "\tALPHA = 0.74 + 0.22 * e;\n}\n"   # (v467, review of 456 fix 8: pop by CONTRAST: a white-hot body inside a dark edge, which shows on pale bone and dark floors alike; the amber body with a white edge melted into warm floors)
+			+ "\tALPHA = 0.42 + 0.54 * e;\n}\n"   # (v611, review of 609 fix 1: "the flash is a flat unlit cream or orange body tint that wipes out the sculpt": the body tint is see-through now, so the sculpt's own shading and face show inside the hot edge) (v467, review of 456 fix 8: pop by CONTRAST: a white-hot body inside a dark edge, which shows on pale bone and dark floors alike; the amber body with a white edge melted into warm floors)
 		var pm := ShaderMaterial.new()
 		pm.shader = psh
 		_pop_mat = pm

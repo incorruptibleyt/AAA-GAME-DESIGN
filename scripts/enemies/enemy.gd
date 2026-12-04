@@ -1956,6 +1956,11 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		Fx.impact(at, Color(1.0, 0.96, 0.85), big * (1.1 if crit else 0.85), 0.05)
 		Fx.hit_burst(at, big * (1.3 if crit else 1.1), _hit_spark_col())
 		Fx.hit_sparks(at, _hit_spark_col())
+		# Version 611 (12-critic review of 609, fix 1: "boss hits are only a spark, and the
+		# boss body never flinches"): the whole body gives a little along the blow, rocks
+		# back from it and springs back, so a hit on a boss lands on the body, not beside it.
+		if visual and _roar_left <= 0.0:
+			visual.flinch(direction, clampf(body_r() * 0.16, 0.16, 0.42), 0.16 if crit else 0.11)
 	elif not dead and not is_boss and crit and amount < Actor.KILL:
 		# (v437, fix 5: a critical hit on a skeleton pops a small star too, so crits show)
 		var cam2 := get_viewport().get_camera_3d()
@@ -1964,12 +1969,12 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 			at2 += (cam2.global_position - at2).normalized() * radius
 		Fx.impact(at2, Color(1.0, 0.92, 0.6), 1.9, 0.05)   # (v443: a bright burst, not a star sticker)
 		Game.hit_stop(0.05)   # (and a pause, so a critical hit is felt; v485: 0.03 was a blink nobody felt)
-	elif not dead and not is_boss and amount < Actor.KILL and Game.hero and Time.get_ticks_msec() - _pause_ms > 160 \
+	elif not dead and not is_boss and amount < Actor.KILL and Game.hero and Time.get_ticks_msec() - _pause_ms > 220 \
 			and global_position.distance_squared_to(Game.hero.global_position) < 3.0 * 3.0:
 		# v453 (review of 446, fix 7, "every hit is felt"): a hit up close (a swing, a point-
 		# blank shot) stops time for a blink too, at most about 6 times a second.
 		_pause_ms = Time.get_ticks_msec()
-		Game.hit_stop(0.045)   # (v545, review of 539 fix 3: a 2-3 frame pause within 3 m) (v485: 0.025)
+		Game.hit_stop(HIT_PAUSE)   # (v545, review of 539 fix 3: a 2-3 frame pause within 3 m) (v485: 0.025)
 	if not dead and is_boss and amount >= max_health * 0.08 and Time.get_ticks_msec() - _big_hit_at > 400:
 		_big_hit_at = Time.get_ticks_msec()
 		_punch_scale(1.08, 0.06, 0.18)
@@ -1997,7 +2002,23 @@ func _hit_spark_col() -> Color:
 
 
 static var _deaths_frame := -1
-const SHOVE := 1.9   # (v596, review of 582 fix 8: "no still shows a push": about 0.4 m now, was 0.3)
+const SHOVE := 2.4   # (v611, review of 609 fix 1: a blow slides a skeleton about half a metre) (v596, review of 582 fix 8: "no still shows a push": about 0.4 m now, was 0.3)
+## v611 (review of 609, fix 1: "the close-hit pause is about one frame"): two frames at 30.
+const HIT_PAUSE := 0.07
+## v611: how far a killed skeleton is thrown along the blow (a special throws further).
+const FLING := 1.05
+const FLING_SPECIAL := 1.6
+## v611 (review of 609, fix 1: "generic white bones"): what each family breaks into, by the
+## sound it dies with (pale bone unless it says otherwise).
+const CHUNKS := {"die_bat": Color(0.42, 0.12, 0.16), "die_cinder": Color(0.3, 0.24, 0.22),
+	"die_clock": Color(0.66, 0.42, 0.3), "die_drowned": Color(0.6, 0.78, 0.72), "die_frost": Color(0.76, 0.9, 1.0),
+	"die_geode": Color(0.62, 0.45, 0.86), "die_hush": Color(0.46, 0.43, 0.52), "ink": Color(0.14, 0.12, 0.22),
+	"die_shade": Color(0.55, 0.1, 0.18), "die_root": Color(0.42, 0.32, 0.22), "die_snow": Color(0.92, 0.95, 1.0),
+	"die_spore": Color(0.74, 0.55, 0.74), "die_mummy": Color(0.82, 0.72, 0.55), "die_void": Color(0.32, 0.27, 0.46),
+	"die_bell": Color(0.72, 0.58, 0.44)}
+
+func chunk_col() -> Color:
+	return CHUNKS.get(die_sound, Color(0.95, 0.91, 0.8))
 var _spark_ms := -100000
 static var _pause_ms := -100000   # (v453: the last close hit's blink of a pause)
 static var _deaths_n := 0
@@ -2018,31 +2039,47 @@ func _on_death() -> void:
 	_telegraphs.clear()
 	# Version 403 (re-review of v400, fix 3): a plain skeleton breaks apart (CharacterVisual.
 	# crumble) with a ring on the floor; bosses keep their long fall.
-	if is_boss:
-		visual.die()
-	else:
-		visual.crumble()
-		# (critic: a filled pale disc per kill fogged the floor in a group kill; a thin ring in
-		# the chain's colour that rushes out and is gone in a quarter second)
-		Fx.shockwave(global_position, ChainSpine.color_for(Game.chain), 1.6 if radius < 0.8 else 2.4, 0.26)
 	# Several kills in one frame (a pierce, a special) throw half the bones each, so a group
 	# kill doesn't bury the hero in white.
 	var frame := Engine.get_process_frames()
 	_deaths_n = _deaths_n + 1 if frame == _deaths_frame else 1
 	_deaths_frame = frame
 	var bones_k := 1.0 if _deaths_n <= 1 else 0.5
+	var ring := ChainSpine.color_for(Game.chain)
+	var ring_r := 1.6 if radius < 0.8 else 2.4
+	var chunks := chunk_col()
+	var n_bones := int((12 if radius < 0.8 else 17) * bones_k)
+	var flung := false
+	if is_boss:
+		visual.die()
+	elif not _crumbling and last_blow.length_squared() > 0.0001 and visual:
+		# Version 611 (12-critic review of 609, fix 1: "kills pop: a sculpted skeleton becomes
+		# generic white bones in one frame"): the skeleton is thrown along the blow, its own
+		# body tumbling back in a low arc with its weapon spinning away, and only breaks where
+		# it lands, into bones of its own family's colour, in a ring of dust.
+		flung = true
+		visual.fling(last_blow, FLING_SPECIAL if special_hit else FLING, func(at: Vector3):
+			Fx.bone_chunks(at, n_bones, chunks)
+			Fx.dust_ring(at, Color(0.75, 0.7, 0.66, 0.6), ring_r * 0.75, 16, 0.35)
+			Fx.shockwave(at, ring, ring_r, 0.26))
+	else:
+		visual.crumble()
+		# (critic: a filled pale disc per kill fogged the floor in a group kill; a thin ring in
+		# the chain's colour that rushes out and is gone in a quarter second)
+		Fx.shockwave(global_position, ring, ring_r, 0.26)
 	# Version 339 (visual review fix 4): real bones fly, and a pop of light at the body.
 	# Version 386 (visual review of v383, fix 5): a kill read as a white puff (a big white pop
 	# and 22 white dots). Now it is mostly bones: more of them, fewer dots, and a smaller pop
 	# in the chain's colour (bone, then gold, then red-hot), so a streak shows in every kill.
 	# Version 576 (review of 567, fix 4: round white puffs, "popcorn"): splinters and one sharp
 	# star flash in the chain's colour (Fx.kill_burst), never a round pop on the hero.
-	Fx.kill_burst(global_position, ChainSpine.color_for(Game.chain).lerp(Color.WHITE, 0.15), int(10 * bones_k), radius >= 0.8)
-	Fx.bone_chunks(global_position, int((12 if radius < 0.8 else 17) * bones_k))
+	Fx.kill_burst(global_position, ChainSpine.color_for(Game.chain).lerp(Color.WHITE, 0.15), int(10 * bones_k), radius >= 0.8, chunks)
+	if not flung:
+		Fx.bone_chunks(global_position, n_bones, chunks)
 	# The crunch climbs as the chain grows (x3 is about two semitones up), so a good streak
 	# sounds like one.
 	Sfx.play(die_sound, 0.8, 1.0 + 0.065 * clampf(Game.chain - 1.0, 0.0, 3.0))
-	Game.hit_stop(0.055)   # v339: a tiny freeze you can feel (was 0.035)
+	Game.hit_stop(0.075)   # v611 (review of 609 fix 1): two frames and a bit (v339: 0.055, a tiny freeze)
 	Game.shake(0.14)
 	if _bar:
 		_bar.queue_free()
