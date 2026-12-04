@@ -184,6 +184,7 @@ func _build_stage() -> Control:
 	_stage = HeroStage.new(Vector2(504, STAGE_H))
 	_stage.knight_block = false   # (v610: face clear; the raised shield hid it, review of 609)
 	_stage.idle_moves = true
+	_stage.set_moments = true   # (v659, review of 633 fix 6: each hero's move a moment on their own set)
 	_stage.custom_minimum_size = Vector2.ZERO   # the box sets the size (_fit)
 	_stage.close = 0.9   # (v364: a bigger hero; _fit() sets it for the stage's shape)
 	Hud.full(_stage)
@@ -399,6 +400,11 @@ func _row() -> Dictionary:
 
 const PLACE := {"knight": "hero_knight", "barbarian": "hero_barbarian", "mage": "hero_mage", "rogue": "hero_rogue"}
 const PEDESTAL := {"knight": "gold", "barbarian": "dais", "mage": "sky", "rogue": ""}
+## Version 659 (12-critic review of 633, fix 6: "the Keep, Forge and Den share one stone arch
+## and the same two wall lamps in the same spots"): only the Knight's keep has the arch and
+## its torches; the Barbarian's cave, the Mage's library and the Rogue's hideout are open
+## walls lit by their own fire, starlight and lantern.
+const ARCH := {"knight": 0.6, "barbarian": 0.0, "mage": 0.0, "rogue": 0.0}
 
 func _refresh() -> void:
 	if _rows.is_empty():
@@ -429,6 +435,7 @@ func _refresh() -> void:
 	# Version 607 (review of 598, fix 9): each hero stands in a place of their own, on a
 	# pedestal of their own (the same arch, torches and disc for all four before).
 	MenuBackdrop.of(self).set_look(str(PLACE.get(r.id, "keep_bare")))
+	MenuBackdrop.of(self).show_off(_stage_box, Vector2(0.5, 0.42), 0.86, float(ARCH.get(r.id, 0.6)))
 	_stage.set_pedestal(str(PEDESTAL.get(r.id, "")))
 	_stage.set_place(r.id)   # (v624, review of 609 fix 4: the hero's own built set round the pedestal)
 	MenuBackdrop.of(self).set_key(_light(ring), not visible)

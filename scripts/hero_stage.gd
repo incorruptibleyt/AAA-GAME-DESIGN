@@ -166,6 +166,7 @@ func _frame_camera(tall: bool) -> void:
 	var f := _framing()
 	_cam_at = f[1]
 	_cam.transform = Transform3D(Basis.looking_at(f[1] - f[0]), f[0])
+	_fit_set()
 
 
 ## Version 480 (review of 479 fix 1): going from one close-up tab to another (HEAD to
@@ -424,6 +425,7 @@ func set_place(id: String) -> void:
 		return
 	_place = id
 	_place_anim.clear()
+	_moment_clear()
 	if _place_bits != null:
 		_place_bits.queue_free()
 		_place_bits = null
@@ -444,11 +446,18 @@ func set_place(id: String) -> void:
 			_set_study(_place_bits, ring)
 	for m in _place_bits.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# (v659: the set's sides, drawn in so that nothing on them is cut by the picture's edge)
+	_set_sides.clear()
+	for c in _place_bits.get_children():
+		if c is Node3D and absf((c as Node3D).position.x) > 0.9:
+			_set_sides.append([c, (c as Node3D).position.x])
+	_fit_set()
 
 
 func _set_tick(delta: float) -> void:
 	if _place_bits == null:
 		return
+	_moment_tick(delta)
 	for a in _place_anim:
 		var n: Node3D = a[0]
 		if not is_instance_valid(n):
@@ -488,6 +497,347 @@ func _glow_light(parent: Node3D, col: Color, energy: float, rng: float, at: Vect
 	parent.add_child(l)
 	_set_anim(l, "flicker", randf() * 6.0)
 	return l
+
+
+## Version 659 (12-critic review of 633, fix 6: "the Keep, Forge and Den share one stone arch
+## and camera; the anvil a grey block cut off by the screen edge"; "give each hero a signature
+## moment on their set that a still can catch: the Barbarian hammers sparks off the anvil, the
+## Mage's books fly, the Knight blocks an arrow, the Rogue flicks a knife"): on the Heroes
+## screen (set_moments) each hero's move every few seconds is a moment on their own set. The
+## Knight takes an arrow on his shield and it glances off in sparks; the Barbarian swings and
+## his forge roars up, the anvil throwing a fountain of sparks; the Mage casts and her books
+## lift off their stack and wheel round her; the Rogue throws and a knife thuds into her
+## target, where it stays (three at most). The set's sides are drawn in to fit the picture.
+var set_moments := false
+var _set_sides: Array = []    # [node, x as built]
+var _moment_bits: Node3D       # what a moment throws (an arrow, a knife)
+var _moment_t := -1.0
+var _moment_kind := ""
+var _flare := 0.0              # the forge's roar, 1 at its height
+var _fire: Array = []          # [flame, scale as built]
+var _forge_light: OmniLight3D
+var _forge_e := 2.4
+var _hot_bar: StandardMaterial3D
+var _anvil: Node3D
+var _books: Array = []         # [book, transform in the stack]
+var _target: Node3D            # the Rogue's target's face
+var _stuck: Array[Node3D] = [] # her knives in it
+const MOMENT_BOOKS := 2.9      # how long the books are up
+const FLAME_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float phase = 0.0;
+uniform vec4 hot : source_color = vec4(1.0, 0.95, 0.62, 1.0);
+uniform vec4 warm : source_color = vec4(1.0, 0.56, 0.13, 1.0);
+uniform vec4 deep : source_color = vec4(0.86, 0.2, 0.04, 1.0);
+void vertex() {
+	// upright, turned to the camera round its own upright line
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(normalize(cross(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[2].xyz)), 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(normalize(cross(INV_VIEW_MATRIX[0].xyz, vec3(0.0, 1.0, 0.0))), 0.0), MODEL_MATRIX[3]);
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+}
+void fragment() {
+	float h = 1.0 - UV.y;   // 0 at the foot, 1 at the tip
+	float t = TIME + phase;
+	float sway = (sin(h * 6.0 - t * 7.0) * 0.6 + sin(h * 11.0 - t * 11.0 + 1.3) * 0.4) * 0.11 * h;
+	float x = abs(UV.x - 0.5 + sway) * 2.0;
+	float lick = 0.84 + 0.16 * sin(t * 8.0 + phase * 2.0) * sin(t * 5.3);
+	float w = pow(clamp(1.0 - h / lick, 0.0, 1.0), 0.6) * (0.6 + 0.4 * smoothstep(0.0, 0.2, h));
+	float body = 1.0 - smoothstep(w - 0.2, w, x);
+	float inner = clamp(1.0 - x / max(w, 0.001), 0.0, 1.0);
+	float core = (1.0 - smoothstep(0.25, 0.6, 1.0 - inner)) * (1.0 - smoothstep(0.25, 0.7, h));
+	vec3 c = mix(deep.rgb, warm.rgb, smoothstep(0.05, 0.6, inner));
+	c = mix(c, hot.rgb, core);
+	ALBEDO = c;
+	ALPHA = body * (1.0 - smoothstep(0.8, 1.0, h / lick));
+}
+"""
+static var _flame_shader: Shader
+
+
+## A tall licking flame standing at `at`, `w` wide and `h` high.
+func _flame(parent: Node3D, at: Vector3, w: float, h: float, ph: float) -> MeshInstance3D:
+	if _flame_shader == null:
+		_flame_shader = Shader.new()
+		_flame_shader.code = FLAME_CODE
+	var q := QuadMesh.new()
+	q.size = Vector2(w, h)
+	q.center_offset = Vector3(0, h * 0.5, 0)
+	var m := ShaderMaterial.new()
+	m.shader = _flame_shader
+	m.set_shader_parameter("phase", ph)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+## The set's sides drawn in so their pieces stand inside the picture: as far out as the
+## picture shows at the set's depth, less a margin, never wider than built.
+func _fit_set() -> void:
+	if _set_sides.is_empty() or _stage_size.y < 2.0 or _cam == null:
+		return
+	var f := _framing_far()
+	var eye_z: float = f[1].z + (f[0].z - f[1].z) * close
+	var half := absf(eye_z - SET_Z) * tan(deg_to_rad(_cam.fov * 0.5)) * (_stage_size.x / _stage_size.y)
+	var k := clampf((half - 0.55) / SET_X, 0.62, 1.0)
+	for p in _set_sides:
+		var n: Node3D = p[0]
+		if is_instance_valid(n):
+			n.position.x = float(p[1]) * k
+
+
+func _moment_clear() -> void:
+	_moment_t = -1.0
+	_moment_kind = ""
+	_flare = 0.0
+	_stuck.clear()
+	_books.clear()
+	_fire.clear()
+	_forge_light = null
+	_hot_bar = null
+	_anvil = null
+	_target = null
+	_moment_bits = null
+
+
+## Plays `id`'s moment on their set; false if there is no set to play it on.
+func set_moment(id: String) -> bool:
+	if not set_moments or _place != id or _place_bits == null or _visual == null or show_back:
+		return false
+	if _moment_bits == null or not is_instance_valid(_moment_bits):
+		_moment_bits = Node3D.new()
+		_moment_bits.name = "Moment"
+		_place_bits.add_child(_moment_bits)
+	_moment_kind = id
+	_moment_t = 0.0
+	match id:
+		"knight":
+			_moment_arrow()
+		"barbarian":
+			_moment_forge()
+		"mage":
+			if not _visual.play_named("Spellcast_Raise"):
+				_visual.play_named("Spellcasting")
+			Sfx.play("flutter", 0.6)
+		"rogue":
+			_moment_knife()
+		_:
+			return false
+	return true
+
+
+func _moment_tick(delta: float) -> void:
+	if _flare > 0.0:
+		_flare = maxf(0.0, _flare - delta * 0.75)
+	for f in _fire:
+		var fl: Node3D = f[0]
+		if is_instance_valid(fl):
+			var b: Vector3 = f[1]
+			fl.scale = Vector3(b.x * (1.0 + 0.45 * _flare), b.y * (1.0 + 1.1 * _flare), b.z)
+	if _forge_light != null and is_instance_valid(_forge_light):
+		_forge_light.set_meta("e", _forge_e * (1.0 + 2.2 * _flare))
+	if _hot_bar != null:
+		_hot_bar.emission = Color(1.0, 0.45, 0.12).lerp(Color(1.0, 0.92, 0.7), _flare)
+		_hot_bar.emission_energy_multiplier = 2.5 + 3.0 * _flare
+	if _moment_t < 0.0:
+		return
+	_moment_t += delta
+	if _moment_kind == "mage":
+		_books_fly(_moment_t)
+	if _moment_t > 4.0:
+		_moment_t = -1.0
+
+
+## The Knight: an arrow comes in from the side, he takes it on his shield, it glances off in
+## sparks, spins away and lies on the floor a moment.
+func _moment_arrow() -> void:
+	for n in ["Block_Hit", "Block", "Block_Attack"]:
+		if _visual.play_named(n):
+			break
+	var hit := Vector3(0.42, 1.0, 0.45)
+	for sh in _visual.find_children("*hield*", "MeshInstance3D", true, false):
+		if (sh as Node3D).is_visible_in_tree():
+			hit = _root.to_local((sh as Node3D).global_position) + Vector3(0.0, 0.08, 0.16)
+			break
+	var arrow := Node3D.new()
+	_moment_bits.add_child(arrow)
+	var inner := Node3D.new()
+	inner.rotation.x = -PI * 0.5   # (built pointing up; this points it along the flight)
+	arrow.add_child(inner)
+	var wood := U.mat(Color(0.55, 0.38, 0.22), 0.8)
+	U.cylinder(inner, 0.016, 0.72, wood, Vector3(0, -0.4, 0))
+	U.cone(inner, 0.045, 0.14, U.mat(Color(0.78, 0.8, 0.86), 0.3), Vector3(0, 0.32, 0))
+	for k in 2:   # (the fletching, in red)
+		U.box(inner, Vector3(0.11 if k == 0 else 0.01, 0.16, 0.11 if k == 1 else 0.01), U.mat(Color(0.8, 0.18, 0.14), 0.8), Vector3(0, -0.34, 0))
+	var from := hit + Vector3(2.6, 0.45, 1.5)
+	arrow.position = from
+	arrow.basis = Basis.looking_at(hit - from, Vector3.UP)
+	var tw := arrow.create_tween()   # (bound to the arrow: gone with it if the set changes)
+	tw.tween_interval(0.22)
+	tw.tween_property(arrow, "position", hit, 0.24)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(arrow):
+			return
+		Sfx.play("clink", 0.8)
+		_spark_burst(hit, Color(1.0, 0.85, 0.45), 26, 2.6)
+		_moment_flash(hit, Color(1.0, 0.9, 0.6)))
+	var off := hit + Vector3(0.75, 0.75, 0.55)
+	tw.tween_property(arrow, "position", off, 0.32).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.parallel().tween_property(arrow, "rotation:z", 7.5, 0.7)
+	tw.parallel().tween_property(arrow, "rotation:x", 3.0, 0.7)
+	var down := Vector3(off.x + 0.25, 0.03, off.z + 0.1)
+	tw.tween_property(arrow, "position", down, 0.38).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(arrow):
+			arrow.rotation = Vector3(0.0, 1.2, 0.0))
+	tw.tween_interval(1.4)
+	tw.tween_property(arrow, "scale", Vector3(0.01, 0.01, 0.01), 0.3)
+	tw.tween_callback(arrow.queue_free)
+
+
+## The Barbarian: a great swing, and his forge roars up: the flames leap, the bar on the
+## anvil goes white-hot and the anvil throws a fountain of sparks.
+func _moment_forge() -> void:
+	for n in ["2H_Melee_Attack_Chop", "2H_Melee_Attack_Slice"]:
+		if _visual.play_named(n):
+			break
+	var tw := _moment_bits.create_tween()
+	tw.tween_interval(0.42)
+	tw.tween_callback(func() -> void:
+		_flare = 1.0
+		if _anvil != null and is_instance_valid(_anvil):
+			_moment_flash(_root.to_local(_anvil.to_global(Vector3(0.05, 1.0, 0.2))), Color(1.0, 0.6, 0.25))
+		Sfx.play("ignite", 0.7)
+		Sfx.play("clink", 0.6, 0.7)
+		if _anvil != null and is_instance_valid(_anvil):
+			_spark_burst(_root.to_local(_anvil.to_global(Vector3(0.05, 0.8, 0.0))), Color(1.0, 0.7, 0.25), 70, 4.2)
+		if not _fire.is_empty() and is_instance_valid(_fire[0][0]):
+			var hearth: Node3D = (_fire[0][0] as Node3D).get_parent()
+			_spark_burst(_root.to_local(hearth.to_global(Vector3(0, 0.9, 0))), Color(1.0, 0.55, 0.15), 40, 2.4))
+
+
+## The Mage's books, `t` seconds after she cast: up off the stack, round her on a tilted
+## ring (low in front of her, high behind), each flapping, and back down onto the stack.
+func _books_fly(t: float) -> void:
+	var up := smoothstep(0.15, 0.75, t) * (1.0 - smoothstep(MOMENT_BOOKS - 0.6, MOMENT_BOOKS, t))
+	for i in _books.size():
+		var bk: Node3D = _books[i][0]
+		if not is_instance_valid(bk):
+			continue
+		var home: Transform3D = _books[i][1]
+		if up <= 0.001:
+			bk.transform = home
+			continue
+		var stack := bk.get_parent() as Node3D
+		var a := TAU * float(i) / float(_books.size()) + t * 2.3
+		var p := Vector3(cos(a) * 0.95, 1.25 - 0.5 * sin(a), sin(a) * 0.75 - 0.1)
+		var local := (stack.global_transform.affine_inverse() * _root.global_transform) * p
+		var flap := Basis.from_euler(Vector3(sin(t * 15.0 + i) * 0.55, -a + PI * 0.5, sin(t * 9.0 + i * 1.7) * 0.25))
+		bk.transform = Transform3D(home.basis.slerp(flap, up), home.origin.lerp(local, up))
+
+
+## The Rogue: she throws, and a knife spins into her target and stays there.
+func _moment_knife() -> void:
+	if _target == null or not is_instance_valid(_target):
+		return
+	_visual.play_named("Throw")
+	var ang := randf() * TAU
+	var rr := sqrt(randf()) * 0.17
+	var hit := _root.to_local(_target.to_global(Vector3(cos(ang) * rr, 0.05, sin(ang) * rr)))
+	var from := Vector3(-0.32, 1.25, 0.3)   # (her throwing hand, on the left as you look at her)
+	var knife := Node3D.new()
+	_moment_bits.add_child(knife)
+	var spin := Node3D.new()
+	knife.add_child(spin)
+	var inner := Node3D.new()
+	inner.rotation.x = -PI * 0.5   # (built pointing up; this points it along the flight)
+	spin.add_child(inner)
+	U.box(inner, Vector3(0.05, 0.22, 0.012), U.mat(Color(0.82, 0.84, 0.9), 0.25), Vector3(0, 0.11, 0))
+	U.box(inner, Vector3(0.12, 0.025, 0.03), U.mat(Color(0.75, 0.6, 0.3), 0.4), Vector3.ZERO)
+	U.box(inner, Vector3(0.035, 0.13, 0.035), U.mat(Color(0.2, 0.14, 0.1), 0.8), Vector3(0, -0.075, 0))
+	var dir := (hit - from).normalized()
+	knife.position = from
+	knife.basis = Basis.looking_at(dir, Vector3.UP)
+	knife.scale = Vector3(1.3, 1.3, 1.3)
+	knife.visible = false
+	var tw := knife.create_tween()
+	tw.tween_interval(0.3)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(knife):
+			knife.visible = true
+			Sfx.play("dash", 0.5, 1.3))
+	tw.tween_property(knife, "position", hit - dir * 0.1, 0.2)
+	tw.parallel().tween_property(spin, "rotation:x", -TAU * 2.0, 0.2)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(knife):
+			return
+		spin.rotation.x = 0.0
+		Sfx.play("snap", 0.7, 0.8)
+		_spark_burst(hit, Color(0.7, 0.52, 0.3), 12, 1.2)
+		_stuck.append(knife)
+		if _stuck.size() > 3:
+			var old: Node3D = _stuck.pop_front()
+			if is_instance_valid(old):
+				var ft := old.create_tween()
+				ft.tween_property(old, "position:y", -0.25, 0.4).set_ease(Tween.EASE_IN)
+				ft.tween_callback(old.queue_free))
+
+
+## A flash of light at `at` that fades and is gone (the showcase's own stays till its end).
+func _moment_flash(at: Vector3, c: Color) -> void:
+	if _moment_bits == null or not is_instance_valid(_moment_bits):
+		return
+	var l := OmniLight3D.new()
+	l.light_color = c
+	l.omni_range = 3.2
+	l.light_energy = 3.0
+	l.position = at
+	_moment_bits.add_child(l)
+	var tw := l.create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 0.45).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(l.queue_free)
+
+
+## A burst of sparks at `at` (in the stage's space), thrown up and out, falling as they fade.
+func _spark_burst(at: Vector3, col: Color, n: int, speed: float) -> void:
+	if _moment_bits == null or not is_instance_valid(_moment_bits):
+		return
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.06, 0.06)
+	var sm := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	sm.vertex_color_use_as_albedo = true
+	q.material = sm
+	p.mesh = q
+	p.amount = n
+	p.lifetime = 1.0
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.direction = Vector3.UP
+	p.spread = 55.0
+	p.initial_velocity_min = speed * 0.5
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -6.0, 0)
+	p.damping_min = 0.5
+	p.damping_max = 1.2
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.5
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+	ramp.colors = PackedColorArray([Color(1.0, 0.97, 0.85), col, Color(col.r, col.g * 0.4, col.b * 0.2, 0.0)])
+	p.color_ramp = ramp
+	p.position = at
+	_moment_bits.add_child(p)
+	p.emitting = true
+	get_tree().create_timer(1.4).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.queue_free())
 
 
 ## The Knight's keep: two banners in his colours with a gold lion's ring, and a rack of swords
@@ -600,6 +950,23 @@ func _set_den(root: Node3D, ring: Color) -> void:
 	halo.material_override = halo.material_override
 	_glow_light(pivot, Color(1.0, 0.7, 0.35), 1.6, 3.2, Vector3(0, -0.95, 0.1))
 	_set_anim(pivot, "swing", 0.0)
+	# Version 659 (12-critic review of 633, fix 6: "the Rogue flicks a knife into a crate"):
+	# a round target of sawn wood on a post, by the barrel; her knives stay in it.
+	var tg := Node3D.new()
+	tg.name = "Target"
+	tg.position = Vector3(-SET_X + 0.15, SET_FLOOR, SET_Z - 0.45)
+	tg.rotation.y = 0.45
+	root.add_child(tg)
+	U.box(tg, Vector3(0.09, 1.55, 0.09), dark, Vector3(0, 0.78, -0.08))
+	var face := Node3D.new()
+	face.position = Vector3(0, 1.45, 0)
+	face.rotation.x = PI * 0.5   # (a cylinder on its side: its round face to the front)
+	tg.add_child(face)
+	U.cylinder(face, 0.34, 0.08, wood, Vector3(0, -0.04, 0))
+	for k in 3:   # (painted rings, red and cream, and the bull's eye)
+		var ring_c := Color(0.75, 0.16, 0.12) if k % 2 == 0 else Color(0.92, 0.85, 0.7)
+		U.cylinder(face, 0.27 - 0.085 * k, 0.012, U.mat(ring_c, 0.8), Vector3(0, 0.04 + 0.002 * k, 0))
+	_target = face
 
 
 ## The Barbarian's forge: a fire in a stone hearth spitting embers, an anvil with his hammer
@@ -608,15 +975,32 @@ func _set_forge(root: Node3D, ring: Color) -> void:
 	var stone := U.mat(Color(0.3, 0.27, 0.27), 0.95)
 	var iron := U.mat(Color(0.17, 0.17, 0.2), 0.45)
 	var wood := U.mat(Color(0.42, 0.28, 0.17), 0.85)
-	var hot := U.mat(Color(1.0, 0.45, 0.12), 0.6, 2.5)
 	# the hearth: a ring of stones round glowing coals and flames
+	# Version 659 (12-critic review of 633, fix 6: "the forge fire is three flat orange cones
+	# on a yellow disc"): a bed of dark coals glowing through their cracks, rough stones round
+	# it, and tall licking flames (Flame) that sway and flare, all in one hearth group.
 	var hx := -SET_X
-	U.cylinder(root, 0.62, 0.45, stone, Vector3(hx, SET_FLOOR, SET_Z))
-	U.cylinder(root, 0.5, 0.08, hot, Vector3(hx, SET_FLOOR + 0.42, SET_Z))
-	for k in 3:
-		var f := U.cone(root, 0.22 - 0.04 * k, 0.6 - 0.1 * k, U.unlit(Color(1.0, 0.55 + 0.15 * k, 0.15, 0.75)), Vector3(hx + (k - 1) * 0.18, SET_FLOOR + 0.48, SET_Z + 0.05 * k))
-		_set_anim(f, "bob", k * 2.1)
-	_glow_light(root, Color(1.0, 0.5, 0.18), 2.4, 3.6, Vector3(hx + 0.2, SET_FLOOR + 1.1, SET_Z + 0.4))
+	var hearth := Node3D.new()
+	hearth.name = "Hearth"
+	hearth.position = Vector3(hx, SET_FLOOR, SET_Z)
+	root.add_child(hearth)
+	U.cylinder(hearth, 0.6, 0.36, stone, Vector3.ZERO)
+	for k in 9:   # (the rim's rough stones)
+		var a := TAU * k / 9.0 + 0.2
+		var rs := U.sphere(hearth, 0.15 + 0.03 * (k % 3), stone, Vector3(cos(a) * 0.56, 0.4, sin(a) * 0.56))
+		rs.scale = Vector3(1.2, 0.75, 1.0)
+	U.cylinder(hearth, 0.5, 0.06, U.mat(Color(0.6, 0.13, 0.03), 0.8, 1.6), Vector3(0, 0.36, 0))
+	var coal := U.mat(Color(0.09, 0.06, 0.05), 0.95)
+	var ember := U.mat(Color(1.0, 0.36, 0.08), 0.7, 2.2)
+	for k in 11:
+		var a := TAU * k / 11.0
+		var rr := 0.12 + 0.26 * float((k * 7) % 5) / 4.0
+		U.sphere(hearth, 0.07 + 0.025 * (k % 3), coal if k % 3 != 0 else ember, Vector3(cos(a) * rr, 0.43, sin(a) * rr))
+	_fire.clear()
+	for f in [[Vector3(0.0, 0.42, 0.05), 0.55, 1.15, 0.0], [Vector3(-0.2, 0.42, -0.05), 0.42, 0.85, 1.7], [Vector3(0.21, 0.42, -0.02), 0.4, 0.8, 3.1], [Vector3(0.02, 0.42, 0.16), 0.3, 0.6, 4.4]]:
+		var fl := _flame(hearth, f[0], f[1], f[2], f[3])
+		_fire.append([fl, fl.scale])
+	_forge_light = _glow_light(hearth, Color(1.0, 0.5, 0.18), 2.4, 3.6, Vector3(0.2, 1.1, 0.4))
 	var em := CPUParticles3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.05, 0.05)
@@ -634,8 +1018,8 @@ func _set_forge(root: Node3D, ring: Color) -> void:
 	em.gravity = Vector3(0, 0.15, 0)
 	em.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	em.emission_sphere_radius = 0.3
-	em.position = Vector3(hx, SET_FLOOR + 0.7, SET_Z)
-	root.add_child(em)
+	em.position = Vector3(0, 0.9, 0)
+	hearth.add_child(em)
 	# the anvil and his hammer
 	var av := Node3D.new()
 	av.position = Vector3(SET_X - 0.05, SET_FLOOR, SET_Z + 0.1)
@@ -653,7 +1037,9 @@ func _set_forge(root: Node3D, ring: Color) -> void:
 	av.add_child(ham)
 	U.cylinder(ham, 0.035, 0.95, wood, Vector3.ZERO)
 	U.box(ham, Vector3(0.3, 0.17, 0.17), iron, Vector3(0, 0.95, 0))
-	U.box(av, Vector3(0.5, 0.04, 0.3), hot, Vector3(0.05, 0.76, 0))   # (a bar of red-hot iron on it)
+	_hot_bar = U.mat(Color(1.0, 0.45, 0.12), 0.6, 2.5).duplicate() as StandardMaterial3D   # (v659: its own, it flashes white in the moment)
+	U.box(av, Vector3(0.5, 0.04, 0.3), _hot_bar, Vector3(0.05, 0.76, 0))   # (a bar of red-hot iron on it)
+	_anvil = av
 	# the stump with an axe bitten in
 	var st := U.cylinder(root, 0.36, 0.5, wood, Vector3(SET_X + 0.55, SET_FLOOR, SET_Z - 0.85))
 	st.scale = Vector3(1, 1, 1)
@@ -718,6 +1104,22 @@ func _set_study(root: Node3D, ring: Color) -> void:
 	U.box(hinge, Vector3(0.27, 0.008, 0.36), paper, Vector3(0.14, 0, 0))
 	_set_anim(hinge, "page", 0.0)
 	_set_anim(book, "bob", 0.5)
+	# Version 659 (12-critic review of 633, fix 6: "the Mage's books fly"): a stack of her
+	# books on the floor by the lectern; when she casts, they rise and wheel round her.
+	var stack := Node3D.new()
+	stack.name = "Books"
+	stack.position = Vector3(lx + 0.5, SET_FLOOR, SET_Z + 0.4)
+	root.add_child(stack)
+	_books.clear()
+	var covers := [Color(0.62, 0.14, 0.16), Color(0.14, 0.42, 0.46), Color(ring.r * 0.55, ring.g * 0.45, ring.b * 0.85), Color(0.22, 0.4, 0.18), Color(0.66, 0.46, 0.16)]
+	for k in covers.size():
+		var bk := Node3D.new()
+		bk.position = Vector3(0.03 * sin(k * 2.3), 0.045 + 0.085 * k, 0.03 * cos(k * 1.7))
+		bk.rotation.y = 0.5 * sin(k * 1.9)
+		stack.add_child(bk)
+		U.box(bk, Vector3(0.36, 0.08, 0.27), U.mat(covers[k], 0.75), Vector3.ZERO)
+		U.box(bk, Vector3(0.33, 0.06, 0.28), paper, Vector3(0.02, 0, 0))
+		_books.append([bk, bk.transform])
 	var bg := U.sphere(book, 0.3, U.unlit(Color(glow, 0.18)), Vector3(0, 0.05, 0))
 	bg.scale = Vector3(1, 0.5, 1)
 	# candles floating in the air behind
@@ -1640,7 +2042,8 @@ func _process(delta: float) -> void:
 			var a := String(_visual._anim.current_animation)
 			if a == "" or a.begins_with("stage/") or a == str(_visual._anim_names.get("idle", "")):
 				var hid := str(_def.get("id", ""))
-				_visual.play_named(str(IDLE_MOVE_OPEN.get(hid, IDLE_MOVE.get(hid, ""))) if (hid == "knight" and not knight_block) else str(IDLE_MOVE.get(hid, "")))
+				if not set_moment(hid):   # (v659: on the Heroes screen, a moment on their set)
+					_visual.play_named(str(IDLE_MOVE_OPEN.get(hid, IDLE_MOVE.get(hid, ""))) if (hid == "knight" and not knight_block) else str(IDLE_MOVE.get(hid, "")))
 	var target := _rest() + sin(_time * 0.6) * (0.55 if show_back else 0.4)
 	_pivot.rotation.y = lerp_angle(_pivot.rotation.y, target, minf(1.0, delta * 2.0))
 
