@@ -168,6 +168,12 @@ var _wave_now := 0
 var _wave_total := 0
 var _banner_time := 0.0
 var _shown_hp := 1.0
+var _hp_trail: Panel
+var _hp_hold := 0.0
+var _hp_last := 1.0
+var _phase_link: HudKit.PhaseLink
+var _room_age := 0.0
+const ROOM_TAG_TIME := 4.0   # v614: the floor and room plate shows this long at a room's start
 
 var _stick: Joystick
 var _stick_touch := -1
@@ -332,7 +338,8 @@ const CHAIN_PILL_W := 96.0
 ## Coins, the wave and full health show only when they change, then fade (seconds).
 const QUIET_AFTER := 3.0
 var _coins_quiet := 0.0
-var _chain_slide := 1.0   # 1 = the chain stands right of the coins, 0 = under the health bar
+var _chain_slide := 1.0   # (v614: no longer used; the chain stays in its slot)
+var _coins_fit := ""
 var _wave_quiet := 0.0
 var _coins_last := ""   # v392: 200 -> 216, the score on one line
 var _chain_label: Label
@@ -949,8 +956,15 @@ static func draw_round_button(c: CanvasItem, centre: Vector2, r: float, face: Co
 		var a := PI + PI * i / 16.0
 		cap.append(centre + Vector2(cos(a) * r * 0.8, sin(a) * r * 0.72 - r * 0.02))
 	c.draw_colored_polygon(cap, Color(1, 1, 1, 0.16 if lit else 0.06))
-	c.draw_arc(centre, r, 0.0, TAU, 48, INK, 3.5, true)
-	c.draw_arc(centre + Vector2(0, 4), r, 0.15, PI - 0.15, 32, INK, 3.5, true)
+	# Version 614 (review of 609, fix 2: one frame family): a bone rim inside an iron collar
+	# with four bone rivets, as on the health bar, the boss plate and pause.
+	c.draw_arc(centre + Vector2(0, 4), r, 0.15, PI - 0.15, 32, HudKit.IRON_LIP, 3.5, true)
+	c.draw_arc(centre, r + 3.5, 0.0, TAU, 56, Color(HudKit.IRON.r, HudKit.IRON.g, HudKit.IRON.b, 0.95), 6.0, true)
+	c.draw_arc(centre, r + 0.5, 0.0, TAU, 56, HudKit.BONE if lit else HudKit.BONE_SHADE, 2.6, true)
+	c.draw_arc(centre, r + 6.8, 0.0, TAU, 56, Color(0, 0, 0, 0.45), 1.5, true)
+	for k in 4:
+		var a := PI * 0.25 + PI * 0.5 * k
+		HudKit.rivet(c, centre + Vector2(cos(a), sin(a)) * (r + 3.5), 2.2)
 
 
 ## A little gold coin drawn with a rounded box.
@@ -1002,17 +1016,12 @@ static func coin_row(text_size: int, parent: Control, centered := false) -> Labe
 ## A chunky bar (the hero's health, a boss's health): a dark rounded trough with an ink
 ## edge, a glossy fill with a darker lip under it. Returns the fill; its anchor_right is
 ## how full the bar is.
-func _bar(parent: Control, fill_col: Color) -> Control:
+func _bar(parent: Control, fill_col: Color, notches := 0) -> Control:
 	var frame := Panel.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fb := StyleBoxFlat.new()
-	fb.bg_color = Color(0.12, 0.08, 0.16, 0.92)
-	fb.border_color = INK
-	fb.set_border_width_all(3)
-	fb.set_corner_radius_all(10)
-	fb.shadow_color = Color(0, 0, 0, 0.35)
-	fb.shadow_size = 2
-	fb.shadow_offset = Vector2(0, 3)
+	# Version 614 (review of 609, fix 2: "a flat red strip"): the bar is an iron plate with a
+	# bone rim (HudKit), like every other piece of the fight's HUD.
+	var fb := HudKit.plate_box(10, 0.94, 3)
 	frame.add_theme_stylebox_override("panel", fb)
 	parent.add_child(frame)
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1044,6 +1053,19 @@ func _bar(parent: Control, fill_col: Color) -> Control:
 	shine.offset_right = -4
 	shine.offset_top = 2
 	shine.offset_bottom = 5
+	# (v614: notches cut across the fill, so a quarter of health reads at a glance)
+	for i in range(1, notches):
+		var cut := ColorRect.new()
+		cut.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cut.color = Color(HudKit.IRON_LIP.r, HudKit.IRON_LIP.g, HudKit.IRON_LIP.b, 0.7)
+		cut.anchor_left = float(i) / notches
+		cut.anchor_right = cut.anchor_left
+		cut.anchor_bottom = 1.0
+		cut.offset_left = -1.5
+		cut.offset_right = 1.5
+		cut.offset_top = 2.0
+		cut.offset_bottom = -2.0
+		trough.add_child(cut)
 	return fill
 
 
@@ -1087,7 +1109,19 @@ func _build_hud() -> void:
 	hp.position = Vector2(46, 14)
 	hp.size = Vector2(212, 36)
 	root.add_child(hp)
-	_hp_fill = _bar(hp, Color(0.92, 0.2, 0.24))
+	_hp_fill = _bar(hp, Color(0.92, 0.2, 0.24), 4)
+	# Version 614 (fix 2): a pale trail behind the fill waits a moment after a hit, then
+	# slides down, so a hit shows as a chunk coming off (as on the boss bar).
+	_hp_trail = Panel.new()
+	_hp_trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var htsb := StyleBoxFlat.new()
+	htsb.bg_color = Color(1.0, 0.93, 0.85, 0.92)
+	htsb.set_corner_radius_all(6)
+	_hp_trail.add_theme_stylebox_override("panel", htsb)
+	_hp_fill.get_parent().add_child(_hp_trail)
+	_hp_fill.get_parent().move_child(_hp_trail, 0)
+	_hp_trail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	HudKit.trim(hp.get_child(0) as Control, 0.0, 0.0, true)
 	_hp_label = label("100 / 100", 20)
 	chunky(_hp_label.label_settings)
 	_hp_label.label_settings.outline_size = 5
@@ -1169,11 +1203,11 @@ func _build_hud() -> void:
 	# Version 471 (review of 469, fix 2): a soft dark plate behind the floor and wave words,
 	# hugging the words (skeletons walked under them: "WAVE 1/3" across the Page Wraith's face).
 	for l: Label in [_room_label, _wave_label]:
-		var pl := StyleBoxFlat.new()
-		pl.bg_color = Color(0.03, 0.02, 0.06, 0.5)
-		pl.set_corner_radius_all(10)
-		pl.content_margin_left = 10
-		pl.content_margin_right = 10
+		var pl := HudKit.plate_box(10, 0.8, 2)   # (v614, fix 2: the kit's plate)
+		pl.shadow_size = 2
+		pl.content_margin_left = 14
+		pl.content_margin_right = 14
+		HudKit.trim(l, 6.0, 2.1)
 		l.add_theme_stylebox_override("normal", pl)
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -1235,13 +1269,19 @@ func _build_hud() -> void:
 	_pause_button.add_theme_font_override("font", UI_FONT)
 	_pause_button.add_theme_constant_override("outline_size", 6)
 	_pause_button.add_theme_color_override("font_outline_color", INK)
-	paint(_pause_button, "slate")
+	# Version 614 (review of 609, fix 2: "pause a grey box"): an iron plate with a bone rim and
+	# rivets, bone-white bars, the same family as the health bar and the boss plate.
 	for st in ["normal", "hover", "pressed"]:
-		var pb := _pause_button.get_theme_stylebox(st).duplicate() as StyleBoxFlat
-		pb.set_corner_radius_all(16)
+		var pb := HudKit.plate_box(16, 0.92 if st != "pressed" else 1.0, 3)
+		if st == "pressed":
+			pb.bg_color = HudKit.IRON_LIP
 		pb.content_margin_left = 0
 		pb.content_margin_right = 0
 		_pause_button.add_theme_stylebox_override(st, pb)
+	for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		_pause_button.add_theme_color_override(cn, HudKit.BONE)
+	_pause_button.add_theme_color_override("font_outline_color", HudKit.IRON_LIP)
+	HudKit.trim(_pause_button, 9.0, 2.6)
 	squash(_pause_button)
 	_pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_pause_button.offset_left = -78   # 64 x 64 (version 147; 60 in version 125, audit #9): a thumb-sized target
@@ -1281,7 +1321,7 @@ func _build_hud() -> void:
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_boss_box.offset_left = 30
-	_boss_box.offset_right = -30
+	_boss_box.offset_right = -96   # (v614: clear of the pause button; was -30)
 	_boss_box.offset_top = 60
 	_boss_box.offset_bottom = 112
 	root.add_child(_boss_box)
@@ -1289,12 +1329,9 @@ func _build_hud() -> void:
 	# bright boss or a flash behind never washes the bar out (the Lich's did, mid-fight).
 	var plate := Panel.new()
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var plsb := StyleBoxFlat.new()
-	plsb.bg_color = Color(0.05, 0.02, 0.05, 0.9)
-	plsb.set_corner_radius_all(14)
-	plsb.border_color = Color(1.0, 0.8, 0.6, 0.35)
-	plsb.set_border_width_all(2)
+	var plsb := HudKit.plate_box(14, 0.92, 2)   # (v614, fix 2: the kit's plate)
 	plate.add_theme_stylebox_override("panel", plsb)
+	HudKit.trim(plate, 8.0, 2.4)
 	plate.set_anchors_preset(Control.PRESET_FULL_RECT)
 	plate.offset_left = -10
 	plate.offset_right = 10
@@ -1348,19 +1385,17 @@ func _build_hud() -> void:
 	# Version 431 (re-review of v428, fix 2): only inside the bar now, a dark cut with a pale
 	# line in it. The v389 diamond under the bar and the v413 tick ran from the boss's name
 	# down past the bar, "a pin through the name".
-	for d: Array in [[3.0, Color(0.1, 0.02, 0.03, 0.9)], [1.0, Color(1.0, 0.95, 0.8)]]:
-		var w: float = d[0]
-		var tick := ColorRect.new()
-		tick.color = d[1]
-		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tick.anchor_left = 0.5
-		tick.anchor_right = 0.5
-		tick.anchor_bottom = 1.0
-		tick.offset_left = -w
-		tick.offset_right = w
-		tick.offset_top = 5.0
-		tick.offset_bottom = -5.0
-		bar_holder.add_child(tick)
+	# Version 614 (review of 609, fix 2: "chain-link phase notches"): the half mark is a bone
+	# chain link across the bar, which snaps open when Phase 2 begins.
+	_phase_link = HudKit.PhaseLink.new()
+	_phase_link.anchor_left = 0.5
+	_phase_link.anchor_right = 0.5
+	_phase_link.anchor_bottom = 1.0
+	_phase_link.offset_left = -15.0
+	_phase_link.offset_right = 15.0
+	_phase_link.offset_top = -4.0
+	_phase_link.offset_bottom = 4.0
+	bar_holder.add_child(_phase_link)
 	_boss_flash = ColorRect.new()
 	_boss_flash.color = Color(1, 1, 1, 0)
 	_boss_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1426,11 +1461,7 @@ func _build_hud() -> void:
 	var pill := Panel.new()
 	_chain_pill = pill
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.03, 0.02, 0.06, 0.72)   # v386: was 0.42, the bones were lost on the floor
-	psb.set_corner_radius_all(16)
-	psb.border_color = Color(1.0, 0.85, 0.55, 0.28)
-	psb.set_border_width_all(2)
+	var psb := HudKit.plate_box(16, 0.86, 2)   # (v614, fix 2: the kit's plate)
 	pill.add_theme_stylebox_override("panel", psb)
 	pill.position = Vector2(-4, -2)
 	pill.size = Vector2(CHAIN_PILL_W, CHAIN_H + 4)
@@ -1701,8 +1732,7 @@ func phase_banner(move: String, col := Color(1.0, 0.3, 0.2)) -> void:
 		_phase_strip_show(move, col)
 		_boss_flash.color.a = 0.85 * Game.flash_scale
 		create_tween().tween_property(_boss_flash, "color:a", 0.0, 0.25)
-		_boss_name.label_settings.font_color = Color(1.0, 0.35, 0.3)
-		return
+		return   # (v614: the name keeps its colour; the half link snapping tells Phase 2)
 	_phase_sub.text = ("NEW ATTACK: " + move.to_upper()) if move != "" else ""
 	(_phase_box.get_child(0).get_theme_stylebox("panel") as StyleBoxFlat).border_color = col
 	_phase_title.label_settings.outline_color = col.darkened(0.55)
@@ -5190,7 +5220,9 @@ func _process(delta: float) -> void:
 		# (v528: with the coins faded the chain slides in under the health bar, no gap)
 		# Version 540 (review of 539): the chain slides by its own clock, and the coins wait
 		# until it is aside (it slid out as they faded in, and "x1.9" sat on "105").
-		_chain_box.position.x = lerpf(64.0, CHAIN_X, _chain_slide)
+		# Version 614 (review of 609, fix 2: "the xN pill slides right when coins appear":
+		# fixed slots): the chain always stands in its own slot; the coins have theirs.
+		_chain_box.position.x = CHAIN_X
 	# Version 404: in a boss fight the coins sit in the boss plate's top left corner (under
 	# the plate they were hidden), beside the boss's name.
 	# Version 431 (re-review of v428, fix 2): in a boss fight the coins step aside (they sat
@@ -5203,15 +5235,20 @@ func _process(delta: float) -> void:
 			_coins_quiet = 0.0
 		_coins_quiet += delta
 		var coins_want := 0.0 if _boss_box.visible or (_coins_quiet > QUIET_AFTER and Game.state == Game.State.PLAYING) else 1.0
-		if CHAIN_ONLY:
-			var slide_want := 1.0 if coins_want > 0.0 or _coins_box.modulate.a > 0.0 else 0.0
-			# (no wait when the chain is not showing: it slides unseen)
-			var slide_rate := 60.0 if _chain_box.modulate.a < 0.02 else 7.0
-			_chain_slide = move_toward(_chain_slide, slide_want, delta * slide_rate)
-			if _chain_slide < 1.0:
-				coins_want = 0.0
+		if _coins_fit != _coin_label.text:
+			# (v614: a long count shrinks to fit its slot, clear of the chain's)
+			_coins_fit = _coin_label.text
+			var cf: Font = _coin_label.label_settings.font if _coin_label.label_settings.font else ThemeDB.fallback_font
+			var cw: float = cf.get_string_size(_coins_fit, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+			_coin_label.label_settings.font_size = clampi(floori(24.0 * minf(1.0, 58.0 / maxf(cw, 1.0))), 15, 24)
 		_coins_box.modulate.a = move_toward(_coins_box.modulate.a, coins_want, delta * (4.0 if coins_want > 0.0 else 2.0))
 		_coins_box.visible = _coins_box.modulate.a > 0.01
+	# Version 614 (review of 609, fix 2: "F9 · Room 1/5 stays up every frame"): the floor and
+	# room plate shows at the room's start, then steps out of the fight.
+	if Game.state == Game.State.PLAYING:
+		_room_age += delta
+	var room_want := 1.0 if _room_age < ROOM_TAG_TIME or Game.state != Game.State.PLAYING else 0.0
+	_room_label.modulate.a = move_toward(_room_label.modulate.a, room_want, delta * (4.0 if room_want > 0.0 else 1.5))
 	# Hidden behind the pause menu, where it would cross "Paused".
 	var meter := Game.chain_unlocked() and Game.state in [Game.State.PLAYING, Game.State.UPGRADE]
 	# With no chain going it stays faint (it sits over the far end of the room).
@@ -5328,8 +5365,18 @@ func _process(delta: float) -> void:
 		_release_stick()
 	var hero := Game.hero
 	if hero:
-		_shown_hp = move_toward(_shown_hp, hero.health / hero.max_health, delta * 1.5)
+		# Version 614 (fix 2): the fill drops at once and the pale trail follows after a moment
+		# (a heal still fills smoothly).
+		var kh := clampf(hero.health / maxf(hero.max_health, 1.0), 0.0, 1.0)
+		if kh < _hp_last - 0.0005:
+			_hp_hold = 0.45
+		_hp_last = kh
+		_shown_hp = kh if kh < _shown_hp else move_toward(_shown_hp, kh, delta * 1.5)
 		_hp_fill.anchor_right = clampf(_shown_hp, 0.0, 1.0)
+		_hp_hold -= delta
+		if _hp_hold <= 0.0:
+			_hp_trail.anchor_right = move_toward(_hp_trail.anchor_right, _shown_hp, delta * 0.9)
+		_hp_trail.anchor_right = maxf(_hp_trail.anchor_right, _shown_hp)
 		var hp_text := Vector2i(ceili(hero.health), roundi(hero.max_health))
 		if hp_text != _hp_shown:   # format the text only when the numbers change
 			_hp_shown = hp_text
@@ -5369,17 +5416,19 @@ func _process(delta: float) -> void:
 			_boss_trail.anchor_right = move_toward(_boss_trail.anchor_right, k, delta * 0.4)
 		_boss_trail.anchor_right = maxf(_boss_trail.anchor_right, k)
 		# Version 424 (fix 4): how much is left as a share ("62%"); the raw 51,168 barely moved.
-		_boss_hp.text = "%d%%" % ceili(k * 100.0)
-		# Version 600 (12-critic review of 598, fix 2: "the bar reads 100% for five frames while
-		# 17s land on the Forgemaster: hits look like they do nothing"): near the top a tenth
-		# shows, so every early hit moves the number (99.6%).
-		if k > 0.9 and k < 0.9995:
-			_boss_hp.text = "%.1f%%" % (ceilf(k * 1000.0) / 10.0)
+		# Version 614 (review of 609, fix 2: "decimals (91.0%) next to whole numbers (86%)"):
+		# whole numbers only, rounded down, so the first hit already reads 99% (v600's reason
+		# for the tenths) and only an untouched boss shows 100%.
+		_boss_hp.text = "%d%%" % (100 if k >= 0.9995 else clampi(floori(k * 100.0), 1 if k > 0.0 else 0, 99))
 		var two := k <= 0.5
+		var snap := 1.0 if two else 0.0
+		if not is_equal_approx(_phase_link.broken, snap):
+			_phase_link.broken = move_toward(_phase_link.broken, snap, delta * 6.0)
+			_phase_link.queue_redraw()
 		if _boss_phase.text != ("PHASE 2" if two else "PHASE 1"):
 			_boss_phase.text = "PHASE 2" if two else "PHASE 1"
 			# (a pale yellow over the dark edge: red on the red bar could not be read)
-			_boss_phase.label_settings.font_color = Color(1.0, 0.97, 0.55) if two else Color(1.0, 0.82, 0.45)
+			_boss_phase.label_settings.font_color = HudKit.BONE   # (v614: one colour every phase)
 	if _banner_time > 0.0:
 		_banner_time -= delta
 		_banner.modulate.a = clampf(_banner_time / 0.4, 0.0, 1.0)
@@ -5462,6 +5511,8 @@ func _see_through(delta: float) -> void:
 # ---------------------------------------------------------------- API used by game.gd
 
 func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
+	_room_age = 0.0
+	_room_label.modulate.a = 1.0
 	_room_label.text = "Boss" if boss else "Room %d / %d" % [index, total]
 	_room_text = "Boss room" if boss else _room_label.text
 	var heroic := Game.curses.has("heroic")

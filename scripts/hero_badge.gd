@@ -43,8 +43,15 @@ void fragment() {
 	_rim.draw.connect(func():
 		var cc := _rim.size * 0.5
 		var rr := minf(_rim.size.x, _rim.size.y) * 0.5
-		_rim.draw_arc(cc, rr * 0.93, 0.0, TAU, 40, _ring.lightened(0.25), 3.5, true)
-		_rim.draw_arc(cc, rr, 0.0, TAU, 40, Hud.INK, 3.0, true))
+		_rim.draw_arc(cc, rr * 0.9, 0.0, TAU, 40, _ring.lightened(0.25), 3.0, true)
+		# Version 614 (review of 609, fix 2: one bone-and-iron family): an iron collar with a
+		# bone rim and four bone rivets round the face, like the bar it sits on.
+		_rim.draw_arc(cc, rr - 1.5, 0.0, TAU, 48, HudKit.IRON, 5.0, true)
+		_rim.draw_arc(cc, rr * 0.82, 0.0, TAU, 48, HudKit.BONE, 1.6, true)
+		_rim.draw_arc(cc, rr + 0.5, 0.0, TAU, 48, HudKit.BONE, 2.0, true)
+		for k in 4:
+			var a := PI * 0.25 + PI * 0.5 * k
+			HudKit.rivet(_rim, cc + Vector2(cos(a), sin(a)) * (rr - 1.5), 2.0))
 	add_child(_rim)
 	resized.connect(_fit)
 	_fit()
