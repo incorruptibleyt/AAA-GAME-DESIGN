@@ -484,9 +484,16 @@ func _card(it: Dictionary) -> Button:
 	v.add_child(Hud.label(state, 15, Hud.GOLD if worn else (Color(0.45, 0.85, 0.5) if got else (Color(1.0, 0.8, 0.5) if paid else DIM))))
 	# Version 226: a card with more lines than fit grows taller instead of letting the last
 	# line fall out below it (a long name on two lines, or several tags).
+	# (v646, the phone-shape check: the hook held the card and its lines themselves, and a card
+	# being freed fires it once more as its lines go: 40 engine errors per tab closed. It holds
+	# weak references now.)
+	var wb: WeakRef = weakref(b)
+	var wv: WeakRef = weakref(v)
 	var fit := func():
-		if is_instance_valid(b) and is_instance_valid(v):
-			b.custom_minimum_size.y = maxf(180.0, v.get_combined_minimum_size().y + 12.0)
+		var cb: Button = wb.get_ref()
+		var cv: Control = wv.get_ref()
+		if cb != null and cv != null and not cb.is_queued_for_deletion():
+			cb.custom_minimum_size.y = maxf(180.0, cv.get_combined_minimum_size().y + 12.0)
 	v.minimum_size_changed.connect(fit)
 	# (v470, review of 469 fix 1: the lines were all in before the hook was joined, so a card
 	# whose name wrapped kept 180 px and its last line, "WEARING", fell out under the edge)

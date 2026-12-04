@@ -4784,7 +4784,9 @@ func _build_daily() -> void:
 		else:
 			pass_pressed.emit())
 	col.add_child(_centered(_daily_go))
-	_daily_next = label("", 16, Color(0.65, 0.63, 0.7))
+	_daily_next = label("", 16, Color(0.92, 0.9, 0.96))
+	_daily_next.label_settings.outline_size = 7   # (v646, the phone-shape check: on wide phones the line sits on the bronze sundial; grey on brown was hard to read)
+	_daily_next.label_settings.outline_color = Color(0.04, 0.02, 0.06, 0.95)
 	col.add_child(_daily_next)
 	_daily_board = button("TODAY'S LEADERBOARD", 22, Color(0.05, 0.2, 0.1, 0.97), Color(0.5, 1.0, 0.65))
 	_daily_board.custom_minimum_size = Vector2(340, 66)
@@ -5423,30 +5425,44 @@ func _fly_to_tray(i: int) -> void:
 	# Version 598 (review of 582, fix 10: "the icon lands on YOUR BLESSINGS and covers 'OUR'"):
 	# the row was not laid out yet when its slot was measured (the panel had only just shown),
 	# so the badge flew to the words. It follows the slot where it is on each frame now.
+	# (v646, the phone-shape check: these two held the badge and its slot themselves; a row
+	# rebuilt under them (the cards closed) was an engine error. They hold weak references.)
+	var wfly: WeakRef = weakref(fly)
+	var wslot: WeakRef = weakref(slot)
 	tw.tween_method(func(k: float):
-		if is_instance_valid(fly):
-			var goal := slot.get_global_rect().get_center() if is_instance_valid(slot) else to
-			fly.global_position = from.lerp(goal, k) - fly.size * 0.5, 0.0, 1.0, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		var f: Control = wfly.get_ref()
+		if f != null:
+			var sl: Control = wslot.get_ref()
+			var goal := sl.get_global_rect().get_center() if sl != null else to
+			f.global_position = from.lerp(goal, k) - f.size * 0.5, 0.0, 1.0, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(fly, "scale", Vector2(0.62 / 1.85, 0.62 / 1.85), 0.22).set_ease(Tween.EASE_OUT)   # (v437: shrinks early, so it never lands as a big disc over the YOUR BLESSINGS words)
 	tw.chain().tween_callback(func():
 		Sfx.play("chest_tick", 0.8, 1.5)
-		if is_instance_valid(fly):
-			fly.queue_free()
-		if is_instance_valid(slot):
+		var f: Control = wfly.get_ref()
+		if f != null:
+			f.queue_free()
+		var sl: Control = wslot.get_ref()
+		if sl != null:
 			var ic := BlessingIcon.new()
 			ic.show_for(u)
 			ic.scale = Vector2(0.62, 0.62)
-			slot.add_child(ic)
-			slot.pivot_offset = Vector2(20, 20)
-			slot.scale = Vector2(1.15, 1.15)
-			var pop := slot.create_tween()
+			sl.add_child(ic)
+			sl.pivot_offset = Vector2(20, 20)
+			sl.scale = Vector2(1.15, 1.15)
+			var pop := sl.create_tween()
 			pop.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-			pop.tween_property(slot, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+			pop.tween_property(sl, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
 	tw.chain().tween_interval(0.16)
+	var wsrc: WeakRef = weakref(src)
+	var wb: WeakRef = weakref(b)
 	tw.chain().tween_callback(func():
 		_cards_picking = false
-		src.visible = true
-		b.scale = Vector2.ONE
+		var sr: CanvasItem = wsrc.get_ref()
+		if sr != null:
+			sr.visible = true
+		var bb: Control = wb.get_ref()
+		if bb != null:
+			bb.scale = Vector2.ONE
 		if _cards_box.visible:   # (not if something closed the cards meanwhile)
 			_cards_box.visible = false
 			card_picked.emit(i))
@@ -8138,7 +8154,10 @@ static func grid_cols(width: float, base := 3) -> int:
 ## Version 618 (12-critic review of 609, fix 2, phone shapes: "tall Armory: the panel is
 ## stretched over an empty quarter"): when the Vault's badges don't fill their window, each
 ## row grows taller and its picture bigger until they do.
-func _fit_badges(grid: GridContainer) -> void:
+func _fit_badges(grid_ref) -> void:   # (v646: untyped, a grid freed before the deferred call came in was an engine error)
+	if not is_instance_valid(grid_ref):
+		return
+	var grid := grid_ref as GridContainer
 	await get_tree().process_frame
 	if not is_instance_valid(grid) or not grid.is_visible_in_tree():
 		return

@@ -644,6 +644,7 @@ func _seal_moment(coins_left: int) -> void:
 	_action.disabled = true
 	_save_bar.visible = false
 	_head.text = "BREAKING THE SEAL"
+	_count.modulate.a = 0.0   # (v646, the phone-shape check: the seal's chains ran through the line under the title)
 	_rarity.modulate.a = 0.0
 	_prize.modulate.a = 0.0
 	_look.modulate = Color(0.4, 0.38, 0.45)
@@ -1428,7 +1429,7 @@ func _reveal() -> void:
 		_one_by_one += 1
 		_one_by_one_coins += int(_result.get("coins", 0))
 		if _one_by_one >= 2 and _one_by_one_coins > 0:
-			_prize_extra += "\n%d opened  ·  +%s coins so far" % [_one_by_one, Hud.thousands(_one_by_one_coins)]
+			_prize_extra += "\n%d opened  ·  +%s coins" % [_one_by_one, Hud.thousands(_one_by_one_coins)]   # (v646: "so far" left "far" alone on a line of its own)
 	_prize.label_settings.font_color = Hud.GOLD if _result.get("kind", "") == "coins" else c.lightened(0.35)
 	_prize.label_settings.font_size = 34 if _result.get("kind", "") == "coins" else 22
 	if big:
@@ -1853,6 +1854,8 @@ func _stage_light(delta: float) -> void:
 	_place_purse()
 	# The prize hangs where the two small lines above the chest are: they make room for it.
 	var room := 0.0 if _staged and _step == Step.OPEN and _art.visible and not _feat_mode and _offer.is_empty() else 1.0
+	if _seal != null and is_instance_valid(_seal) and _seal.broken < 0.5:
+		room = 0.0   # (v646: and so does the line under the title while the Vault's seal is up)
 	_count.modulate.a = move_toward(_count.modulate.a, room, delta * 6.0)
 	_pity.modulate.a = _count.modulate.a
 	var shade := 1.0 if _staged and _step == Step.OPEN and not _await_reveal and _chest.visible and _chest.holds_look() else 0.0
