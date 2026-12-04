@@ -2766,12 +2766,18 @@ static func _near(out: Array, c: Vector2i, chars: String) -> bool:
 ## Version 631 (12-critic review of 609, fix 6): room `index` of floor `floor_num`'s plan.
 ## The first, third and fifth rooms take the shared plans in turn as before (room 1 the same
 ## as since v549); the second and fourth take the place's own two (PlacePlans).
+## Version 649 (12-critic review of 633, fix 3, "rooms 1, 3 and 5 of every place get their own
+## plan around a big structure; the shared pit and chasm retire"): the first, third and
+## fifth rooms take the place's three big-structure rooms (PlacePlans.BIG) instead.
 static func plan_for(index: int, floor_num: int) -> String:
 	var set := plan_set()
 	var own := PlacePlans.own()
 	if own.size() < 2:
 		return set[(index + floor_num) % set.size()]
+	var big := PlacePlans.big()
 	var order := [set[floor_num % set.size()], own[0], set[(floor_num + 1) % set.size()], own[1], set[(floor_num + 2) % set.size()]]
+	if big.size() >= 3:
+		order = [big[0], own[0], big[1], own[1], big[2]]
 	return order[index % order.size()]
 
 
