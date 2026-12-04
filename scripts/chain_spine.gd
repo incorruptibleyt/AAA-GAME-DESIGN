@@ -16,6 +16,19 @@ var drain := 0.0          # 0..1, how long the chain has left
 var bar := false
 var _shards: Array = []   # {p, v, rot, spin, col, life}
 var _pop := 0.0
+## Version 615 (12-critic review of 609, fix 2: "the chain multiplier, the game's namesake, is a
+## grey x2.2 chip with a thin timer line"; "make it a real bone-chain meter that grows a link
+## per kill, glows at high counts and visibly snaps"): the fight's meter is a chain of bone
+## links beside the big number. One link per kill (every 0.1 of chain), up to MAX_LINKS; the
+## links glow in the chain's colour, cool from the far end as its time runs out (a fuse
+## burning back along the chain), and when it breaks every link snaps in two and falls.
+var links := false
+const MAX_LINKS := 20
+const LINK_H := 24.0
+var _count := 0
+var _w := 0.0          # the shown length of the chain (eases toward the real one)
+var _new_pop := 0.0    # the newest link's pop
+var _halves: Array = []   # {p, v, rot, spin, col, life, side, rx, ry}
 
 
 ## (Version 416, re-review of v410 fix 6: gold by x1.25, not still bone-white, so the number
@@ -40,10 +53,43 @@ func set_chain(m: float) -> void:
 	if m > mult + 0.01:
 		_pop = 1.0
 	mult = m
+	if links:
+		var n := clampi(roundi((m - 1.0) / 0.1), 0, MAX_LINKS)
+		if n > _count:
+			_new_pop = 1.0
+		_count = n
+
+
+## The gap between links: closer together as the chain grows, so all of them fit.
+func pitch() -> float:
+	return lerpf(11.0, 8.0, clampf((_count - 8.0) / 12.0, 0.0, 1.0))
+
+
+## How long the chain of links is now (the HUD sizes its plate to it).
+func chain_width() -> float:
+	return _w
+
+
+func _link_x(i: int, p: float) -> float:
+	return 10.0 + p * i
 
 
 ## Every lit vertebra flies apart.
 func shatter() -> void:
+	if links:
+		# every link snaps: two halves knocked apart, spinning as they fall
+		var p := pitch()
+		var lit_col := color_for(mult)
+		for i in _count:
+			var cx := _link_x(i, p)
+			var face := i % 2 == 0
+			for side: float in [-1.0, 1.0]:
+				_halves.append({"p": Vector2(cx + side * 2.0, size.y * 0.5), "v": Vector2(side * randf_range(60, 150), randf_range(-260, -90)),
+					"rot": 0.0, "spin": side * randf_range(6, 14), "col": lit_col, "life": 1.0, "side": side,
+					"rx": p * 0.78 if face else p * 0.9, "ry": LINK_H * 0.4 if face else LINK_H * 0.16})
+		_count = 0
+		mult = 1.0
+		return
 	if bar:
 		var n := 8
 		for k in n:
@@ -79,6 +125,16 @@ func _center(i: int) -> Vector2:
 
 func _process(delta: float) -> void:
 	_pop = move_toward(_pop, 0.0, delta * 4.0)
+	if links:
+		_new_pop = move_toward(_new_pop, 0.0, delta * 5.0)
+		var want := (_link_x(_count - 1, pitch()) + 12.0) if _count > 0 else 0.0
+		_w = move_toward(_w, want, delta * maxf(240.0, absf(want - _w) * 10.0))
+		for h in _halves:
+			h.v.y += 760.0 * delta
+			h.p += h.v * delta
+			h.rot += h.spin * delta
+			h.life -= delta * 1.1
+		_halves = _halves.filter(func(h): return h.life > 0.0)
 	for s in _shards:
 		s.v.y += 700.0 * delta
 		s.p += s.v * delta
@@ -89,6 +145,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if links:
+		_draw_links()
+		return
 	if bar:
 		_draw_bar()
 		return
@@ -174,3 +233,85 @@ func _vertebra(c: Vector2, w: float, h: float, fill: Color, edge: Color) -> void
 	var closed := body.duplicate()
 	closed.append(body[0])
 	draw_polyline(closed, edge, 2.5, true)
+
+
+## Version 615 (fix 2): the chain of links. Face-on rings and edge-on links take turns, the
+## way a real chain lies; a soft glow of the chain's colour sits behind the lit ones.
+func _draw_links() -> void:
+	var cy := size.y * 0.5
+	var col := color_for(mult)
+	var at_cap := mult >= Game.chain_max() - 0.01 and mult > 1.01
+	var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
+	var hot := clampf((mult - 2.0) / 1.0, 0.0, 1.0)   # (the glow grows with the chain)
+	var p := pitch()
+	var n := _count
+	# how many links are still burning: they cool from the far end as the time runs out
+	var lit_n := n * drain if mult > 1.01 else 0.0
+	var low := drain < 0.34
+	var flick := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
+	var cool := Color(0.36, 0.33, 0.31)
+	if n > 0 and lit_n > 0.0:
+		# the glow behind the burning part of the chain
+		var gl := Color(col.r, col.g, col.b, 0.16 + 0.18 * hot + (0.14 * beat if at_cap else 0.0))
+		var x1 := _link_x(maxi(ceili(lit_n) - 1, 0), p)
+		draw_rect(Rect2(Vector2(4.0, cy - LINK_H * 0.42), Vector2(x1 - 4.0 + 8.0, LINK_H * 0.84)), gl)
+		for i in ceili(lit_n):
+			draw_circle(Vector2(_link_x(i, p), cy), LINK_H * (0.5 + 0.12 * hot), Color(col.r, col.g, col.b, 0.1 + 0.1 * hot))
+	# edge-on links first, then the rings through them
+	for pass_face: bool in [false, true]:
+		for i in n:
+			var face := i % 2 == 0
+			if face != pass_face:
+				continue
+			var x := _link_x(i, p)
+			var lit := float(i) < lit_n
+			var c := col if lit else cool
+			if lit and low and i == ceili(lit_n) - 1:
+				c = c.lerp(Color.WHITE, 0.5 * flick)   # (the last burning link flickers: keep killing)
+			var s := 1.0
+			if i == n - 1 and _new_pop > 0.0:
+				s += _new_pop * 0.7
+				c = c.lerp(Color.WHITE, _new_pop * 0.8)
+			if at_cap and lit:
+				s += 0.06 * beat
+			if face:
+				_ring(Vector2(x, cy), p * 0.78 * s, LINK_H * 0.4 * s, c)
+			else:
+				_bar_link(Vector2(x, cy), p * 0.9 * s, LINK_H * 0.16 * s, c)
+	# a spark where the burning part ends
+	if n > 0 and lit_n > 0.0 and mult > 1.01:
+		var tip := Vector2(_link_x(maxi(ceili(lit_n) - 1, 0), p) + p * 0.5, cy)
+		draw_circle(tip, 7.0 * (1.0 + 0.2 * flick), Color(col.r, col.g, col.b, 0.4))
+		draw_circle(tip, 3.2, Color(1, 1, 0.95, 0.95))
+	for h in _halves:
+		var a: float = clampf(h.life * 1.4, 0.0, 1.0)
+		var hc: Color = h.col
+		_half_ring(h.p, h.rx, h.ry, h.side, h.rot, Color(hc.r, hc.g, hc.b, a))
+
+
+func _ring(c: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 21:
+		var a := TAU * i / 20.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_polyline(pts, Color(0.06, 0.04, 0.05, 0.95), 6.4, true)
+	draw_polyline(pts, col, 3.4, true)
+	draw_arc(c + Vector2(-rx * 0.15, -ry * 0.2), rx * 0.55, PI * 1.1, PI * 1.6, 6, Color(1, 1, 1, 0.45 * col.a), 1.6, true)
+
+
+func _bar_link(c: Vector2, half_len: float, half_h: float, col: Color) -> void:
+	var a := c - Vector2(half_len, 0)
+	var b := c + Vector2(half_len, 0)
+	draw_line(a, b, Color(0.06, 0.04, 0.05, 0.95), half_h * 2.0 + 3.0, true)
+	draw_line(a, b, col, half_h * 2.0, true)
+	draw_line(a + Vector2(1, -half_h * 0.35), b - Vector2(1, half_h * 0.35), Color(1, 1, 1, 0.3 * col.a), 1.2, true)
+
+
+func _half_ring(c: Vector2, rx: float, ry: float, side: float, rot: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	var start := -PI * 0.5 if side > 0.0 else PI * 0.5
+	for i in 11:
+		var a: float = start + PI * i / 10.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry).rotated(rot))
+	draw_polyline(pts, Color(0.06, 0.04, 0.05, col.a), 5.6, true)
+	draw_polyline(pts, col, 3.0, true)

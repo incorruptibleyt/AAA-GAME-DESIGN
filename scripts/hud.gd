@@ -335,6 +335,7 @@ const CHAIN_W := 216.0
 ## the coins and the wave) waits for the end screen.
 const CHAIN_ONLY := true
 const CHAIN_PILL_W := 96.0
+const CHAIN_NUM_W := 84.0   # v615: the number's part of the plate; the links grow right of it
 ## Coins, the wave and full health show only when they change, then fade (seconds).
 const QUIET_AFTER := 3.0
 var _coins_quiet := 0.0
@@ -1470,20 +1471,22 @@ func _build_hud() -> void:
 	# little grey bones read as nothing on a phone), and the score sits on one line,
 	# "SCORE 1,234", instead of a tiny word over a small number.
 	_spine = ChainSpine.new()
-	_spine.bar = true
+	# Version 615 (review of 609, fix 2): a chain of bone links beside the number, one link
+	# per kill, glowing, cooling from its far end as time runs out, snapping when it breaks.
+	_spine.links = true
 	# (v404, re-review of v400 fix 4: a thicker fuse and a bigger number)
 	# Version 416 (re-review of v410, fix 6: "the chain number is the dimmest thing on the top
 	# bar"): the fuse runs the whole width of the pill under the number and the score, 12 px
 	# thick, and the number is bigger, always in the chain's colour.
-	_spine.position = Vector2(4, CHAIN_H - 13)
-	_spine.size = Vector2(CHAIN_PILL_W - 16, 12)
+	_spine.position = Vector2(CHAIN_NUM_W - 4.0, 0)
+	_spine.size = Vector2(ChainSpine.MAX_LINKS * 11.0 + 24.0, CHAIN_H)
 	_chain_box.add_child(_spine)
 	_chain_label = label("x1.0", 38, ChainSpine.BONE, HORIZONTAL_ALIGNMENT_CENTER)
 	chunky(_chain_label.label_settings)   # v386: big chunky number, like the score
 	_chain_label.label_settings.outline_size = 8
 	_chain_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_chain_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_chain_label.position = Vector2(0, -8)
+	_chain_label.position = Vector2(0, 2)   # (v615: centred on the plate; the links stand beside it)
 	_chain_label.size = Vector2(84, 42)
 	_chain_label.pivot_offset = Vector2(42, 22)
 	_chain_box.add_child(_chain_label)
@@ -5286,8 +5289,13 @@ func _process(delta: float) -> void:
 		_score_label.text = Hud.thousands(shown)
 		var sf: Font = _score_label.label_settings.font if _score_label.label_settings.font else ThemeDB.fallback_font
 		var tw: float = sf.get_string_size(_score_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _score_label.label_settings.font_size).x
-		_chain_pill.size.x = CHAIN_PILL_W if CHAIN_ONLY else clampf(139.0 + tw + 14.0, 190.0, CHAIN_W + 8.0)
-		_spine.size.x = _chain_pill.size.x - 16.0   # (v416: the fuse spans the pill)
+		if not CHAIN_ONLY:
+			_chain_pill.size.x = clampf(139.0 + tw + 14.0, 190.0, CHAIN_W + 8.0)
+	# (v615: the plate grows with the chain of links, and holds CHAIN BROKEN while it shows)
+	var plate_w := maxf(CHAIN_PILL_W, CHAIN_NUM_W + _spine.chain_width() + 6.0)
+	if _broken_time > 0.0:
+		plate_w = maxf(plate_w, CHAIN_W + 8.0)
+	_chain_pill.size.x = plate_w
 	if _broken_time > 0.0:
 		_broken_time -= delta
 		var fade := clampf(_broken_time / 0.4, 0.0, 1.0)
@@ -6230,7 +6238,7 @@ func hud_alpha_back() -> void:
 func chip_rect() -> Rect2:
 	if _chain_box == null or not _chain_box.is_visible_in_tree() or _chain_box.modulate.a < 0.05 or _safe.modulate.a < 0.05:
 		return Rect2()
-	return _chain_box.get_global_rect()
+	return _chain_pill.get_global_rect()   # (v615: the plate grows with the links)
 
 
 func show_hud(v: bool) -> void:

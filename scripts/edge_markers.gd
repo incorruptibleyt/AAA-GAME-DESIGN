@@ -156,9 +156,12 @@ func _draw() -> void:
 			# reads as a second multiplier, and under the coins as a coin bonus"): no number at
 			# all. One small pip per skeleton behind the arrow's base, in a row across it (up to
 			# five), so a count reads as "how many", never as a multiplier or a score.
-			var pips := mini(k, 5)
-			var c := at - n * 27.0
-			for j in pips:
-				var o := c + side * (float(j) - float(pips - 1) * 0.5) * 11.0
-				draw_circle(o, 5.5, Color(0.1, 0, 0.03))
-				draw_circle(o, 3.8, Color.WHITE)
+			# Version 615 (review of 609, fix 2: "edge-arrow pips read as an 8 or a colon"): more
+			# arrows instead, one smaller chevron behind the arrow for each extra (up to three),
+			# so a count reads as "more coming", never as a number or a colon.
+			for j in mini(k - 1, 3):
+				var back := at - n * (24.0 + 11.0 * j)
+				var w := 13.0 - 1.5 * j
+				var chev := PackedVector2Array([back - n * 2.0 + side * w, back + n * 8.0, back - n * 2.0 - side * w])
+				draw_polyline(chev, Color(0.1, 0, 0.03), 8.0, true)
+				draw_polyline(chev, RED.lerp(Color.WHITE, 0.25), 4.0, true)
