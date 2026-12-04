@@ -1077,8 +1077,20 @@ func _open_all() -> void:
 		haul.append({"kind": "coins", "n": total_all, "color": Hud.GOLD})
 	var looks_won := all.filter(func(r: Dictionary) -> bool: return str(r.get("kind", "")) == "look")
 	looks_won.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("tier", 0)) > int(b.get("tier", 0)))
+	# (v652, review of 633 fix 4: "the same Knight in different glows" stands as one fanned
+	# group, its count and kind under it, not a row of lookalikes)
+	var groups := {}
 	for r: Dictionary in looks_won:
-		haul.append({"kind": "look", "hero": r.get("hero", ""), "look": r.get("look", []), "color": r.get("color", Color.WHITE)})
+		var lk: Array = r.get("look", [])
+		var gk := "%s:%s" % [str(r.get("hero", "")), str(lk[0]) if lk.size() >= 1 else ""]
+		if groups.has(gk):
+			var g: Dictionary = groups[gk]
+			g.n = int(g.n) + 1
+			(g.more as Array).append(lk)
+			continue
+		var e := {"kind": "look", "hero": r.get("hero", ""), "look": lk, "color": r.get("color", Color.WHITE), "n": 1, "more": []}
+		groups[gk] = e
+		haul.append(e)
 	var counted := {}
 	for r: Dictionary in all:
 		var k := str(r.get("kind", ""))

@@ -21,6 +21,13 @@ var _cell := 96.0
 var _rows := 1
 var _cols := 4
 var _more: Label
+## Version 652 (12-critic review of 633, fix 4: "glows and auras shown in motion,
+## lookalikes grouped on the haul shelf"): a won Glow turns as a ring of its own colour on
+## the shelf under the hero, an aura sends its motes up round them, and several looks of one
+## kind for one hero stand as one fanned group ("3 GLOWS") instead of a row of the same hero.
+var _over: Control    # drawn over the pictures: the front of each ring, an aura's motes
+var _moving := false  # some prize on the shelf moves for ever (the cabinet keeps drawing)
+const SLOT_WORD := {"glow": "GLOWS", "aura": "AURAS", "outfit": "OUTFITS", "head": "HATS", "hold": "WEAPONS", "weapon": "WEAPONS"}
 
 
 func _init() -> void:
@@ -41,17 +48,23 @@ func fill(haul: Array, from_global: Vector2) -> void:
 		var kind := str(e.get("kind", "coins"))
 		var col: Color = e.get("color", Color(1.0, 0.8, 0.3))
 		var node: Control
+		var slot := ""
+		var mcol := col
+		var fan: Array = []
 		if kind == "look":
-			var pic := TextureRect.new()
-			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			pic.material = HeroStage._see_through()
 			var lk: Array = e.get("look", [])
+			var hero := str(e.get("hero", ""))
+			node = _look_pic(hero, lk)
 			if lk.size() >= 2:
-				LookShots.want(str(e.get("hero", "")), str(lk[0]), str(lk[1]), func(tex: Texture2D) -> void:
-					if is_instance_valid(pic):
-						pic.texture = tex)
-			node = pic
+				slot = str(lk[0])
+				mcol = look_col(hero, slot, str(lk[1]), col)
+			# (v652: the others of the same kind for this hero, fanned out behind it)
+			for other: Array in (e.get("more", []) as Array).slice(0, 2):
+				var back := _look_pic(hero, other)
+				back.show_behind_parent = true
+				back.modulate = Color(0.78, 0.76, 0.8)
+				node.add_child(back)
+				fan.append(back)
 		elif kind == "armory":
 			node = _Arrow.new()
 		else:
@@ -65,7 +78,7 @@ func fill(haul: Array, from_global: Vector2) -> void:
 		var words := ""
 		match kind:
 			"coins": words = "+" + Hud.thousands(int(e.get("n", 0)))
-			"look": words = ""
+			"look": words = ("%d %s" % [int(e.get("n", 1)), SLOT_WORD.get(slot, "LOOKS")]) if int(e.get("n", 1)) > 1 else ""
 			_: words = "x%d" % int(e.get("n", 1)) if int(e.get("n", 1)) > 1 else ""
 		var tag: Label = null
 		if words != "":
@@ -74,11 +87,18 @@ func fill(haul: Array, from_global: Vector2) -> void:
 			Hud.chunky(tag.label_settings)
 			tag.visible = false
 			add_child(tag)
-		_items.append({"kind": kind, "col": col, "node": node, "tag": tag, "at": Vector2.ZERO, "landed": false})
+		_items.append({"kind": kind, "col": col, "node": node, "tag": tag, "at": Vector2.ZERO, "landed": false,
+				"slot": slot, "mcol": mcol, "fan": fan})
+		if slot == "glow" or slot == "aura":
+			_moving = true
 	_more = Hud.label("", 18, BONE)
 	_more.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_more.visible = false
 	add_child(_more)
+	_over = Control.new()
+	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_over.draw.connect(_draw_over)
+	add_child(_over)
 	visible = true
 	_place()
 	set_process(true)
@@ -98,12 +118,39 @@ static func coins_kind(n: int) -> String:
 	return "hoard"
 
 
+## A won look's picture: the hero wearing it (see-through behind them).
+func _look_pic(hero: String, lk: Array) -> TextureRect:
+	var pic := TextureRect.new()
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.material = HeroStage._see_through()
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if lk.size() >= 2:
+		LookShots.want(hero, str(lk[0]), str(lk[1]), func(tex: Texture2D) -> void:
+			if is_instance_valid(pic):
+				pic.texture = tex)
+	return pic
+
+
+## The colour a Glow's ring or an aura's motes are drawn in (`fallback` for other looks).
+static func look_col(hero: String, slot: String, key: String, fallback: Color) -> Color:
+	if slot == "glow":
+		var g: Dictionary = HeroStyle.PASS_GLOW if HeroStyle.is_pass(key) else HeroStyle.GLOWS.get(key, HeroStyle.extra("glow", key))
+		return g.get("ring", fallback)
+	if slot == "aura":
+		var a: Dictionary = HeroStyle.PASS_AURA if HeroStyle.is_pass(key) else (HeroStyle.AURAS.get(hero, {}) as Dictionary).get(key, HeroStyle.extra("aura", key))
+		return a.get("ink", fallback)
+	return fallback
+
+
 func clear() -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
 	_items.clear()
 	_more = null
+	_over = null
+	_moving = false
 	visible = false
 	set_process(false)
 
@@ -145,6 +192,11 @@ func _place() -> void:
 		it.at = Vector2(x0 + c * (_cell + 10.0) + _cell * 0.5, shelf_y - _cell * 0.5 + 4.0)
 		node.size = Vector2(_cell, _cell)
 		node.pivot_offset = node.size * 0.5
+		var fan: Array = it.get("fan", [])
+		for k in fan.size():
+			var back: Control = fan[k]
+			back.size = Vector2(_cell, _cell) * 0.8
+			back.position = Vector2(_cell * (-0.16 if k == 0 else 0.36), _cell * 0.04)   # (kept inside its own cell: a wider fan ran into the next prize)
 		if it.landed:
 			node.position = it.at - node.size * 0.5
 		if it.tag:
@@ -162,6 +214,10 @@ func _place() -> void:
 		_more.size = Vector2(_cell, _cell * 0.7)
 		_more.position = Vector2(x0 + c * (_cell + 10.0), shelf_y - _cell * 0.75)
 		_more.set_meta("at", shown)
+	if _over:
+		_over.position = Vector2.ZERO
+		_over.size = size
+		move_child(_over, get_child_count() - 1)
 	queue_redraw()
 
 
@@ -197,7 +253,9 @@ func _process(delta: float) -> void:
 	if _more and _items.size() > 0 and not _more.visible and _t > GAP * float(_more.get_meta("at", 0)) + FLY:
 		_more.visible = true
 	queue_redraw()
-	if all_in and _t > GAP * _items.size() + FLY + 1.5:
+	if _over:
+		_over.queue_redraw()
+	if all_in and _t > GAP * _items.size() + FLY + 1.5 and not _moving:
 		set_process(false)   # (all on their shelves: the cabinet stands still)
 		queue_redraw()
 
@@ -242,11 +300,71 @@ func _draw() -> void:
 		for it: Dictionary in _items:
 			if it.kind == "look" and it.landed and (it.node as Control).visible and absf(it.at.y + _cell * 0.5 - 4.0 - y) < 2.0:
 				draw_circle(Vector2(it.at.x, y + LIP * 0.5), 4.5, it.col)
+	# (v652: a won Glow's ring turning on the shelf under the hero; an aura's faint pool)
+	for it: Dictionary in _items:
+		if it.landed and (it.node as Control).visible and (it.slot == "glow" or it.slot == "aura"):
+			_ring(it, false)
 	# Corner skulls on the rim.
 	for p in [box.position + Vector2(18, 16), Vector2(box.end.x - 18, box.position.y + 16)]:
 		draw_circle(p, 9.0, BONE)
 		draw_circle(p + Vector2(-3.2, -0.5), 2.4, WOOD_DARK)
 		draw_circle(p + Vector2(3.2, -0.5), 2.4, WOOD_DARK)
+
+
+## Where an item's ring lies: under its hero's feet, on the shelf.
+func _foot(it: Dictionary) -> Vector2:
+	return (it.at as Vector2) + Vector2(0, _cell * 0.41)
+
+
+## A Glow's ring of light, turning: the back half under the hero (`front` false), the near
+## half and its travelling sparks over their feet (`front` true, drawn on `_over`).
+func _ring(it: Dictionary, front: bool) -> void:
+	var cv: CanvasItem = _over if front else self
+	var c: Color = it.mcol
+	var foot := _foot(it)
+	var rx := _cell * 0.42
+	var ry := _cell * 0.1
+	var glow: bool = it.slot == "glow"
+	var spin := _t * (1.6 if glow else 0.7)
+	var pts := PackedVector2Array()
+	var n := 24
+	for i in n + 1:
+		var a := (0.0 if front else PI) + PI * float(i) / float(n)
+		pts.append(foot + Vector2(cos(a) * rx, sin(a) * ry))
+	var a0 := 0.85 if glow else 0.35
+	cv.draw_polyline(pts, Color(c.lightened(0.15), a0 * (1.0 if front else 0.7)), 3.5 if glow else 2.5, true)
+	if not glow:
+		return
+	# Four bright beads run round it, brighter on the near side.
+	for k in 4:
+		var a := spin + TAU * float(k) / 4.0
+		var near := sin(a) > 0.0
+		if near != front:
+			continue
+		var p := foot + Vector2(cos(a) * rx, sin(a) * ry)
+		cv.draw_circle(p, 5.0, Color(c.lightened(0.5), 0.5))
+		cv.draw_circle(p, 2.6, Color(1, 1, 1, 0.95))
+
+
+## Over the pictures: the near half of each Glow's ring, and an aura's motes rising round its
+## hero and fading.
+func _draw_over() -> void:
+	for it: Dictionary in _items:
+		if not it.landed or not (it.node as Control).visible:
+			continue
+		if it.slot == "glow":
+			_ring(it, true)
+		elif it.slot == "aura":
+			_ring(it, true)
+			var c: Color = it.mcol
+			var foot := _foot(it)
+			for k in 7:
+				var ph := fmod(_t * 0.55 + float(k) / 7.0, 1.0)
+				var side := cos(float(k) * 2.4 + _t * 1.3)
+				var p := foot + Vector2(side * _cell * 0.36, -ph * _cell * 0.95)
+				var al := sin(ph * PI)
+				_over.draw_circle(p, 5.5 * (1.0 - 0.4 * ph), Color(c, 0.35 * al))
+				_over.draw_circle(p, 2.6 * (1.0 - 0.4 * ph), Color(c.lightened(0.55), 0.95 * al))
 
 
 ## A free Armory level: a gold arrow pointing up.
