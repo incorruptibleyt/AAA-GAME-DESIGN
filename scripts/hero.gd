@@ -521,9 +521,14 @@ func _perfect_dodge(big := true) -> void:
 	var col := bolt_color.lerp(Color.WHITE, 0.4)
 	for i in 8:
 		var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0 + rotation.y)
-		var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 1.1 + d * 0.5, d, damage * 1.5 * Game.chain_damage(), bolt_speed, col, bolt_size)
+		var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 1.1 + d * 1.1, d, damage * 1.5 * Game.chain_damage(), bolt_speed, col, bolt_size)
 		p.pierce = pierce + 1
 		p.push = bolt_push
+		# (v613, review of 609 fix 1: "the PERFECT dash bloom eats the hero's body for two
+		# frames": eight muzzle flashes at once round the hero; these leave without one, a step out)
+		if p._glow:
+			p._glow.scale = Vector3(p._glow_size, p._glow_size, 1.0)
+			p._age = 0.12   # (and no settle from 2.2x either)
 
 
 func wants_outline() -> bool:

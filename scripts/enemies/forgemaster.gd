@@ -166,6 +166,7 @@ static func _mat(key: String) -> Material:
 			"mask": _meshes[k] = U.mat(Color(0.34, 0.33, 0.35), 0.4)
 			"dark": _meshes[k] = U.mat(Color(0.09, 0.085, 0.09), 0.6)
 			"brass": _meshes[k] = U.mat(Color(0.95, 0.68, 0.28), 0.3, 0.3)
+			"saw_steel": _meshes[k] = U.mat(Color(0.2, 0.19, 0.22), 0.45, 0.0)   # (v613: a dark steel saw, not a brass one)
 			"copper": _meshes[k] = U.mat(Color(0.8, 0.42, 0.22), 0.35, 0.15)
 			"face": _meshes[k] = U.mat(Color(0.86, 0.8, 0.64), 0.7, 0.2)
 			"leather": _meshes[k] = U.mat(Color(0.3, 0.18, 0.1), 0.9)
@@ -344,13 +345,16 @@ static func _saw_mesh() -> ArrayMesh:
 	if _meshes.has("saw"):
 		return _meshes["saw"]
 	var parts := []
-	parts.append([ClockworkSkeleton._cog_slab(SAW_R * 0.74, 12, 0.09), Transform3D.IDENTITY, _mat("brass")])
+	# Version 613 (12-critic review of 609, fix 1: "the Forgemaster's brass saw blades and the
+	# gold sparks round them are coin gold"; "every enemy shot gets a dark core with a red rim,
+	# and nothing enemy is gold"): a dark steel cog with a red-hot rim, the danger look.
+	parts.append([ClockworkSkeleton._cog_slab(SAW_R * 0.74, 12, 0.09), Transform3D.IDENTITY, _mat("saw_steel")])
 	var rim := TorusMesh.new()
-	rim.inner_radius = SAW_R * 0.66
-	rim.outer_radius = SAW_R * 0.78
+	rim.inner_radius = SAW_R * 0.64
+	rim.outer_radius = SAW_R * 0.8
 	rim.rings = 20
 	rim.ring_segments = 4
-	parts.append([rim, Transform3D.IDENTITY, _mat("ember")])
+	parts.append([rim, Transform3D.IDENTITY, _mat("ingot")])
 	parts.append([Props._cone(0.13, 0.13, 0.16, 10), Transform3D.IDENTITY, _mat("iron")])
 	for i in 4:
 		var a := TAU * i / 4.0 + 0.4
@@ -808,7 +812,7 @@ func _stamp(spot: Vector3, press: Node3D, source: String) -> void:
 			_hit(PRESS_DAMAGE, d, 6.0, source)
 	Fx.dust(spot, 8)
 	if randf() < 0.5:
-		Fx.sparks(spot + Vector3.UP * 0.2, BRASS)
+		Fx.sparks(spot + Vector3.UP * 0.2, Color(1.0, 0.36, 0.3))   # (v613: not gold)
 	if _stamp_sound_at != Engine.get_process_frames():
 		_stamp_sound_at = Engine.get_process_frames()
 		Sfx.play("press", 0.8, randf_range(0.95, 1.05))
@@ -944,7 +948,7 @@ func _roll_saws(dt: float, source: String) -> void:
 		s.spark = float(s.get("spark", 0.0)) - dt
 		if float(s.spark) <= 0.0:
 			s.spark = 0.06
-			Fx.sparks(at + Vector3.UP * 0.05, Color(1.0, 0.75, 0.4))
+			Fx.sparks(at + Vector3.UP * 0.05, Color(1.0, 0.3, 0.36))   # (v613: red sparks, not gold)
 		if not bool(s.hit) and h and h.can_be_hit():
 			var off := h.global_position - at
 			off.y = 0.0

@@ -953,6 +953,7 @@ static func hit_burst(pos: Vector3, size: float, col: Color) -> void:
 	var world := Game.world
 	if world == null:
 		return
+	U.hero_at_param()
 	if _burst_sh == null:
 		_burst_sh = Shader.new()
 		_burst_sh.code = """
@@ -961,7 +962,10 @@ render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_dis
 uniform float turn = 0.0;
 uniform vec4 col : source_color = vec4(1.0, 0.8, 0.4, 1.0);
 varying vec2 q;
+varying float dim;
+""" + U.NEAR_HERO + """
 void vertex() {
+	dim = near_hero(MODEL_MATRIX[3].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
 		vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
@@ -973,7 +977,7 @@ void fragment() {
 	float rays = pow(abs(cos(a * 4.0)), 14.0) * (1.0 - smoothstep(0.1, 1.0, r));
 	float rays2 = pow(abs(cos(a * 4.0 + 0.39)), 30.0) * (1.0 - smoothstep(0.05, 0.6, r));
 	float core = 1.0 - smoothstep(0.0, 0.3, r);
-	ALBEDO = col.rgb * (rays * 1.8 + rays2 * 1.2) + vec3(1.0, 0.98, 0.92) * core * 1.4;
+	ALBEDO = (col.rgb * (rays * 1.8 + rays2 * 1.2) + vec3(1.0, 0.98, 0.92) * core * 1.4) * dim;   // (v613, review of 609 fix 1: "blasts are brighter than the hero": a burst on the hero is dimmed)
 }
 """
 	var key := col.to_html()
@@ -1139,13 +1143,13 @@ void fragment() {
 		d = min(a1, a2);
 		core = 1.0 - smoothstep(-0.09, -0.02, min(a1, a2));
 	} else if (kind == 2) {
-		// the Mage: a four-point burst inside a thin ring
+		// the Mage: a bloom of fire, six flame tongues licking out (v613, review of 609 fix 1:
+		// the four-point star in a thin ring read as a reticle sticker)
 		float a = atan(q.y, q.x);
 		float r = length(q);
-		float star = mix(0.16, 0.95, pow(abs(cos(a * 2.0)), 9.0));
-		float ring = abs(r - 0.72) - 0.05;
-		d = min(r - star, ring);
-		core = 1.0 - smoothstep(0.0, 0.42, r / max(star, 0.01));
+		float tongue = 0.42 + 0.5 * pow(abs(cos(a * 3.0)), 3.0) + 0.05 * sin(a * 11.0);
+		d = r - tongue;
+		core = 1.0 - smoothstep(0.0, 0.62, r / max(tongue, 0.01));
 	} else {
 		// the Rogue: a stab along the knife's path with a short glint across it
 		float a1 = stroke(q, vec2(-0.98, 0.0), vec2(0.9, 0.0), 0.13);

@@ -846,14 +846,17 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			# (v493, fix 4: no solid disc under the axe; it read as a blue pickup)
 			_axe(p, size * 4.0)
 			_put(p, _flat, hero_mat(K_AXE, Color(tint.r, tint.g, tint.b, 0.55)), Vector3(size * 4.0, 1.0, size * 4.0))
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.45)), Vector3(size * 2.8, 1.0, size * 6.0), Vector3(0, 0, size * 3.6))
+			# (v613, review of 609 fix 1: "Barbarian axes fly with no trail": a long bright wake)
+			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.85)), Vector3(size * 3.4, 1.0, size * 10.0), Vector3(0, 0, size * 5.6))
 			glow = 2.0
 		"orb":
 			# (v434: no solid ball with a ring, which read as a poker chip from above; a small
 			# bright orb with a long streak behind it)
-			_put(p, _card, base_mat(K_ORB, tint, true), Vector3(size * 3.4, size * 3.4, 1.0))
-			_put(p, _card, hero_mat(K_ORB, Color(col.r, col.g, col.b, 0.5), true), Vector3(size * 3.4, size * 3.4, 1.0))
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.7)), Vector3(size * 2.2, 1.0, size * 9.5), Vector3(0, 0, size * 5.0))
+			# (v613, review of 609 fix 1: "the Mage bolt is a small cyan glint with no trail": a
+			# bigger orb with a wide comet tail behind it)
+			_put(p, _card, base_mat(K_ORB, tint, true), Vector3(size * 4.4, size * 4.4, 1.0))
+			_put(p, _card, hero_mat(K_ORB, Color(col.r, col.g, col.b, 0.5), true), Vector3(size * 4.4, size * 4.4, 1.0))
+			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.95)), Vector3(size * 3.2, 1.0, size * 13.0), Vector3(0, 0, size * 6.8))
 			glow = 0.0
 		"shard":
 			# (The Rogue's knives: a thin white streak before version 402.)
