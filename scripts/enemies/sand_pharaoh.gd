@@ -78,6 +78,7 @@ var _strip: MeshInstance3D
 var _shaft: MeshInstance3D
 var _beam_mat: ShaderMaterial
 var _rim: MeshInstance3D
+var _wings: Array[Node3D] = []
 
 
 ## How far (degrees) its face may turn up to the camera (other bosses: 42).
@@ -91,6 +92,11 @@ func _posed(_kind: String, on: bool) -> void:
 		return
 	var tw := _sun.create_tween()
 	tw.tween_property(_sun, "scale", Vector3.ONE * (1.2 if on else 0.72), 0.4 if on else 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for w in _wings:   # (v635: and its wings lift and open)
+		if is_instance_valid(w):
+			var side: float = w.get_meta("side")
+			var wt := w.create_tween()
+			wt.tween_property(w, "rotation:z", side * (WING_LIFT if on else 0.0), 0.4 if on else 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _setup() -> void:
@@ -390,8 +396,109 @@ static func _beetle_mesh() -> ArrayMesh:
 	return _meshes["beetle"]
 
 
-const EYE_SIZE := 0.08
-const EYE_AT := Vector3(0.13, 0.16, 0.42)
+const EYE_SIZE := 0.055
+const EYE_AT := Vector3(0.11, 0.15, MASK_Z + 0.115)
+
+
+## Version 635 (review of 609, art 4: "flat plank wings and a striped mask face"): the sculpt's
+## plank wings are cut out of the model (their triangles left empty), and it wears these:
+## two great wings of the goddess, rows of rounded feathers (short gold ones at the shoulder,
+## turquoise, then long lapis ones tipped in gold) fanning out and down from behind its
+## shoulders. They lift and open when it winds up (_posed).
+const WING_AT := Vector3(0.3, 0.28, -0.2)
+const WING_TILT := 0.35   # tipped back so the camera above sees the feathers' faces
+const WING_LIFT := 0.45
+const WING_SIZE := 1.0
+const MASK_Z := 0.33
+
+func _wing(parent: Node3D, side: float) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = Vector3(side * WING_AT.x, WING_AT.y, WING_AT.z)
+	pivot.set_meta("side", side)
+	parent.add_child(pivot)
+	var fan := Node3D.new()
+	fan.rotation.x = -WING_TILT
+	fan.scale = Vector3.ONE * WING_SIZE
+	pivot.add_child(fan)
+	# Rows of feathers stacked down the wing, each pointing out (the lower ones droop): long
+	# lapis flight feathers, turquoise ones over their inner half, gold coverts at the root.
+	var rows := 9
+	for r in rows:
+		var t := float(r) / float(rows - 1)
+		var ang := lerpf(0.42, -0.62, t)
+		var d := Vector3(side * cos(ang), sin(ang), 0.0)
+		var b := Basis(Quaternion(Vector3.UP, d))
+		var root := Vector3(side * 0.05 * t, 0.1 - 0.62 * t, -0.04 * t)
+		var layers := [["lapis", lerpf(1.3, 0.85, t), 0.115, 0.0], ["turquoise", lerpf(0.74, 0.52, t), 0.11, 0.03], ["gold", 0.32, 0.1, 0.06]]
+		for l in layers:
+			var length: float = l[1]
+			var f := MeshInstance3D.new()
+			f.mesh = Props._sphere()
+			f.material_override = _mat(l[0])
+			f.transform = Transform3D(b * Basis.from_scale(Vector3(l[2], length * 0.5, 0.03)), root + d * length * 0.5 + Vector3(0, 0, l[3] + 0.006 * r))
+			fan.add_child(f)
+		var tip := MeshInstance3D.new()   # a gold band near each flight feather's tip
+		tip.mesh = Props._sphere()
+		tip.material_override = _mat("gold")
+		var tl: float = layers[0][1]
+		tip.transform = Transform3D(b * Basis.from_scale(Vector3(0.118, 0.05, 0.032)), root + d * (tl - 0.14) + Vector3(0, 0, 0.004))
+		fan.add_child(tip)
+	FeatHeads.bake(fan, "pharaoh wing %d" % int(side))
+	return pivot
+
+
+## The gold death mask over its face (the sculpt's face was bandage stripes under the brim):
+## a smooth gold face, lapis kohl round the eyes and along the brows, a straight nose, and the
+## plaited false beard of a king.
+func _mask(head: Node3D) -> void:
+	var m := Node3D.new()
+	head.add_child(m)
+	var gold := _mat("gold")
+	var lapis := _mat("lapis")
+	var face := MeshInstance3D.new()
+	face.mesh = Props._sphere()
+	face.material_override = gold
+	face.transform = Transform3D(Basis.from_scale(Vector3(0.25, 0.27, 0.12)), Vector3(0, 0.1, MASK_Z))
+	m.add_child(face)
+	for sx in [-1.0, 1.0]:
+		var kohl := MeshInstance3D.new()
+		kohl.mesh = Props._sphere()
+		kohl.material_override = lapis
+		kohl.transform = Transform3D(Basis(Vector3.BACK, sx * 0.12).scaled_local(Vector3(0.085, 0.045, 0.03)), Vector3(sx * EYE_AT.x, EYE_AT.y, MASK_Z + 0.095))
+		m.add_child(kohl)
+		var tail := MeshInstance3D.new()   # the kohl's line out to the temple
+		tail.mesh = Props._sphere()
+		tail.material_override = lapis
+		tail.transform = Transform3D(Basis(Vector3.BACK, sx * 0.25).scaled_local(Vector3(0.06, 0.014, 0.02)), Vector3(sx * (EYE_AT.x + 0.08), EYE_AT.y - 0.012, MASK_Z + 0.08))
+		m.add_child(tail)
+		var brow := MeshInstance3D.new()
+		brow.mesh = Props._sphere()
+		brow.material_override = lapis
+		brow.transform = Transform3D(Basis(Vector3.BACK, -sx * 0.12).scaled_local(Vector3(0.09, 0.018, 0.02)), Vector3(sx * EYE_AT.x, EYE_AT.y + 0.075, MASK_Z + 0.1))
+		m.add_child(brow)
+	var nose := MeshInstance3D.new()
+	nose.mesh = Props._sphere()
+	nose.material_override = gold
+	nose.transform = Transform3D(Basis.from_scale(Vector3(0.035, 0.08, 0.04)), Vector3(0, 0.08, MASK_Z + 0.12))
+	m.add_child(nose)
+	var mouth := MeshInstance3D.new()
+	mouth.mesh = Props._sphere()
+	mouth.material_override = lapis
+	mouth.transform = Transform3D(Basis.from_scale(Vector3(0.06, 0.012, 0.02)), Vector3(0, -0.02, MASK_Z + 0.1))
+	m.add_child(mouth)
+	var beard := MeshInstance3D.new()
+	var rod := StarEater._rod(Vector3(0, -0.07, MASK_Z + 0.06), Vector3(0, -0.32, MASK_Z + 0.1), 0.055, 0.045, 8)
+	beard.mesh = rod[0]
+	beard.transform = rod[1]
+	beard.material_override = _mat("stripes")
+	m.add_child(beard)
+	var btip := MeshInstance3D.new()
+	btip.mesh = Props._sphere()
+	btip.material_override = gold
+	btip.transform = Transform3D(Basis.from_scale(Vector3(0.06, 0.04, 0.06)), Vector3(0, -0.33, MASK_Z + 0.1))
+	m.add_child(btip)
+	for c in m.get_children():
+		(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
@@ -417,6 +524,7 @@ func _dress() -> void:
 		_sun.add_child(_sun_glow)
 		# Version 599 (12-critic review of 598, fix 1: "the Pharaoh's face under its headdress
 		# is a pale smudge with two faint dots"): two burning eyes in the shadow of the cloth.
+		_mask(top)
 		for sx in [-1.0, 1.0]:
 			var eye := MeshInstance3D.new()
 			eye.mesh = Props._sphere()
@@ -426,6 +534,12 @@ func _dress() -> void:
 			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			eye.set_meta("fx", true)
 			top.add_child(eye)
+	if skel and skel.find_bone("chest") >= 0 and sculpted:
+		var back := BoneAttachment3D.new()
+		skel.add_child(back)
+		back.bone_name = "chest"
+		for side in [-1.0, 1.0]:
+			_wings.append(_wing(back, side))
 	if skel and skel.find_bone("head") >= 0 and not sculpted:
 		var head := BoneAttachment3D.new()
 		skel.add_child(head)
