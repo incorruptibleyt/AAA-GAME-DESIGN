@@ -491,10 +491,31 @@ class Banner extends Button:
 			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			l.clip_text = true
 		_badge.label_settings.font_size = 12
+		_chip = true
 		resized.connect(func():
 			_name.size.x = maxf(size.x - 62.0, 40.0)
 			_sub.size.x = maxf(size.x - 62.0, 40.0)
-			_badge.position.x = size.x - _badge.size.x + 6.0)
+			_badge.position.x = size.x - _badge.size.x + 6.0
+			_fit_chip())
+
+	## Version 638 (12-critic review of 633: the title chip read "BLOOD MO..." on every phone
+	## 1080 wide): in the chip the words shrink until they fit (the name down to 12, the line
+	## under it down to 11) before they are ever cut.
+	var _chip := false
+
+	func _fit_chip() -> void:
+		if not _chip:
+			return
+		for pair in [[_name, 18, 12], [_sub, 14, 11]]:
+			var l: Label = pair[0]
+			if l.label_settings == null:
+				continue
+			var f: Font = l.label_settings.font if l.label_settings.font else ThemeDB.fallback_font
+			var w := l.size.x - 2.0 * l.label_settings.outline_size
+			var fs: int = pair[1]
+			while fs > int(pair[2]) and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+				fs -= 1
+			l.label_settings.font_size = fs
 
 	## `sub`: the line under the name ("Ends in 6d 4h"); `badge`: a gold tag ("CLAIM!", "2X").
 	func set_info(title: String, sub: String, badge: String, eclipse: bool) -> void:
@@ -506,6 +527,7 @@ class Banner extends Button:
 		hot = badge != ""
 		_badge.reset_size()
 		_badge.position.x = size.x - _badge.size.x + 6.0 if size.x > 0.0 else (300.0 if _slim else 330.0)
+		_fit_chip()
 
 	func _process(delta: float) -> void:
 		if is_visible_in_tree():

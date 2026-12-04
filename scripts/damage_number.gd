@@ -101,6 +101,10 @@ static func healed(who: Actor, amount: float) -> void:
 static func _add(who: Actor, kind: String, amount: float, col: Color, prefix: String, crit: bool) -> void:
 	if Game.world == null:
 		return
+	# Version 638 (12-critic review of 633: a big gold "368" printed over the middle blessing
+	# card): no number from the fight shows while the blessing cards or the doors are up.
+	if Game.hud != null and Game.hud.picking():
+		return
 	var key := "%d%s" % [who.get_instance_id(), kind]
 	var got: Variant = _live.get(key)
 	var n: DamageNumber = got if is_instance_valid(got) else null

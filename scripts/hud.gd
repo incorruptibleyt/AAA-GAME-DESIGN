@@ -6617,6 +6617,11 @@ func _words_height(t: Label, d: Label, ts: int, ds: int, w: float) -> float:
 	return h
 
 
+## Version 638: whether the blessing cards or the doors are on screen (no fight numbers then).
+func picking() -> bool:
+	return (_cards_box != null and _cards_box.visible) or (_doors_box != null and _doors_box.visible)
+
+
 func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = null, taken: Dictionary = {}) -> void:
 	DamageNumber.clear_all()
 	_park_toast()   # v526: a Feat toast that slid in as the room cleared sat over CHOOSE A BLESSING
@@ -8003,7 +8008,10 @@ func _fill_shop(rows: Array, coins: int) -> void:
 			br.tag = "BACK ROOM  ·  %d%% OFF" % roundi(Deals.BACK_ROOM_OFF * 100.0)
 			br.from = br.tag
 			br.from_color = BAZAAR_AMBER
-			_armory_rows.add_child(_bazaar_row(br, coins) if not is_same(back_room, _shop_feat) else _bazaar_feature(br, coins))
+			# (v638, review of 633, a step-back of 630: "the Back Room deal used to be a big
+			# staged card with the hero on a dais; it is now a small row"): staged again, unless
+			# the shop window already shows it, when a row is enough)
+			_armory_rows.add_child(_bazaar_feature(br, coins) if not is_same(back_room, _shop_feat) else _bazaar_row(br, coins))
 		if not spare.is_empty():
 			_armory_rows.add_child(_shop_head("SPARE COINS", "Every upgrade is maxed"))
 			for r: Dictionary in spare:

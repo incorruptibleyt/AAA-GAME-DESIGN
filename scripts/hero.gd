@@ -601,6 +601,9 @@ func _windup_pose() -> void:
 		"mage":
 			visual.play_named("Spellcast_Raise")
 			Fx.magic(center() + Vector3.UP * 1.2, bolt_color.lerp(Color.WHITE, 0.3), 14)
+			# (v638, review of 633: this tween had nothing to do for the Mage, and every cast
+			# logged "Tween started with no Tweeners"; it holds the staff up for the wind-up)
+			tw.tween_interval(WINDUP)
 		_:
 			visual.play_named("1H_Ranged_Aiming")
 			tw.tween_property(visual, "scale", _wind_scale * Vector3(1.06, 0.88, 1.06), WINDUP)

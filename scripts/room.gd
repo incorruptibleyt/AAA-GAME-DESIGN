@@ -76,6 +76,13 @@ const SINK_MAX := 0.36
 func _process(delta: float) -> void:
 	if near_frame != null:
 		near_frame.visible = Game._lobby < 0.05
+	# Version 638 (12-critic review of 633: "on tall phones there is a dead black band between
+	# the logo and the room; the set looks like a box floating in empty space"): on the title
+	# the place's stone rises on above the far wall, up behind the logo.
+	if Game._lobby > 0.05 and current == self and _lobby_back == null:
+		_lobby_back = _make_lobby_back()
+	if _lobby_back != null:
+		_lobby_back.visible = Game._lobby > 0.05
 	if _parapet == null or current != self:
 		return
 	if not belts.is_empty() and Game.state == Game.State.PLAYING:
@@ -89,6 +96,27 @@ func _process(delta: float) -> void:
 	_sink = move_toward(_sink, want, delta * 1.5)
 	_parapet.position.y = PARAPET_H / 2 - _sink
 	_parapet_rim.position.y = PARAPET_H + 0.035 - _sink
+
+
+var _lobby_back: Node3D
+
+func _make_lobby_back() -> Node3D:
+	var look := Floors.current()
+	var n := Node3D.new()
+	n.name = "LobbyBack"
+	add_child(n)
+	var stone := _wall_material(look, U.mat((look.wall as Color).darkened(0.2), 0.95))
+	var trim := U.mat(look.trim, 0.85)
+	var w := HALF_W * 2.0 + 24.0
+	var b := U.box(n, Vector3(w, LOBBY_BACK_H, 1.0), stone, Vector3(0, WALL_H - 0.3 + LOBBY_BACK_H * 0.5, -HALF_L - 1.6))
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# a ledge of the place's trim where it stands back from the wall, and a second higher up
+	for y: float in [WALL_H + 0.35, WALL_H + 3.4]:
+		var r := U.box(n, Vector3(w, 0.18, 0.5), trim, Vector3(0, y, -HALF_L - 0.95))
+		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
+const LOBBY_BACK_H := 9.0
 
 
 func player_start() -> Vector3:

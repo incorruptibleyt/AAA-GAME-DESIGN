@@ -418,6 +418,11 @@ const WEAPON_TURN := -0.3
 
 func show_offer(o: Dictionary) -> void:
 	_offer = o
+	# Version 638 (12-critic review of 633: the OPEN ALL shelf of winnings stayed over every
+	# Vault and Bazaar look opened after it, over its name and price): an offer starts clean.
+	_land_all()
+	_haul_on = false
+	_haul.clear()
 	_wear.modulate.a = 1.0   # (a vault moment left before its end hides the button: _vault_moment)
 	_wear.scale = Vector2.ONE
 	_feat_mode = false

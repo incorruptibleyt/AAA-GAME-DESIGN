@@ -15,13 +15,15 @@ static var _mats := {}
 
 
 ## A halo `size` metres across at `at` (in `parent`'s space), in `col`; its alpha is its strength.
-static func halo(parent: Node3D, at: Vector3, size: float, col: Color) -> MeshInstance3D:
+## `push`: metres it is drawn toward the camera (a flame's, so the thing it sits in doesn't cut
+## it); less than 0 sets it back behind the thing, which then hides its middle (see scan).
+static func halo(parent: Node3D, at: Vector3, size: float, col: Color, push := 0.35) -> MeshInstance3D:
 	if _quad == null:
 		_quad = QuadMesh.new()
 		_quad.size = Vector2.ONE
 	var mi := MeshInstance3D.new()
 	mi.mesh = _quad
-	mi.material_override = _mat(col)
+	mi.material_override = _mat(col, push)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = at
 	mi.scale = Vector3.ONE * size
@@ -31,8 +33,8 @@ static func halo(parent: Node3D, at: Vector3, size: float, col: Color) -> MeshIn
 	return mi
 
 
-static func _mat(col: Color) -> ShaderMaterial:
-	var key := col.to_html()
+static func _mat(col: Color, push := 0.35) -> ShaderMaterial:
+	var key := col.to_html() + "/%.2f" % push
 	if _mats.has(key):
 		return _mats[key]
 	if _shader == null:
@@ -40,6 +42,7 @@ static func _mat(col: Color) -> ShaderMaterial:
 		_shader.code = """shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform vec4 col : source_color;
+uniform float push = 0.35;
 varying float seed;
 
 void vertex() {
@@ -48,8 +51,9 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
 		vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
-	// a little toward the camera, so the thing it sits in doesn't cut it in half
-	MODELVIEW_MATRIX[3].z += 0.35;
+	// a little toward the camera, so the thing it sits in doesn't cut it in half (or set back
+	// behind it: v638)
+	MODELVIEW_MATRIX[3].z += push;
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
@@ -66,6 +70,7 @@ void fragment() {
 	var m := ShaderMaterial.new()
 	m.shader = _shader
 	m.set_shader_parameter("col", col)
+	m.set_shader_parameter("push", push)
 	m.render_priority = 1
 	_mats[key] = m
 	return m
@@ -73,6 +78,10 @@ void fragment() {
 
 ## Halos on the glowing parts of a baked mesh (its surfaces with an emissive material), at
 ## most `most` of them, the brightest first: the centre pieces' candles, coals, crystals, eyes.
+## Version 638 (12-critic review of 633, a step-back of 633: "the halo card washes out the
+## centre piece instead of glowing behind it: the F5 sarcophagus goes pale yellow, the F1
+## throne's skull flat white in a square of light"): each halo is set back behind its part,
+## smaller and softer, so the part keeps its own colours and the glow shows round it.
 static func scan(mi: MeshInstance3D, most := 4) -> void:
 	var mesh := mi.mesh as ArrayMesh
 	if mesh == null:
@@ -92,9 +101,14 @@ static func scan(mi: MeshInstance3D, most := 4) -> void:
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.k) > float(b.k))
 	for f: Dictionary in found.slice(0, most):
 		var box: AABB = f.box
-		var size := clampf(maxf(box.size.x, box.size.z) * 2.2 + 0.8, 1.0, 3.6)
+		var size := clampf(maxf(box.size.x, box.size.z) * 1.8 + 0.6, 0.8, SCAN_MAX)
 		var c: Color = f.col
-		halo(mi, box.get_center(), size, Color(c.r, c.g, c.b, 0.8))
+		halo(mi, box.get_center(), size, Color(c.r, c.g, c.b, SCAN_A), SCAN_PUSH)
+
+
+const SCAN_MAX := 2.4    # (v633: 3.6)
+const SCAN_A := 0.6      # (v633: 0.8)
+const SCAN_PUSH := -0.3  # (v633: 0.35 toward the camera, over the part)
 
 
 ## Shows the halos while the glow pass is off.

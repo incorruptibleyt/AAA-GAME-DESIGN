@@ -78,13 +78,16 @@ func _link_x(i: int, p: float) -> float:
 func shatter() -> void:
 	if links:
 		# every link snaps: two halves knocked apart, spinning as they fall
+		# Version 638 (12-critic review of 633, a step-back of 615: "the broken links spray over
+		# CHAIN BROKEN's own words and out past the plate onto the edge arrow"): they drop and
+		# are gone in under half a second, without leaping up over the words.
 		var p := pitch()
 		var lit_col := color_for(mult)
 		for i in _count:
 			var cx := _link_x(i, p)
 			var face := i % 2 == 0
 			for side: float in [-1.0, 1.0]:
-				_halves.append({"p": Vector2(cx + side * 2.0, size.y * 0.5), "v": Vector2(side * randf_range(60, 150), randf_range(-260, -90)),
+				_halves.append({"p": Vector2(cx + side * 2.0, size.y * 0.5), "v": Vector2(side * randf_range(25, 60), randf_range(-50, 20)),
 					"rot": 0.0, "spin": side * randf_range(6, 14), "col": lit_col, "life": 1.0, "side": side,
 					"rx": p * 0.78 if face else p * 0.9, "ry": LINK_H * 0.4 if face else LINK_H * 0.16})
 		_count = 0
@@ -133,7 +136,7 @@ func _process(delta: float) -> void:
 			h.v.y += 760.0 * delta
 			h.p += h.v * delta
 			h.rot += h.spin * delta
-			h.life -= delta * 1.1
+			h.life -= delta * 2.3   # (v638: was 1.1)
 		_halves = _halves.filter(func(h): return h.life > 0.0)
 	for s in _shards:
 		s.v.y += 700.0 * delta

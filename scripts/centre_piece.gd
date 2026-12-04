@@ -36,11 +36,15 @@ static func build(parent: Node3D, p: Vector3, kind: String) -> bool:
 	# glowing parts and round its heart, shown while there's no glow pass
 	LowGlow.scan(mi, 4)
 	var hc: Color = HEART.get("furnace" if P._furnace() else kind, Color(1.0, 0.8, 0.5))
-	LowGlow.halo(n, Vector3.UP * 1.6, 5.2, Color(hc.r, hc.g, hc.b, 0.55))
+	# (v638, review of 633: the heart's halo stands back behind the piece, so the piece is seen
+	# whole in its own colours with the glow round its edges; at 5.2 m over it, it bleached it)
+	LowGlow.halo(n, Vector3.UP * 1.6, HEART_HALO, Color(hc.r, hc.g, hc.b, 0.5), HEART_PUSH)
 	return true
 
 
 const PIECE_SCALE := 1.55
+const HEART_HALO := 4.6    # (v633: 5.2)
+const HEART_PUSH := -1.6   # metres behind the piece's middle, seen from the camera
 const PIECE_SCALE_TALL := 1.3   # (the Ossuary throne's crystal fan is tall already: it hid the room behind it)
 ## The light at each piece's heart (the altar's candles, the fire bowl, the fountain's water...).
 const HEART := {

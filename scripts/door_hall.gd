@@ -278,23 +278,72 @@ func _dress_wall(look: Dictionary, trim: Material, iron: Material) -> void:
 ## to the doors"): the passage the camera flies down from the room to the hall: a strip of
 ## this place's floor between low walls, braziers along it.
 func _passage(look: Dictionary, trim: Material, iron: Material) -> void:
+	# Version 638 (12-critic review of 633, a step-back of 616: "the camera flies down a
+	# corridor of flat-colour boxes over a black void, an unfinished test level seen after
+	# every room"): the passage is cut through this place's own stone. Its own floor runs
+	# between; its own walls' masonry stands either side, out past the screen's edges; its
+	# own pillars line both sides; fire bowls burn on the stone between them.
 	var z0 := WALL_Z + 18.0
 	var z1 := FAR + 1.0
 	var mid := (z0 + z1) * 0.5
 	var length := z1 - z0
-	var pf := U.floor_quad(self, Vector2(6.0, length), _passage_floor(), Vector3(0, 0.01, mid))
+	var fm := Room._floor_material(look) as ShaderMaterial
+	if fm:
+		fm.set_shader_parameter("shift", Vector2(0, mid - Room.HALF_L - FAR))   # (the room's own pattern runs on)
+		fm.set_shader_parameter("blood", 0.0)
+		fm.set_shader_parameter("half_size", Vector2(40, 40))
+	var pf := U.floor_quad(self, Vector2(PASS_W * 2.0 + 0.4, length), fm if fm else _passage_floor(), Vector3(0, 0.01, mid))
 	pf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var side_m := U.mat(look_wall(), 0.95)
-	var ember := U.mat(look.torch, 1.0, 3.0)
+	var stone := Room._wall_material(look, U.mat(look.wall, 0.95))
+	# (the banks stop half a metre behind the room's far wall, so none of it shows in the fight)
+	var b0 := z0 - 1.0
+	var b1 := FAR - 0.5
+	var bl := b1 - b0
 	for side: float in [-1.0, 1.0]:
-		U.box(self, Vector3(0.6, 1.4, length), side_m, Vector3(side * 3.3, 0.7, mid))
-		U.box(self, Vector3(0.7, 0.12, length), trim, Vector3(side * 3.3, 1.46, mid))
-		var z := z0 + 3.0
-		while z < z1 - 1.0:
-			U.box(self, Vector3(0.22, 1.1, 0.22), iron, Vector3(side * 2.75, 0.55, z))
-			U.cylinder(self, 0.28, 0.16, iron, Vector3(side * 2.75, 1.1, z))
-			U.cylinder(self, 0.2, 0.08, ember, Vector3(side * 2.75, 1.24, z))
-			z += 6.0
+		U.box(self, Vector3(BANK_W, BANK_H, bl), stone, Vector3(side * (PASS_W + BANK_W * 0.5), BANK_H * 0.5, (b0 + b1) * 0.5))
+		U.box(self, Vector3(0.44, 0.16, bl), trim, Vector3(side * (PASS_W + 0.12), BANK_H + 0.08, (b0 + b1) * 0.5))
+	# The place's own pillars along both sides (as its rooms have them), and between every
+	# pair a fire bowl on the bank's top.
+	var room := get_parent() as Room
+	var k := 0
+	var z := z0 + 2.5
+	while z < b1 - 2.0:
+		for side: float in [-1.0, 1.0]:
+			if room != null:
+				var at := position + Vector3(side * (PASS_W - 0.35), 0, z)
+				var first := room.get_child_count()
+				room._pillar_body(at, stone)
+				var made: Array[Node] = []
+				for i in range(first, room.get_child_count()):
+					made.append(room.get_child(i))
+				for c in made:
+					c.reparent(self)
+					if c is Node3D:
+						(c as Node3D).scale *= PILLAR_K
+			if k % 2 == 1:
+				var bowl := Node3D.new()
+				bowl.position = Vector3(side * (PASS_W + 0.55), BANK_H + 0.16, z - 3.0)
+				add_child(bowl)
+				U.cylinder(bowl, 0.3, 0.2, iron, Vector3(0, 0.0, 0))
+				U.cylinder(bowl, 0.22, 0.05, U.mat(Color(1.0, 0.5, 0.14), 1.0, 2.0), Vector3(0, 0.17, 0))
+				Fx.flame(bowl, Vector2(0.5, 0.8), Vector3(0, 0.55, 0))
+		k += 1
+		z += PILLAR_STEP
+	# Two of the place's own fire-lights along it, so the stone is lit as the camera passes.
+	for lz: float in [z0 + length * 0.3, z0 + length * 0.75]:
+		var fl := Flicker.new()
+		fl.light_color = look.torch
+		fl.omni_range = 9.0
+		fl.light_energy = 1.4
+		fl.position = Vector3(0, 2.6, lz)
+		fl.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(fl)
+
+const PASS_W := 3.3       # the passage's half width (to the face of the stone either side)
+const BANK_W := 14.0      # how far the stone runs out either side (past the screen's edge)
+const BANK_H := 1.7       # ... and how high it stands
+const PILLAR_STEP := 6.0  # metres between the pillars along the passage
+const PILLAR_K := 0.82    # the pillars a little lower than in a room (3 m there)
 
 
 ## One doorway: a frame of carved trim with stepped corbels under the lintel, a keystone set

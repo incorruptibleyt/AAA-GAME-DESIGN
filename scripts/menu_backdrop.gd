@@ -976,7 +976,9 @@ class _Pieces extends Control:
 				var nw := minf(s.x * 0.1, 62.0)
 				_note(Vector2(nw * 0.72, s.y * 0.27), -0.13, nw, 0)
 				_note(Vector2(s.x - nw * 0.62, s.y * 0.2), 0.1, nw * 0.92, 1)
-				_note(Vector2(s.x - nw * 0.7, s.y * 0.41), -0.08, nw * 0.85, 2)
+				# (v638, review of 633: at 0.41 of the height the third note poked out over the
+				# Style screen's AURA tab)
+				_note(Vector2(s.x - nw * 0.7, s.y * 0.32), -0.08, nw * 0.85, 2)
 			"notes":
 				_note(Vector2(s.x * 0.075, s.y * 0.055), -0.13, s.x * 0.11, 0)
 				_note(Vector2(s.x * 0.935, s.y * 0.05), 0.1, s.x * 0.1, 1)

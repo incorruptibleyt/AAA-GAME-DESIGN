@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-04zb"
+const BUILD := "2026-12-05a"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1920,11 +1920,12 @@ func _lobby_looming(on: bool) -> void:
 		_lobby_clash.global_position = hero.global_position.lerp(_lobby_boss.global_position, 0.45) + Vector3(0, 2.6, 0)
 		_lobby_chain_update(ks)
 		_lobby_king_eyes(ks)
-		if _lobby_eye_light:
+		if _lobby_eye_light != null and is_instance_valid(_lobby_eye_light):
 			var beat := 0.8 + 0.2 * pow(0.5 + 0.5 * sin(t * 2.3), 3.0)
 			_lobby_eye_light.light_energy = LOBBY_EYE_LIGHT * beat
 			for e in _lobby_eyes:
-				e.scale = Vector3.ONE * beat
+				if is_instance_valid(e):
+					e.scale = Vector3.ONE * beat
 
 
 ## Version 623 (12-critic review of 609, fix 4: "the King's eyes are hidden under a red brim:
@@ -1938,8 +1939,13 @@ var _lobby_eyes: Array[Node3D] = []
 var _lobby_eye_light: OmniLight3D
 
 func _lobby_king_eyes(ks: Skeleton3D) -> void:
-	if _lobby_eye_light != null or ks == null or ks.find_bone("head") < 0 or OS.has_environment("NOEYES"):
+	if (_lobby_eye_light != null and is_instance_valid(_lobby_eye_light)) or ks == null or ks.find_bone("head") < 0 or OS.has_environment("NOEYES"):
 		return
+	# Version 638 (12-critic review of 633: on two phone shapes the King was rebuilt on a
+	# resize and his old eyes, freed with him, stayed in the list: every frame errored and the
+	# new eyes never pulsed): a rebuilt King starts a new pair.
+	_lobby_eyes.clear()
+	_lobby_eye_light = null
 	var hb := ks.find_bone("head")
 	var bind := Transform3D.IDENTITY
 	var found := false
@@ -2075,7 +2081,9 @@ func _lobby_chain_update(ks: Skeleton3D) -> void:
 ## raises the crossbow in both hands to aim at him (held low across the body before).
 ## Version 623 (review of 609, fix 4: "the Rogue's crossbow lies across her mouth"): she aims
 ## it one-handed, arm out at the King, her face clear behind it (was 2H_Ranged_Aiming).
-const LOBBY_HERO_POSE := {"knight": ["1H_Melee_Attack_Chop", 0.28], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["1H_Melee_Attack_Stab", 0.3], "rogue": ["1H_Ranged_Aiming", 0.5]}
+## Version 638 (review of 633: "the Knight's raised sword crosses his face on 1200x1920", face
+## 58% seen): the Knight holds his sword earlier in the chop, upright beside his face (80-86%).
+const LOBBY_HERO_POSE := {"knight": ["1H_Melee_Attack_Chop", 0.2], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["1H_Melee_Attack_Stab", 0.3], "rogue": ["1H_Ranged_Aiming", 0.5]}
 var _lobby_hero_held: CharacterVisual
 
 func _lobby_hero_pose(on: bool) -> void:

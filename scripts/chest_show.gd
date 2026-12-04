@@ -631,6 +631,12 @@ func _make_hero(preview: Dictionary) -> void:
 		_hero.add_child(LookFx.aura_fx(preview.aura, true))
 	if _hero._anim:
 		_hero._anim.advance(0.0)   # posed now, so they never flash up in a T-pose
+	# Version 638 (12-critic review of 633: "the LEGENDARY Antlers shown with the hero's face
+	# behind a round shield"; the cheer raises it before the arms come down): a new look that
+	# is not a weapon is held out with no shield in front of it.
+	if not _look_slot in ["hold", "weapon"]:
+		for n in _hero.find_children("*hield*", "Node3D", true, false):
+			(n as Node3D).visible = false
 	_hero_id = str(preview.get("id", ""))
 	var ring_col: Color = preview.get("ring", Color.WHITE)
 	LookFx.set_ring(_hero_ring.material_override, ring_col, preview.get("ring2"), str(preview.get("ring_fx", "flow")),
