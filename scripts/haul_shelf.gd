@@ -55,7 +55,8 @@ func fill(haul: Array, from_global: Vector2) -> void:
 		elif kind == "armory":
 			node = _Arrow.new()
 		else:
-			node = LookShots.prize_rect({"coins": "coins", "lucky": "lucky", "drop": "drop"}.get(kind, "coin"), _cell)
+			var pk: String = {"coins": coins_kind(int(e.get("n", 0))), "lucky": "lucky", "drop": "drop"}.get(kind, "coin")
+			node = LookShots.prize_rect(pk, _cell)
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		node.custom_minimum_size = Vector2.ZERO   # (its size is the cell's, set in _place)
 		node.visible = false
@@ -81,6 +82,20 @@ func fill(haul: Array, from_global: Vector2) -> void:
 	visible = true
 	_place()
 	set_process(true)
+
+
+## Version 650 (12-critic review of 633, fix 4: "each coin tier its own object"): the coins'
+## picture grows with the sum: one coin, a purse, a heap, a heap with gems, a brimming chest.
+static func coins_kind(n: int) -> String:
+	if n < 80:
+		return "coin"
+	if n < 200:
+		return "purse"
+	if n < 600:
+		return "coins"
+	if n < 1500:
+		return "gems"
+	return "hoard"
 
 
 func clear() -> void:

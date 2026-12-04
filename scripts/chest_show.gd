@@ -81,6 +81,13 @@ const PILE := [Vector3(-0.2, -0.36, 0.06), Vector3(0.2, -0.36, 0.04), Vector3(0.
 ## How many of them each rarity shows (common, rare, super rare, epic, legendary).
 const PILE_BY_TIER := [0, 3, 5, 7, 10]
 var _gem: MeshInstance3D
+## Version 650 (12-critic review of 633, fix 4: "each coin tier its own object"): what a
+## drop's coins are on the palm, one thing per rarity: [the skull coin (Common), a tied
+## purse spilling coins (Rare), a heap with the skull coin stood in its top (Super Rare), a
+## heap studded with gems in the drop's colour (Epic), a crowned hoard (Legendary)].
+var _forms: Array[Node3D] = []
+var _form_gem: StandardMaterial3D    # the Epic heap's gems, in the drop's own colour
+var _form_cord: StandardMaterial3D   # the purse's cord, in the drop's own colour
 var _gem_own: StandardMaterial3D
 var _star3: MeshInstance3D     # a Lucky Start
 var _star_own: StandardMaterial3D
@@ -436,12 +443,171 @@ func _build_token() -> void:
 	_gem_own.rim = 1.0
 	_gem = _mesh(_token, gm, _gem_own, Vector3.ZERO)
 	_gem.scale = Vector3(1.0, 1.45, 1.0)
+	_build_forms(rim_gold)
 	_token_glow = _soft(_vp, 2.2, Vector3.ZERO)
 	_token_glow_mat = _token_glow.material_override
 	_token_light = OmniLight3D.new()
 	_token_light.omni_range = 3.0
 	_token_light.light_energy = 0.0
 	_vp.add_child(_token_light)
+
+
+## Version 650: the coin prizes' other four shapes (see `_forms`). Each is built round the
+## token's middle like the skull coin, standing on the palm (its foot at y -0.4), its front
+## to the camera.
+func _build_forms(rim_gold: StandardMaterial3D) -> void:
+	_forms = [_coin]
+	var parts: Array = []
+	for c in _coin.get_children():
+		if c is MeshInstance3D:
+			parts.append(c)
+	_form_gem = StandardMaterial3D.new()
+	_form_gem.metallic = 0.25
+	_form_gem.roughness = 0.06
+	_form_gem.emission_enabled = true
+	_form_gem.rim_enabled = true
+	_form_gem.rim = 1.0
+	_form_cord = StandardMaterial3D.new()
+	_form_cord.roughness = 0.45
+	_form_cord.emission_enabled = true
+	var leather := StandardMaterial3D.new()
+	leather.albedo_color = Color(0.52, 0.3, 0.13)
+	leather.roughness = 0.74
+	leather.rim_enabled = true
+	leather.rim = 0.5
+	# Rare: a fat leather purse, tied at the neck, coins spilling out at its foot.
+	var purse := Node3D.new()
+	var bag := _new_st()
+	_ball(bag, Vector3(0, -0.15, 0), 0.27, Vector3(1.0, 0.92, 0.95), 14)
+	_add(bag, _cyl(0.075, 0.15, 0.13, 12), _at(Vector3(0, 0.14, 0)))
+	_add(bag, _cyl(0.14, 0.075, 0.1, 12), _at(Vector3(0, 0.25, 0)))
+	_put(purse, bag, leather)
+	var cord := TorusMesh.new()
+	cord.inner_radius = 0.07
+	cord.outer_radius = 0.11
+	cord.rings = 16
+	cord.ring_segments = 8
+	_mesh(purse, cord, _form_cord, Vector3(0, 0.17, 0))
+	var spill := _new_st()
+	for i in 8:
+		var f := float(i) / 7.0
+		_add(spill, _cyl(0.085, 0.085, 0.03, 16), _at(Vector3(0.06 + 0.3 * f, -0.385 + 0.03 * float(i % 2), 0.28 - 0.12 * f),
+				Vector3(0.25 * sin(i * 1.7), i * 0.9, 0.3 * cos(i * 2.1))))
+	_put(purse, spill, rim_gold)
+	_skull_coin(purse, parts, Vector3(-0.21, -0.25, 0.2), Vector3(-0.35, 0.45, 0.2), 0.5)
+	# Super Rare: a heap of coins, the skull coin stood upright in its top.
+	var pile := Node3D.new()
+	_heap_of(pile, rim_gold, 0.44, 0.32, 3)
+	_skull_coin(pile, parts, Vector3(0, -0.02, 0.03), Vector3(-0.12, 0.0, 0.0), 0.62)
+	# Epic: a bigger heap with gems in the drop's colour stuck out of its slopes, a great
+	# cut gem stood on its top.
+	var gems := Node3D.new()
+	_heap_of(gems, rim_gold, 0.47, 0.34, 5)
+	var gst := _new_st()
+	for i in 5:
+		var a := -PI * 0.15 - PI * 0.7 * float(i) / 4.0
+		var at := Vector3(cos(a) * 0.3, -0.31 + 0.06 * float(i % 2), -sin(a) * 0.3 + 0.04)
+		_cut_gem(gst, Transform3D(Basis.looking_at(Vector3(cos(a), 1.3, -sin(a)).normalized(), Vector3.FORWARD) * Basis(Vector3.RIGHT, -PI / 2.0), at), 0.075)
+	_cut_gem(gst, Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, 0.04, 0.02)), 0.15, 1.5)
+	_put(gems, gst, _form_gem)
+	# Legendary: the biggest heap, gems of every colour in it and a gold crown on top.
+	var hoard := Node3D.new()
+	_heap_of(hoard, rim_gold, 0.52, 0.36, 9)
+	var cols := [Color(1.0, 0.18, 0.22), Color(0.25, 0.55, 1.0), Color(0.2, 0.95, 0.45)]
+	for g in 3:
+		var m := _form_gem.duplicate() as StandardMaterial3D
+		m.albedo_color = cols[g]
+		m.emission = cols[g] * 0.7
+		var st := _new_st()
+		for i in 3:
+			var k := g + 3 * i
+			var a := -PI * 0.08 - PI * 0.84 * float(k) / 8.0
+			var at := Vector3(cos(a) * (0.34 - 0.06 * float(i % 2)), -0.31 + 0.05 * float(i), -sin(a) * 0.32 + 0.05)
+			_cut_gem(st, Transform3D(Basis.looking_at(Vector3(cos(a), 1.4, -sin(a)).normalized(), Vector3.FORWARD) * Basis(Vector3.RIGHT, -PI / 2.0), at), 0.07)
+		if g == 0:
+			_cut_gem(st, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0.08, 0.175)), 0.055, 0.8)   # the crown's own stone
+		_put(hoard, st, m)
+	var crown := _new_st()
+	var y0 := 0.06
+	_add(crown, _cyl(0.17, 0.15, 0.1, 20), _at(Vector3(0, y0, 0)))
+	for i in 5:
+		var a := PI / 2.0 + TAU * float(i) / 5.0
+		var p := Vector3(cos(a) * 0.155, y0 + 0.11, sin(a) * 0.155)
+		_add(crown, _cyl(0.0, 0.05, 0.14, 6), _at(p))
+		_ball(crown, p + Vector3(0, 0.08, 0), 0.028, Vector3.ONE, 8)
+	_put(hoard, crown, rim_gold)
+	var velvet := StandardMaterial3D.new()
+	velvet.albedo_color = Color(0.55, 0.06, 0.12)
+	velvet.roughness = 0.9
+	var cap := _new_st()
+	_ball(cap, Vector3(0, y0 + 0.05, 0), 0.15, Vector3(1.0, 0.62, 1.0), 12)
+	_put(hoard, cap, velvet)
+	for n: Node3D in [purse, pile, gems, hoard]:
+		n.visible = false
+		_token.add_child(n)
+		_forms.append(n)
+
+
+## The skull coin again (the meshes of `_coin`), smaller, set into one of the other forms.
+func _skull_coin(parent: Node3D, parts: Array, at: Vector3, rot: Vector3, sc: float) -> void:
+	var holder := Node3D.new()
+	holder.position = at
+	holder.rotation = rot
+	holder.scale = Vector3.ONE * sc
+	parent.add_child(holder)
+	for p: MeshInstance3D in parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = p.mesh
+		mi.material_override = p.material_override
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(mi)
+
+
+## A heap of coins `r` wide at its foot and `h` high, lying on the palm: rings of coins
+## tipped down its slopes over a gold core, every few a brighter one (one mesh each).
+func _heap_of(parent: Node3D, rim_gold: StandardMaterial3D, r: float, h: float, seed_n: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_n
+	var a_st := _new_st()
+	var b_st := _new_st()
+	var disc := _cyl(0.09, 0.09, 0.032, 16)
+	var foot := -0.4
+	var slope := atan2(h, r)
+	var rings := 5
+	for k in rings:
+		var f := float(k) / float(rings)
+		var rr := r * (1.0 - f) * 0.92
+		var y := foot + h * f + 0.02
+		var n := maxi(1, int(TAU * rr / 0.155))
+		for j in n:
+			var a := TAU * (float(j) + rng.randf() * 0.5) / float(n) + float(k) * 0.4
+			var tangent := Vector3(-sin(a), 0.0, cos(a))
+			var b := Basis(tangent, -slope + rng.randf_range(-0.3, 0.3)) * Basis(Vector3.UP, rng.randf() * TAU)
+			_add(a_st if (j + k) % 3 != 1 else b_st, disc, Transform3D(b, Vector3(cos(a) * rr, y, sin(a) * rr)))
+	_add(a_st, disc, Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, foot + h + 0.02, 0)))
+	_add(a_st, _cyl(0.05, r * 0.86, h * 0.92, 14), _at(Vector3(0, foot + h * 0.46, 0)))
+	_put(parent, a_st, rim_gold)
+	_put(parent, b_st, _bright)
+
+
+## A cut gem placed by `xf` (its point down its own -y): six sides, a flat table, a crown
+## of facets and a long pavilion below, every facet flat so it flashes as it turns.
+static func _cut_gem(st: SurfaceTool, xf: Transform3D, r: float, tall := 1.0) -> void:
+	var g: Array[Vector3] = []
+	var t: Array[Vector3] = []
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		g.append(Vector3(cos(a) * r, 0.0, sin(a) * r))
+		t.append(Vector3(cos(a + PI / 6.0) * r * 0.58, 0.36 * r * tall, sin(a + PI / 6.0) * r * 0.58))
+	var top := Vector3(0, 0.36 * r * tall, 0)
+	var low := Vector3(0, -1.05 * r * tall, 0)
+	for i in 6:
+		var j := (i + 1) % 6
+		var mid := (g[i] + g[j]) * 0.5
+		_facet(st, xf * top, xf * t[i], xf * t[j], xf.basis * Vector3.UP)
+		_facet(st, xf * g[i], xf * g[j], xf * t[i], xf.basis * (mid + Vector3(0, 0.5 * r, 0)))
+		_facet(st, xf * g[j], xf * t[j], xf * t[i], xf.basis * (g[j] + Vector3(0, 0.5 * r, 0)))
+		_facet(st, xf * g[i], xf * g[j], xf * low, xf.basis * (mid + Vector3(0, -0.4 * r, 0)))
 
 
 ## Adds a flat shape (`pts`, going round `mid`) to `st` as a solid slab `half` thick each
@@ -678,6 +844,8 @@ func warm() -> void:
 	_token.position = Vector3(0, 1.3, 0)
 	for n: Node3D in [_coin, _star3, _arrow, _gem]:
 		n.visible = true
+	for n: Node3D in _forms:
+		n.visible = true
 	_token_glow.visible = true
 	_token_glow.position = _token.position
 	_token_glow_mat.set_shader_parameter("power", 0.3)
@@ -775,15 +943,22 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 	_token_glow_mat.set_shader_parameter("col", col.lightened(0.2))
 	_token_light.light_color = col.lightened(0.5)
 	# What the hand holds out is what was won.
-	_coin.visible = _prize == "coins"
-	var heap: int = PILE_BY_TIER[clampi(tier, 0, PILE_BY_TIER.size() - 1)]
+	var coins_out := _prize == "coins"
+	var form := clampi(tier, 0, _forms.size() - 1)
+	for i in _forms.size():
+		_forms[i].visible = coins_out and i == form
+	_form_gem.albedo_color = col.lightened(0.15)
+	_form_gem.emission = col * 0.8
+	_form_cord.albedo_color = col
+	_form_cord.emission = col * 0.45
+	var heap: int = PILE_BY_TIER[clampi(tier, 0, PILE_BY_TIER.size() - 1)] if form == 0 else 0
 	_lay_heap(randi() % 3)
 	for i in _heap.get_child_count():
 		(_heap.get_child(i) as Node3D).visible = i < heap
 	_star3.visible = _prize == "lucky"
 	_arrow.visible = _prize == "armory"
 	_hero_at.visible = _prize == "look" and _hero != null
-	_gem.visible = not (_coin.visible or _star3.visible or _arrow.visible or _hero_at.visible)
+	_gem.visible = not (coins_out or _star3.visible or _arrow.visible or _hero_at.visible)
 	_gem_own.albedo_color = col.lightened(0.2)
 	_gem_own.emission = col * 0.9
 	_star_own.albedo_color = Color.WHITE.lerp(col, 0.45)

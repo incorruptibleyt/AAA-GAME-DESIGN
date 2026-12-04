@@ -487,7 +487,7 @@ func _take_prize(k: String, kind: String) -> void:
 		_pivot.add_child(thing)
 		var cm := LegendFinish.coin_mesh()
 		var mat := LegendFinish.coin_material()
-		if kind in ["coins", "purse", "hoard", "coin"]:
+		if kind in ["coins", "purse", "hoard", "coin", "gems"]:
 			# Version 509 (review of 499, fix 10, "bright coin piles"): the coins lit from within
 			# a little, bright gold (the plain coin metal came out brown in a row's small picture).
 			mat = mat.duplicate() as StandardMaterial3D
@@ -497,7 +497,7 @@ func _take_prize(k: String, kind: String) -> void:
 			mat.emission_energy_multiplier = 0.55
 			mat.roughness = 0.3
 		match kind:
-			"coins":
+			"coins", "gems":
 				# A heap: coins lying in a mound, two standing up in front.
 				var rng := RandomNumberGenerator.new()
 				rng.seed = 7
@@ -518,6 +518,30 @@ func _take_prize(k: String, kind: String) -> void:
 					c.rotation = Vector3(-0.55, x * 2.5, x)
 					c.scale = Vector3.ONE * 0.8
 					thing.add_child(c)
+				if kind == "gems":
+					# Version 650 (review of 633, fix 4): a bigger sum is the heap with cut gems
+					# of three colours stuck in it, one big one on top.
+					var gm := SphereMesh.new()
+					gm.radius = 0.07
+					gm.height = 0.14
+					gm.radial_segments = 6
+					gm.rings = 2
+					var gcols := [Color(1.0, 0.2, 0.25), Color(0.3, 0.6, 1.0), Color(0.75, 0.35, 1.0)]
+					for i in 5:
+						var gmat := StandardMaterial3D.new()
+						gmat.albedo_color = gcols[i % 3]
+						gmat.emission_enabled = true
+						gmat.emission = (gcols[i % 3] as Color) * 0.6
+						gmat.roughness = 0.08
+						gmat.metallic = 0.3
+						var g := MeshInstance3D.new()
+						g.mesh = gm
+						g.material_override = gmat
+						var a := PI * (0.15 + 0.7 * float(i) / 4.0)
+						g.position = Vector3(cos(a) * 0.16, 0.12 + (0.08 if i == 2 else 0.0), sin(a) * 0.1 + 0.08) if i != 2 else Vector3(0, 0.22, 0.02)
+						g.scale = Vector3(1.0, 1.45, 1.0) * (1.7 if i == 2 else 1.0)
+						g.rotation = Vector3(0.3 * cos(a), 0, -0.4 * cos(a))
+						thing.add_child(g)
 				_cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.1, 0.03) - Vector3(0, 0.78, 1.1)), Vector3(0, 0.78, 1.1))
 			"coin":
 				var c := MeshInstance3D.new()
