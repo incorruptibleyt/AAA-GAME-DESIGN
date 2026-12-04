@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-04f"
+const BUILD := "2026-12-04g"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2708,9 +2708,17 @@ func _solve_pull() -> float:
 	return best
 
 
+var _dolly_from := Transform3D.IDENTITY
+var _dolly_k := -1.0   # (v616: 0..1 while the camera flies from the room to the doors)
+var _dolly_done := Callable()
+const DOLLY_TIME := 0.75
+
+
 func _place_camera() -> void:
 	if DoorHall.showing():
 		DoorHall.current.pose(_camera)   # v374: the two doors, in the passage beyond the room
+		if _dolly_k >= 0.0:
+			_dolly_blend()
 		return
 	var p := deg_to_rad(CAMERA_PITCH)
 	_camera.rotation = Vector3(-p, 0, 0)
@@ -2729,6 +2737,22 @@ func _place_camera() -> void:
 func _snap_camera() -> void:
 	_cam_focus = _focus_goal()
 	_place_camera()
+
+
+## Version 616 (fix 2): the fly from the room to the hall. The camera leaves where it was
+## over the room, eases forward over the far wall and down the passage, turning from looking
+## down at the floor to looking ahead at the doors, and lands on the hall's own pose.
+func _dolly_blend() -> void:
+	var to := _camera.global_transform
+	var k := clampf(_dolly_k, 0.0, 1.0)
+	var e := k * k * (3.0 - 2.0 * k)
+	var p0 := _dolly_from.origin
+	var p2 := to.origin
+	var p1 := Vector3(lerpf(p0.x, p2.x, 0.5), lerpf(p0.y, p2.y, 0.3) + 1.5, -Room.HALF_L - 3.0)
+	var pos := p0.lerp(p1, e).lerp(p1.lerp(p2, e), e)
+	var q0 := _dolly_from.basis.get_rotation_quaternion()
+	var q1 := to.basis.get_rotation_quaternion()
+	_camera.global_transform = Transform3D(Basis(q0.slerp(q1, e)), pos)
 
 
 ## Version 305 (Supercell review fix 2): in a boss fight the camera stands 12% further back,
@@ -2883,6 +2907,14 @@ func _update_camera(real_delta: float) -> void:
 	_foe_k = move_toward(_foe_k, 1.0 if foe != INF else 0.0, real_delta * 1.2)
 	_cam_focus = _cam_focus.lerp(_focus_goal(), 1.0 - exp(-8.0 * real_delta))
 	_shake = move_toward(_shake, 0.0, real_delta * 2.5)
+	if _dolly_k >= 0.0:
+		_dolly_k += real_delta / DOLLY_TIME
+		if _dolly_k >= 1.0 or not DoorHall.showing():
+			_dolly_k = -1.0
+			var done := _dolly_done
+			_dolly_done = Callable()
+			if done.is_valid():
+				done.call()
 	_place_camera()
 
 
@@ -5644,9 +5676,22 @@ func _on_card_picked(i: int) -> void:
 		var shown := _doors.map(func(d): return Doors.describe(d, rerolls))
 		# Version 374: the doors stand in the passage beyond this room (DoorHall), and the
 		# camera looks at them there until the next room is built.
-		DoorHall.open(Room.current, shown.map(func(d): return d.color), _doors.map(func(d): return str(d.get("kind", ""))))
+		var boss_next := _room_index + 2 >= _run.size()
+		# Version 616 (12-critic review of 609, fix 2: "room to door hall is still a fade up from
+		# near black, with no camera move"): the camera flies from the cleared room, over its
+		# far wall and down the passage, to the doors (_dolly_blend); the words come up as it
+		# lands. Before a boss the hall is the boss's own (DoorHall._boss).
+		var from := _camera.global_transform
+		var hall := DoorHall.open(Room.current, shown.map(func(d): return d.color), _doors.map(func(d): return str(d.get("kind", ""))),
+			boss_kind() if boss_next else "")
+		if hall != null:
+			_dolly_from = from
+			_dolly_k = 0.0
+			_dolly_done = func(): hud.show_doors(shown, boss_next, true)
+			_place_camera()
+			return
 		_place_camera()
-		hud.show_doors(shown, _room_index + 2 >= _run.size())
+		hud.show_doors(shown, boss_next)
 		return
 	_leave_room()
 

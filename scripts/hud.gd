@@ -202,6 +202,7 @@ var _doors_box: Control
 var _door_buttons: Array[Button] = []
 var _door_arches: Array[DoorArch] = []
 var _doors_next: Label
+var _doors_title: Label   # (v616: the boss's name before a boss)
 var _doors_clock: Label     # in a race: the race clock, as on the blessing cards
 var _doors_age := 0.0
 var _special: SpecialButton
@@ -2327,7 +2328,8 @@ func _build_doors() -> void:
 	col.offset_right = -20
 	col.add_theme_constant_override("separation", 8)
 	_doors_box.add_child(col)
-	col.add_child(label("CHOOSE YOUR DOOR", 40, Color(1, 0.85, 0.55)))
+	_doors_title = label("CHOOSE YOUR DOOR", 40, Color(1, 0.85, 0.55))
+	col.add_child(_doors_title)
 	_doors_next = label("", 18, Color(0.86, 0.86, 0.93))
 	col.add_child(_doors_next)
 	_doors_clock = label("", 20, Color(1.0, 0.62, 0.62))
@@ -2408,10 +2410,20 @@ func _door_press(i: int, on: bool) -> void:
 
 
 ## doors: Doors.describe() of each door. `boss_next`: the boss waits behind them.
-func show_doors(doors: Array, boss_next := false) -> void:
+func show_doors(doors: Array, boss_next := false, dolly := false) -> void:
 	DamageNumber.clear_all()
 	_park_toast()   # v526 (as show_cards)
-	_doors_next.text = "The boss waits behind either door" if boss_next else "Pick a door: each one leads deeper"   # (v436 copy pass)
+	_doors_next.text = "Waits behind both doors. Take one gift in." if boss_next else "Pick a door: each one leads deeper"   # (v436 copy pass)
+	# Version 616 (review of 609, fix 2): before a boss the title is the boss's own name, in
+	# its colour, over its face in the hall's medallion.
+	var bk := Game.boss_kind() if boss_next else ""
+	_doors_title.text = DoorHall.boss_title(bk).to_upper() if boss_next else "CHOOSE YOUR DOOR"
+	_doors_title.label_settings.font_color = DoorHall.boss_col(bk).lerp(Color(1, 0.95, 0.85), 0.35) if boss_next else Color(1, 0.85, 0.55)
+	var tfs := 40
+	var tf: Font = _doors_title.label_settings.font if _doors_title.label_settings.font else ThemeDB.fallback_font
+	while tfs > 26 and tf.get_string_size(_doors_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x > get_viewport().get_visible_rect().size.x - 60.0:
+		tfs -= 2
+	_doors_title.label_settings.font_size = tfs
 	var screen := get_viewport().get_visible_rect().size
 	# Where each doorway is: in the hall the camera shows (DoorHall), or two drawn arches
 	# side by side in the middle of a dark screen.
@@ -2509,8 +2521,9 @@ func show_doors(doors: Array, boss_next := false) -> void:
 			inner.modulate.a = 1.0
 	# Version 447: the hall comes up out of a deep dusk, not a whole black screen (a still
 	# taken on the cut was nothing but black).
-	_doors_curtain.color.a = 0.8 if hall else 0.0
-	if hall:
+	# (v616: after the camera's fly in from the room there is no dusk at all)
+	_doors_curtain.color.a = 0.8 if hall and not dolly else 0.0
+	if hall and not dolly:
 		var cw := _doors_curtain.create_tween()
 		cw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		cw.tween_property(_doors_curtain, "color:a", 0.0, 0.3)

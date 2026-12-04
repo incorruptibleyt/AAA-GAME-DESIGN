@@ -37,11 +37,45 @@ var _walk_door := -1
 var _walk := 0.0
 ## v535: each door's kind ("champion", "traps"...), for what is seen waiting down its passage.
 var _kinds: Array = []
+## Version 616 (12-critic review of 609, fix 2: "the boss door has no tease: two ordinary
+## doors and small grey text make the floor's biggest moment a fake choice"): before a boss
+## the hall is the boss's own. Iron bars close both doorways, the boss's lit eyes wait at the
+## end of each passage, its face hangs in the medallion over the doors, and the hall shakes
+## with its roar as the camera arrives. The two doors are the gift you take in with you.
+var _boss := ""
+var _bars: Array[Node3D] = []
+const BOSS_INFO := {"K": ["SkeletonKing", "roar_king"], "L": ["Lich", "roar_lich"],
+	"C": ["CinderColossus", "roar_colossus"], "T": ["Tidecaller", "roar_tide"], "S": ["Sporemother", "roar_spore"],
+	"A": ["StarEater", "roar_star"], "P": ["SandPharaoh", "roar_pharaoh"], "M": ["CrystalTyrant", "roar_tyrant"],
+	"B": ["Archivist", "roar_archivist"], "F": ["Forgemaster", "roar_forge"], "Q": ["BloodQueen", "roar_queen"],
+	"Y": ["Krampus", "roar_krampus"]}
+
+
+static func boss_title(kind: String) -> String:
+	match kind:
+		"K": return SkeletonKing.DISPLAY_NAME
+		"L": return Lich.DISPLAY_NAME
+		"C": return CinderColossus.DISPLAY_NAME
+		"T": return Tidecaller.DISPLAY_NAME
+		"S": return Sporemother.DISPLAY_NAME
+		"A": return StarEater.DISPLAY_NAME
+		"P": return SandPharaoh.DISPLAY_NAME
+		"M": return CrystalTyrant.DISPLAY_NAME
+		"B": return Archivist.DISPLAY_NAME
+		"F": return Forgemaster.DISPLAY_NAME
+		"Q": return BloodQueen.DISPLAY_NAME
+		"Y": return Krampus.DISPLAY_NAME
+	return "The Boss"
+
+
+static func boss_col(kind: String) -> Color:
+	var info: Array = BOSS_INFO.get(kind, ["", ""])
+	return Enemy.BOSS_COLORS.get(str(info[0]), Color(1.0, 0.36, 0.26))
 
 
 ## Builds the hall behind `room` with a doorway for each colour (two) and stands the hero in
 ## front of them. Returns null if it can't.
-static func open(room: Room, colors: Array, kinds: Array = []) -> DoorHall:
+static func open(room: Room, colors: Array, kinds: Array = [], boss := "") -> DoorHall:
 	if room == null or colors.size() < 2:
 		return null
 	if current != null and is_instance_valid(current):
@@ -51,7 +85,11 @@ static func open(room: Room, colors: Array, kinds: Array = []) -> DoorHall:
 	room.add_child(h)
 	h.position = Vector3(0, 0, -Room.HALF_L - FAR)
 	h._kinds = kinds
+	h._boss = boss
 	h._build(colors)
+	if boss != "":
+		var info: Array = BOSS_INFO.get(boss, ["", "roar"])
+		Sfx.play(str(info[1]), 0.6, 0.9)
 	current = h
 	if Game.hero and is_instance_valid(Game.hero):
 		Game.hero.place_at(h.to_global(Vector3(0, 0, WALL_Z + HERO_OUT)))
@@ -113,6 +151,150 @@ func _build(colors: Array) -> void:
 	fl.position = Vector3(0, 4.3, WALL_Z + 1.3)
 	fl.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(fl)
+	_dress_wall(look, trim, iron)
+	_passage(look, trim, iron)
+
+
+## Version 616 (review of 609, fix 2: "on the tall phone the door hall is a bare wall for the
+## top third"): a great medallion over the doors (the boss's face before a boss), two chains
+## hanging down the wall into it, and a banner either side in this place's colours.
+func _dress_wall(look: Dictionary, trim: Material, iron: Material) -> void:
+	var cy := 9.3
+	var r := 1.05 if _boss == "" else 1.25
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = r * 0.84
+	tm.outer_radius = r * 1.06
+	tm.rings = 32
+	tm.ring_segments = 8
+	ring.mesh = tm
+	ring.material_override = trim
+	ring.rotation.x = PI * 0.5
+	ring.position = Vector3(0, cy, WALL_Z + 0.15)
+	add_child(ring)
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r * 0.86
+	cm.bottom_radius = r * 0.86
+	cm.height = 0.12
+	cm.radial_segments = 32
+	disc.mesh = cm
+	disc.material_override = U.mat(Color(0.05, 0.04, 0.06), 0.6)
+	disc.rotation.x = PI * 0.5
+	disc.position = Vector3(0, cy, WALL_Z + 0.06)
+	add_child(disc)
+	if _boss != "":
+		var col := boss_col(_boss)
+		var glow := MeshInstance3D.new()
+		var gt := TorusMesh.new()
+		gt.inner_radius = r * 1.06
+		gt.outer_radius = r * 1.16
+		gt.rings = 32
+		gt.ring_segments = 6
+		glow.mesh = gt
+		glow.material_override = U.mat(col, 0.4, 2.6)
+		glow.rotation.x = PI * 0.5
+		glow.position = ring.position
+		add_child(glow)
+		var info: Array = BOSS_INFO.get(_boss, ["", ""])
+		var pic := "res://art/ui/bosses/%s.png" % str(info[0])
+		if ResourceLoader.exists(pic):
+			var tex := load(pic) as Texture2D
+			var face := Sprite3D.new()
+			face.texture = tex
+			face.shaded = false
+			face.double_sided = false
+			face.pixel_size = (r * 1.62) / maxf(float(tex.get_width()), 1.0)
+			face.position = Vector3(0, cy, WALL_Z + 0.2)
+			face.modulate = Color(1, 1, 1)
+			face.render_priority = 1
+			add_child(face)
+			# (cut to the round: a ring of the wall's dark over the picture's square corners)
+			var mask := MeshInstance3D.new()
+			var mt := TorusMesh.new()
+			mt.inner_radius = r * 0.8
+			mt.outer_radius = r * 1.3
+			mt.rings = 32
+			mt.ring_segments = 4
+			mask.mesh = mt
+			mask.material_override = trim
+			mask.rotation.x = PI * 0.5
+			mask.scale = Vector3(1.0, 0.25, 1.0)
+			mask.position = Vector3(0, cy, WALL_Z + 0.24)
+			add_child(mask)
+	else:
+		# this place's gem, set in a ring of bone links
+		var gem := U.sphere(self, 0.36, U.mat(look.torch, 0.3, 1.2), Vector3(0, cy, WALL_Z + 0.2))
+		gem.scale = Vector3(1.0, 1.0, 0.55)
+		for k in 10:
+			var a := TAU * k / 10.0
+			var lk := MeshInstance3D.new()
+			var lt := TorusMesh.new()
+			lt.inner_radius = 0.09
+			lt.outer_radius = 0.15
+			lt.rings = 10
+			lt.ring_segments = 6
+			lk.mesh = lt
+			lk.material_override = U.mat(Color(0.9, 0.86, 0.74), 0.7)
+			lk.position = Vector3(cos(a) * r * 0.62, cy + sin(a) * r * 0.62, WALL_Z + 0.2)
+			lk.rotation = Vector3(PI * 0.5 if k % 2 == 0 else 0.0, 0.0, a)
+			add_child(lk)
+	# two chains hanging from the dark above into the medallion's sides
+	var link_m := U.mat(Color(0.2, 0.19, 0.22), 0.45)
+	for side: float in [-1.0, 1.0]:
+		var x := side * (r + 0.35)
+		var y := cy - 0.2
+		var k := 0
+		while y < 17.0:
+			var lk := MeshInstance3D.new()
+			var lt := TorusMesh.new()
+			lt.inner_radius = 0.1
+			lt.outer_radius = 0.17
+			lt.rings = 10
+			lt.ring_segments = 6
+			lk.mesh = lt
+			lk.material_override = link_m
+			lk.scale = Vector3(1.0, 1.0, 1.7)
+			lk.rotation = Vector3(PI * 0.5, 0.0, 0.0) if k % 2 == 0 else Vector3(0.0, PI * 0.5, PI * 0.5)
+			lk.position = Vector3(x, y, WALL_Z + 0.32)
+			add_child(lk)
+			y += 0.42
+			k += 1
+	# a banner either side, on an iron rod, in this place's trim and torch colours
+	var cloth := U.mat((look.trim as Color).darkened(0.35), 0.9)
+	var stripe := U.mat(boss_col(_boss) if _boss != "" else (look.torch as Color), 0.6, 0.6)
+	for side: float in [-1.0, 1.0]:
+		var bx := side * 3.3
+		U.box(self, Vector3(1.5, 0.08, 0.08), iron, Vector3(bx, 11.2, WALL_Z + 0.25))
+		U.box(self, Vector3(1.25, 3.2, 0.05), cloth, Vector3(bx, 9.55, WALL_Z + 0.2))
+		U.box(self, Vector3(0.22, 3.0, 0.06), stripe, Vector3(bx, 9.6, WALL_Z + 0.23))
+		# the banner's notched foot: two little points
+		for f: float in [-1.0, 1.0]:
+			var tip := U.box(self, Vector3(0.45, 0.45, 0.05), cloth, Vector3(bx + f * 0.31, 7.95, WALL_Z + 0.2))
+			tip.rotation.z = PI * 0.25
+
+
+## Version 616 (review of 609, fix 2: "a camera dolly from the cleared room down the passage
+## to the doors"): the passage the camera flies down from the room to the hall: a strip of
+## this place's floor between low walls, braziers along it.
+func _passage(look: Dictionary, trim: Material, iron: Material) -> void:
+	var z0 := WALL_Z + 18.0
+	var z1 := FAR + 1.0
+	var mid := (z0 + z1) * 0.5
+	var length := z1 - z0
+	var pf := U.floor_quad(self, Vector2(6.0, length), _passage_floor(), Vector3(0, 0.01, mid))
+	pf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var side_m := U.mat(look_wall(), 0.95)
+	var ember := U.mat(look.torch, 1.0, 3.0)
+	for side: float in [-1.0, 1.0]:
+		U.box(self, Vector3(0.6, 1.4, length), side_m, Vector3(side * 3.3, 0.7, mid))
+		U.box(self, Vector3(0.7, 0.12, length), trim, Vector3(side * 3.3, 1.46, mid))
+		var z := z0 + 3.0
+		while z < z1 - 1.0:
+			U.box(self, Vector3(0.22, 1.1, 0.22), iron, Vector3(side * 2.75, 0.55, z))
+			U.cylinder(self, 0.28, 0.16, iron, Vector3(side * 2.75, 1.1, z))
+			U.cylinder(self, 0.2, 0.08, ember, Vector3(side * 2.75, 1.24, z))
+			z += 6.0
 
 
 ## One doorway: a frame of carved trim with stepped corbels under the lintel, a keystone set
@@ -157,7 +339,10 @@ func _doorway(x: float, col: Color, trim: Material, dark: Material, kind := "", 
 	# v535 (review of 519, fix 7, "doors peek at the next room"): down each passage stands
 	# what waits behind the door, dark against its light (a skeleton, spikes, a chest...);
 	# the floating orb stays only for a blessing path.
-	if _peek(d, kind, col):
+	if _boss != "":
+		orb.visible = false
+		_boss_waits(d, hw)
+	elif _peek(d, kind, col):
 		orb.visible = false
 	_frame_extras(d, props, trim, col)
 	var inner := OmniLight3D.new()
@@ -190,6 +375,32 @@ func _doorway(x: float, col: Color, trim: Material, dark: Material, kind := "", 
 	l.position = Vector3(0, 1.3, 0.9)
 	d.add_child(l)
 	_lights.append(l)
+
+
+## Version 616 (fix 2): before a boss, iron bars across the doorway (they rise as the hero
+## walks in) and the boss's lit eyes in the dark at the end of the passage.
+func _boss_waits(d: Node3D, hw: float) -> void:
+	var col := boss_col(_boss)
+	var shade := StandardMaterial3D.new()
+	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.albedo_color = Color(0.02, 0.01, 0.02)
+	var body := U.sphere(d, 1.0, shade, Vector3(0, 2.0, -CORRIDOR + 0.9))
+	body.scale = Vector3(1.25, 1.45, 0.5)
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var eye_m := U.mat(col.lerp(Color.WHITE, 0.25), 0.3, 5.0)
+	for s: float in [-1.0, 1.0]:
+		var e := U.sphere(d, 0.13, eye_m, Vector3(s * 0.34, 2.6, -CORRIDOR + 1.45))
+		e.scale = Vector3(1.4, 0.8, 0.5)
+		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bars := Node3D.new()
+	d.add_child(bars)
+	_bars.append(bars)
+	var iron := U.mat(Color(0.14, 0.13, 0.15), 0.4)
+	for k in 6:
+		var x := -hw + 0.3 + (hw * 2.0 - 0.6) * k / 5.0
+		U.cylinder(bars, 0.06, ARCH_H, iron, Vector3(x, 0.0, 0.55))
+	for y: float in [1.4, 3.6]:
+		U.box(bars, Vector3(hw * 2.0 - 0.3, 0.12, 0.1), iron, Vector3(0, y, 0.55))
 
 
 ## Version 588: which doorway each place builds (by its "props"); any other: "corbel".
@@ -380,6 +591,8 @@ func _process(delta: float) -> void:
 		_inner[i].light_energy = 1.3 * minf(lit, 1.15)   # (v510: at 2.6 the hero walking in washed out to white)
 		_orbs[i].position.y = 1.5 + 0.12 * sin(_age * 2.2 + i * 1.7)
 		_orbs[i].scale = Vector3.ONE * (0.6 + 0.4 * lit) * (1.0 + 0.25 * _press[i])
+	if _walk_door >= 0 and _walk_door < _bars.size():
+		_bars[_walk_door].position.y = (ARCH_H + 0.3) * clampf(_walk * 2.2, 0.0, 1.0)
 	if _walk_door >= 0:
 		_walk = minf(1.0, _walk + delta / WALK_TIME)
 		var h := Game.hero
@@ -455,6 +668,9 @@ func pose(cam: Camera3D, settled := false) -> void:
 	dist *= lerpf(1.05, 1.0, ease_in)
 	var eye := to_global(Vector3(0, LOOK_Y + 0.5, WALL_Z + dist))
 	var at := to_global(Vector3(0, LOOK_Y, WALL_Z))
+	if _boss != "" and not settled and _age < 1.2:
+		var q := (1.0 - _age / 1.2) * 0.07 * Game.shake_scale
+		eye += Vector3(sin(_age * 57.0), sin(_age * 71.0 + 1.3), 0.0) * q
 	if _walk_door >= 0 and not settled:
 		# (v506: the camera follows the hero in, toward the chosen doorway)
 		var k := _walk * _walk
