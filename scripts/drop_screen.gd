@@ -1348,7 +1348,7 @@ func _process(delta: float) -> void:
 		var reel: Array = _result.get("reel", [])
 		if reel.size() < 2 or _reel_i >= reel.size() - 1:
 			_haul_wait += delta
-			if _haul_wait >= HAUL_AFTER:
+			if _haul_wait >= HAUL_AFTER + (ChestShow.hold_for(_shown_tier) if _staged else 0.0):
 				_show_haul()
 	if _step == Step.OPENING:
 		var goal: int = _result.get("tier", 0)
@@ -1432,19 +1432,32 @@ func _reveal() -> void:
 			_prize_extra += "\n%d opened  ·  +%s coins" % [_one_by_one, Hud.thousands(_one_by_one_coins)]   # (v646: "so far" left "far" alone on a line of its own)
 	_prize.label_settings.font_color = Hud.GOLD if _result.get("kind", "") == "coins" else c.lightened(0.35)
 	_prize.label_settings.font_size = 34 if _result.get("kind", "") == "coins" else 22
+	# Version 651 (review of 633, fix 4): a Legendary (and, shorter, an Epic) is held alone in
+	# the dark before the writing comes back: the rarity slams in and the coins fly then.
+	var hold := ChestShow.hold_for(_shown_tier) if big else 0.0
 	if big:
 		# The rarity slams in.
 		_rarity.pivot_offset = _rarity.size * 0.5
 		_rarity.scale = Vector2(2.4, 2.4)
-		create_tween().tween_property(_rarity, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		create_tween().tween_property(_rarity, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(hold)
 	# The prize pops in; coins fly out of the chest into your purse and count up.
 	_prize.pivot_offset = _prize.size * 0.5
 	_prize.scale = Vector2(0.4, 0.4)
-	create_tween().tween_property(_prize, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12)
+	create_tween().tween_property(_prize, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12 + hold)
+	var shower := 0
+	var counts := true
 	if _result.get("kind", "") == "coins" and int(_result.get("coins", 0)) > 0:
-		_coin_shower(int(_result.coins))
+		shower = int(_result.coins)
 	elif int(_result.get("batch_coins", 0)) > 0:
-		_coin_shower(int(_result.batch_coins), false)   # (v589: OPEN ALL's other coins, into the purse)
+		shower = int(_result.batch_coins)   # (v589: OPEN ALL's other coins, into the purse)
+		counts = false
+	if shower > 0 and hold <= 0.0:
+		_coin_shower(shower, counts)
+	elif shower > 0:
+		var r0 := _result
+		get_tree().create_timer(hold).timeout.connect(func():
+			if _result == r0 and visible:
+				_coin_shower(shower, counts))
 	_reel_i = 0
 	_reel_t = 0.0
 	_haul_wait = 0.0

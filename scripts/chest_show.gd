@@ -741,6 +741,14 @@ func _grip(k: float, t: float) -> void:
 
 # ---------------------------------------------------------------- the beats
 
+## Version 651 (12-critic review of 633, fix 4: "a Legendary reveal that dims the screen
+## and holds on the piece"): how long, after the prize is out, the writing stays away while
+## the crypt stays black, a shaft of light stands on the prize and the camera leans in on it.
+## A Legendary holds 1.3 s, an Epic a short beat; the rest come straight back.
+static func hold_for(tier: int) -> float:
+	return 1.3 if tier >= 4 else (0.4 if tier >= 3 else 0.0)
+
+
 ## When each step up in rarity lands (seconds after the tap), when the chest bursts, and
 ## how long after that the prize is out, for a drop of rarity `goal`.
 static func plan(goal: int) -> Dictionary:
@@ -1293,12 +1301,15 @@ func _gift(step: int, col: Color, tier: int, delta: float, since: float, left: f
 	_ground_shadow()
 	rune_rate = 0.6
 	leak = 0.0
-	shaft = 0.6 * exp(-2.2 * s) + 0.12
-	shaft_wide = 1.0
-	shaft_col = _show_col
+	var hold := hold_for(_goal)
+	# (v651: 0 to 1 while the prize is held alone in the dark, then back)
+	var hk := 0.0 if hold <= 0.0 else smoothstep(0.45, 0.8, s) * (1.0 - smoothstep(0.66 + hold, 1.1 + hold, s))
+	shaft = 0.6 * exp(-2.2 * s) + 0.12 + 0.8 * hk
+	shaft_wide = lerpf(1.0, 0.5, hk)
+	shaft_col = _show_col.lerp(Color.WHITE, 0.25 * hk)
 	_floor_mat.set_shader_parameter("tint", _show_col)
 	_floor_mat.set_shader_parameter("lit", 0.6 + 1.0 * exp(-3.0 * s))
-	dark = lerpf(1.0, 0.88, smoothstep(0.4, 1.5, s))
+	dark = lerpf(1.0, 0.88, smoothstep(0.4 + hold, 1.5 + hold, s))
 	# The arm shoots up out of the chest as a fist, a little too far, and settles. Then it
 	# turns over and tips back at the wrist, and the fingers open: a palm held out to you,
 	# with the prize standing on it.
@@ -1356,9 +1367,11 @@ func _gift(step: int, col: Color, tier: int, delta: float, since: float, left: f
 	# for a new look).
 	var pose := _mix(FACE_POSE, RISE_POSE, 1.0 - pow(1.0 - clampf(s / 0.3, 0.0, 1.0), 3.0))
 	pose = _mix(pose, GIFT_POSE, smoothstep(0.46, 1.1, s))
-	_aim(_mix(pose, GLOW_POSE if _look_slot == "glow" else LOOK_POSE, looking))
+	var fin := _mix(pose, GLOW_POSE if _look_slot == "glow" else LOOK_POSE, looking)
+	fin.zoom *= 1.0 + 0.16 * hk * (hold / 1.3)   # (v651: leaning in on the prize while it is held)
+	_aim(fin)
 	# Rays behind the fist from the moment it is out, so even a black marble hand stands
 	# clear of the dark; they flare when it opens.
 	_sun.position = at + Vector3(0, 0.05, -0.85)
-	sun = 0.4 * smoothstep(0.05, 0.3, s) + 0.4 * smoothstep(0.54, 0.9, s)
-	ui = smoothstep(0.66, 0.96, s)
+	sun = 0.4 * smoothstep(0.05, 0.3, s) + 0.4 * smoothstep(0.54, 0.9, s) + 0.3 * hk
+	ui = smoothstep(0.66 + hold, 0.96 + hold, s)
