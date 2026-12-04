@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-04u"
+const BUILD := "2026-12-04v"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4701,7 +4701,7 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	if not _in_boss_room() and ftue_room() >= 99:
 		# (v507, review of 499 fix 8: each place its own three plans, a pit, a chasm or a ring)
 		var plans := Room.plan_set()
-		plan = plans[(index + floor_num) % plans.size()]
+		plan = Room.plan_for(index, floor_num)   # (v631: rooms 2 and 4 are the place's own, PlacePlans)
 		if plan == "shrine" and state == State.TITLE:
 			plan = plans[(index + floor_num + 1) % plans.size()]   # (v549: the title hero stands where the shrine's piece would hide him)
 		lay = Room.plan_layout(lay, plan)

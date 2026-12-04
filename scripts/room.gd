@@ -25,6 +25,8 @@ var obstacles: Array = []   # [{pos: Vector3, r: float}]
 ## `obstacles` as a circle marked "pit", so the dangers and props laid later keep off it.
 var pits: Array[Rect2] = []
 var spawns: Array = []      # [{kind: String, pos: Vector3}]
+## v631: the Foundry's conveyor belts in this room (PlacePlans.build_belt), each {z, dir, w}.
+var belts: Array = []
 var door_open := false
 ## The room's mood (room_mood.gd): "plain", "shaft", "circle", "treasure", "champion",
 ## "approach" or "boss". `torch_k` dims the torches (the boss approach burns them low).
@@ -71,6 +73,8 @@ const SINK_MAX := 0.36
 func _process(delta: float) -> void:
 	if _parapet == null or current != self:
 		return
+	if not belts.is_empty() and Game.state == Game.State.PLAYING:
+		PlacePlans.carry(self, belts, delta)   # (v631: the belts carry whoever stands on them)
 	var h := Game.hero
 	var want := 0.0
 	if h != null and is_instance_valid(h) and not h.dead and Game.state == Game.State.PLAYING:
@@ -2590,6 +2594,16 @@ func _read_layout(layout: Array) -> void:
 					pit_cells.append(Vector2i(col, row))
 				"=":
 					bridge_cells.append(Vector2i(col, row))
+				"S":
+					# v631 (PlacePlans): a long piece over two cells, built once from its far cell
+					_add_obstacle(p, 0.62, "box", 0.95)
+					if row == 0 or col >= (layout[row - 1] as String).length() or (layout[row - 1] as String)[col] != "S":
+						PlacePlans.long_piece(self, p)
+				"B":
+					# v631 (PlacePlans): a conveyor belt across the room, built once per row,
+					# each running the other way to the one before
+					if col == 0 or line[col - 1] != "B":
+						belts.append(PlacePlans.build_belt(self, row, 1.0 if belts.size() % 2 == 0 else -1.0))
 				"^":
 					if Game.ftue_room() != 1:   # no spikes in the tutorial's first room (version 149)
 						var trap := SpikeTrap.new()
@@ -2716,7 +2730,21 @@ static func _near(out: Array, c: Vector2i, chars: String) -> bool:
 				return true
 	return false
 
+## Version 631 (12-critic review of 609, fix 6): room `index` of floor `floor_num`'s plan.
+## The first, third and fifth rooms take the shared plans in turn as before (room 1 the same
+## as since v549); the second and fourth take the place's own two (PlacePlans).
+static func plan_for(index: int, floor_num: int) -> String:
+	var set := plan_set()
+	var own := PlacePlans.own()
+	if own.size() < 2:
+		return set[(index + floor_num) % set.size()]
+	var order := [set[floor_num % set.size()], own[0], set[(floor_num + 1) % set.size()], own[1], set[(floor_num + 2) % set.size()]]
+	return order[index % order.size()]
+
+
 static func plan_layout(layout: Array, plan: String) -> Array:
+	if PlacePlans.has(plan):
+		return PlacePlans.apply(layout, plan)   # (v631: the place's own rooms)
 	var out := layout.duplicate()
 	if plan == "pit":
 		var cells := []
@@ -2850,6 +2878,8 @@ func hall_seal() -> void:
 
 ## A low wall over cells `a`..`b` of `row`, run on into the side wall it touches.
 func _low_wall(row: int, a: int, b: int) -> void:
+	if PlacePlans.low_wall(self, row, a, b):
+		return   # (v631: a fallen log in the Grotto, a bookcase in the Library, a barricade in the Mine)
 	var look := Floors.current()
 	var wall := _wall_material(look, U.mat(look.wall, 0.95))
 	var trim := U.mat(look.trim, 0.85)
@@ -2959,16 +2989,62 @@ const PIT_LOOKS := {
 }
 
 func _build_pits(cells: Array[Vector2i], deck: Array[Vector2i]) -> void:
+	var look := Floors.current()
+	var trim := U.mat(look.trim, 0.85)
+	var groups := _cell_groups(cells)
+	var rects: Array[Rect2] = []
+	for g in groups:
+		rects.append(_cells_rect(g))
+	# Version 631 (PlacePlans): a room may have several bridges (a causeway, two crossings at
+	# opposite ends). Each is narrower than its deck cells: in the middle of a chasm it stands
+	# in the middle and the pits reach in on both sides; against a wall it stands at the wall
+	# and the pit reaches in from its open side.
+	var decks: Array[Rect2] = []
+	var bridges: Array[Rect2] = []
+	for g in _cell_groups(deck):
+		var dr := _cells_rect(g)
+		var to_left := false
+		var to_right := false
+		for r in rects:
+			if r.position.y < dr.end.y - 0.01 and r.end.y > dr.position.y + 0.01:
+				to_left = to_left or absf(r.end.x - dr.position.x) < 0.01
+				to_right = to_right or absf(r.position.x - dr.end.x) < 0.01
+		var w := minf(BRIDGE_W, dr.size.x)
+		var bx := dr.get_center().x - w * 0.5
+		if to_left and not to_right:
+			bx = dr.end.x - w
+		elif to_right and not to_left:
+			bx = dr.position.x
+		decks.append(dr)
+		bridges.append(Rect2(bx, dr.position.y, w, dr.size.y))
+	for i in rects.size():
+		var rect := rects[i]
+		for k in decks.size():
+			var dr := decks[k]
+			var br := bridges[k]
+			if not (rect.position.y < dr.end.y - 0.01 and rect.end.y > dr.position.y + 0.01):
+				continue
+			if absf(rect.end.x - dr.position.x) < 0.01:
+				rect.size.x += br.position.x - dr.position.x
+			elif absf(rect.position.x - dr.end.x) < 0.01:
+				var cut := dr.end.x - br.end.x
+				rect.position.x -= cut
+				rect.size.x += cut
+		pits.append(rect)
+		for c in groups[i]:
+			obstacles.append({"pos": cell_to_world(c.x, c.y), "r": 0.62, "shape": "pit", "tall": 0.0, "pit": true})
+		_pit_visual(rect, look, trim)
+	for br in bridges:
+		_bridge_visual(br, look, trim)
+
+
+## The cells joined to one another (side by side or one above the other), group by group.
+static func _cell_groups(cells: Array[Vector2i]) -> Array:
 	var left := {}
 	for c in cells:
 		left[c] = true
-	var deck_rect := Rect2()
-	if not deck.is_empty():
-		deck_rect = _cells_rect(deck)
-	var look := Floors.current()
-	var trim := U.mat(look.trim, 0.85)
+	var out := []
 	while not left.is_empty():
-		# (one pit: the cells joined to the first one left)
 		var first: Vector2i = left.keys()[0]
 		var group: Array[Vector2i] = []
 		var todo := [first]
@@ -2980,22 +3056,8 @@ func _build_pits(cells: Array[Vector2i], deck: Array[Vector2i]) -> void:
 				if left.has(c + d):
 					left.erase(c + d)
 					todo.append(c + d)
-		var rect := _cells_rect(group)
-		if not deck.is_empty():
-			# (the bridge narrower than its three cells: the chasm reaches in either side)
-			var cut := (deck_rect.size.x - BRIDGE_W) * 0.5
-			if absf(rect.end.x - deck_rect.position.x) < 0.01:
-				rect.size.x += cut
-			elif absf(rect.position.x - deck_rect.end.x) < 0.01:
-				rect.position.x -= cut
-				rect.size.x += cut
-		pits.append(rect)
-		for c in group:
-			obstacles.append({"pos": cell_to_world(c.x, c.y), "r": 0.62, "shape": "pit", "tall": 0.0, "pit": true})
-		_pit_visual(rect, look, trim)
-	if not deck.is_empty():
-		var br := Rect2(deck_rect.get_center().x - BRIDGE_W * 0.5, deck_rect.position.y, BRIDGE_W, deck_rect.size.y)
-		_bridge_visual(br, look, trim)
+		out.append(group)
+	return out
 
 
 ## The floor rectangle a set of cells covers (run on into a wall it touches).
