@@ -285,7 +285,24 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 	# (Version 421: the Knight's was pale silver, the colour of bone, so behind a skeleton he
 	# looked like one more skeleton. Now a deep gold under the hard white edge every hero has.)
 	h.xray_tint = def.get("sil", def.ring)
-	h.make_visual(Heroes.look(def))
+	var hl := Heroes.look(def)
+	# Version 642 (12-critic review of 633, fix 1: "from the run camera every hero is the top of
+	# a hat or helmet with no face"; "the head scaled up and tilted toward the camera so a
+	# face reads from above"): in a run the hero's head is a little bigger, and the hero lifts
+	# their chin to the camera (face_camera.gd, chin only, as the title does), so the high
+	# camera sees the face under the hat or helmet.
+	var hs: Dictionary = (hl.get("shape", {}) as Dictionary).duplicate(true)
+	var hsc: Dictionary = hs.get("scale", {})
+	hsc["head"] = HEAD_BIG
+	hs["scale"] = hsc
+	hl["shape"] = hs
+	h.make_visual(hl)
+	h._build_key_light()
+	h._chin = load("res://scripts/face_camera.gd").add_to(h.visual)
+	if h._chin != null:
+		h._chin.set("pitch_only", true)
+		h._chin.set("max_turn", RUN_CHIN)
+		h._chin.set("weight", 0.0)   # (off on the title, which has its own: _hero_lights_tick)
 	# (Version 182: with an aura on, the glow's ring is fainter, so the two don't stack into
 	# one sparkling blob round the feet.)
 	h._build_feet_marker(def.ring, def.get("ring2"), str(def.get("ring_fx", "flow")), int(def.get("ring_tier", 0)), 0.5 if def.has("aura") else 1.0)
@@ -322,6 +339,59 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 	h.add_child(lantern)
 	h.lantern = lantern
 	return h
+
+
+## v642: the hero's head in a run: how much bigger, and how far the chin lifts to the camera.
+const HEAD_BIG := 1.12
+const RUN_CHIN := deg_to_rad(24.0)
+var _chin: Node
+var _key_l: DirectionalLight3D
+var _rim_l: DirectionalLight3D
+## Version 642 (12-critic review of 633, fix 1: "the hero is not the brightest, clearest thing
+## on screen"; "a hero-only key light with a warm rim"): two lights that touch the hero alone
+## (on their own light layer, so the skeletons and the floor are not lit by them): a soft warm
+## key from the camera's side, and a strong warm rim from behind and above that lines the top
+## of the head and shoulders in gold, so the hero stands off the floor and the skeletons.
+const HERO_LIGHT_LAYER := 1 << 19
+
+func _build_key_light() -> void:
+	if visual == null:
+		return
+	for gi in visual.find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).layers |= HERO_LIGHT_LAYER
+	var key := DirectionalLight3D.new()
+	key.name = "HeroKey"
+	key.light_color = Color(1.0, 0.94, 0.84)
+	key.light_energy = 0.4
+	key.light_cull_mask = HERO_LIGHT_LAYER
+	key.shadow_enabled = false
+	key.top_level = true
+	add_child(key)
+	key.rotation_degrees = Vector3(-50.0, 0.0, 0.0)   # (from the camera's side, down onto the front)
+	key.visible = false   # (lit once the title is gone: _hero_lights_tick)
+	_key_l = key
+	var rim := DirectionalLight3D.new()
+	rim.name = "HeroRim"
+	rim.light_color = Color(1.0, 0.74, 0.42)
+	rim.light_energy = 1.25
+	rim.light_cull_mask = HERO_LIGHT_LAYER
+	rim.shadow_enabled = false
+	rim.top_level = true
+	add_child(rim)
+	rim.rotation_degrees = Vector3(-30.0, 180.0, 0.0)   # (from behind, toward the camera)
+	rim.visible = false
+	_rim_l = rim
+
+
+## v642: the run's chin lift and the hero's own lights are off on the title (it has its own
+## lamp, key and chin lift, tuned for the title picture) and come up as the run starts.
+func _hero_lights_tick(delta: float) -> void:
+	var on := Game.state != Game.State.TITLE
+	if is_instance_valid(_chin):
+		_chin.set("weight", move_toward(float(_chin.get("weight")), 1.0 if on else 0.0, delta * 3.0))
+	if is_instance_valid(_key_l) and _key_l.visible != on:
+		_key_l.visible = on
+		_rim_l.visible = on
 
 
 ## The hero's lantern, and how it burns in a normal room. Under the Omen of Night (v241) it
@@ -1920,6 +1990,7 @@ func _process(delta: float) -> void:
 	if DamageNumber.hush_left > 0.0:
 		DamageNumber.hush_left -= delta   # (game time: a slow frame never cuts the hush short)
 	_update_brim()
+	_hero_lights_tick(delta)
 	delta = minf(delta, MAX_STEP)   # v282 (Tweaks report #7): a long frame is a short slow-down, never a jump
 	if dead:
 		return

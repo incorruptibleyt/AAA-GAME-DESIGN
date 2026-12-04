@@ -6304,8 +6304,19 @@ func _place_perfect(rise: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or Game.hero == null or not is_instance_valid(Game.hero) or _perfect_lbl == null:
 		return
-	var at := cam.unproject_position(Game.hero.global_position + Vector3.UP * 2.3)
-	_perfect_lbl.position = at - Vector2(_perfect_lbl.size.x * 0.5, _perfect_lbl.size.y + rise)
+	# Version 642 (12-critic review of 633, fix 1: "the special's name sits on the hero's head
+	# for more than 2.6 s, with damage numbers behind it"; "PERFECT! on his head"; "move all
+	# callouts to one fixed banner high on the screen"): the word punches in at the top of the
+	# screen, in the callout lane under the top bar (below the slim callout strip when that is
+	# up), never over the hero, so the hero is never covered by it.
+	var w0 := get_viewport().get_visible_rect().size.x
+	var lane := _callout_lane() + (46.0 if _callout != null and _callout.visible and _callout_time > 0.0 else 0.0)
+	_perfect_lbl.position = Vector2((w0 - _perfect_lbl.size.x) * 0.5, lane + 6.0 - rise * 0.2)
+	_keep_perfect_in()
+
+
+## Keeps the callout word inside the screen and off the danger line.
+func _keep_perfect_in() -> void:
 	# Version 213: kept inside the screen ("PERFE" was cut off by the edge).
 	var w := get_viewport().get_visible_rect().size.x
 	# (v481: 24 px, as the word pops in at up to twice its size from its centre)
