@@ -182,32 +182,14 @@ func _build_lobby() -> void:
 	under_flags.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(under_flags)
 	col.add_child(Hud.label("CRYPT RACE", 46, TEAL.lightened(0.3)))
-	# Version 408 (re-review fix 8): the lobby said "race a rival" and showed nobody. Now it
-	# shows the race: your hero against a rival in shadow, still to be found.
-	var duel := HBoxContainer.new()
-	duel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	duel.alignment = BoxContainer.ALIGNMENT_CENTER
-	duel.add_theme_constant_override("separation", 8)
-	col.add_child(duel)
-	_l_me = _duel_card("YOU", YOU)
-	duel.add_child(_l_me.get_parent().get_parent().get_parent())
-	var mid := VBoxContainer.new()
-	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	mid.custom_minimum_size = Vector2(170, 0)
-	mid.add_theme_constant_override("separation", 0)
-	duel.add_child(mid)
-	var vs := Hud.label("VS", 46, Color(1.0, 0.86, 0.5))
-	Hud.chunky(vs.label_settings)
-	mid.add_child(vs)
-	mid.add_child(Hud.label("Same crypt.\nFirst boss kill wins!", 16, TEXT))
-	_l_them = _duel_card("RIVAL", RIVAL)
-	duel.add_child(_l_them.get_parent().get_parent().get_parent())
-	var q := Hud.label("?", 64, Color(1.0, 0.45, 0.4))
-	Hud.chunky(q.label_settings)
-	Hud.full(q)
-	q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_l_them.get_parent().add_child(q)
+	# Version 408 (re-review fix 8) showed the race as your hero's card against a rival's in
+	# shadow. Version 627 (12-critic review of 609, fix 4: "two small cards and a VS; stage it
+	# like the Blood Moon page: a start line with the rival"): the race as a place, a crypt
+	# track to the boss's gate with both heroes on its chequered start line (StartLine).
+	var start := StartLine.new(YOU, RIVAL)
+	col.add_child(start)
+	_l_me = start.me
+	_l_them = start.them
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
