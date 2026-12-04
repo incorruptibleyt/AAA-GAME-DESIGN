@@ -59,7 +59,10 @@ func _init() -> void:
 	_bar = MasteryBar.new()
 	_bar.custom_minimum_size = Vector2(0, 92)
 	col.add_child(_bar)
-	_how = Hud.label("Every room cleared with this hero gives %d mastery points, every boss %d. Points are never lost." % [HeroMastery.ROOM_POINTS, HeroMastery.BOSS_POINTS], 16, DIM)
+	# (v617, the copy pass: it ran edge to edge over the backdrop; shorter, in an even column)
+	_how = Hud.label("%d points for each room cleared with this hero, %d for a boss. Never lost." % [HeroMastery.ROOM_POINTS, HeroMastery.BOSS_POINTS], 16, DIM)
+	_how.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	Hud.balance(_how, 440.0)
 	col.add_child(_how)
 	_style_row = _build_style_row()
 	col.add_child(_style_row)
@@ -204,8 +207,7 @@ func open_hero(cfg: ConfigFile, id: String, coins := -1, keep_new := false) -> v
 	MenuBackdrop.of(self).set_key(HeroScreen._light(Color(def.ring)), true)
 	_title.label_settings.font_color = Color(def.ring).lightened(0.25)
 	var rank := HeroMastery.rank(lv)
-	var t := HeroMastery.title_for(lv)
-	_bar.set_points(id, def.title, def.ring, p, "%s RANK%s" % [str(rank.name).to_upper(), "  ·  " + t.to_upper() if t != "" else ""])
+	_bar.set_points(id, def.title, def.ring, p, rank_head(lv))
 	# The same count as the Style screen: Mastery looks only. Feat and drop looks have their own lines.
 	var mastery := HeroStyle.items(id).filter(func(it: Dictionary) -> bool: return HeroStyle.is_mastery(it))
 	var got := mastery.filter(func(it: Dictionary) -> bool: return it.level <= lv).size()
@@ -240,6 +242,31 @@ func _scroll_to(row: Control) -> void:
 	_scroll.scroll_vertical = int(maxf(0.0, row.position.y - _scroll.size.y * 0.35))
 
 
+## Version 617 (12-critic review of 609, fix 2, the copy pass: "LEGEND appears three times in
+## the header"): the rank once, or the title alone when it already says the rank ("CRYPT
+## LEGEND", not "LEGEND RANK · CRYPT LEGEND").
+static func rank_head(lv: int) -> String:
+	var rn := str(HeroMastery.rank(lv).name).to_upper()
+	var t := HeroMastery.title_for(lv).to_upper()
+	if t == "":
+		return "%s RANK" % rn
+	return t if t.contains(rn) else "%s RANK  ·  %s" % [rn, t]
+
+
+## The level's rewards in short words, the look (named on the first line) left out.
+static func _extras(l: int, id: String, short: bool) -> String:
+	var bits: Array = []
+	for r: Dictionary in HeroMastery.REWARDS.get(l, []):
+		match str(r.kind):
+			"title":
+				bits.append("Title" if short else "%s title" % r.text)
+			"frame":
+				bits.append("frame" if short and not bits.is_empty() else ("Frame" if short else "%s frame" % str(r.get("tier", "Gold"))))
+			_:
+				bits.append(HeroMastery.reward_text(r, id))
+	return ", ".join(bits)
+
+
 func _row(id: String, l: int, lv: int, p: int) -> Control:
 	var got := l <= lv
 	var next := l == lv + 1
@@ -260,41 +287,59 @@ func _row(id: String, l: int, lv: int, p: int) -> Control:
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 12)
 	panel.add_child(h)
+	# Version 617 (review of 609, fix 2, the copy pass: "Mythic · Earned · free blessings reads
+	# as jargon"; "a tier chip and tick instead"): the badge keeps its tick, and the rank is a
+	# small chip under it, so the words are only the prize and how far off it is.
+	var left := VBoxContainer.new()
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_theme_constant_override("separation", -4)
+	h.add_child(left)
 	var badge := MasteryBar.Badge.new()
-	badge.custom_minimum_size = Vector2(50, 54)
+	badge.custom_minimum_size = Vector2(54, 54)
 	badge.set_level(l, rank.color if got or next else rank.color.darkened(0.45), false)
 	badge.modulate = Color.WHITE if got or next else Color(1, 1, 1, 0.75)
 	badge.tick = got
-	h.add_child(badge)
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	left.add_child(badge)
+	var chip := Hud.label(str(rank.name).to_upper(), 11, Color(0.08, 0.06, 0.1), HORIZONTAL_ALIGNMENT_CENTER)
+	chip.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var csb := StyleBoxFlat.new()
+	csb.bg_color = rank.color.lightened(0.15) if got or next else rank.color.darkened(0.2)
+	csb.set_corner_radius_all(7)
+	csb.content_margin_left = 5
+	csb.content_margin_right = 5
+	chip.add_theme_stylebox_override("normal", csb)
+	chip.label_settings.font_size = 12   # (a chip, under the Hud.label floor on purpose)
+	chip.label_settings.outline_size = 0
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	left.add_child(chip)
 	var texts := VBoxContainer.new()
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.add_theme_constant_override("separation", 0)
 	h.add_child(texts)
-	var what := HeroMastery.level_text(l, id, false) if l > 1 else "Where every hero starts"
 	# (v536, review of 519 fix 8: this is one hero's own road, so "(Knight only)" is cut)
 	var looks := HeroStyle.level_items(id, l).map(func(it: Dictionary) -> String: return HeroStyle.item_label(id, it.slot, it.key).get_slice(" (", 0))
-	# Version 509 (review of 499, fix 10): two lines a level, what it gives (the look named,
-	# its picture beside) and how far off it is (the looks had a line of their own, and a
-	# long reward wrapped: rows ran to four lines).
-	if not looks.is_empty():
-		what = ", ".join(looks) if what == "" else what + "  ·  " + ", ".join(looks)
+	# Version 617 (review of 609, fix 2: "Crypt Legend title, Legend frame, 5 / Bone Drops ·
+	# Lionheart aura" ran to 3 lines): the first line is the prize, the look by name when the
+	# level gives one (its picture beside), and the rest goes small on the second line.
+	var what := ", ".join(looks) if not looks.is_empty() else (HeroMastery.level_text(l, id, false) if l > 1 else "Where every hero starts")
+	var extra := _extras(l, id, true) if not looks.is_empty() else ""
 	var wl := Hud.label(what, 18, TEXT if got or next else DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	# (v510: a long reward wraps onto a second line rather than being cut with "...": the
 	# critics could not read the level 17 and 20 rewards)
 	wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(wl)
-	var need: String
-	if got:
-		need = "Earned"
-	else:
-		need = "%s points to go" % Hud.thousands(int(HeroMastery.LEVELS[l - 1]) - p)
-	need = "%s  ·  %s" % [rank.name, need]
-	for r: Dictionary in HeroMastery.REWARDS.get(l, []):
-		if r.kind == "lucky":
-			need += "  ·  free blessings"
-	texts.add_child(Hud.label(need, 14, Hud.GOLD if next else (DONE if got else DIM), HORIZONTAL_ALIGNMENT_LEFT))
+	var need := extra
+	if not got:
+		var go := "%s to go" % Hud.thousands(int(HeroMastery.LEVELS[l - 1]) - p)
+		need = go if need == "" else "%s  ·  %s" % [need, go]
+	if need != "":
+		var nl := Hud.label(need, 14, Hud.GOLD if next else (DONE if got else DIM), HORIZONTAL_ALIGNMENT_LEFT)
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		texts.add_child(nl)
 	var items := HeroStyle.level_items(id, l)
 	if not items.is_empty():
 		# Version 362 (visual review v357 fix 5): a picture of the hero in the look this level
@@ -334,9 +379,8 @@ func trained(cfg: ConfigFile, id: String, before: int, coins: int, levels: Array
 	var def := HeroStyle.styled(cfg, Heroes.get_hero(id))
 	var after := HeroMastery.points(cfg, id)
 	var lv := HeroMastery.level_for(after)
-	var t := HeroMastery.title_for(lv)
 	_bar.play({"id": id, "name": def.title, "color": def.ring, "before": before, "after": after,
-		"gained": after - before, "header": "%s RANK%s" % [str(HeroMastery.rank(lv).name).to_upper(), "  ·  " + t.to_upper() if t != "" else ""],
+		"gained": after - before, "header": rank_head(lv),
 		"wait": 0.1})
 	if _new_level > 0:
 		var tw := _style_btn.create_tween()

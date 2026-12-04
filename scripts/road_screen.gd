@@ -103,7 +103,8 @@ func _prize_panel() -> Control:
 	var pname := str(HeroStyle.extra(BoneRoad.prize()[0], BoneRoad.prize()[1]).name)
 	v.add_child(Hud.label("FINAL PRIZE", 16, Hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
 	v.add_child(Hud.label("%s aura" % pname, 28, Color(1, 0.9, 0.7), HORIZONTAL_ALIGNMENT_LEFT))
-	v.add_child(Hud.label("Only on the Bone Road. Its bones burn gold, then red-hot, as your chain grows.", 15, TEXT, HORIZONTAL_ALIGNMENT_LEFT))
+	# (v617, review of 609 fix 2, the copy pass: the prize card ran to 3 lines plus a footer)
+	v.add_child(Hud.even(Hud.label("Bones that burn red-hot as your chain grows.", 15, TEXT, HORIZONTAL_ALIGNMENT_LEFT)))
 	_prize_state = Hud.label("", 16, Hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	v.add_child(_prize_state)
 	visibility_changed.connect(func(): _prize_stage.set_active(visible))
@@ -117,7 +118,7 @@ func open_road(cfg: ConfigFile) -> void:
 	var last := int(BoneRoad.STEPS[-1].at)
 	var b0 := BoneRoad.bones(cfg)
 	_prize_state.text = "Yours! Wear it on the Style screen." if BoneRoad.has_prize(cfg) else \
-		("Ready to claim!" if b0 >= last else "At %s bones  ·  %s to go" % [Hud.thousands(last), Hud.thousands(last - b0)])
+		("Ready to claim!" if b0 >= last else "%s bones to go" % Hud.thousands(last - b0))
 	_prize_stage.show_hero(HeroStyle.dressed(Heroes.get_hero(Heroes.selected(cfg)), {"aura": BoneRoad.prize()[1]}))
 	_prize_stage.set_active(true)
 	# (queue_free: this runs inside a CLAIM button's own press, which must not be freed then)
@@ -133,7 +134,8 @@ func open_road(cfg: ConfigFile) -> void:
 	if claimable > 0:
 		_sub.text = "%d reward%s ready to claim!" % [claimable, "" if claimable == 1 else "s"]
 	elif ni < BoneRoad.STEPS.size():
-		_sub.text = "Every room cleared adds a bone, a boss adds %d more.\nBones are never lost. Next reward at %d bones." % [BoneRoad.BOSS_BONES, int(BoneRoad.STEPS[ni].at)]
+		# (v617: "3 bones" was said three times, here, on the road and on its row)
+		_sub.text = "A bone for every room cleared, %d more for a boss.\nBones are never lost." % BoneRoad.BOSS_BONES
 	else:
 		_sub.text = "You walked the whole Bone Road!"
 	var focus: Control = null

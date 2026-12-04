@@ -758,22 +758,22 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 	num.autowrap_mode = TextServer.AUTOWRAP_OFF
 	num.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(num)
-	var word := ""
+	# Version 617 (12-critic review of 609, fix 2, the copy pass: the crown road read "BEATEN
+	# BEATEN OPEN beat III beat IV" in mixed case): the tick and the padlock on the crowns
+	# already say beaten and locked, so only OPEN and a wait in days are written, in capitals.
+	var word := " "
 	if beaten:
-		word = "BEATEN"
+		word = " "
 	elif open:
 		word = "OPEN"
 	elif not live:
-		word = "soon"
+		word = "SOON"
 	else:
-		word = "locked"
 		for i in e.chapters.size():
 			if int(e.chapters[i].tiers) > t:
 				if i > Events.chapter(e):
 					var dd := int(e.chapters[i].day) - Events.day(e)
-					word = "in %d day%s" % [dd, "" if dd == 1 else "s"]
-				elif t > 0:
-					word = "beat " + str(tiers[t - 1].name).trim_prefix("TIER ")
+					word = "IN %d DAY%s" % [dd, "" if dd == 1 else "S"]
 				break
 	var w := Hud.label(word, 13, GOLD if beaten or open else DIM)
 	w.autowrap_mode = TextServer.AUTOWRAP_OFF

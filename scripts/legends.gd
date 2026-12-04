@@ -16,31 +16,33 @@ const SLOT_NAMES := {"pet": "PET", "wings": "WINGS", "steps": "FOOTSTEPS", "fini
 const GOLD := Color(1.0, 0.8, 0.3)
 
 ## `ready`: built in this version (the rest show as COMING SOON in the vault).
+## Version 617 (12-critic review of 609, fix 2, the copy pass: "every card gets a name plus
+## one line of at most about 40 characters"): each look's words cut to one short line.
 const LIST := [
 	{"id": "wisp", "slot": "pet", "name": "Lantern Wisp", "price": 25000, "ready": true,
-		"text": "A hooded ghost with a lantern. Each kill sends a spark into it."},
+		"text": "A ghost lantern that drinks a spark per kill."},
 	{"id": "ember_steps", "slot": "steps", "name": "Ember Steps", "price": 40000, "ready": true,
-		"text": "Each step cracks the floor with magma. A dash leaves a line of fire."},
+		"text": "Magma steps. A dash leaves a line of fire."},
 	{"id": "raven", "slot": "pet", "name": "Crypt Raven", "price": 60000, "ready": true,
-		"text": "A bird-skull raven that circles you and rests on your shoulder."},
+		"text": "A bird-skull raven that rides your shoulder."},
 	{"id": "bone_wings", "slot": "wings", "name": "Bone Wings", "price": 80000, "ready": true,
-		"text": "Bat-bone wings with ember edges. They flap hard when you dash."},
+		"text": "Bat-bone wings that beat hard as you dash."},
 	{"id": "gold_rush", "slot": "finisher", "name": "Gold Rush", "price": 100000, "ready": true,
-		"text": "Every skeleton you fell bursts into a fountain of gold coins."},
+		"text": "Fallen skeletons burst into gold coins."},
 	{"id": "star_steps", "slot": "steps", "name": "Stardust Steps", "price": 120000, "ready": true,
-		"text": "Each step drops a star, joined into a constellation behind you."},
+		"text": "Each step leaves a star in a constellation."},
 	{"id": "mimic", "slot": "pet", "name": "Mimic", "price": 150000, "ready": true,
-		"text": "A fanged chest that hops after you and bites skeletons."},
+		"text": "A fanged chest that hops along and bites."},
 	{"id": "soul_harvest", "slot": "finisher", "name": "Soul Harvest", "price": 200000, "ready": true,
-		"text": "A ghost rises from every skeleton you fell and flies into you."},
+		"text": "Each kill sends a ghost flying into you."},
 	{"id": "phoenix", "slot": "wings", "name": "Phoenix Wings", "price": 250000, "ready": true,
-		"text": "Wings of burning feathers. A dash leaves a firebird that burns away."},
+		"text": "Burning wings. A dash leaves a firebird."},
 	{"id": "wyrm", "slot": "pet", "name": "Bone Wyrm", "price": 400000, "ready": true,
-		"text": "A bone dragon that coils round you and breathes violet fire at bosses."},
+		"text": "A bone dragon that breathes fire at bosses."},
 	{"id": "starfall", "slot": "grand", "name": "Starfall Mantle", "price": 600000, "ready": true,
-		"text": "A night-sky cape and star crown. A dash calls down shooting stars."},
+		"text": "A night-sky cape. A dash calls down stars."},
 	{"id": "emperor", "slot": "grand", "name": "The Bone Emperor", "price": 1000000, "ready": true,
-		"text": "A crown of skulls and a throne of bones. A dash raises bone spikes."},
+		"text": "A bone throne. A dash raises bone spikes."},
 ]
 
 

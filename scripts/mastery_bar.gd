@@ -145,7 +145,7 @@ func _show(p: int) -> void:
 	if lv >= HeroMastery.MAX_LEVEL:
 		# (Version 582: one wording everywhere; it was "Every reward earned" where it fitted
 		# and "All earned" where it did not, so two heroes side by side said it two ways.)
-		_sub.text = "%s  ·  All earned" % rank.name.to_upper()
+		_sub.text = "All %d levels earned" % HeroMastery.MAX_LEVEL   # (v617: the rank is named once, above)
 	else:
 		# The next level's rewards, shortened until they fit (the Heroes screen's bar is narrow):
 		# "+ 3 new looks" goes first, then the rewards themselves (the LEVELS screen lists them).

@@ -673,6 +673,84 @@ void fragment() {
 const MIN_TEXT := 16
 
 
+## Version 617 (12-critic review of 609, fix 2, the copy pass: "orphan words, burns / away.",
+## "coins." alone on its second line): narrows a wrapping label, at most `max_w` wide, to the
+## width that splits its words into even lines, so no line is left with one word. Returns the
+## width it chose (the label's minimum width is set to it).
+static func balance(l: Label, max_w: float, least := 0.0) -> float:
+	var font := l.label_settings.font if l.label_settings and l.label_settings.font else l.get_theme_font("font")
+	var fs := l.label_settings.font_size if l.label_settings else l.get_theme_font_size("font_size")
+	var sb := l.get_theme_stylebox("normal")
+	var pad := sb.get_minimum_size().x if sb else 0.0
+	var inner := max_w - pad
+	var tp := TextParagraph.new()
+	tp.add_string(l.text, font, fs)
+	tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	tp.width = inner
+	var n := tp.get_line_count()
+	var w := inner
+	if n >= 2 and not l.text.contains("\n"):
+		# the narrowest width that still keeps n lines: an even split
+		var lo := inner * 0.4
+		var hi := inner
+		for k in 9:
+			var mid := (lo + hi) * 0.5
+			tp.width = mid
+			if tp.get_line_count() > n:
+				lo = mid
+			else:
+				hi = mid
+		w = minf(inner, hi + 2.0)
+	elif n <= 1:
+		w = minf(inner, font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 4.0)
+	var out := maxf(least, w + pad)
+	l.custom_minimum_size.x = out
+	return out
+
+
+## Version 617 (the copy pass): for a wrapping label whose width its card decides. When its
+## words wrap to two lines with one word left alone on the second, the break moves earlier so
+## the two lines come out even ("Skeletons never drop / hearts" -> "Skeletons never / drop
+## hearts"). Follows the label's size and any new words given to it.
+static func even(l: Label) -> Label:
+	l.set_meta("even_src", l.text)
+	l.resized.connect(func(): _even_now(l))
+	return l
+
+
+static func _even_now(l: Label) -> void:
+	if not is_instance_valid(l) or l.size.x < 20.0:
+		return
+	if l.text != str(l.get_meta("even_out", "")):
+		l.set_meta("even_src", l.text)   # new words since the last split
+	var src := str(l.get_meta("even_src", l.text))
+	var font := l.label_settings.font if l.label_settings and l.label_settings.font else l.get_theme_font("font")
+	var fs := l.label_settings.font_size if l.label_settings else l.get_theme_font_size("font_size")
+	var tp := TextParagraph.new()
+	tp.add_string(src, font, fs)
+	tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	tp.width = l.size.x
+	var out := src
+	if tp.get_line_count() == 2 and not src.contains("\n"):
+		var rg := tp.get_line_range(1)
+		if src.substr(rg.x).strip_edges().split(" ", false).size() == 1:
+			var lo := l.size.x * 0.4
+			var hi := l.size.x
+			for k in 9:
+				var mid := (lo + hi) * 0.5
+				tp.width = mid
+				if tp.get_line_count() > 2:
+					lo = mid
+				else:
+					hi = mid
+			tp.width = hi
+			var cut := tp.get_line_range(0).y
+			out = src.substr(0, cut).strip_edges() + "\n" + src.substr(cut).strip_edges()
+	l.set_meta("even_out", out)
+	if l.text != out:
+		l.text = out
+
+
 static func label(text: String, size: int, col := Color.WHITE, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	size = maxi(size, MIN_TEXT)
 	var l := Label.new()
@@ -1395,8 +1473,8 @@ func _build_hud() -> void:
 	_phase_link.anchor_bottom = 1.0
 	_phase_link.offset_left = -15.0
 	_phase_link.offset_right = 15.0
-	_phase_link.offset_top = -4.0
-	_phase_link.offset_bottom = 4.0
+	_phase_link.offset_top = -1.0   # (v617: at -4 its top crossed the boss's name)
+	_phase_link.offset_bottom = 1.0
 	bar_holder.add_child(_phase_link)
 	_boss_flash = ColorRect.new()
 	_boss_flash.color = Color(1, 1, 1, 0)
@@ -7762,7 +7840,8 @@ func _fill_shop(rows: Array, coins: int) -> void:
 	if not have.is_empty():
 		_armory_rows.add_child(_shop_head("IN YOUR RUNS" if vault else "MAXED", "%d / %d" % [have.size(), all]))
 		if vault and buy.is_empty():
-			_armory_rows.add_child(_shop_note("All %d are yours. Each one can turn up in your runs." % have.size()))
+			# (v617, the copy pass: "Buy each one once" sat over "All 10 are yours": one line now)
+			_shop_sub.text = "All %d are yours. Each can turn up in your runs." % have.size()
 		if vault:
 			# Version 418 (re-review of v410, fix 8: "the Vault tab is a plain list"): what is
 			# yours is a collection, a grid of badges, three a row, each its blessing's own
@@ -8295,6 +8374,7 @@ func _curse_card(r: Dictionary) -> Button:
 	v.add_child(pips)
 	var d := label(str(r.text), 13, Color(0.8, 0.78, 0.84))
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	even(d)   # (v617: "Skeletons never drop / hearts" left one word alone)
 	v.add_child(d)
 	var tag := label(str(r.get("lock", "PASS")) if locked else ("CURSED" if on else "OFF"), 17, GOLD.darkened(0.2) if locked else (red.lightened(0.15) if on else Color(0.58, 0.56, 0.6)))
 	chunky(tag.label_settings)
@@ -8591,6 +8671,7 @@ func _shop_card(r: Dictionary, coins: int) -> Control:
 		top.add_child(_level_dots(int(r.level), int(r.max), accent))
 	var d := label(str(r.text), 16, Color(0.8, 0.79, 0.86) if not have else Color(0.68, 0.67, 0.74), HORIZONTAL_ALIGNMENT_LEFT)
 	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	even(d)   # (v617: "...rides your / shoulder." left one word alone)
 	texts.add_child(d)
 	if have:
 		var done: String = r.get("done", "IN RUNS" if vault else ("OWNED" if int(r.max) <= 1 else "MAX"))

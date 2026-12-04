@@ -63,6 +63,8 @@ var _count: Label
 var _rarity: Label
 var _prize: Label
 var _prize_extra := ""   # a casket's other prize lines, kept under the coin count-up
+var _bal_text := "~"     # (v617: the words the prize line was last balanced for)
+var _bal_plate := false
 var _action: Button
 var _later: Button
 var _all: Button   # (v563: OPEN ALL)
@@ -481,7 +483,7 @@ func _offer_buttons() -> void:
 		# the title; this line now says what to do)
 		_prize.text = "Worn now, on every run." if _offer.get("worn", false) else "Yours for good. Tap WEAR IT."
 	else:
-		_prize.text = "Yours! Wear it any time on the Style screen." if owned else \
+		_prize.text = "Yours! Wear it from the Style screen." if owned else \
 				("Buy it once, keep it for good." if afford else ("Every run earns coins." if int(_offer.price) > 0 else ""))   # (v439: the bar under it shows how far)
 		# (v446, road to 9.5 rebuild 7: a Vault look you don't own yet says what it does, in
 		# its own words, not filler; the bar under it still shows how far your coins have come)
@@ -573,6 +575,8 @@ func _plain_stage() -> void:
 ## Bought: coins fly out of the purse, and BUY turns into WEAR IT.
 func offer_bought(coins_left: int) -> void:
 	_offer.owned = true
+	# (v617, the copy pass: a bought look still said "25% off today")
+	_count.text = "%s  ·  every hero can wear it" % str(_offer.get("kind", "Look"))
 	var legend: bool = _offer.get("legend", false)
 	if legend:
 		_offer.worn = false   # (v469: WEAR IT ends the moment; Game._legend_buy no longer wears it)
@@ -1262,6 +1266,11 @@ func _reel_step() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if _prize.text != _bal_text or _prize.has_theme_stylebox_override("normal") != _bal_plate:
+		# (v617, the copy pass: even lines, no word left alone on the last one)
+		_bal_text = _prize.text
+		_bal_plate = _prize.has_theme_stylebox_override("normal")
+		Hud.balance(_prize, PRIZE_W, 160.0)
 	_t += delta
 	_clock += delta
 	_flash = move_toward(_flash, 0.0, delta * 3.0)
