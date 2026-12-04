@@ -182,7 +182,7 @@ func _build_stage() -> Control:
 	box.custom_minimum_size = Vector2(0, STAGE_H)
 	_stage_box = box
 	_stage = HeroStage.new(Vector2(504, STAGE_H))
-	_stage.knight_block = true
+	_stage.knight_block = false   # (v610: face clear; the raised shield hid it, review of 609)
 	_stage.idle_moves = true
 	_stage.custom_minimum_size = Vector2.ZERO   # the box sets the size (_fit)
 	_stage.close = 0.9   # (v364: a bigger hero; _fit() sets it for the stage's shape)

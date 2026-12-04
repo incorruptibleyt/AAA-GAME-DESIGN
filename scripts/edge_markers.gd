@@ -31,6 +31,7 @@ static func _side_of(at: Vector2, inner: Rect2) -> int:
 	return 0 if m == dl else (2 if m == dr else (1 if m == dt else 3))
 var _had_arrows := false
 var _buttons := Rect2()
+var _chip := Rect2()   # (v610: the chain plate, which arrows step round)
 
 
 func _process(_delta: float) -> void:
@@ -89,6 +90,14 @@ func _add_point(cam: Camera3D, p: Vector3, view: Vector2, mid: Vector2, inner: R
 			1: at.y = inner.position.y
 			2: at.x = inner.end.x
 			3: at.y = inner.end.y
+		# Version 610 (review of 609: an arrow and its pips sat on "CHAIN BROKEN x3.0"): an
+		# arrow that would land on the chain plate steps along the edge to clear it, pips too.
+		if _chip.size != Vector2.ZERO and _chip.grow(30.0).has_point(at):
+			if side == 1 or side == 3:
+				at.x = _chip.position.x - 32.0 if at.x < _chip.get_center().x else _chip.end.x + 32.0
+				at.x = clampf(at.x, inner.position.x, inner.end.x)
+			else:
+				at.y = _chip.end.y + 32.0
 		_sum[side] = at
 		_dir[side] = d.normalized()
 
@@ -109,6 +118,7 @@ func _find_arrows() -> void:
 	var top := maxf(inner.position.y, Game.hud.arrow_top() if Game.hud else 0.0)   # (v579: right under the bar, was under the wave-call lane)
 	inner = Rect2(inner.position.x, top, inner.size.x, maxf(40.0, inner.end.y - top))
 	_buttons = Game.hud.button_rect() if Game.hud else Rect2()
+	_chip = Game.hud.chip_rect() if Game.hud else Rect2()
 	var mid := inner.get_center()
 	for a: Actor in Actor.all:
 		if a.team == Actor.Team.UNDEAD and not a.dead:

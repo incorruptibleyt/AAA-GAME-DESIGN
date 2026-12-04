@@ -6153,6 +6153,35 @@ func fade_hud(on: bool) -> void:
 	_hud_tw.tween_property(_safe, "modulate:a", 1.0 if on else 0.0, 0.25)
 
 
+## Version 610 (review of 609, "the HUD drops out in pieces" in the door hand-off: the top
+## bar stayed sharp while the buttons ghosted in, then the bar was gone): as the hero walks
+## into the door's light the whole HUD goes down together, from the dim it had under the
+## hall, and comes back together after the chain wipe (fade_hud(true)).
+func hand_off_out() -> void:
+	if _hud_tw:
+		_hud_tw.kill()
+	_safe.modulate.a = minf(_safe.modulate.a, 0.4)
+	_hud_tw = _safe.create_tween()
+	_hud_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_hud_tw.set_ignore_time_scale(true)
+	_hud_tw.tween_property(_safe, "modulate:a", 0.0, 0.3)
+
+
+## (v610) The hand-off was called off: the HUD's own see-through back, its showing untouched.
+func hud_alpha_back() -> void:
+	if _hud_tw:
+		_hud_tw.kill()
+	_safe.modulate.a = 1.0
+
+
+## Version 610 (review of 609: an edge arrow and its pips drew over "CHAIN BROKEN x3.0"):
+## where the chain plate is while it shows, for the arrows to step round it (empty if not).
+func chip_rect() -> Rect2:
+	if _chain_box == null or not _chain_box.is_visible_in_tree() or _chain_box.modulate.a < 0.05 or _safe.modulate.a < 0.05:
+		return Rect2()
+	return _chain_box.get_global_rect()
+
+
 func show_hud(v: bool) -> void:
 	if _hud_tw:
 		_hud_tw.kill()

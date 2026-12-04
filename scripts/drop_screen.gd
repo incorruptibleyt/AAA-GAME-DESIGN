@@ -157,6 +157,11 @@ func _init() -> void:
 	col.add_child(_rarity)
 	_prize = Hud.label("", 28, Hud.GOLD)
 	_prize.custom_minimum_size = Vector2(0, 70)   # was 110: the rarity and prize read as one
+	# Version 610 (review of 609, a v606 step-back: "Legend Vault descriptions run edge to
+	# edge over the new bone pillars and the coin piles"): the words keep to a column in the
+	# middle, clear of the place's side pieces, and a look on sale sits on a dark plate.
+	_prize.custom_minimum_size.x = PRIZE_W
+	_prize.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(_prize)
 	# Version 436 (re-review of v428, fix 10: "one cheap offer layout for 25k..1M"): a look on
 	# sale you can't afford yet shows how far your coins have come, as a bar.
@@ -457,6 +462,7 @@ func show_offer(o: Dictionary) -> void:
 	_show_look(true)
 	_wear.visible = true
 	_offer_buttons()
+	_prize_plate(true)
 	_action.text = "BACK"
 	_action.modulate = Color(0.8, 0.76, 0.84)   # (v436: BUY is the big bright one, BACK steps back)
 	_show_later(false)
@@ -540,7 +546,25 @@ static func offer_place(o: Dictionary, full: int, slot: String) -> String:
 
 
 ## Back to the treasure cave and the plain drum (the Bone Drops and feat reveals).
+const PRIZE_W := 410.0
+
+## (v610) The dark plate under the words of a look on sale (false takes it off).
+func _prize_plate(on: bool) -> void:
+	if not on:
+		_prize.remove_theme_stylebox_override("normal")
+		return
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.02, 0.05, 0.62)
+	sb.set_corner_radius_all(16)
+	sb.content_margin_left = 16.0
+	sb.content_margin_right = 16.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 8.0
+	_prize.add_theme_stylebox_override("normal", sb)
+
+
 func _plain_stage() -> void:
+	_prize_plate(false)
 	MenuBackdrop.of(self).set_look("cave")
 	if _look:
 		_look.set_pedestal("")

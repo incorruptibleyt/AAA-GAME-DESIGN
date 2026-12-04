@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-03zo"
+const BUILD := "2026-12-04a"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4457,6 +4457,10 @@ func _go_to_room(index: int) -> void:
 	loading = ""
 	if hand_off:
 		await _chain_wipe(0.6)
+		# (v610, review of 609: the HUD comes back as one piece after the wipe; a boss room's
+		# entrance brings it back itself when the entrance ends)
+		if not _intro_focus and state != State.TITLE:
+			hud.fade_hud(true)
 	else:
 		await _fade(1.0, 0.0, 0.35)
 
@@ -5661,6 +5665,7 @@ func _on_door_picked(i: int) -> void:
 		if cam != null and vs.x > 0.0 and vs.y > 0.0:
 			from = (DoorHall.current.door_rect(cam, i).get_center() / vs).lerp(Vector2(0.5, 0.5), 0.45)
 		hud.door_flood(0.0, Doors.describe(_door).color, from)
+		hud.hand_off_out()   # (v610: the whole HUD goes down together as they walk in)
 		_hand_off = true
 		if _flood_tw != null and _flood_tw.is_valid():
 			_flood_tw.kill()
@@ -5677,7 +5682,8 @@ func _on_door_picked(i: int) -> void:
 				_hand_off = false
 				if _flood_tw != null and _flood_tw.is_valid():
 					_flood_tw.kill()
-				hud.door_flood(0.0))
+				hud.door_flood(0.0)
+				hud.hud_alpha_back())
 		return
 	_leave_room()
 

@@ -1228,8 +1228,11 @@ func _grow_head() -> void:
 	# Version 608 (review of 598, fix 10: "on the tall phone, empty bands above the SET line"):
 	# the spare height goes to the set: the hero wearing it stands taller (drawn sharp at its
 	# new size), and the pieces spread down either side of them.
-	var sw := 220.0 + extra * 0.15   # (the pieces keep their columns either side)
-	var sh := 272.0 + extra * 0.45
+	# (v610, review of 609: on the tall phone the pedestal ran into the "Blood Moon aura" and
+	# "Moonlight glow" labels: the stage grows less, keeping its shape, so the disc stays
+	# inside the gap between the two columns of pieces.)
+	var sw := 220.0 + extra * 0.05
+	var sh := 272.0 + extra * 0.2
 	_set_stage.offset_left = -sw * 0.5
 	_set_stage.offset_right = sw * 0.5
 	_set_stage.offset_top = 96.0 + extra * 0.08
