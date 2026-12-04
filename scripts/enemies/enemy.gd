@@ -479,7 +479,10 @@ func make_elite(pick := "") -> void:
 	visual.hit_ink = own   # (v596: its hits and its faded edge in its kind's colour)
 	visual.outline_me = true
 	if sculpted:
-		visual.set_rim(Color(own, 0.4), 4.0)
+		# (v648, 12-critic review of 633, fix 3: "a rim colour that stands off the floor": the
+		# faint thin edge (0.4, power 4) was lost on busy floors; a clear edge of its kind's
+		# colour, still no wash over the body)
+		visual.set_rim(Color(own, 0.72), 2.8)
 	else:
 		visual.set_rim(Color(own, 0.85), 2.3)
 	_pool = U.floor_quad(self, Vector2(EliteParts.SIGN, EliteParts.SIGN), EliteParts.sign_mat(elite_move), Vector3(0, 0.05, 0))
@@ -635,6 +638,12 @@ const TELL_POSES := {
 	"fury": ["Taunt", 0.55],          # the chest beat, arms flexed
 	"mend": ["Spellcast_Raise", 0.5],  # the staff up high
 	"ward": ["Block", 0.6],            # the shield planted
+	# (v648: each elite kind's second move, see _second_tick)
+	"leap": ["2H_Melee_Attack_Chop", 0.3],   # the Fury crouched, weapon up, to spring
+	"toss": ["Throw", 0.35],                 # the Burst's arm back with a keg
+	"shards": ["Spellcast_Shoot", 0.35],     # the Splitter's arms thrown forward
+	"flare": ["Spellcast_Raise", 0.55],      # the Mender's lantern raised high
+	"bash": ["Block", 0.6],                  # the Warded's shield set to charge
 }
 
 func _tell(kind: String) -> void:
@@ -691,6 +700,8 @@ func _tell_tick(delta: float) -> void:
 				_mend()
 			"ward":
 				_ward_up()
+			"leap", "toss", "shards", "flare", "bash":
+				_second_go(kind)
 
 
 ## A hurt skeleton the Mender would heal right now (so it only raises its staff for a mend).
@@ -746,6 +757,7 @@ func _elite_tick(delta: float) -> void:
 		cr.position.y = float(cr.get_meta("base_y", 3.0)) + sin(Time.get_ticks_msec() * 0.0025 + get_instance_id()) * 0.07
 	if _parts.has("plates"):   # (v395) the Warded elite's shield plates are up while its bubble is
 		(_parts.plates as Node3D).visible = _bubble != null and _bubble.visible
+	_second_tick(delta)
 	match elite_move:
 		"fury":
 			if not _furious and health < max_health * FURY_AT and _tell_kind == "":
@@ -943,6 +955,271 @@ func _fury() -> void:
 		_pool.material_override = EliteParts.sign_mat("fury_hot")
 	if _tag:
 		_tag.text = "FURY!"
+
+
+## Version 648 (12-critic review of 633, fix 3, "elites become whole creatures with two moves
+## of their own"): besides the move it was named for, each kind has an attack of its own
+## that it shows coming (the same half-second tell and a floor warning): the Fury springs
+## onto the hero and slams the ground; the Burst lobs a lit keg; the Splitter throws a fan
+## of three bone shards; the Mender flares its lantern and throws back anyone close; the
+## Warded charges behind its shield. Not in the first run or on floor 1 (they teach there).
+const SECOND := {"fury": "leap", "burst": "toss", "split": "shards", "mender": "flare", "ward": "bash"}
+const SECOND_FIRST := Vector2(2.5, 4.5)    # seconds before the first one
+const SECOND_EVERY := Vector2(5.5, 7.5)    # and between them
+const M2_LEAP_R := 1.5
+const LEAP_TIME := 0.42
+const TOSS_R := 1.6
+const TOSS_FLY := 0.6
+const SHARD_LEN := 6.5
+const SHARD_W := 0.7
+const FLARE_R := 2.7
+const BASH_LEN := 4.6
+const BASH_TIME := 0.26
+var _m2_left := -1.0
+var _m2_run := 0.0
+var _m2_kind := ""
+var _m2_from := Vector3.ZERO
+var _m2_to := Vector3.ZERO
+var _m2_dirs: Array = []
+var _m2_hit := false
+
+func _second_tick(delta: float) -> void:
+	var kind: String = SECOND.get(elite_move, "")
+	if kind == "" or Game.first_run or Game.floor_num <= 1:
+		return
+	if _m2_run > 0.0:
+		_second_run(delta)
+		return
+	if _m2_left < 0.0:
+		_m2_left = randf_range(SECOND_FIRST.x, SECOND_FIRST.y)
+	_m2_left -= delta
+	if _m2_left > 0.0 or _tell_kind != "" or _frozen_left > 0.0 or _thrown_left > 0.0 or _whirl_left > 0.0 \
+			or is_instance_valid(_swipe) or not can_be_hit():
+		return
+	var hero := Game.hero
+	if hero == null or hero.dead:
+		return
+	var to := hero.global_position - global_position
+	to.y = 0.0
+	var d := to.length()
+	var ok := false
+	match kind:
+		"leap": ok = d > 2.6 and d < 7.5
+		"toss": ok = d > 2.8 and d < 8.5
+		"shards": ok = d > 2.0 and d < SHARD_LEN
+		"flare": ok = d < FLARE_R + 0.4
+		"bash": ok = d > 1.8 and d < BASH_LEN + 0.6
+	if not ok:
+		_m2_left = 0.4   # (look again shortly)
+		return
+	_m2_left = randf_range(SECOND_EVERY.x, SECOND_EVERY.y)
+	_m2_kind = kind
+	var dir := to / maxf(d, 0.01)
+	face(dir, 100.0, 1.0)
+	var col: Color = ELITE_MOVES[elite_move].col
+	var src := kind_name()
+	match kind:
+		"leap":
+			_m2_to = _in_reach(hero.global_position, d)
+			track(Telegraph.circle(_m2_to, M2_LEAP_R, TELL + LEAP_TIME, _leap_land.bind(src)))
+		"toss":
+			_m2_to = hero.global_position
+			_m2_to.y = 0.0
+			track(Telegraph.circle(_m2_to, TOSS_R, TELL + TOSS_FLY, _toss_land.bind(src)))
+		"shards":
+			_m2_dirs = []
+			for a in [-0.36, 0.0, 0.36]:
+				var sd := dir.rotated(Vector3.UP, a)
+				_m2_dirs.append(sd)
+				track(Telegraph.line(global_position, sd, SHARD_LEN, SHARD_W, TELL + 0.12, Callable()))
+		"flare":
+			track(Telegraph.circle(global_position, FLARE_R, TELL + 0.1, _flare_go.bind(src)))
+		"bash":
+			_m2_dirs = [dir]
+			track(Telegraph.line(global_position, dir, BASH_LEN, 1.3, TELL + 0.05, Callable()))
+	_tell(kind)
+	Fx.magic(center(), col, 8)
+
+
+## Where the Fury lands: on the hero, but never past the room's edge.
+func _in_reach(p: Vector3, _d: float) -> Vector3:
+	p.y = 0.0
+	if Room.current:
+		p.x = clampf(p.x, -Room.HALF_W + 1.0, Room.HALF_W - 1.0)
+		p.z = clampf(p.z, -Room.HALF_L + 1.0, Room.HALF_L - 1.0)
+	return p
+
+
+## The tell is over: the move itself.
+func _second_go(kind: String) -> void:
+	if dead:
+		return
+	var col: Color = ELITE_MOVES[elite_move].col if ELITE_MOVES.has(elite_move) else Color.WHITE
+	match kind:
+		"leap":
+			_m2_from = global_position
+			_m2_run = LEAP_TIME
+			_flinch_left = maxf(_flinch_left, LEAP_TIME + 0.25)
+			Sfx.play("roar", 0.3, 1.4)
+			if visual:
+				visual.attack()
+		"toss":
+			_toss_keg(col)
+			if visual:
+				visual.attack()
+		"shards":
+			if visual:
+				visual.attack(true)
+			_shards_go(col)
+		"flare":
+			pass   # (the floor ring's own callback throws them back)
+		"bash":
+			_m2_from = global_position
+			_m2_run = BASH_TIME
+			_m2_hit = false
+			_flinch_left = maxf(_flinch_left, BASH_TIME + 0.3)
+			Sfx.play("swing", 0.5, 0.7)
+			if visual:
+				visual.attack()
+
+
+func _second_run(delta: float) -> void:
+	_m2_run -= delta
+	match _m2_kind:
+		"leap":
+			var k := 1.0 - clampf(_m2_run / LEAP_TIME, 0.0, 1.0)
+			var p := _m2_from.lerp(_m2_to, k)
+			move_by(Vector3(p.x - global_position.x, 0.0, p.z - global_position.z), delta)
+			if visual:
+				visual.position.y += sin(k * PI) * 1.6
+				visual.rotation.x -= 0.5 * sin(k * PI)
+		"bash":
+			var dir: Vector3 = _m2_dirs[0] if not _m2_dirs.is_empty() else -global_basis.z
+			move_by(dir * (BASH_LEN / BASH_TIME) * delta, delta)
+			if visual:
+				visual.rotation.x -= 0.3
+			var hero := Game.hero
+			if not _m2_hit and hero != null and not hero.dead:
+				var d := hero.global_position - global_position
+				d.y = 0.0
+				if d.length() < radius + hero.radius + 0.5:
+					_m2_hit = true
+					Game.hit_source = kind_name()
+					hero.take_damage(15.0 * elite_mult(), dir, 11.0)
+					Fx.shockwave(global_position + dir * radius, ELITE_MOVES.ward.col, 1.6, 0.35)
+					Game.shake(0.12)
+			if _m2_run <= 0.0:
+				Fx.dust(global_position, 10)
+	if _m2_run <= 0.0:
+		_m2_run = 0.0
+		_m2_kind = ""
+
+
+func _leap_land(src: String) -> void:
+	if dead:
+		return
+	var col: Color = ELITE_MOVES.fury.col
+	var at := global_position
+	Fx.shockwave(at, col, M2_LEAP_R * 2.0, 0.45)
+	Fx.dust_ring(at, Color(0.8, 0.72, 0.62, 0.8), M2_LEAP_R * 1.4, 26, 0.45)
+	Fx.floor_cracks(at, col, M2_LEAP_R, 1.2)
+	Sfx.play("slam", 0.55, 1.1)
+	Game.shake(0.22)
+	_m2_hurt(at, M2_LEAP_R, 16.0, 9.0, src)
+
+
+func _toss_keg(col: Color) -> void:
+	var keg := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.32
+	sm.height = 0.56
+	sm.radial_segments = 10
+	sm.rings = 5
+	keg.mesh = sm
+	keg.material_override = U.unlit(Color(0.45, 0.24, 0.1))
+	keg.material_overlay = ShotLook.danger_edge()
+	keg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var room: Node = Room.current if is_instance_valid(Room.current) else get_parent()
+	room.add_child(keg)
+	var a := global_position + Vector3.UP * (center_height * 1.6)
+	var b := _m2_to + Vector3.UP * 0.3
+	keg.global_position = a
+	var tw := keg.create_tween()
+	tw.tween_method(_keg_fly.bind(keg, a, b, col), 0.0, 1.0, TOSS_FLY)
+	tw.tween_callback(keg.queue_free)
+
+
+static func _keg_fly(k: float, keg: Node3D, a: Vector3, b: Vector3, col: Color) -> void:
+	if not is_instance_valid(keg):
+		return
+	keg.global_position = a.lerp(b, k) + Vector3.UP * sin(k * PI) * 2.4
+	keg.rotation.x = k * 9.0
+	if randf() < 0.5:
+		Fx.magic(keg.global_position, col, 1)
+
+
+func _toss_land(src: String) -> void:
+	var col: Color = ELITE_MOVES.burst.col
+	Fx._burst(_m2_to + Vector3.UP * 0.4, 26, col, 0.5, 4.0, 0.5, 4.0)
+	Fx.shockwave(_m2_to, col, TOSS_R * 2.0, 0.4)
+	Fx.dust(_m2_to, 12)
+	Sfx.play("boom", 0.45, 1.2)
+	Game.shake(0.15)
+	_m2_hurt(_m2_to, TOSS_R, 14.0, 8.0, src)
+
+
+func _shards_go(col: Color) -> void:
+	var hero := Game.hero
+	var from := global_position + Vector3.UP * 0.9
+	for sd: Vector3 in _m2_dirs:
+		var shard := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.22, 0.7, 0.22)
+		shard.mesh = pm
+		shard.material_override = U.unlit(Color(0.97, 0.94, 0.84))
+		shard.material_overlay = ShotLook.danger_edge()
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var room: Node = Room.current if is_instance_valid(Room.current) else get_parent()
+		room.add_child(shard)
+		shard.global_position = from
+		shard.look_at(from + sd, Vector3.UP)
+		shard.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
+		var tw := shard.create_tween()
+		tw.tween_property(shard, "global_position", from + sd * SHARD_LEN, 0.28)
+		tw.tween_callback(shard.queue_free)
+		if hero != null and not hero.dead:
+			var rel := hero.global_position - global_position
+			rel.y = 0.0
+			var along := rel.dot(sd)
+			var side := (rel - sd * along).length()
+			if along > 0.0 and along < SHARD_LEN and side < SHARD_W * 0.5 + hero.radius * 0.5:
+				Game.hit_source = kind_name()
+				hero.take_damage(11.0 * elite_mult(), sd, 5.0)
+				hero = null   # (one shard's worth, however many lines it stood in)
+	Fx.bone_chunks(from, 6, col.lerp(Color(0.95, 0.91, 0.8), 0.6))
+	Sfx.play("swing", 0.45, 1.3)
+
+
+func _flare_go(src: String) -> void:
+	if dead:
+		return
+	var col: Color = ELITE_MOVES.mender.col
+	Fx.shockwave(global_position, col, FLARE_R * 2.0, 0.45)
+	Fx.magic(center() + Vector3.UP * 0.8, col, 22)
+	Sfx.play("shimmer", 0.5, 1.4)
+	_m2_hurt(global_position, FLARE_R, 8.0, 14.0, src)
+
+
+## The hero, if within `r` of `at`: `amount` (times the elite's 30%) and thrown back by `push`.
+func _m2_hurt(at: Vector3, r: float, amount: float, push: float, src: String) -> void:
+	var hero := Game.hero
+	if hero == null or hero.dead:
+		return
+	var d := hero.global_position - at
+	d.y = 0.0
+	if d.length() < r + hero.radius * 0.5:
+		Game.hit_source = src
+		hero.take_damage(amount * elite_mult(), d.normalized() if d.length() > 0.05 else -global_basis.z, push)
 
 
 ## Mender: heals each hurt skeleton within MEND_RANGE (never a boss, never itself) by
@@ -1987,6 +2264,8 @@ func _separate() -> void:
 		var d := global_position - a.global_position
 		d.y = 0.0
 		var m := radius + a.radius
+		if elite and a is Enemy and (a as Enemy).elite:
+			m += ELITE_GAP   # (v648: two elites keep apart, not one knot of bodies on the hero)
 		var sq := d.length_squared()
 		if sq < m * m and sq > 0.0001:
 			var dist := sqrt(sq)
@@ -2001,7 +2280,7 @@ func _separate() -> void:
 		# Version 622 (12-critic review of 609, fix 3: "the commons walk up and stand inside
 		# the hero; a banner skeleton sits on the Knight's head"): a step off the hero's edge,
 		# a longer one behind the hero (up the screen), where its body stood on the hero's head.
-		var mh := radius + h.radius + STAND_GAP + (STAND_BEHIND if dh.z < -0.2 else 0.0)
+		var mh := radius + h.radius + STAND_GAP + (STAND_BEHIND if dh.z < -0.2 else 0.0) + (ELITE_STAND if elite else 0.0)
 		var sqh := dh.length_squared()
 		if sqh < mh * mh:
 			var dist_h := sqrt(sqh)
@@ -2025,6 +2304,8 @@ func _separate() -> void:
 
 
 const STAND_GAP := 0.25   # (v622: how far off the hero's edge a skeleton stands)
+const ELITE_GAP := 0.9    # (v648: the extra room two elites keep between them)
+const ELITE_STAND := 0.3  # (v648: and an elite's extra step off the hero: its body is wider than its feet)
 const STAND_BEHIND := 0.2   # (v622: and further when it stands behind the hero)
 const KEEP_SIDE := 0.85   # (v491: how far either side of the hero, across the screen, is kept clear)
 const KEEP_NEAR := 2.6
@@ -2039,7 +2320,7 @@ func _touch(hero: Hero, delta: float) -> void:
 	d.y = 0.0
 	var reach := radius + (body_extra if is_boss else 0.0) + hero.radius + 0.1   # (v424: a solid boss still hurts at its edge)
 	if not is_boss:
-		reach += STAND_GAP + 0.1 + (STAND_BEHIND if d.z > 0.2 else 0.0)   # (v622: it stands a step off, and still reaches)
+		reach += STAND_GAP + 0.1 + (STAND_BEHIND if d.z > 0.2 else 0.0) + (ELITE_STAND if elite else 0.0)   # (v622: it stands a step off, and still reaches)
 	if swipe_time > 0.0:
 		if d.length_squared() < (reach + SWIPE_REACH) * (reach + SWIPE_REACH):
 			_start_swipe(d)
