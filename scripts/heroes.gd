@@ -48,7 +48,7 @@ const LIST := [
 		"body": Color(0.45, 0.3, 0.75), "hat": true, "ring": Color(0.68, 0.5, 1.0), "shot": Color(0.2, 0.85, 1.0),
 		"health": 80.0, "move_speed": 5.4, "damage": 11.0, "rate": 1.7, "bolt_speed": 14.0, "bolt_size": 0.3,
 		"bolt_color": Color(0.55, 0.95, 1.0), "splash": 1.8, "charge": true,
-		"special": "Meteor", "special_text": "Burning rocks crash onto the five nearest skeletons.",
+		"special": "Meteor", "special_text": "A great rock crushes the biggest pack, then bursts onto the rest.",
 		"name": "Quill", "about": "Clever, curious, and a bit of a show-off.", "voice": 1.12,
 		"pick": ["Bones are just puzzles that walk.", "Stand back. This gets bright.", "This crypt? Badly written."],
 		"hello": ["Let's make this interesting.", "Mind the sparks.", "Fascinating. And smelly."],

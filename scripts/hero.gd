@@ -569,6 +569,11 @@ func use_special() -> void:
 	# the whole radius, then bodies thrown in arcs and landing"): time slows to a third while
 	# the hero gathers in their own pose, light drawn in to them; then it lands (_cast_special).
 	_invulnerable = maxf(_invulnerable, WINDUP + 0.15)
+	if hero_id == "mage":
+		# (v640, review of 633 fix 1: "she stands hurt inside the pack": she is safe until her
+		# great rock has landed and thrown it)
+		# (not by _invulnerable, whose blink would fade her out for most of the cast)
+		_safe_left = maxf(_safe_left, WINDUP + BIG_WARN + BIG_FALL + 0.2)
 	_winding = true
 	Game.slow_beat(WINDUP_SCALE, WINDUP)
 	_windup_pose()
@@ -607,9 +612,30 @@ func _windup_pose() -> void:
 		_:
 			visual.play_named("1H_Ranged_Aiming")
 			tw.tween_property(visual, "scale", _wind_scale * Vector3(1.06, 0.88, 1.06), WINDUP)
-	for i in 8:
-		var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0 + randf() * 0.3)
-		Fx.drag_streak(global_position + d * 3.2, global_position, hero_col.lerp(Color.WHITE, 0.25), WINDUP * WINDUP_SCALE + 0.05)
+	# Version 640 (12-critic review of 633, fix 1: "the wind-up is the same eight-ray gather
+	# recoloured four ways"): each hero gathers in a way of their own, no shared rays. The
+	# Knight's shield flares gold as a ring of light closes on his feet; the Barbarian's coil
+	# kicks up a swirl of dust and his colour round his boots; the Mage's staff tip swells into
+	# a violet star; the Rogue's fanned knives glint and a puff of shadow wraps her.
+	var fwd := -global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length_squared() > 0.001 else Vector3.FORWARD
+	match hero_id:
+		"knight":
+			Fx.impact(global_position + Vector3.UP * 1.5 + fwd * 0.45, Color(1.0, 0.86, 0.42), 2.0, 0.08)
+			Fx.shockwave(global_position, Color(1.0, 0.84, 0.4), 1.4, WINDUP * WINDUP_SCALE + 0.12)
+		"barbarian":
+			Fx.floor_swirl(global_position, hero_col, 1.7, 0.5)
+			Fx.dust(global_position, 10)
+			for i in 4:
+				Fx.skid(global_position + fwd.rotated(Vector3.UP, TAU * i / 4.0) * 0.6, fwd.rotated(Vector3.UP, TAU * i / 4.0 + 1.2))
+		"mage":
+			Fx.impact(global_position + Vector3.UP * 2.3 + fwd * 0.35, ARCANE_HOT, 1.7, 0.1)
+			Fx.magic(global_position + Vector3.UP * 2.2, ARCANE, 16)
+		_:
+			for i in 5:
+				Fx.glints(global_position + Vector3.UP * 1.0 + fwd.rotated(Vector3.UP, (i - 2) * 0.35) * 0.9, bolt_color.lerp(Color.WHITE, 0.4), 2)
+			Fx.dust_ring(global_position, Color(0.12, 0.08, 0.16, 0.7), 1.2, 14, 0.35)
 
 
 ## v612: the special itself, after its wind-up (lost if the run ended or the hero fell).
@@ -638,7 +664,7 @@ func _cast_special() -> void:
 	match hero_id:
 		"knight": lasts = 0.45 + (AFTERSHOCK_DELAY if perks.has("aftershock") else 0.0)
 		"barbarian": lasts = _spin_time_now()
-		"mage": lasts = 0.15 * maxf(0.0, meteor_count - 1) + METEOR_WARN + METEOR_FALL + 0.1
+		"mage": lasts = BIG_WARN + BIG_FALL + 0.05 + SHARD_GAP * maxf(0.0, meteor_count - 2) + SHARD_FLY + 0.1   # (v640)
 		_: lasts = 0.22 * maxf(0.0, volley_rings - 1) + 0.8
 	_payoff_begin(lasts)
 	match hero_id:
@@ -652,7 +678,7 @@ func _cast_special() -> void:
 			Fx.slam_wave(global_position, hero_col, WHIRL_R, 0.4)
 			Fx.floor_swirl(global_position, hero_col, WHIRL_R * 0.85, 1.4)   # v393: its own mark
 			Fx.impact(center(), hero_col.lerp(Color.WHITE, 0.35), 2.0)
-			_whirl_suck()   # v525: the spin opens by dragging the room's skeletons in
+			_whirl_fling()   # v640: the spin opens by throwing the ring round him out (v525 dragged them in)
 			# (v406: the white flash of _payoff_begin)
 		"mage": _meteors()
 		_: _shadow_volley()
@@ -971,6 +997,14 @@ func _slam(reach: float, mult: float, push: float) -> void:
 				(a as Enemy).chill(2.5)
 
 
+## Version 640 (12-critic review of 633, fix 1: "Meteor's boulders hang above the pack from
+## 1.3 s to past 2.6 s while skeletons keep hitting the Mage; the landing comes about 3 s
+## after the cast"; "its target rings use the enemy red-orange"; "one big rock lands on the
+## pack within 0.5 s of release, with a crater, bodies thrown and a camera punch"): one great
+## rock burning in the Mage's own violet drops on the biggest pack BIG_WARN + BIG_FALL
+## (0.44 s) after the release, onto a violet target that is there from the first frame. It
+## blows a crater, throws the pack, and bursts: its burning shards fly on to the next packs
+## (one per further meteor), so the whole cast is over in about a second.
 func _meteors() -> void:
 	# v467 (review of 456, fix 8, "specials aim at groups"): each meteor falls on the middle of
 	# the biggest pack not yet hit (it used to fall on the nearest skeletons one by one, so a
@@ -996,9 +1030,15 @@ func _meteors() -> void:
 					nf = a.global_position
 		spots.append(nf if nf != global_position else global_position - basis.z * 3.0)
 	for i in spots.size():
-		var spot: Vector3 = spots[i]
-		spot.y = 0.0
-		get_tree().create_timer(0.15 * i, false).timeout.connect(func(): _meteor(spot))
+		spots[i].y = 0.0
+	# (the shards: the other packs; with one pack only, they rain round its edge)
+	var rest: Array[Vector3] = spots.slice(1)
+	var ring := 0
+	while rest.size() < meteor_count - 1:
+		var ang := TAU * ring / float(meteor_count - 1) + 0.4
+		rest.append(spots[0] + Vector3(cos(ang), 0.0, sin(ang)) * (BIG_R + 0.6))
+		ring += 1
+	_meteor(spots[0], rest)
 
 
 func _nearest_foe(at: Vector3) -> Vector3:
@@ -1054,11 +1094,28 @@ func _pack_spot(taken: Array[Vector3], spread: float):
 const METEOR_FALL := 0.62
 const METEOR_WARN := 0.3   # v453: the shadow spreads this long before the rock appears
 const METEOR_FROM := Vector3(-1.6, 5.6, -1.4)   # where it falls from, seen from the landing spot
+## v640: the great rock: its warning, its fall (0.44 s from the release to the landing), what
+## it hits, how big it is; and its shards: what each hits, how long each flies, and when.
+const BIG_WARN := 0.1
+const BIG_FALL := 0.34
+const BIG_R := 3.3
+const BIG_SIZE := 2.5
+const SHARD_R := 1.9
+const SHARD_FLY := 0.34
+const SHARD_GAP := 0.08
+## v640: the Mage's violet fire (her ring colour), for the rock's veins, the target and the flame.
+const ARCANE := Color(0.72, 0.46, 1.0)
+const ARCANE_HOT := Color(0.97, 0.9, 1.0)
 static var _meteor_mesh: Mesh
 static var _meteor_glow: ShaderMaterial
+static var _arcane_flame: ShaderMaterial
 
 const MOLTEN_SHADER := """shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
+uniform vec3 lava_a = vec3(1.0, 0.36, 0.04);
+uniform vec3 lava_b = vec3(1.0, 0.86, 0.5);
+uniform vec3 crust_a = vec3(0.12, 0.06, 0.04);
+uniform vec3 crust_b = vec3(0.46, 0.27, 0.18);
 varying vec3 opos;
 void vertex() { opos = VERTEX; }
 vec3 h3(vec3 p) {
@@ -1083,8 +1140,8 @@ void fragment() {
 	float lit = clamp(dot(fn, normalize(vec3(-0.4, 0.8, 0.45))), 0.0, 1.0);
 	float rim = 1.0 - clamp(dot(fn, normalize(VIEW)), 0.0, 1.0);
 	float vein = 1.0 - smoothstep(0.03, 0.12, cracks(opos * 3.4 + vec3(0.0, opos.x * 1.3, 0.0)));
-	vec3 crust = mix(vec3(0.12, 0.06, 0.04), vec3(0.46, 0.27, 0.18), lit);
-	vec3 lava = mix(vec3(1.0, 0.36, 0.04), vec3(1.0, 0.86, 0.5), vein * 0.7);
+	vec3 crust = mix(crust_a, crust_b, lit);
+	vec3 lava = mix(lava_a, lava_b, vein * 0.7);
 	float heat = max(vein, smoothstep(0.5, 0.85, rim));
 	ALBEDO = mix(crust, lava, heat);
 }
@@ -1118,104 +1175,165 @@ static func _molten_rock_mesh() -> Mesh:
 	return am
 
 
-func _meteor(spot: Vector3) -> void:
+func _meteor(spot: Vector3, rest: Array[Vector3] = []) -> void:
 	if Room.current == null:
 		return
 	# Version 436 (re-review of v428, fix 7: "a shadow ring before it lands"): the rock's own
 	# shadow, a hard dark disc, grows on the spot as it falls, and a bright target ring
-	# closes in on it, so you see where it will hit before it does (a soft orange glow
-	# before, which read as a lit floor).
-	var shadow := U.floor_quad(Room.current, Vector2(1.0, 1.0), U.unlit(Color(0.04, 0.01, 0.01, 0.9), U.soft_circle()).duplicate(), spot + Vector3.UP * 0.14)   # (over the ring's fill)
-	# (v494, review of 489 fix 5, "the Meteor is small": a bigger target, a red ring round a
-	# red fill, so the spot reads as a target from the first frame of the cast)
-	var warn := U.floor_quad(Room.current, Vector2(4.4, 4.4), U.unlit(Color(1, 0.3, 0.12, 1.0), U.ring()).duplicate(), spot + Vector3.UP * 0.12)
-	var fill := U.floor_quad(Room.current, Vector2(4.4, 4.4), U.unlit(Color(1, 0.22, 0.08, 0.28), U.soft_circle()).duplicate(), spot + Vector3.UP * 0.11)
-	shadow.scale = Vector3(1.4, 1.0, 1.4)
-	warn.scale = Vector3(1.25, 1.0, 1.25)
+	# closes in on it, so you see where it will hit before it does.
+	# (v640: the target is the Mage's violet, never the skeletons' danger red, and as wide as
+	# what the great rock hits)
+	var shadow := U.floor_quad(Room.current, Vector2(1.0, 1.0), U.unlit(Color(0.04, 0.01, 0.04, 0.9), U.soft_circle()).duplicate(), spot + Vector3.UP * 0.14)   # (over the ring's fill)
+	var warn := U.floor_quad(Room.current, Vector2(BIG_R * 2.0, BIG_R * 2.0), U.unlit(Color(ARCANE.r, ARCANE.g, ARCANE.b, 1.0), U.ring()).duplicate(), spot + Vector3.UP * 0.12)
+	var fill := U.floor_quad(Room.current, Vector2(BIG_R * 2.0, BIG_R * 2.0), U.unlit(Color(ARCANE.r, ARCANE.g, ARCANE.b, 0.26), U.soft_circle()).duplicate(), spot + Vector3.UP * 0.11)
 	var rock := Node3D.new()
 	Room.current.add_child(rock)
 	if _meteor_mesh == null:
 		_meteor_mesh = _molten_rock_mesh()
 	var body := MeshInstance3D.new()
 	body.mesh = _meteor_mesh
-	body.scale = Vector3(1.0, 0.82, 1.18) * 1.4   # (a lump, not a ball; v494: bigger)
+	body.scale = Vector3(1.0, 0.82, 1.18) * BIG_SIZE   # (a lump, not a ball; v640: one great rock, 1.4 before)
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rock.add_child(body)
-	# v437 (12-critic review fix 6): the six glowing dots on it read as a polka-dot bowling
-	# ball. Now each flat face of the rock is shaded on its own (a faceted lump of dark stone
-	# lit from above), and the faces turned away from you burn molten orange to white-hot, the
-	# way a rock coming down through the air glows at its edges.
 	# Version 546 (review of 539, fix 4, "the Meteor is a flat black lump"): molten rock. Dark
-	# crust plates split by glowing lava cracks, burning white-hot at its edges, on a lumpy
-	# rock (not a ball), with its own fire light on the floor as it falls.
-	if _meteor_glow == null:
-		var gs := Shader.new()
-		gs.code = MOLTEN_SHADER
-		_meteor_glow = ShaderMaterial.new()
-		_meteor_glow.shader = gs
-	body.material_override = _meteor_glow
+	# crust plates split by glowing veins, burning white-hot at its edges, on a lumpy rock.
+	# (v640: the veins burn the Mage's violet, white at their hottest)
+	body.material_override = _arcane_rock()
 	if Game._high_graphics:
 		var glow := OmniLight3D.new()
-		glow.light_color = Color(1.0, 0.5, 0.15)
-		glow.light_energy = 3.0
-		glow.omni_range = 4.5
+		glow.light_color = ARCANE
+		glow.light_energy = 3.4
+		glow.omni_range = 6.0
 		glow.shadow_enabled = false
 		rock.add_child(glow)
 	# (v393: the flame trails up behind the rock, the way it came, not over its face)
-	Fx.flame(rock, Vector2(2.8, 5.0), METEOR_FROM.normalized() * 0.75)   # the fire round it, trailing up behind the rock
+	var fl := Fx.flame(rock, Vector2(2.8, 5.0) * BIG_SIZE / 1.4, METEOR_FROM.normalized() * 0.75 * BIG_SIZE / 1.4, false, false)
+	if fl:
+		fl.material_override = _arcane_fire()
 	var from := spot + METEOR_FROM
 	rock.global_position = from
 	var tw := rock.create_tween()
 	var last := [0.0]
-	# v453 (review of 446, fix 7, "the Meteor is never seen falling"): first its shadow
-	# spreads on the spot and the ring closes in (METEOR_WARN), and only then the rock comes
-	# down, so a glance at any moment of the cast shows where it will land.
 	rock.visible = false
-	shadow.scale = Vector3.ONE * 0.3
-	warn.scale = Vector3.ONE * 1.5   # (v494: the 4.4 m ring closes from 6.6 m onto the 4.4 m it hits)
+	shadow.scale = Vector3.ONE * 0.6
+	warn.scale = Vector3.ONE * 1.4   # (the ring closes onto what the rock will hit)
 	tw.tween_method(func(t: float):
 		if is_instance_valid(shadow) and is_instance_valid(warn):
-			shadow.scale = Vector3.ONE * lerpf(0.3, 1.4, ease(t, 0.5))
-			warn.scale = Vector3.ONE * lerpf(1.5, 1.25, t), 0.0, 1.0, METEOR_WARN)
+			shadow.scale = Vector3.ONE * lerpf(0.6, 1.6, ease(t, 0.5))
+			warn.scale = Vector3.ONE * lerpf(1.4, 1.2, t), 0.0, 1.0, BIG_WARN)
 	tw.tween_callback(func(): rock.visible = true)
 	tw.tween_method(func(t: float):
 		if not is_instance_valid(rock):
 			return
-		rock.global_position = from.lerp(spot + Vector3.UP * 0.4, pow(t, 1.6))
+		rock.global_position = from.lerp(spot + Vector3.UP * 0.6, pow(t, 1.5))
 		body.rotation += Vector3(0.25, 0.4, 0.1)
-		shadow.scale = Vector3.ONE * lerpf(1.4, 3.0, t)
-		warn.scale = Vector3.ONE * lerpf(1.25, 1.0, t)
-		if t - last[0] > 0.08:
+		shadow.scale = Vector3.ONE * lerpf(1.6, 4.2, t)
+		warn.scale = Vector3.ONE * lerpf(1.2, 1.0, t)
+		if t - last[0] > 0.12:
 			last[0] = t
-			Fx.trail(rock.global_position + Vector3.UP * 0.4, Color(1.0, 0.55, 0.15)), 0.0, 1.0, METEOR_FALL)
+			Fx.trail(rock.global_position + Vector3.UP * 0.6, ARCANE.lerp(Color.WHITE, 0.3)), 0.0, 1.0, BIG_FALL)
 	tw.tween_callback(func():
 		rock.queue_free()
 		warn.queue_free()
 		fill.queue_free()
 		shadow.queue_free()
-		# Version 386: a thick wave of fire and a cracked, burnt crater that stays a moment.
-		Fx.slam_wave(spot, Color(1.0, 0.5, 0.15), 3.8, 0.5)   # (v494: 2.8)
-		Fx.floor_crater(spot, Color(1.0, 0.55, 0.15), 3.3, 3.6)   # (v494: 2.5)
-		# (v532, review of 519 fix 5: on Low the grey dust of three rocks hung over the room as a
-		# milky veil: there it is a thin dark ring and no cloud)
-		Fx.dust_ring(spot, Color(0.5, 0.42, 0.38, 0.7) if Game._high_graphics else Color(0.3, 0.22, 0.2, 0.45), 3.6, 36 if Game._high_graphics else 16, 0.5)   # v393: a crater, not the slam's cracks
-		Fx.impact(spot + Vector3.UP * 0.6, Color(1.0, 0.7, 0.3), 2.4)   # (v453: was 3.2, one white blob over the Mage)
-		Fx.magic(spot + Vector3.UP * 0.5, Color(1, 0.6, 0.2), 20)
-		Fx.sparks(spot + Vector3.UP * 0.4, Color(1.0, 0.7, 0.3))
-		if Game._high_graphics:
-			Fx.dust(spot, 12)
-		Game.hud.flash(Color(1, 1, 1), 0.22)   # (v406: each rock lands with a white flash)
-		_debris(spot)
-		_scorch(spot, 3.8, 4.2)   # (v514, review of 509 fix 3: the burn and its fire ring stay long enough to be seen)
-		Sfx.play("boom", 0.7)
-		Game.shake(0.45)   # (v494: 0.2, a nudge)
-		for a: Actor in Actor.all.duplicate():
-			if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(spot) < 2.2 + a.radius:
-				_special_hit(a, damage * 3.0, spot, 8.0)
-				if not a.dead:
-					Burning.apply(a, maxf(burn_dps, 8.0), 3.0)
-		if perks.has("meteors"):
-			_crater(spot))
+		_rock_lands(spot, BIG_R, 4.5, true)
+		# the rock bursts: its burning shards fly on to the next packs
+		for i in rest.size():
+			var to: Vector3 = rest[i]
+			get_tree().create_timer(0.05 + SHARD_GAP * i, false).timeout.connect(func(): _shard_rock(spot, to)))
+
+
+## v640: where a rock of the Meteor lands: a wave of violet fire and a cracked, burnt crater,
+## everything within `reach` hit for `mult` times her damage, thrown and set burning.
+func _rock_lands(spot: Vector3, reach: float, mult: float, big: bool) -> void:
+	var k := reach / BIG_R
+	Fx.slam_wave(spot, ARCANE.lerp(Color.WHITE, 0.15), reach + 1.0, 0.5 if big else 0.35)
+	Fx.floor_crater(spot, ARCANE, reach + 0.3, 3.6 if big else 2.4)
+	# (v532, review of 519 fix 5: on Low the grey dust hung over the room as a milky veil:
+	# there it is a thin dark ring and no cloud)
+	Fx.dust_ring(spot, Color(0.5, 0.42, 0.5, 0.7) if Game._high_graphics else Color(0.26, 0.2, 0.28, 0.45), reach + 0.4, (36 if big else 18) if Game._high_graphics else 12, 0.5)
+	Fx.impact(spot + Vector3.UP * 0.6, ARCANE_HOT, 2.6 * k + 0.4)
+	Fx.magic(spot + Vector3.UP * 0.5, ARCANE, 22 if big else 10)
+	Fx.sparks(spot + Vector3.UP * 0.4, ARCANE_HOT)
+	if Game._high_graphics and big:
+		Fx.dust(spot, 12)
+	if big:
+		Game.hud.flash(Color(1, 1, 1), 0.22)   # (v406: it lands with a white flash)
+		Sfx.play("boom", 0.8)
+		Game.shake(0.5)
+	else:
+		Sfx.play("boom", 0.45, 1.3)
+		Game.shake(0.2)
+	_debris(spot)
+	_scorch(spot, reach + 0.5, 4.2 if big else 2.6)   # (v514, review of 509 fix 3: the burn and its fire ring stay long enough to be seen)
+	for a: Actor in Actor.all.duplicate():
+		if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(spot) < reach + a.radius:
+			_special_hit(a, damage * mult, spot, 8.0 if big else 6.0)
+			if not a.dead:
+				Burning.apply(a, maxf(burn_dps, 8.0), 3.0)
+	if perks.has("meteors"):
+		_crater(spot)
+
+
+## v640: a burning shard of the great rock, thrown from where it burst onto the next pack in
+## a high arc, landing with its own small blast.
+func _shard_rock(from: Vector3, to: Vector3) -> void:
+	if Room.current == null or dead:
+		return
+	var rock := Node3D.new()
+	Room.current.add_child(rock)
+	var body := MeshInstance3D.new()
+	body.mesh = _meteor_mesh
+	body.scale = Vector3(1.0, 0.82, 1.18) * 0.75
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.material_override = _arcane_rock()
+	rock.add_child(body)
+	var mark := U.floor_quad(Room.current, Vector2(SHARD_R * 2.0, SHARD_R * 2.0), U.unlit(Color(ARCANE.r, ARCANE.g, ARCANE.b, 0.9), U.ring()).duplicate(), to + Vector3.UP * 0.12)
+	var a0 := from + Vector3.UP * 1.0
+	var b0 := to + Vector3.UP * 0.4
+	var h := 2.2 + a0.distance_to(b0) * 0.25
+	rock.global_position = a0
+	var tw := rock.create_tween()
+	var last := [0.0]
+	tw.tween_method(func(t: float):
+		if not is_instance_valid(rock):
+			return
+		rock.global_position = a0.lerp(b0, t) + Vector3.UP * h * 4.0 * t * (1.0 - t)
+		body.rotation += Vector3(0.35, 0.5, 0.2)
+		if is_instance_valid(mark):
+			mark.scale = Vector3.ONE * lerpf(1.3, 1.0, t)
+		if t - last[0] > 0.2:
+			last[0] = t
+			Fx.trail(rock.global_position, ARCANE.lerp(Color.WHITE, 0.3)), 0.0, 1.0, SHARD_FLY)
+	tw.tween_callback(func():
+		rock.queue_free()
+		if is_instance_valid(mark):
+			mark.queue_free()
+		_rock_lands(to, SHARD_R, 2.4, false))
+
+
+## v640: the Meteor rock's look: dark crust split by violet veins, white-hot at the edges.
+static func _arcane_rock() -> ShaderMaterial:
+	if _meteor_glow == null:
+		var gs := Shader.new()
+		gs.code = MOLTEN_SHADER
+		_meteor_glow = ShaderMaterial.new()
+		_meteor_glow.shader = gs
+		_meteor_glow.set_shader_parameter("lava_a", Vector3(0.62, 0.24, 1.0))
+		_meteor_glow.set_shader_parameter("lava_b", Vector3(0.98, 0.9, 1.0))
+		_meteor_glow.set_shader_parameter("crust_a", Vector3(0.08, 0.05, 0.1))
+		_meteor_glow.set_shader_parameter("crust_b", Vector3(0.34, 0.26, 0.4))
+	return _meteor_glow
+
+
+## v640: the flame round the falling rock, in her violet (the fire's own orange before).
+static func _arcane_fire() -> ShaderMaterial:
+	if _arcane_flame == null and Fx._flame_mat != null:
+		_arcane_flame = (Fx._flame_mat as ShaderMaterial).duplicate()
+		_arcane_flame.set_shader_parameter("hot", ARCANE_HOT)
+		_arcane_flame.set_shader_parameter("cool", Color(0.5, 0.18, 1.0))
+	return _arcane_flame
 
 
 ## Version 406 (fix 6): chunks of the meteor's rock, glowing at one end, thrown out in
@@ -1641,7 +1759,10 @@ func _whirlwind(delta: float) -> void:
 		# One heal per spin tick, not one per enemy caught (a big crowd healed to full).
 		if hit_any:
 			heal(1.0)
-		_whirl_pull(perks.has("whirl"))
+		# (v640: only Endless Whirl drags skeletons into the spin; the plain spin throws them
+		# out and keeps them out, so the pack no longer hugs him for the middle of it)
+		if perks.has("whirl"):
+			_whirl_pull(true)
 	if _spin_left <= 0.0:
 		visual.rotation.y = 0.0
 		if _spin_waves > 0:
@@ -1723,6 +1844,35 @@ func _whirl_suck() -> void:
 		a.knockback += to / d * WHIRL_SUCK * (a as Enemy).knockback_scale * clampf(d / WHIRL_SUCK_R + 0.35, 0.5, 1.0)
 		Fx.skid(a.global_position, to)
 		Fx.drag_streak(a.global_position, global_position, hero_col, 0.55)
+
+
+## Version 640 (12-critic review of 633, fix 1: "Whirlwind flings nothing visible until it
+## ends"; "the pack hugs the Barbarian from 0.8 to 1.8 s"; "throw the ring of bodies outward
+## in its first 0.3 s"): the spin's first turn bats every skeleton round him (not bosses)
+## up and out of the ring in a high arc, each spraying shards of his colour as it goes,
+## with the cast's freeze and the camera pulled back (_special_land), so the payoff is seen at
+## the start of the spin, not only at its end.
+const WHIRL_FLING_R := 1.9
+const WHIRL_FLING := 15.0
+
+func _whirl_fling() -> void:
+	for a: Actor in Actor.all.duplicate():
+		if a.team != Team.UNDEAD or not a.can_be_hit():
+			continue
+		var out := a.global_position - global_position
+		out.y = 0.0
+		if out.length() > WHIRL_R + WHIRL_FLING_R + a.radius:
+			continue
+		var dir := out.normalized() if out.length_squared() > 0.01 else -global_basis.z
+		_special_hit(a, damage * 1.0, global_position, 10.0)
+		if not is_instance_valid(a) or a.dead or not a is Enemy or (a as Enemy).is_boss:
+			continue
+		var e := a as Enemy
+		# (a body too heavy for the shove still leaves the ring: at least half the push)
+		e.knockback += dir * WHIRL_FLING * maxf(e.knockback_scale, 0.5)
+		e.thrown(1.7)
+		Fx.hit_spray(e.center(), dir, hero_col.lerp(Color.WHITE, 0.3), 1.3)
+		Fx.skid(e.global_position, dir)
 
 
 ## Kill healing. Only what actually heals is taken from the room's allowance, so kills at
