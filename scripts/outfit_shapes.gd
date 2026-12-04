@@ -97,7 +97,7 @@ static func _keep(root: Node3D) -> void:
 
 ## The outfits whose shapes are switched on (the rest come one build at a time).
 const READY := ["crimson", "forest", "midnight", "ivory", "shadow", "royal", "ember", "frost",
-	"rose", "sea", "gold", "bone", "diamond", "mythic", "legend"]
+	"rose", "sea", "gold", "bone", "diamond", "mythic", "legend", "crypt"]
 
 
 ## Puts outfit `key`'s shapes on a hero's skeleton. `wings`: the hero wears Legend wings
@@ -127,6 +127,7 @@ static func dress(skel: Skeleton3D, key: String, wings := false, id := "", no_cl
 		"diamond": _diamond(skel, key)
 		"mythic": _mythic(skel, key)
 		"legend": _legend(skel, key)
+		"crypt": _crypt(skel, key, wings)
 	_hat(skel, key)
 
 
@@ -678,6 +679,81 @@ static func _gilded(skel: Skeleton3D, o: String, wings: bool) -> void:
 			ray.transform = Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0, 0.55, -0.42)) * ray.transform.translated(d * 0.3)
 	FeatHeads.bake(root, "outfit gilded %s" % wings)
 	_keep(root)
+
+
+## Version 634 (review of 609, art 3, "Crypt Gold in the $4.99 Pass is a gold recolour"): the
+## Crypt King's own regalia, the one outfit sold for money, so it changes the hero's shape the
+## most. Great obsidian pauldrons split by molten gold seams, each crowned by three gold crown
+## points with a teal soul gem; the game's own bone chain in gold slung across the chest from
+## the left shoulder to the right hip, held by a gold skull clasp; and a tall spiked obsidian
+## collar standing up behind the head (the run camera, above and behind, sees it first).
+static func _crypt(skel: Skeleton3D, o: String, wings: bool) -> void:
+	var c := _on(skel, "chest")
+	if c == null:
+		return
+	var root := _root(c)
+	var obs := _m(o, "a", 0.25, 0.08)
+	var gold := _m(o, "gold", 0.25, 0.35)
+	var molten := _m(o, "b_glow", 0.3, 1.5)
+	var soul := _m(o, "mint", 0.2, 1.2)
+	for side in [-1.0, 1.0]:
+		# one great obsidian dome with a thin gold rim, a smaller plate under it
+		var low := U.sphere(root, 0.17, obs, Vector3(side * 0.5, 0.05, 0.0))
+		low.scale = Vector3(1.05, 0.5, 1.1)
+		var at := Vector3(side * 0.42, 0.17, 0.0)
+		var edge := U.sphere(root, 0.235, gold, at - Vector3(0, 0.035, 0))
+		edge.scale = Vector3(1.12, 0.16, 1.17)
+		var pl := U.sphere(root, 0.23, obs, at)
+		pl.scale = Vector3(1.1, 0.6, 1.15)
+		var seam := U.box(root, Vector3(0.05, 0.03, 0.4), molten, Vector3(side * 0.42, 0.29, 0.0))
+		seam.rotation.z = -side * 0.35
+		for k in 3:   # the crown points
+			var z := -0.12 + 0.12 * k
+			var tall := 0.26 if k == 1 else 0.18
+			var from := Vector3(side * 0.43, 0.26, z)
+			var dir := Vector3(side * 0.3, 1.0, 0.0).normalized()
+			_ray(root, 0.05, tall, gold, from, dir)
+			U.sphere(root, 0.035, gold, from + dir * tall)
+		U.sphere(root, 0.055, soul, Vector3(side * 0.43, 0.27, 0.17))
+	# the bone chain: gold links, every other one turned a quarter, shoulder to hip
+	var a := Vector3(0.3, 0.24, 0.22)
+	var b := Vector3(-0.26, -0.34, 0.24)
+	var along := (b - a).normalized()
+	var fwd := Vector3(0, 0, 1)
+	var flat := Basis(along, fwd, along.cross(fwd).normalized())
+	var edge_on := Basis(along, along.cross(fwd).normalized(), -fwd)
+	var n := 11
+	for i in n:
+		var t := float(i) / float(n - 1)
+		var at := a.lerp(b, t) + fwd * (0.04 * sin(t * PI))
+		var link := TorusMesh.new()
+		link.inner_radius = 0.026
+		link.outer_radius = 0.052
+		var basis := flat if i % 2 == 0 else edge_on
+		_mesh(root, link, gold, Transform3D(basis.scaled(Vector3(1.5, 1.0, 1.0)), at))
+	var clasp := U.sphere(root, 0.075, gold, Vector3(0.02, -0.04, 0.27))
+	clasp.scale = Vector3(1.0, 0.95, 0.7)
+	for e in [-1.0, 1.0]:
+		U.sphere(root, 0.022, molten, Vector3(0.02 + e * 0.03, -0.03, 0.32))
+	if not wings:
+		_crypt_collar(root, obs, gold, molten)
+	FeatHeads.bake(root, "outfit crypt %s" % wings)
+	_keep(root)
+
+
+static func _crypt_collar(root: Node3D, obs: Material, gold: Material, molten: Material) -> void:
+	# the high collar: a fan of obsidian blades behind the head, gold tipped, molten at the root
+	var base := Vector3(0, 0.3, -0.2)
+	for i in 7:
+		var ang := lerpf(-1.05, 1.05, float(i) / 6.0)
+		var d := Vector3(sin(ang), cos(ang), -0.35).normalized()
+		var tall := 0.5 - 0.1 * absf(ang)
+		_ray(root, 0.08, tall, obs, base + Vector3(sin(ang) * 0.2, 0, 0), d)
+		_ray(root, 0.035, 0.12, gold, base + Vector3(sin(ang) * 0.2, 0, 0) + d * (tall - 0.02), d)
+	var band := TorusMesh.new()
+	band.inner_radius = 0.2
+	band.outer_radius = 0.25
+	_mesh(root, band, molten, Transform3D(Basis(Vector3.RIGHT, 0.35).scaled(Vector3(1.15, 1.0, 0.9)), base + Vector3(0, 0.02, 0.06)))
 
 
 ## Bone: ribs curving over each shoulder, bone spikes standing up from them, a little skull

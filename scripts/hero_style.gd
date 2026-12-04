@@ -869,6 +869,8 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 	var winged := wings or str(legend.get("grand", "")) != ""   # (a grand set has its own mantle)
 	if outfit.has("key"):   # version 353 (visual review fix 9): the outfit's own shapes
 		OutfitShapes.dress(skel, str(outfit.key), wings, id, winged)
+	elif str(outfit.get("cut", "")) == "crypt":   # (v634: the Crypt King's regalia, cut and shapes)
+		OutfitShapes.dress(skel, "crypt", wings, id, winged)
 	else:   # (v397: the Crypt King set's cut for this hero, or none)
 		OutfitShapes._cut(skel, id, str(outfit.get("cut", "")), winged)
 	# (Version 175: every weapon, with or without a finish or Glow. The weapon material gives
