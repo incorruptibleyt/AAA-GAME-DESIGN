@@ -8054,10 +8054,15 @@ func _fill_shop(rows: Array, coins: int) -> void:
 		# (The Bazaar was three small cards and a third of an empty panel.)
 		# (v630: the featured look stands in the shop window over every tab now, so the day's
 		# looks are rows of one size here)
+		# Version 655 (review of 633, fix 5: "each tab a stall, 3-4 items standing as 3D figures
+		# on priced plinths, no rows"): the day's looks stand on plinths on one shelf (Stall).
+		var day := []
 		for r: Dictionary in rows:
 			if r.has("look") and not r.get("back_room", false):
-				_armory_rows.add_child(_bazaar_row(r, coins))
+				day.append(r)
 				shown += 1
+		if shown > 0:
+			_armory_rows.add_child(_stall(day, coins, BAZAAR_AMBER))
 		if shown == 0:
 			_armory_rows.add_child(label("Every look is yours!\nNew ones may come in later updates.", 20, Color(0.8, 0.8, 0.85)))
 		else:
@@ -8105,21 +8110,15 @@ func _fill_shop(rows: Array, coins: int) -> void:
 				vault_deal = r
 			if r.get("back_room", false) and int(r.cost) >= 0:
 				back_room = r
-		if is_same(vault_deal, _shop_feat):
-			vault_deal = {}   # (v630: it is in the shop window)
-		if not vault_deal.is_empty() or not back_room.is_empty():
+		# (v655, fix 5 of the review of 633: the two deals stand on plinths on one shelf, and the
+		# Back Room's look is this tab's own look in the shop window, staged big there)
+		var deals := []
+		for r: Dictionary in [vault_deal, back_room]:
+			if not r.is_empty():
+				deals.append(r)
+		if not deals.is_empty():
 			_armory_rows.add_child(_shop_head("TODAY'S DEALS", Bazaar.refresh_text().replace("New looks", "New deals")))
-		if not vault_deal.is_empty():
-			_armory_rows.add_child(_legend_row(vault_deal, coins))
-		if not back_room.is_empty():
-			var br := back_room.duplicate()
-			br.tag = "BACK ROOM  ·  %d%% OFF" % roundi(Deals.BACK_ROOM_OFF * 100.0)
-			br.from = br.tag
-			br.from_color = BAZAAR_AMBER
-			# (v638, review of 633, a step-back of 630: "the Back Room deal used to be a big
-			# staged card with the hero on a dais; it is now a small row"): staged again, unless
-			# the shop window already shows it, when a row is enough)
-			_armory_rows.add_child(_bazaar_feature(br, coins) if not is_same(back_room, _shop_feat) else _bazaar_row(br, coins))
+			_armory_rows.add_child(_stall(deals, coins, BAZAAR_AMBER))
 		if not spare.is_empty():
 			_armory_rows.add_child(_shop_head("SPARE COINS", "Every upgrade is maxed"))
 			for r: Dictionary in spare:
@@ -8293,18 +8292,18 @@ func _fill_legends(rows: Array, coins: int) -> void:
 			buy.append(r)
 		else:
 			soon.append(r)
-	if not have.is_empty():
-		_armory_rows.add_child(_shop_head("YOURS", "%d / %d" % [have.size(), Legends.LIST.size()]))
-		for r: Dictionary in have:
-			_armory_rows.add_child(_legend_row(r, coins))
+	# Version 655 (review of 633, fix 5): the Vault is a stall of plinths, shelf over shelf,
+	# what you can still buy first (critic J: "Vault rows use tiny cropped thumbnails").
+	buy.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.cost) < int(b.cost))
 	if not buy.is_empty():
 		_armory_rows.add_child(_shop_head("TO BUY", "%d" % buy.size()))
-		for r: Dictionary in buy:
-			_armory_rows.add_child(_legend_row(r, coins))
+		_armory_rows.add_child(_stall(buy, coins, Legends.GOLD))
+	if not have.is_empty():
+		_armory_rows.add_child(_shop_head("YOURS", "%d / %d" % [have.size(), Legends.LIST.size()]))
+		_armory_rows.add_child(_stall(have, coins, Legends.GOLD))
 	if not soon.is_empty():
 		_armory_rows.add_child(_shop_head("COMING SOON", "%d" % soon.size()))
-		for r: Dictionary in soon:
-			_armory_rows.add_child(_legend_row(r, coins))
+		_armory_rows.add_child(_stall(soon, coins, Legends.GOLD))
 	_armory_rows.add_child(_shop_note("Save your coins: these are the dearest looks in the crypt."))
 
 
@@ -8453,23 +8452,81 @@ func _shop_note(text: String) -> Label:
 
 ## v630: the day's featured look for the shop window: the Vault's deal of the day, or else the
 ## Bazaar's dearest look on today's shelf, or else the back room's look.
+## Version 655 (review of 633, fix 5; critics I and J: "the same Crypt Raven fills the shop
+## front on all four tabs, including the Bazaar"): each tab puts its own look in the window
+## first: the Bazaar its dearest look of the day, the Vault its deal (or the next Legend look
+## to save for), Upgrades the Back Room's look. The others follow when a tab has none.
 func _featured(rows: Array) -> Dictionary:
 	var deal := {}
 	var star := {}
 	var room := {}
+	var next := {}
 	for r: Dictionary in rows:
 		if int(r.get("cost", -1)) < 0:
 			continue
 		if r.get("deal", false) and r.has("legend") and r.get("ready", true):
 			deal = r
+		elif r.has("legend"):
+			if r.get("ready", true) and (next.is_empty() or int(r.cost) < int(next.cost)):
+				next = r
 		elif r.get("back_room", false):
 			if r.has("look"):
 				room = r
 		elif r.has("look") and r.has("preview") and (star.is_empty() or int(r.cost) > int(star.cost)):
 			star = r
-	if not deal.is_empty():
-		return deal
-	return star if not star.is_empty() else room
+	if not room.is_empty():
+		room = room.duplicate()
+		room.tag = "BACK ROOM  ·  %d%% OFF" % roundi(Deals.BACK_ROOM_OFF * 100.0)
+	if not next.is_empty():
+		next = next.duplicate()
+		next.tag = "NEXT IN THE VAULT"
+	var order: Array = [deal, star, room]
+	match _armory_tab:
+		"bazaar":
+			order = [star, room, deal]
+		"legends":
+			order = [deal, next]
+		"upgrades":
+			order = [room, deal, star]
+	for f: Dictionary in order:
+		if not f.is_empty():
+			return f
+	return {}
+
+
+## Version 655 (review of 633, fix 5): a shelf of looks on priced plinths (Stall), in `tint`'s
+## light. Each is a Legend look or a Bazaar look (a row of the Armory).
+func _stall(looks: Array, coins: int, tint: Color) -> Stall:
+	var st := Stall.new()
+	st.tint = tint
+	for r: Dictionary in looks:
+		st.add_child(_plinth(r, coins, tint))
+	return st
+
+
+func _plinth(r: Dictionary, coins: int, tint: Color) -> Stall.Plinth:
+	var legend := r.has("legend")
+	var owned: bool = int(r.cost) < 0
+	var ready: bool = r.get("ready", true)
+	var p := Stall.Plinth.new()
+	p.tint = tint
+	var st := "soon" if not ready else ("worn" if r.get("worn", false) else ("owned" if owned else ("buy" if int(r.cost) <= coins else "poor")))
+	var ribbon := ""
+	if not owned and r.get("deal", false) and legend:
+		ribbon = "%d%% OFF" % roundi(Deals.VAULT_OFF * 100.0)
+	elif not owned and r.get("back_room", false):
+		ribbon = "%d%% OFF" % roundi(Deals.BACK_ROOM_OFF * 100.0)
+	p.setup(str(r.title), int(r.cost), st, ribbon)
+	if legend:
+		var id: String = r.legend
+		p.legend_figure(id, str(r.slot), str(r.get("hero", "")), ready)
+		if ready:
+			_shop_tap(p, func(): bazaar_look.emit("legend", id))
+	else:
+		var look: Array = r.look
+		p.look_figure(str(r.hero), str(look[0]), str(look[1]), r.get("base", {}))
+		_shop_tap(p, func(): bazaar_look.emit(str(look[0]), str(look[1])))
+	return p
 
 
 ## The Bone Bazaar's featured look (version 397): the hero wearing it on a small stage, under
