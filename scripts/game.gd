@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-05e"
+const BUILD := "2026-12-05f"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5880,7 +5880,9 @@ func _on_door_picked(i: int) -> void:
 		var from := Vector2(0.5, 0.55)
 		if cam != null and vs.x > 0.0 and vs.y > 0.0:
 			from = (DoorHall.current.door_rect(cam, i).get_center() / vs).lerp(Vector2(0.5, 0.5), 0.45)
-		hud.door_flood(0.0, Doors.describe(_door).color, from)
+		var dd := Doors.describe(_door)
+		hud.door_flood(0.0, dd.color, from)
+		hud.door_name(str(dd.title), str(dd.text).replace("\n", " "), dd.color)   # (v643: the room's name in its light)
 		hud.hand_off_out()   # (v610: the whole HUD goes down together as they walk in)
 		_hand_off = true
 		if _flood_tw != null and _flood_tw.is_valid():

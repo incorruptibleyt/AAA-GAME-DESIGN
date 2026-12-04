@@ -1686,6 +1686,68 @@ func _build_hud() -> void:
 	_banner.offset_bottom = CALLOUT_LANE + 60
 	_banner.modulate.a = 0.0
 	root.add_child(_banner)
+	_make_slide_groups(root)
+
+
+## Version 643 (12-critic review of 633, fix 2: "the full combat HUD stays up during the door
+## flight"; "a combat-only HUD that slides away in door flights and picks"): the top bar (and
+## everything along the top) and the buttons along the bottom are put in two layers of their
+## own, so that in a pick, the flight to the doors and the change of room the top slides up
+## out of the screen and the buttons slide down, and both come back as the next fight starts.
+var _hud_top: Control
+var _hud_bot: Control
+var _hud_away := 0.0
+var _hud_set := Vector2(-1.0, -1.0)   # (the slide and screen height last laid out)
+
+func _make_slide_groups(root: Control) -> void:
+	_hud_top = full(Control.new())
+	_hud_top.name = "FightTop"
+	_hud_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_bot = full(Control.new())
+	_hud_bot.name = "FightButtons"
+	_hud_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tops: Array[Control] = []
+	var bots: Array[Control] = []
+	for c in root.get_children():
+		# (the words in the middle lanes stay: tips, callouts and the room's caption)
+		if not c is Control or c == _hint or c == _tip or c == _callout or c == _banner:
+			continue
+		var cc := c as Control
+		if cc.anchor_top >= 0.5:
+			bots.append(cc)
+		elif cc.anchor_bottom <= 0.5:
+			tops.append(cc)
+	root.add_child(_hud_top)
+	root.move_child(_hud_top, 0)
+	root.add_child(_hud_bot)
+	root.move_child(_hud_bot, 1)
+	for c in tops:
+		c.reparent(_hud_top, false)
+	for c in bots:
+		c.reparent(_hud_bot, false)
+
+
+## Each frame: away in a pick (cards, doors), in the flight to the doors and while the room
+## changes; home in the fight. 0.3 s each way, eased, fading as it goes.
+func _slide_tick(delta: float) -> void:
+	if _hud_top == null:
+		return
+	var away := Game.state == Game.State.UPGRADE or Game.state == Game.State.TRANSITION or DoorHall.showing()
+	_hud_away = move_toward(_hud_away, 1.0 if away else 0.0, minf(delta, 0.05) / 0.3)
+	var h := get_viewport().get_visible_rect().size.y
+	if _hud_away == _hud_set.x and h == _hud_set.y:
+		return
+	_hud_set = Vector2(_hud_away, h)
+	var k := smoothstep(0.0, 1.0, _hud_away)
+	_hud_top.position.y = -k * h * 0.2
+	_hud_bot.position.y = k * h * 0.2
+	_hud_top.modulate.a = 1.0 - k
+	_hud_bot.modulate.a = 1.0 - k
+
+
+## How far the fight HUD has slid away (0 home, 1 gone), for the robot's checks.
+func hud_away() -> float:
+	return _hud_away
 
 
 ## The big title card when a boss appears: black bars, the name, and a line under it.
@@ -5402,6 +5464,7 @@ func _fly_trail(c: Color) -> Control:
 
 func _process(delta: float) -> void:
 	_event_process(delta)
+	_slide_tick(delta)
 	_place_status(delta)
 	_beat_deals(delta)
 	_cards_age += delta
@@ -10032,6 +10095,10 @@ func door_flood(k: float, col: Variant = null, from: Variant = null) -> void:
 	m.set_shader_parameter("flood", k)
 	m.set_shader_parameter("reveal", 0.0)
 	_wipe.visible = k > 0.003
+	if k <= 0.003 and _flood_name != null:
+		_flood_name.text = ""
+		_flood_line.text = ""
+	_place_flood_name(k, 0.0)
 
 
 ## The chain rises across the light (`r` 0 to 1) and the next room opens under it; 1 hides it.
@@ -10040,6 +10107,66 @@ func chain_wipe(r: float) -> void:
 	m.set_shader_parameter("flood", 1.0)
 	m.set_shader_parameter("reveal", r)
 	_wipe.visible = r < 0.999
+	_place_flood_name(1.0, r)
+
+
+## Version 643 (12-critic review of 633, fix 2: "the fade says nothing: the screen floods with
+## a colour and a chain, with no word about where you are going"; "stamp the chosen room's
+## name into the colour flood"): the chosen door's name, and what it gives, come up large in
+## its light as the light fills the screen, and the rising chain wipes them away as the next
+## room opens under it.
+var _flood_name: Label
+var _flood_line: Label
+
+func door_name(title: String, line: String, col: Color) -> void:
+	if _flood_name == null:
+		_flood_name = label("", 64, Color(1.0, 0.98, 0.93))
+		chunky(_flood_name.label_settings)
+		_flood_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_flood_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_wipe.add_child(_flood_name)
+		_flood_line = label("", 28, Color(1.0, 0.97, 0.9))
+		_flood_line.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_flood_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_wipe.add_child(_flood_line)
+	var ink := col.darkened(0.78)
+	_flood_name.text = title.to_upper()
+	_flood_name.label_settings.outline_size = 14
+	_flood_name.label_settings.outline_color = ink
+	_flood_line.text = line
+	_flood_line.label_settings.outline_size = 9
+	_flood_line.label_settings.outline_color = ink
+	var w := get_viewport().get_visible_rect().size.x - 70.0
+	for pair in [[_flood_name, 64, 34], [_flood_line, 28, 18]]:
+		var l: Label = pair[0]
+		var fs: int = pair[1]
+		var f: Font = l.label_settings.font if l.label_settings.font else ThemeDB.fallback_font
+		while fs > int(pair[2]) and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+			fs -= 2
+		l.label_settings.font_size = fs
+		l.reset_size()
+	_place_flood_name(door_flood_level(), 0.0)
+
+
+## The name sits a little above the middle; it comes up as the light passes 55% and goes as
+## the chain's line reaches it.
+func _place_flood_name(flood: float, reveal: float) -> void:
+	if _flood_name == null or _flood_name.text == "":
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var punch := 1.0 + 0.12 * (1.0 - smoothstep(0.55, 0.95, flood))
+	_flood_name.pivot_offset = _flood_name.size * 0.5
+	_flood_name.scale = Vector2(punch, punch)
+	_flood_name.position = Vector2((vs.x - _flood_name.size.x) * 0.5, vs.y * 0.36 - _flood_name.size.y * 0.5)
+	_flood_line.position = Vector2((vs.x - _flood_line.size.x) * 0.5, _flood_name.position.y + _flood_name.size.y + 2.0)
+	var a := smoothstep(0.55, 0.9, flood)
+	if reveal > 0.0:
+		# (the chain's line across the middle of the screen, as WIPE_CODE draws it)
+		var span := 0.5 * (vs.x / maxf(vs.y, 1.0)) * 0.1 + 0.095 * 0.9
+		var line_y := lerpf(1.0 + span, -span, reveal) * vs.y
+		a *= clampf((line_y - (_flood_line.position.y + _flood_line.size.y)) / 70.0, 0.0, 1.0)
+	_flood_name.modulate.a = a
+	_flood_line.modulate.a = a
 
 
 func door_flood_level() -> float:
