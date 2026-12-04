@@ -278,6 +278,8 @@ var _shop_title: Label
 var _shop_sub: Label
 ## The Armory's two tabs: UPGRADES and the VAULT (new blessings), and the rows last shown.
 var _armory_tabs: Control
+var _shop_front: ShopFront   # (v630: the shop window over the Armory's tabs, with the day's featured look alive in it)
+var _shop_feat := {}
 ## Version 225: the cards scroll in a window; the coins sit in a purse by BACK.
 var _armory_scroll: ScrollContainer
 var _armory_purse: Control
@@ -3987,6 +3989,18 @@ func _build_armory() -> void:
 	col.add_child(_shop_title)
 	_shop_sub = label("Upgrades bought here last forever.", 18, Color(0.8, 0.8, 0.85))
 	col.add_child(_shop_sub)
+	# Version 630 (12-critic review of 609, fix 5: "the Armory becomes one shop front with a
+	# live featured look"): one shop window over all four tabs, the same featured look in it
+	# whichever tab is open (it was a different big card on two of them), alive, a tap to try.
+	_shop_front = ShopFront.new()
+	_shop_front.visible = false
+	_shop_front.pressed.connect(func() -> void:
+		Sfx.play("click")
+		if _shop_feat.has("legend"):
+			bazaar_look.emit("legend", str(_shop_feat.legend))
+		elif _shop_feat.has("look"):
+			bazaar_look.emit(str(_shop_feat.look[0]), str(_shop_feat.look[1])))
+	col.add_child(_shop_front)
 	var tabs := []
 	# Version 312: a fourth tab, the Legend Vault (legends.gd); the four share the width.
 	# (v456 copy pass: the blessings tab said VAULT, beside the LEGEND VAULT of looks)
@@ -7802,6 +7816,7 @@ func show_curses(v: bool, rows := [], info := "", goal := "") -> void:
 	_shop_sub.text = "%s\n%s" % [info, goal]
 	_shop_sub.text = goal   # (v626: the altar carries the Curse Level and the score now)
 	_armory_tabs.visible = false
+	_shop_front.visible = false   # (v630: no shop window over the Curses)
 	_armory_purse.visible = false
 	var keep := _armory_scroll.scroll_vertical if again else 0
 	for c in _armory_rows.get_children():
@@ -7869,6 +7884,8 @@ func _fill_shop(rows: Array, coins: int) -> void:
 			Game.write_save(cfg)
 	refresh_armory_badge()
 	_armory_tabs.visible = true
+	_shop_feat = _featured(rows)
+	_shop_front.show_look(_shop_feat, coins)
 	for id: String in _tab_buttons:
 		paint(_tab_buttons[id], "gold" if id == _armory_tab else "slate")
 	_armory_purse.visible = true
@@ -7883,15 +7900,10 @@ func _fill_shop(rows: Array, coins: int) -> void:
 		# Version 397 (visual review of 388, fix 7): the day's dearest look not yet owned is
 		# the featured look: a big card with the hero wearing it, alive, above the other two.
 		# (The Bazaar was three small cards and a third of an empty panel.)
-		var star := {}
+		# (v630: the featured look stands in the shop window over every tab now, so the day's
+		# looks are rows of one size here)
 		for r: Dictionary in rows:
-			if r.has("look") and r.has("preview") and int(r.cost) >= 0 and not r.get("back_room", false) and (star.is_empty() or int(r.cost) > int(star.cost)):
-				star = r
-		if not star.is_empty():
-			_armory_rows.add_child(_bazaar_feature(star, coins))
-			shown += 1
-		for r: Dictionary in rows:
-			if r.has("look") and not r.get("back_room", false) and not is_same(r, star):
+			if r.has("look") and not r.get("back_room", false):
 				_armory_rows.add_child(_bazaar_row(r, coins))
 				shown += 1
 		if shown == 0:
@@ -7941,6 +7953,8 @@ func _fill_shop(rows: Array, coins: int) -> void:
 				vault_deal = r
 			if r.get("back_room", false) and int(r.cost) >= 0:
 				back_room = r
+		if is_same(vault_deal, _shop_feat):
+			vault_deal = {}   # (v630: it is in the shop window)
 		if not vault_deal.is_empty() or not back_room.is_empty():
 			_armory_rows.add_child(_shop_head("TODAY'S DEALS", Bazaar.refresh_text().replace("New looks", "New deals")))
 		if not vault_deal.is_empty():
@@ -7948,7 +7962,9 @@ func _fill_shop(rows: Array, coins: int) -> void:
 		if not back_room.is_empty():
 			var br := back_room.duplicate()
 			br.tag = "BACK ROOM  ·  %d%% OFF" % roundi(Deals.BACK_ROOM_OFF * 100.0)
-			_armory_rows.add_child(_bazaar_feature(br, coins))
+			br.from = br.tag
+			br.from_color = BAZAAR_AMBER
+			_armory_rows.add_child(_bazaar_row(br, coins) if not is_same(back_room, _shop_feat) else _bazaar_feature(br, coins))
 		if not spare.is_empty():
 			_armory_rows.add_child(_shop_head("SPARE COINS", "Every upgrade is maxed"))
 			for r: Dictionary in spare:
@@ -8275,6 +8291,27 @@ func _struck_price(n: int, fs: int) -> Control:
 func _shop_note(text: String) -> Label:
 	var l := label(text, 16, Color(0.66, 0.64, 0.72))
 	return l
+
+
+## v630: the day's featured look for the shop window: the Vault's deal of the day, or else the
+## Bazaar's dearest look on today's shelf, or else the back room's look.
+func _featured(rows: Array) -> Dictionary:
+	var deal := {}
+	var star := {}
+	var room := {}
+	for r: Dictionary in rows:
+		if int(r.get("cost", -1)) < 0:
+			continue
+		if r.get("deal", false) and r.has("legend") and r.get("ready", true):
+			deal = r
+		elif r.get("back_room", false):
+			if r.has("look"):
+				room = r
+		elif r.has("look") and r.has("preview") and (star.is_empty() or int(r.cost) > int(star.cost)):
+			star = r
+	if not deal.is_empty():
+		return deal
+	return star if not star.is_empty() else room
 
 
 ## The Bone Bazaar's featured look (version 397): the hero wearing it on a small stage, under
