@@ -27,6 +27,8 @@ var pits: Array[Rect2] = []
 var spawns: Array = []      # [{kind: String, pos: Vector3}]
 ## v631: the Foundry's conveyor belts in this room (PlacePlans.build_belt), each {z, dir, w}.
 var belts: Array = []
+## v632: the arcade along the bottom edge (NearDress), hidden while the title's camera stands in it.
+var near_frame: Node3D
 var door_open := false
 ## The room's mood (room_mood.gd): "plain", "shaft", "circle", "treasure", "champion",
 ## "approach" or "boss". `torch_k` dims the torches (the boss approach burns them low).
@@ -49,6 +51,7 @@ static func build(parent: Node, layout: Array, label: String) -> Room:
 	room._build_shell()
 	room._read_layout(layout)
 	Props.dress(room, layout)
+	NearDress.dress(room, layout)   # (v632: the near half's own things and light, and the frame along the bottom edge)
 	room._apply_low(not Game._high_graphics)
 	return room
 
@@ -71,6 +74,8 @@ var _sink := 0.0
 const SINK_MAX := 0.36
 
 func _process(delta: float) -> void:
+	if near_frame != null:
+		near_frame.visible = Game._lobby < 0.05
 	if _parapet == null or current != self:
 		return
 	if not belts.is_empty() and Game.state == Game.State.PLAYING:
