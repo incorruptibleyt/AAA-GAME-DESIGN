@@ -559,6 +559,62 @@ func use_special() -> void:
 		health = maxf(1.0, health - max_health * 0.25)
 		Game.hud.flash(Color(0.9, 0.1, 0.1), 0.3)
 	Game.hud.tip("", 0.0)
+	# Version 612 (12-critic review of 609, fix 1: "rebuild each special in three beats: a
+	# 0.25 s wind-up pose in slow time, then the impact with the camera pulled back to show
+	# the whole radius, then bodies thrown in arcs and landing"): time slows to a third while
+	# the hero gathers in their own pose, light drawn in to them; then it lands (_cast_special).
+	_invulnerable = maxf(_invulnerable, WINDUP + 0.15)
+	_winding = true
+	Game.slow_beat(WINDUP_SCALE, WINDUP)
+	_windup_pose()
+	Sfx.play("shimmer", 0.7, 0.8)
+	get_tree().create_timer(WINDUP, false, false, true).timeout.connect(_cast_special)
+
+
+const WINDUP := 0.26   # real seconds
+const WINDUP_SCALE := 0.3
+var _winding := false
+var _wind_scale := Vector3.ONE
+
+## v612: each hero's wind-up. The Knight rises with the shield up, the Barbarian coils back
+## low with the axes behind, the Mage lifts the staff and draws fire into it, the Rogue
+## crouches with knives fanned in the hand; round each, lines of their colour pull in.
+func _windup_pose() -> void:
+	if visual == null:
+		return
+	_wind_scale = visual.scale
+	var tw := visual.create_tween()
+	tw.set_ignore_time_scale(true)
+	match hero_id:
+		"knight":
+			visual.play_named("Block")
+			tw.tween_property(visual, "position:y", 0.75, WINDUP).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		"barbarian":
+			visual.play_named("2H_Melee_Idle")
+			tw.tween_property(visual, "rotation:y", visual.rotation.y - 1.1, WINDUP).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(visual, "scale", _wind_scale * Vector3(1.08, 0.86, 1.08), WINDUP)
+		"mage":
+			visual.play_named("Spellcast_Raise")
+			Fx.magic(center() + Vector3.UP * 1.2, bolt_color.lerp(Color.WHITE, 0.3), 14)
+		_:
+			visual.play_named("1H_Ranged_Aiming")
+			tw.tween_property(visual, "scale", _wind_scale * Vector3(1.06, 0.88, 1.06), WINDUP)
+	for i in 8:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0 + randf() * 0.3)
+		Fx.drag_streak(global_position + d * 3.2, global_position, hero_col.lerp(Color.WHITE, 0.25), WINDUP * WINDUP_SCALE + 0.05)
+
+
+## v612: the special itself, after its wind-up (lost if the run ended or the hero fell).
+func _cast_special() -> void:
+	_winding = false
+	if visual and hero_id != "knight":
+		visual.scale = _wind_scale
+	if dead or Game.state != Game.State.PLAYING:
+		if visual:
+			visual.position.y = 0.0
+		return
+	if visual and hero_id != "knight":
+		visual.attack(hero_id == "mage")   # (the release: a swing, a cast, a throw)
 	# Version 218 (review 4): the special's name only for the first 3 casts of a run (the
 	# button already shows it; every cast put big words over the fight), and nearly white
 	# so it reads on any floor (2.7:1 before).
@@ -582,6 +638,7 @@ func use_special() -> void:
 		"barbarian":
 			_spin_left = whirl_time * (WHIRL_LONGER if perks.has("whirl") else 1.0)
 			_spin_waves = 0
+			_invulnerable = maxf(_invulnerable, _spin_left)   # (v612, review of 609 fix 1: "the hero takes hits" in the spin)
 			Sfx.play("dash", 0.9)
 			# Version 386: the spin starts with a wave, a pop of light and cracks, like a slam.
 			Fx.slam_wave(global_position, hero_col, WHIRL_R, 0.4)
@@ -624,7 +681,9 @@ func _special_land(at: Vector3) -> void:
 	Game.hit_stop(0.08)
 	Game.shake(0.55)
 	Game.hud.flash(Color(1, 1, 1), 0.3)
-	Game.camera_punch(at)
+	# (v612, review of 609 fix 1: the camera pulls BACK on the impact, so the whole radius and
+	# the bodies thrown out of it are in the picture; the v604 push-in cut them off)
+	Game.camera_wide(0.75, 0.32)
 
 
 ## v604 (review of 598, fix 6: "Volley shows no landed hit"): a Shadow Volley knife that
@@ -633,7 +692,9 @@ func _special_land(at: Vector3) -> void:
 func volley_hit(a: Actor, dealt: float) -> void:
 	_payoff_sum += maxf(0.0, dealt)
 	if is_instance_valid(a) and a is Enemy and not a.dead and (a as Enemy)._thrown_left <= 0.0:
-		(a as Enemy).thrown(0.9)
+		(a as Enemy).thrown(1.2)
+	if is_instance_valid(a) and a is Enemy and not a.dead:
+		(a as Enemy)._flinch_left = maxf((a as Enemy)._flinch_left, 1.1)   # (v612: it reels, it doesn't strike back)
 	if is_instance_valid(a):
 		_special_land(a.global_position)
 
@@ -678,6 +739,7 @@ func _shadow_volley() -> void:
 	# a burst of shadow: a dark violet swirl on the floor, a pop of light, and each ring of
 	# knives leaves with its own violet ring racing out, so the move is seen to start.
 	var shadow := Color(0.78, 0.88, 1.0)   # (v464, review of 456 fix 5: cold steel; violet-pink read as danger in a fight)
+	_invulnerable = maxf(_invulnerable, 0.22 * maxf(0.0, volley_rings - 1) + 0.9)   # (v612: "the pack keeps hitting her" while she throws)
 	Fx.floor_swirl(global_position, shadow, 2.4, 1.0)
 	Fx.magic(center(), Color(0.12, 0.14, 0.22), 16)
 	var aim_at = _pack_spot([], 3.0)
@@ -790,7 +852,12 @@ func _shield_slam() -> void:
 	# disc"): no great shield in the sky; the Knight hops and drives the shield into the
 	# floor, and the shockwave is a crisp ring with dust thrown out along the ground and
 	# chunks of floor flung up (_slam).
-	_hop()
+	# (v612: the hop is the wind-up's rise now; the Knight comes down from it in a blink)
+	if visual and visual.position.y > 0.05:
+		var dn := visual.create_tween()
+		dn.tween_property(visual, "position:y", 0.0, 0.06).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	else:
+		_hop()
 	Game.finisher(global_position, 0.35, 0.3, Color(1, 0.95, 0.7), 0.12)
 	_invulnerable = maxf(_invulnerable, 1.2)
 	_slam(slam_reach, 3.0, 14.0)
@@ -1541,22 +1608,28 @@ func _whirlwind(delta: float) -> void:
 		Fx.trail(center(), bolt_color)
 		_spin_waves += 1
 		if _spin_waves % 3 == 0:
-			Fx.slam_wave(global_position, bolt_color, WHIRL_R, 0.42)   # v386: a thick wave every half second
+			# (v612, review of 609 fix 1: "2.6 s of green disc": a thin bright ring every half
+			# second; the thick v386 wave filled the spin with green)
+			Fx.shockwave(global_position, bolt_color.lerp(Color.WHITE, 0.4), WHIRL_R + 0.4, 0.3)
 		var hit_any := false
 		for a: Actor in Actor.all.duplicate():
 			if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(global_position) < WHIRL_R + 0.6 + a.radius:   # (v556: 2.8 left skeletons touching the ring untouched)
 				_special_hit(a, damage * 0.75, global_position, 5.0)   # (0.8 of 16 before version 234)
 				hit_any = true
-				# Version 546 (review of 539, fix 4, "the skeletons beside it don't move"): a
-				# skeleton caught in the blades is carried round the spin, so the crowd swirls.
+				# Version 612 (12-critic review of 609, fix 1: "Whirlwind is 2.6 s of green disc and
+				# smeared ghosts; nothing is flung"): a skeleton the blades catch is batted OUT
+				# of the spin in an arc, sideways along the blades' turn and away, and lands; the
+				# pull drags the next ones in. (v546-v556 carried it round inside the spin, where
+				# it blurred into the blades.)
 				if is_instance_valid(a) and not a.dead and a is Enemy and not (a as Enemy).is_boss:
 					var r := a.global_position - global_position
 					r.y = 0.0
 					if r.length_squared() > 0.01:
-						a.knockback += Vector3(-r.z, 0.0, r.x).normalized() * WHIRL_CARRY * (a as Enemy).knockback_scale
-					(a as Enemy).whirled(0.3)   # (v556: lifted and tumbling in the spin)
+						var out := (r.normalized() + Vector3(-r.z, 0.0, r.x).normalized() * 0.6).normalized()
+						a.knockback += out * WHIRL_BAT * (a as Enemy).knockback_scale
+						Fx.hit_spray(a.center(), out, hero_col.lerp(Color.WHITE, 0.3), 1.0)
 					if (a as Enemy)._thrown_left <= 0.0:
-						(a as Enemy).thrown(1.2)   # (and tossed up again and again while it is caught)
+						(a as Enemy).thrown(1.3)
 		# One heal per spin tick, not one per enemy caught (a big crowd healed to full).
 		if hit_any:
 			heal(1.0)
@@ -1575,7 +1648,7 @@ func _whirlwind(delta: float) -> void:
 				# (v604, review of 598 fix 6: "pulls them in and flings them out": the fling is
 				# the spin's real impact, so it freezes a blink and the camera punches in)
 				Game.hit_stop(0.07)
-				Game.camera_punch(global_position, 0.2)
+				Game.camera_wide(0.7, 0.3)   # (v612: back, so the ring of bodies thrown out is seen)
 				Fx.impact(center(), Color(1.0, 0.96, 0.85), 2.6)
 				Fx.dust_ring(global_position, Color(0.78, 0.72, 0.66, 0.75), WHIRL_R + 1.0)
 				Sfx.play("boom", 0.5, 1.2)
@@ -1597,6 +1670,7 @@ func _whirlwind(delta: float) -> void:
 ## a stream of glints in the hero's colour runs from it into the spin, so the pull shows in a
 ## still.
 const WHIRL_CARRY := 7.0   # (v546: how hard the blades carry a caught skeleton round)
+const WHIRL_BAT := 13.0   # (v612: how hard the blades bat a caught skeleton out of the spin)
 const WHIRL_PULL_BASE := 5.5   # (v556: 3.6 left the crowd standing outside the ring)
 const WHIRL_PULL_R_BASE := 6.5
 

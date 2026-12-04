@@ -1035,7 +1035,7 @@ func _gallery_step(delta: float) -> void:
 				Game.hero.special_charge = 1.0
 				Game.hero.use_special()
 				print("[autoplay] speclab: special cast")
-				for t in [0.05, 0.15, 0.3, 0.45, 0.62, 0.8, 1.0, 1.3, 1.8, 2.6]:
+				for t in [0.02, 0.05, 0.08, 0.12, 0.16, 0.22, 0.3, 0.45, 0.62, 0.8, 1.0, 1.3, 1.8, 2.6]:   # (v612: more frames round the wind-up and impact)
 					get_tree().create_timer(t, true, false, false).timeout.connect(_shot)
 				if Game.hero.hero_id == "barbarian":
 					_spec_spin = 1   # (and the spin's last blast, the fling: see below)

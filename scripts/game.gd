@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-04b"
+const BUILD := "2026-12-04c"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2872,10 +2872,11 @@ func _update_camera(real_delta: float) -> void:
 	# The close-up punch follows the Screen shake setting (the boss intro's camera move doesn't).
 	if _intro_wide and _intro_focus:
 		_solve_intro_wide()   # (each frame: the boss is still finishing its rise when the card shows)
-	var zoom_goal := shake_scale if _zoom_hold > 0.0 else ((_intro_wide_zoom if _intro_wide else 0.55) if _intro_focus else 0.0)
+	_wide_hold -= real_delta
+	var zoom_goal := shake_scale if _zoom_hold > 0.0 else ((_intro_wide_zoom if _intro_wide else 0.55) if _intro_focus else (-_wide_amt if _wide_hold > 0.0 else 0.0))
 	# (v490: the boss card's wide shot pulls out as fast as the card slides in, so the crown
 	# and the hero are framed by the time the name shows)
-	_zoom = lerpf(_zoom, zoom_goal, 1.0 - exp(-(10.0 if zoom_goal > _zoom or _intro_wide else 4.0) * real_delta))
+	_zoom = lerpf(_zoom, zoom_goal, 1.0 - exp(-(10.0 if zoom_goal > _zoom or _intro_wide or _wide_hold > 0.0 else 4.0) * real_delta))
 	var foe := _far_foe_z() if state == State.PLAYING and hero != null else INF
 	if foe != INF:
 		_foe_far = foe if _foe_k <= 0.0 else lerpf(_foe_far, foe, 1.0 - exp(-2.5 * real_delta))
@@ -2883,6 +2884,31 @@ func _update_camera(real_delta: float) -> void:
 	_cam_focus = _cam_focus.lerp(_focus_goal(), 1.0 - exp(-8.0 * real_delta))
 	_shake = move_toward(_shake, 0.0, real_delta * 2.5)
 	_place_camera()
+
+
+## Version 612 (12-critic review of 609, fix 1: "the camera punch pushes the knives out of
+## frame"; "the impact with the camera pulled back to show the whole radius"): for `seconds`
+## of real time the camera eases back by `amount` (0.3 = about a third further), quickly,
+## then settles in again.
+var _wide_hold := 0.0
+var _wide_amt := 0.0
+
+func camera_wide(seconds: float, amount := 0.3) -> void:
+	if state != State.PLAYING or hero == null:
+		return
+	_wide_hold = maxf(_wide_hold, seconds)
+	_wide_amt = amount
+
+
+## v612: time runs at `time_scale` for `seconds` of real time (a special's wind-up), unless
+## a deeper pause is already running.
+func slow_beat(time_scale: float, seconds: float) -> void:
+	if state != State.PLAYING:
+		return
+	if _hit_stop_left > seconds and Engine.time_scale <= time_scale:
+		return
+	Engine.time_scale = time_scale
+	_hit_stop_left = maxf(_hit_stop_left, seconds)
 
 
 ## Version 604 (review of 598, fix 6: "a camera punch on every special's impact"): the camera

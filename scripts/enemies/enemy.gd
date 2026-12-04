@@ -1985,8 +1985,10 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	elif not dead and is_boss and crit and amount < Actor.KILL and Time.get_ticks_msec() - _pause_ms > 350:
 		_pause_ms = Time.get_ticks_msec()
 		Game.hit_stop(0.04)   # (v485: and a boss crit, a shorter one)
-	if not dead and not is_boss and amount >= max_health * 0.25:
-		_flinch_left = FLINCH_TIME
+	if not dead and not is_boss and (amount >= max_health * 0.25 or special_hit):
+		# (v612, review of 609 fix 1: "the pack survives the special and keeps hitting her": a
+		# special's blow staggers whatever it doesn't kill, so it is seen to land)
+		_flinch_left = maxf(_flinch_left, FLINCH_TIME * (2.5 if special_hit else 1.0))
 		if is_instance_valid(_swipe):
 			_swipe.cancel()
 			_swipe = null
