@@ -74,6 +74,9 @@ static func vary(e: Enemy) -> void:
 	if not shape.turns.has(head):
 		shape.turns[head] = Quaternion.from_euler(tilt * (PI / 180.0))
 	_age(e.visual._model, r)
+	# Version 637 (review of 609, art 2): the place it rose in, on its head and in its colours
+	if Game.event == "" and not Floors.lobby and PlaceDress.dress(e):
+		e.visual.rescan_meshes()
 	if r.randf() < EXTRA_CHANCE:
 		var pick := _free_extra(skel, r)
 		if pick != "":
@@ -276,6 +279,7 @@ static func undo(e: Enemy) -> void:
 	e.visual.scale /= v
 	e.center_height /= v.y
 	e.remove_meta("vary_scale")
+	PlaceDress.undo(e)   # (v637: an elite keeps its kind's own look)
 	e._gait = 1.0
 	e._lean = 0.0
 	e._hunch = 0.0
