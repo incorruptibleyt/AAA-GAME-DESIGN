@@ -74,7 +74,7 @@ const THEMES := {
 	"hero_knight": {"key": Color(0.55, 0.45, 1.0), "stone": Color(0.72, 0.68, 0.66), "ambient": Color(0.08, 0.07, 0.1), "dust": Color(1.0, 0.9, 0.7), "wall": 9, "pieces": "shields_mid"},
 	"hero_barbarian": {"key": Color(1.0, 0.5, 0.2), "stone": Color(0.7, 0.58, 0.56), "ambient": Color(0.09, 0.05, 0.05), "dust": Color(1.0, 0.55, 0.2), "embers": true, "wall": 7, "pieces": "chains"},
 	"hero_mage": {"key": Color(0.6, 0.5, 1.0), "stone": Color(0.66, 0.6, 0.7), "ambient": Color(0.07, 0.06, 0.11), "dust": Color(0.8, 0.85, 1.0), "wall": 4, "pieces": "oculus"},
-	"hero_rogue": {"key": Color(0.4, 0.6, 1.0), "stone": Color(0.62, 0.6, 0.66), "ambient": Color(0.05, 0.055, 0.09), "dust": Color(0.75, 0.85, 1.0), "wall": 5, "pieces": "notes"},
+	"hero_rogue": {"key": Color(0.4, 0.6, 1.0), "stone": Color(0.62, 0.6, 0.66), "ambient": Color(0.05, 0.055, 0.09), "dust": Color(0.75, 0.85, 1.0), "wall": 5, "pieces": "wanted"},
 }
 const TORCH := Color(1.0, 0.52, 0.2)
 
@@ -305,7 +305,12 @@ func _layout() -> void:
 		horizon = r.position.y + r.size.y * _floor_at
 		if _arch > 0.0:
 			var hw := r.size.x * _arch * 0.5
+			# Version 618 (12-critic review of 609, fix 2, phone shapes: "the Vault dome is cut
+			# off on wide"): the arch never wider than its height allows, and its crown always
+			# on the screen.
+			hw = minf(hw, maxf(80.0, (horizon - 60.0) * 0.5))
 			var top := maxf(r.position.y + hw * 0.55, horizon - r.size.y * 1.1 + hw)
+			top = maxf(top, hw + 6.0)
 			arch = Vector3(lp.x, top, hw)
 			var ty := clampf(top - hw * 0.4, 60.0, horizon - 40.0)
 			torch_l = Vector2(lp.x - hw - 48.0, ty)
@@ -964,6 +969,14 @@ class _Pieces extends Control:
 			"banners":
 				for side in [0.1, 0.9]:
 					_banner(Vector2(s.x * side, 0.0), s.x * 0.075, s.y * 0.085)
+			"wanted":
+				# Version 618 (12-critic review of 609, fix 2, phone shapes: "Heroes on wide: the
+				# pinned notes collide with the coin counter and poke out by CHOSEN"): the Rogue's
+				# wanted notes hang beside the arch, clear of the coins, the tabs and the buttons.
+				var nw := minf(s.x * 0.1, 62.0)
+				_note(Vector2(nw * 0.72, s.y * 0.27), -0.13, nw, 0)
+				_note(Vector2(s.x - nw * 0.62, s.y * 0.2), 0.1, nw * 0.92, 1)
+				_note(Vector2(s.x - nw * 0.7, s.y * 0.41), -0.08, nw * 0.85, 2)
 			"notes":
 				_note(Vector2(s.x * 0.075, s.y * 0.055), -0.13, s.x * 0.11, 0)
 				_note(Vector2(s.x * 0.935, s.y * 0.05), 0.1, s.x * 0.1, 1)

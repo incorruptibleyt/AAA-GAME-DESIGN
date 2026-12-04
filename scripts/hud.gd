@@ -463,6 +463,10 @@ var _pass_buy: Button
 var _pass_status: Label
 var _pass_restore: Button
 var _pass_col: VBoxContainer   # v279: shrunk to fit on short phones
+var _pass_hero: HeroStage      # v618: on a tall phone, your hero in the Crypt King set heads the screen
+var _pass_boss_imgs: Array[TextureRect] = []
+var _pass_tile_imgs: Array[TextureRect] = []
+var _daily_gaps: Array[Control] = []   # v618: the Daily screen's spare height, shared out
 var _pass_deal: PanelContainer   # v279: the Early Access Deal ribbon
 var _pass_was: Control   # v279: "Normally $4.99", struck through
 var _pass_was_price: Label
@@ -4132,6 +4136,17 @@ func _build_pass() -> void:
 	col.add_theme_constant_override("separation", 10)
 	_pass_box.add_child(col)
 	_pass_col = col
+	# Version 618 (12-critic review of 609, fix 2, phone shapes: "on tall, the Crypt Pass sales
+	# screen keeps bare brick bands top and bottom, about a third of the screen"): on a tall
+	# phone your hero stands at the head of the screen in the whole Crypt King set, and the
+	# bosses and the tiles grow into what height is left.
+	_pass_hero = HeroStage.new(Vector2(300, 250))
+	_pass_hero.soft_edge = true
+	_pass_hero.custom_minimum_size = Vector2(300, 250)
+	_pass_hero.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_pass_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pass_hero.visible = false
+	col.add_child(_pass_hero)
 	_pass_deal = _deal_ribbon(28)
 	col.add_child(_centered(_pass_deal))
 	col.add_child(label("CRYPT PASS", 48, GOLD))
@@ -4332,6 +4347,7 @@ func _pass_bosses() -> Control:
 		img.custom_minimum_size = Vector2(95, 95)
 		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_pass_boss_imgs.append(img)
 		var path := "res://art/ui/pass_boss_%s.png" % b[0]
 		if ResourceLoader.exists(path):
 			img.texture = load(path)
@@ -4432,6 +4448,7 @@ func _pass_tile(pic: String, title: String) -> Control:
 	img.custom_minimum_size = Vector2(154, 74)
 	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_pass_tile_imgs.append(img)
 	var path := "res://art/ui/pass_%s.png" % pic
 	if ResourceLoader.exists(path):
 		img.texture = load(path)
@@ -4472,6 +4489,7 @@ func show_pass(v: bool, owned := false, price := "", status := "") -> void:
 	if v:
 		_park_toast()   # v218
 	if not v:
+		_pass_hero.set_active(false)
 		if Store.instance:
 			Store.instance.cancel_wait()
 		return
@@ -4526,6 +4544,30 @@ func _fit_pass() -> void:
 	_pass_col.offset_top = 16
 	_pass_col.offset_bottom = -16
 	var room := _pass_box.size.y - 32.0
+	# (v618: the spare height of a tall phone, given to the hero and the pictures)
+	_pass_hero.visible = false
+	for img in _pass_boss_imgs:
+		img.custom_minimum_size.y = 95.0
+	for img in _pass_tile_imgs:
+		img.custom_minimum_size.y = 74.0
+	var spare := room - _pass_col.get_combined_minimum_size().y
+	if spare > 330.0:
+		var hh := minf(spare - 150.0, 330.0)
+		_pass_hero.custom_minimum_size = Vector2(hh * 1.15, hh)
+		_pass_hero.fit_to(Vector2(hh * 1.15, hh))
+		_pass_hero.visible = true
+		var cfg := Game._load_save()
+		var kit := {}
+		for slot: String in HeroStyle.PASS_SLOTS:
+			kit[slot] = HeroStyle.pass_key(slot)
+		_pass_hero.show_hero(HeroStyle.dressed(Heroes.get_hero(Heroes.selected(cfg)), kit))
+		_pass_hero.set_active(true)
+		spare -= hh + 10.0
+	if spare > 40.0:
+		for img in _pass_boss_imgs:
+			img.custom_minimum_size.y = 95.0 + minf(spare * 0.35, 40.0)
+		for img in _pass_tile_imgs:
+			img.custom_minimum_size.y = 74.0 + minf(spare * 0.3, 46.0)
 	var need := _pass_col.get_combined_minimum_size().y
 	var k := minf(1.0, room / maxf(need, 1.0))
 	_pass_col.pivot_offset = Vector2(_pass_col.size.x * 0.5, 0.0)
@@ -4589,10 +4631,19 @@ func _build_daily() -> void:
 	_daily_sky = label("", 18, Color(1.0, 0.85, 0.5), HORIZONTAL_ALIGNMENT_LEFT)
 	_daily_sky.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sky.add_child(_daily_sky)
+	# Version 618 (12-critic review of 609, fix 2, phone shapes: "Daily leaves the lower third
+	# as bare floor"): what height the screen has spare, short of room for the shrine, goes
+	# between the hero, the rules and the run, a third each, not all under the button.
+	for k in 2:
+		var gap := Control.new()
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_daily_gaps.append(gap)
+	col.add_child(_daily_gaps[0])
 	_daily_rules = VBoxContainer.new()
 	_daily_rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_daily_rules.add_theme_constant_override("separation", 8)
 	col.add_child(_daily_rules)
+	col.add_child(_daily_gaps[1])
 	_daily_status = label("", 18, Color(1, 0.8, 0.6))
 	col.add_child(_daily_status)
 	_daily_go = button("START", 30, Color(0.45, 0.3, 0.08, 0.98), GOLD)
@@ -4645,6 +4696,20 @@ func show_daily(v: bool, info := {}) -> void:
 	_daily_go.add_theme_font_size_override("font_size", 26)
 	_daily_next.text = info.next
 	_daily_board.visible = Leaders.available()
+	_fit_daily.call_deferred()
+
+
+func _fit_daily() -> void:
+	for g in _daily_gaps:
+		g.custom_minimum_size.y = 0.0
+	await get_tree().process_frame
+	if not _daily_box.visible:
+		return
+	var col := _daily_gaps[0].get_parent() as Control
+	var spare := col.size.y - col.get_combined_minimum_size().y
+	if spare > 40.0 and spare < 300.0:   # (from 300 the backdrop's shrine fills the floor)
+		for g in _daily_gaps:
+			g.custom_minimum_size.y = spare / 3.0
 
 
 ## Version 137: the leaderboard screen, on "daily" or "best".
@@ -7846,7 +7911,9 @@ func _fill_shop(rows: Array, coins: int) -> void:
 			# Version 418 (re-review of v410, fix 8: "the Vault tab is a plain list"): what is
 			# yours is a collection, a grid of badges, three a row, each its blessing's own
 			# picture in a ring of its colour with its name under it.
-			_armory_rows.add_child(_badge_grid(have))
+			var bg := _badge_grid(have)
+			_armory_rows.add_child(bg)
+			_fit_badges.call_deferred(bg)
 		else:
 			for r: Dictionary in have:
 				_armory_rows.add_child(_shop_card(r, coins))
@@ -7859,6 +7926,53 @@ static func grid_cols(width: float, base := 3) -> int:
 
 
 ## Version 418: the Vault blessings you own, as a grid of collected badges.
+## Version 618 (12-critic review of 609, fix 2, phone shapes: "tall Armory: the panel is
+## stretched over an empty quarter"): when the Vault's badges don't fill their window, each
+## row grows taller and its picture bigger until they do.
+func _fit_badges(grid: GridContainer) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(grid) or not grid.is_visible_in_tree():
+		return
+	var sc: Node = grid.get_parent()
+	while sc != null and not sc is ScrollContainer:
+		sc = sc.get_parent()
+	if sc == null or (sc as ScrollContainer).get_child_count() == 0:
+		return
+	var content := (sc as ScrollContainer).get_child(0) as Control
+	var room := (sc as ScrollContainer).size.y - 12.0
+	var spare := room - content.get_combined_minimum_size().y
+	var rows := ceili(grid.get_child_count() / float(maxi(1, grid.columns)))
+	# (v618 repair: a normal phone was a few px short of the fourth row, cut at the bottom;
+	# the badges give a little back so all of them show. Far short, they scroll as before.)
+	if rows == 0 or (spare >= 0.0 and spare < 24.0) or spare < -BADGE_GIVE * rows:
+		return
+	var add := clampf(spare / rows, -BADGE_GIVE, 80.0)
+	# (a bigger picture can also make the badge taller than the row we gave it, so measure
+	# after each try and give back what spilled, up to three tries)
+	for _try in 3:
+		_size_badges(grid, add)
+		await get_tree().process_frame
+		if not is_instance_valid(grid) or not is_instance_valid(content):
+			return
+		var over := content.get_combined_minimum_size().y - room
+		if over <= 0.0:
+			return
+		var less := maxf(-BADGE_GIVE, add - over / rows - 2.0)
+		if less >= add:
+			break
+		add = less
+	_size_badges(grid, 0.0)   # (it would not fit: the plain size, and the window scrolls)
+
+
+const BADGE_GIVE := 30.0   # (how much shorter than 150 a badge may get to fit the window)
+
+func _size_badges(grid: GridContainer, add: float) -> void:
+	for b in grid.get_children():
+		(b as Control).custom_minimum_size.y = 150.0 + add
+		for icon in (b as Control).find_children("*", "BlessingIcon", true, false):
+			(icon as BlessingIcon).zoom = 1.25 + add / 90.0
+
+
 func _badge_grid(have: Array) -> Control:
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -7977,6 +8091,8 @@ func _legend_row(r: Dictionary, coins: int) -> Button:
 	var b := button("", 20, Color(0.15, 0.1, 0.04, 0.98) if ready else Color(0.08, 0.07, 0.1, 0.98), edge)
 	var n := str(r.text).length()
 	b.custom_minimum_size = Vector2(0, 152 if n <= 80 else (176 if n <= 118 else 202))   # (3 or 4 lines of words; v362: the price was cut off under 4)
+	if r.get("deal", false) and not owned:
+		b.custom_minimum_size.y += 36.0   # (v618 repair: the VAULT DEAL tag pushed the price out under the card)
 	(b.get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(4 if r.worn else (3 if afford else 2))
 	var id: String = r.legend
 	if ready:
@@ -8021,7 +8137,7 @@ func _legend_row(r: Dictionary, coins: int) -> Button:
 	texts.add_child(kind)
 	var d := label(r.text, 15, Color(0.82, 0.8, 0.86) if ready else Color(0.58, 0.56, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	texts.add_child(d)
+	texts.add_child(even(d))   # (v618 repair: no lone last word on a Legend card)
 	var price := HBoxContainer.new()
 	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.add_child(price)
