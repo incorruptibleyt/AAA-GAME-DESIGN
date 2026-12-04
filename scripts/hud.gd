@@ -1685,6 +1685,7 @@ func _build_hud() -> void:
 	_banner.offset_top = CALLOUT_LANE
 	_banner.offset_bottom = CALLOUT_LANE + 60
 	_banner.modulate.a = 0.0
+	_banner.add_theme_stylebox_override("normal", cb)   # (v644: on the callouts' strip)
 	root.add_child(_banner)
 	_make_slide_groups(root)
 
@@ -5954,6 +5955,13 @@ func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
 		fs -= 2
 	_banner.label_settings.font_size = fs
 	_banner_w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline if font else 0.0
+	# Version 644 (12-critic review of 633, fix 2: "Room 1 · Wave 1/3 is bare text over the
+	# enemies"): the caption sits on the callouts' dark strip, which hugs the words.
+	var vw := get_viewport().get_visible_rect().size.x
+	var half := minf(vw * 0.5 - 12.0, _banner_w * 0.5 + 26.0)
+	_banner.offset_left = vw * 0.5 - half
+	_banner.offset_right = -(vw * 0.5 - half)
+	_banner.offset_bottom = lane + 44.0
 	_banner_time = 1.5
 
 

@@ -62,7 +62,7 @@ func set_chain(m: float) -> void:
 
 ## The gap between links: closer together as the chain grows, so all of them fit.
 func pitch() -> float:
-	return lerpf(11.0, 8.0, clampf((_count - 8.0) / 12.0, 0.0, 1.0))
+	return lerpf(12.0, 9.0, clampf((_count - 8.0) / 12.0, 0.0, 1.0))   # (v644: was 11 to 8)
 
 
 ## How long the chain of links is now (the HUD sizes its plate to it).
@@ -89,7 +89,7 @@ func shatter() -> void:
 			for side: float in [-1.0, 1.0]:
 				_halves.append({"p": Vector2(cx + side * 2.0, size.y * 0.5), "v": Vector2(side * randf_range(25, 60), randf_range(-50, 20)),
 					"rot": 0.0, "spin": side * randf_range(6, 14), "col": lit_col, "life": 1.0, "side": side,
-					"rx": p * 0.78 if face else p * 0.9, "ry": LINK_H * 0.4 if face else LINK_H * 0.16})
+					"rx": link_half(p) if face else link_half(p), "ry": link_half(p) / LOOP_ASPECT if face else LINK_T * 0.8})
 		_count = 0
 		mult = 1.0
 		return
@@ -260,27 +260,38 @@ func _draw_links() -> void:
 		draw_rect(Rect2(Vector2(4.0, cy - LINK_H * 0.42), Vector2(x1 - 4.0 + 8.0, LINK_H * 0.84)), gl)
 		for i in ceili(lit_n):
 			draw_circle(Vector2(_link_x(i, p), cy), LINK_H * (0.5 + 0.12 * hot), Color(col.r, col.g, col.b, 0.1 + 0.1 * hot))
-	# edge-on links first, then the rings through them
-	for pass_face: bool in [false, true]:
-		for i in n:
-			var face := i % 2 == 0
-			if face != pass_face:
-				continue
-			var x := _link_x(i, p)
-			var lit := float(i) < lit_n
-			var c := col if lit else cool
-			if lit and low and i == ceili(lit_n) - 1:
-				c = c.lerp(Color.WHITE, 0.5 * flick)   # (the last burning link flickers: keep killing)
-			var s := 1.0
-			if i == n - 1 and _new_pop > 0.0:
-				s += _new_pop * 0.7
-				c = c.lerp(Color.WHITE, _new_pop * 0.8)
-			if at_cap and lit:
-				s += 0.06 * beat
-			if face:
-				_ring(Vector2(x, cy), p * 0.78 * s, LINK_H * 0.4 * s, c)
-			else:
-				_bar_link(Vector2(x, cy), p * 0.9 * s, LINK_H * 0.16 * s, c)
+	# Version 644 (12-critic review of 633, fix 2: "the chain meter's bone links read as a row of
+	# zeros: x3.0 000000000 looks like a score counter, not a chain"; "real iron links"): the
+	# links are a real chain seen from the side. Face-on links are long flat loops (wider than
+	# tall, never round like a 0) and the edge-on links between them pass through their holes,
+	# in front of one loop's wire and behind the next one's, so they read as hooked together.
+	var looks: Array = []   # [x, colour, size] per link
+	for i in n:
+		var lit := float(i) < lit_n
+		var c := col if lit else cool
+		if lit and low and i == ceili(lit_n) - 1:
+			c = c.lerp(Color.WHITE, 0.5 * flick)   # (the last burning link flickers: keep killing)
+		var sz := 1.0
+		if i == n - 1 and _new_pop > 0.0:
+			sz += _new_pop * 0.7
+			c = c.lerp(Color.WHITE, _new_pop * 0.8)
+		if at_cap and lit:
+			sz += 0.06 * beat
+		looks.append([_link_x(i, p), c, sz])
+	var ha := link_half(p)
+	# 1. the edge-on links, whole (their far halves stay behind the loops)
+	for i in n:
+		if i % 2 == 1:
+			_edge_link(Vector2(looks[i][0], cy), ha * looks[i][2], looks[i][1], -INF, INF)
+	# 2. the face-on loops
+	for i in n:
+		if i % 2 == 0:
+			_loop_link(Vector2(looks[i][0], cy), ha * looks[i][2], looks[i][1])
+	# 3. each edge-on link again where it crosses in front of the next loop's near wire
+	for i in n:
+		if i % 2 == 1 and i + 1 < n:
+			var wire: float = looks[i + 1][0] - ha * looks[i + 1][2]
+			_edge_link(Vector2(looks[i][0], cy), ha * looks[i][2], looks[i][1], wire - 2.0, wire + LINK_T + 2.0)
 	# a spark where the burning part ends
 	if n > 0 and lit_n > 0.0 and mult > 1.01:
 		var tip := Vector2(_link_x(maxi(ceili(lit_n) - 1, 0), p) + p * 0.5, cy)
@@ -292,22 +303,54 @@ func _draw_links() -> void:
 		_half_ring(h.p, h.rx, h.ry, h.side, h.rot, Color(hc.r, hc.g, hc.b, a))
 
 
-func _ring(c: Vector2, rx: float, ry: float, col: Color) -> void:
+## v644: a link's half-length at pitch `p`: a loop's hole is one pitch long, plus its wire.
+const LINK_T := 2.4   # the iron's thickness
+const LOOP_ASPECT := 1.45   # a loop is this much wider than tall
+
+static func link_half(p: float) -> float:
+	return p * 0.5 + LINK_T * 1.15 + 0.6
+
+
+## A face-on loop: a long flat ring of iron, dark-inked, lit along its top, in the chain's
+## colour where the chain is burning.
+func _loop_link(c: Vector2, a: float, col: Color) -> void:
+	var b := a / LOOP_ASPECT
+	var r := b - LINK_T * 0.5   # (the wire's middle line: a stadium of straight sides and round ends)
+	var hx := a - LINK_T * 0.5 - r
 	var pts := PackedVector2Array()
-	for i in 21:
-		var a := TAU * i / 20.0
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	draw_polyline(pts, Color(0.06, 0.04, 0.05, 0.95), 6.4, true)
-	draw_polyline(pts, col, 3.4, true)
-	draw_arc(c + Vector2(-rx * 0.15, -ry * 0.2), rx * 0.55, PI * 1.1, PI * 1.6, 6, Color(1, 1, 1, 0.45 * col.a), 1.6, true)
+	for k in 9:
+		var ang := -PI * 0.5 + PI * k / 8.0
+		pts.append(c + Vector2(hx + cos(ang) * r, sin(ang) * r))
+	for k in 9:
+		var ang := PI * 0.5 + PI * k / 8.0
+		pts.append(c + Vector2(-hx + cos(ang) * r, sin(ang) * r))
+	pts.append(pts[0])
+	var iron := _iron(col)
+	draw_polyline(pts, Color(0.05, 0.035, 0.045, 0.96 * col.a), LINK_T + 2.6, true)
+	draw_polyline(pts, iron, LINK_T, true)
+	# the light along the top wire, and a darker underside
+	draw_line(c + Vector2(-hx, -r - LINK_T * 0.18), c + Vector2(hx, -r - LINK_T * 0.18), Color(1, 1, 1, 0.55 * col.a), 1.1, true)
+	draw_line(c + Vector2(-hx, r + LINK_T * 0.2), c + Vector2(hx, r + LINK_T * 0.2), Color(0, 0, 0, 0.35 * col.a), 1.0, true)
 
 
-func _bar_link(c: Vector2, half_len: float, half_h: float, col: Color) -> void:
-	var a := c - Vector2(half_len, 0)
-	var b := c + Vector2(half_len, 0)
-	draw_line(a, b, Color(0.06, 0.04, 0.05, 0.95), half_h * 2.0 + 3.0, true)
-	draw_line(a, b, col, half_h * 2.0, true)
-	draw_line(a + Vector2(1, -half_h * 0.35), b - Vector2(1, half_h * 0.35), Color(1, 1, 1, 0.3 * col.a), 1.2, true)
+## An edge-on link: a bar of iron as long as a loop, drawn between x `from` and `to` only
+## (to lay its near end back over the next loop's wire).
+func _edge_link(c: Vector2, a: float, col: Color, from: float, to: float) -> void:
+	var x0 := maxf(c.x - a + LINK_T * 0.6, from)
+	var x1 := minf(c.x + a - LINK_T * 0.6, to)
+	if x1 <= x0:
+		return
+	var h := LINK_T * 1.45
+	var iron := _iron(col)
+	var whole := from == -INF
+	draw_line(Vector2(x0, c.y), Vector2(x1, c.y), Color(0.05, 0.035, 0.045, 0.96 * col.a), h + 2.6, whole)
+	draw_line(Vector2(x0, c.y), Vector2(x1, c.y), iron, h, whole)
+	draw_line(Vector2(x0, c.y - h * 0.28), Vector2(x1, c.y - h * 0.28), Color(1, 1, 1, 0.5 * col.a), 1.0)
+
+
+## Iron tinted by the chain's heat: grey iron when cold, glowing in the chain's colour lit.
+static func _iron(col: Color) -> Color:
+	return Color(0.4, 0.38, 0.4, col.a).lerp(Color(col.r, col.g, col.b, col.a), 0.8)
 
 
 func _half_ring(c: Vector2, rx: float, ry: float, side: float, rot: float, col: Color) -> void:
