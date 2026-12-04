@@ -603,13 +603,21 @@ func _unlocked(legend: bool) -> void:
 	_flash = 1.0 if legend else 0.8
 	_pop = 1.0
 	_white_flash(0.6 if legend else 0.4, 0.35 if legend else 0.4)   # (v551: was 0.85 for 0.9 s on a Vault look: a milky veil hid the prize for half the moment)
+	var show := 0.0
 	if _offer.look.size() >= 2:
-		_look.reveal(str(_offer.look[0]))
+		if legend:
+			# Version 629 (12-critic review of 609, fix 5): a Vault look's first wearing is a
+			# show that grows with its price (HeroStage.first_wear): it rises into the light,
+			# a gold ring runs up the hero, the dais skulls light one by one.
+			var full := int(_offer.get("full", _offer.get("price", 0)))
+			show = _look.first_wear(0 if full < TREASURY_PRICE else (1 if full < THRONE_PRICE else 2), str(_offer.look[0]))
+		else:
+			_look.reveal(str(_offer.look[0]))
 	Sfx.play("victory", 0.8)
 	if Game.vibration:
 		Input.vibrate_handheld(60 if not legend else 140)
 	if legend:
-		_vault_moment()
+		_vault_moment(show)
 
 
 ## Version 606 (12-critic review of 598, fix 8: "the unlock has no build-up: UNLOCKED!, the
@@ -709,7 +717,7 @@ func _end_seal() -> void:
 ## 1,100-coin Bazaar outfit, its big green button TAKE IT OFF. Now: a long white burst, a ring
 ## of gold light racing out from the pedestal, a second chime as the hero turns to show it,
 ## and only then WEAR IT pops up, big and green.
-func _vault_moment() -> void:
+func _vault_moment(show := 0.0) -> void:   # (v629: `show`, how long the first-wear show runs; WEAR IT waits for its end)
 	_wear.disabled = true
 	_wear.modulate.a = 0.0
 	var ring := _VaultRing.new()
@@ -719,10 +727,10 @@ func _vault_moment() -> void:
 	move_child(ring, get_child_count() - 1)
 	ring.centre = _look.get_global_rect().get_center() - get_global_rect().position if _look else size * 0.4
 	var tw := create_tween()
-	tw.tween_property(ring, "t", 1.0, 1.7).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ring, "t", 1.0, 1.7).set_ease(Tween.EASE_OUT)   # (v629 lab: stretched over the show, its rays hid the rise)
 	tw.tween_callback(ring.queue_free)
 	var later := create_tween()
-	later.tween_interval(0.9)
+	later.tween_interval(maxf(0.9, show - 1.0))
 	later.tween_callback(func() -> void:
 		Sfx.play("upgrade", 0.9)
 		_white_flash(0.2, 0.2))

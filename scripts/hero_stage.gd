@@ -737,11 +737,39 @@ func _set_study(root: Node3D, ring: Color) -> void:
 ## drum in a shaft of pale light from above (wings).
 var _pedestal := ""
 var _pedestal_bits: Node3D
+var _dais_eyes: Array[StandardMaterial3D] = []   # (v629: each dais skull's eyes, lit one by one)
+var _dais_skulls: Array[Node3D] = []   # (and the skulls, each popping as its eyes light)
+
+## Version 629 (12-critic review of 609, fix 5: "after the Vault seal, a 3 to 4 second
+## first-wear show that grows with the price (at 1M the throne rises and skulls light one by
+## one)"): the first time a Vault look is worn, the pedestal and the hero rise into the light
+## from below (further, slower and with more rumble the dearer the look); a middle look's gold
+## band sends a ring of gold light up the hero; on the bone dais of the dearest the skulls'
+## eyes light one after another round the ring. Then the turn, the close-up and the cheer.
+const EYE_LIT := Color(1.0, 0.55, 0.15)
+const EYE_DARK := Color(0.1, 0.05, 0.04)
+const WEAR_RISE := [0.5, 0.75, 0.95]    # seconds the hero and pedestal take to come up
+const WEAR_DEPTH := [0.5, 1.2, 2.0]     # from how far below
+const WEAR_REVEAL := [2.5, 2.0, 1.7]    # then the turn, the close-up and the cheer
+## (lab: the camera stands back and lower while it rises, so the pedestal and the dais's
+## ring of skulls are in the picture, then eases back to the usual framing)
+const WEAR_BACK := [0.7, 1.1, 2.0]
+const WEAR_DOWN := [0.25, 0.4, 0.85]
+var _wear_t := -1.0
+var _wear_tier := 0
+var _wear_slot := ""
+var _wear_show := 0.0
+var _wear_lit := 0
+var _wear_landed := false
+var _wear_base := {}   # each risen node -> its own height
+var _wear_sweep: MeshInstance3D
 
 func set_pedestal(kind: String) -> void:
 	if kind == _pedestal and (_pedestal_bits != null or kind == ""):
 		return
 	_pedestal = kind
+	_dais_eyes.clear()
+	_dais_skulls.clear()
 	if _pedestal_bits != null:
 		_pedestal_bits.queue_free()
 		_pedestal_bits = null
@@ -782,15 +810,18 @@ func set_pedestal(kind: String) -> void:
 				var trim := U.cylinder(_pedestal_bits, r + 0.03, 0.05, gold, Vector3(0, y + 0.26, 0))
 				trim.mesh = trim.mesh.duplicate()
 				(trim.mesh as CylinderMesh).radial_segments = 40
-			# a ring of skulls round the first step, their eyes lit
-			var eye := U.unlit(Color(1.0, 0.55, 0.15))
+			# a ring of skulls round the first step, their eyes lit (v629: each skull's own
+			# eyes, so the first wearing can light them one by one)
 			for k in 10:
+				var eye := U.unlit(EYE_LIT).duplicate() as StandardMaterial3D
+				_dais_eyes.append(eye)
 				var a := TAU * k / 10.0 + 0.15
 				var at := Vector3(cos(a) * 1.52, -0.47, sin(a) * 1.52)
 				var skull := Node3D.new()
 				skull.position = at
 				skull.rotation.y = -a + PI * 0.5
 				_pedestal_bits.add_child(skull)
+				_dais_skulls.append(skull)
 				U.sphere(skull, 0.14, bone, Vector3(0, 0.03, 0))
 				U.box(skull, Vector3(0.14, 0.08, 0.1), bone, Vector3(0, -0.08, 0.02))
 				for sx in [-0.05, 0.05]:
@@ -901,6 +932,7 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 	_hold = 0.0
 	_time = 0.0
 	_flourish = 3.0
+	_end_wear()
 	_reveal_t = -1.0
 	_settle = 0.0
 	_light(0.0, 0.0)
@@ -942,7 +974,127 @@ func reveal(slot: String, quick := false) -> void:
 
 
 func revealing() -> bool:
-	return _reveal_t >= 0.0
+	return _reveal_t >= 0.0 or _wear_t >= 0.0
+
+
+## v629: the first wearing of a Vault look. `tier` 0 (under 100,000), 1 (under 400,000) or 2
+## (the dearest, on the dais). Returns how long the whole show takes, turn and cheer included.
+func first_wear(tier: int, slot: String) -> float:
+	if _visual == null or _root == null:
+		reveal(slot)
+		return _reveal_len
+	_end_wear()
+	_wear_tier = clampi(tier, 0, 2)
+	_wear_slot = slot
+	_wear_t = 0.0
+	_wear_lit = 0
+	_wear_landed = false
+	_reveal_t = -1.0
+	var eyes := _dais_eyes.size() if _wear_tier == 2 else 0
+	_wear_show = float(WEAR_RISE[_wear_tier]) + (0.75 if _wear_tier == 1 else 0.0) + (0.15 + 0.12 * eyes if eyes > 0 else 0.0)
+	_wear_base.clear()
+	for c in _root.get_children():
+		if c is Light3D or c == _place_bits or not (c is Node3D):
+			continue
+		_wear_base[c] = (c as Node3D).position.y
+	for m in _dais_eyes:
+		m.albedo_color = EYE_DARK
+	_pivot.rotation.y = _rest()
+	_light(0.5, 0.0)
+	_update_wear(0.0)
+	Sfx.play("chest_rattle" if Sfx.has("chest_rattle") else "slam", 0.45 + 0.15 * _wear_tier, 0.7)
+	return _wear_show + float(WEAR_REVEAL[_wear_tier])
+
+
+func _update_wear(delta: float) -> void:
+	_wear_t += delta
+	var t := _wear_t
+	var rise: float = WEAR_RISE[_wear_tier]
+	var depth: float = WEAR_DEPTH[_wear_tier]
+	var u := clampf(t / rise, 0.0, 1.0)
+	var off := -depth * pow(1.0 - u, 3.0)
+	if u >= 1.0:
+		var v := t - rise
+		off = 0.05 * depth * exp(-9.0 * v) * sin(v * 26.0)   # (it lands with a little bounce)
+		if not _wear_landed:
+			_wear_landed = true
+			Sfx.play("slam", 0.4 + 0.15 * _wear_tier, 0.75)
+			_sparks.restart()
+			_sparks.emitting = true
+			if Game.vibration:
+				Input.vibrate_handheld(30 + 30 * _wear_tier)
+	for n in _wear_base:
+		if is_instance_valid(n):
+			(n as Node3D).position.y = float(_wear_base[n]) + off
+	# the camera stands back and lower (the pedestal in the picture), still but for a rumble
+	# while it rises, and eases back to the usual framing as the show ends
+	var a := _framing()
+	var wide := 1.0 - smoothstep(_wear_show - 0.45, _wear_show, t)
+	var drop := Vector3(0, -float(WEAR_DOWN[_wear_tier]), 0) * wide
+	var dir := ((a[0] as Vector3) - (a[1] as Vector3)).normalized()
+	var shake := (1.0 - u) * 0.025 * (1.0 + _wear_tier)
+	var eye: Vector3 = a[0] + dir * float(WEAR_BACK[_wear_tier]) * wide + drop + Vector3(sin(t * 53.0), cos(t * 41.0), 0.0) * shake
+	var look: Vector3 = a[1] + drop * 1.1
+	_cam.transform = Transform3D(Basis.looking_at(look - eye), eye)
+	if _wear_tier == 1:
+		_sweep(clampf((t - rise) / 0.75, 0.0, 1.0))
+	if _wear_tier == 2:
+		for i in _dais_eyes.size():
+			var at := rise + 0.15 + 0.12 * i
+			var m := _dais_eyes[i]
+			if t < at:
+				m.albedo_color = EYE_DARK
+				continue
+			m.albedo_color = EYE_LIT.lerp(Color(1.0, 0.95, 0.75), exp(-8.0 * (t - at)))
+			if i < _dais_skulls.size() and is_instance_valid(_dais_skulls[i]):
+				var pop := (t - at) * 9.0
+				_dais_skulls[i].scale = Vector3.ONE * (1.0 + 0.5 * sin(PI * minf(pop, 1.0)) * float(pop < 1.0))
+			if i >= _wear_lit:
+				_wear_lit = i + 1
+				Sfx.play("chest_tick" if Sfx.has("chest_tick") else "coin", 0.55, 0.8 + 0.07 * i)
+	if t >= _wear_show:
+		_end_wear()
+		reveal(_wear_slot)
+		_reveal_len = WEAR_REVEAL[_wear_tier]
+
+
+## A ring of gold light sweeping up the hero from the gold band (`k` 0 to 1).
+func _sweep(k: float) -> void:
+	if _wear_sweep == null:
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.6   # (lab: a bolder band of light; 0.66 to 0.74 read as a thin halo)
+		tor.outer_radius = 0.8
+		_wear_sweep = MeshInstance3D.new()
+		_wear_sweep.mesh = tor
+		var m := U.unlit(Color(1.0, 0.82, 0.35)).duplicate() as StandardMaterial3D
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_wear_sweep.material_override = m
+		_wear_sweep.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_root.add_child(_wear_sweep)
+	_wear_sweep.visible = k > 0.0 and k < 1.0
+	_wear_sweep.position = Vector3(0, lerpf(0.05, 2.3, ease(k, 0.7)), 0)
+	var s := lerpf(1.35, 0.8, k)
+	_wear_sweep.scale = Vector3(s, 0.6, s)
+	var c := Color(1.0, 0.82, 0.35, sin(PI * k) * 0.9)
+	(_wear_sweep.material_override as StandardMaterial3D).albedo_color = c
+
+
+func _end_wear() -> void:
+	if _wear_t < 0.0:
+		return
+	_wear_t = -1.0
+	for n in _wear_base:
+		if is_instance_valid(n):
+			(n as Node3D).position.y = float(_wear_base[n])
+	_wear_base.clear()
+	for m in _dais_eyes:
+		m.albedo_color = EYE_LIT
+	for sk in _dais_skulls:
+		if is_instance_valid(sk):
+			sk.scale = Vector3.ONE
+	if _wear_sweep != null:
+		_wear_sweep.visible = false
+	_frame_camera(_tall)
 
 
 ## The stage's lights for `dim` (0 normal, 1 down for a reveal) and the look's `flare`.
@@ -1472,6 +1624,9 @@ func _process(delta: float) -> void:
 	elif absf(_browse_k - bk) > 0.001 and _reveal_t < 0.0:
 		_browse_k = move_toward(_browse_k, bk, delta * 2.5)
 		_frame_camera(_tall)
+	if _wear_t >= 0.0:
+		_update_wear(delta)
+		return
 	if _reveal_t >= 0.0:
 		_update_reveal(delta)
 		return
@@ -1492,6 +1647,7 @@ func _process(delta: float) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
+		_end_wear()   # (v629: turning the hero yourself ends the show at once)
 		if _reveal_t >= 0.0:
 			# Turning the hero yourself ends a reveal (the camera eases back at once).
 			_reveal_t = -1.0
