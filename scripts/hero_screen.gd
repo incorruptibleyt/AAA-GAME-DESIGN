@@ -55,7 +55,16 @@ const STAGE_H := 250.0
 const STAGE_MIN := 130.0
 ## On a tall phone the pedestal takes the spare height (v398; the page sat in the middle
 ## with empty bands above and below, the hero no bigger than on a short phone).
-const STAGE_MAX := 560.0   # (v455: 400; with the details folded away the hero takes the room)
+const STAGE_MAX := 680.0   # (v455: 400; with the details folded away the hero takes the room; v676: 560 left an empty band under the buttons on a tall phone)
+## Version 676 (12-critic review of 662, fix 3: "a wide-phone two-column layout for Armory, Style
+## and Heroes (hero stage left ...)"): on a wide phone the pedestal stands on the left, the
+## whole height of the screen, and the hero's name, Mastery and details on the right.
+var _split: HBoxContainer
+var _right: VBoxContainer
+var _wide := false
+var _who_bits: Array = []   # (v676: the title and the about, joined by _who_text)
+var _mbtns: HBoxContainer   # (v676: STYLE and FEATS under the Mastery bar in the narrower column)
+var _feats_button: Button
 
 
 func _init() -> void:
@@ -137,6 +146,7 @@ func _init() -> void:
 		Sfx.play("click")
 		feats.emit(_row().id))
 	mrow.add_child(feats_b)
+	_feats_button = feats_b
 	# Version 455 (review of 446, fix 9, "hero large, stats secondary"): how they play, their
 	# numbers, their special and their own blessings fold into one DETAILS strip, closed at
 	# first, so the hero on the pedestal takes the room (about twice as tall as before).
@@ -163,6 +173,28 @@ func _init() -> void:
 	_details.add_child(_only)
 	_details.add_child(_build_blessings())
 	col.add_child(_build_buttons())
+	_split = HBoxContainer.new()
+	_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_split.add_theme_constant_override("separation", 16)
+	_split.visible = false
+	col.add_child(_split)
+	_right = VBoxContainer.new()
+	_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_right.alignment = BoxContainer.ALIGNMENT_CENTER
+	_right.add_theme_constant_override("separation", 8)
+	_split.add_child(_right)
+	var edge := Control.new()   # (the split's gap keeps the words off the screen's edge)
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_split.add_child(edge)
+	_mbtns = HBoxContainer.new()
+	_mbtns.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mbtns.alignment = BoxContainer.ALIGNMENT_CENTER
+	_mbtns.add_theme_constant_override("separation", 10)
+	_mbtns.visible = false
+	_right.add_child(_mbtns)
+	_stage_box.resized.connect(_fit_wide_stage)
 
 
 var _more: Button
@@ -173,7 +205,7 @@ func _more_text() -> void:
 	if _more == null:
 		return
 	var sp := str(Heroes.get_hero(_row().id).get("special", "")) if not _rows.is_empty() else ""
-	_more.text = ("HIDE DETAILS" if _details.visible else "SPECIAL: %s  ·  STATS  ·  BLESSINGS" % sp.to_upper())
+	_more.text = ("HIDE DETAILS" if _details.visible else ("SPECIAL  ·  STATS  ·  BLESSINGS" if _wide else "SPECIAL: %s  ·  STATS  ·  BLESSINGS" % sp.to_upper()))
 
 
 func _build_stage() -> Control:
@@ -183,6 +215,7 @@ func _build_stage() -> Control:
 	_stage_box = box
 	_stage = HeroStage.new(Vector2(504, STAGE_H))
 	_stage.knight_block = false   # (v610: face clear; the raised shield hid it, review of 609)
+	_stage.soft_sides = true   # (v676: no hard box round the set on a tall phone)
 	_stage.idle_moves = true
 	_stage.set_moments = true   # (v659, review of 633 fix 6: each hero's move a moment on their own set)
 	_stage.custom_minimum_size = Vector2.ZERO   # the box sets the size (_fit)
@@ -356,9 +389,80 @@ func _fit_soon() -> void:
 		_fit()
 
 
+## Version 676: the two layouts. A wide phone puts the pedestal on the left and the rest on the
+## right, with the details open (there is room for them); back on a phone they fold again.
+func _set_wide(on: bool) -> void:
+	if on == _wide:
+		return
+	_wide = on
+	var words: Array[Control] = [_name, _who, _badge, _mastery_bar.get_parent() as Control, _more, _details]
+	if on:
+		_stage_box.reparent(_split, false)
+		_split.move_child(_stage_box, 0)
+		for c in words:
+			c.reparent(_right, false)
+		for b: Button in [_style_button, _feats_button]:
+			b.reparent(_mbtns, false)
+		_right.move_child(_mbtns, words[3].get_index() + 1)
+		_col.move_child(_split, _action.get_parent().get_index())
+		_details.visible = true
+	else:
+		_stage_box.reparent(_col, false)
+		_col.move_child(_stage_box, _tabs[0].get_parent().get_index() + 1)
+		var at := _stage_box.get_index()
+		for c in words:
+			c.reparent(_col, false)
+			at += 1
+			_col.move_child(c, at)
+		for b: Button in [_style_button, _feats_button]:
+			b.reparent(words[3], false)
+		_col.move_child(_split, -1)
+		_details.visible = false
+		_stage_box.custom_minimum_size.x = 0.0
+		_stage.fit_to(Vector2(504, STAGE_H))
+	_split.visible = on
+	_mbtns.visible = on
+	for icon in _icons:   # (the three blessings a row in the narrower column)
+		(icon.get_parent() as Control).custom_minimum_size.x = 112.0 if on else 160.0
+	_more_text()
+	_who_text()
+
+
+## (v676) The hero's line: "THE KNIGHT  ·  Steady, kind, ..." on a phone; on a wide phone's
+## narrower column the title on one line and who they are on the next.
+func _who_text() -> void:
+	if _who_bits.size() == 2:
+		_who.text = ("THE %s\n%s" if _wide else "THE %s  ·  %s") % _who_bits
+
+
+## (v676) On a short wide screen the details fold, as on a phone (looked at two frames on,
+## once their words have their width: a label shown that moment measures one word a line).
+func _wide_room() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(self) and _wide and _details.visible and _col.get_combined_minimum_size().y > size.y - 32.0:
+		_details.visible = false
+		_more_text()
+
+
+## (v676) On a wide phone: the pedestal's picture drawn at the size of its half of the screen.
+func _fit_wide_stage() -> void:
+	if not _wide or _stage_box.size.y < 60.0:
+		return
+	var sz := _stage_box.size
+	_stage.close = clampf(0.5 * sz.y / maxf(sz.x, 1.0), 1.08, 1.6)   # (tall and narrow: the camera steps back, the weapon and shield kept in)
+	_stage.fit_to(sz)
+
+
 ## Shrinks the pedestal just enough for everything else to fit on screen.
 func _fit() -> void:
 	if not visible or _col == null:
+		return
+	_set_wide(Hud.is_wide(self))
+	if _wide:
+		_stage_box.custom_minimum_size = Vector2(clampf(_col.size.x * 0.4, 250.0, 300.0), STAGE_MIN)
+		_fit_wide_stage.call_deferred()
+		_wide_room.call_deferred()
 		return
 	_stage_box.custom_minimum_size.y = STAGE_H
 	var over := _col.get_combined_minimum_size().y - (size.y - 32.0)
@@ -441,7 +545,8 @@ func _refresh() -> void:
 	MenuBackdrop.of(self).set_key(_light(ring), not visible)
 	_name.text = Heroes.hero_name(def).to_upper()
 	_name.label_settings.font_color = ring.lightened(0.25)
-	_who.text = "THE %s  ·  %s" % [def.title.to_upper(), Heroes.get_hero(r.id).get("about", "")]
+	_who_bits = [def.title.to_upper(), str(Heroes.get_hero(r.id).get("about", ""))]
+	_who_text()
 	_who.label_settings.font_color = ring.lightened(0.55)
 	if _spoke != r.id:
 		_spoke = r.id
@@ -516,6 +621,8 @@ func _greet(def: Dictionary) -> void:
 
 
 func _bubble_off() -> float:
+	if _wide:   # (v676: the pedestal is tall and narrow on the left; the bubble stays on it)
+		return minf(maxf(50.0, _stage_box.size.y * 0.28), _stage_box.size.x * 0.22)
 	return maxf(50.0, _stage_box.size.y * 0.28)
 
 

@@ -26,6 +26,9 @@ const PIC_H := 92.0   # v340: a card's picture (was a 58 px drawn symbol)
 const PIC_BODY := 26.0
 const BODY_SLOTS := ["outfit", "glow", "aura", "set"]
 const STAGE_MIN := 190.0
+## Version 676 (12-critic review of 662, fix 3): a tall phone's spare height goes to the
+## pedestal up to this (the hero drawn bigger, not a bigger empty frame around them).
+const STAGE_TALL := 380.0
 
 var _id := ""
 var _level := 1
@@ -49,6 +52,16 @@ var _tabs := {}
 var _grid: GridContainer
 var _scroll: ScrollContainer
 var _down_at := 0   # where the list was when a card was touched
+## Version 676 (12-critic review of 662, fix 3; critic K: "wide Style: stage and tabs take the
+## top half, the grid shows about two rows"): on a wide phone the pedestal stands on the left,
+## the whole height, and the looks fill the right, under the tabs.
+var _col: VBoxContainer
+var _split: HBoxContainer
+var _left: VBoxContainer
+var _pbox: Control
+var _tab_row: Control
+var _win: Control
+var _wide := false
 
 
 func _init() -> void:
@@ -66,6 +79,7 @@ func _init() -> void:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 8)
 	add_child(col)
+	_col = col
 	# Version 125 (audit #8): clear of a notch, camera hole or rounded corners.
 	visibility_changed.connect(func(): if visible: Hud.safe_pad(col))
 	_title = Hud.label("STYLE", 34, Color(1, 0.85, 0.55))
@@ -95,10 +109,12 @@ func _init() -> void:
 	pbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pbox.add_child(_pass_btn)
 	col.add_child(pbox)
+	_pbox = pbox
 	var tabs := HBoxContainer.new()
 	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tabs.add_theme_constant_override("separation", 6)
 	col.add_child(tabs)
+	_tab_row = tabs
 	# Version 185: a NEW tab, first in the row, while the hero has looks not yet seen. It
 	# lists them all, whatever slot they are for.
 	_new_tab = Hud.button("NEW", 17)
@@ -122,7 +138,8 @@ func _init() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	col.add_child(Hud.scroll_window(_scroll))   # version 227: the same window as the Armory
+	_win = Hud.scroll_window(_scroll)
+	col.add_child(_win)   # version 227: the same window as the Armory
 	_grid = GridContainer.new()
 	_grid.columns = 3
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -151,6 +168,20 @@ func _init() -> void:
 	box.add_child(gap)
 	box.add_child(_feats_btn)
 	col.add_child(box)
+	_split = HBoxContainer.new()
+	_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_split.add_theme_constant_override("separation", 14)
+	_split.visible = false
+	col.add_child(_split)
+	_left = VBoxContainer.new()
+	_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_left.add_theme_constant_override("separation", 8)
+	var edge := Control.new()   # (the split's gap keeps the note off the screen's edge)
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_split.add_child(edge)
+	_split.add_child(_left)
+	_stage_box.resized.connect(_fit_stage_pic)
 	resized.connect(_fit)
 
 
@@ -254,10 +285,60 @@ func close() -> void:
 
 
 ## Shrinks the pedestal on short screens so at least two rows of looks show.
+## Version 676: grows it on a tall phone, and on a wide one stands it on the left (_set_wide).
 func _fit() -> void:
 	if not visible:
 		return
-	_stage_box.custom_minimum_size.y = clampf(size.y - 690.0 + STAGE_H, STAGE_MIN, STAGE_H)
+	_set_wide(Hud.is_wide(self))
+	if _wide:
+		_left.custom_minimum_size.x = clampf(_col.size.x * 0.36, 230.0, 280.0)
+		_stage_box.custom_minimum_size.y = STAGE_MIN
+		_fit_stage_pic.call_deferred()
+		return
+	_stage_box.custom_minimum_size.y = clampf(size.y - 690.0 + STAGE_H, STAGE_MIN, STAGE_H) + clampf((size.y - 1000.0) * 0.5, 0.0, STAGE_TALL - STAGE_H)
+	_fit_stage_pic.call_deferred()
+
+
+## (v676) The pedestal's picture drawn at its box's own size on a wide or tall phone (a taller
+## box shows a bigger hero, sharp); on a usual phone at the size it always was.
+func _fit_stage_pic() -> void:
+	if not visible or _stage_box.size.y < 60.0:
+		return
+	var h := _stage_box.size.y
+	if _wide:
+		# (a tall, narrow stage sees less to the sides: the camera steps back for it, so the
+		# hero's shoulders, shield and weapon stay in the picture)
+		_stage.close = clampf(0.6 * h / maxf(_stage_box.size.x, 1.0), 1.0, 1.8)
+		_stage.fit_to(_stage_box.size)
+	elif h > STAGE_H + 1.0:
+		_stage.close = 1.0
+		_stage.fit_to(Vector2(504, h))
+	else:
+		_stage.close = 1.0
+		_stage.fit_to(Vector2(504, STAGE_H))
+
+
+func _set_wide(on: bool) -> void:
+	if on == _wide:
+		return
+	_wide = on
+	if on:
+		for c: Control in [_stage_box, _note, _pbox]:
+			c.reparent(_left, false)
+		_stage_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_win.reparent(_split, false)
+		_col.move_child(_split, _tab_row.get_index() + 1)
+	else:
+		var at := _title.get_index()
+		for c: Control in [_stage_box, _note, _pbox]:
+			c.reparent(_col, false)
+			at += 1
+			_col.move_child(c, at)
+		_stage_box.size_flags_vertical = Control.SIZE_FILL
+		_win.reparent(_col, false)
+		_col.move_child(_win, _tab_row.get_index() + 1)
+		_col.move_child(_split, -1)
+	_split.visible = on
 
 
 func _show_preview() -> void:
@@ -463,7 +544,7 @@ func _card(it: Dictionary) -> Button:
 	if not got:
 		sw.set_locked(true, 1.0 if paid else 0.88)   # (v516, review of 509 fix 8: a prize still to win is shown in its own colours, the padlock says it is locked; at 0.5 Legend read as brown mud)
 	v.add_child(sw)
-	var name_l := Hud.label(it.name, 16, Color(1.0, 0.9, 0.6) if paid else TEXT)
+	var name_l := Hud.label(Hud.no_widow(it.name), 16, Color(1.0, 0.9, 0.6) if paid else TEXT)   # (v676: "Bone King / Comet" on a narrow card)
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(name_l)
 	if _slot == "new":
@@ -488,7 +569,8 @@ func _card(it: Dictionary) -> Button:
 		v.add_child(Hud.label("BONE DROP", 14, Drops.TIERS[int(it.drop)].color.lightened(0.2)))
 	elif it.has("bazaar"):
 		# With its price (version 175), so the player knows what to save for.
-		v.add_child(Hud.label("BAZAAR" if got else "BAZAAR  ·  %d" % int(it.bazaar), 14, BAZAAR))
+		# (v676: held on one line, a narrow card broke it after the dot)
+		v.add_child(Hud.label("BAZAAR" if got else "BAZAAR\u00a0·\u00a0%d" % int(it.bazaar), 14, BAZAAR))
 	elif it.has("race"):
 		v.add_child(Hud.label("CRYPT RACE", 14, RACE))
 	elif it.has("road"):

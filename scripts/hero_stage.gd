@@ -149,12 +149,16 @@ func _make_viewport() -> void:
 func _ready() -> void:
 	texture = _vp.get_texture()
 	if not solid:
-		material = _see_through(soft_edge)
+		material = _see_through(soft_edge, soft_sides)
 
 
 ## Version 388 (visual review of v383, fix 9): the picture fades out at its edges, so a
 ## pedestal ring or a weapon reaching past it doesn't stop in a hard-cut box.
 var soft_edge := false
+## Version 676 (12-critic review of 662, fix 3: "tall phone: the 3D stage sits in a hard
+## rectangle that clips the pedestal corners"): the picture fades out at its sides and foot
+## only, so the set melts into the wall and the hero's head and crest at the top stay whole.
+var soft_sides := false
 
 
 var _cam: Camera3D
@@ -1954,7 +1958,7 @@ func _show_live(live: bool) -> void:
 		material = null
 	else:
 		texture = _vp.get_texture()
-		material = _solid_mat if solid else _see_through(soft_edge)
+		material = _solid_mat if solid else _see_through(soft_edge, soft_sides)
 
 
 ## A ready-made picture of the hero on show (art/ui/heroes/<id>.png), or null.
@@ -2101,7 +2105,20 @@ const BACKDROP := Color(0.17, 0.12, 0.31)
 ## light added over nothing still shows, and soft edges have no dark fringe.
 static var _premult: CanvasItemMaterial
 static var _soft: ShaderMaterial
-static func _see_through(soft := false) -> Material:
+static var _soft_sides: ShaderMaterial
+static func _see_through(soft := false, sides := false) -> Material:
+	if sides and not soft:
+		if _soft_sides == null:
+			var sh := Shader.new()
+			sh.code = """shader_type canvas_item;
+render_mode blend_premul_alpha;
+void fragment() {
+	float m = (1.0 - smoothstep(0.84, 1.0, abs(UV.x - 0.5) * 2.0)) * (1.0 - smoothstep(0.9, 1.0, UV.y));
+	COLOR = texture(TEXTURE, UV) * m;
+}"""
+			_soft_sides = ShaderMaterial.new()
+			_soft_sides.shader = sh
+		return _soft_sides
 	if soft:
 		if _soft == null:
 			var sh := Shader.new()

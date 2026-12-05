@@ -280,6 +280,9 @@ var _shop_sub: Label
 ## The Armory's two tabs: UPGRADES and the VAULT (new blessings), and the rows last shown.
 var _armory_tabs: Control
 var _shop_front: ShopFront   # (v630: the shop window over the Armory's tabs, with the day's featured look alive in it)
+var _armory_col: VBoxContainer   # (v676: the Armory's own wide layout)
+var _armory_frame: Control
+var _armory_split: HBoxContainer
 var _shop_feat := {}
 ## Version 225: the cards scroll in a window; the coins sit in a purse by BACK.
 var _armory_scroll: ScrollContainer
@@ -523,6 +526,13 @@ var _daily_status: Label
 var _daily_go: Button
 var _daily_next: Label
 var _daily_open := false
+var _daily_col: VBoxContainer   # (v676: the Daily's own wide layout)
+var _daily_pair: HBoxContainer
+var _daily_left: VBoxContainer
+var _daily_right: VBoxContainer
+var _daily_top: HBoxContainer
+var _daily_words: VBoxContainer
+var _daily_prize_row: HBoxContainer
 var _pass_tiles: Array[Label] = []
 var _pass_dev: Label
 var _pass_back: Button
@@ -4100,6 +4110,7 @@ func _build_armory() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 10)
 	_armory_box.add_child(col)
+	_armory_col = col
 	_shop_title = label("ARMORY", 46, Color(1, 0.85, 0.55))
 	col.add_child(_shop_title)
 	_shop_sub = label("Upgrades bought here last forever.", 18, Color(0.8, 0.8, 0.85))
@@ -4145,7 +4156,20 @@ func _build_armory() -> void:
 	var frame := Control.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(frame)
+	_armory_frame = frame
+	# Version 676 (12-critic review of 662, fix 3: "wide Armory: banner and tabs take about 45%
+	# of the screen, the shop window shows one and a half shelves"; "a wide-phone two-column
+	# layout, hero stage left, shelves right"): on a wide phone the shop window and the shelves
+	# stand side by side in this row, under the tabs (see _fit_armory).
+	_armory_split = HBoxContainer.new()
+	_armory_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_armory_split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_armory_split.add_theme_constant_override("separation", 14)
+	_armory_split.visible = false
+	col.add_child(_armory_split)
+	_armory_box.resized.connect(_fit_armory)
 	var bg := Panel.new()
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
@@ -4234,6 +4258,101 @@ func _build_armory() -> void:
 	_armory_purse.offset_top = -36
 	_armory_purse.offset_bottom = -36
 	_armory_box.add_child(_armory_purse)
+
+
+## Version 676 (12-critic review of 662, fix 3: "own wide and tall layouts for Daily, Armory,
+## Vault, Heroes and Style"): on a wide phone the shop window stands tall on the left, the look
+## on its pedestal over its name and price, and the shelves fill the right, under the tabs (it
+## was a strip over the tabs, and the shelves showed a shelf and a half). On a tall phone the
+## spare height goes to the window, the look bigger in it (it was an empty band under the
+## shelves). Every tab and the Curses come here as they fill.
+func _fit_armory() -> void:
+	if _armory_col == null or not _armory_box.visible:
+		return
+	var wide := is_wide(_armory_box) and _shop_front.visible
+	if wide != _armory_split.visible:
+		if wide:
+			_shop_front.reparent(_armory_split, false)
+			_armory_frame.reparent(_armory_split, false)
+		else:
+			_shop_front.reparent(_armory_col, false)
+			_armory_col.move_child(_shop_front, _armory_tabs.get_index())
+			_armory_frame.reparent(_armory_col, false)
+			_armory_col.move_child(_armory_frame, _armory_tabs.get_index() + 1)
+			_armory_col.move_child(_armory_split, -1)
+		_armory_split.visible = wide
+		if not _shop_curses:
+			_refill_shop_soon()
+	_shop_front.stacked = wide
+	if wide:
+		_shop_front.size_flags_horizontal = Control.SIZE_FILL
+		_shop_front.custom_minimum_size = Vector2(clampf(_armory_col.size.x * 0.36, 220.0, 260.0), ShopFront.H)
+	else:
+		_shop_front.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var extra := clampf((_armory_box.size.y - 1000.0) * 0.75, 0.0, ShopFront.TALL_EXTRA)
+		_shop_front.custom_minimum_size = Vector2(0.0, ShopFront.H + extra)
+		if extra > 0.0:
+			_snap_window()
+
+
+## (v676, the 6-phone check) On a tall phone the window's foot could fall across a line of
+## words as a tab opens ("80,000" with its lower half gone). The shop window above gives or
+## takes the few pixels that put the foot between two lines (within its tall-phone range).
+func _snap_window() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not _armory_box.visible or _armory_split.visible or _shop_curses or _armory_scroll.scroll_vertical != 0:
+		return
+	var edge := _armory_scroll.get_global_rect().end.y
+	var now := _shop_front.custom_minimum_size.y
+	var lo := ShopFront.H - now
+	var hi := ShopFront.H + ShopFront.TALL_EXTRA - now
+	var spans: Array[Vector2] = []
+	_line_spans(_armory_rows, spans)
+	for step in 160:
+		for d: float in [float(step), -float(step)]:
+			if d < lo or d > hi or (step == 0 and d < 0.0):
+				continue
+			var e := edge - d   # (more shop window, a higher foot over the same lines)
+			var ok := true
+			for sp: Vector2 in spans:
+				if e > sp.x + 1.0 and e < sp.y - 1.0:
+					ok = false
+					break
+			if ok:
+				if d != 0.0:
+					_shop_front.custom_minimum_size.y = now + d
+				return
+
+
+## Where each line of words under `n` is, top and foot, on the screen.
+func _line_spans(n: Node, out: Array[Vector2]) -> void:
+	for c in n.get_children():
+		if c is Label and (c as Label).is_visible_in_tree() and (c as Label).text != "":
+			var l := c as Label
+			var r := l.get_global_rect()
+			var ls := l.label_settings
+			var font: Font = ls.font if ls and ls.font else l.get_theme_font("font")
+			var fsz: int = ls.font_size if ls else l.get_theme_font_size("font_size")
+			var lh := font.get_height(fsz) + (ls.line_spacing if ls else 0.0)
+			var nl := maxi(1, l.get_line_count())
+			var th := nl * lh
+			var ty := r.position.y + (r.size.y - th) * (0.5 if l.vertical_alignment == VERTICAL_ALIGNMENT_CENTER else (1.0 if l.vertical_alignment == VERTICAL_ALIGNMENT_BOTTOM else 0.0))
+			for i in nl:
+				out.append(Vector2(ty + i * lh, ty + (i + 1) * lh))
+		if c is Control and (c as Control).visible:
+			_line_spans(c, out)
+
+
+## (v676) A tab's shelves and badges count their columns from the window's width, which the
+## layout just changed: fill the tab again once the window has its new width.
+func _refill_shop_soon() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _armory_box.visible and not _shop_curses:
+		var keep := _armory_scroll.scroll_vertical
+		_fill_shop(_shop_rows, _shop_coins)
+		_armory_scroll.scroll_vertical = keep
 
 
 ## The window's edge fades show only while there are more cards past that edge.
@@ -4728,6 +4847,7 @@ func _build_daily() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 12)
 	_daily_box.add_child(col)
+	_daily_col = col
 	_daily_title = label("DAILY CRYPT", 46, GOLD)
 	col.add_child(_daily_title)
 	# Version 396 (visual review of v388, fix 9): the screen was all words. The day's hero
@@ -4748,12 +4868,14 @@ func _build_daily() -> void:
 	_daily_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_daily_hero_box.add_child(_daily_hero)
 	top.add_child(_daily_hero_box)
+	_daily_top = top
 	var words := VBoxContainer.new()
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.custom_minimum_size = Vector2(290, 0)
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.add_theme_constant_override("separation", 6)
 	top.add_child(words)
+	_daily_words = words
 	_daily_theme = label("", 24, Color(1, 0.93, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
 	words.add_child(_daily_theme)
 	_daily_info = label("", 18, Color(0.8, 0.8, 0.86), HORIZONTAL_ALIGNMENT_LEFT)
@@ -4796,6 +4918,7 @@ func _build_daily() -> void:
 	prize_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	prize_row.add_theme_constant_override("separation", 12)
 	col.add_child(prize_row)
+	_daily_prize_row = prize_row
 	_daily_prize = Stall.Plinth.new()
 	_daily_prize.tint = GOLD
 	_daily_prize.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4823,6 +4946,32 @@ func _build_daily() -> void:
 		show_leaders("daily"))
 	_daily_board.visible = false
 	col.add_child(_centered(_daily_board))
+	# Version 676 (12-critic review of 662, fix 3: "on wide the Daily loses its seal altar
+	# entirely and the timer sits on the sundial rim"; "wide: seal altar beside the rules"): on
+	# a wide phone the day's hero and its words stand on the left, and the rules, the gift and
+	# the run on the right, so the screen is short enough for the seal and its candles on the
+	# floor under them, as on a tall phone (and the timer stays off the sundial).
+	_daily_pair = HBoxContainer.new()
+	_daily_pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_daily_pair.alignment = BoxContainer.ALIGNMENT_CENTER
+	_daily_pair.add_theme_constant_override("separation", 20)
+	_daily_pair.visible = false
+	col.add_child(_daily_pair)
+	_daily_left = VBoxContainer.new()
+	_daily_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_daily_left.alignment = BoxContainer.ALIGNMENT_CENTER
+	_daily_left.add_theme_constant_override("separation", 8)
+	var edge := Control.new()   # (the pair's gap keeps the day's words off the screen's edge)
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_daily_pair.add_child(edge)
+	_daily_pair.add_child(_daily_left)
+	_daily_right = VBoxContainer.new()
+	_daily_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_daily_right.alignment = BoxContainer.ALIGNMENT_CENTER
+	_daily_right.add_theme_constant_override("separation", 10)
+	_daily_pair.add_child(_daily_right)
+	_daily_box.resized.connect(func() -> void: if _daily_box.visible: _fit_daily())
+	MenuBackdrop.of(_daily_box).shrine_min = 240.0
 	var back := button("BACK", 26)
 	back.pressed.connect(func(): show_daily(false))
 	_frame(_daily_box, col, back)
@@ -4850,7 +4999,7 @@ func show_daily(v: bool, info := {}) -> void:
 	for c in _daily_rules.get_children():
 		c.queue_free()
 	for r: Dictionary in info.rules:
-		_daily_rules.add_child(_rule_medal(r))
+		_daily_rules.add_child(_rule_medal(r, 132.0 if is_wide(_daily_box) else 150.0))
 	_daily_tip.text = "Tap a rule to read it"
 	_daily_tip.label_settings.font_color = Color(0.62, 0.6, 0.68)
 	_daily_tip_t = 0.0
@@ -4871,12 +5020,33 @@ func show_daily(v: bool, info := {}) -> void:
 func _fit_daily() -> void:
 	for g in _daily_gaps:
 		g.custom_minimum_size.y = 0.0
+	# (v676: the wide layout; see _daily_pair)
+	var wide := is_wide(_daily_box)
+	var run: Array[Control] = [_daily_rules, _daily_tip, _daily_prize_row, _daily_go.get_parent() as Control, _daily_next, _daily_board.get_parent() as Control]
+	if wide != _daily_pair.visible:
+		if wide:
+			_daily_top.reparent(_daily_left, false)
+			_daily_words.reparent(_daily_left, false)
+			for c in run:
+				c.reparent(_daily_right, false)
+			_daily_col.move_child(_daily_pair, _daily_title.get_index() + 1)
+		else:
+			_daily_top.reparent(_daily_col, false)
+			_daily_col.move_child(_daily_top, _daily_title.get_index() + 1)
+			_daily_words.reparent(_daily_top, false)
+			var after: Array[Control] = [_daily_gaps[0], _daily_rules, _daily_gaps[1], _daily_prize_row, run[3], _daily_next]
+			for i in run.size():
+				run[i].reparent(_daily_col, false)
+				_daily_col.move_child(run[i], after[i].get_index() + 1)
+			_daily_col.move_child(_daily_pair, -1)
+		_daily_pair.visible = wide
+	_daily_words.custom_minimum_size.x = 226.0 if wide else 290.0
 	await get_tree().process_frame
 	if not _daily_box.visible:
 		return
 	var col := _daily_gaps[0].get_parent() as Control
 	var spare := col.size.y - col.get_combined_minimum_size().y
-	if spare > 40.0 and spare < 300.0:   # (from 300 the backdrop's shrine fills the floor)
+	if spare > 40.0 and spare < 300.0 and not wide:   # (from 300 the backdrop's shrine fills the floor; v676: on a wide phone the floor is the shrine's, from 240)
 		for g in _daily_gaps:
 			g.custom_minimum_size.y = spare / 3.0
 
@@ -5105,7 +5275,7 @@ func reports_ask_visible() -> bool:
 ## A daily rule: green helps, red is a curse, gold is a trade-off.
 ## Version 657: a rule of the day as a medallion: its picture in a ring of its kind's colour,
 ## its name under it. A tap writes what it does under the three (_daily_tip).
-func _rule_medal(r: Dictionary) -> Button:
+func _rule_medal(r: Dictionary, w := 150.0) -> Button:   # (v676: w 132 on a wide phone, the rules beside the hero)
 	var kinds := {"help": ["HELPS", Color(0.5, 0.95, 0.55)], "harm": ["CURSE", Color(0.95, 0.4, 0.42)], "trade": ["TRADE", GOLD]}
 	var k: Array = kinds.get(r.kind, kinds.harm)
 	var col: Color = k[1]
@@ -5114,10 +5284,10 @@ func _rule_medal(r: Dictionary) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-	b.custom_minimum_size = Vector2(150, 156)
+	b.custom_minimum_size = Vector2(w, 156)
 	var ring := Control.new()
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.position = Vector2(19, 0)
+	ring.position = Vector2((w - 112.0) * 0.5, 0)
 	ring.size = Vector2(112, 112)
 	ring.draw.connect(func() -> void:
 		var c := ring.size * 0.5
@@ -5144,13 +5314,13 @@ func _rule_medal(r: Dictionary) -> Button:
 	kind.add_theme_stylebox_override("normal", ksb)
 	b.add_child(kind)
 	kind.reset_size()
-	kind.position = Vector2(75 - kind.size.x * 0.5, 100)
+	kind.position = Vector2(w * 0.5 - kind.size.x * 0.5, 100)
 	var t := label(str(r.title), 18, Color.WHITE)
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
 	t.position = Vector2(0, 124)
-	t.size = Vector2(150, 28)
+	t.size = Vector2(w, 28)
 	var font: Font = t.label_settings.font if t.label_settings.font else ThemeDB.fallback_font
-	while t.label_settings.font_size > 13 and font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.label_settings.font_size).x > 144.0:
+	while t.label_settings.font_size > 13 and font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.label_settings.font_size).x > w - 6.0:
 		t.label_settings.font_size -= 1
 	b.add_child(t)
 	var title := str(r.title)
@@ -8131,6 +8301,7 @@ func show_curses(v: bool, rows := [], info := "", goal := "") -> void:
 		else:
 			grid.add_child(_curse_card(r))
 	_armory_rows.add_child(grid)
+	_fit_armory()
 	_armory_scroll.scroll_vertical = keep
 	if keep > 0:
 		_armory_scroll.set_deferred("scroll_vertical", keep)
@@ -8166,6 +8337,7 @@ func _fill_shop(rows: Array, coins: int) -> void:
 	_armory_tabs.visible = true
 	_shop_feat = _featured(rows)
 	_shop_front.show_look(_shop_feat, coins)
+	_fit_armory()
 	for id: String in _tab_buttons:
 		paint(_tab_buttons[id], "gold" if id == _armory_tab else "slate")
 	_armory_purse.visible = true
@@ -8289,6 +8461,20 @@ func _fill_shop(rows: Array, coins: int) -> void:
 
 ## Version 608 (review of 598, fix 10): how many cards a row a list `width` wide holds, at
 ## least `base` (3 on a usual phone, 4 on a wide one), each card about as wide as on a phone.
+## Version 676 (12-critic review of 662, fix 3; critic K: "wide shop and Style are the portrait
+## stack squeezed, not rebuilt"): a screen at least this wide for its height (a Fold's inner
+## screen, a 4:3 tablet; 1440 x 1920 is 0.75, a 1080 x 1920 phone 0.56) lays the Armory, Daily,
+## Heroes and Style screens out side by side.
+const WIDE_ASPECT := 0.7
+
+
+static func is_wide(c: Control) -> bool:
+	if c == null or not c.is_inside_tree():
+		return false
+	var s := c.get_viewport().get_visible_rect().size
+	return s.x >= s.y * WIDE_ASPECT
+
+
 static func grid_cols(width: float, base := 3) -> int:
 	return maxi(base, int(floor((width + 8.0) / 160.0)))
 
@@ -8348,7 +8534,7 @@ func _badge_grid(have: Array) -> Control:
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# (v608: four a row on a wide phone; the tenth badge was cut in half under three rows)
-	grid.columns = grid_cols(get_viewport().get_visible_rect().size.x - 60.0, 3)
+	grid.columns = grid_cols(_armory_rows.size.x if _armory_rows.size.x > 100.0 else get_viewport().get_visible_rect().size.x - 60.0, 3)   # (v676: the window's own width; on a wide phone it is the right half)
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	for r: Dictionary in have:

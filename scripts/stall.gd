@@ -108,6 +108,7 @@ class Plinth extends Button:
 	var _float := 0.0
 	var _name: Label
 	var _price: HBoxContainer
+	var _cost: Label   # (v676: its letters shrink to fit a narrow plinth)
 	var _ribbon: Label
 	var _t := 0.0
 
@@ -139,6 +140,7 @@ class Plinth extends Button:
 		for c in _price.get_children():
 			_price.remove_child(c)
 			c.queue_free()
+		_cost = null
 		match st:
 			"owned", "worn", "soon", "covered":
 				var w := {"owned": "OWNED", "worn": "WEARING", "soon": "SOON", "covered": ribbon}[st] as String
@@ -148,6 +150,7 @@ class Plinth extends Button:
 			_:
 				var cost_label := Hud.coin_row(20, _price, true)
 				cost_label.text = Hud.thousands(cost)
+				_cost = cost_label
 				if st == "poor":
 					cost_label.label_settings.font_color = Color(0.68, 0.6, 0.52)
 		if ribbon != "" and st != "covered":
@@ -230,9 +233,11 @@ class Plinth extends Button:
 		var w := size.x
 		if w < 10.0:
 			return
-		_name.position = Vector2(0, 0)
-		_name.size = Vector2(w, NAME_H)
 		_fit_name(w - 6.0)
+		_name.update_minimum_size()
+		_name.position = Vector2(0, 0)
+		_name.size = Vector2(w, NAME_H)   # (v676: after the fit; before it the label kept the width of its 18 px letters)
+		_fit_cost(_plinth_rx(w) * 2.0 - 12.0)
 		if _fig:
 			var fw := minf(w + 8.0, 172.0)
 			_fig.size = Vector2(fw, TOP_Y - FIG_TOP + 4.0)
@@ -252,6 +257,21 @@ class Plinth extends Button:
 		while fs > 12 and font.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + s.outline_size > room:
 			fs -= 1
 		s.font_size = fs
+
+	## (v676) A price as wide as fits the plinth's front, coin and all ("1,000,000" on a narrow
+	## shelf), from 20 px down to 13.
+	func _fit_cost(room: float) -> void:
+		if _cost == null:
+			return
+		var s := _cost.label_settings
+		var font: Font = s.font if s.font else ThemeDB.fallback_font
+		var row := _cost.get_parent() as HBoxContainer
+		var coin := (row.get_child(0) as Control).get_combined_minimum_size().x + row.get_theme_constant("separation")
+		var fs := 20
+		while fs > 13 and font.get_string_size(_cost.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + s.outline_size + coin > room:
+			fs -= 1
+		s.font_size = fs
+		_cost.update_minimum_size()
 
 	func _plinth_rx(w: float) -> float:
 		return minf(w * 0.43, 74.0)

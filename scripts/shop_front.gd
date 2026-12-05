@@ -8,6 +8,10 @@ extends Button
 ## the day if there is one, or the Bazaar's dearest look), and a tap tries it on.
 
 const H := 214.0
+## Version 676 (12-critic review of 662, fix 3: "on tall the extra height becomes an empty band
+## in the Armory panel instead of a bigger stage"): how much taller the window grows on a tall
+## phone (the Armory sets it, _fit_armory).
+const TALL_EXTRA := 150.0
 const AWNING := 34.0
 const WOOD := Color(0.2, 0.12, 0.07)
 const WOOD_LIGHT := Color(0.42, 0.27, 0.14)
@@ -25,6 +29,29 @@ var _glass: Control
 var _key := ""
 var _t := 0.0
 var _col := AMBER
+var _tag_full := ""
+
+
+## (v676) The deal's tag on two lines in the tall window ("VAULT DEAL" over "25% OFF TODAY").
+func _tag_text() -> String:
+	return _tag_full.replace("  ·  ", "
+") if stacked else _tag_full
+
+
+## Version 676 (12-critic review of 662, fix 3): on a wide phone the window stands tall beside
+## the shelves, the look on its pedestal over its name and price (not beside them).
+var stacked := false:
+	set(v):
+		if v == stacked:
+			return
+		stacked = v
+		for l: Label in [_name, _kind, _try]:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if v else HORIZONTAL_ALIGNMENT_LEFT
+		_tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if v else Control.SIZE_SHRINK_BEGIN
+		_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if v else HORIZONTAL_ALIGNMENT_LEFT
+		_tag.text = _tag_text()
+		_price.alignment = BoxContainer.ALIGNMENT_CENTER if v else BoxContainer.ALIGNMENT_BEGIN
+		_place()
 
 
 func _init() -> void:
@@ -109,7 +136,8 @@ func show_look(r: Dictionary, coins: int) -> void:
 		tag = "%s  ·  %d%% OFF TODAY" % ["BAZAAR DEAL" if r.get("back_room", false) else "VAULT DEAL", roundi(off * 100.0)]   # ("BACK ROOM DEAL" ran past the card on a 1080x1920 phone)
 	elif r.has("tag"):
 		tag = str(r.tag)
-	_tag.text = tag
+	_tag_full = tag
+	_tag.text = _tag_text()
 	var tsb := StyleBoxFlat.new()
 	tsb.bg_color = _col.lightened(0.15)
 	tsb.set_corner_radius_all(8)
@@ -152,12 +180,22 @@ func _place() -> void:
 	if w < 10.0:
 		return
 	var win := _window()
-	var sw := minf(196.0, w * 0.42)
-	_stage.size = Vector2(sw, win.size.y - 6.0)
-	_stage.position = Vector2(win.position.x + 4.0, win.position.y + 4.0)
 	var texts := get_node("Texts") as Control
-	texts.position = Vector2(_stage.position.x + sw + 6.0, win.position.y + 6.0)
-	texts.size = Vector2(win.end.x - texts.position.x - 10.0, win.size.y - 12.0)
+	if stacked:
+		# (v676) the look over its words: the words take what they need at the foot
+		var th := 186.0
+		_stage.position = Vector2(win.position.x + 4.0, win.position.y + 4.0)
+		_stage.size = Vector2(win.size.x - 8.0, maxf(120.0, win.size.y - th - 8.0))
+		texts.position = Vector2(win.position.x + 8.0, _stage.position.y + _stage.size.y + 18.0)
+		texts.size = Vector2(win.size.x - 16.0, win.end.y - texts.position.y - 8.0)
+	else:
+		var sw := minf(196.0, w * 0.42)
+		_stage.size = Vector2(sw, win.size.y - 6.0)
+		_stage.position = Vector2(win.position.x + 4.0, win.position.y + 4.0)
+		texts.position = Vector2(_stage.position.x + sw + 6.0, win.position.y + 6.0)
+		texts.size = Vector2(win.end.x - texts.position.x - 10.0, win.size.y - 12.0)
+	# (v676: drawn at the stage's own size, so a taller window shows a bigger look, sharp)
+	_stage.fit_to(_stage.size)
 	_glass.position = Vector2.ZERO
 	_glass.size = size
 	queue_redraw()
@@ -193,16 +231,17 @@ func _draw() -> void:
 	var win := _window()
 	draw_rect(win, Color(0.07, 0.04, 0.03))
 	var glow := DropScreen._soft_glow()
-	var spot := Vector2(_stage.position.x + _stage.size.x * 0.5, win.position.y + win.size.y * 0.55)
+	var spot := Vector2(_stage.position.x + _stage.size.x * 0.5, (_stage.position.y + _stage.size.y * 0.6) if stacked else win.position.y + win.size.y * 0.55)
 	draw_texture_rect(glow, Rect2(spot - Vector2(150, 130), Vector2(300, 260)), false, Color(_col, 0.38))
 	draw_texture_rect(glow, Rect2(Vector2(win.end.x - win.size.x * 0.55, win.position.y - 30), Vector2(win.size.x * 0.7, win.size.y + 40)), false, Color(1.0, 0.75, 0.45, 0.12))
 	# the spotlight's cone from the top of the window
 	var top := Vector2(spot.x - 10.0, win.position.y)
 	draw_colored_polygon(PackedVector2Array([top + Vector2(-14, 0), top + Vector2(24, 0), spot + Vector2(80, 60), spot + Vector2(-80, 60)]),
 			Color(1.0, 0.85, 0.6, 0.07))
-	# the shelf the pedestal stands on
-	draw_rect(Rect2(Vector2(win.position.x, win.end.y - 14.0), Vector2(win.size.x, 14.0)), WOOD_LIGHT.darkened(0.25))
-	draw_rect(Rect2(Vector2(win.position.x, win.end.y - 14.0), Vector2(win.size.x, 2.0)), WOOD_LIGHT.lightened(0.2))
+	# the shelf the pedestal stands on (v676: under the stage, with the words below it, when stacked)
+	var shelf := (_stage.position.y + _stage.size.y) if stacked else win.end.y - 14.0
+	draw_rect(Rect2(Vector2(win.position.x, shelf), Vector2(win.size.x, 14.0)), WOOD_LIGHT.darkened(0.25))
+	draw_rect(Rect2(Vector2(win.position.x, shelf), Vector2(win.size.x, 2.0)), WOOD_LIGHT.lightened(0.2))
 
 
 func _draw_glass() -> void:

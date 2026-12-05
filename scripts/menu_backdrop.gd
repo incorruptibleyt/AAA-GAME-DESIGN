@@ -88,6 +88,9 @@ var _foci: Array[Control] = []
 var _focus: Control
 var _light_at := Vector2(0.5, 0.45)   # where in the focus the light points
 var _floor_at := 0.86                 # where in the focus the floor meets the wall
+## Version 676 (12-critic review of 662, fix 3: "on wide the Daily loses its seal altar"): how
+## tall the empty floor must be for the seal and its candles (the Daily asks for less).
+var shrine_min := 300.0
 var _arch := 0.0                      # the archway's width, as a part of the focus's width
 var _key := Color.WHITE
 var _key_to := Color.WHITE
@@ -324,7 +327,7 @@ func _layout() -> void:
 		torch_l = Vector2(-26.0, s.y * 0.16)
 		torch_r = Vector2(s.x + 26.0, s.y * 0.16)
 	var gap := _empty_band(s) if _focus == null else Vector2(-1, -1)
-	_shrine.visible = gap.y - gap.x > 300.0
+	_shrine.visible = gap.y - gap.x > shrine_min
 	_shrine.set_process(_shrine.visible and is_visible_in_tree())
 	if _shrine.visible:
 		horizon = gap.y - 64.0
