@@ -80,11 +80,14 @@ static func dress(e: Enemy, where := "") -> bool:
 	var r := RandomNumberGenerator.new()
 	r.randomize()
 	_head(head, skel, where, r)
+	# Version 673 (12-critic review of 662, fix 2): its body and walk take on the place too.
+	PlaceGait.apply(e, skel, where)
 	e.set_meta("place_dress", where)
 	return true
 
 
 static func undo(e: Enemy) -> void:
+	PlaceGait.undo(e)
 	if not e.has_meta("place_dress") or e.visual == null or e.visual._model == null:
 		return
 	e.remove_meta("place_dress")

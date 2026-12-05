@@ -225,9 +225,18 @@ const WALKS := {
 	"stomp": "Walking_A",
 	"shamble": "Walking_D_Skeletons",
 	"scuttle": "Walking_C",
+	# Version 673 (12-critic review of 662, fix 2): the rest of the floors' crowds (PlaceGait)
+	"shiver": "Walking_A",          # the Ossuary's: frozen stiff, quick short steps, a shiver
+	"stagger": "Walking_D_Skeletons",   # the Catacomb's: slumped, staggering side to side
+	"loll": "Walking_C",            # the Grotto's: lopsided, a slow lolling roll
+	"hover": "Idle",                # the Library's page wraiths and the Abyss's drifters: no steps
+	"clank": "Walking_B",           # the Foundry's clockworks: stiff heavy steps, a puff of steam
 }
 var _drag_side := 1.0
 var _walk_ph := 0.0
+## (v673) how high a hovering walk floats (PlaceGait), and the last step of a clanking one
+var _hover_lift := 0.0
+var _clank_up := 0.0
 
 func _pick_walk() -> void:
 	if is_boss or visual == null:
@@ -627,6 +636,35 @@ func _walk_style(delta: float) -> void:
 			visual.position.y = absf(sin(_live_t * 13.0 * _gait)) * 0.05 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
 			visual.rotation.z = sin(_live_t * 6.5 * _gait) * 0.05 * s + _lean
 			visual.rotation.x = -0.3 * s + 0.3 * _live_rear - _hunch
+		# Version 673 (12-critic review of 662, fix 2: "each floor's own body shape and walk"):
+		# the body's motion under each floor's carriage (PlaceGait poses the limbs).
+		"hover":   # floating off the floor, bobbing slowly, leaning into its drift
+			visual.position.y = _hover_lift + sin(_live_t * 1.8) * 0.07
+			visual.rotation.x = -0.14 * s + 0.3 * _live_rear - _hunch
+			visual.rotation.z = sin(_live_t * 1.3 * _gait) * 0.07 + _lean
+		"clank":   # upright and stiff; each heavy step drops hard, with a puff from the boiler
+			var ph := _live_t * 4.0 * _gait
+			var up := absf(sin(ph))
+			visual.position.y = pow(up, 0.6) * 0.1 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(ph) * 0.05 * s + _lean
+			visual.rotation.x = 0.03 * s + 0.3 * _live_rear - _hunch * 0.3
+			if s > 0.5 and up < 0.12 and _clank_up >= 0.12 and Game.alive_enemies < 14:
+				var puff = get_meta("gait_puff", null)
+				if puff is Node3D and is_instance_valid(puff):
+					Fx.dust((puff as Node3D).global_position, 3)
+			_clank_up = up
+		"shiver":   # quick short stiff steps, trembling all over
+			visual.position.y = absf(sin(_live_t * 11.0 * _gait)) * 0.04 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(_live_t * 40.0) * 0.03 + _lean
+			visual.rotation.x = -0.12 * s + 0.3 * _live_rear - _hunch
+		"stagger":   # slumped forward, staggering from side to side
+			visual.position.y = absf(sin(_live_t * 4.2 * _gait)) * 0.07 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(_live_t * 2.1 * _gait) * 0.16 * s + _lean
+			visual.rotation.x = -0.24 * s + 0.3 * _live_rear - _hunch
+		"loll":   # a slow, heavy roll from side to side under its growths
+			visual.position.y = absf(sin(_live_t * 3.2 * _gait)) * 0.05 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(_live_t * 1.6 * _gait) * 0.2 * s + _lean
+			visual.rotation.x = -0.08 * s + 0.3 * _live_rear - _hunch
 
 
 ## Version 621 (12-critic review of 609, fix 3: "the elites have no move of their own: the
