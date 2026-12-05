@@ -53,6 +53,7 @@ static func build(parent: Node, layout: Array, label: String) -> Room:
 	Props.dress(room, layout)
 	NearDress.dress(room, layout)   # (v632: the near half's own things and light, and the frame along the bottom edge)
 	room._apply_low(not Game._high_graphics)
+	FloorShade.apply(room)   # (v681: the room's real shadows on Medium and Low)
 	return room
 
 
@@ -2360,6 +2361,7 @@ const GALLERY_DIM := 0.9   # (v507: 0.72 read as a dark band under the buttons)
 ## The torch flames themselves always show.
 func apply_graphics(high: bool) -> void:
 	_apply_low(not high)
+	FloorShade.apply(self)
 	for i in _torch_lights.size():
 		var keep := (i != 2 and i != 3) if high else (i == 2 or i == 3)
 		_torch_lights[i].visible = keep
@@ -2474,51 +2476,12 @@ func _apply_low(on: bool) -> void:
 	if on and _low_blobs == null and not obstacles.is_empty():
 		_low_blobs = Node3D.new()
 		add_child(_low_blobs)
-		# Version 502 (review of 499, fix 3, "Low shadows with shape"): each prop's shadow is a
-		# dark copy of its footprint, a box for pillars, crates and low walls, round for barrels
-		# and shrines, thrown along the floor as far as it is tall, at 0.6 (v498's stretched
-		# soft discs at 0.85 read as soot clouds, a quarter of the floor 5 tomb in smudges).
-		var round_mat := _low_shadow_mat(Actor.blob_tex())
-		var box_mat := _low_shadow_mat(_box_shadow_tex())
+		# Version 681 (review of 662, fix 5): the stamped shadows (v502: a dark box or disc
+		# under each prop, turned to the light) are gone. They floated beside long pieces as
+		# hard black diamonds. The room's real shadows are baked into the floor instead
+		# (FloorShade).
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(1, 1)
-		var sd := Actor.shadow_dir()
-		var turn := Basis(Vector3.UP, atan2(sd.x, sd.z))
-		for o: Dictionary in obstacles:
-			if o.has("pit"):
-				continue
-			var p: Vector3 = o.pos
-			if absf(p.x) > HALF_W - 0.2 or absf(p.z) > HALF_L - 0.2:
-				continue   # (a corner piece's circle is centred outside the room)
-			var long := int(o.get("long", 0))
-			if long == 2:
-				continue
-			var b := MeshInstance3D.new()
-			b.mesh = plane
-			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if long == 1:
-				# Version 663 (review of 662): a long piece (the tomb's coffin biers, the
-				# library's tables) lies along the room over two cells. Each cell threw its own
-				# square turned to the light, two hard dark diamonds on the open floor beside
-				# the bier. Now one soft box under the whole piece, square to it, just off it
-				# along the light.
-				b.material_override = box_mat
-				var mid := Vector3(p.x, BLOB_Y, p.z + CELL * 0.5) + Vector3(sd.x, 0.0, sd.z) * 0.22
-				b.transform = Transform3D(Basis.from_scale(Vector3(1.3, 1.0, CELL + 1.1)), mid)
-				_low_blobs.add_child(b)
-				continue
-			var w := float(o.r) * 2.0
-			var reach := minf(float(o.get("tall", 1.0)) * 0.55, 1.8)
-			if str(o.get("shape", "round")) == "box":
-				b.material_override = box_mat
-				var foot := Basis.from_scale(Vector3(w * 1.05, 1.0, w + reach))
-				var at := Vector3(p.x, BLOB_Y, p.z) + sd * reach * 0.5
-				# (as wide as the footprint, long along the light by its height)
-				b.transform = Transform3D(turn * foot, at)
-			else:
-				b.material_override = round_mat
-				b.transform = Transform3D(turn * Basis.from_scale(Vector3(w * 1.25, 1.0, (w + reach) * 1.15)), Vector3(p.x, BLOB_Y, p.z) + sd * reach * 0.45)
-			_low_blobs.add_child(b)
 		# One warm pool of lamplight in the middle of the room and one under each torch: on
 		# Low the torches cast no light, so the floor was one flat tone.
 		var warm := StandardMaterial3D.new()
@@ -2542,31 +2505,6 @@ func _apply_low(on: bool) -> void:
 			_low_blobs.add_child(q)
 	if _low_blobs:
 		_low_blobs.visible = on
-
-
-static func _low_shadow_mat(tex: Texture2D) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_texture = tex
-	mat.albedo_color = Color(0.02, 0.01, 0.03, 0.6)
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	return mat
-
-
-## A box's shadow: solid to near its edges, with a short soft fall-off (v503).
-static var _box_tex: ImageTexture
-static func _box_shadow_tex() -> ImageTexture:
-	if _box_tex == null:
-		var n := 64
-		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-		for y in n:
-			for x in n:
-				var e := maxf(absf(x + 0.5 - n / 2.0), absf(y + 0.5 - n / 2.0)) / (n / 2.0)
-				var a := clampf((1.0 - e) / 0.18, 0.0, 1.0)
-				img.set_pixel(x, y, Color(1, 1, 1, a * a * (3.0 - 2.0 * a)))
-		_box_tex = ImageTexture.create_from_image(img)
-	return _box_tex
 
 
 ## v564: the warm floors, where Low's painted light turned the colour to brown haze.
