@@ -41,15 +41,17 @@ vec3 pt_paint(vec3 a, vec3 nw, vec3 p, vec3 nv, vec4 st) {
 	c *= 0.84 + 0.32 * g;
 	// Version 669 (review of 633, art: "the heroes are a different art set from the sculpted
 	// monsters"): the sculpts are painted worn and grimed; the heroes were spotless. Soft
-	// blotches of crypt grime, and fine chips, fixed to the body.
+	// blotches of crypt grime, fixed to the body.
 	// (Skin is spared most of it: a grimy face read as a bruise.)
-	float skin = step(a.b * 1.2, a.g) * step(a.g * 1.08, a.r) * smoothstep(0.4, 0.6, a.r);
+	float skin = step(a.g * 1.06, a.r) * step(a.b * 1.25, a.r) * step(a.b * 0.9, a.g) * smoothstep(0.35, 0.55, a.r);
 	float dirt = pt_noise(p * 2.6 + vec3(7.0, 1.0, 3.0));
-	c *= 1.0 - 0.3 * (1.0 - skin) * smoothstep(0.42, 0.85, dirt);
-	c *= 0.9 + 0.1 * (1.0 - skin) * pt_noise(p * 23.0 + vec3(5.0));
+	// (Faded out where the blotches would come smaller than a few pixels: on a part built
+	// in big units they turned into a fine dotted grid.)
+	float fine = smoothstep(0.08, 0.3, length(fwidth(p * 2.6)));
+	c *= 1.0 - 0.3 * (1.0 - skin) * (1.0 - fine) * smoothstep(0.42, 0.85, dirt);
 	// A dark line where the surface folds (screen-space bend of the normal).
 	float bend = clamp(length(fwidth(nv)) * 2.2 - 0.12, 0.0, 1.0);
-	c *= 1.0 - 0.6 * bend;   // (v669: deeper, the sculpts' painted creases)
+	c *= 1.0 - 0.45 * bend;
 	// Fuller colour.
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	return max(mix(vec3(l), c, 1.22), vec3(0.0));
