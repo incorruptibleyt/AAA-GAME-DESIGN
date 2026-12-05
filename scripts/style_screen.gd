@@ -202,6 +202,7 @@ func refresh_feats_button() -> void:
 
 func open_hero(cfg: ConfigFile, id: String) -> void:
 	var again := visible and id == _id
+	var had: Dictionary = _picks.duplicate() if again else {}
 	_id = id
 	_level = HeroMastery.level(cfg, id)
 	_base = Heroes.get_hero(id)
@@ -244,6 +245,34 @@ func open_hero(cfg: ConfigFile, id: String) -> void:
 	_show_preview()
 	_show_tab(_slot, not again)
 	_fit.call_deferred()
+	# (v678: a look just put on gets its one-second moment on the stage)
+	if again:
+		for slot: String in HeroStyle.SLOTS:
+			if str(had.get(slot, "")) != str(_picks.get(slot, "")):
+				_stage.wear_it(slot, _look_color(slot, str(_picks.get(slot, ""))))
+				break
+
+
+## (v678) The colour a look's moment shines in: an outfit's bright trim, a glow's ring, an
+## aura's sparks, gold for a hat or a weapon.
+func _look_color(slot: String, key: String) -> Color:
+	match slot:
+		"outfit":
+			if HeroStyle.is_pass(key):
+				return HeroStyle.PASS_OUTFIT.gold
+			var o: Dictionary = HeroStyle.OUTFITS.get(key, HeroStyle.extra("outfit", key))
+			if o.is_empty():
+				return HeroStyle.CLASSIC_TRIM.get(_id, Hud.GOLD)
+			var b: Color = o.get("b", Hud.GOLD)
+			var a: Color = o.get("a", b)
+			return b if b.get_luminance() > a.get_luminance() else a
+		"glow":
+			var d := HeroStyle.dressed(_base, _picks)
+			return d.get("ring", Hud.GOLD)
+		"aura":
+			var au: Dictionary = (HeroStyle.AURAS.get(_id, {}) as Dictionary).get(key, {})
+			return au.get("spark", au.get("ink", Hud.GOLD))
+	return Hud.GOLD
 
 
 ## Straight after a Mastery level: the hero shown wearing the best of that level's new

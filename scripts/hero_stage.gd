@@ -1508,6 +1508,67 @@ func reveal(slot: String, quick := false) -> void:
 		Sfx.play("shimmer", 0.8)
 
 
+## Version 678 (12-critic review of 662, fix 4: "the top stage only idles; picking a look
+## gives no show-off moment"; "a one-second 'wear it' moment on the stage"): a look put on gets
+## its second. The hero spins once round to face us, a band of light in the look's own colour
+## sweeps up them from the pedestal, sparks of that colour burst off them, the light flares
+## and the camera leans in on what changed, then eases back.
+const WEAR_IT_LEN := 1.0
+const REVEAL_STEP := 0.05
+var _wear_ring: MeshInstance3D
+var _wear_ring_t := -1.0
+
+func wear_it(slot: String, col: Color) -> void:
+	if _visual == null or _root == null:
+		return
+	_end_wear()
+	# (lab: Midnight's pale silver trim swept up as plain white; the look's own hue, made bright)
+	col = Color(1.0, 0.85, 0.45) if col.s < 0.06 else Color.from_hsv(col.h, maxf(col.s, 0.5), maxf(col.v, 0.95))
+	reveal(slot, true)
+	_reveal_len = WEAR_IT_LEN
+	_emoted = true   # (no emote: a second is a flourish, not a show)
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.add_point(0.25, Color(col.lightened(0.25), 1.0))
+	g.set_color(g.get_point_count() - 1, Color(col, 0.0))
+	_sparks.color_ramp = g
+	_sparks.amount = 40
+	_sparks.restart()
+	_sparks.emitting = true
+	if _wear_ring == null:
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.6
+		tor.outer_radius = 0.8
+		_wear_ring = MeshInstance3D.new()
+		_wear_ring.mesh = tor
+		var m := U.unlit(Color.WHITE).duplicate() as StandardMaterial3D
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_wear_ring.material_override = m
+		_wear_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_root.add_child(_wear_ring)
+	(_wear_ring.material_override as StandardMaterial3D).set_meta("col", col)
+	_wear_ring_t = 0.0
+	_wear_ring_tick(0.0)
+	Sfx.play("shimmer", 0.7, 1.2)
+
+
+## The band of light, 0.7 s from the pedestal to over the head.
+func _wear_ring_tick(delta: float) -> void:
+	if _wear_ring_t < 0.0 or _wear_ring == null:
+		return
+	_wear_ring_t += delta
+	var k := clampf(_wear_ring_t / 0.7, 0.0, 1.0)
+	_wear_ring.visible = k < 1.0
+	_wear_ring.position = Vector3(0, lerpf(0.05, 2.2, ease(k, 0.6)), 0)
+	var sc := lerpf(1.3, 0.75, k)
+	_wear_ring.scale = Vector3(sc, 0.6, sc)
+	var m := _wear_ring.material_override as StandardMaterial3D
+	var c: Color = m.get_meta("col", Color.WHITE)
+	m.albedo_color = Color(c, sin(PI * k) * 0.7)   # (lab: brighter added up to plain white over the hero)
+	if k >= 1.0:
+		_wear_ring_t = -1.0
+
+
 func revealing() -> bool:
 	return _reveal_t >= 0.0 or _wear_t >= 0.0
 
@@ -2177,8 +2238,12 @@ func _process(delta: float) -> void:
 	if _wear_t >= 0.0:
 		_update_wear(delta)
 		return
+	if _wear_ring_t >= 0.0:
+		_wear_ring_tick(minf(delta, REVEAL_STEP))
 	if _reveal_t >= 0.0:
-		_update_reveal(delta)
+		# (v678: a look is put on in the same frame the Style screen is rebuilt for it, a long
+		# frame; a show steps at most 1/20 s a frame so that frame doesn't eat its start)
+		_update_reveal(minf(delta, REVEAL_STEP))
 		return
 	if _hold > 0.0:
 		_hold -= delta
