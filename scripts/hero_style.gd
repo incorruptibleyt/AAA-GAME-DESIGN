@@ -881,6 +881,7 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 	# the Rogue's hood (none under a Legend grand set, which brings its own crown).
 	var head_key := str(outfit.get("key", "crypt" if str(outfit.get("cut", "")) == "crypt" else ""))
 	OutfitHeads.dress(skel, "" if str(legend.get("grand", "")) != "" else head_key, id)
+	OutfitHeads.dress_hat(skel, "" if str(legend.get("grand", "")) != "" else head_key, id)   # (v680)
 	# (Version 175: every weapon, with or without a finish or Glow. The weapon material gives
 	# it a lit edge, and weapons are a quarter bigger: from the camera above they could not
 	# be seen at all.)

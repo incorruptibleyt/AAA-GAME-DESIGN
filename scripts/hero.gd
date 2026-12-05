@@ -2003,6 +2003,7 @@ func _update_brim() -> void:
 		return
 	var k := lerpf(RUN_BRIM, 1.0, clampf(Game._lobby, 0.0, 1.0))
 	_brim.scale = Vector3(_brim_base.x * k, _brim_base.y, _brim_base.z * k)
+	OutfitHeads.run_brim(_brim, clampf(Game._lobby, 0.0, 1.0))   # (v680: a wide outfit brim too)
 
 
 func _process(delta: float) -> void:
