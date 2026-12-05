@@ -66,7 +66,14 @@ func say(who: String, text: String, col: Color, pitch: float, follow: Node3D = n
 	_height = height
 	_pitch = pitch
 	_border = col
-	_card.add_theme_stylebox_override("panel", _card_style(col))
+	# (v661: a narrow card, the Heroes screen's, has slimmer sides, so its words have the room)
+	var card := _card_style(col)
+	var room := max_width
+	if max_width < 200.0:
+		card.content_margin_left = 11
+		card.content_margin_right = 11
+		room = max_width + 14.0
+	_card.add_theme_stylebox_override("panel", card)
 	_tag_box.add_theme_stylebox_override("panel", _tag_style(col))
 	_tag.text = who.to_upper()
 	_text.text = text
@@ -74,22 +81,25 @@ func say(who: String, text: String, col: Color, pitch: float, follow: Node3D = n
 	# One line when it fits; wrapped at MAX_WIDTH when it doesn't.
 	var font := _text.get_theme_font("font")
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x if font else MAX_WIDTH
-	if width > max_width:
+	if width > room:
 		_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_text.custom_minimum_size.x = max_width
+		_text.custom_minimum_size.x = room
 		# Version 661 (the v660 check: "on the Heroes screen a line ran to three short lines,
-		# 'No skeleton / gets past / me.'"): two lines at most, a size or two smaller if it must
-		# be, and the two lines of even length (the narrowest width that still holds it in two).
+		# 'No skeleton / gets past / me.'"): two lines when a size or two smaller does it (never
+		# smaller than that: tiny words are worse than a third line), and the lines of even
+		# length (the narrowest width that still holds it in as many lines).
 		if font:
 			var fs := text_size
-			while fs > text_size - 4 and _lines(text, font, fs, max_width) > 2:
+			while fs > text_size - 2 and _lines(text, font, fs, room) > 2:
 				fs -= 1
+			if _lines(text, font, fs, room) > 2:
+				fs = text_size
 			_text.label_settings.font_size = fs
-			var n := _lines(text, font, fs, max_width)
-			var w := max_width
+			var n := _lines(text, font, fs, room)
+			var w := room
 			while w > 40.0 and _lines(text, font, fs, w - 6.0) <= n:
 				w -= 6.0
-			_text.custom_minimum_size.x = minf(w + 4.0, max_width)   # (a little play: the label's own wrap may measure a hair wider)
+			_text.custom_minimum_size.x = minf(w + 4.0, room)   # (a little play: the label's own wrap may measure a hair wider)
 	else:
 		_text.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_text.custom_minimum_size.x = 0.0
