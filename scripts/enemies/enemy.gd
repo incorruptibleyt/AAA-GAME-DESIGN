@@ -320,13 +320,17 @@ func _liven(delta: float) -> void:
 
 ## v604: how long a hit's snap back lasts, and how far it tips the skeleton (radians).
 ## (v639: 0.3 s: out in 0.06 s, held to 0.12 s, back by 0.3 s; about 17 degrees)
-const RECOIL_TIME := 0.3
-const RECOIL_TILT := 0.3
+## (v670, review of 662 fix 1: "push and squash can't be seen at phone distance; struck
+## bodies hold their spot": tipped about 23 degrees, held a little longer, back by 0.34 s)
+const RECOIL_TIME := 0.34
+const RECOIL_TILT := 0.4
 const RECOIL_OUT := 0.06
-const RECOIL_HOLD := 0.12
+const RECOIL_HOLD := 0.15
 ## v639: how far a blow seems to slide any body that is not a boss (its picture makes up
-## what its weight takes off the real shove), metres.
-const SLIDE_SEEN := 0.3
+## what its weight takes off the real shove), metres. (v670: half a metre, was 0.3; a blow
+## landing while the last one still holds slides it half as far, so a hail of knives
+## doesn't leave the picture parked away from the body.)
+const SLIDE_SEEN := 0.5
 var _recoil_left := 0.0
 var _recoil := Vector3.ZERO   # the tip, in the model's own turn (x: sideways, z: back)
 var _slide := Vector3.ZERO    # (v639) the picture's slide, in the body's own space
@@ -348,12 +352,14 @@ func _recoil_from(dir: Vector3, k := 1.0) -> void:
 	dir.y = 0.0
 	var local := (global_basis.orthonormalized() * Basis(Vector3.UP, visual.rotation.y)).inverse() * dir.normalized()
 	_recoil = local * RECOIL_TILT * k
+	var still_held := _recoil_left > RECOIL_TIME - RECOIL_HOLD
 	_recoil_left = RECOIL_TIME
 	# (v639: the real shove slides it v*v/80 m; the picture makes up the rest of SLIDE_SEEN,
 	# so an elite or a brute is seen to give as much as a plain skeleton)
 	var v := _last_shove
 	var real := v * v / 80.0
-	var extra := clampf(SLIDE_SEEN * minf(k, 1.3) - real, 0.0, SLIDE_SEEN * 1.3)
+	var seen := SLIDE_SEEN * (0.5 if still_held else 1.0)
+	var extra := clampf(seen * minf(k, 1.3) - real, 0.0, SLIDE_SEEN * 1.3)
 	_slide = global_basis.orthonormalized().inverse() * (dir.normalized() * extra)
 	_slide.y = 0.0
 	if _vis_scale == Vector3.ZERO:
@@ -2669,8 +2675,20 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		# snap their head back"): the rock back is a real snap now, about 13 degrees (20 on a
 		# critical hit), the body giving a quarter of its width, and the plates flash white-hot
 		# for two frames (CharacterVisual.hit).
+		# Version 670 (12-critic review of 662, fix 1: "bosses rock back a step on heavy hits";
+		# "the Colossus takes four flashes in 1.7 s and never rocks back"): a heavy blow (a
+		# critical, a special, or a twentieth of its health) staggers it back a whole step,
+		# tipped well back, with dust kicked up where its feet slide; the lighter blows flinch.
 		if visual and _roar_left <= 0.0:
-			visual.flinch(direction, clampf(body_r() * 0.24, 0.25, 0.6), 0.34 if crit else 0.23)
+			var heavy := crit or special_hit or amount >= max_health * 0.05
+			if heavy and visual.stagger(direction, clampf(body_r() * 0.75, 0.7, 1.6), 0.5):
+				var back := direction
+				back.y = 0.0
+				Fx.dust(global_position + back.normalized() * body_r() * 0.4, 10)
+				Fx.skid(global_position, direction)
+				Game.shake(0.12)
+			else:
+				visual.flinch(direction, clampf(body_r() * 0.24, 0.25, 0.6), 0.34 if crit else 0.23)
 	elif not dead and not is_boss and crit and amount < Actor.KILL:
 		# (v437, fix 5: a critical hit on a skeleton pops a small star too, so crits show)
 		var cam2 := get_viewport().get_camera_3d()

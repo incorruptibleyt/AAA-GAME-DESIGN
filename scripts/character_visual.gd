@@ -44,6 +44,13 @@ var _popping := false
 ## first blink of a skeleton's pop is white-hot inside its dark edge, then the warm pop.
 const WHITE_TIME := 0.12   # (v554, review of 552 fix 1: 0.08 showed in no robot still)
 var _white_hot := false
+## Version 670 (12-critic review of 662, fix 1: "whole body white for 2 frames"; "a struck
+## mummy's body doesn't change shape or colour"): the first two frames of a skeleton's hit
+## paint its whole body solid white inside a thin dark line, so the blow reads at a glance on
+## any floor and under any skin; then the white-hot and warm pop as before.
+const SOLID_TIME := 0.07
+var _solid_white := false
+static var _solid_mat: ShaderMaterial
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
 const FOE_CHIN := deg_to_rad(30.0)
@@ -577,6 +584,7 @@ func hit() -> void:
 	_flash = HERO_FLASH_TIME if hero_flash else FLASH_TIME
 	_popping = not hero_flash
 	_white_hot = _popping and not soft_flash
+	_solid_white = _white_hot
 	# Version 639 (12-critic review of 633, fix 1: "a boss hit is a white star and a number;
 	# the edge flash is invisible"; "a two-frame white-hot fill flash"): a boss's plates flash
 	# white-hot for two frames, at most about twice a second (more often whited the face out,
@@ -750,13 +758,44 @@ func flinch(dir: Vector3, dist: float, tilt: float) -> void:
 	if _dead or _held or _model == null or not is_inside_tree():
 		return
 	var now := Time.get_ticks_msec()
-	if now - _flinch_ms < 320:
+	if now - _flinch_ms < 320 or now < _stagger_until:
 		return
+	_give(dir, dist, tilt, 0.06, 0.06, 0.22, 0.0, 0.08)
+	_flinch_ms = now
+
+
+## Version 670 (12-critic review of 662, fix 1: "bosses rock back a step on heavy blows"; "the
+## Colossus takes four flashes in 1.7 s and never rocks back"): a heavy blow staggers a boss.
+## The body is driven back along the blow by `dist`, tipped well back by `tilt`, lifting as a
+## foot steps back to catch it, held a beat, then it steps up again; at most once a second, and
+## the lighter flinches wait until it is over. Returns whether it staggered.
+var _stagger_ms := -100000
+var _stagger_until := -100000
+
+func stagger(dir: Vector3, dist: float, tilt: float) -> bool:
+	if _dead or _held or _model == null or not is_inside_tree():
+		return false
+	var now := Time.get_ticks_msec()
+	if now - _stagger_ms < 1000:
+		return false
+	dir.y = 0.0
+	if dir.length_squared() < 0.0001:
+		return false
+	_stagger_ms = now
+	_flinch_ms = now
+	_stagger_until = now + 650
+	_give(dir, dist, tilt, 0.09, 0.22, 0.34, dist * 0.3, 0.12)
+	return true
+
+
+## The body gives along `dir` by `dist` and tips back by `tilt` in `out_t` s, squashed by
+## `squash` and lifted by `hop` at the middle of the move, holds `hold_t` s, then springs back
+## in `back_t` s (real time, so a hit-stop doesn't freeze it).
+func _give(dir: Vector3, dist: float, tilt: float, out_t: float, hold_t: float, back_t: float, hop: float, squash: float) -> void:
 	dir.y = 0.0
 	if dir.length_squared() < 0.0001:
 		return
 	dir = dir.normalized()
-	_flinch_ms = now
 	if _flinch_tw != null and _flinch_tw.is_valid():
 		_flinch_tw.kill()
 		_model.position = _flinch_p0
@@ -774,16 +813,17 @@ func flinch(dir: Vector3, dist: float, tilt: float) -> void:
 	var axis := (inv * Vector3.UP.cross(dir)).normalized()
 	var p0 := _flinch_p0
 	var b0 := _flinch_b0
+	var up := inv * Vector3.UP
 	var set_k := func(k: float):
 		if not is_instance_valid(_model):
 			return
-		_model.position = p0 + move * k
-		_model.basis = Basis(axis, tilt * k) * b0 * Basis.from_scale(Vector3(1.0 + 0.07 * k, 1.0 - 0.08 * k, 1.0 + 0.07 * k))
+		_model.position = p0 + move * k + up * (hop * sin(clampf(k, 0.0, 1.0) * PI))
+		_model.basis = Basis(axis, tilt * k) * b0 * Basis.from_scale(Vector3(1.0 + squash * 0.9 * k, 1.0 - squash * k, 1.0 + squash * 0.9 * k))
 	_flinch_tw = create_tween()
 	_flinch_tw.set_ignore_time_scale(true)
-	_flinch_tw.tween_method(set_k, 0.0, 1.0, 0.06).set_ease(Tween.EASE_OUT)
-	_flinch_tw.tween_interval(0.06)
-	_flinch_tw.tween_method(set_k, 1.0, 0.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_flinch_tw.tween_method(set_k, 0.0, 1.0, out_t).set_ease(Tween.EASE_OUT)
+	_flinch_tw.tween_interval(hold_t)
+	_flinch_tw.tween_method(set_k, 1.0, 0.0, back_t).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _end_flinch() -> void:
@@ -954,8 +994,12 @@ func _process(delta: float) -> void:
 		if _flash <= 0.0:
 			_popping = false
 			_white_hot = false
+			_solid_white = false
 			_boss_hot = false
 			_set_flash(false)
+		elif _solid_white and _flash < FLASH_TIME - SOLID_TIME:
+			_solid_white = false
+			_set_flash(true)   # (v670: the solid white frames are over: the white-hot pop)
 		elif _boss_hot and _flash < FLASH_TIME - BOSS_HOT_TIME:
 			_boss_hot = false
 			_set_flash(true)   # (v639: the boss's white-hot blink is over: its warm edge)
@@ -1187,6 +1231,15 @@ func _set_flash(on: bool) -> void:
 		var tp := ShaderMaterial.new()
 		tp.shader = tsh
 		_thin_pop_mat = tp
+		# (v670: the two solid white frames: the whole body white, only a thin dark line round
+		# it so its shape still reads against a pale floor)
+		var ssh := Shader.new()
+		ssh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
+			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
+			+ "\tALBEDO = mix(vec3(1.0, 0.98, 0.94), vec3(0.16, 0.05, 0.02), smoothstep(0.8, 0.98, rim));\n" \
+			+ "\tALPHA = 1.0;\n}\n"
+		_solid_mat = ShaderMaterial.new()
+		_solid_mat.shader = ssh
 	if _hero_flash_mat == null:
 		# Version 216 (review 2 fix #4): a red edge round the hero, painted over (not added
 		# to) the outfit, so a blue hero doesn't turn purple like an elite skeleton.
@@ -1207,6 +1260,8 @@ func _set_flash(on: bool) -> void:
 		hit_mat = _boss_hot_mat
 	if on and not hero_flash and not soft_flash and hit_ink.a > 0.0:
 		hit_mat = _elite_hit(hit_ink)   # (v596: an elite flashes in its own colour)
+	if on and _solid_white and not hero_flash and not soft_flash and _solid_mat != null:
+		hit_mat = _solid_mat   # (v670: the first two frames, elites too, are solid white)
 	var raw_hit: Material = hit_mat
 	if on and _body_overlay and _tint_mat != null:
 		# Version 387 (visual review of v383, fix 7): a body drawn by its overlay (the Star
