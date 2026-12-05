@@ -1021,24 +1021,79 @@ func _set_forge(root: Node3D, ring: Color) -> void:
 	em.position = Vector3(0, 0.9, 0)
 	hearth.add_child(em)
 	# the anvil and his hammer
+	# Version 667 (12-critic review of 633, art: "the anvil a grey block"): a real smith's
+	# anvil, its side profile extruded (a flat face with a step down to the horn, a pointed
+	# horn, the heel with its hardy hole, a waist pinched in and four splayed feet), worn
+	# bright along the face's edge, on an iron-banded oak block; tongs, a quench bucket and a
+	# pair of leather bellows by the hearth.
 	var av := Node3D.new()
 	av.position = Vector3(SET_X - 0.05, SET_FLOOR, SET_Z + 0.1)
-	av.rotation.y = -0.4
+	av.rotation.y = PI - 0.45   # (the horn points in toward the hero, its profile to the camera)
+	av.scale = Vector3(1.15, 1.15, 1.15)
 	root.add_child(av)
-	U.box(av, Vector3(0.5, 0.3, 0.42), iron, Vector3(0, 0.15, 0))
-	U.box(av, Vector3(0.28, 0.25, 0.26), iron, Vector3(0, 0.42, 0))
-	U.box(av, Vector3(0.82, 0.2, 0.34), iron, Vector3(0.05, 0.64, 0))
-	var horn := U.cone(av, 0.14, 0.38, iron, Vector3.ZERO)
-	horn.rotation.z = -PI * 0.5
-	horn.position = Vector3(0.62, 0.66, 0)
+	var oak := U.mat(Color(0.36, 0.23, 0.14), 0.9)
+	var band := U.mat(Color(0.12, 0.12, 0.14), 0.4, 0.0)
+	U.cylinder(av, 0.3, 0.34, oak, Vector3(0.0, 0.0, 0))
+	for y in [0.06, 0.27]:
+		U.cylinder(av, 0.31, 0.04, band, Vector3(0.0, y, 0))
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.4, 0.42, 0.48)
+	steel.metallic = 0.35
+	steel.roughness = 0.45
+	steel.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var body := MeshInstance3D.new()
+	body.mesh = _anvil_mesh()
+	body.material_override = steel
+	body.position = Vector3(0, 0.34, 0)
+	av.add_child(body)
+	var bright := StandardMaterial3D.new()   # (the face, polished by the hammer)
+	bright.albedo_color = Color(0.62, 0.64, 0.68)
+	bright.metallic = 0.95
+	bright.roughness = 0.18
+	U.box(av, Vector3(0.6, 0.012, 0.25), bright, Vector3(-0.07, 0.34 + 0.4, 0))
+	U.box(av, Vector3(0.05, 0.014, 0.05), U.mat(Color(0.02, 0.02, 0.02), 0.9), Vector3(-0.3, 0.34 + 0.401, 0))   # the hardy hole
 	var ham := Node3D.new()
-	ham.position = Vector3(-0.32, 0.0, 0.3)
+	ham.position = Vector3(-0.36, 0.0, 0.32)
 	ham.rotation.z = -0.32
 	av.add_child(ham)
 	U.cylinder(ham, 0.035, 0.95, wood, Vector3.ZERO)
 	U.box(ham, Vector3(0.3, 0.17, 0.17), iron, Vector3(0, 0.95, 0))
+	U.cylinder(ham, 0.04, 0.06, band, Vector3(0, 0.12, 0))
 	_hot_bar = U.mat(Color(1.0, 0.45, 0.12), 0.6, 2.5).duplicate() as StandardMaterial3D   # (v659: its own, it flashes white in the moment)
-	U.box(av, Vector3(0.5, 0.04, 0.3), _hot_bar, Vector3(0.05, 0.76, 0))   # (a bar of red-hot iron on it)
+	U.box(av, Vector3(0.5, 0.04, 0.07), _hot_bar, Vector3(0.0, 0.34 + 0.425, 0.02))   # (a bar of red-hot iron on it)
+	# tongs leaning on the anvil block
+	var tongs := Node3D.new()
+	tongs.position = Vector3(0.22, 0.0, 0.3)
+	tongs.rotation = Vector3(0.0, 0.3, 0.25)
+	av.add_child(tongs)
+	for sd in [-1.0, 1.0]:
+		var arm := U.cylinder(tongs, 0.016, 0.75, band, Vector3(sd * 0.025, 0.0, 0))
+		arm.rotation.z = sd * 0.05
+		var jaw := U.box(tongs, Vector3(0.03, 0.12, 0.03), band, Vector3(sd * 0.03, 0.8, 0.02))
+		jaw.rotation.x = 0.5
+	# the quench bucket, steaming
+	var bucket := Node3D.new()
+	bucket.position = Vector3(SET_X + 0.65, SET_FLOOR, SET_Z + 0.55)
+	root.add_child(bucket)
+	U.cylinder(bucket, 0.2, 0.32, oak, Vector3.ZERO)
+	for y in [0.05, 0.25]:
+		U.cylinder(bucket, 0.205, 0.035, band, Vector3(0, y, 0))
+	U.cylinder(bucket, 0.18, 0.02, U.mat(Color(0.05, 0.08, 0.1), 0.05, 0.0), Vector3(0, 0.3, 0))
+	# the bellows beside the hearth, mouth to the fire
+	var bel := Node3D.new()
+	bel.position = Vector3(-SET_X + 0.75, SET_FLOOR + 0.25, SET_Z + 0.25)
+	bel.rotation = Vector3(0, -0.5, 0.15)
+	root.add_child(bel)
+	var leather := U.mat(Color(0.36, 0.2, 0.12), 0.8)
+	var bag := U.sphere(bel, 0.22, leather, Vector3.ZERO)
+	bag.scale = Vector3(1.4, 0.45, 1.0)
+	for sd in [-1.0, 1.0]:
+		var board := U.box(bel, Vector3(0.6, 0.03, 0.42), oak, Vector3(0.0, sd * 0.1, 0))
+		board.rotation.z = -sd * 0.08
+	var nozzle := U.cone(bel, 0.05, 0.26, band, Vector3.ZERO, 0.02)
+	nozzle.rotation.z = -PI * 0.5
+	nozzle.position = Vector3(0.3, 0, 0)
+	U.cylinder(bel, 0.025, 0.3, oak, Vector3(-0.42, 0.1, 0)).rotation.z = PI * 0.5
 	_anvil = av
 	# the stump with an axe bitten in
 	var st := U.cylinder(root, 0.36, 0.5, wood, Vector3(SET_X + 0.55, SET_FLOOR, SET_Z - 0.85))
@@ -1049,6 +1104,49 @@ func _set_forge(root: Node3D, ring: Color) -> void:
 	root.add_child(axe)
 	U.cylinder(axe, 0.035, 0.9, wood, Vector3(0, 0.0, 0))
 	U.box(axe, Vector3(0.36, 0.3, 0.04), U.mat(Color(0.72, 0.74, 0.8), 0.3), Vector3(0.12, 0.08, 0))
+
+
+## Version 667: the anvil's side profile (x along it, the horn at +x), extruded 0.28 wide
+## at the face and narrower at the waist, as one mesh.
+static func _anvil_mesh() -> ArrayMesh:
+	var prof := PackedVector2Array([
+		Vector2(-0.3, 0.0), Vector2(0.28, 0.0), Vector2(0.24, 0.05), Vector2(0.12, 0.08),
+		Vector2(0.1, 0.26), Vector2(0.2, 0.3), Vector2(0.62, 0.36), Vector2(0.2, 0.38),
+		Vector2(0.2, 0.36), Vector2(0.23, 0.4), Vector2(-0.37, 0.4), Vector2(-0.44, 0.33),
+		Vector2(-0.2, 0.29), Vector2(-0.1, 0.25), Vector2(-0.12, 0.08), Vector2(-0.26, 0.05)])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw := func(p: Vector2) -> float:
+		# half width: the face and feet full, the waist pinched, the horn tapering to its point
+		var w := 0.14
+		if p.y < 0.28 and p.y > 0.06:
+			w = 0.09
+		if p.x > 0.24:
+			w = lerpf(0.13, 0.01, clampf((p.x - 0.24) / 0.38, 0.0, 1.0))
+		if p.y <= 0.05:
+			w = 0.17
+		return w
+	var tris := Geometry2D.triangulate_polygon(prof)
+	for side in [1.0, -1.0]:
+		st.set_normal(Vector3(0, 0, side))
+		for i in range(0, tris.size(), 3):
+			var idx := [tris[i], tris[i + 1], tris[i + 2]] if side > 0 else [tris[i], tris[i + 2], tris[i + 1]]
+			for j in idx:
+				var p: Vector2 = prof[j]
+				st.add_vertex(Vector3(p.x, p.y, side * hw.call(p)))
+	var n := prof.size()
+	for i in n:
+		var a: Vector2 = prof[i]
+		var b: Vector2 = prof[(i + 1) % n]
+		var a0 := Vector3(a.x, a.y, hw.call(a))
+		var a1 := Vector3(a.x, a.y, -hw.call(a))
+		var b0 := Vector3(b.x, b.y, hw.call(b))
+		var b1 := Vector3(b.x, b.y, -hw.call(b))
+		var nrm := (b0 - a0).cross(a1 - a0).normalized()
+		st.set_normal(nrm)
+		for v in [a0, b0, b1, a0, b1, a1]:
+			st.add_vertex(v)
+	return st.commit()
 
 
 ## The Mage's study under the stars: an orrery slowly turning on its stand, a lectern with a
