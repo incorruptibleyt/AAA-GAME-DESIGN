@@ -473,6 +473,9 @@ static func _sun_hammer(root: Node3D) -> void:
 	var head := BoxMesh.new()
 	head.size = Vector3(0.72, 0.4, 0.4)
 	_part(still, head, gold, Vector3(0, 1.58, 0))
+	var mid := BoxMesh.new()   # (v668: a lapis band round the head's middle)
+	mid.size = Vector3(0.26, 0.44, 0.44)
+	_part(still, mid, _mat("white gold"), Vector3(0, 1.58, 0))
 	for sd: float in [-1.0, 1.0]:
 		var cap := CylinderMesh.new()
 		cap.top_radius = 0.24
@@ -822,7 +825,7 @@ static func _ram_mace(root: Node3D) -> void:
 	ball.height = 0.56
 	ball.radial_segments = 12
 	ball.rings = 6
-	_part(still, ball, gold, c)
+	_part(still, ball, _mat("white gold"), c)   # (v668: a lapis ball under gold horns and spikes)
 	for i in 6:
 		var a := i / 6.0 * TAU
 		_cone(still, c + Vector3(sin(a), 0, cos(a)) * 0.24, Vector3(sin(a), 0.25, cos(a)), 0.07, 0.22, gold)
@@ -1209,13 +1212,13 @@ static func _mat(kind: String) -> Material:
 			m.emission_enabled = true
 			m.emission = Color(0.35, 0.8, 1.0)
 			m.emission_energy_multiplier = 0.75
-		"gold":
-			m.albedo_color = Color(1.0, 0.8, 0.3)
-			m.metallic = 0.8
-			m.roughness = 0.2
+		"gold":   # (v668: less glow, so it shades like metal, not a flat yellow cut-out)
+			m.albedo_color = Color(0.98, 0.74, 0.26)
+			m.metallic = 0.85
+			m.roughness = 0.26
 			m.emission_enabled = true
-			m.emission = Color(1.0, 0.68, 0.18)
-			m.emission_energy_multiplier = 0.7
+			m.emission = Color(1.0, 0.62, 0.15)
+			m.emission_energy_multiplier = 0.22
 		"sun core":
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.albedo_color = Color(1.0, 0.95, 0.75) * 1.3
@@ -1225,7 +1228,7 @@ static func _mat(kind: String) -> Material:
 			m.roughness = 0.25
 			m.emission_enabled = true
 			m.emission = Color(0.35, 0.12, 0.6)
-			m.emission_energy_multiplier = 0.5
+			m.emission_energy_multiplier = 0.2   # (v668: a black blade under its violet rims, not one violet)
 		"void edge":
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.albedo_color = Color(0.82, 0.55, 1.0) * 1.2
@@ -1300,10 +1303,13 @@ static func _mat(kind: String) -> Material:
 			m.emission_enabled = true
 			m.emission = Color(0.2, 0.5, 0.8)
 			m.emission_energy_multiplier = 0.4
-		"white gold":
-			m.albedo_color = Color(1.0, 0.93, 0.75)
-			m.metallic = 0.7
-			m.roughness = 0.25
+		"white gold":   # (v668: lapis enamel, the Gilded arms' second colour; gold on gold read as one gold recolour)
+			m.albedo_color = Color(0.1, 0.2, 0.55)
+			m.metallic = 0.45
+			m.roughness = 0.22
+			m.emission_enabled = true
+			m.emission = Color(0.1, 0.25, 0.7)
+			m.emission_energy_multiplier = 0.25
 		"hide":
 			m.albedo_color = Color(0.22, 0.06, 0.05)
 			m.roughness = 0.6

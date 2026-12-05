@@ -129,6 +129,7 @@ static func dress(skel: Skeleton3D, key: String, wings := false, id := "", no_cl
 		"legend": _legend(skel, key)
 		"crypt": _crypt(skel, key, wings)
 	_hat(skel, key)
+	_crest(skel, key, id)
 
 
 ## v485 (review of 479, fix 9, "the item is the thing you see"): a mask worn ON THE FACE,
@@ -185,6 +186,182 @@ const FACE_Z := 0.42
 ## The wizard's hat (the Mage's own, or one borrowed): its brim hides the shoulders from the
 ## camera above, so the outfit dresses the hat too. Parts sit in the hat mesh's own space
 ## (brim about 1.05 round, the tip about 1 up), so they follow the brim when it narrows in a run.
+## Version 668 (12-critic review of 633, art: "the Mastery outfits read as colour swaps"):
+## the Mastery outfits recoloured the Knight's helm, the Barbarian's bear hat and the Rogue's
+## hood and hung small shapes on the shoulders, so seen from the run camera every tier was
+## the same head in a new colour. Each now crowns that head with a crest of its own (the
+## Mage's hat already had one, the Barbarian a helm per outfit): a plume, antlers, a moon, wings, horns, a crown, a flame, ice,
+## a flower circlet, a fin, a sun, a ram's bone horns, crystals, rings and a phoenix. Only on
+## the hero's own hat or hood: another head look worn takes the crest off.
+const CREST_ON := {"knight": "Knight_Helmet", "rogue": "Rogue_Head_Hooded"}   # (the Barbarian has a helm per outfit, HeroTops)
+
+
+static func _crest(skel: Skeleton3D, o: String, id: String) -> void:
+	if not CREST_ON.has(id):
+		return
+	var own := skel.find_child(CREST_ON[id], true, false) as MeshInstance3D
+	if own == null:
+		return
+	for n in own.get_children():
+		if str(n.name).begins_with("OutfitCrest"):
+			own.remove_child(n)
+			n.queue_free()
+	if o == "crypt" or o not in READY or not own.visible or own.mesh == null:
+		return
+	# Sized and placed from the hat's own mesh: its top middle, a head about 0.9 wide.
+	var box := own.mesh.get_aabb()
+	var fit := box.size.x / 0.9
+	var root := Node3D.new()
+	root.name = "OutfitCrest"
+	root.scale = Vector3.ONE * fit
+	root.position = Vector3(box.get_center().x, box.end.y - (0.14 if id == "rogue" else 0.05) * fit, box.get_center().z)
+	own.add_child(root)
+	var a := _m(o, "a", 0.5, 0.15)
+	var b := _m(o, "b", 0.4, 0.45)
+	var gold := _m(o, "gold", 0.3, 0.45)
+	match o:
+		"crimson":   # a tall plume combed front to back in a gold holder
+			U.cylinder(root, 0.07, 0.12, gold, Vector3(0, -0.02, 0.12))
+			for k in 6:
+				var f := float(k) / 5.0
+				var pl := U.sphere(root, 0.13, gold if k % 2 == 0 else b, Vector3(0, 0.2 + sin(f * PI) * 0.16, 0.14 - f * 0.62))
+				pl.scale = Vector3(0.45, 1.0, 1.5)
+				pl.rotation.x = -0.4 - f * 0.6
+		"forest":   # two antler branches in leaf
+			for sd in [-1.0, 1.0]:
+				var base := Vector3(sd * 0.16, 0.0, 0.0)
+				var mid := base + Vector3(sd * 0.12, 0.26, -0.02)
+				_ray(root, 0.04, 0.3, _m(o, "bark"), base, mid - base)
+				for t in 2:
+					var tip := mid + Vector3(sd * (0.08 + 0.12 * t), 0.2 - 0.06 * t, -0.04 + 0.08 * t)
+					_ray(root, 0.03, (tip - mid).length(), _m(o, "bark"), mid, tip - mid)
+					var leaf := U.sphere(root, 0.09, _m(o, "leaf_light" if t == 0 else "a", 0.6, 0.2), tip)
+					leaf.scale = Vector3(0.6, 0.25, 1.3)
+		"midnight":   # an upright silver crescent with stars at its horns
+			var moon := Node3D.new()
+			moon.position = Vector3(0, 0.22, -0.02)
+			root.add_child(moon)
+			_arc(moon, _m(o, "silver", 0.3, 0.9), Vector3.ZERO, Vector3.RIGHT, Vector3.UP, 0.2, -PI * 0.9, PI * 0.1, 9, 0.035, 0.09)
+			for sd in [-1.0, 1.0]:
+				_star(root, _m(o, "silver", 0.3, 0.9), Vector3(sd * 0.26, 0.42, -0.02), 0.09, Vector3(0, 0, 1))
+		"ivory":   # a winged helm: white feathers fanned up from each side
+			for sd in [-1.0, 1.0]:
+				for k in 4:
+					var ang := 0.35 + k * 0.28
+					var fe := U.sphere(root, 0.07, _m(o, "ermine", 0.6, 0.2) if k < 3 else b, Vector3.ZERO)
+					fe.scale = Vector3(0.35, 3.2 - k * 0.45, 0.9)
+					var dir := Vector3(sd * sin(ang), cos(ang), -0.25)
+					fe.transform = Transform3D(Basis(Quaternion(Vector3.UP, dir.normalized())) * Basis.from_scale(fe.scale), Vector3(sd * 0.36, -0.14, -0.02) + dir.normalized() * 0.2)
+		"shadow":   # two dark horns sweeping back, violet at the tips
+			for sd in [-1.0, 1.0]:
+				var p := Vector3(sd * 0.18, -0.02, 0.06)
+				var dirs := [Vector3(sd * 0.5, 1.0, -0.2), Vector3(sd * 0.2, 0.7, -1.0), Vector3(0.0, -0.1, -1.0)]
+				var r := 0.08
+				for k in 3:
+					var d: Vector3 = dirs[k]
+					_ray(root, r, 0.2, _m(o, "black", 0.5, 0.05) if k < 2 else b, p, d, r * 0.7)
+					p += d.normalized() * 0.2
+					r *= 0.7
+		"royal":   # a gold crown with five points and gems
+			var band := U.cylinder(root, 0.27, 0.1, gold, Vector3(0, -0.06, 0))
+			band.scale = Vector3(1.0, 1.0, 0.92)
+			for k in 5:
+				var ang := TAU * k / 5.0
+				var at := Vector3(sin(ang) * 0.26, 0.04, cos(ang) * 0.24)
+				_ray(root, 0.06, 0.2, gold, at, Vector3.UP)
+				U.sphere(root, 0.04, b, at + Vector3(0, 0.22, 0))
+				U.sphere(root, 0.035, _m(o, "a_light", 0.3, 0.5), at * 1.06 + Vector3(0, -0.01, 0))
+		"ember":   # a crest of flames
+			for k in 5:
+				var f := (k - 2) / 2.0
+				var h := 0.42 - absf(f) * 0.14
+				_ray(root, 0.09, h, _m(o, "fire", 0.5, 1.4), Vector3(f * 0.13, -0.02, 0.06 - absf(f) * 0.08), Vector3(f * 0.35, 1.0, -0.25))
+				_ray(root, 0.05, h * 0.6, _m(o, "fire_hot", 0.5, 1.8), Vector3(f * 0.13, 0.0, 0.1 - absf(f) * 0.08), Vector3(f * 0.35, 1.0, -0.25))
+		"frost":   # a crown of ice spikes
+			for k in 7:
+				var ang := TAU * k / 7.0
+				var at := Vector3(sin(ang) * 0.22, -0.04, cos(ang) * 0.2)
+				_ray(root, 0.06, 0.3 if k % 2 == 0 else 0.18, _m(o, "glacier", 0.2, 0.6), at, Vector3(sin(ang) * 0.4, 1.0, cos(ang) * 0.4))
+			_ray(root, 0.07, 0.42, _m(o, "ice", 0.2, 0.7), Vector3(0, 0.0, 0), Vector3.UP)
+		"rose":   # a circlet of blossoms
+			for k in 7:
+				var ang := TAU * k / 7.0
+				var at := Vector3(sin(ang) * 0.27, -0.02, cos(ang) * 0.25)
+				for pt in 5:
+					var pa := TAU * pt / 5.0
+					var petal := U.sphere(root, 0.055, _m(o, "pink", 0.6, 0.25), at + Vector3(cos(pa) * 0.055, 0.03, sin(pa) * 0.055))
+					petal.scale = Vector3(1.0, 0.5, 1.0)
+				U.sphere(root, 0.035, gold, at + Vector3(0, 0.06, 0))
+			for k in 3:
+				U.sphere(root, 0.08, _m(o, "pink" if k != 1 else "lily", 0.6, 0.25), Vector3((k - 1) * 0.1, 0.12, 0.02 - absf(k - 1) * 0.05))
+		"sea":   # a fish's fin crest, ribbed
+			for k in 7:
+				var f := float(k) / 6.0
+				_ray(root, 0.03, 0.42 - absf(f - 0.35) * 0.4, b, Vector3(0, -0.02, 0.16 - f * 0.4), Vector3(0, 1.0, -0.6 - f * 0.8))
+			var web := U.sphere(root, 0.2, a, Vector3(0, 0.14, -0.1))
+			web.scale = Vector3(0.12, 1.0, 1.3)
+		"gold":   # a sun halo standing behind the head, its rays glowing
+			var sun := Node3D.new()
+			sun.position = Vector3(0, 0.04, -0.3)
+			root.add_child(sun)
+			var t := TorusMesh.new()
+			t.inner_radius = 0.3
+			t.outer_radius = 0.36
+			var rm := MeshInstance3D.new()
+			rm.mesh = t
+			rm.material_override = _m(o, "gold", 0.3, 0.9)
+			rm.rotation.x = PI * 0.5
+			sun.add_child(rm)
+			for k in 12:
+				var ang := TAU * k / 12.0
+				var d := Vector3(cos(ang), sin(ang), 0)
+				_ray(sun, 0.04, 0.2 if k % 2 == 0 else 0.12, _m(o, "gold", 0.3, 0.9), d * 0.36, d)
+		"bone":   # a ram's horns of bone and a small skull at the brow
+			for sd in [-1.0, 1.0]:
+				var p := Vector3(sd * 0.22, -0.06, 0.0)
+				var r := 0.08
+				for k in 5:
+					var ang := k * 0.9
+					var d := Vector3(sd * cos(ang) * 0.8, sin(ang) * 0.9 + 0.2, -0.3 + sin(ang) * 0.6)
+					_ray(root, r, 0.13, _m(o, "bone", 0.6, 0.12), p, d, r * 0.82)
+					p += d.normalized() * 0.13
+					r *= 0.82
+			var sk := U.sphere(root, 0.1, _m(o, "bone", 0.6, 0.12), Vector3(0, 0.02, 0.2))
+			sk.scale = Vector3(1.0, 0.9, 0.9)
+			for sd in [-1.0, 1.0]:
+				U.sphere(root, 0.028, _m(o, "black"), Vector3(sd * 0.04, 0.03, 0.29))
+		"diamond":   # a crown of crystal shards
+			for k in 5:
+				var ang := TAU * k / 5.0 + PI
+				var at := Vector3(sin(ang) * 0.16, 0.0, cos(ang) * 0.14)
+				var h := 0.36 if k == 0 else 0.24
+				var d := Vector3(sin(ang) * 0.3, 1.0, cos(ang) * 0.3)
+				_ray(root, 0.08, h * 0.3, _m(o, "diamond_deep", 0.15, 0.7), at, -d)
+				_ray(root, 0.08, h, _m(o, "ice", 0.15, 0.8), at, d)
+		"mythic":   # two glowing rings turning over the head round an orb
+			U.sphere(root, 0.08, b, Vector3(0, 0.28, 0))
+			for k in 2:
+				var t2 := TorusMesh.new()
+				t2.inner_radius = 0.22 + 0.06 * k
+				t2.outer_radius = 0.25 + 0.06 * k
+				var ring := MeshInstance3D.new()
+				ring.mesh = t2
+				ring.material_override = _m(o, "b_glow", 0.3, 1.2)
+				ring.position = Vector3(0, 0.28, 0)
+				ring.rotation = Vector3(0.6 if k == 0 else -0.5, 0.0, 0.3 if k == 0 else -0.4)
+				root.add_child(ring)
+		"legend":   # a phoenix crest: fire feathers swept back in a fan, gold at the root
+			U.sphere(root, 0.1, gold, Vector3(0, 0.02, 0.1))
+			for k in 7:
+				var f := (k - 3) / 3.0
+				var d := Vector3(f * 0.7, 0.9 - absf(f) * 0.3, -0.7)
+				var fe := _ray(root, 0.07, 0.5 - absf(f) * 0.14, _m(o, "fire", 0.5, 1.2), Vector3(f * 0.05, 0.02, 0.08), d)
+				fe.scale = Vector3(1.0, 1.0, 0.4)
+				_ray(root, 0.035, 0.3 - absf(f) * 0.08, _m(o, "fire_hot", 0.5, 1.6), Vector3(f * 0.05, 0.06, 0.06), d)
+	FeatHeads.bake(root, "crest %s %s" % [o, id])
+	_keep(root)
+
+
 static func _wizard_hat(skel: Skeleton3D) -> MeshInstance3D:
 	for h in skel.find_children("*Mage_Hat*", "MeshInstance3D", true, false):
 		if (h as MeshInstance3D).visible:
