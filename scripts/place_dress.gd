@@ -55,6 +55,15 @@ static func dress(e: Enemy, where := "") -> bool:
 	if skel == null or skel.find_bone("head") < 0:
 		return false
 	_tint(e.visual._model, where)
+	if SKIN.has(where):
+		# Version 665 (12-critic review of 633, art: "F5 commons are helmeted skeletons, not
+		# mummies"; "the hooded wraith on F8 and F9"): in the Tomb, the Library and the Foundry
+		# the whole body wears the place, not only the head, and the archers lose the hood.
+		for mi in e.visual._model.find_children("*", "MeshInstance3D", true, false):
+			if mi.visible and (str(mi.name).ends_with("_Hood") or str(mi.name).ends_with("_Cape")):
+				mi.visible = false
+				mi.set_meta("place_hid", true)
+		e.visual.wear_overlay(_skin(where))
 	var head := _on(skel, "head")
 	head.position.y += float(HAT_LIFT.get(kind, 0.0))
 	var r := RandomNumberGenerator.new()
@@ -68,9 +77,132 @@ static func undo(e: Enemy) -> void:
 	if not e.has_meta("place_dress") or e.visual == null or e.visual._model == null:
 		return
 	e.remove_meta("place_dress")
+	e.visual.drop_overlay()
+	for mi in e.visual._model.find_children("*", "MeshInstance3D", true, false):
+		if mi.has_meta("place_hid"):
+			mi.remove_meta("place_hid")
+			mi.visible = true
 	for att in e.visual._model.find_children("PlaceDress*", "BoneAttachment3D", true, false):
 		att.get_parent().remove_child(att)
 		att.queue_free()
+
+
+## Version 665: the places whose common skeletons wear the place on the whole body: the
+## Tomb's burial linen wound from skull to toe (torn to the bone here and there, like its
+## Tomb Mummies), the Library's ink (black ink soaked down from the skull in runs, lines of
+## glowing script written along the bones), the Foundry's soot (blackened bone split by
+## glowing seams, a brass plate riveted over the ribs).
+const SKIN := ["sand", "library", "foundry"]
+
+static func _skin(where: String) -> ShaderMaterial:
+	var key := "skin_" + where
+	if _mats.has(key):
+		return _mats[key]
+	var sh := Shader.new()
+	var head := """
+shader_type spatial;
+render_mode depth_draw_never, cull_back;
+varying vec3 lp;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void vertex() {
+	// (in metres, on the body: the bands stay put as it turns and runs)
+	lp = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+}
+"""
+	match where:
+		"sand":
+			sh.code = head + """
+void fragment() {
+	float wind = lp.y * 11.0 + (lp.x * 0.9 - lp.z * 0.55) * 2.6;
+	float band = floor(wind);
+	float fr = fract(wind);
+	float seam = 1.0 - smoothstep(0.0, 0.07, fr) * (1.0 - smoothstep(0.88, 0.98, fr));
+	float ang = atan(lp.z, lp.x);
+	float torn = step(0.84, hash(vec2(band, floor(ang * 1.6 + band * 0.7))));
+	float stain = smoothstep(0.6, 0.98, hash(floor(lp.xz * 7.0) + band * 0.13));
+	vec3 linen = vec3(0.78, 0.69, 0.53) * (0.86 + 0.14 * hash(vec2(band, 1.0)));
+	linen = mix(linen, vec3(0.55, 0.44, 0.3), stain * 0.45);
+	vec3 col = mix(linen, vec3(0.33, 0.24, 0.15), seam * 0.75);
+	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	col *= 1.0 - 0.45 * smoothstep(0.5, 0.95, edge);
+	ALBEDO = col;
+	ROUGHNESS = 0.95;
+	EMISSION = vec3(0.3, 0.95, 0.85) * pow(edge, 2.6) * 0.25;
+	ALPHA = (1.0 - torn) * 0.97;
+}
+"""
+		"library":
+			sh.code = head + """
+void fragment() {
+	// torn pages pasted over the bones, each written in glowing script
+	vec2 q = vec2((lp.x * 0.8 + lp.z * 0.6) * 5.0, lp.y * 4.0);
+	vec2 cell = floor(q + vec2(0.5 * floor(q.y), 0.0));
+	vec2 f = fract(q + vec2(0.5 * floor(q.y), 0.0));
+	float page = step(0.42, hash(cell));
+	float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+	page *= smoothstep(0.02, 0.06, edge + 0.03 * hash(floor(q * 9.0)));
+	float rf = fract(f.y * 6.0);
+	float line = smoothstep(0.35, 0.42, rf) * (1.0 - smoothstep(0.58, 0.65, rf)) * step(0.12, f.x) * step(f.x, 0.88);
+	float glyph = step(0.38, hash(vec2(floor(f.x * 18.0) + cell.x * 31.0, floor(f.y * 6.0) + cell.y * 13.0)));
+	float script = page * line * glyph;
+	// ink run down from the skull
+	float col_x = floor((lp.x * 0.8 + lp.z * 0.6) * 26.0);
+	float run_end = 1.15 + 1.0 * hash(vec2(col_x, 3.0));
+	float ink = smoothstep(run_end - 0.05, run_end + 0.02, lp.y) * step(0.84, hash(vec2(col_x, 7.0))) * step(0.3, abs(NORMAL.y - 1.0));
+	vec3 paper = vec3(0.86, 0.78, 0.6) * (0.85 + 0.15 * hash(cell + 4.0));
+	vec3 col = mix(paper, vec3(0.25, 0.16, 0.08), script * 0.0);
+	col = mix(col, vec3(0.04, 0.035, 0.08), ink);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
+	ALBEDO = col * (1.0 - 0.4 * rim);
+	ROUGHNESS = mix(0.9, 0.2, ink);
+	EMISSION = vec3(1.0, 0.66, 0.24) * script * 1.8 * (1.0 - ink);
+	ALPHA = clamp(max(page * 0.96, ink * 0.95), 0.0, 1.0);
+}
+"""
+		"foundry":
+			sh.code = head + """
+void fragment() {
+	vec2 q = vec2((lp.x * 0.8 + lp.z * 0.6) * 7.0, lp.y * 7.0);
+	vec2 cell = floor(q);
+	vec2 f = fract(q);
+	float d = 1.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 o = vec2(float(i), float(j));
+			vec2 pnt = o + vec2(hash(cell + o), hash(cell + o + 17.3));
+			d = min(d, length(pnt - f));
+		}
+	}
+	// cracks where two cells meet
+	float d2 = 1.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 o = vec2(float(i), float(j));
+			vec2 pnt = o + vec2(hash(cell + o), hash(cell + o + 17.3));
+			float l = length(pnt - f);
+			if (l > d + 0.001) { d2 = min(d2, l); }
+		}
+	}
+	float crack = 1.0 - smoothstep(0.0, 0.07, d2 - d);
+	float soot = 0.75 + 0.25 * hash(cell);
+	// a brass plate riveted over the ribs
+	float plate = step(1.02, lp.y) * step(lp.y, 1.32);
+	vec2 rv = fract(vec2((lp.x) * 9.0, (lp.y - 1.02) * 9.0)) - 0.5;
+	float rivet = plate * (1.0 - smoothstep(0.12, 0.2, length(rv))) * step(abs(lp.y - 1.17), 0.12);
+	vec3 col = vec3(0.07, 0.06, 0.055) * soot;
+	col = mix(col, vec3(0.55, 0.38, 0.14), plate);
+	col = mix(col, vec3(0.95, 0.78, 0.4), rivet);
+	ALBEDO = col;
+	METALLIC = plate * 0.8;
+	ROUGHNESS = mix(0.9, 0.35, plate);
+	EMISSION = vec3(1.0, 0.45, 0.08) * crack * (1.0 - plate) * 1.8;
+	ALPHA = mix(0.86, 1.0, max(crack, plate));
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	_mats[key] = m
+	return m
 
 
 static func _on(skel: Skeleton3D, bone: String) -> Node3D:

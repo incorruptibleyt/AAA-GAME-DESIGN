@@ -1691,6 +1691,42 @@ func refresh_outline() -> void:
 	_set_flash(false)
 
 
+## Version 665 (art from the review of 633): a material drawn over the whole body after it
+## is built, like a look's "overlay" (the place's own skin for the common skeletons: the
+## Tomb's linen wrappings, the Library's ink, the Foundry's soot; place_dress.gd). Whatever
+## glow the body already wore is drawn after it. drop_overlay() takes it off again.
+var _pre_overlay: Material
+var _pre_under: Material
+var _wearing := false
+
+func wear_overlay(mat: Material) -> void:
+	if _wearing:
+		drop_overlay()
+	_pre_overlay = _tint_mat
+	var m: Material = mat
+	if _tint_mat != null:
+		m = mat.duplicate()
+		m.next_pass = _tint_mat
+	_pre_under = _under_rim
+	if _has_rim:
+		_under_rim = mat
+	_tint_mat = m
+	_body_overlay = true
+	_wearing = true
+	_set_flash(false)
+
+
+func drop_overlay() -> void:
+	if not _wearing:
+		return
+	_wearing = false
+	_tint_mat = _pre_overlay
+	_under_rim = _pre_under
+	_body_overlay = false
+	_pre_overlay = null
+	_set_flash(false)
+
+
 ## The body was swapped (an elite's sculpt): find the meshes and outline parts again.
 func rescan_meshes() -> void:
 	_meshes.clear()
