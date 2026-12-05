@@ -2967,6 +2967,12 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	if dead:
 		return
 	Sfx.play("hurt")
+	# Version 671 (12-critic review of 662, fix 1: "the hero flinches"): the hurt hero's body
+	# gives a step along the blow and rocks back from it, then rights itself (a bigger blow
+	# a little further), with the red flush of CharacterVisual.hit.
+	if visual and health < before:
+		var big := clampf((before - health) / maxf(max_health * 0.2, 1.0), 0.0, 1.0)
+		visual.flinch(direction, 0.22 + 0.16 * big, 0.26 + 0.14 * big)
 	if before - health >= max_health * 0.12:
 		Music.duck(7.0)
 	if Game.vibration:
