@@ -690,6 +690,24 @@ const TELL_POSES := {
 	"bash": ["Block", 0.6],                  # the Warded's shield set to charge
 }
 
+## Version 674: each move's wind-up as a body shape: [scale, lean, draw back, rise] (lean > 0
+## rears back, < 0 leans in; draw back: metres it pulls its body back from where it faces;
+## rise: metres it lifts), reached over WIND_TIME and held to the end of the tell. From the
+## game's high camera a crouch alone hardly shows, so the bodies also swell and step back.
+const WIND_TIME := 0.4
+const WIND_SHAPE := {
+	"fury": [Vector3(1.26, 1.14, 1.26), 0.28, 0.0, 0.0],     # swelling, chest out
+	"leap": [Vector3(1.28, 0.64, 1.28), -0.38, 0.3, 0.0],    # a deep crouch, drawn back to spring
+	"toss": [Vector3(1.06, 1.08, 1.06), 0.55, 0.32, 0.0],    # rearing back, the keg held high behind
+	"shards": [Vector3(1.36, 0.9, 1.36), 0.0, 0.0, 0.0],     # bulging, about to burst apart
+	"flare": [Vector3(0.9, 1.24, 0.9), 0.18, 0.0, 0.22],     # drawn up tall, lifting, the lantern high
+	"mend": [Vector3(0.9, 1.18, 0.9), 0.14, 0.0, 0.16],
+	"ward": [Vector3(1.18, 0.82, 1.18), -0.2, 0.12, 0.0],    # set low behind the shield
+	"bash": [Vector3(1.2, 0.74, 1.2), -0.44, 0.4, 0.0],      # head down, low, drawn back to charge
+}
+var _stamped := false
+
+
 func _tell(kind: String) -> void:
 	_tell_kind = kind
 	_tell_left = TELL
@@ -699,10 +717,19 @@ func _tell(kind: String) -> void:
 	if visual:
 		var p: Array = TELL_POSES[kind]
 		visual.wind_pose(str(p[0]), float(p[1]))
+	# Version 674 (12-critic review of 662, fix 2: "both moves are a slide or pop over a floor
+	# marking"; "a 0.4 s body wind-up: the Fury crouches, the Burst rears back, the Warded
+	# stamps, the Mender lifts its lantern high"): the whole body winds up (WIND_SHAPE).
+	if visual:
+		if _scale_tw:
+			_scale_tw.kill()
+		if _vis_scale == Vector3.ZERO:
+			_vis_scale = visual.scale
+		visual.scale = _vis_scale
+	_stamped = false
 	match kind:
 		"fury":
 			Sfx.play("roar", 0.22, 0.75)   # (a low growl first; the roar comes when it breaks loose)
-			_punch_scale(1.1, TELL * 0.8, 0.2)
 		"mend":
 			Sfx.play("shimmer", 0.12, 0.9)
 			Fx.magic(global_position + Vector3.UP * 0.3, col, 6)
@@ -720,6 +747,30 @@ func _tell_tick(delta: float) -> void:
 	var k := clampf(_tell_t / TELL, 0.0, 1.0)
 	if visual:
 		visual.rotation.z = sin(_tell_t * 48.0) * 0.05 * k   # (trembling harder as it builds)
+		# (v674) the body's own wind-up, eased in over the first 0.4 s and held
+		var w: Array = WIND_SHAPE.get(_tell_kind, [Vector3.ONE, 0.0, 0.0, 0.0])
+		var e := 1.0 - pow(1.0 - clampf(_tell_t / WIND_TIME, 0.0, 1.0), 2.0)
+		if _vis_scale != Vector3.ZERO:
+			visual.scale = _vis_scale * Vector3.ONE.lerp(w[0], e)
+		visual.rotation.x += float(w[1]) * e
+		if w.size() > 3:
+			visual.position.y += float(w[3]) * e
+			# (drawn back from where it faces; the model faces +Z, so back is -Z; on top of a
+			# hit's slide while one shows)
+			var back := Vector3(0, 0, -float(w[2]) * e)
+			if _recoil_left > 0.0:
+				visual.position.x += back.x
+				visual.position.z += back.z
+			else:
+				visual.position.x = back.x
+				visual.position.z = back.z
+		if _tell_kind in ["bash", "ward"] and not _stamped and _tell_t > WIND_TIME * 0.75:
+			# the Warded drops its shield to the floor and stamps
+			_stamped = true
+			Fx.dust_ring(global_position, Color(0.78, 0.74, 0.7, 0.7), 1.3, 18, 0.3)
+			Fx.shockwave(global_position, col, 1.2, 0.25)
+			Sfx.play("slam", 0.25, 1.3)
+			Game.shake(0.05)
 	match _tell_kind:
 		"fury":
 			if randf() < delta * 24.0:
@@ -737,6 +788,14 @@ func _tell_tick(delta: float) -> void:
 		if visual:
 			visual.rotation.z = 0.0
 			visual.wind_release()
+			if _recoil_left <= 0.0:
+				visual.position.x = 0.0
+				visual.position.z = 0.0
+			# (v674) and lets go: a quick stretch out of the wind-up, then its own shape
+			if _vis_scale != Vector3.ZERO:
+				_scale_tw = visual.create_tween()
+				_scale_tw.tween_property(visual, "scale", _vis_scale * Vector3(0.88, 1.2, 0.88), 0.06)
+				_scale_tw.tween_property(visual, "scale", _vis_scale, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		match kind:
 			"fury":
 				_fury()
@@ -1105,6 +1164,8 @@ func _second_go(kind: String) -> void:
 			_m2_run = LEAP_TIME
 			_flinch_left = maxf(_flinch_left, LEAP_TIME + 0.25)
 			Sfx.play("roar", 0.3, 1.4)
+			Fx.dust_ring(global_position, Color(0.78, 0.72, 0.64, 0.7), 1.2, 16, 0.3)   # (v674: the push off)
+			_leap_shadow()
 			if visual:
 				visual.attack()
 		"toss":
@@ -1134,6 +1195,11 @@ func _second_run(delta: float) -> void:
 			var k := 1.0 - clampf(_m2_run / LEAP_TIME, 0.0, 1.0)
 			var p := _m2_from.lerp(_m2_to, k)
 			move_by(Vector3(p.x - global_position.x, 0.0, p.z - global_position.z), delta)
+			if is_instance_valid(_shadow2):
+				_shadow2.global_position = Vector3(global_position.x, 0.04, global_position.z)
+				_shadow2.scale = Vector3.ONE * lerpf(0.55, 1.25, k)
+				if _m2_run <= 0.0:
+					_shadow2.queue_free()
 			if visual:
 				visual.position.y += sin(k * PI) * 1.6
 				visual.rotation.x -= 0.5 * sin(k * PI)
@@ -1159,7 +1225,22 @@ func _second_run(delta: float) -> void:
 		_m2_kind = ""
 
 
+## Version 674: a dark shadow under the leaping Fury, small as it rises, growing as it falls.
+var _shadow2: Node3D
+
+func _leap_shadow() -> void:
+	if is_instance_valid(_shadow2):
+		_shadow2.queue_free()
+	var room: Node = Room.current if is_instance_valid(Room.current) else get_parent()
+	var q := U.floor_quad(room as Node3D, Vector2(radius * 3.2, radius * 3.2), U.unlit(Color(0, 0, 0, 0.55), U.soft_circle()), Vector3.ZERO)
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.global_position = Vector3(global_position.x, 0.04, global_position.z)
+	_shadow2 = q
+
+
 func _leap_land(src: String) -> void:
+	if is_instance_valid(_shadow2):
+		_shadow2.queue_free()
 	if dead:
 		return
 	var col: Color = ELITE_MOVES.fury.col
@@ -1173,19 +1254,30 @@ func _leap_land(src: String) -> void:
 
 
 func _toss_keg(col: Color) -> void:
+	# Version 674 (12-critic review of 662, fix 2: "the Burst lobs a real keg with a sparking
+	# fuse"): a wooden keg with two iron bands and a lit fuse (it was a brown ball).
 	var keg := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.32
-	sm.height = 0.56
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.31
+	sm.bottom_radius = 0.31
+	sm.height = 0.66
 	sm.radial_segments = 10
-	sm.rings = 5
+	sm.rings = 1
 	keg.mesh = sm
-	keg.material_override = U.unlit(Color(0.45, 0.24, 0.1))
+	keg.material_override = U.unlit(Color(0.52, 0.28, 0.12))
 	keg.material_overlay = ShotLook.danger_edge()
 	keg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for y in [-0.19, 0.19]:
+		var band := U.cylinder(keg, 0.33, 0.07, U.unlit(Color(0.18, 0.17, 0.2)), Vector3(0, y - 0.03, 0))
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fuse := U.cylinder(keg, 0.035, 0.18, U.unlit(Color(0.85, 0.78, 0.6)), Vector3(0, 0.33, 0))
+	fuse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tip := U.sphere(keg, 0.08, U.unlit(Color(1.0, 0.85, 0.35)), Vector3(0, 0.53, 0))
+	tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tip.name = "Fuse"
 	var room: Node = Room.current if is_instance_valid(Room.current) else get_parent()
 	room.add_child(keg)
-	var a := global_position + Vector3.UP * (center_height * 1.6)
+	var a := global_position + Vector3.UP * (center_height * 1.15)
 	var b := _m2_to + Vector3.UP * 0.3
 	keg.global_position = a
 	var tw := keg.create_tween()
@@ -1193,13 +1285,19 @@ func _toss_keg(col: Color) -> void:
 	tw.tween_callback(keg.queue_free)
 
 
+## (v674: was 2.4 from higher up, which carried the keg off the top of the screen)
+const KEG_ARC := 1.3
+
 static func _keg_fly(k: float, keg: Node3D, a: Vector3, b: Vector3, col: Color) -> void:
 	if not is_instance_valid(keg):
 		return
-	keg.global_position = a.lerp(b, k) + Vector3.UP * sin(k * PI) * 2.4
+	keg.global_position = a.lerp(b, k) + Vector3.UP * sin(k * PI) * KEG_ARC
 	keg.rotation.x = k * 9.0
 	if randf() < 0.5:
 		Fx.magic(keg.global_position, col, 1)
+	if randf() < 0.6:   # (v674: the fuse spits sparks all the way)
+		var f := keg.get_node_or_null("Fuse") as Node3D
+		Fx.sparks(f.global_position if f else keg.global_position, Color(1.0, 0.8, 0.3))
 
 
 func _toss_land(src: String) -> void:
