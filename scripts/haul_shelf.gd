@@ -79,10 +79,15 @@ func fill(haul: Array, from_global: Vector2) -> void:
 		match kind:
 			"coins": words = "+" + Hud.thousands(int(e.get("n", 0)))
 			"look": words = ("%d %s" % [int(e.get("n", 1)), SLOT_WORD.get(slot, "LOOKS")]) if int(e.get("n", 1)) > 1 else ""
-			_: words = "x%d" % int(e.get("n", 1)) if int(e.get("n", 1)) > 1 else ""
+			_:
+				# (v661, the v660 check: a lone green star stood on the shelf with no word under
+				# it; a prize that is not a look says what it is, "LUCKY START")
+				var nm := str(e.get("name", "")).to_upper()
+				var n := int(e.get("n", 1))
+				words = ("x%d" % n if n > 1 else "") if nm == "" or kind == "armory" else (nm if n == 1 else "%s x%d" % [nm, n])
 		var tag: Label = null
 		if words != "":
-			tag = Hud.label(words, 17, Hud.GOLD if kind == "coins" else col.lightened(0.35))
+			tag = Hud.label(words, 17 if words.length() <= 9 else 14, Hud.GOLD if kind == "coins" else col.lightened(0.35))
 			tag.autowrap_mode = TextServer.AUTOWRAP_OFF
 			Hud.chunky(tag.label_settings)
 			tag.visible = false

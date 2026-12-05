@@ -77,6 +77,19 @@ func say(who: String, text: String, col: Color, pitch: float, follow: Node3D = n
 	if width > max_width:
 		_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_text.custom_minimum_size.x = max_width
+		# Version 661 (the v660 check: "on the Heroes screen a line ran to three short lines,
+		# 'No skeleton / gets past / me.'"): two lines at most, a size or two smaller if it must
+		# be, and the two lines of even length (the narrowest width that still holds it in two).
+		if font:
+			var fs := text_size
+			while fs > text_size - 4 and _lines(text, font, fs, max_width) > 2:
+				fs -= 1
+			_text.label_settings.font_size = fs
+			var n := _lines(text, font, fs, max_width)
+			var w := max_width
+			while w > 40.0 and _lines(text, font, fs, w - 6.0) <= n:
+				w -= 6.0
+			_text.custom_minimum_size.x = minf(w + 4.0, max_width)   # (a little play: the label's own wrap may measure a hair wider)
 	else:
 		_text.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_text.custom_minimum_size.x = 0.0
@@ -97,6 +110,20 @@ func say(who: String, text: String, col: Color, pitch: float, follow: Node3D = n
 	_tw = create_tween().set_ignore_time_scale(true)
 	_tw.tween_property(self, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	queue_redraw()
+
+
+## How many lines `text` takes wrapped word by word at width `w` (version 661).
+static func _lines(text: String, font: Font, fs: int, w: float) -> int:
+	var n := 1
+	var line := ""
+	for word in text.split(" ", false):
+		var t := word if line == "" else line + " " + word
+		if line != "" and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+			n += 1
+			line = word
+		else:
+			line = t
+	return n
 
 
 ## Where the tail points, on screen, when nothing is followed.

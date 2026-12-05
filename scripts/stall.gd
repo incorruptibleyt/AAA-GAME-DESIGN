@@ -15,6 +15,9 @@ const WOOD := Color(0.2, 0.12, 0.07)
 const WOOD_LIGHT := Color(0.42, 0.27, 0.14)
 
 var tint := Color(1.0, 0.62, 0.3)   # the stall's own light: amber in the Bazaar, gold in the Vault
+## v661: the plinths drawn this much of their size (the Bazaar's shelf of tomorrow's covered
+## looks stands smaller under today's).
+var zoom := 1.0
 var _cols := 3
 
 
@@ -31,7 +34,7 @@ func _notification(what: int) -> void:
 func _get_minimum_size() -> Vector2:
 	var n := _shown().size()
 	var rows := ceili(float(n) / _cols) if n > 0 else 0
-	return Vector2(0, maxf(0.0, rows * (ROW_H + GAP) - GAP + 8.0))
+	return Vector2(0, maxf(0.0, rows * (ROW_H * zoom + GAP) - GAP + 8.0))
 
 
 func _shown() -> Array:
@@ -52,11 +55,19 @@ func _lay() -> void:
 		update_minimum_size()
 	var kids := _shown()
 	var cw := (w - GAP * (cols - 1)) / cols
+	var rh := ROW_H * zoom
 	for i in kids.size():
 		var row := i / cols
 		var in_row := mini(cols, kids.size() - row * cols)
 		var x0 := (w - (in_row * cw + (in_row - 1) * GAP)) * 0.5
-		fit_child_in_rect(kids[i], Rect2(Vector2(x0 + (i % cols) * (cw + GAP), row * (ROW_H + GAP)), Vector2(cw, ROW_H)))
+		var r := Rect2(Vector2(x0 + (i % cols) * (cw + GAP), row * (rh + GAP)), Vector2(cw, rh))
+		if is_equal_approx(zoom, 1.0):
+			fit_child_in_rect(kids[i], r)
+		else:   # (drawn at its own size, scaled down into the cell)
+			var k: Control = kids[i]
+			k.position = r.position
+			k.size = r.size / zoom
+			k.scale = Vector2(zoom, zoom)
 	queue_redraw()
 
 
@@ -66,11 +77,12 @@ func _draw() -> void:
 		return
 	var rows := ceili(float(n) / _cols)
 	var glow := DropScreen._soft_glow()
+	var rh := ROW_H * zoom
 	for r in rows:
-		var top := r * (ROW_H + GAP)
-		var y := top + ROW_H - BOARD
+		var top := r * (rh + GAP)
+		var y := top + rh - BOARD
 		# the stall's back wall, lit warm behind the shelf
-		draw_texture_rect(glow, Rect2(Vector2(-size.x * 0.1, top + 10.0), Vector2(size.x * 1.2, ROW_H * 0.9)), false, Color(tint, 0.13))
+		draw_texture_rect(glow, Rect2(Vector2(-size.x * 0.1, top + 10.0), Vector2(size.x * 1.2, rh * 0.9)), false, Color(tint, 0.13))
 		# the shelf board: lit edge on top, its shade under it, two iron brackets
 		draw_rect(Rect2(Vector2(0, y), Vector2(size.x, BOARD)), WOOD_LIGHT.darkened(0.22))
 		draw_rect(Rect2(Vector2(0, y), Vector2(size.x, 3)), WOOD_LIGHT.lightened(0.3))
@@ -121,14 +133,16 @@ class Plinth extends Button:
 	func setup(title: String, cost: int, st: String, ribbon := "") -> void:
 		state = st
 		_name.text = title
-		_name.label_settings.font_color = tint.lightened(0.45) if st != "soon" else Color(0.62, 0.6, 0.66)
+		_name.label_settings.font_color = tint.lightened(0.45) if not (st in ["soon", "covered"]) else Color(0.62, 0.6, 0.66)
+		if st == "covered":
+			mouse_filter = Control.MOUSE_FILTER_IGNORE
 		for c in _price.get_children():
 			_price.remove_child(c)
 			c.queue_free()
 		match st:
-			"owned", "worn", "soon":
-				var w := {"owned": "OWNED", "worn": "WEARING", "soon": "SOON"}[st] as String
-				var l := Hud.label(w, 17, Color(0.6, 1, 0.6) if st == "worn" else (Color(0.8, 0.95, 0.8) if st == "owned" else Color(0.66, 0.62, 0.72)))
+			"owned", "worn", "soon", "covered":
+				var w := {"owned": "OWNED", "worn": "WEARING", "soon": "SOON", "covered": ribbon}[st] as String
+				var l := Hud.label(w, 26 if st == "covered" else 17, Color(0.6, 1, 0.6) if st == "worn" else (Color(0.8, 0.95, 0.8) if st == "owned" else Color(0.66, 0.62, 0.72)))   # (covered: drawn at 0.6, so 26 reads as about 16)
 				l.autowrap_mode = TextServer.AUTOWRAP_OFF
 				_price.add_child(l)
 			_:
@@ -136,7 +150,7 @@ class Plinth extends Button:
 				cost_label.text = Hud.thousands(cost)
 				if st == "poor":
 					cost_label.label_settings.font_color = Color(0.68, 0.6, 0.52)
-		if ribbon != "":
+		if ribbon != "" and st != "covered":
 			_ribbon = Hud.label(ribbon, 13, Color(0.16, 0.08, 0.02))
 			_ribbon.autowrap_mode = TextServer.AUTOWRAP_OFF
 			var sb := StyleBoxFlat.new()
@@ -230,7 +244,7 @@ class Plinth extends Button:
 	func _fit_name(room: float) -> void:
 		var s := _name.label_settings
 		var font: Font = s.font if s.font else ThemeDB.fallback_font
-		var fs := 18
+		var fs := 26 if state == "covered" else 18   # (tomorrow's shelf is drawn small: a bigger name)
 		while fs > 12 and font.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + s.outline_size > room:
 			fs -= 1
 		s.font_size = fs
@@ -252,7 +266,7 @@ class Plinth extends Button:
 		var cx := w * 0.5
 		var rx := _plinth_rx(w)
 		var ry := 9.0
-		var dim := state == "soon"
+		var dim := state in ["soon", "covered"]
 		var lit := tint if not dim else Color(0.4, 0.38, 0.46)
 		var glow := DropScreen._soft_glow()
 		# the spotlight from above, and its glow on the figure
@@ -281,6 +295,39 @@ class Plinth extends Button:
 		sb.set_border_width_all(2)
 		sb.set_corner_radius_all(9)
 		draw_style_box(sb, plate)
+		if state == "covered":
+			_cloth(cx, rx)
+
+	## Version 661 (the v660 check: "the Bazaar's three looks on one shelf over a half-empty
+	## panel"): tomorrow's look, under a cloth thrown over its plinth, a question mark on it.
+	func _cloth(cx: float, rx: float) -> void:
+		var base := TOP_Y + 5.0
+		var top := FIG_TOP + 34.0
+		var dome := rx * 0.62
+		var pts := PackedVector2Array()
+		pts.append(Vector2(cx - rx * 1.06, base))
+		for i in 13:   # up the left side, over the dome, down the right
+			var a := PI + PI * i / 12.0
+			pts.append(Vector2(cx + cos(a) * dome, top + dome + sin(a) * dome))
+		pts.append(Vector2(cx + rx * 1.06, base))
+		for i in range(8, -1, -1):   # the hem, hanging in loose folds
+			var x := cx - rx * 1.06 + rx * 2.12 * i / 8.0
+			pts.append(Vector2(x, base + (5.0 if i % 2 == 1 else 0.0)))
+		var cloth := Color(0.3, 0.15, 0.1).lerp(tint, 0.14)
+		draw_colored_polygon(pts, cloth)
+		# light from the left, shade on the right, and three folds down from the crown
+		draw_colored_polygon(PackedVector2Array([Vector2(cx - dome, top + dome), Vector2(cx - dome * 0.35, top + dome * 0.2),
+				Vector2(cx - rx * 0.4, base), Vector2(cx - rx * 1.0, base)]), Color(1, 1, 1, 0.06))
+		draw_colored_polygon(PackedVector2Array([Vector2(cx + dome * 0.45, top + dome * 0.25), Vector2(cx + dome, top + dome),
+				Vector2(cx + rx * 1.04, base), Vector2(cx + rx * 0.5, base)]), Color(0, 0, 0, 0.25))
+		for f: float in [-0.55, 0.05, 0.6]:
+			draw_line(Vector2(cx + dome * f * 0.6, top + dome * 0.5), Vector2(cx + rx * f, base + 3.0), cloth.darkened(0.35), 2.0, true)
+		var font := get_theme_default_font()
+		var q := "?"
+		var fs := 44
+		var qs := font.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		draw_string_outline(font, Vector2(cx - qs.x * 0.5, top + dome + qs.y * 0.3), q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0.06, 0.03, 0.02, 0.9))
+		draw_string(font, Vector2(cx - qs.x * 0.5, top + dome + qs.y * 0.3), q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(tint.lightened(0.3), 0.85))
 
 	func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
 		var pts := PackedVector2Array()

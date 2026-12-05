@@ -8169,6 +8169,22 @@ func _fill_shop(rows: Array, coins: int) -> void:
 				shown += 1
 		if shown > 0:
 			_armory_rows.add_child(_stall(day, coins, BAZAAR_AMBER))
+			# Version 661 (the v660 check: "three looks on one shelf over a half-empty panel"):
+			# under today's shelf, tomorrow's looks stand smaller under cloth, with the time
+			# left till the shelf turns over on their plates.
+			var cfg := Game._load_save()
+			var left := Bazaar.pool().filter(func(l: Array) -> bool: return not Bazaar.has(cfg, l[0], l[1])).size()
+			if left > 0:
+				var tm := Stall.new()
+				tm.tint = BAZAAR_AMBER
+				tm.zoom = 0.6
+				var when := Bazaar.refresh_text().trim_prefix("New looks ")
+				for i in mini(Bazaar.OFFERS, left):
+					var p := Stall.Plinth.new()
+					p.tint = BAZAAR_AMBER
+					p.setup("Tomorrow", 0, "covered", when)
+					tm.add_child(p)
+				_armory_rows.add_child(tm)
 		if shown == 0:
 			_armory_rows.add_child(label("Every look is yours!\nNew ones may come in later updates.", 20, Color(0.8, 0.8, 0.85)))
 		else:

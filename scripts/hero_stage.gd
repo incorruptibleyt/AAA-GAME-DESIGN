@@ -835,9 +835,9 @@ func _spark_burst(at: Vector3, col: Color, n: int, speed: float) -> void:
 	p.position = at
 	_moment_bits.add_child(p)
 	p.emitting = true
-	get_tree().create_timer(1.4).timeout.connect(func() -> void:
-		if is_instance_valid(p):
-			p.queue_free())
+	var pt := p.create_tween()   # (v661: bound to the sparks; a timer's lambda held them after the set was freed)
+	pt.tween_interval(1.4)
+	pt.tween_callback(p.queue_free)
 
 
 ## The Knight's keep: two banners in his colours with a gold lion's ring, and a rack of swords
@@ -1689,7 +1689,9 @@ func showcase() -> void:
 	_hold = 2.4   # (no idle move, sway or turn over it)
 	_pivot.rotation.y = _rest()
 	var ring: Color = _def.get("ring", Color(1.0, 0.8, 0.3))
-	var tw := create_tween()
+	# (v661, the v660 check: bound to its own effects, so a showcase cut short by a new set
+	# doesn't call back into freed nodes; that was an engine error on every hero switch)
+	var tw := fx.create_tween()
 	_show_tw = tw
 	match str(_def.get("id", "")):
 		"knight":
@@ -1746,7 +1748,7 @@ func _fx_ring(fx: Node3D, at: Vector3, c: Color, from: float, to: float, life: f
 	mi.position = at
 	mi.scale = Vector3(from, 0.25, from)
 	fx.add_child(mi)
-	var tw := create_tween().set_parallel()
+	var tw := mi.create_tween().set_parallel()
 	tw.tween_property(mi, "scale", Vector3(to, 0.12, to), life).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mi.material_override, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
 
@@ -1776,7 +1778,7 @@ func _fx_rocks(fx: Node3D, at: Vector3, c: Color, n: int, reach: float, life: fl
 				mi.position = at.lerp(to, k) + Vector3(0, 4.0 * up * k * (1.0 - k), 0)
 				mi.rotation = spin * k * 3.0
 				mi.scale = Vector3.ONE * (1.0 - smoothstep(0.75, 1.0, k))
-		create_tween().tween_method(fly, 0.0, 1.0, life)
+		mi.create_tween().tween_method(fly, 0.0, 1.0, life)
 
 
 ## A quick light on the stage (an OmniLight3D flaring and dying away).
@@ -1789,7 +1791,7 @@ func _fx_flash(fx: Node3D, at: Vector3, c: Color) -> void:
 	l.light_energy = 3.0
 	l.position = at
 	fx.add_child(l)
-	create_tween().tween_property(l, "light_energy", 0.0, 0.5).set_ease(Tween.EASE_OUT)
+	l.create_tween().tween_property(l, "light_energy", 0.0, 0.5).set_ease(Tween.EASE_OUT)
 
 
 ## Whirlwind: a ring of steel streaks round the spinning hero, turning fast, then gone.
@@ -1809,11 +1811,11 @@ func _fx_swoosh(fx: Node3D, y: float, r: float, k: int) -> void:
 	mi.rotation = Vector3(0.12 * (1 - 2 * k), 0, 0.08)
 	mi.scale = Vector3(1.0, 0.35, 1.0)
 	fx.add_child(mi)
-	var tw := create_tween()
+	var tw := mi.create_tween()
 	tw.tween_property(m, "albedo_color:a", 0.75, 0.15)
 	tw.tween_interval(1.1)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.3)
-	create_tween().tween_property(mi, "rotation:y", -TAU * 3.0, 1.55)
+	mi.create_tween().tween_property(mi, "rotation:y", -TAU * 3.0, 1.55)
 	# a second, fainter streak trailing it, and sparks flung off the blade's path
 	_fx_rocks(fx, Vector3(0, y, 0), Color(1.0, 0.85, 0.5), 6, r + 0.5, 0.6, true)
 
@@ -1840,7 +1842,7 @@ func _fx_meteor(fx: Node3D, at: Vector3, c: Color) -> void:
 	fx.add_child(ball)
 	var from := at + Vector3(-0.8, 3.4, -0.6)
 	ball.position = from
-	var tw := create_tween()
+	var tw := ball.create_tween()
 	tw.tween_property(ball, "position", at + Vector3(0, 0.15, 0), 0.42).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(ball):
@@ -1865,7 +1867,7 @@ func _fx_knives(fx: Node3D, at: Vector3, c: Color) -> void:
 		var to := at + Vector3(-1.5 + 0.75 * i, -0.15 + 0.08 * (i % 2), 3.2)
 		mi.position = at
 		mi.look_at_from_position(at, to, Vector3.UP)
-		var tw := create_tween()
+		var tw := mi.create_tween()
 		tw.tween_interval(0.03 * i)
 		tw.tween_property(mi, "position", to, 0.38).set_ease(Tween.EASE_IN)
 		tw.parallel().tween_property(mi.material_override, "albedo_color:a", 0.0, 0.38).set_delay(0.2)

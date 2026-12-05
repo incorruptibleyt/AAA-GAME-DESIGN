@@ -1113,7 +1113,27 @@ func _open_all() -> void:
 	for p: String in parts:
 		kept.append(p.replace(" ", "\u00a0"))
 	out.haul_text = "%d drops opened\n%s" % [all.size(), "  ·  ".join(kept)]
+	out.haul_head = "%d drops opened" % all.size()
+	out.haul_parts = kept
 	_begin_open(out)
+
+
+## `parts` joined by dots into lines no wider than `room` at size `fs`: each line holds whole
+## parts, so no line ends on a dot (version 661).
+static func pack_parts(parts: Array, font: Font, fs: int, room: float) -> String:
+	var lines: Array[String] = []
+	var line := ""
+	for p in parts:
+		var t := str(p)
+		var joined := t if line == "" else line + "  ·  " + t
+		if line != "" and font.get_string_size(joined, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			lines.append(line)
+			line = t
+		else:
+			line = joined
+	if line != "":
+		lines.append(line)
+	return "\n".join(lines)
 
 
 func _begin_open(r: Dictionary) -> void:
@@ -1527,9 +1547,16 @@ func _show_haul() -> void:
 	_head.text = "YOUR HAUL"
 	_head.label_settings.font_color = Color(1, 0.85, 0.55)
 	_rarity.text = ""
-	_prize.text = str(_result.get("haul_text", ""))
 	_prize.label_settings.font_color = Hud.GOLD
 	_prize.label_settings.font_size = 24
+	_prize.text = str(_result.get("haul_text", ""))
+	if _result.has("haul_parts"):
+		# Version 661 (the v660 check: "104 drops opened · +coins ·" wrapped with a dot left
+		# hanging at a line's end): the parts are packed into lines whole, a dot only between
+		# two parts on the same line.
+		var room := _prize.size.x if _prize.size.x > 40.0 else get_viewport_rect().size.x * 0.86
+		var font: Font = _prize.label_settings.font if _prize.label_settings.font else ThemeDB.fallback_font
+		_prize.text = str(_result.get("haul_head", "")) + "\n" + pack_parts(_result.haul_parts, font, 24, room - _prize.label_settings.outline_size * 2.0)
 	_wear.visible = false
 	_action.text = "OPEN NEXT" if _left > 0 else "DONE"
 	_fx.queue_redraw()
