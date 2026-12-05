@@ -391,5 +391,104 @@
    150
   ],
   "area": 0.01
+ },
+ "piece_bone": {
+  "clean": 1,
+  "sat": 1.15,
+  "contrast": 1.1
+ },
+ "piece_ice": {
+  "clean": 1,
+  "sat": 1.15,
+  "contrast": 1.1
+ },
+ "piece_ember": {
+  "clean": 1,
+  "sat": 1.15,
+  "contrast": 1.1,
+  "hue": [
+   0,
+   25,
+   140,
+   170
+  ],
+  "area": 0.2
+ },
+ "piece_water": {
+  "clean": 1,
+  "sat": 1.15,
+  "contrast": 1.1,
+  "hue": [
+   80,
+   100,
+   40,
+   215
+  ],
+  "area": 0.08
+ },
+ "piece_fungus": {
+  "clean": 1,
+  "sat": 1.15,
+  "contrast": 1.1,
+  "hue": [
+   85,
+   105,
+   40,
+   215
+  ],
+  "area": 0.02
+ },
+ "piece_sand": {
+  "clean": 1,
+  "sat": 1.15,
+  "contrast": 1.1
+ },
+ "piece_mine": {
+  "clean": 1,
+  "sat": 1.15,
+  "contrast": 1.1,
+  "hue": [
+   125,
+   155,
+   50,
+   150
+  ],
+  "area": 0.2
+ },
+ "piece_library": {
+  "clean": 1,
+  "sat": 1.15,
+  "contrast": 1.1,
+  "hue": [
+   12,
+   32,
+   60,
+   235
+  ],
+  "area": 0.01
+ },
+ "piece_foundry": {
+  "clean": 1,
+  "sat": 1.15,
+  "contrast": 1.1,
+  "hue": [
+   0,
+   22,
+   140,
+   170
+  ],
+  "area": 0.2
+ },
+ "piece_abyss": {
+  "clean": 1,
+  "sat": 1.15,
+  "contrast": 1.1,
+  "hue": [
+   12,
+   32,
+   110,
+   220
+  ],
+  "area": 0.02
  }
 }

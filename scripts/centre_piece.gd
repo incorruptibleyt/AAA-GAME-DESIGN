@@ -17,7 +17,8 @@ static var _made := {}
 ## Builds the place's piece standing on top of the dais at `p` (the dais's top). Returns
 ## false where the place has none (the caller puts the place's pillar there instead).
 static func build(parent: Node3D, p: Vector3, kind: String) -> bool:
-	var mesh := piece(kind)
+	var sc := sculpt(kind)
+	var mesh: Mesh = sc[0] if sc.size() > 0 else piece(kind)
 	if mesh == null:
 		return false
 	var n := Node3D.new()
@@ -30,16 +31,65 @@ static func build(parent: Node3D, p: Vector3, kind: String) -> bool:
 	# PIECE_SCALE times bigger, with a light at its heart in the place's colour.
 	mi.scale = Vector3.ONE * (PIECE_SCALE_TALL if kind == "ice" else PIECE_SCALE)
 	n.add_child(mi)
-	_extras(n, kind)
-	_heart(n, kind)
-	# Version 633 (review of 609, fix 6, "on Low the centre pieces go flat"): halos on its
-	# glowing parts and round its heart, shown while there's no glow pass
-	LowGlow.scan(mi, 4)
+	if sc.size() > 0:
+		var mats: Array = sc[1]
+		for i in mats.size():
+			if mats[i]:
+				mi.set_surface_override_material(i, mats[i])
+		PieceLife.add(n, mi, kind)   # v682: its own light and moving part
+	else:
+		_extras(n, kind)
+		_heart(n, kind)
+		# Version 633 (review of 609, fix 6, "on Low the centre pieces go flat"): halos on its
+		# glowing parts and round its heart, shown while there's no glow pass
+		LowGlow.scan(mi, 4)
 	var hc: Color = HEART.get("furnace" if P._furnace() else kind, Color(1.0, 0.8, 0.5))
 	# (v638, review of 633: the heart's halo stands back behind the piece, so the piece is seen
 	# whole in its own colours with the glow round its edges; at 5.2 m over it, it bleached it)
 	LowGlow.halo(n, Vector3.UP * 1.6, HEART_HALO, Color(hc.r, hc.g, hc.b, 0.5), HEART_PUSH)
 	return true
+
+
+## Version 682 (12-critic review of 662, fix 5: "the centre pieces are code-built blocks
+## beside sculpted bosses"): each place's piece is a sculpt now, made like the bosses (a
+## painted concept of the old piece, then image-to-3D; tools/blender/piece_prep.py fits it to
+## the old piece's size and polish_tex.py cleans its paint and makes its glow map), with its
+## own light and one moving part (PieceLife). The Furnace Catacomb keeps its built crucible;
+## `codepieces` on the command line shows the old built pieces, for side-by-side pictures.
+const SCULPT := "res://art/original/pieces/piece_%s.glb"
+const SCULPT_GLOW := {"ember": 1.3, "water": 0.35, "fungus": 1.5, "mine": 1.2, "library": 0.6, "foundry": 1.6, "abyss": 0.9}
+static var _sculpt_kind := ""
+static var _sculpt := []
+
+
+## [mesh, materials] of `kind`'s sculpt, or [] (none, or the furnace). Only the place in play
+## is kept, so a run never holds more than one sculpt's textures.
+static func sculpt(kind: String) -> Array:
+	if P._furnace() or "codepieces" in OS.get_cmdline_user_args():
+		return []
+	if kind == _sculpt_kind:
+		return _sculpt
+	_sculpt_kind = kind
+	_sculpt = []
+	var path := SCULPT % kind
+	if not ResourceLoader.exists(path):
+		return _sculpt
+	var root: Node = (load(path) as PackedScene).instantiate()
+	var found := root.find_children("*", "MeshInstance3D", true, false)
+	if found.size() > 0:
+		var mesh := (found[0] as MeshInstance3D).mesh
+		var mats := []
+		for i in mesh.get_surface_count():
+			var sm := mesh.surface_get_material(i) as StandardMaterial3D
+			if sm:
+				sm = sm.duplicate() as StandardMaterial3D
+				sm.metallic = minf(sm.metallic, 0.2)   # (no reflections in this renderer: metal reads black)
+				FoeSculpt.polish(sm, path.get_basename() + "_glow.webp", "piece_" + kind)
+				sm.emission_energy_multiplier = float(SCULPT_GLOW.get(kind, 1.0))
+			mats.append(sm)
+		_sculpt = [mesh, mats]
+	root.free()
+	return _sculpt
 
 
 const PIECE_SCALE := 1.55
