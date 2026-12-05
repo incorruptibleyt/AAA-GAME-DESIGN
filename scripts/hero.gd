@@ -962,7 +962,10 @@ func _shield_slam() -> void:
 		dn.tween_property(visual, "position:y", 0.0, 0.06).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	else:
 		_hop()
-	Game.finisher(global_position, 0.35, 0.3, Color(1, 0.95, 0.7), 0.12)
+	# (Version 663, re-review of 662: "the Slam close-up is so tight the thrown pack leaves
+	# the frame by 0.6 s": the camera eases back instead, like the other specials)
+	Game.finisher(global_position, 0.35, 0.3, Color(1, 0.95, 0.7), 0.12, false)
+	Game.camera_wide(0.9, 0.32)
 	_invulnerable = maxf(_invulnerable, 1.2)
 	_slam(slam_reach, 3.0, 14.0)
 	if perks.has("aftershock"):
@@ -1101,6 +1104,14 @@ func _meteors() -> void:
 		spots.append(nf if nf != global_position else global_position - basis.z * 3.0)
 	for i in spots.size():
 		spots[i].y = 0.0
+	# Version 663 (re-review of 662: "the Meteor's rock lands on the Mage and covers half of
+	# her"): a pack hugging her is hit from a step away, on its far side (the great rock still
+	# reaches round her, BIG_R).
+	var off := spots[0] - global_position
+	off.y = 0.0
+	if off.length() < METEOR_GAP:
+		var dir := off.normalized() if off.length() > 0.3 else Vector3(0, 0, 1)
+		spots[0] = Vector3(global_position.x, 0.0, global_position.z) + dir * METEOR_GAP
 	# (the shards: the other packs; with one pack only, they rain round its edge)
 	var rest: Array[Vector3] = spots.slice(1)
 	var ring := 0
@@ -1167,6 +1178,7 @@ const METEOR_FROM := Vector3(-1.6, 5.6, -1.4)   # where it falls from, seen from
 ## v640: the great rock: its warning, its fall (0.44 s from the release to the landing), what
 ## it hits, how big it is; and its shards: what each hits, how long each flies, and when.
 const BIG_WARN := 0.1
+const METEOR_GAP := 2.3   # v663: the great rock lands at least this far from the Mage
 const BIG_FALL := 0.34
 const BIG_R := 3.3
 const BIG_SIZE := 2.5
@@ -1262,7 +1274,10 @@ func _meteor(spot: Vector3, rest: Array[Vector3] = []) -> void:
 		_meteor_mesh = _molten_rock_mesh()
 	var body := MeshInstance3D.new()
 	body.mesh = _meteor_mesh
-	body.scale = Vector3(1.0, 0.82, 1.18) * BIG_SIZE   # (a lump, not a ball; v640: one great rock, 1.4 before)
+	# (v663: smaller the nearer the Mage it lands, so it never hides her; full size 3.6 m away)
+	var near := Vector2(spot.x - global_position.x, spot.z - global_position.z).length()
+	var size := BIG_SIZE * clampf(near / 3.6, 0.62, 1.0)
+	body.scale = Vector3(1.0, 0.82, 1.18) * size   # (a lump, not a ball; v640: one great rock, 1.4 before)
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rock.add_child(body)
 	# Version 546 (review of 539, fix 4, "the Meteor is a flat black lump"): molten rock. Dark
@@ -1277,10 +1292,14 @@ func _meteor(spot: Vector3, rest: Array[Vector3] = []) -> void:
 		glow.shadow_enabled = false
 		rock.add_child(glow)
 	# (v393: the flame trails up behind the rock, the way it came, not over its face)
-	var fl := Fx.flame(rock, Vector2(2.8, 5.0) * BIG_SIZE / 1.4, METEOR_FROM.normalized() * 0.75 * BIG_SIZE / 1.4, false, false)
+	# (v663: it comes in from the side away from the Mage, so its fall never crosses her)
+	var from_off := METEOR_FROM
+	if global_position.x < spot.x:
+		from_off.x = -from_off.x
+	var fl := Fx.flame(rock, Vector2(2.8, 5.0) * size / 1.4, from_off.normalized() * 0.75 * size / 1.4, false, false)
 	if fl:
 		fl.material_override = _arcane_fire()
-	var from := spot + METEOR_FROM
+	var from := spot + from_off
 	rock.global_position = from
 	var tw := rock.create_tween()
 	var last := [0.0]

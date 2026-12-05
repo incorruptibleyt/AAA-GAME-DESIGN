@@ -63,6 +63,17 @@ static func dress(e: Enemy, where := "") -> bool:
 			if mi.visible and (str(mi.name).ends_with("_Hood") or str(mi.name).ends_with("_Cape")):
 				mi.visible = false
 				mi.set_meta("place_hid", true)
+		# Version 663 (12-critic review of 662: "the F9 soot leaves faceless black crackle, no
+		# eyes in 3 of 3 frames"; "the skin washes out the mage's red hat and the bomber's
+		# orange, beige on a beige floor"): the eyes, the mage's hat and whatever the skeleton
+		# carries stay bare, so every skin keeps a face and its kind's colour.
+		e.visual._skin_free.clear()
+		for g in e.visual._meshes:
+			if not is_instance_valid(g):
+				continue
+			var nm := str(g.name)
+			if nm.ends_with("_Eyes") or nm.ends_with("_Hat") or not nm.begins_with("Skeleton_"):
+				e.visual._skin_free.append(g)
 		e.visual.wear_overlay(_skin(where))
 	var head := _on(skel, "head")
 	head.position.y += float(HAT_LIFT.get(kind, 0.0))
@@ -295,6 +306,7 @@ static func _m(key: String) -> Material:
 			"iron": _mats[key] = U.mat(Color(0.26, 0.25, 0.28), 0.4)
 			"rivet": _mats[key] = U.mat(Color(0.55, 0.5, 0.45), 0.35)
 			"slit": _mats[key] = U.mat(Color(1.0, 0.55, 0.15), 0.5, 3.0)
+			"lens": _mats[key] = U.unlit(Color(1.0, 0.92, 0.45))
 			"void": _mats[key] = U.mat(Color(0.1, 0.08, 0.25), 0.4, 0.15)
 			"void_star": _mats[key] = U.mat(Color(0.85, 0.82, 1.0), 0.4, 2.2)
 			"wstar": _mats[key] = U.mat(Color(0.7, 0.62, 1.0), 0.4, 2.0)
@@ -392,6 +404,11 @@ static func _head(n: Node3D, skel: Skeleton3D, where: String, r: RandomNumberGen
 			var mask := U.box(n, Vector3(0.56, 0.42, 0.1), _m("iron"), Vector3(0, 0.28, 0.4))
 			mask.rotation.x = -0.12
 			U.box(n, Vector3(0.4, 0.06, 0.04), _m("slit"), Vector3(0, 0.33, 0.46))
+			# (v663, review of 662: "faceless black crackle on a dark floor": two round goggle
+			# lenses burning yellow-white on the mask, seen from the run camera above it)
+			for sx in [-1.0, 1.0]:
+				_ball(n, 0.1, _m("iron"), Vector3(sx * 0.13, 0.36, 0.45), Vector3(1.0, 1.0, 0.5))
+				_ball(n, 0.075, _m("lens"), Vector3(sx * 0.13, 0.37, 0.49), Vector3(1.0, 1.0, 0.45))
 			for sx in [-1.0, 1.0]:
 				for sy in [-1.0, 1.0]:
 					_ball(n, 0.03, _m("rivet"), Vector3(sx * 0.23, 0.28 + sy * 0.16, 0.46))

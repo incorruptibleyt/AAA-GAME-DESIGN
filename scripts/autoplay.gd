@@ -696,6 +696,8 @@ func _process(delta: float) -> void:
 					pick = 0
 				print("[autoplay] doors: %s -> %s" % [" or ".join(Game._doors.map(func(d): return Doors.describe(d).title)), Doors.describe(Game._doors[pick]).title])
 				Game.hud._on_door(pick)
+		Game.State.UPGRADE when not Game.hud.cards_visible():
+			pass   # (Version 663: the door flight after the pick; it used to reroll here and deal the cards again over the boss)
 		Game.State.UPGRADE:
 			# Version 157: the cards are dealt and flipped over about 0.8 s, then a glint
 			# sweeps the rare ones; picture them once all that is done.

@@ -100,7 +100,13 @@ func show_look(r: Dictionary, coins: int) -> void:
 			_stage.show_hero(def)
 	var tag := "TODAY'S FEATURED LOOK"
 	if r.get("deal", false):
-		tag = "VAULT DEAL  ·  %d%% OFF TODAY" % roundi(Deals.VAULT_OFF * 100.0)
+		# (Version 663, review of 662: the Bazaar's back-room deal is a fifth off, not the
+		# Vault's quarter; the tag said "25% OFF" over 720 from 900. It names its own shelf and
+		# reads the cut from the row's own two prices.)
+		var off := Deals.BACK_ROOM_OFF if r.get("back_room", false) else Deals.VAULT_OFF
+		if int(r.get("full", 0)) > 0 and int(r.get("cost", -1)) >= 0:
+			off = 1.0 - float(r.cost) / float(r.full)
+		tag = "%s  ·  %d%% OFF TODAY" % ["BAZAAR DEAL" if r.get("back_room", false) else "VAULT DEAL", roundi(off * 100.0)]   # ("BACK ROOM DEAL" ran past the card on a 1080x1920 phone)
 	elif r.has("tag"):
 		tag = str(r.tag)
 	_tag.text = tag

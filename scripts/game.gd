@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-05zm"
+const BUILD := "2026-12-05zn"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -201,6 +201,7 @@ func chain_coins() -> float:
 	return 1.0 + (chain - 1.0) * 0.25
 var _combo_left := 0.0
 var _last_kill_at := Vector3.INF   # (v574: where the last kill in the chain fell)
+var _link_ms := -100000   # (v663: when the last chain was thrown, real time)
 
 ## Run score: every kill is worth points times the full Bone Chain.
 var score := 0
@@ -3178,11 +3179,30 @@ func camera_punch(pos: Vector3, seconds := 0.16) -> void:
 
 ## Slow motion and a close-up on the last kill of a room. Time runs at `time_scale`
 ## for `seconds` of real time.
-func finisher(pos: Vector3, time_scale: float, seconds: float, col := Color(1, 0.85, 0.5), flash := 0.35) -> void:
+## Version 663 (re-review of 662: the flight read "Foes hit 25% harder +40% coins", and "An
+## elite waits. Then a rare pick" ended without a stop): a door card's two lines as one line,
+## a second fact kept apart by a dot, two sentences both closed.
+static func flight_line(text: String) -> String:
+	var parts := text.split("\n", false)
+	if parts.is_empty():
+		return ""
+	var line := str(parts[0])
+	for i in range(1, parts.size()):
+		var p := str(parts[i])
+		line += ("  ·  " if p.begins_with("+") else " ") + p
+	if line.contains(". ") and not line.ends_with("."):
+		line += "."
+	return line
+
+
+## `close_up` false: no push-in (v663: the Shield Slam pulls back instead, so the pack it
+## throws stays in the picture).
+func finisher(pos: Vector3, time_scale: float, seconds: float, col := Color(1, 0.85, 0.5), flash := 0.35, close_up := true) -> void:
 	Engine.time_scale = time_scale
 	_hit_stop_left = maxf(_hit_stop_left, seconds)
-	_zoom_point = pos
-	_zoom_hold = seconds + 0.25
+	if close_up:
+		_zoom_point = pos
+		_zoom_hold = seconds + 0.25
 	Fx.shockwave(pos, col)
 	hud.flash(Color(1, 0.85, 0.6), flash * 0.5)   # version 213: half as strong, warm (it hid the hero)
 	Sfx.play("slam", 0.8)
@@ -5561,8 +5581,12 @@ func on_enemy_died(e: Enemy) -> void:
 		hud.callout("WARD!", Color(0.85, 0.92, 1.0), true)
 	hud.show_chain(chain)
 	# Version 574 (review of 567, fix 2): the chain you can see, kill to kill (kill_chain.gd).
-	if _combo >= 2 and chain_unlocked() and _last_kill_at.is_finite():
+	# (Version 663, re-review of 662: a Shield Slam killing a pack threw a chain between every
+	# two of its kills, all round the Knight, a heap of white links that read as "0000" over
+	# him. Kills that come together throw one chain: the first of them.)
+	if _combo >= 2 and chain_unlocked() and _last_kill_at.is_finite() and Time.get_ticks_msec() - _link_ms >= 350:
 		KillChainFx.link(_last_kill_at, e.global_position, chain)
+		_link_ms = Time.get_ticks_msec()
 	_last_kill_at = e.global_position
 	if hero:
 		hero.add_charge(0.3 if e.elite else 0.1)
@@ -5865,7 +5889,9 @@ func _room_cleared() -> void:
 
 ## One free reroll per run swaps all three cards.
 func _on_reroll() -> void:
-	if state != State.UPGRADE or rerolls <= 0 or ftue_room() < 3:
+	# (Version 663: only while the cards are up. After the pick, the doors and their flight are
+	# still a pick (UPGRADE); a reroll then dealt the cards again over the next room's fight.)
+	if state != State.UPGRADE or rerolls <= 0 or ftue_room() < 3 or not hud.cards_visible() or hud.doors_visible():
 		return
 	rerolls -= 1
 	if _pick_rng == null:
@@ -5962,7 +5988,7 @@ func _on_door_picked(i: int) -> void:
 			from = (DoorHall.current.door_rect(cam, i).get_center() / vs).lerp(Vector2(0.5, 0.5), 0.45)
 		var dd := Doors.describe(_door)
 		hud.door_flood(0.0, dd.color, from)
-		hud.door_name(str(dd.title), str(dd.text).replace("\n", " "), dd.color)   # (v643: the room's name in its light)
+		hud.door_name(str(dd.title), flight_line(str(dd.text)), dd.color)   # (v643: the room's name in its light)
 		hud.hand_off_out()   # (v610: the whole HUD goes down together as they walk in)
 		_hand_off = true
 		if _flood_tw != null and _flood_tw.is_valid():

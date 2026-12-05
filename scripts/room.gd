@@ -2490,9 +2490,23 @@ func _apply_low(on: bool) -> void:
 			var p: Vector3 = o.pos
 			if absf(p.x) > HALF_W - 0.2 or absf(p.z) > HALF_L - 0.2:
 				continue   # (a corner piece's circle is centred outside the room)
+			var long := int(o.get("long", 0))
+			if long == 2:
+				continue
 			var b := MeshInstance3D.new()
 			b.mesh = plane
 			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if long == 1:
+				# Version 663 (review of 662): a long piece (the tomb's coffin biers, the
+				# library's tables) lies along the room over two cells. Each cell threw its own
+				# square turned to the light, two hard dark diamonds on the open floor beside
+				# the bier. Now one soft box under the whole piece, square to it, just off it
+				# along the light.
+				b.material_override = box_mat
+				var mid := Vector3(p.x, BLOB_Y, p.z + CELL * 0.5) + Vector3(sd.x, 0.0, sd.z) * 0.22
+				b.transform = Transform3D(Basis.from_scale(Vector3(1.3, 1.0, CELL + 1.1)), mid)
+				_low_blobs.add_child(b)
+				continue
 			var w := float(o.r) * 2.0
 			var reach := minf(float(o.get("tall", 1.0)) * 0.55, 1.8)
 			if str(o.get("shape", "round")) == "box":
@@ -2632,6 +2646,9 @@ func _read_layout(layout: Array) -> void:
 					_add_obstacle(p, 0.62, "box", 0.95)
 					if row == 0 or col >= (layout[row - 1] as String).length() or (layout[row - 1] as String)[col] != "S":
 						PlacePlans.long_piece(self, p)
+						obstacles[-1]["long"] = 1   # (v663: the far cell carries the piece's one Low shadow)
+					else:
+						obstacles[-1]["long"] = 2
 				"B":
 					# v631 (PlacePlans): a conveyor belt across the room, built once per row,
 					# each running the other way to the one before

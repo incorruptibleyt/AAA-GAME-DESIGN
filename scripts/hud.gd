@@ -1749,6 +1749,11 @@ func _slide_tick(delta: float) -> void:
 	_hud_bot.modulate.a = 1.0 - k
 
 
+## True while the blessing cards are up.
+func cards_visible() -> bool:
+	return _cards_box != null and _cards_box.visible
+
+
 ## How far the fight HUD has slid away (0 home, 1 gone), for the robot's checks.
 func hud_away() -> float:
 	return _hud_away
@@ -6678,7 +6683,10 @@ func button_rect() -> Rect2:
 	if r.size == Vector2.ZERO:
 		return r
 	r = r.grow(10.0)
-	r.end.y = get_viewport().get_visible_rect().size.y   # (and the labels under them)
+	# (and the labels under them; Version 663: while the buttons slide back up from under the
+	# screen after a door flight they can still sit below its edge, and setting the bottom to
+	# the screen's edge then gave a box of negative height, an engine error in every boss room)
+	r.end.y = maxf(r.end.y, get_viewport().get_visible_rect().size.y)
 	return r
 
 

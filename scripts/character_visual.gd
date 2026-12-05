@@ -1207,6 +1207,7 @@ func _set_flash(on: bool) -> void:
 		hit_mat = _boss_hot_mat
 	if on and not hero_flash and not soft_flash and hit_ink.a > 0.0:
 		hit_mat = _elite_hit(hit_ink)   # (v596: an elite flashes in its own colour)
+	var raw_hit: Material = hit_mat
 	if on and _body_overlay and _tint_mat != null:
 		# Version 387 (visual review of v383, fix 7): a body drawn by its overlay (the Star
 		# Eater's night sky, the Cinder Skeleton's charring) keeps it when hit, with the flash
@@ -1253,6 +1254,15 @@ func _set_flash(on: bool) -> void:
 	for m in _marked:
 		if is_instance_valid(m):
 			m.material_overlay = _xray_mark if xray and not _dead else null
+	if _wearing and not _skin_free.is_empty():
+		# Version 663 (review of 662): the parts a place's skin leaves bare (the eyes, the
+		# mage's hat, what the skeleton carries) keep their own look under the place's
+		# linen, ink or soot, with their line and their flash.
+		var bare: Material = raw_hit if on else (_blink_material() if _blink_off else _pre_overlay)
+		var bare_lined: Material = _with_outline(bare) if outline_me and (outlines or team_line) and not _dead else bare
+		for m in _skin_free:
+			if is_instance_valid(m):
+				m.material_overlay = bare_lined if _outline_set.has(m) else bare
 	if see_through > 0:
 		# (v442: a see-through skeleton drops its ink line and glow, keeps a hit's flash)
 		for m in _meshes:
@@ -1696,6 +1706,8 @@ func refresh_outline() -> void:
 ## Tomb's linen wrappings, the Library's ink, the Foundry's soot; place_dress.gd). Whatever
 ## glow the body already wore is drawn after it. drop_overlay() takes it off again.
 var _pre_overlay: Material
+## v663: meshes a worn overlay leaves bare (set before wear_overlay).
+var _skin_free: Array[GeometryInstance3D] = []
 var _pre_under: Material
 var _wearing := false
 
