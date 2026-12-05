@@ -1192,8 +1192,16 @@ void fragment() {
 		em += page * (ink * (0.35 + 0.25 * sin(TIME * 2.0)) + ink * lines * 0.9);
 	}
 	if (finish == 0) {
-		// A plain weapon: its own colour lit at the edges, so it stands out from the floor.
-		em += c * (0.1 + edge * 0.55) + vec3(1.0, 0.97, 0.9) * sweep * 0.25;
+		// Version 669 (review of 633, art: "the heroes are a different art set from the
+		// sculpts"): a plain weapon was one flat self-lit grey, like a toy beside the
+		// sculpts' worn iron. Light painted in from above, crypt grime in blotches and fine
+		// scratches running along it; still lit at the edges, so it stands out from the floor.
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float up = smoothstep(-0.5, 0.9, nw.y);
+		al = al * mix(vec3(0.55, 0.52, 0.6), vec3(1.06, 1.03, 0.96), up);
+		al *= 1.0 - 0.3 * smoothstep(0.45, 0.85, vnoise(mpos * 3.0 + vec3(2.0)));
+		al *= 0.86 + 0.22 * vnoise(mpos * vec3(40.0, 6.0, 40.0));
+		em += c * (0.06 + edge * 0.42) + vec3(1.0, 0.97, 0.9) * sweep * 0.25;
 	}
 	if (glow.a > 0.5) {
 		// The Glow worn: its colour at the weapon's edges and in the gleam.

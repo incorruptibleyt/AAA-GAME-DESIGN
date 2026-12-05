@@ -33,15 +33,23 @@ vec3 pt_paint(vec3 a, vec3 nw, vec3 p, vec3 nv, vec4 st) {
 	// Light painted in from above, as a painter would: warm on top, cool and deep in the
 	// shade, so every fold and plate has a lit side and a dark side of its own.
 	float up = smoothstep(-0.55, 0.9, nw.y);
-	vec3 c = mix(a * vec3(0.52, 0.56, 0.74), a * vec3(1.02, 1.0, 0.94), up);
+	vec3 c = mix(a * vec3(0.5, 0.47, 0.56), a * vec3(1.02, 0.99, 0.92), up);   // (v669: warm dusk shade, the sculpts' own)
 	// A painted highlight on the edges that face the light.
 	c += a * vec3(0.13, 0.11, 0.07) * smoothstep(0.72, 0.98, nw.y) * (1.0 - clamp(dot(nv, vec3(0.0, 0.0, 1.0)), 0.0, 1.0) * 0.5);
 	// Brush strokes: soft grain stretched up and down the body, two sizes, fixed to it.
 	float g = pt_noise(p * vec3(9.0, 3.5, 9.0)) * 0.55 + pt_noise(p * vec3(22.0, 8.0, 22.0) + 3.1) * 0.45;
 	c *= 0.84 + 0.32 * g;
+	// Version 669 (review of 633, art: "the heroes are a different art set from the sculpted
+	// monsters"): the sculpts are painted worn and grimed; the heroes were spotless. Soft
+	// blotches of crypt grime, and fine chips, fixed to the body.
+	// (Skin is spared most of it: a grimy face read as a bruise.)
+	float skin = step(a.b * 1.2, a.g) * step(a.g * 1.08, a.r) * smoothstep(0.4, 0.6, a.r);
+	float dirt = pt_noise(p * 2.6 + vec3(7.0, 1.0, 3.0));
+	c *= 1.0 - 0.3 * (1.0 - skin) * smoothstep(0.42, 0.85, dirt);
+	c *= 0.9 + 0.1 * (1.0 - skin) * pt_noise(p * 23.0 + vec3(5.0));
 	// A dark line where the surface folds (screen-space bend of the normal).
 	float bend = clamp(length(fwidth(nv)) * 2.2 - 0.12, 0.0, 1.0);
-	c *= 1.0 - 0.45 * bend;
+	c *= 1.0 - 0.6 * bend;   // (v669: deeper, the sculpts' painted creases)
 	// Fuller colour.
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	return max(mix(vec3(l), c, 1.22), vec3(0.0));
