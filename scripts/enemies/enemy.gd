@@ -488,7 +488,7 @@ func make_elite(pick := "") -> void:
 		# (v648, 12-critic review of 633, fix 3: "a rim colour that stands off the floor": the
 		# faint thin edge (0.4, power 4) was lost on busy floors; a clear edge of its kind's
 		# colour, still no wash over the body)
-		visual.set_rim(Color(own, 0.72), 2.8)
+		visual.set_rim(Color(own, 0.45 if elite_move == "ward" else 0.72), 2.8)   # (v672: the Warded's pale edge dimmer)
 	else:
 		visual.set_rim(Color(own, 0.85), 2.3)
 	_pool = U.floor_quad(self, Vector2(EliteParts.SIGN, EliteParts.SIGN), EliteParts.sign_mat(elite_move), Vector3(0, 0.05, 0))

@@ -18,6 +18,15 @@ static func _burst(pos: Vector3, count: int, color: Color, size: float, speed: f
 	var world := Game.world
 	if world == null:
 		return null
+	if (shape == "soft" or shape == "shard") and near_hero(pos):
+		# Version 672 (12-critic review of 662, fix 1: "effects and dust within about 1.5 m of
+		# the hero draw faint and clear within 0.4 s"; "after a big kill a beige dust cloud
+		# covers half the screen"): dust and kill splinters on or beside the hero are fainter,
+		# smaller and gone sooner, so the hero is never lost under them. Sparks where a blow
+		# lands keep their full strength.
+		color.a *= 0.45
+		size *= 0.7
+		life = minf(life, 0.4)
 	if capped:
 		var frame := Engine.get_process_frames()
 		if frame != _burst_frame:
@@ -53,6 +62,14 @@ static func _burst(pos: Vector3, count: int, color: Color, size: float, speed: f
 	return p
 
 
+## Version 672: whether `pos` is on or beside the hero (within NEAR_HERO on the floor).
+const NEAR_HERO := 1.5
+
+static func near_hero(pos: Vector3) -> bool:
+	var hero = Game.hero
+	return hero != null and is_instance_valid(hero) and Vector2(hero.global_position.x - pos.x, hero.global_position.z - pos.z).length() < NEAR_HERO
+
+
 ## Version 576 (review of 567, fix 4: "kill puffs are round popcorn"): a kill splinters.
 ## Thin bone shards fly out every way (no round dots), and one sharp four-pointed flash in the
 ## chain's colour, which is left out when the kill is right on the hero (a pop on the hero
@@ -86,7 +103,14 @@ static func shard_tex() -> ImageTexture:
 ## Version 436 (re-review of v428, fix 7): a ring of dust thrown out flat along the ground
 ## from `pos` to about `radius` metres, the visible front of a slam's shockwave.
 static func dust_ring(pos: Vector3, color: Color, radius: float, count := 40, life := 0.45) -> void:
-	var p := _burst(pos, count, color, 1.3, radius / life * 1.25, life, 0.0, false, "soft")
+	var puff := 1.3
+	var hero = Game.hero
+	if hero != null and is_instance_valid(hero) and not near_hero(pos) \
+			and Vector2(hero.global_position.x - pos.x, hero.global_position.z - pos.z).length() < radius + NEAR_HERO:
+		# (v672: a ring rushing out over the hero is faint as it passes, like dust on the hero)
+		color.a *= 0.45
+		puff = 0.9
+	var p := _burst(pos, count, color, puff, radius / life * 1.25, life, 0.0, false, "soft")
 	if p:
 		p.direction = Vector3.RIGHT
 		p.flatness = 1.0

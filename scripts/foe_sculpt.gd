@@ -15,6 +15,10 @@ const RIM := {"lich": 0.1, "forgemaster": 0.15, "rootbinder": 0.12}
 const GLOW := {"forgemaster": 0.9, "blood_queen": 1.0, "archivist": 1.0, "elite_burst": 2.0, "elite_fury": 2.6, "elite_mender": 2.4, "elite_split": 1.8, "elite_ward": 2.0}   # (v578: elites' own parts glow)
 ## Matte sculpts: no shine (the Rootbinder's flat leaves caught the top light and went white).
 const MATTE := ["rootbinder"]
+## Version 672 (12-critic review of 662, fix 1: "a white Warded about twice the hero's size is
+## the brightest thing on screen"; "every enemy and elite darker than the hero"): sculpts whose
+## pale colours outshine the hero are painted darker (their glowing parts keep their glow).
+const SHADE := {"elite_ward": 0.52}
 ## A sculpt's own bone scales (BodyShape), e.g. sturdier legs under a huge iron chest.
 const SHAPE := {"forgemaster": {"scale": {"upperleg.l": Vector3(1.35, 1.0, 1.35), "upperleg.r": Vector3(1.35, 1.0, 1.35)}},
 	# Version 586 (582 review, art ask 6): from the run camera the Pharaoh showed only its
@@ -94,6 +98,15 @@ static func dress_skel(skel: Skeleton3D, res: String) -> bool:
 			var sm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 			sm.metallic = minf(sm.metallic, 0.2)   # no reflections in this renderer: full metal reads black
 			polish(sm, res.get_basename() + "_glow.webp", res.get_file().get_basename())
+			var k := float(SHADE.get(res.get_file().get_basename(), 1.0))
+			if k < 1.0:
+				sm.albedo_color = Color(sm.albedo_color.r * k, sm.albedo_color.g * k, sm.albedo_color.b * k, sm.albedo_color.a)
+				sm.rim = minf(sm.rim, 0.12)
+				# (and no glassy white sheen: the painted gloss map and the specular kept the
+				# armour's highlights white even with the paint darker)
+				sm.roughness_texture = null
+				sm.roughness = 0.9
+				sm.metallic_specular = 0.15
 			mi.set_surface_override_material(i, sm)
 	return true
 
