@@ -140,6 +140,12 @@ var _race_count := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if "wordcheck" in OS.get_cmdline_user_args():
+		# Version 675: the word robot (word_check.gd) only, then quit (1 if anything failed).
+		await get_tree().create_timer(0.5).timeout
+		var fails := WordCheck.run(Game.hud)
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	for a in OS.get_cmdline_user_args():
 		if a == "god":
 			god = true

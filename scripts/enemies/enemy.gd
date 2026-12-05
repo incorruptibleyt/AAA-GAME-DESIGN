@@ -1645,8 +1645,9 @@ func _death_burst(h: Hero) -> void:
 ## Bone Splinters: three bone shards fly out of a destroyed skeleton.
 func _splinters(h: Hero) -> void:
 	var turn := randf() * TAU
-	for i in 3:
-		var d := Vector3.FORWARD.rotated(Vector3.UP, turn + TAU * i / 3.0)
+	var count := int(Upgrades.num("splinters"))
+	for i in count:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, turn + TAU * i / float(count))
 		var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 0.9 + d * 0.4, d, h.damage * 0.6 * Game.chain_damage(),
 			h.bolt_speed * 0.8, Color(0.95, 0.92, 0.8), h.bolt_size * 0.8, "Shot", "shard")
 		p.pierce = 1
@@ -1694,10 +1695,10 @@ func freeze_solid(seconds: float) -> void:
 func frost_hit(seconds: float, h: Hero) -> void:
 	if h and h.perks.has("frostbite") and _slow_left > 0.0 and _frozen_left <= 0.0:
 		_frost_hits += 1
-		if _frost_hits >= 3:
+		if _frost_hits >= int(Upgrades.num("frostbite")):
 			_frost_hits = 0
 			freeze_solid(1.5)
-			Game._teach("frostbite", "FROSTBITE: every 3rd hit on a chilled skeleton freezes it solid!")
+			Game._teach("frostbite", "FROSTBITE: %d hits on a chilled skeleton freeze it solid!" % int(Upgrades.num("frostbite")))
 	chill(seconds)
 
 
@@ -2725,11 +2726,11 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	if _slow_left > 0.0 and Game.hero and Game.hero.perks.has("deepfreeze") and amount < Actor.KILL:
 		if is_boss:
 			amount *= 1.3
-		elif health - amount <= max_health * 0.2:
+		elif health - amount <= max_health * Upgrades.pct("deepfreeze"):
 			amount = maxf(amount, health)
 			shatter = true
-	if health < max_health * 0.3 and Game.hero and Game.hero.perks.has("executioner"):
-		amount *= 1.5
+	if Game.hero and Game.hero.perks.has("executioner") and health < max_health * Upgrades.pct("executioner", 1):
+		amount *= 1.0 + Upgrades.pct("executioner")
 	if is_boss:
 		if _roar_left > 0.0:
 			amount *= ROAR_DAMAGE

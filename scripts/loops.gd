@@ -21,13 +21,13 @@ const LOOP_REROLLS := 2
 ## shade you can't hurt comes for you while you stand still, stalker.gd) and Night (the crypt goes
 ## dark and only the hero's lantern lights it). Haste and Ash are gone; Night keeps its id.
 const OMENS := [
-	{"id": "graves", "title": "Omen of Graves", "text": "Fallen skeletons burst into bone spikes a moment later", "short": "Graves burst"},
-	{"id": "stalker", "title": "Omen of the Stalker", "text": "A shade you can't hurt creeps closer while you stand still", "short": "A shade hunts you"},
-	{"id": "night", "title": "Omen of Night", "text": "The crypt goes dark: only your lantern lights the way", "short": "The crypt goes dark"},
-	{"id": "bones", "title": "Omen of Bones", "text": "Skeletons have 25% more health", "short": "Foes +25% health"},
-	{"id": "blades", "title": "Omen of Blades", "text": "Skeletons hit 25% harder", "short": "Foes hit 25% harder"},
-	{"id": "horde", "title": "Omen of the Horde", "text": "One more skeleton every wave", "short": "+1 foe every wave"},
-	{"id": "gold", "title": "Omen of Gold", "text": "Twice the elites, +50% coins"},
+	{"id": "graves", "title": "Omen of Graves", "text": "Fallen skeletons burst into bone spikes", "short": "Graves burst"},
+	{"id": "stalker", "title": "Omen of the Stalker", "text": "A shade you can't hurt creeps up while you stand still", "short": "A shade hunts you"},
+	{"id": "night", "title": "Omen of Night", "text": "The crypt goes dark: only your lantern lights it", "short": "The crypt goes dark"},
+	{"id": "bones", "title": "Omen of Bones", "text": "Skeletons have {0}% more health", "n": [25], "short": "Foes +{0}% health"},
+	{"id": "blades", "title": "Omen of Blades", "text": "Skeletons hit {0}% harder", "n": [25], "short": "Foes hit {0}% harder"},
+	{"id": "horde", "title": "Omen of the Horde", "text": "One more skeleton every wave", "short": "One more foe each wave"},
+	{"id": "gold", "title": "Omen of Gold", "text": "Twice the elites, +{0}% coins", "n": [50]},
 ]
 
 
@@ -39,6 +39,20 @@ static func loop_of(floor_num: int) -> int:
 ## True on the last floor of a loop (5, 10, 15...).
 static func loop_end(floor_num: int) -> bool:
 	return floor_num % FLOORS == 0
+
+
+## Version 675 (12-critic review of 662, fix 3): an Omen's numbers live in its "n" list,
+## shown in its words as {0} and read by the game from the same list.
+static func pct(id: String, i := 0) -> float:
+	var n: Array = get_omen(id).get("n", [])
+	if i >= n.size():
+		push_error("omen %s has no number %d" % [id, i])
+		return 0.0
+	return float(n[i]) / 100.0
+
+
+static func words(o: Dictionary, short := false) -> String:
+	return str(o.get("short", o.get("text", "")) if short else o.get("text", "")).format(o.get("n", []))
 
 
 static func get_omen(id: String) -> Dictionary:

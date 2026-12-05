@@ -27,29 +27,29 @@ const RARITIES := {
 }
 
 const LIST := [
-	{"id": "damage", "family": "bolt", "rarity": "common", "title": "Sharpened Shots", "text": "+20% damage", "max": 10},
-	{"id": "speed", "family": "bolt", "rarity": "common", "title": "Quick Draw", "text": "+15% attack speed", "max": 10},
-	{"id": "crit", "family": "bolt", "rarity": "common", "title": "Keen Eye", "text": "+15% critical hit chance", "max": 3},
-	{"id": "multishot", "family": "bolt", "rarity": "rare", "title": "Twin Shots", "text": "+1 forward shot, +40% damage", "max": 3},
-	{"id": "rear", "family": "bolt", "rarity": "rare", "title": "Eyes in the Back", "text": "+1 shot backward", "max": 1},
-	{"id": "pierce", "family": "bolt", "rarity": "rare", "title": "Piercing Shot", "text": "Shots pass through 1 more enemy", "max": 2},
-	{"id": "diagonal", "family": "bolt", "rarity": "epic", "title": "Fan of Shots", "text": "+2 shots at an angle", "max": 2},
-	{"id": "fire", "family": "flame", "rarity": "rare", "title": "Fire Shots", "text": "Hits set enemies on fire", "max": 2},
+	{"id": "damage", "family": "bolt", "rarity": "common", "title": "Sharpened Shots", "text": "+{0}% damage", "n": [20], "max": 10},
+	{"id": "speed", "family": "bolt", "rarity": "common", "title": "Quick Draw", "text": "+{0}% attack speed", "n": [15], "max": 10},
+	{"id": "crit", "family": "bolt", "rarity": "common", "title": "Keen Eye", "text": "+{0}% chance of a critical hit", "n": [15], "max": 3},
+	{"id": "multishot", "family": "bolt", "rarity": "rare", "title": "Twin Shots", "text": "+{0} shot ahead, +{1}% damage", "n": [1, 40], "max": 3},
+	{"id": "rear", "family": "bolt", "rarity": "rare", "title": "Eyes in the Back", "text": "+{0} shot behind you", "n": [1], "max": 1},
+	{"id": "pierce", "family": "bolt", "rarity": "rare", "title": "Piercing Shot", "text": "Shots go through {0} more foe", "n": [1], "max": 2},
+	{"id": "diagonal", "family": "bolt", "rarity": "epic", "title": "Fan of Shots", "text": "+{0} shots out at an angle", "n": [2], "max": 2},
+	{"id": "fire", "family": "flame", "rarity": "rare", "title": "Fire Shots", "text": "Hits set foes on fire", "max": 2},
 	# Version 307 (player panel fix 2): Kindling, Frostbite and Deep Freeze were number cards
 	# (fire twice as hot, chill twice as long, +30% damage); now each changes what happens.
 	{"id": "kindling", "family": "flame", "rarity": "common", "title": "Kindling", "text": "Burning foes leave fire behind", "max": 1, "needs": "fire"},
 	{"id": "pyre", "family": "flame", "rarity": "epic", "title": "Pyre", "text": "Burning foes explode on death", "max": 1, "needs": "fire"},
-	{"id": "frost", "family": "frost", "rarity": "rare", "title": "Frost Shots", "text": "Hits slow enemies down", "max": 1},
-	{"id": "frostbite", "family": "frost", "rarity": "common", "title": "Frostbite", "text": "3rd hit on a chilled foe freezes", "max": 1, "needs": "frost"},
-	{"id": "deepfreeze", "family": "frost", "rarity": "rare", "title": "Deep Freeze", "text": "Chilled foes shatter at 20% life", "max": 1, "needs": "frost"},
-	{"id": "vitality", "family": "bone", "rarity": "common", "title": "Vitality", "text": "+30 max health, heal 30", "max": 12},
-	{"id": "boots", "family": "bone", "rarity": "common", "title": "Swift Boots", "text": "+12% move speed", "max": 3},
-	{"id": "magnet", "family": "bone", "rarity": "common", "title": "Treasure Magnet", "text": "Hearts heal 30% more, fly to you", "max": 1},
-	{"id": "greed", "family": "bone", "rarity": "common", "title": "Golden Touch", "text": "+30% coins from skeletons", "max": 2},
-	{"id": "harvest", "family": "bone", "rarity": "rare", "title": "Bone Harvest", "text": "Kills at Chain x2 or more heal you", "max": 3},
+	{"id": "frost", "family": "frost", "rarity": "rare", "title": "Frost Shots", "text": "Hits chill foes, slowing them", "max": 1},
+	{"id": "frostbite", "family": "frost", "rarity": "common", "title": "Frostbite", "text": "{0} hits freeze a chilled foe", "n": [3], "max": 1, "needs": "frost"},
+	{"id": "deepfreeze", "family": "frost", "rarity": "rare", "title": "Deep Freeze", "text": "Chilled foes under {0}% health shatter", "n": [20], "max": 1, "needs": "frost"},
+	{"id": "vitality", "family": "bone", "rarity": "common", "title": "Vitality", "text": "+{0} max health and heal {0}", "n": [30], "max": 12},
+	{"id": "boots", "family": "bone", "rarity": "common", "title": "Swift Boots", "text": "+{0}% move speed", "n": [12], "max": 3},
+	{"id": "magnet", "family": "bone", "rarity": "common", "title": "Treasure Magnet", "text": "Hearts fly to you, heal {0}% more", "n": [30], "max": 1},
+	{"id": "greed", "family": "bone", "rarity": "common", "title": "Golden Touch", "text": "+{0}% coins from skeletons", "n": [30], "max": 2},
+	{"id": "harvest", "family": "bone", "rarity": "rare", "title": "Bone Harvest", "text": "Kills heal you at Chain x{0} or more", "n": [2], "max": 3},
 	{"id": "ward", "family": "bone", "rarity": "rare", "title": "Bone Ward", "text": "Block the first hit in every room", "max": 2},
-	{"id": "links", "family": "bone", "rarity": "rare", "title": "Long Links", "text": "Bone Chain lasts 1 second longer", "max": 1},
-	{"id": "marrow", "family": "bone", "rarity": "epic", "title": "Marrow", "text": "Chain to x4, shots pierce +1", "max": 1},
+	{"id": "links", "family": "bone", "rarity": "rare", "title": "Long Links", "text": "Your Chain lasts {0} second longer", "n": [1], "max": 1},
+	{"id": "marrow", "family": "bone", "rarity": "epic", "title": "Marrow", "text": "Chain to x{0}, shots go through {1} more", "n": [4, 1], "max": 1},
 	# Version 307 (player panel fix 2): six cards that change how a run plays, for every hero
 	# but Bouncing Shots ("heroes": only those heroes are offered it; the Knight's sword and
 	# the Barbarian's axes, which already come back off walls, have no use for it).
@@ -58,60 +58,60 @@ const LIST := [
 	{"id": "orbit", "family": "bone", "rarity": "rare", "title": "Spinning Bones", "text": "Two bone blades circle you", "max": 2},
 	{"id": "blaze_dash", "family": "flame", "rarity": "rare", "title": "Blazing Dash", "text": "Your dash leaves a trail of fire", "max": 1},
 	{"id": "phantom", "family": "bone", "rarity": "rare", "title": "Phantom Dash", "text": "Dash through foes to cut them", "max": 1},
-	{"id": "cold_snap", "family": "frost", "rarity": "rare", "title": "Cold Snap", "text": "Your special freezes foes around you", "max": 1},
+	{"id": "cold_snap", "family": "frost", "rarity": "rare", "title": "Cold Snap", "text": "Your special freezes foes nearby", "max": 1},
 	# Hero blessings: only the named hero is offered these. Version 239 (whole-game review fix
 	# 8): two of each hero's three were plain number bumps (Nimble, Backstab, Bulwark, Broad
 	# Swing, Bloodlust, Heavy Axes, Volatile Orbs, Arcane Flow). Now each one changes how that
 	# hero's own attack works (see hero.gd and projectile.gd).
-	{"id": "shadowstep", "hero": "rogue", "family": "bone", "rarity": "rare", "title": "Shadow Step", "text": "Dash leaves a knife shadow", "max": 1},
-	{"id": "ricochet", "hero": "rogue", "family": "bolt", "rarity": "rare", "title": "Ricochet", "text": "Bolts and knives bounce to 1 more", "max": 2},
-	{"id": "quiver", "hero": "rogue", "family": "bolt", "rarity": "epic", "title": "Shadow Quiver", "text": "Volley knives fly back, cutting", "max": 1},
-	{"id": "riposte", "hero": "knight", "family": "bone", "rarity": "rare", "title": "Riposte", "text": "Blocks fire back sword waves", "max": 1},
-	{"id": "cutting_wind", "hero": "knight", "family": "bolt", "rarity": "common", "title": "Cutting Wind", "text": "Swings throw a wide wave too", "max": 1},
-	{"id": "aftershock", "hero": "knight", "family": "bone", "rarity": "epic", "title": "Aftershock", "text": "Shield Slam hits twice, bigger", "max": 1},
+	{"id": "shadowstep", "hero": "rogue", "family": "bone", "rarity": "rare", "title": "Shadow Step", "text": "A shadow at your dash throws knives", "max": 1},
+	{"id": "ricochet", "hero": "rogue", "family": "bolt", "rarity": "rare", "title": "Ricochet", "text": "Your shots hop on to {0} more foe", "n": [1], "max": 2},
+	{"id": "quiver", "hero": "rogue", "family": "bolt", "rarity": "epic", "title": "Shadow Quiver", "text": "Volley knives fly back and cut", "max": 1},
+	{"id": "riposte", "hero": "knight", "family": "bone", "rarity": "rare", "title": "Riposte", "text": "Blocking throws a sword wave", "max": 1},
+	{"id": "cutting_wind", "hero": "knight", "family": "bolt", "rarity": "common", "title": "Cutting Wind", "text": "Each swing throws a wide wave too", "max": 1},
+	{"id": "aftershock", "hero": "knight", "family": "bone", "rarity": "epic", "title": "Aftershock", "text": "Shield Slam hits twice, wider", "max": 1},
 	{"id": "thunder_catch", "hero": "barbarian", "family": "bone", "rarity": "rare", "title": "Thunder Catch", "text": "Catching an axe slams the ground", "max": 1},
 	{"id": "buzzsaw", "hero": "barbarian", "family": "bolt", "rarity": "common", "title": "Buzzsaw", "text": "Axes spin far out, then return", "max": 1},
-	{"id": "whirl", "hero": "barbarian", "family": "bolt", "rarity": "epic", "title": "Endless Whirl", "text": "Longer Whirlwind, pulls foes in", "max": 1},
+	{"id": "whirl", "hero": "barbarian", "family": "bolt", "rarity": "epic", "title": "Endless Whirl", "text": "Longer Whirlwind that pulls foes in", "max": 1},
 	{"id": "burning_ground", "hero": "mage", "family": "flame", "rarity": "rare", "title": "Burning Ground", "text": "Charged orbs leave a pool of fire", "max": 1},
 	{"id": "frost_orbit", "hero": "mage", "family": "frost", "rarity": "common", "title": "Frost Orbit", "text": "Ice orbs circle you as you move", "max": 1},
 	{"id": "meteors", "hero": "mage", "family": "flame", "rarity": "epic", "title": "Meteor Storm", "text": "Meteors leave burning craters", "max": 1},
 	# Event blessings: only offered in that event's runs and hunts ("event" is its id). The
 	# Blood Moon's (version 134):
-	{"id": "bloodpact", "event": "blood_moon", "family": "moon", "rarity": "rare", "title": "Blood Pact", "text": "+30% damage, -15% max health", "max": 1},
-	{"id": "moonstep", "event": "blood_moon", "family": "moon", "rarity": "common", "title": "Moonlit Step", "text": "Dash 25% faster, +8% speed", "max": 2},
-	{"id": "shardhunter", "event": "blood_moon", "family": "moon", "rarity": "rare", "title": "Shard Hunter", "text": "Moon Surge kills drop 2 more shards", "max": 1},
-	{"id": "eclipse_heart", "event": "blood_moon", "family": "moon", "rarity": "epic", "title": "Eclipse Heart", "text": "Hit harder in a Moon Surge; kills heal", "max": 1},
+	{"id": "bloodpact", "event": "blood_moon", "family": "moon", "rarity": "rare", "title": "Blood Pact", "text": "+{0}% damage, -{1}% max health", "n": [30, 15], "max": 1},
+	{"id": "moonstep", "event": "blood_moon", "family": "moon", "rarity": "common", "title": "Moonlit Step", "text": "Dash ready {0}% sooner, +{1}% speed", "n": [25, 8], "max": 2},
+	{"id": "shardhunter", "event": "blood_moon", "family": "moon", "rarity": "rare", "title": "Shard Hunter", "text": "Moon Surge kills drop {0} more shards", "n": [2], "max": 1},
+	{"id": "eclipse_heart", "event": "blood_moon", "family": "moon", "rarity": "epic", "title": "Eclipse Heart", "text": "Moon Surge: +{0}% damage, kills heal", "n": [25], "max": 1},
 	# Frostfall's (version 246; its runs used to be offered the Moon Surge ones):
 	{"id": "hearth", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Hearthkeeper", "text": "Bigger fires that heal you", "max": 1},
-	{"id": "furs", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Thick Furs", "text": "The cold builds 40% slower", "max": 2},
+	{"id": "furs", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Thick Furs", "text": "The cold builds {0}% slower", "n": [40], "max": 2},
 	{"id": "gifthunter", "event": "frostfall", "family": "yule", "rarity": "rare", "title": "Gift Hunter", "text": "Gift thieves never get away", "max": 1},
-	{"id": "winters_heart", "event": "frostfall", "family": "yule", "rarity": "epic", "title": "Winter's Heart", "text": "You never get cold; Blizzards chill foes", "max": 1},
+	{"id": "winters_heart", "event": "frostfall", "family": "yule", "rarity": "epic", "title": "Winter's Heart", "text": "Never cold; Blizzards chill foes", "max": 1},
 	# Vault blessings: bought once with coins in the Armory, then they can turn up in runs.
-	{"id": "siphon", "vault": true, "family": "bone", "rarity": "rare", "title": "Soul Siphon", "text": "Perfect dodges heal 10", "max": 2},
-	{"id": "frozen_ground", "vault": true, "family": "frost", "rarity": "rare", "title": "Frozen Ground", "text": "Perfect dodges chill foes near", "max": 1},
-	{"id": "executioner", "vault": true, "family": "bolt", "rarity": "rare", "title": "Executioner", "text": "+50% damage to nearly dead foes", "max": 1},
+	{"id": "siphon", "vault": true, "family": "bone", "rarity": "rare", "title": "Soul Siphon", "text": "Perfect dodges heal {0}", "n": [10], "max": 2},
+	{"id": "frozen_ground", "vault": true, "family": "frost", "rarity": "rare", "title": "Frozen Ground", "text": "Perfect dodges chill foes nearby", "max": 1},
+	{"id": "executioner", "vault": true, "family": "bolt", "rarity": "rare", "title": "Executioner", "text": "Hit foes under {1}% health for +{0}%", "n": [50, 30], "max": 1},
 	{"id": "flashfire", "vault": true, "family": "flame", "rarity": "rare", "title": "Flashfire", "text": "Critical hits set foes on fire", "max": 1},
-	{"id": "splinters", "vault": true, "family": "bone", "rarity": "epic", "title": "Bone Splinters", "text": "Kills burst into 3 bone shards", "max": 1},
-	{"id": "overcharge", "vault": true, "family": "bolt", "rarity": "epic", "title": "Overcharge", "text": "+25% damage at Chain x2 or more", "max": 1},
+	{"id": "splinters", "vault": true, "family": "bone", "rarity": "epic", "title": "Bone Splinters", "text": "Kills burst into {0} bone shards", "n": [3], "max": 1},
+	{"id": "overcharge", "vault": true, "family": "bolt", "rarity": "epic", "title": "Overcharge", "text": "+{0}% damage at Chain x{1} or more", "n": [25, 2], "max": 1},
 	# Version 219 (review 4 fix 29): more Vault cards that change how a run plays, so coins
 	# have something worth saving for.
-	{"id": "opening_volley", "vault": true, "family": "bolt", "rarity": "rare", "title": "Opening Volley", "text": "Each room starts with special ready", "max": 1},
-	{"id": "last_stand", "vault": true, "family": "bone", "rarity": "rare", "title": "Last Stand", "text": "+40% damage under 30% health", "max": 1},
-	{"id": "blood_rush", "vault": true, "family": "bone", "rarity": "rare", "title": "Blood Rush", "text": "Kills at a full Chain heal you a little", "max": 1},
-	{"id": "chain_echo", "vault": true, "family": "bolt", "rarity": "epic", "title": "Chain Echo", "text": "A broken Chain keeps half its power", "max": 1},
+	{"id": "opening_volley", "vault": true, "family": "bolt", "rarity": "rare", "title": "Opening Volley", "text": "Your special starts each room ready", "max": 1},
+	{"id": "last_stand", "vault": true, "family": "bone", "rarity": "rare", "title": "Last Stand", "text": "+{0}% damage under {1}% health", "n": [40, 30], "max": 1},
+	{"id": "blood_rush", "vault": true, "family": "bone", "rarity": "rare", "title": "Blood Rush", "text": "Kills at a full Chain heal you", "max": 1},
+	{"id": "chain_echo", "vault": true, "family": "bolt", "rarity": "epic", "title": "Chain Echo", "text": "A lost Chain keeps half its power", "max": 1},
 ]
 
 const SYNERGIES := [
-	{"id": "shatter", "family": "frost", "rarity": "synergy", "title": "Shatter", "text": "Fire + Frost: chilled foes burst", "max": 1, "parts": ["fire", "frost"]},
-	{"id": "bonestorm", "family": "bolt", "rarity": "synergy", "title": "Bone Storm", "text": "Fan + Pierce: shard ring volleys", "max": 1, "parts": ["diagonal", "pierce"]},
-	{"id": "ossuary", "family": "bone", "rarity": "synergy", "title": "Ossuary", "text": "Ward + Vitality: x2 Chain refills Ward", "max": 1, "parts": ["ward", "vitality"]},
-	{"id": "wildfire", "family": "flame", "rarity": "synergy", "title": "Wildfire", "text": "Fire + Twin Shots: burning spreads", "max": 1, "parts": ["fire", "multishot"]},
-	{"id": "glacier", "family": "frost", "rarity": "synergy", "title": "Glacier", "text": "Frost + Ward: blocks freeze foes", "max": 1, "parts": ["frost", "ward"]},
-	{"id": "deadeye", "family": "bolt", "rarity": "synergy", "title": "Deadeye", "text": "Keen Eye + Pierce: crits pierce", "max": 1, "parts": ["crit", "pierce"]},
+	{"id": "shatter", "family": "frost", "rarity": "synergy", "title": "Shatter", "text": "Chilled foes burst when they die", "max": 1, "parts": ["fire", "frost"]},
+	{"id": "bonestorm", "family": "bolt", "rarity": "synergy", "title": "Bone Storm", "text": "A ring of shards every {0} volleys", "n": [3], "max": 1, "parts": ["diagonal", "pierce"]},
+	{"id": "ossuary", "family": "bone", "rarity": "synergy", "title": "Ossuary", "text": "Reaching Chain x{0} refills your Ward", "n": [2], "max": 1, "parts": ["ward", "vitality"]},
+	{"id": "wildfire", "family": "flame", "rarity": "synergy", "title": "Wildfire", "text": "Fire spreads from foe to foe", "max": 1, "parts": ["fire", "multishot"]},
+	{"id": "glacier", "family": "frost", "rarity": "synergy", "title": "Glacier", "text": "Blocking freezes foes nearby", "max": 1, "parts": ["frost", "ward"]},
+	{"id": "deadeye", "family": "bolt", "rarity": "synergy", "title": "Deadeye", "text": "Critical hits go through every foe", "max": 1, "parts": ["crit", "pierce"]},
 	# Version 308 (player panel fix 2, part 2): pairs made from version 307's new cards.
-	{"id": "thunder_bones", "family": "bolt", "rarity": "synergy", "title": "Thunder Bones", "text": "Static + Spinning Bones: bones zap", "max": 1, "parts": ["spark", "orbit"]},
-	{"id": "frost_ghost", "family": "frost", "rarity": "synergy", "title": "Frost Ghost", "text": "Phantom + Cold Snap: dash freezes", "max": 1, "parts": ["phantom", "cold_snap"]},
-	{"id": "storm_bounce", "family": "bolt", "rarity": "synergy", "title": "Storm Bounce", "text": "Bouncing + Static: bounces zap", "max": 1, "parts": ["bounce", "spark"]},
+	{"id": "thunder_bones", "family": "bolt", "rarity": "synergy", "title": "Thunder Bones", "text": "Your spinning bones zap foes", "max": 1, "parts": ["spark", "orbit"]},
+	{"id": "frost_ghost", "family": "frost", "rarity": "synergy", "title": "Frost Ghost", "text": "Dashing through foes freezes them", "max": 1, "parts": ["phantom", "cold_snap"]},
+	{"id": "storm_bounce", "family": "bolt", "rarity": "synergy", "title": "Storm Bounce", "text": "Each wall bounce zaps foes nearby", "max": 1, "parts": ["bounce", "spark"]},
 ]
 
 
@@ -133,16 +133,16 @@ static func completes(u: Dictionary, taken: Dictionary) -> Dictionary:
 ## blessing around floor 14, then the pick screen had fewer than 3 cards or none. These only
 ## fill empty slots, so they never crowd out a real blessing.
 const ENDLESS := [
-	{"id": "deep_power", "family": "bolt", "rarity": "common", "title": "Deep Power", "text": "+8% damage", "max": 999, "endless": true},
-	{"id": "deep_vigor", "family": "bone", "rarity": "common", "title": "Deep Vigor", "text": "+8% max health and heal it", "max": 999, "endless": true},
-	{"id": "deep_haste", "family": "bolt", "rarity": "common", "title": "Deep Haste", "text": "+6% attack speed", "max": 999, "endless": true},
+	{"id": "deep_power", "family": "bolt", "rarity": "common", "title": "Deep Power", "text": "+{0}% damage", "n": [8], "max": 999, "endless": true},
+	{"id": "deep_vigor", "family": "bone", "rarity": "common", "title": "Deep Vigor", "text": "+{0}% max health and heal it", "n": [8], "max": 999, "endless": true},
+	{"id": "deep_haste", "family": "bolt", "rarity": "common", "title": "Deep Haste", "text": "+{0}% attack speed", "n": [6], "max": 999, "endless": true},
 	# Version 219 (review 4 fix 30): deep cards with a choice in them. Three of these are
 	# dealt at random once the blessings run out (they were the same three every time).
-	{"id": "deep_glass", "family": "bolt", "rarity": "common", "title": "Glass Edge", "text": "+15% damage, but -6% max health", "max": 5, "endless": true},
-	{"id": "deep_pierce", "family": "bolt", "rarity": "common", "title": "Deep Pierce", "text": "Shots pierce one more skeleton", "max": 3, "endless": true},
-	{"id": "deep_ward", "family": "bone", "rarity": "common", "title": "Deep Ward", "text": "+1 Ward: blocks a hit each room", "max": 3, "endless": true},
-	{"id": "deep_steady", "family": "bone", "rarity": "common", "title": "Steady Chain", "text": "The chain fades 10% slower", "max": 5, "endless": true},
-	{"id": "deep_stride", "family": "bone", "rarity": "common", "title": "Deep Stride", "text": "+8% move speed, but -4% damage", "max": 4, "endless": true},
+	{"id": "deep_glass", "family": "bolt", "rarity": "common", "title": "Glass Edge", "text": "+{0}% damage, but -{1}% max health", "n": [15, 6], "max": 5, "endless": true},
+	{"id": "deep_pierce", "family": "bolt", "rarity": "common", "title": "Deep Pierce", "text": "Shots go through {0} more foe", "n": [1], "max": 3, "endless": true},
+	{"id": "deep_ward", "family": "bone", "rarity": "common", "title": "Deep Ward", "text": "Block {0} more hit in every room", "n": [1], "max": 3, "endless": true},
+	{"id": "deep_steady", "family": "bone", "rarity": "common", "title": "Steady Chain", "text": "Your Chain lasts {0}% longer", "n": [10], "max": 5, "endless": true},
+	{"id": "deep_stride", "family": "bone", "rarity": "common", "title": "Deep Stride", "text": "+{0}% move speed, but -{1}% damage", "n": [8, 4], "max": 4, "endless": true},
 ]
 
 
@@ -181,7 +181,7 @@ static func unlocked(u: Dictionary) -> bool:
 ## What Vitality gives on this floor (see Game.heal_scale): 30 on floor 1, 54 on floor 5,
 ## then it keeps pace with enemy hits deeper down.
 static func vitality_amount() -> float:
-	return roundf(30.0 * Game.heal_scale())
+	return roundf(num("vitality") * Game.heal_scale())
 
 
 ## A card's text, with this floor's real numbers where they change.
@@ -189,7 +189,35 @@ static func card_text(u: Dictionary) -> String:
 	if u.id == "vitality":
 		var v := int(vitality_amount())
 		return "+%d max health and heal %d" % [v, v]
-	return u.text
+	return words(u)
+
+
+## Version 675 (12-critic review of 662, fix 3: "every number read from the item's own
+## data"): a blessing's numbers live in its "n" list. Its words show them as {0}, {1}, and
+## the code that does the blessing reads the same list (num, pct), so a card can't say one
+## thing while the game does another. The word robot (word_check.gd, run by every build)
+## fails a line with a number typed in by hand, or one that runs past 2 lines on its card.
+static var _by_id := {}
+
+static func num(id: String, i := 0) -> float:
+	if _by_id.is_empty():
+		for u in LIST + SYNERGIES + ENDLESS:
+			_by_id[u.id] = u
+	var n: Array = (_by_id.get(id, {}) as Dictionary).get("n", [])
+	if i >= n.size():
+		push_error("blessing %s has no number %d" % [id, i])
+		return 0.0
+	return float(n[i])
+
+
+## A number that is a share: 20 (as in "+20% damage") is 0.2.
+static func pct(id: String, i := 0) -> float:
+	return num(id, i) / 100.0
+
+
+## The words with their numbers in.
+static func words(u: Dictionary) -> String:
+	return str(u.get("text", "")).format(u.get("n", []))
 
 
 ## The colour a card's title uses.
@@ -200,45 +228,45 @@ static func color(u: Dictionary) -> Color:
 static func apply(id: String, h: Hero) -> void:
 	h.perks[id] = h.perks.get(id, 0) + 1
 	match id:
-		"damage": h.damage *= 1.2
-		"speed": h.shots_per_second *= 1.15
-		"multishot": h.front_bolts += 1   # the forward shots share the extra damage (Hero.front_share)
-		"diagonal": h.diagonal_bolts += 1
-		"rear": h.rear_bolts += 1
-		"pierce": h.pierce += 1
-		"crit": h.crit_chance += 0.15
+		"damage": h.damage *= 1.0 + pct("damage")
+		"speed": h.shots_per_second *= 1.0 + pct("speed")
+		"multishot": h.front_bolts += int(num("multishot"))   # the forward shots share the extra damage (Hero.front_share)
+		"diagonal": h.diagonal_bolts += roundi(num("diagonal") / 2.0)   # (one each side)
+		"rear": h.rear_bolts += int(num("rear"))
+		"pierce": h.pierce += int(num("pierce"))
+		"crit": h.crit_chance += pct("crit")
 		"fire": h.burn_dps += 8.0   # (Kindling no longer doubles it: version 307)
 		"vitality":
 			var v := vitality_amount()
 			h.max_health += v
 			h.heal(v)
 		"harvest": h.harvest_heal += 2.0   # version 213: per kill it heals 1% of max health a pick
-		"marrow": h.pierce += 1   # version 213: the chain to x4 alone was weaker than a common card
+		"marrow": h.pierce += int(num("marrow", 1))   # version 213: the chain to x4 alone was weaker than a common card
 		# Version 219 (review 4 fix 30): +8% of the damage the hero had at the first deep
 		# card, added (x1.08 compounded, and the endless floors got easier the deeper you went).
-		"deep_power": h.damage += _deep_base(h, "damage") * 0.08
+		"deep_power": h.damage += _deep_base(h, "damage") * pct("deep_power")
 		"deep_vigor":
-			var add := roundf(_deep_base(h, "max_health") * 0.08)
+			var add := roundf(_deep_base(h, "max_health") * pct("deep_vigor"))
 			h.max_health += add
 			h.heal(add)
-		"deep_haste": h.shots_per_second += _deep_base(h, "shots_per_second") * 0.06
+		"deep_haste": h.shots_per_second += _deep_base(h, "shots_per_second") * pct("deep_haste")
 		# Version 219 review (Phase 0): Glass Edge and Deep Stride add a share of the base too
 		# (Glass multiplied, x4 damage after 10 picks), and Glass stops at 5.
 		"deep_glass":
-			h.damage += _deep_base(h, "damage") * 0.15
-			h.max_health = maxf(20.0, roundf(h.max_health - _deep_base(h, "max_health") * 0.06))
+			h.damage += _deep_base(h, "damage") * pct("deep_glass")
+			h.max_health = maxf(20.0, roundf(h.max_health - _deep_base(h, "max_health") * pct("deep_glass", 1)))
 			h.health = minf(h.health, h.max_health)
-		"deep_pierce": h.pierce += 1
+		"deep_pierce": h.pierce += int(num("deep_pierce"))
 		"deep_ward":
-			h.ward_max += 1
-			h.ward += 1
+			h.ward_max += int(num("deep_ward"))
+			h.ward += int(num("deep_ward"))
 		"deep_stride":
-			h.move_speed += _deep_base(h, "move_speed") * 0.08
-			h.damage -= _deep_base(h, "damage") * 0.04
-		"boots": h.move_speed *= 1.12
+			h.move_speed += _deep_base(h, "move_speed") * pct("deep_stride")
+			h.damage -= _deep_base(h, "damage") * pct("deep_stride", 1)
+		"boots": h.move_speed *= 1.0 + pct("boots")
 		"frost": h.frost = true
 		"magnet": h.magnet = 2.0
-		"greed": h.coin_bonus += 0.3
+		"greed": h.coin_bonus += pct("greed")
 		"ward":
 			h.ward_max += 1
 			h.ward += 1
@@ -248,12 +276,12 @@ static func apply(id: String, h: Hero) -> void:
 		# h.perks: hero.gd and projectile.gd look them up, so a saved run brings them back
 		# with no number of their own to save.)
 		"bloodpact":
-			h.damage *= 1.3
-			h.max_health = roundf(h.max_health * 0.85)
+			h.damage *= 1.0 + pct("bloodpact")
+			h.max_health = roundf(h.max_health * (1.0 - pct("bloodpact", 1)))
 			h.health = minf(h.health, h.max_health)
 		"moonstep":
-			h.dash_cooldown_time *= 0.75
-			h.move_speed *= 1.08
+			h.dash_cooldown_time *= 1.0 - pct("moonstep")
+			h.move_speed *= 1.0 + pct("moonstep", 1)
 
 
 ## Pick up to `count` different blessings the hero can still take. Rarer cards are

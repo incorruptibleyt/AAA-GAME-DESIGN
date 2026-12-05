@@ -6,7 +6,6 @@ extends Node3D
 
 ## Before the floor's growth (Game.heart_mult) and Treasure Magnet.
 const HEAL := 12.0
-const MAGNET_HEAL := 1.3
 const MAGNET_RANGE := 2.6
 const COIN_MAGNET_RANGE := 3.6
 
@@ -156,7 +155,7 @@ void fragment() {
 
 ## What one heart heals. Treasure Magnet's hearts heal 30% more.
 static func heart_heal(hero: Hero) -> float:
-	return HEAL * Game.heart_mult() * (MAGNET_HEAL if hero.magnet > 1.0 else 1.0)
+	return HEAL * Game.heart_mult() * (1.0 + Upgrades.pct("magnet") if hero.magnet > 1.0 else 1.0)
 
 
 ## Collect everything at once (before leaving a room), so nothing is lost.

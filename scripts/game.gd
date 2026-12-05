@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-05zt"
+const BUILD := "2026-12-05zu"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -162,7 +162,7 @@ var _combo := 0
 var chain := 1.0
 
 func chain_max() -> float:
-	return 4.0 if hero and hero.perks.has("marrow") else 3.0
+	return Upgrades.num("marrow") if hero and hero.perks.has("marrow") else 3.0
 
 
 ## Version 220 (v219 review): a "full chain" for the special's refund and Blood Rush is x3 for
@@ -171,15 +171,15 @@ const CHAIN_FULL := 3.0
 
 
 func chain_time() -> float:
-	var t := 3.5 if hero and hero.perks.has("links") else 2.5
+	var t := 2.5 + (Upgrades.num("links") if hero and hero.perks.has("links") else 0.0)
 	if curses.has("longlinks"):
-		t += 1.5
+		t += Curses.num("longlinks")
 	if curses.has("fragile"):
 		t *= 0.5
 	if _hourglass_out:
 		t *= 0.4
 	if hero:
-		t *= pow(1.1, int(hero.perks.get("deep_steady", 0)))   # v219: Steady Chain
+		t *= pow(1.0 + Upgrades.pct("deep_steady"), int(hero.perks.get("deep_steady", 0)))   # v219: Steady Chain
 	return t
 
 
@@ -187,12 +187,12 @@ func chain_time() -> float:
 ## was a quarter, x1.5, and the chain felt like a score meter more than a weapon).
 func chain_damage() -> float:
 	var d := 1.0 + (chain - 1.0) * 0.35
-	if hero and hero.perks.has("last_stand") and hero.health < hero.max_health * 0.3:
-		d *= 1.4   # Last Stand (a Vault card, v219)
-	if chain >= 2.0 and hero and hero.perks.has("overcharge"):
-		d *= 1.25   # Overcharge
+	if hero and hero.perks.has("last_stand") and hero.health < hero.max_health * Upgrades.pct("last_stand", 1):
+		d *= 1.0 + Upgrades.pct("last_stand")   # Last Stand (a Vault card, v219)
+	if hero and hero.perks.has("overcharge") and chain >= Upgrades.num("overcharge", 1):
+		d *= 1.0 + Upgrades.pct("overcharge")   # Overcharge
 	if surge > 0.5 and hero and hero.perks.has("eclipse_heart"):
-		d *= 1.25   # Eclipse Heart (a Blood Moon blessing)
+		d *= 1.0 + Upgrades.pct("eclipse_heart")   # Eclipse Heart (a Blood Moon blessing)
 	return d
 
 
@@ -1495,7 +1495,7 @@ func health_scale() -> float:
 	var f := strength_floor()
 	return heroic_mult() * pow(1.55, mini(f, 4) - 1) * pow(1.6, clampi(f - 4, 0, 1)) \
 		* pow(1.45, clampi(f - 5, 0, 5)) * pow(1.25, clampi(f - 10, 0, 5)) \
-		* pow(1.12, maxi(f - 15, 0)) * pow(1.25, _omen("bones"))
+		* pow(1.12, maxi(f - 15, 0)) * pow(1.0 + Loops.pct("bones"), _omen("bones"))
 	# (v219 fix 30 made it 35% a floor past 15. Version 283, Tweaks report #2: with the damage
 	# cards maxed by then, that made floor 20 skeletons take 21 s each, a slog, not a danger.
 	# Now 12% a floor, and damage_scale makes them hit harder instead.)
@@ -1519,22 +1519,19 @@ func damage_scale() -> float:
 	# (Version 283, Tweaks report #2: +30% a floor more past floor 15, so the deep end stays
 	# deadly through danger instead of long fights.)
 	return (1.0 + 0.35 * (f - 1) + 0.15 * maxi(f - 5, 0) + 0.3 * maxi(f - 15, 0)) * (1.25 if _hourglass_out else 1.0) \
-		* pow(1.25, _omen("blades")) * newcomer_mult() * heroic_mult()
+		* pow(1.0 + Loops.pct("blades"), _omen("blades")) * newcomer_mult() * heroic_mult()
 
 
 ## Heroic (a free curse after the floor 5 boss, version 151): skeletons and bosses have 35%
-## more health and hit 35% harder, and coins come 50% faster.
-const HEROIC_MULT := 1.35
-const HEROIC_COINS := 1.5
-
-
+## more health and hit 35% harder, and coins come 50% faster (v675: both numbers are the
+## Curse's own, curses.gd).
 func heroic_mult() -> float:
-	return HEROIC_MULT if curses.has("heroic") else 1.0
+	return 1.0 + Curses.pct("heroic") if curses.has("heroic") else 1.0
 
 
 ## "  (Heroic +50%)" after the run's coins on the end screens.
 func _heroic_tag() -> String:
-	return "  (Heroic +50%%)" if curses.has("heroic") else ""
+	return "  (Heroic +%d%%)" % roundi(Curses.num("heroic", 1)) if curses.has("heroic") else ""
 
 
 ## Version 152 (Heroic polish): is Heroic switched on for the next run? (The title's PLAY
@@ -1634,13 +1631,13 @@ func _note_floor_one(cfg: ConfigFile, won: bool) -> void:
 
 
 func speed_scale() -> float:
-	return minf(1.3, 1.0 + 0.05 * (strength_floor() - 1)) * (1.2 if curses.has("restless") else 1.0) * (1.25 if curses.has("frenzy") else 1.0)
+	return minf(1.3, 1.0 + 0.05 * (strength_floor() - 1)) * (1.0 + Curses.pct("restless") if curses.has("restless") else 1.0) * (1.0 + Curses.pct("frenzy") if curses.has("frenzy") else 1.0)
 
 
 ## Daily Crypt rules and Omens that change coins and hearts.
 func coin_mult() -> float:
 	var treasure := 1.0 + Doors.TREASURE_COINS if _door.get("kind", "") == "treasure" else 1.0
-	return (1.5 if curses.has("rich") else 1.0) * (HEROIC_COINS if curses.has("heroic") else 1.0) * pow(1.5, _omen("gold")) * treasure \
+	return (1.0 + Curses.pct("rich") if curses.has("rich") else 1.0) * (1.0 + Curses.pct("heroic", 1) if curses.has("heroic") else 1.0) * pow(1.0 + Loops.pct("gold"), _omen("gold")) * treasure \
 		* (1.0 + Doors.CURSED_COINS if _curse_omen != "" else 1.0)
 
 
@@ -4054,11 +4051,11 @@ func _apply_armory() -> void:
 		hero.max_health = roundf(hero.max_health * 0.5)
 		hero.health = minf(hero.health, hero.max_health)
 	if curses.has("glass"):
-		hero.damage *= 1.5
-		hero.max_health = roundf(hero.max_health * 0.7)
+		hero.damage *= 1.0 + Curses.pct("glass")
+		hero.max_health = roundf(hero.max_health * (1.0 - Curses.pct("glass", 1)))
 		hero.health = minf(hero.health, hero.max_health)
 	if curses.has("dice"):
-		rerolls = 3
+		rerolls = int(Curses.num("dice"))
 	if curses.has("narrow"):
 		rerolls = 0
 
@@ -4808,7 +4805,7 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	_boss_room_won = false
 	_boss_lost = 0.0
 	_hourglass_out = false
-	_hourglass_left = Curses.HOURGLASS_BOSS if index == _run.size() - 1 else Curses.HOURGLASS_ROOM
+	_hourglass_left = Curses.HOURGLASS_BOSS if index == _run.size() - 1 else Curses.num("hourglass")
 	hud.set_timer(_hourglass_left if spawn_enemies and curses.has("hourglass") else -1.0)
 	# Version 425 (re-review of v420, fix 8): each combat room takes one of three plans (an
 	# open hall, an aisle of low walls, a shrine in the middle), so a floor's rooms differ.
@@ -5516,7 +5513,7 @@ func _kill_points(e: Enemy) -> float:
 	if curses.has("frenzy"):
 		p *= 2.0
 	if curses.has("swarm"):
-		p *= 1.5
+		p *= 1.0 + Curses.pct("swarm")
 	return p
 
 
@@ -5563,7 +5560,7 @@ func on_enemy_died(e: Enemy) -> void:
 		var in_surge := surge > 0.5 or Blizzard.blowing()   # v243: a Blizzard pays like a Surge
 		var n := (Events.ELITE_SHARDS if e.elite else 0) + (Events.SURGE_SHARDS if in_surge else 0)
 		if in_surge and hero and (hero.perks.has("shardhunter") or hero.perks.has("gifthunter")):
-			n += 2   # Shard Hunter, Gift Hunter (Frostfall)
+			n += int(Upgrades.num("shardhunter"))   # Shard Hunter, Gift Hunter (Frostfall)
 		if in_surge and hero and hero.perks.has("eclipse_heart") and not hero.dead:
 			hero.heal(1.0)   # Eclipse Heart
 		if n > 0:
@@ -5585,7 +5582,7 @@ func on_enemy_died(e: Enemy) -> void:
 	score += roundi(_kill_points(e) * chain * _score_mult)
 	_feat_check()
 	# Ossuary: hitting Chain x2 recharges a Bone Ward.
-	if before < 2.0 and chain >= 2.0 and hero and hero.perks.has("ossuary") and hero.ward < hero.ward_max:
+	if hero and hero.perks.has("ossuary") and before < Upgrades.num("ossuary") and chain >= Upgrades.num("ossuary") and hero.ward < hero.ward_max:
 		hero.ward += 1
 		Fx.magic(hero.center(), Color(0.8, 0.9, 1.0), 20)
 		hud.callout("WARD!", Color(0.85, 0.92, 1.0), true)
@@ -6247,7 +6244,7 @@ func _win() -> void:
 	if race_new:
 		news.append("CRYPT RACE unlocked! Find it in MODES.")
 	if heroic_new:
-		news.append("Heroic Curse open: +50% coins!")
+		news.append("Heroic Curse unlocked: +%d%% coins!" % roundi(Curses.num("heroic", 1)))
 	for m: Dictionary in rewards:
 		news.append("New reward: %s!" % m.title)
 	var today := _today_lines().strip_edges()
@@ -8036,7 +8033,7 @@ func _show_curses() -> void:
 	var rows := []
 	for c: Dictionary in Curses.LIST:
 		var shut := not Curses.unlocked(c.id, cfg)
-		rows.append({"id": c.id, "title": c.title, "text": "Beat the floor %d boss to open it" % Curses.unlock_boss(c.id) if shut else c.text,
+		rows.append({"id": c.id, "title": c.title, "text": "Beat the floor %d boss to open it" % Curses.unlock_boss(c.id) if shut else Curses.words(c),
 			"level": c.level, "on": on.has(c.id), "locked": shut or not Curses.available(c.id, owned),
 			"lock": "LOCKED" if shut else "PASS", "gold": c.id == "heroic"})
 	var hero_id := _trial_hero if _trial_hero != "" else Heroes.selected(cfg)
@@ -8540,7 +8537,7 @@ func _show_daily() -> void:
 	var rules := []
 	for id in Curses.daily_rules():
 		var r := Curses.get_curse(id)
-		rules.append({"id": id, "title": r.title, "text": r.text, "kind": r.get("kind", "harm")})
+		rules.append({"id": id, "title": r.title, "text": Curses.words(r), "kind": r.get("kind", "harm")})
 	var used := Curses.official_used(cfg)
 	var best := Curses.daily_best(cfg)
 	var status := "Your Official run is ready.\nOnly that one counts!"
@@ -8718,7 +8715,7 @@ func _armory_rows() -> Array:
 	var cfg := _load_save()
 	var rows := []
 	for u: Dictionary in Armory.LIST:
-		rows.append({"id": u.id, "title": u.title, "text": u.text, "level": Armory.level(cfg, u.id),
+		rows.append({"id": u.id, "title": u.title, "text": Armory.words(u), "level": Armory.level(cfg, u.id),
 			"max": u.max, "cost": Armory.next_cost(cfg, u)})
 	if Drops.armory_full(cfg):
 		var left := Drops.buys_left(cfg, Curses.today())
@@ -8736,7 +8733,7 @@ func _armory_rows() -> Array:
 	for v: Dictionary in Armory.VAULT:
 		var u := Upgrades.get_def(v.id)
 		var has := Armory.vault_has(cfg, v.id)
-		rows.append({"id": v.id, "title": u.title, "text": u.text, "level": 1 if has else 0, "max": 1,
+		rows.append({"id": v.id, "title": u.title, "text": Upgrades.words(u), "level": 1 if has else 0, "max": 1,
 			"cost": -1 if has else int(v.cost), "vault": u})
 	# The Bone Bazaar (version 152): today's three looks.
 	var day := str(cfg.get_value(Bazaar.SECTION, "day", ""))

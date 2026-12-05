@@ -75,13 +75,13 @@ static func describe(door: Dictionary, rerolls := -1) -> Dictionary:
 			return {"title": "Shrine", "text": text, "color": Color(0.6, 0.75, 1.0),
 				"icon": "door_shrine", "family": "bolt"}
 		"champion":
-			return {"title": "Champion's Door", "text": "An elite waits.\nThen a rare pick",
+			return {"title": "Champion's Door", "text": "Beat an elite\nfor a rare pick",
 				"color": Color(1.0, 0.55, 0.3), "icon": "door_champion", "family": "bolt"}
 		"dark":
-			return {"title": "Dark Room", "text": "Lit only round you.\n2 blessings after",
+			return {"title": "Dark Room", "text": "A pitch-dark room,\nthen two blessings",
 				"color": Color(0.62, 0.66, 1.0), "icon": "door_dark", "family": "frost"}
 		"traps":
-			return {"title": "Trap Hall", "text": "Spike rows fire.\nFull heal after",
+			return {"title": "Trap Hall", "text": "Dodge spike rows\nfor a full heal",
 				"color": Color(1.0, 0.5, 0.38), "icon": "door_traps", "family": "flame"}
 		"cursed":
 			return {"title": "Cursed Door", "text": "%s\n+%d%% coins" % [omen_text(str(door.get("omen", "blades"))), roundi(CURSED_COINS * 100)],
@@ -93,7 +93,7 @@ static func describe(door: Dictionary, rerolls := -1) -> Dictionary:
 ## shorter line that fits on the door card).
 static func omen_text(id: String) -> String:
 	var o := Loops.get_omen(id)
-	return str(o.get("short", o.text)) if not o.is_empty() else omen_title(id)
+	return Loops.words(o, true) if not o.is_empty() else omen_title(id)
 
 
 static func omen_title(id: String) -> String:
@@ -121,5 +121,5 @@ static func room_tip(door: Dictionary) -> String:
 			for x: Dictionary in Loops.OMENS:
 				if x.id == str(door.get("omen", "")):
 					o = x
-			return "Cursed until the boss: %s. +%d%% coins" % [str(o.get("text", "")), roundi(CURSED_COINS * 100)]
+			return "Cursed until the boss: %s. +%d%% coins" % [Loops.words(o), roundi(CURSED_COINS * 100)]
 	return ""

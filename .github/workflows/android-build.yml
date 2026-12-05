@@ -125,6 +125,16 @@ jobs:
           if grep -q "SCRIPT ERROR" smoke.log; then grep -A3 "SCRIPT ERROR" smoke.log; exit 1; fi
           grep -q "END .*state=VICTORY" smoke.log
 
+      # Version 675: the word robot (scripts/word_check.gd). Every blessing card's words fit on
+      # 2 lines at a readable size, and no blessing, Curse, Omen or Armory line has a number
+      # typed in by hand (each comes from the item's own data, which the game reads too).
+      - name: Word check (2 lines at most, numbers from game data)
+        run: |
+          timeout 120 $GODOT --headless --log-file words.log -- autoplay wordcheck || true
+          grep "\[words\] FAIL\|\[words\] OK\|\[words\] FAILED" words.log || true
+          if grep -q "SCRIPT ERROR" words.log; then grep -A3 "SCRIPT ERROR" words.log; exit 1; fi
+          grep -q "\[words\] OK" words.log
+
       # The public test APK is a release export, so it isn't "debuggable": nobody can reach
       # its save file with adb and unlock the Crypt Pass in it (audit TB-7). It is signed with
       # the same test key as before, so it still installs over a copy already on a phone.

@@ -4939,7 +4939,7 @@ func show_omens(v: bool, choices := [], next_loop := 2, have := "") -> void:
 	for o: Dictionary in choices:
 		# v241: the rule Omens say more, so their line breaks (an unbroken line widened the
 		# whole screen past the phone's edge).
-		var text := _break_line(str(o.text), 34)
+		var text := _break_line(Loops.words(o), 34)
 		var b := button("%s  ·  +%d%% score\n%s" % [o.title, roundi(Loops.OMEN_SCORE * 100.0), text], 22, Color(0.16, 0.06, 0.09, 0.98), Color(0.95, 0.4, 0.42, 0.8))
 		b.custom_minimum_size = Vector2(0, 92 + 28 * text.count("\n"))
 		b.pressed.connect(func(): omen_picked.emit(o.id))
@@ -6811,9 +6811,22 @@ func _fit_card_words(b: Control) -> void:
 	while ds > 14 and _words_height(t, d, ts, ds, w) > CARD_WORDS_H:
 		ds -= 1
 		d.label_settings.font_size = ds
+	# Version 675 (12-critic review of 662, fix 3: "never more than 2 lines"): the words take
+	# 2 lines at most (Piercing Shot ran to 3). The word robot fails a card that needs to go
+	# below 15 px for it, so the words get rewritten, not squeezed.
+	while ds > 13 and lines_at(d, ds, w) > 2:
+		ds -= 1
+		d.label_settings.font_size = ds
 	while ts > 18 and _words_height(t, d, ts, ds, w) > CARD_WORDS_H:
 		ts -= 2
 		t.label_settings.font_size = ts
+
+
+## How many lines a label's words wrap to at this size and width.
+static func lines_at(l: Label, px: int, w: float) -> int:
+	var f: Font = l.label_settings.font if l.label_settings and l.label_settings.font else ThemeDB.fallback_font
+	var sz := f.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, w, px, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
+	return maxi(1, roundi(sz.y / maxf(1.0, f.get_height(px))))
 
 
 ## How tall the card's name and words are at these sizes (what the labels will wrap to).
@@ -6835,6 +6848,7 @@ func picking() -> bool:
 
 func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = null, taken: Dictionary = {}) -> void:
 	DamageNumber.clear_all()
+	hero_quiet()   # v675 (review of 662, fix 3: "no text on text"): no speech bubble under the cards
 	_park_toast()   # v526: a Feat toast that slid in as the room cleared sat over CHOOSE A BLESSING
 	_fill_have(taken)
 	# v497 (review of 489, fix 8): the Dark Room's line is the header itself, not a second

@@ -9,10 +9,10 @@ class_name Armory
 ## turn up in the blessing picks of every run after.
 
 const LIST := [
-	{"id": "vigor", "title": "Vigor", "text": "+10 max health", "max": 5, "costs": [15, 40, 80, 130, 200]},
-	{"id": "might", "title": "Might", "text": "+8% damage", "max": 5, "costs": [15, 40, 80, 130, 200]},
-	{"id": "haste", "title": "Haste", "text": "+6% attack speed", "max": 5, "costs": [20, 50, 90, 140, 210]},
-	{"id": "swift", "title": "Fleet Foot", "text": "+5% move speed", "max": 3, "costs": [20, 60, 120]},
+	{"id": "vigor", "title": "Vigor", "text": "+{0} max health", "n": [10], "max": 5, "costs": [15, 40, 80, 130, 200]},
+	{"id": "might", "title": "Might", "text": "+{0}% damage", "n": [8], "max": 5, "costs": [15, 40, 80, 130, 200]},
+	{"id": "haste", "title": "Haste", "text": "+{0}% attack speed", "n": [6], "max": 5, "costs": [20, 50, 90, 140, 210]},
+	{"id": "swift", "title": "Fleet Foot", "text": "+{0}% move speed", "n": [5], "max": 3, "costs": [20, 60, 120]},
 	{"id": "luck", "title": "Lucky Bones", "text": "Hearts drop more often", "max": 3, "costs": [25, 70, 140]},
 	{"id": "blessed", "title": "Blessed Start", "text": "Begin each run with a blessing", "max": 1, "costs": [250]},
 	{"id": "second_wind", "title": "Second Wind", "text": "Once per run, survive a killing blow", "max": 1, "costs": [300]},
@@ -46,12 +46,25 @@ static func next_cost(cfg: ConfigFile, u: Dictionary) -> int:
 
 static func apply_to_hero(cfg: ConfigFile, h: Hero) -> void:
 	var vigor := level(cfg, "vigor")
-	h.max_health += 10.0 * vigor
+	h.max_health += num("vigor") * vigor
 	h.health = h.max_health
-	h.damage *= 1.0 + 0.08 * level(cfg, "might")
-	h.shots_per_second *= 1.0 + 0.06 * level(cfg, "haste")
-	h.move_speed *= 1.0 + 0.05 * level(cfg, "swift")
+	h.damage *= 1.0 + num("might") / 100.0 * level(cfg, "might")
+	h.shots_per_second *= 1.0 + num("haste") / 100.0 * level(cfg, "haste")
+	h.move_speed *= 1.0 + num("swift") / 100.0 * level(cfg, "swift")
 	h.second_wind = level(cfg, "second_wind") > 0
+
+
+## Version 675 (12-critic review of 662, fix 3): an upgrade's number lives in its "n" list,
+## shown in its words as {0} and read by apply_to_hero from the same list.
+static func num(id: String) -> float:
+	for u: Dictionary in LIST:
+		if u.id == id:
+			return float((u.get("n", [0]) as Array)[0])
+	return 0.0
+
+
+static func words(u: Dictionary) -> String:
+	return str(u.get("text", "")).format(u.get("n", []))
 
 
 ## What a Vault blessing costs (0 if `id` isn't one).

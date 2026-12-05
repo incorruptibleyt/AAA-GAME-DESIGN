@@ -125,7 +125,7 @@ func _throw(d: Vector3) -> void:
 	visual.attack()
 	var h := hero
 	var origin := global_position + Vector3.UP * 1.1 + d * 0.5
-	var p := Projectile.fire(Actor.Team.HERO, origin, d, h.damage * Hero.KNIFE_SHARE * pow(Hero.TWIN_GAIN, h.front_bolts - 1) * Game.chain_damage(),
+	var p := Projectile.fire(Actor.Team.HERO, origin, d, h.damage * Hero.KNIFE_SHARE * pow(Hero.twin_gain(), h.front_bolts - 1) * Game.chain_damage(),
 		h.bolt_speed * 1.15, KNIFE, h.bolt_size * 0.85, "Shot", "shard")
 	p.pierce = h.pierce
 	p.push = h.bolt_push * 0.5
@@ -133,5 +133,5 @@ func _throw(d: Vector3) -> void:
 	p.crit_mult = h.crit_mult
 	p.burn_dps = h.burn_dps
 	p.frost = h.frost
-	p.bounce = int(h.perks.get("ricochet", 0))
+	p.bounce = int(h.perks.get("ricochet", 0)) * int(Upgrades.num("ricochet"))
 	Sfx.play("swing", 0.2, 1.75)

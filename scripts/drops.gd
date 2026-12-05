@@ -252,7 +252,7 @@ static func open(cfg: ConfigFile, rng: RandomNumberGenerator = null) -> Dictiona
 			cfg.set_value(Armory.SAVE_SECTION, u.id, lv)
 			out.coins = 0
 			out.kind = "armory"
-			out.text = "FREE ARMORY UPGRADE\n%s  level %d\n(%s)" % [u.title, lv, u.text]
+			out.text = "FREE ARMORY UPGRADE\n%s  level %d\n(%s)" % [u.title, lv, Armory.words(u)]
 	if out.kind == "coins":
 		out.text = "+%d COINS" % out.coins
 	cfg.set_value(SECTION, "waiting", waiting(cfg) - 1)

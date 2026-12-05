@@ -101,7 +101,9 @@ const DASH_TIME := 0.17
 const DASH_COOLDOWN := 1.1
 ## Seconds after getting free of roots before they can take hold again.
 const SNARE_GUARD := 1.5
-const TWIN_GAIN := 1.4
+## Twin Shots' extra damage, shared by the forward shots (v675: the card's own number).
+static func twin_gain() -> float:
+	return 1.0 + Upgrades.pct("multishot", 1)
 var _dash_left := 0.0
 ## Version 292: thrown through the air by a Glowcap Grotto bounce cap (BounceCap): no
 ## steering, no shooting, out of reach until it lands.
@@ -579,7 +581,7 @@ func _perfect_dodge(big := true) -> void:
 	Game.perfect_dodge(center(), big)
 	# Soul Siphon heals; Frozen Ground chills every skeleton within 5 m.
 	if perks.has("siphon"):
-		var h := minf(minf(10.0 * perks.siphon, siphon_left), max_health - health)
+		var h := minf(minf(Upgrades.num("siphon") * perks.siphon, siphon_left), max_health - health)
 		if h > 0.0:
 			siphon_left -= h
 			heal(h)
@@ -1971,7 +1973,7 @@ func on_kill() -> void:
 	var missing := max_health - health
 	var amount := minf(minf(heal_on_kill, kill_heal_left), missing)
 	kill_heal_left -= amount
-	if Game.chain >= 2.0 and harvest_left > 0.0:
+	if Game.chain >= Upgrades.num("harvest") and harvest_left > 0.0:
 		# Version 213: 1% of max health per kill per pick (a flat 2 was nothing deep down).
 		var h := minf(minf(max_health * 0.005 * harvest_heal, harvest_left), missing - amount)
 		harvest_left -= h
@@ -2255,14 +2257,14 @@ func _run_knives(delta: float) -> void:
 	knives += 1
 	var d := to.normalized()
 	var origin := global_position + Vector3.UP * 1.1 + d * 0.5
-	var p := Projectile.fire(Team.HERO, origin, d, damage * KNIFE_SHARE * pow(TWIN_GAIN, front_bolts - 1) * Game.chain_damage(), bolt_speed * 1.15, Color(0.86, 0.92, 1.0), bolt_size * 0.85, "Shot", "shard")
+	var p := Projectile.fire(Team.HERO, origin, d, damage * KNIFE_SHARE * pow(twin_gain(), front_bolts - 1) * Game.chain_damage(), bolt_speed * 1.15, Color(0.86, 0.92, 1.0), bolt_size * 0.85, "Shot", "shard")
 	p.pierce = pierce
 	p.push = bolt_push * 0.5
 	p.crit_chance = crit_chance
 	p.crit_mult = crit_mult
 	p.burn_dps = burn_dps
 	p.frost = frost
-	p.bounce = int(perks.get("ricochet", 0))
+	p.bounce = int(perks.get("ricochet", 0)) * int(Upgrades.num("ricochet"))
 	p.wall_bounce = int(perks.get("bounce", 0))
 	Sfx.play("swing", 0.25, 1.6)
 	Game._teach("rogue_knives", "KNIVES: knives on the run, crossbow standing!")
@@ -2271,7 +2273,7 @@ func _run_knives(delta: float) -> void:
 ## Bone Storm: every third volley (or swing) also throws a ring of piercing bone shards.
 func _bone_storm(fwd: Vector3, origin: Vector3) -> void:
 	_volleys += 1
-	if perks.has("bonestorm") and _volleys % 3 == 0:
+	if perks.has("bonestorm") and _volleys % int(Upgrades.num("bonestorm")) == 0:
 		for i in 10:
 			var d := fwd.rotated(Vector3.UP, TAU * (i + 0.5) / 10.0)
 			var p := Projectile.fire(Team.HERO, origin - fwd * 0.6 + d * 0.5, d, damage * 0.7 * Game.chain_damage(), bolt_speed * 0.85, Color(0.95, 0.92, 0.8), bolt_size * 0.9, "Shot", "shard")
@@ -2296,7 +2298,7 @@ func _swing(fwd: Vector3) -> void:
 	if _finish_col != null and Time.get_ticks_msec() - _finish_ms > 250:
 		_finish_ms = Time.get_ticks_msec()
 		Fx.sparks(global_position + Vector3.UP * 1.1 + fwd * 0.8, _finish_col)
-	var dmg := damage * SWING_MULT * pow(TWIN_GAIN, front_bolts - 1) * Game.chain_damage()
+	var dmg := damage * SWING_MULT * pow(twin_gain(), front_bolts - 1) * Game.chain_damage()
 	var cos_half := cos(half)
 	var hits := 0
 	var cut: Array[Actor] = []
@@ -2355,7 +2357,7 @@ func _swing(fwd: Vector3) -> void:
 ## the ones the blade cut (those it already cut are skipped).
 func _cutting_wind(fwd: Vector3, col: Color, cut: Array[Actor]) -> void:
 	var origin := global_position + Vector3.UP * 1.1 + fwd * 0.9
-	var w := Projectile.fire(Team.HERO, origin, fwd, damage * WIND_SHARE * pow(TWIN_GAIN, front_bolts - 1) * Game.chain_damage(),
+	var w := Projectile.fire(Team.HERO, origin, fwd, damage * WIND_SHARE * pow(twin_gain(), front_bolts - 1) * Game.chain_damage(),
 		bolt_speed * 1.15, col.lerp(Color.WHITE, 0.25), bolt_size * 1.7)
 	w.radius = bolt_size * 3.2   # it hits as wide as it looks (a plain wave is a narrow one)
 	w.pierce = 99
@@ -2561,7 +2563,7 @@ func _riposte(at: Vector3) -> void:
 			best = l2
 			aim = d.normalized()
 	var origin := Vector3(at.x, global_position.y + 1.1, at.z) + aim * 0.3
-	var p := Projectile.fire(Team.HERO, origin, aim, damage * pow(TWIN_GAIN, front_bolts - 1) * Game.chain_damage(), bolt_speed * 1.3, RIPOSTE_COL, bolt_size * 1.15)
+	var p := Projectile.fire(Team.HERO, origin, aim, damage * pow(twin_gain(), front_bolts - 1) * Game.chain_damage(), bolt_speed * 1.3, RIPOSTE_COL, bolt_size * 1.15)
 	p.pierce = pierce
 	p.push = bolt_push
 	p.crit_chance = crit_chance
@@ -2576,7 +2578,7 @@ func _riposte(at: Vector3) -> void:
 ## its shots (2 shots hit 70% each, 3 hit 65%, 4 hit 69%). Each pick used to add about 80%,
 ## four times a Sharpened Shots.
 func front_share() -> float:
-	return pow(TWIN_GAIN, front_bolts - 1) / front_bolts
+	return pow(twin_gain(), front_bolts - 1) / front_bolts
 
 
 func _fire(origin: Vector3, d: Vector3, col: Color, share := 1.0, boost := 0.0) -> void:
@@ -2589,7 +2591,7 @@ func _fire(origin: Vector3, d: Vector3, col: Color, share := 1.0, boost := 0.0) 
 	p.crit_mult = crit_mult
 	p.burn_dps = burn_dps
 	p.frost = frost
-	p.bounce = int(perks.get("ricochet", 0))
+	p.bounce = int(perks.get("ricochet", 0)) * int(Upgrades.num("ricochet"))
 	p.wall_bounce = int(perks.get("bounce", 0))
 	if boomerang > 0.0:
 		p.boomerang = _throw_reach

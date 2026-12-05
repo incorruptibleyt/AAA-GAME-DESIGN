@@ -11,15 +11,15 @@ class_name Curses
 ## after it come with the Crypt Pass.
 
 const LIST := [
-	{"id": "heroic", "title": "Heroic", "text": "Skeletons 35% stronger, +50% coins", "level": 2, "free": true, "unlock_boss": 5},
-	{"id": "restless", "title": "Restless Dead", "text": "Skeletons move 20% faster", "level": 1, "free": true},
+	{"id": "heroic", "title": "Heroic", "text": "Skeletons {0}% stronger, +{1}% coins", "n": [35, 50], "level": 2, "free": true, "unlock_boss": 5},
+	{"id": "restless", "title": "Restless Dead", "text": "Skeletons move {0}% faster", "n": [20], "level": 1, "free": true},
 	{"id": "gilded", "title": "Gilded Horde", "text": "Twice as many elites", "level": 1},
-	{"id": "narrow", "title": "Narrow Path", "text": "Two blessings to choose from, no reroll", "level": 1},
+	{"id": "narrow", "title": "Narrow Path", "text": "Pick from two blessings, no rerolls", "level": 1},
 	{"id": "blood", "title": "Blood Price", "text": "Your special costs a quarter of your health", "level": 1},
-	{"id": "fragile", "title": "Fragile Chain", "text": "The Bone Chain drains twice as fast", "level": 2},
+	{"id": "fragile", "title": "Fragile Chain", "text": "The Chain runs out twice as fast", "level": 2},
 	{"id": "famine", "title": "Famine", "text": "Skeletons never drop hearts", "level": 2},
-	{"id": "hourglass", "title": "Hourglass", "text": "45 seconds per room, then the chain drains fast", "level": 2},
-	{"id": "gravepact", "title": "Grave Pact", "text": "The chain only grows right after a dash", "level": 2},
+	{"id": "hourglass", "title": "Hourglass", "text": "{0} seconds a room, then the Chain runs out fast", "n": [45], "level": 2},
+	{"id": "gravepact", "title": "Grave Pact", "text": "The Chain only grows right after a dash", "level": 2},
 	{"id": "twin", "title": "Twin Wardens", "text": "Two bosses at once, each a bit weaker", "level": 2},
 	{"id": "brittle", "title": "Brittle Bones", "text": "Start every run with half health", "level": 3},
 ]
@@ -29,7 +29,6 @@ const SAVE_SECTION := "curses"
 const MASTERY_SECTION := "mastery"
 ## Hourglass: seconds per room (the boss gets longer), then the chain drains fast and
 ## skeletons hit harder.
-const HOURGLASS_ROOM := 45.0
 const HOURGLASS_BOSS := 75.0
 
 ## Rewards for beating the floor 5 boss at these Curse Levels, earned per hero.
@@ -41,6 +40,24 @@ const MASTERY := [
 	{"level": 8, "title": "Dread", "text": "Title: Dread"},
 	{"level": 10, "title": "Golden Shots", "text": "Your hero's shots turn gold"},
 ]
+
+
+## Version 675 (12-critic review of 662, fix 3): a Curse's or Daily rule's numbers live in
+## its "n" list, shown in its words as {0}, {1} and read by the game from the same list.
+static func num(id: String, i := 0) -> float:
+	var n: Array = get_curse(id).get("n", [])
+	if i >= n.size():
+		push_error("curse %s has no number %d" % [id, i])
+		return 0.0
+	return float(n[i])
+
+
+static func pct(id: String, i := 0) -> float:
+	return num(id, i) / 100.0
+
+
+static func words(c: Dictionary) -> String:
+	return str(c.get("text", "")).format(c.get("n", []))
 
 
 static func get_curse(id: String) -> Dictionary:
@@ -152,14 +169,14 @@ const FIRST_DAY := "2026-10-24"
 ## "trade" is a bit of both.
 const RULES := [
 	{"id": "blessed", "kind": "help", "title": "Blessed Start", "text": "Begin with today's blessing"},
-	{"id": "rich", "kind": "help", "title": "Rich Veins", "text": "+50% coins"},
-	{"id": "dice", "kind": "help", "title": "Loaded Dice", "text": "Three free rerolls"},
+	{"id": "rich", "kind": "help", "title": "Rich Veins", "text": "+{0}% coins", "n": [50]},
+	{"id": "dice", "kind": "help", "title": "Loaded Dice", "text": "{0} free rerolls", "n": [3]},
 	{"id": "quick", "kind": "help", "title": "Quick Hands", "text": "Your special charges twice as fast"},
 	{"id": "hearty", "kind": "help", "title": "Hearty", "text": "Hearts heal twice as much"},
-	{"id": "longlinks", "kind": "help", "title": "Long Links", "text": "The Bone Chain lasts 1.5 s longer"},
-	{"id": "glass", "kind": "trade", "title": "Glass Shots", "text": "+50% damage, but 30% less health"},
-	{"id": "frenzy", "kind": "trade", "title": "Frenzy", "text": "Skeletons 25% faster, kills worth double"},
-	{"id": "swarm", "kind": "trade", "title": "Swarm", "text": "One more skeleton a wave, kills worth +50%"},
+	{"id": "longlinks", "kind": "help", "title": "Long Links", "text": "The Chain lasts {0} seconds longer", "n": [1.5]},
+	{"id": "glass", "kind": "trade", "title": "Glass Shots", "text": "+{0}% damage, but {1}% less health", "n": [50, 30]},
+	{"id": "frenzy", "kind": "trade", "title": "Frenzy", "text": "Skeletons {0}% faster, kills worth double", "n": [25]},
+	{"id": "swarm", "kind": "trade", "title": "Swarm", "text": "One more skeleton a wave, kills worth +{0}%", "n": [50]},
 	{"id": "hunt", "kind": "trade", "title": "Elite Hunt", "text": "Twice the elites, each worth triple"},
 ]
 ## Curses that can be the daily's "harm" rule (Gilded Horde is left out: Elite Hunt does it).
@@ -170,7 +187,7 @@ const CLASHES := [["dice", "narrow"], ["hearty", "famine"]]
 ## One theme per weekday (0 = Sunday), so the week has a rhythm.
 const THEMES := [
 	{"name": "Hero Swap Sunday", "text": "Try a hero you may not own", "hero": ""},
-	{"name": "Marrow Monday", "text": "The chain climbs to x4", "hero": "rogue", "perk": "marrow"},
+	{"name": "Marrow Monday", "text": "Start with Marrow: the Chain climbs higher", "hero": "rogue", "perk": "marrow"},
 	{"name": "Tough Tuesday", "text": "Two curses, no help", "hero": "knight", "slots": ["harm", "harm", "trade"]},
 	{"name": "Wild Wednesday", "text": "Two trade-offs", "hero": "barbarian", "slots": ["help", "trade", "trade"]},
 	{"name": "Thunder Thursday", "text": "Start with Twin Shots", "hero": "mage", "perk": "multishot"},

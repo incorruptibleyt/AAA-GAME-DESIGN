@@ -114,7 +114,7 @@ func _update_hero(delta: float, here: bool) -> void:
 					hero.heal(hero.max_health * 0.015)
 		elif k > 0.3:
 			# (Thick Furs: 40% slower for each one taken)
-			cold = minf(1.0, cold + delta / COLD_IN * k * pow(0.6, float(hero.perks.get("furs", 0))))
+			cold = minf(1.0, cold + delta / COLD_IN * k * pow(1.0 - Upgrades.pct("furs"), float(hero.perks.get("furs", 0))))
 		else:
 			cold = move_toward(cold, 0.0, 0.15 * delta)
 		if hero.perks.has("winters_heart"):
