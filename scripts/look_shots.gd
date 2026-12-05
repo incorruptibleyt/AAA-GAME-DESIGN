@@ -856,7 +856,9 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 				return own[lid]
 			match str(def.style.legend.keys()[0]):
 				"steps":
-					return [Vector3(0.0, 2.7, 2.2), Vector3(0, 0.0, 0.4)]
+					# (v664, re-review of 662: "the Ember Steps tile is framed on the feet, so the
+					# hero has no head": the whole hero from above, the burning steps round them)
+					return [Vector3(0.0, 3.3, 4.3), Vector3(0, 0.8, 0.35)]
 				"wings":
 					return [Vector3(-0.2, 1.65, 3.5), Vector3(-0.25, 1.3, 0)]
 				"grand":

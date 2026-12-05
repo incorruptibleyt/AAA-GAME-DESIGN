@@ -668,6 +668,9 @@ class Show extends Node3D:
 
 	var _at := AT
 	var _pack := false
+	## Version 664 (re-review of 662: "the Soul Harvest page opens with Gold Rush coins pouring
+	## over the hero"): the columns of coins this show raised go with it when its page is left.
+	var _made: Array = []
 	var _foes: Array = []     # each: {foe: CharacterVisual, skull: Node3D, side: float, lag: float, face: float}
 
 	func _ready() -> void:
@@ -695,6 +698,12 @@ class Show extends Node3D:
 			_foes.append({"foe": foe, "skull": sk, "side": side, "lag": 0.0 if side > 0.0 else PACK_LAG, "face": -0.7, "placed": false})
 		_foe = _foes[0].foe
 		_skull = _foes[0].skull
+
+	func _exit_tree() -> void:
+		for j in _made:
+			if is_instance_valid(j) and not (j as Node).is_queued_for_deletion():
+				(j as Node).queue_free()
+		_made.clear()
 
 	## Version 480 (review of 479 fix 1): the ChestShow check missed the Vault's own stage, so
 	## the skeleton still stood half behind the arch, dark, and the coins burst out of frame.
@@ -776,6 +785,9 @@ class Show extends Node3D:
 			foe.hit()
 		if was < 0.95 and k >= 0.95:
 			LegendFinish.play(kind, sk.global_position - Vector3(0, 0.3, 0), get_parent().get_parent() as Node3D, _hero)
+			if kind == "gold_rush" and is_instance_valid(LegendFinish.last_jackpot) and not _made.has(LegendFinish.last_jackpot):
+				_made = _made.filter(func(j): return is_instance_valid(j))
+				_made.append(LegendFinish.last_jackpot)
 			if first:
 				_jack = LegendFinish.last_jackpot if kind == "gold_rush" else null
 				if not _primed and kind == "gold_rush" and LegendFinish.last_jackpot is LegendFinish.Jackpot:

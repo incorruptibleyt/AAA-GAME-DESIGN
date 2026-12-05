@@ -654,10 +654,21 @@ func _moment_tick(delta: float) -> void:
 
 ## The Knight: an arrow comes in from the side, he takes it on his shield, it glances off in
 ## sparks, spins away and lies on the floor a moment.
+const KNIGHT_BLOCK_TURN := 0.6   # (v664) radians toward the arrow
+
 func _moment_arrow() -> void:
 	for n in ["Block_Hit", "Block", "Block_Attack"]:
 		if _visual.play_named(n):
 			break
+	# Version 664 (re-review of 662: "the raised shield hides Sir Bram's face for the whole
+	# moment"): he turns his shield side to the arrow, so the shield comes up beside his face,
+	# not over it, and turns back to us once it has glanced off.
+	var base_y := _visual.rotation.y
+	_visual.rotation.y = base_y + KNIGHT_BLOCK_TURN
+	var turn_back := _visual.create_tween()
+	turn_back.tween_interval(1.1)
+	turn_back.tween_property(_visual, "rotation:y", base_y, 0.35).set_trans(Tween.TRANS_SINE)
+	_visual.force_update_transform()
 	var hit := Vector3(0.42, 1.0, 0.45)
 	for sh in _visual.find_children("*hield*", "MeshInstance3D", true, false):
 		if (sh as Node3D).is_visible_in_tree():
@@ -745,6 +756,26 @@ func _moment_knife() -> void:
 	if _target == null or not is_instance_valid(_target):
 		return
 	_visual.play_named("Throw")
+	# Version 664 (re-review of 662: "partway through her crossbow hangs straight down into the
+	# pedestal; the thrown knife is tiny"): the throw is made with the crossbow's hand, so the
+	# crossbow is slung for the throw and back in her hand after it; the knife is bigger.
+	var slung: Array = []
+	for n in _visual.find_children("*Crossbow*", "MeshInstance3D", true, false):
+		if (n as Node3D).visible:
+			(n as Node3D).visible = false
+			slung.append(weakref(n))
+	if not slung.is_empty():
+		# (back in her hand once the throw has played out and she is at rest again: at 0.95 s
+		# it came back mid-follow-through and still hung down into the pedestal)
+		var back := 1.6
+		var ap := _visual.get("_anim") as AnimationPlayer
+		if ap != null and ap.has_animation("Throw"):
+			back = ap.get_animation("Throw").length + 0.35
+		get_tree().create_timer(back).timeout.connect(func() -> void:
+			for w: WeakRef in slung:
+				var m := w.get_ref() as Node3D
+				if m != null:
+					m.visible = true)
 	var ang := randf() * TAU
 	var rr := sqrt(randf()) * 0.17
 	var hit := _root.to_local(_target.to_global(Vector3(cos(ang) * rr, 0.05, sin(ang) * rr)))
@@ -762,7 +793,7 @@ func _moment_knife() -> void:
 	var dir := (hit - from).normalized()
 	knife.position = from
 	knife.basis = Basis.looking_at(dir, Vector3.UP)
-	knife.scale = Vector3(1.3, 1.3, 1.3)
+	knife.scale = Vector3(2.0, 2.0, 2.0)   # (v664: was 1.3, a speck from the Heroes screen's camera)
 	knife.visible = false
 	var tw := knife.create_tween()
 	tw.tween_interval(0.3)

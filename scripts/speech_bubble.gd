@@ -15,6 +15,8 @@ const MAX_WIDTH := 330.0
 enum Side { BELOW, RIGHT }
 var side := Side.BELOW
 var max_width := MAX_WIDTH
+## Pixels kept spare beyond the measured width of a wrapped line (Version 664).
+const PLAY := 10.0
 var text_size := TEXT_SIZE
 const TAIL := 14.0
 ## Letters typed per second, and one syllable of chatter for every few letters.
@@ -90,16 +92,31 @@ func say(who: String, text: String, col: Color, pitch: float, follow: Node3D = n
 		# length (the narrowest width that still holds it in as many lines).
 		if font:
 			var fs := text_size
-			while fs > text_size - 2 and _lines(text, font, fs, room) > 2:
+			while fs > text_size - 2 and _lines(text, font, fs, room - PLAY) > 2:   # (v664: with the play)
 				fs -= 1
-			if _lines(text, font, fs, room) > 2:
+			if _lines(text, font, fs, room - PLAY) > 2:
 				fs = text_size
+				# Version 664 (re-review of 662: "I'll crack every bone in here!" still ran to
+				# three lines with "here!" alone): the card grows a little wider instead, up to
+				# half as wide again, until two lines hold it; at its own size if it can, else a
+				# size or two smaller ("MORE SKELETONS! MORE!" on a wide phone needed both).
+				# (The label wraps a few pixels sooner than the font measures, so the card keeps
+				# ten pixels to spare: at exactly the measured width "MORE SKELETONS!" still broke.)
+				for f in [text_size, text_size - 1, text_size - 2]:
+					var wide := room
+					while wide < room * 1.5 and _lines(text, font, f, wide - PLAY) > 2:
+						wide += 8.0
+					if _lines(text, font, f, wide - PLAY) <= 2:
+						fs = f
+						room = wide
+						_text.custom_minimum_size.x = room
+						break
 			_text.label_settings.font_size = fs
 			var n := _lines(text, font, fs, room)
 			var w := room
 			while w > 40.0 and _lines(text, font, fs, w - 6.0) <= n:
 				w -= 6.0
-			_text.custom_minimum_size.x = minf(w + 4.0, room)   # (a little play: the label's own wrap may measure a hair wider)
+			_text.custom_minimum_size.x = minf(w + PLAY, room)   # (a little play: the label's own wrap may measure a hair wider; v664: was 4)
 	else:
 		_text.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_text.custom_minimum_size.x = 0.0

@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-05zn"
+const BUILD := "2026-12-05zo"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2096,7 +2096,11 @@ func _lobby_chain_update(ks: Skeleton3D) -> void:
 ## it one-handed, arm out at the King, her face clear behind it (was 2H_Ranged_Aiming).
 ## Version 638 (review of 633: "the Knight's raised sword crosses his face on 1200x1920", face
 ## 58% seen): the Knight holds his sword earlier in the chop, upright beside his face (80-86%).
-const LOBBY_HERO_POSE := {"knight": ["1H_Melee_Attack_Chop", 0.2], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["1H_Melee_Attack_Stab", 0.3], "rogue": ["1H_Ranged_Aiming", 0.5]}
+## Version 664 (12-critic review of 662: "on 1080x1920 the Knight's own sword cuts across the
+## King's jaw and eye; the sword-over-face fault 638 repaired is back"): the raised chop still
+## crossed his face at some breaths. The Knight stands in his combat guard, sword low and pointed
+## at the King, so the King's face is always clear.
+const LOBBY_HERO_POSE := {"knight": ["Idle_Combat", 0.3], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["1H_Melee_Attack_Stab", 0.3], "rogue": ["1H_Ranged_Aiming", 0.5]}
 var _lobby_hero_held: CharacterVisual
 
 func _lobby_hero_pose(on: bool) -> void:
@@ -2343,13 +2347,19 @@ func _lobby_boss_at() -> Vector3:
 	if OS.has_environment("KING_AT"):   # (lab only: "x,z")
 		var p := OS.get_environment("KING_AT").split(",")
 		return Vector3(float(p[0]), 0.0, float(p[1]))
+	# (v664: on a tall phone, narrower than 1:2, he keeps v658's place; one step further right
+	# his raised sword reached into the logo there)
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x / maxf(vp.y, 1.0) < 0.5:
+		return Vector3(LOBBY_BOSS_AT_TALL_X, LOBBY_BOSS_AT.y, LOBBY_BOSS_AT.z)
 	return LOBBY_BOSS_AT
 
 
 ## Version 623 (12-critic review of 609, fix 4: "one full-screen face-off: the King above them"):
 ## he stands upstage, a step behind the hero and to the side, so he looms over their shoulder;
 ## the hero stands in front of him (was (3.0, -0.8), beside them).
-const LOBBY_BOSS_AT := Vector3(1.0, 0, -3.0)   # (v658: centre-back across the gap; v623: (1.4, -2.3))
+const LOBBY_BOSS_AT := Vector3(1.3, 0, -3.0)   # (v664: a little further right, so the Knight's helmet no longer overlapped his jaw on 1080x1920; v658: 1.0, centre-back across the gap; v623: (1.4, -2.3))
+const LOBBY_BOSS_AT_TALL_X := 1.0
 const LOBBY_KING_LOOM_UP := 1.3   # (v623: upstage, he stands this many times the hero's height)
 const LOBBY_BOSS_AT_V580 := Vector3(3.0, 0, -0.8)   # (v580: beside the hero, was (1.8, -1.9) behind their shoulder)   # (v548, review of 539 fix 6: nearly beside the hero, so his feet sit low and he can stand big under the logo on every phone; was -3.7, a small figure far behind on 16:9 and wide phones)
 var _lobby_boss_s := 0.85

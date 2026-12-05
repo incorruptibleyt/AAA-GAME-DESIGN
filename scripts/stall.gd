@@ -167,6 +167,7 @@ class Plinth extends Button:
 	func look_figure(hero: String, slot: String, key: String, base: Dictionary) -> void:
 		var sw := StyleScreen.Swatch.new()
 		sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sw.soft_edge = true   # (v664: no hard box edge through the hero, see legend_figure)
 		sw.setup(hero, slot, key, base)
 		_set_fig(sw)
 
@@ -183,7 +184,10 @@ class Plinth extends Button:
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.material = HeroStage._see_through()
+		# Version 664 (re-review of 662: "shelf pictures are hard-cropped boxes that slice heroes
+		# at the tile edges"): the picture fades out towards its edges, so a close-up on the look
+		# ends softly in the stall's light instead of a straight cut through the hero.
+		pic.material = HeroStage._see_through(true)
 		box.add_child(pic)
 		box.resized.connect(func() -> void:
 			pic.position = Vector2.ZERO

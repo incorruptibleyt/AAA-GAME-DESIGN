@@ -1054,7 +1054,7 @@ func _open_all() -> void:
 		out.reel = reel
 		if str(best.get("kind", "")) == "look":
 			# (the count is in "NEW LOOK 1 of 11", so the summary stays one line under it)
-			out.text = "NEW LOOK 1 of %d: %s" % [reel.size(), str(out.text).trim_prefix("NEW LOOK: ")]
+			out.text = "%s  ·  1 of %d" % [str(out.text).trim_prefix("NEW LOOK: "), reel.size()]
 		else:
 			line_b.append("%d\u00a0new\u00a0looks" % reel.size())
 	elif looks > 0:
@@ -1064,7 +1064,10 @@ func _open_all() -> void:
 			var n := int(extra_names[nm])
 			line_b.append((nm if n == 1 else "%s x%d" % [nm, n]).replace(" ", "\u00a0"))   # (v628: a prize's words stay on one line)
 	if str(best.get("kind", "")) == "look" and not line_b.is_empty():
-		line_a += "  ·  " + "  ·  ".join(line_b)
+		# (Version 664, re-review of 662: "the Bone Drop reveal caption runs 4 lines": with a
+		# reel of looks the other prizes wait for the haul at the end, which lists them all)
+		if reel.size() < 2:
+			line_a += "  ·  " + "  ·  ".join(line_b)
 		line_b.clear()
 	out.text = str(out.text) + "\n" + line_a + ("\n" + "  ·  ".join(line_b) if not line_b.is_empty() else "")
 	# (v628: everything won, for the shelf OPEN ALL ends on: the coins in one heap, each new
@@ -1352,9 +1355,14 @@ func _reel_step() -> void:
 		if (_result.look as Array).size() >= 2:
 			_look.reveal(str(_result.look[0]), true)
 	var lines := _prize.text.split("\n")
-	lines[0] = "NEW LOOK %d of %d: %s" % [_reel_i + 1, reel.size(), str(e.get("text", "")).split("\n")[0].trim_prefix("NEW LOOK: ")]
+	# (Version 664, re-review of 662: "NEW LOOK 11 of 11: Phantom Horns · all 11 are yours" ran
+	# over two lines and left "are yours" alone: the header already says NEW LOOK, so the line
+	# is the look's name and the count)
+	var look_name := str(e.get("text", "")).split("\n")[0].trim_prefix("NEW LOOK: ")
 	if _reel_i == reel.size() - 1:
-		lines[0] += "  ·  all %d are yours" % reel.size()
+		lines[0] = "%s  ·  all %d found" % [look_name, reel.size()]
+	else:
+		lines[0] = "%s  ·  %d of %d" % [look_name, _reel_i + 1, reel.size()]
 	_prize.text = "\n".join(lines)
 	_wear.disabled = false
 	_wear.text = "WEAR IT"

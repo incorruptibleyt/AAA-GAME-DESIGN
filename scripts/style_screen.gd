@@ -448,6 +448,14 @@ func _card(it: Dictionary) -> Button:
 	sw.custom_minimum_size = Vector2(0, PIC_H + (22.0 if it.slot == "hold" else (PIC_BODY if it.slot in BODY_SLOTS else 0.0)))   # (v468, fix 9: a weapon card's picture bigger; it is cut down to the weapon, LookShots._fill_crop)
 	sw.fill = it.slot in BODY_SLOTS   # (v660: the hero fills the picture)
 	sw.pic_grow = Vector2(12, 6)   # the picture reaches up under the NEW tag's row
+	# Version 664 (re-review of 662: "the bigger hero gets clipped: Ripple Tide's helmet cut
+	# flat at the card top, Hexweave's plume breaks the frame, Bare head's name on the bust"):
+	# a picture cut down to the hero stays inside the card's edge, and no picture reaches down
+	# over the look's name.
+	if sw.fill:
+		sw.pic_grow = Vector2(-2, 0)
+	else:
+		sw.pic_grow.y = 0.0
 	sw.setup(_id, it.slot, it.key, _base)
 	# (Special looks stay bright when locked: they are what the player is working toward.)
 	# v375: a look not owned yet is its real picture, darker, with a padlock (a Crypt King
@@ -598,7 +606,7 @@ static func filled_pic(tex: Texture2D, k: String) -> Texture2D:
 						lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
 						hi = Vector2i(maxi(hi.x, x), maxi(hi.y, y))
 			if hi.x > lo.x + 8 and hi.y > lo.y + 8:
-				var side := clampf(maxf(hi.x - lo.x, hi.y - lo.y) * 1.08 + 6.0, 40.0, float(mini(w, h)))
+				var side := clampf(maxf(hi.x - lo.x, hi.y - lo.y) * 1.12 + 8.0, 40.0, float(mini(w, h)))   # (v664: a little more margin, 1.08 + 6)
 				var c := Vector2(lo + hi) * 0.5
 				r = Rect2(clampf(c.x - side * 0.5, 0.0, w - side), clampf(c.y - side * 0.5, 0.0, h - side), side, side)
 		if _crops.size() > 400:
@@ -736,6 +744,8 @@ class Swatch extends Control:
 	## Version 660 (review of 633, fix 6): the picture cut down to what is drawn in it (a
 	## square round the hero and their look, a little margin), so the hero fills the card.
 	var fill := false
+	## v664: the picture fades out towards its edges (a look on a stall's plinth).
+	var soft_edge := false
 	var _pic: TextureRect
 	var _asked := ""
 	var _wait_t := 0.0
@@ -750,7 +760,7 @@ class Swatch extends Control:
 			_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			_pic.material = HeroStage._see_through()
+			_pic.material = HeroStage._see_through(soft_edge)
 			_pic.modulate = _dim
 			add_child(_pic)
 			_place_lock()
