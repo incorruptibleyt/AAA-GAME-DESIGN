@@ -73,7 +73,8 @@ static func dress(skel: Skeleton3D, id: String, style: Dictionary) -> void:
 			_helm(bear)
 	if id == "mage" and wizard and wizard.visible and own_hat and not outfit.has("key"):
 		_stars(wizard)
-	if id == "knight" and helmet and helmet.visible and own_hat and not outfit.has("key"):
+	# (v679: not under the Crypt King's own outfit, which has gold horns of its own, OutfitHeads)
+	if id == "knight" and helmet and helmet.visible and own_hat and not outfit.has("key") and str(outfit.get("cut", "")) != "crypt":
 		_crest(helmet)
 	if id == "rogue" and outfit.is_empty():
 		_night_cape(skel)

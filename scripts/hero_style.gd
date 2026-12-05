@@ -877,6 +877,10 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 		OutfitShapes.dress(skel, "crypt", wings, id, winged)
 	else:   # (v397: the Crypt King set's cut for this hero, or none)
 		OutfitShapes._cut(skel, id, str(outfit.get("cut", "")), winged)
+	# Version 679 (review of 662, fix 4): the outfit's own outline on the Knight's helmet or
+	# the Rogue's hood (none under a Legend grand set, which brings its own crown).
+	var head_key := str(outfit.get("key", "crypt" if str(outfit.get("cut", "")) == "crypt" else ""))
+	OutfitHeads.dress(skel, "" if str(legend.get("grand", "")) != "" else head_key, id)
 	# (Version 175: every weapon, with or without a finish or Glow. The weapon material gives
 	# it a lit edge, and weapons are a quarter bigger: from the camera above they could not
 	# be seen at all.)
