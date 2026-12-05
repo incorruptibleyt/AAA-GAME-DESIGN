@@ -727,6 +727,52 @@ static func throne() -> Node3D:
 	return t
 
 
+## Version 666 (12-critic review of 633, art: "the 1M Bone Emperor is a skull hat and a rib
+## plate; it needs a full body and cape"): seated on the throne the Emperor wears his robe of
+## state. Crimson velvet lies over his lap and falls over the front of the seat to the step,
+## edged in gold and hemmed in ermine, a gold skull clasp at the waist and a column of bone
+## plates down its front; the cape's ends spill over both armrests. In the throne's space
+## (its front is -Z), added only where the hero sits on it.
+static func robe() -> Node3D:
+	_mats()
+	var r := Node3D.new()
+	r.name = "EmperorRobe"
+	var fur := _hero_mat(Color(0.97, 0.96, 0.93), 1.0, 0.0)
+	# over the lap, from the hips to the knees
+	var lap := U.box(r, Vector3(0.74, 0.06, 0.56), _velvet, Vector3(0, 0.95, -0.12))
+	lap.rotation.x = -0.12
+	# the fall over the front of the seat, down to the step
+	var fall := Node3D.new()
+	fall.position = Vector3(0, 0.55, -0.44)
+	fall.rotation.x = 0.1
+	r.add_child(fall)
+	U.box(fall, Vector3(0.8, 0.86, 0.05), _velvet, Vector3.ZERO)
+	for sd in [-1.0, 1.0]:   # gold edges down each side, a gold vine running inside them
+		U.box(fall, Vector3(0.05, 0.88, 0.07), _gold, Vector3(sd * 0.4, 0, 0))
+		for k in 6:
+			var leaf := U.box(fall, Vector3(0.05, 0.022, 0.02), _gold, Vector3(sd * (0.31 + 0.025 * (k % 2)), 0.33 - 0.13 * k, -0.03))
+			leaf.rotation.z = sd * (0.6 if k % 2 == 0 else -0.6)
+	for k in 4:   # bone plates down the front, each edged in gold, a little skull on the top one
+		var y := 0.27 - 0.17 * k
+		U.box(fall, Vector3(0.3 - 0.03 * k, 0.13, 0.04), _bone, Vector3(0, y, -0.04))
+		U.box(fall, Vector3(0.32 - 0.03 * k, 0.025, 0.05), _gold, Vector3(0, y - 0.072, -0.045))
+	var hem := U.box(r, Vector3(0.88, 0.1, 0.1), fur, Vector3(0, 0.15, -0.5))
+	for k in 7:   # the ermine's black tails along the hem
+		U.box(r, Vector3(0.035, 0.07, 0.03), _dark, Vector3(-0.36 + 0.12 * k, 0.15, -0.56))
+	skull(r, 0.2, Vector3(0, 1.02, -0.36), true, _gold).rotate_y(PI)
+	# the cape's ends over the armrests
+	for sd in [-1.0, 1.0]:
+		var drape := U.box(r, Vector3(0.22, 0.04, 0.6), _velvet, Vector3(sd * 0.86, 1.08, 0.12))
+		drape.rotation.z = sd * 0.1
+		var side := U.box(r, Vector3(0.04, 0.6, 0.56), _velvet, Vector3(sd * 0.98, 0.8, 0.12))
+		side.rotation.z = sd * -0.05
+		U.box(r, Vector3(0.06, 0.08, 0.6), fur, Vector3(sd * 0.99, 0.5, 0.12))
+		U.box(r, Vector3(0.05, 0.62, 0.04), _gold, Vector3(sd * 0.99, 0.8, -0.16))
+	for mi in r.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return r
+
+
 ## A point on the pointed arch of half-width `w` and height `h` (u from -1 left to 1 right
 ## round its edge, 0 the tip), at depth `z`.
 static func _arch_point(w: float, h: float, u: float, z: float) -> Vector3:

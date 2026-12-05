@@ -246,6 +246,7 @@ func _throne_now() -> void:
 			get_parent().add_child(_throne)
 			_throne.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * SEAT_SIZE), SEAT_AT - Vector3(0, SEAT_LIFT, 0))
 			(get_parent() as Node3D).position.y = SEAT_LIFT   # (the hero is lifted onto the cushion)
+			_throne.add_child(LegendEmperor.robe())   # (v666: his robe of state over the lap)
 		else:
 			get_parent().add_child(_throne)
 			_throne.position = Vector3(0, 0, 0.8)
