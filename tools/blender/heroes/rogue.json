@@ -1,0 +1,38 @@
+{
+ "kaykit": "Rogue_Hooded",
+ "src": "SCRATCH/ai/heroes/rogue.glb",
+ "out": "SCRATCH/rig/out/hero_rogue.glb",
+ "name": "Rogue_Body",
+ "chin": 0.6,
+ "head_boost": 1.15,
+ "blend": 0.035,
+ "tris": 40000,
+ "hand_l": [
+  0.739,
+  0.0,
+  0.56
+ ],
+ "hand_r": [
+  -0.739,
+  0.0,
+  0.56
+ ],
+ "head_part": "Rogue_Head_Hooded",
+ "body_part": "Rogue_Body",
+ "rules": [
+  [
+   "z>1.205",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.15 and abs(x)<0.22",
+   {
+    "head": 0.5,
+    "chest": 0.5
+   }
+  ]
+ ],
+ "save_blend": "SCRATCH/rig/out/hero_rogue.blend"
+}

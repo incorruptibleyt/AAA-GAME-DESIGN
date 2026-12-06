@@ -26,7 +26,7 @@ const ALIASES := {
 }
 
 ## Folders of sculpts that load by path, never by name (see _scan).
-const SCULPT_DIRS := ["res://art/original/foes", "res://art/original/king"]
+const SCULPT_DIRS := ["res://art/original/foes", "res://art/original/king", "res://art/original/heroes"]
 
 static var _index := {}       # lower-case file name (no extension) -> res path
 static var _scanned := false
@@ -74,6 +74,7 @@ static func get_model(key: String) -> PackedScene:
 				break
 	if scene:
 		_share_textures(scene)
+		scene = HeroSculpt.dressed(key, scene)   # (v700: the sculpted heroes, hero_sculpt.gd)
 	_cache[key] = scene
 	return scene
 
@@ -373,7 +374,8 @@ static func place_prop(scene: PackedScene, parent: Node3D, height: float) -> Nod
 
 static func fit_height(node: Node3D, height: float) -> void:
 	node.transform = Transform3D.IDENTITY
-	var box := _bounds(node, Transform3D.IDENTITY)
+	# (A sculpted hero keeps the size of the KayKit hero it was rigged on: HeroSculpt.)
+	var box: AABB = node.get_meta("fit_box") if node.has_meta("fit_box") else _bounds(node, Transform3D.IDENTITY)
 	if box.size.y > 0.01:
 		var s := height / box.size.y
 		node.scale = Vector3.ONE * s

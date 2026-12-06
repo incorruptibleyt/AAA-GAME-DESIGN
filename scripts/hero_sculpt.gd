@@ -1,0 +1,122 @@
+class_name HeroSculpt
+extends RefCounted
+## Fix 4 of the 12-critic review of Version 686 (the heroes were the last KayKit plastic in a
+## sculpted world; Jesse: "Make sure the heroes are amazing ... they're the character itself
+## and people have to pick one"): each hero's body, bare head and own hat sculpted from new
+## design art (image-to-3D), then rigged in Blender onto the KayKit hero skeleton
+## (tools/blender/rig_hero.py, hat_fit.py; configs in tools/blender/heroes/).
+##
+## The sculpt's meshes go into the KayKit model's own parts of the same names (<Hero>_Body,
+## <Hero>_Head, the hat), so every look still finds them: outfits dye them, head looks hide
+## the hat, other heroes borrow it, Mastery tops and crowns hang on it. The KayKit arms and
+## legs are hidden (the sculpt's body has its own); capes and weapons stay KayKit.
+## Art.get_model hands out the dressed model, so every screen shows the sculpt.
+## Starting the game with `kaykitheroes` shows the old heroes, for side-by-side pictures.
+
+const DIR := "res://art/original/heroes/hero_%s.glb"
+const ID := {"Knight": "knight", "Barbarian": "barbarian", "Mage": "mage", "Rogue_Hooded": "rogue"}
+## The sculpt parts, by the KayKit part they go into.
+const PARTS := {
+	"knight": ["Knight_Body", "Knight_Head", "Knight_Helmet"],
+	"barbarian": ["Barbarian_Body", "Barbarian_Head", "Barbarian_Hat"],
+	"mage": ["Mage_Body", "Mage_Head", "Mage_Hat"],
+	"rogue": ["Rogue_Body", "Rogue_Head_Hooded"],
+}
+const HIDE := ["ArmLeft", "ArmRight", "LegLeft", "LegRight"]
+## KayKit parts that go too (Bjorn's flat brown cape stood off his sculpted fur like a board).
+const HIDE_PARTS := {"barbarian": ["Barbarian_Cape"]}
+
+## Outfit dye channels on the sculpts' own paint (the HeroStyle.CHANNELS format: hue, hue
+## half-width, lowest and highest saturation, the saturation and brightness the outfit
+## colour is matched to, the lowest brightness), by the sculpt texture's part. Measured from
+## the sculpt textures (medians of each region). A null channel is never dyed.
+const CHANNELS := {
+	# Sir Bram: the crimson tabard (and plume) take the outfit's cloth, the steel its armour.
+	"Knight_Body": {"a": [0.975, 0.035, 0.45, 1.1, 0.78, 0.31], "b": [0.0, 1.0, 0.0, 0.22, 0.12, 0.49, 0.36]},
+	"Knight_Helmet": {"a": [0.975, 0.035, 0.45, 1.1, 0.85, 0.45], "b": [0.0, 1.0, 0.0, 0.22, 0.1, 0.51, 0.36]},
+	# Bjorn: the blue tunic takes the cloth, the cream fur trim the trim colour.
+	"Barbarian_Body": {"a": [0.565, 0.045, 0.2, 1.1, 0.31, 0.33], "b": [0.0, 1.0, 0.0, 0.16, 0.11, 0.68, 0.6]},
+	# (his bear pelt takes the cloth colour; its horns stay horn)
+	"Barbarian_Hat": {"a": [0.06, 0.04, 0.3, 0.85, 0.5, 0.25], "b": null},
+	# Wren: the violet robe and hat take the cloth, the magenta trim and band the trim.
+	"Mage_Body": {"a": [0.72, 0.05, 0.25, 1.1, 0.63, 0.25], "b": [0.9, 0.06, 0.4, 1.1, 0.64, 0.36]},
+	"Mage_Hat": {"a": [0.72, 0.05, 0.25, 1.1, 0.54, 0.34], "b": [0.9, 0.06, 0.4, 1.1, 0.61, 0.46]},
+	# Quill: the blue hood, cape and tunic take the cloth, the brown leather the leather.
+	"Rogue_Body": {"a": [0.61, 0.05, 0.35, 1.1, 0.68, 0.36], "b": [0.07, 0.035, 0.45, 0.8, 0.59, 0.32]},
+}
+## Where a crown sits on the sculpt's head, in the head bone's space (HeroStyle.HEAD_TOP):
+## the KayKit value scaled by the sculpt's head top over the KayKit one (measured in Godot:
+## Knight 0.775, Barbarian 0.735, Mage 1.027, Rogue 0.898).
+const HEAD_TOP := {"knight": 0.667, "barbarian": 0.544, "mage": 0.739, "rogue": 0.665}
+## How wide the sculpt's head is next to the KayKit head (hair in), for looks made to fit
+## the old head: a crown on the bare head shrinks by this much.
+const HEAD_FIT := {"knight": 0.9, "barbarian": 0.82, "mage": 1.0, "rogue": 0.96}
+
+static var _packed := {}
+static var _tex := {}   # sculpt colour texture -> the part it paints ("Knight_Body", ...)
+
+
+## Whether hero `id` ("knight") wears its sculpt.
+static func on(id: String) -> bool:
+	return PARTS.has(id) and ResourceLoader.exists(DIR % id) and not "kaykitheroes" in OS.get_cmdline_user_args()
+
+
+## The KayKit hero file `key` dressed in its sculpt (the file itself for anything else).
+static func dressed(key: String, scene: PackedScene) -> PackedScene:
+	var id: String = ID.get(key, "")
+	if scene == null or id == "" or not on(id):
+		return scene
+	if _packed.has(key):
+		return _packed[key]
+	var root := scene.instantiate() as Node3D
+	# The size the KayKit hero is fitted by (Art.fit_height): the sculpt's head is smaller
+	# than the KayKit one, and the hero must keep his size and his skeleton's.
+	root.set_meta("fit_box", Art._bounds(root, Transform3D.IDENTITY))
+	var src := (load(DIR % id) as PackedScene).instantiate()
+	for part: String in PARTS[id]:
+		var dst := root.find_child(part, true, false) as MeshInstance3D
+		var from := src.find_child(part, true, false) as MeshInstance3D
+		if dst == null or from == null or from.mesh == null:
+			push_warning("HeroSculpt: %s has no %s" % [key, part])
+			continue
+		dst.mesh = from.mesh
+		if from.skin:
+			dst.skin = from.skin
+		else:
+			dst.transform = from.transform   # (a hat: its place on the head bone)
+		var m := from.mesh.surface_get_material(0) as BaseMaterial3D
+		if m and m.albedo_texture and not _tex.has(m.albedo_texture):
+			_tex[m.albedo_texture] = part
+	var pre: String = HeroStyle.PREFIX[id]
+	for part: String in HIDE.map(func(l: String) -> String: return pre + l) + HIDE_PARTS.get(id, []):
+		var n := root.find_child(part, true, false) as Node3D
+		if n:
+			n.visible = false
+	src.free()
+	var out := PackedScene.new()
+	if out.pack(root) != OK:
+		root.free()
+		return scene
+	root.free()
+	_packed[key] = out
+	return out
+
+
+## The dye channels for a material painted with `tex` (empty: not a sculpt's).
+static func channels(tex: Texture2D) -> Dictionary:
+	if tex == null or not _tex.has(tex):
+		return {}
+	return CHANNELS.get(_tex[tex], {"a": null, "b": null})
+
+
+## Whether `tex` is a sculpted hero's own paint.
+static func is_sculpt(tex: Variant) -> bool:
+	return tex is Texture2D and _tex.has(tex)
+
+
+static func head_top(id: String) -> float:
+	return float(HEAD_TOP.get(id, 0.74))
+
+
+static func head_fit(id: String) -> float:
+	return float(HEAD_FIT.get(id, 1.0)) if on(id) else 1.0

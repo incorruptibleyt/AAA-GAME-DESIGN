@@ -364,7 +364,7 @@ class RoadBar extends Button:
 				var an := TAU * k / 24.0
 				var d := Vector2(cos(an), sin(an))
 				fp.append(hc + d * 17.0)
-				fu.append(Vector2(0.48, 0.33) + d * 0.2)
+				fu.append(Vector2(0.5, 0.4) + d * 0.21)
 			draw_colored_polygon(fp, Color.WHITE, fu, hero_tex)
 
 	## A small prize on the road, drawn: a casket (a dark red chest with a gold band and a

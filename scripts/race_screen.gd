@@ -21,7 +21,7 @@ const TEXT := Color(0.9, 0.9, 0.95)
 const DIM := Color(0.62, 0.62, 0.72)
 const DONE := Color(0.45, 0.85, 0.5)
 ## The head in the hero pictures (art/ui/heroes), as a share of the picture.
-const HEAD := Rect2(0.24, 0.06, 0.5, 0.5)
+const HEAD := Rect2(0.29, 0.19, 0.42, 0.42)
 
 var _lobby: Control
 var _search: Control

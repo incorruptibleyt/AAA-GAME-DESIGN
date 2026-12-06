@@ -1,0 +1,51 @@
+{
+ "kaykit": "Mage",
+ "src": "SCRATCH/ai/heroes/mage.glb",
+ "out": "SCRATCH/rig/out/hero_mage.glb",
+ "name": "Mage_Body",
+ "chin": 0.58,
+ "head_boost": 1.15,
+ "blend": 0.035,
+ "tris": 40000,
+ "hand_l": [
+  0.67,
+  0.0,
+  0.638
+ ],
+ "hand_r": [
+  -0.67,
+  0.0,
+  0.638
+ ],
+ "head_part": "Mage_Head",
+ "body_part": "Mage_Body",
+ "rules": [
+  [
+   "z>1.205",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.15 and abs(x)<0.22",
+   {
+    "head": 0.5,
+    "chest": 0.5
+   }
+  ]
+ ],
+ "save_blend": "SCRATCH/rig/out/hero_mage.blend",
+ "hat": {
+  "src": "SCRATCH/ai/hats/mage_hat.glb",
+  "name": "Mage_Hat",
+  "tris": 7000,
+  "w": 1.32,
+  "b": 0.56,
+  "y": 0.02,
+  "tex": 1024,
+  "squash": [
+   0.3,
+   0.72
+  ]
+ }
+}

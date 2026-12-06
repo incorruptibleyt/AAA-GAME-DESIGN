@@ -24,11 +24,18 @@ float pt_noise(vec3 x) {
 	return mix(mix(mix(pt_hash3v(i).x, pt_hash3v(i + vec3(1, 0, 0)).x, f.x), mix(pt_hash3v(i + vec3(0, 1, 0)).x, pt_hash3v(i + vec3(1, 1, 0)).x, f.x), f.y),
 		mix(mix(pt_hash3v(i + vec3(0, 0, 1)).x, pt_hash3v(i + vec3(1, 0, 1)).x, f.x), mix(pt_hash3v(i + vec3(0, 1, 1)).x, pt_hash3v(i + vec3(1, 1, 1)).x, f.x), f.y), f.z);
 }
+// (v700) 1 on a sculpted hero's own paint, which carries its wear and creases already: the
+// grime and crease line are lighter there (they blotched the sculpted steel and faces).
+uniform float pt_sculpt = 0.0;
+uniform float pt_wide = 0.0;
 vec3 pt_paint(vec3 a, vec3 nw, vec3 p, vec3 nv, vec4 st) {
 	// The Knight: pale, colourless plate becomes blued steel (never bone-white).
 	float mx = max(a.r, max(a.g, a.b));
 	float sat = mx > 0.001 ? (mx - min(a.r, min(a.g, a.b))) / mx : 0.0;
-	float pale = st.a * smoothstep(0.36, 0.58, mx) * (1.0 - smoothstep(0.2, 0.3, sat));
+	// (v700: a sculpt's silver is painted darker, 0.3-0.55, with its own light baked in: it
+	// counts as pale plate from lower down, or under the run's top light it went white.)
+	// The sculpted helmet's silver is lilac-tinted too (pt_wide: a wider window of tint).
+	float pale = st.a * smoothstep(0.36 - 0.2 * pt_sculpt, 0.58 - 0.26 * pt_sculpt, mx) * (1.0 - smoothstep(0.2 + 0.14 * pt_wide, 0.3 + 0.16 * pt_wide, sat));
 	a = mix(a, st.rgb * (0.2 + 0.52 * mx), pale);
 	// Light painted in from above, as a painter would: warm on top, cool and deep in the
 	// shade, so every fold and plate has a lit side and a dark side of its own.
@@ -48,10 +55,10 @@ vec3 pt_paint(vec3 a, vec3 nw, vec3 p, vec3 nv, vec4 st) {
 	// (Faded out where the blotches would come smaller than a few pixels: on a part built
 	// in big units they turned into a fine dotted grid.)
 	float fine = smoothstep(0.08, 0.3, length(fwidth(p * 2.6)));
-	c *= 1.0 - 0.3 * (1.0 - skin) * (1.0 - fine) * smoothstep(0.42, 0.85, dirt);
+	c *= 1.0 - 0.3 * (1.0 - 0.7 * pt_sculpt) * (1.0 - skin) * (1.0 - fine) * smoothstep(0.42, 0.85, dirt);
 	// A dark line where the surface folds (screen-space bend of the normal).
 	float bend = clamp(length(fwidth(nv)) * 2.2 - 0.12, 0.0, 1.0);
-	c *= 1.0 - 0.45 * bend;
+	c *= 1.0 - 0.45 * (1.0 - 0.6 * pt_sculpt) * bend;
 	// Fuller colour.
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	return max(mix(vec3(l), c, 1.22), vec3(0.0));
@@ -118,20 +125,36 @@ static func outfit_code(code: String) -> String:
 ## `steel`: the Knight's blued steel (only on his own plate: an outfit that sets its own
 ## armour colour, Ivory, keeps it).
 static func apply(model: Node, id: String, steel := true) -> void:
-	_walk(model, id, STEEL.get(id, NO_STEEL) if steel else NO_STEEL)
+	var st: Vector4 = STEEL.get(id, NO_STEEL) if steel else NO_STEEL
+	if HeroSculpt.on(id):
+		st.w *= SCULPT_STEEL   # (v700: the sculpted plate is painted steel already: a cool tint)
+	_walk(model, id, st)
+
+
+## How much of the blued steel a sculpted Knight's plate takes (full blue turned his silver
+## and gold armour navy). His helmet takes all of it: from the game camera (above and behind)
+## the helmet is most of what you see of him, and bright silver there was a white blob.
+const SCULPT_STEEL := 0.65
 
 
 static func _walk(n: Node, id: String, st: Vector4) -> void:
 	var mi := n as MeshInstance3D
 	if mi and mi.mesh and mi.visible:
-		if id == "rogue" and str(mi.name).begins_with("Rogue_Head"):
+		var helm := id == "knight" and st.w > 0.0 and str(mi.name) == "Knight_Helmet" and HeroSculpt.on(id)
+		if helm:
+			st.w = STEEL.knight.w   # (v700: the full blued steel on the helmet only, see SCULPT_STEEL)
+		if id == "rogue" and str(mi.name).begins_with("Rogue_Head") and not HeroSculpt.on(id):
 			_smooth(mi)
 		if mi.material_override != null:
 			var p := _painted(mi.material_override, st)
 			if p:
 				mi.material_override = p
 			elif mi.material_override is ShaderMaterial:
-				(mi.material_override as ShaderMaterial).set_shader_parameter("steel", st)
+				var sm := mi.material_override as ShaderMaterial
+				sm.set_shader_parameter("steel", st)
+				var t = sm.get_shader_parameter("tex")
+				if HeroSculpt.is_sculpt(t):
+					sm.set_shader_parameter("pt_sculpt", 1.0)
 		else:
 			for s in mi.mesh.get_surface_count():
 				var src: Material = mi.get_surface_override_material(s)
@@ -139,6 +162,8 @@ static func _walk(n: Node, id: String, st: Vector4) -> void:
 					src = mi.mesh.surface_get_material(s)
 				var p := _painted(src, st)
 				if p:
+					if helm:
+						p.set_shader_parameter("pt_wide", 1.0)
 					mi.set_surface_override_material(s, p)
 	for c in n.get_children():
 		_walk(c, id, st)
@@ -164,6 +189,7 @@ static func _painted(src: Material, st: Vector4) -> ShaderMaterial:
 	m.set_shader_parameter("metal", b.metallic)
 	m.set_shader_parameter("rough", b.roughness)
 	m.set_shader_parameter("steel", st)
+	m.set_shader_parameter("pt_sculpt", 1.0 if HeroSculpt.is_sculpt(b.albedo_texture) else 0.0)
 	if b.emission_enabled:
 		var e := b.emission * b.emission_energy_multiplier
 		m.set_shader_parameter("glow", Vector3(e.r, e.g, e.b))

@@ -4,7 +4,7 @@ extends Control
 ## left end of the health bar, in a ring of the hero's own colour, so the top bar says whose
 ## health it is at a glance (the way Supercell games put a portrait by the health).
 
-const HEAD := Rect2(0.24, 0.06, 0.5, 0.5)   # the head in art/ui/heroes pictures (as RaceScreen)
+const HEAD := Rect2(0.29, 0.19, 0.42, 0.42)   # the head in art/ui/heroes pictures (as RaceScreen)
 
 var _pic: TextureRect
 var _rim: Control

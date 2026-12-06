@@ -46,7 +46,8 @@ static func dress(skel: Skeleton3D, id: String, style: Dictionary) -> void:
 		# came down onto his eyes; it sits up on his brow now, his eyes clear under the fangs.
 		if not bear.has_meta("hood_at"):
 			bear.set_meta("hood_at", bear.position)
-		bear.position = bear.get_meta("hood_at") + bear.basis.y * HOOD_LIFT
+		# (v700: the sculpted pelt is fitted on the sculpted head already)
+		bear.position = bear.get_meta("hood_at") + bear.basis.y * (0.0 if HeroSculpt.on("barbarian") else HOOD_LIFT)
 	var wizard := _hat(skel, "*Mage_Hat*")
 	if wizard:
 		_clear(wizard)
@@ -70,17 +71,22 @@ static func dress(skel: Skeleton3D, id: String, style: Dictionary) -> void:
 			_outfit_helm(bear, str(outfit.key))
 		else:
 			bear.mesh = bear.get_meta("hood_mesh")
-			_helm(bear)
-	if id == "mage" and wizard and wizard.visible and own_hat and not outfit.has("key"):
+			# (Version 700: the sculpted bear pelt has its own great horns.)
+			if not HeroSculpt.on("barbarian"):
+				_helm(bear)
+	# (Version 700, the sculpted heroes: the wizard hat's band and stars, the helmet's plume,
+	# the plate, fur and leather on the shoulders are all sculpted; the code-built ones go.)
+	var sculpt := HeroSculpt.on(id)
+	if id == "mage" and wizard and wizard.visible and own_hat and not outfit.has("key") and not sculpt:
 		_stars(wizard)
 	# (v679: not under the Crypt King's own outfit, which has gold horns of its own, OutfitHeads)
-	if id == "knight" and helmet and helmet.visible and own_hat and not outfit.has("key") and str(outfit.get("cut", "")) != "crypt":
+	if id == "knight" and helmet and helmet.visible and own_hat and not outfit.has("key") and str(outfit.get("cut", "")) != "crypt" and not sculpt:
 		_crest(helmet)
 	if id == "rogue" and outfit.is_empty():
 		_night_cape(skel)
 	if chest and id == "rogue" and str(legend.get("wings", "")) == "":
 		_quiver(chest)   # version 377: on every Rogue look, the shape that says "Rogue" from above
-	if chest and outfit.is_empty() and str(legend.get("wings", "")) == "":
+	if chest and outfit.is_empty() and str(legend.get("wings", "")) == "" and not sculpt:
 		match id:
 			"knight": _pauldrons(chest)
 			"barbarian": _fur_pads(chest)

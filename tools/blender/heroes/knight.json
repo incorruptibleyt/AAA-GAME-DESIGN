@@ -1,0 +1,52 @@
+{
+ "kaykit": "Knight",
+ "src": "SCRATCH/ai/heroes/knight.glb",
+ "out": "SCRATCH/rig/out/hero_knight.glb",
+ "name": "Knight_Body",
+ "chin": 0.62,
+ "head_boost": 1.15,
+ "blend": 0.035,
+ "tris": 40000,
+ "hand_l": [
+  0.658,
+  0.0,
+  0.611
+ ],
+ "hand_r": [
+  -0.658,
+  0.0,
+  0.611
+ ],
+ "head_part": "Knight_Head",
+ "body_part": "Knight_Body",
+ "rules": [
+  [
+   "z>1.205",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.15 and abs(x)<0.22",
+   {
+    "head": 0.5,
+    "chest": 0.5
+   }
+  ]
+ ],
+ "save_blend": "SCRATCH/rig/out/hero_knight.blend",
+ "hat": {
+  "src": "SCRATCH/ai/hats/knight_hat.glb",
+  "name": "Knight_Helmet",
+  "tris": 9000,
+  "w": 1.19,
+  "b": 0.02,
+  "y": 0.21,
+  "tex": 1024,
+  "squash": [
+   0.52,
+   0.55
+  ],
+  "sy": 1.3
+ }
+}

@@ -1033,6 +1033,11 @@ static func _wand_star(wand: MeshInstance3D, col: Color) -> void:
 ## A part (hat, cape, weapon) from another hero's model, worn on this skeleton on the same
 ## bone (in the models they hang from the head, chest and hand bones). A hat made for a
 ## smaller head grows to fit (the Knight's head is the biggest: his head would poke through).
+## The top of hero `id`'s head in the head bone's space (lower on a sculpted head).
+static func head_top(id: String) -> float:
+	return HeroSculpt.head_top(id) if HeroSculpt.on(id) else float(HEAD_TOP.get(id, 0.74))
+
+
 static func _borrow(skel: Skeleton3D, model_key: String, part: String, id := "", style := {}) -> void:
 	var p := _part(model_key, part)
 	if p.is_empty():
@@ -1074,7 +1079,7 @@ static func _borrow(skel: Skeleton3D, model_key: String, part: String, id := "",
 			mi.material_override = _material("barbarian" if part == "Barbarian_Hat" else "knight", dye2, src2)
 	mi.name = "Borrowed_" + part
 	mi.transform = p.transform
-	var grow := float(HEAD_TOP.get(id, 0.74)) / float(HEAD_TOP.get(model_key.to_lower(), 0.74))
+	var grow := head_top(id) / head_top(HeroSculpt.ID.get(model_key, model_key.to_lower()))
 	if p.bone == "head" and grow > 1.01:
 		mi.transform = Transform3D(Basis.from_scale(Vector3.ONE * grow), Vector3.ZERO) * mi.transform
 	if part == "Mage_Hat":
@@ -1133,6 +1138,10 @@ static func _recolour(n: Node, id: String, outfit: Dictionary) -> void:
 						o[k] = outfit[k]
 			if str(mi.name).contains("Head") and id == "barbarian":
 				o = {}
+			# (v700: a sculpted bare head is skin, hair and eyes: no dye; the Rogue's hood
+			# keeps its cloth colour above.)
+			if str(mi.name).contains("Head") and id in ["knight", "mage"] and not HeroSculpt.channels(src.albedo_texture).is_empty():
+				o = {}
 			if not o.is_empty():
 				mi.material_override = _material(id, o, src)
 	for c in n.get_children():
@@ -1143,7 +1152,9 @@ static func _recolour(n: Node, id: String, outfit: Dictionary) -> void:
 static func _material(id: String, outfit: Dictionary, src: BaseMaterial3D) -> ShaderMaterial:
 	# Capes are single sheets drawn from both sides: the copy must be too, or they vanish.
 	var both := src.cull_mode == BaseMaterial3D.CULL_DISABLED
-	var key := "%s %s %s %s %s %s %s %s" % [id, outfit.get("a", null), outfit.get("b", null), both, outfit.get("gold", ""), outfit.get("pat", 0), outfit.get("own_a", ""), outfit.get("own_b", "")]
+	# (v700: a sculpt's own paint has its own dye channels, HeroSculpt.CHANNELS)
+	var sculpt := HeroSculpt.channels(src.albedo_texture)
+	var key := "%s %s %s %s %s %s %s %s %s" % [id, outfit.get("a", null), outfit.get("b", null), both, outfit.get("gold", ""), outfit.get("pat", 0), outfit.get("own_a", ""), outfit.get("own_b", ""), src.albedo_texture.get_instance_id() if not sculpt.is_empty() else 0]
 	if _mats.has(key):
 		return _mats[key]
 	# A plain recolour gets a short copy of the shader without the gold and pattern code:
@@ -1167,10 +1178,10 @@ static func _material(id: String, outfit: Dictionary, src: BaseMaterial3D) -> Sh
 	m.set_shader_parameter("tex", src.albedo_texture)
 	m.set_shader_parameter("rough", src.roughness)
 	m.set_shader_parameter("metal", src.metallic)
-	var ch: Dictionary = CHANNELS[id]
+	var ch: Dictionary = CHANNELS[id] if sculpt.is_empty() else sculpt
 	for k in ["a", "b"]:
-		var on: bool = outfit.get(k) != null
-		var c: Array = ch[k]
+		var on: bool = outfit.get(k) != null and ch.get(k) != null
+		var c: Array = ch[k] if ch.get(k) != null else CHANNELS[id][k]
 		m.set_shader_parameter(k + "_src", Vector4(c[0], c[1], c[2], c[3]))
 		m.set_shader_parameter(k + "_ref", Vector3(c[4], c[5], c[6] if c.size() > 6 else 0.0))
 		var col: Color = outfit.get(k) if on else Color.BLACK
@@ -1199,18 +1210,29 @@ static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h 
 	if skel.find_bone("head") < 0:
 		return
 	var att := _attachment(skel, "head")
-	var y: float = HEAD_TOP.get(id, 0.74)
+	var y: float = head_top(id)
+	# (Version 700: a sculpted head is narrower than the KayKit one it replaced, so a crown,
+	# horns or a halo made for the old head would hang round it like a loose ring. On a bare
+	# sculpted head the look shrinks to the new head's width; over a hat it stays as it was.)
+	var hold: Node3D = att
+	var fit := 1.0 if hat else HeroSculpt.head_fit(id)
+	if fit != 1.0:
+		hold = Node3D.new()
+		hold.name = "HeadFit"
+		hold.scale = Vector3.ONE * fit
+		att.add_child(hold)
+		y /= fit
 	match kind:
 		"crown":
-			_crown(att, id, y, hat)
+			_crown(hold, id, y, hat)
 		"crypt_crown":
-			att.add_child(CryptCrown.make(id, y, hat))
+			hold.add_child(CryptCrown.make(id, y, hat))
 		"starfall_crown":
-			att.add_child(LegendGrand.starfall_crown(id, y))   # version 315: Legend Vault
+			hold.add_child(LegendGrand.starfall_crown(id, y))   # version 315: Legend Vault
 		"emperor_crown":
-			att.add_child(LegendEmperor.crown(id, y))   # version 316: Legend Vault
+			hold.add_child(LegendEmperor.crown(id, y))   # version 316: Legend Vault
 		"storm_halo", "star_circlet", "flame_crown", "skull_helm", "antlers", "phantom_horns", "bone_crown", "moon_crown", "candle_crown", "horns", "halo":
-			att.add_child(FeatHeads.make(kind, id, y, hat, style))
+			hold.add_child(FeatHeads.make(kind, id, y, hat, style))
 		"mage_hood":
 			var o: Dictionary = style.get("outfit", {})
 			var cloth: Color = o.get("a", CLASSIC_OUTFIT.get(id, Color(0.45, 0.4, 0.7)))
@@ -1218,12 +1240,14 @@ static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h 
 			if o.get("gold", "") != "":   # the Crypt King outfit: obsidian hood, gold trim
 				cloth = PASS_OUTFIT.obsidian
 				trim = PASS_OUTFIT.gold
-			att.add_child(MageHood.make(cloth, trim, style.get("eye", Color(0.6, 0.8, 1.0))))
+			hold.add_child(MageHood.make(cloth, trim, style.get("eye", Color(0.6, 0.8, 1.0))))
 	# Version 191: under a crown or horns the Knight wears a mail coif and the Barbarian a fur
 	# cap, in the outfit's colours. Without their helmet and bear hood these two were a bare
 	# head, which from the camera above was a big peach ball that took over the whole look.
 	# (Version 315: the Legend Vault crowns bring their own caps instead.)
-	if not hat and id in ["knight", "barbarian"] and not kind in ["skull_helm", "mage_hood", "starfall_crown", "emperor_crown"]:
+	# (Version 700: the sculpted heroes have real hair, so a crown sits on the hair and the
+	# cap would only hide it under a grey bowl.)
+	if not hat and id in ["knight", "barbarian"] and not kind in ["skull_helm", "mage_hood", "starfall_crown", "emperor_crown"] and not HeroSculpt.on(id):
 		var oc: Dictionary = style.get("outfit", {})
 		var col := Color(0.6, 0.63, 0.7) if id == "knight" else Color(0.4, 0.28, 0.19)
 		var pick = oc.get("b" if id == "knight" else "a")

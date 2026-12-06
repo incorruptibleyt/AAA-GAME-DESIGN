@@ -1,0 +1,48 @@
+{
+ "kaykit": "Barbarian",
+ "src": "SCRATCH/ai/heroes/barbarian.glb",
+ "out": "SCRATCH/rig/out/hero_barbarian.glb",
+ "name": "Barbarian_Body",
+ "chin": 0.66,
+ "head_boost": 1.15,
+ "blend": 0.035,
+ "tris": 40000,
+ "hand_l": [
+  0.675,
+  0.0,
+  0.515
+ ],
+ "hand_r": [
+  -0.675,
+  0.0,
+  0.515
+ ],
+ "head_part": "Barbarian_Head",
+ "body_part": "Barbarian_Body",
+ "rules": [
+  [
+   "z>1.205",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.15 and abs(x)<0.22",
+   {
+    "head": 0.5,
+    "chest": 0.5
+   }
+  ]
+ ],
+ "save_blend": "SCRATCH/rig/out/hero_barbarian.blend",
+ "hat": {
+  "src": "SCRATCH/ai/hats/barbarian_hat.glb",
+  "name": "Barbarian_Hat",
+  "tris": 9000,
+  "w": 1.55,
+  "b": 0.42,
+  "y": 0.03,
+  "trim": 0.4,
+  "tex": 1024
+ }
+}
