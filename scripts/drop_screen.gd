@@ -48,6 +48,7 @@ var _burst_at := Vector2.ZERO
 var _pop := 0.0
 var _art: Control
 var _look: HeroStage   # a drop-only look found: the hero wearing it, in place of the box
+var _clip: RunClip   # (v691: a Vault look in a real run, a little looped film on its page)
 var _chest: ChestShow
 ## Version 628 (12-critic review of 609, fix 5: "OPEN ALL ends on a shelf of everything
 ## won"): after OPEN ALL the chest makes way for a cabinet, and everything the drops held flies
@@ -161,6 +162,11 @@ func _init() -> void:
 	_look.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_look.visible = false
 	col.add_child(_look)
+	# Version 691 (12-critic review of 686, fix 1): a Vault look's page shows it in a run too,
+	# a framed film in the stage's top-left corner, clear of the hero in the middle.
+	_clip = RunClip.new()
+	_clip.position = Vector2(4, 6)
+	_look.add_child(_clip)
 	_haul = HaulShelf.new()
 	col.add_child(_haul)
 	MenuBackdrop.of(self).show_off([_art, _look], Vector2(0.5, 0.5), 0.8, 0.82)
@@ -478,6 +484,7 @@ func show_offer(o: Dictionary) -> void:
 	if full > int(o.price) and not o.get("owned", false):
 		_count.text = "%s  ·  %d%% off today" % [str(o.kind), roundi(100.0 * (1.0 - float(o.price) / float(full)))]
 	_show_look(true)
+	_clip.show_look(str(o.look[1]) if legend and o.look.size() >= 2 else "")
 	_wear.visible = true
 	_offer_buttons()
 	_prize_plate(true)
@@ -1200,6 +1207,7 @@ func _begin_open(r: Dictionary) -> void:
 
 
 func _show_look(on: bool) -> void:
+	_clip.show_look("")   # (a Vault page sets its film after this)
 	_look.visible = on
 	_art.visible = not on
 	_chest.visible = not on

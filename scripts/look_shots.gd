@@ -840,14 +840,19 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			# Version 383 (visual review of 375, fix 8): closer still, on the item: a card's
 			# picture is small, and the whole Knight with a tiny lantern beside him read as
 			# "the same Knight again" on every card.
+			# Version 691 (12-critic review of 686, fix 1: "Wyrm, Raven and Wisp tiles show a
+			# sliver of hero; the Mimic's chest and the Soul Harvest skeleton hide the hero; the
+			# Phoenix tile cuts the head"): each card is framed on the hero and the prize
+			# together, head to boots, the prize beside them, both inside the card's soft edge.
 			var own := {
-				"wisp": [Vector3(0.45, 1.5, 2.8), Vector3(0.4, 1.05, 0)],
-				"raven": [Vector3(0.55, 2.05, 2.5), Vector3(0.45, 1.65, 0)],
-				"mimic": [Vector3(0.7, 1.15, 2.4), Vector3(0.6, 0.45, 0)],
-				"wyrm": [Vector3(1.15, 2.2, 3.9), Vector3(1.0, 1.6, 0)],   # (v436: the Wyrm is bigger and wider out)
-				# (Version 397: wider, on the skeleton the finisher bursts out of.)
-				"gold_rush": [Vector3(1.4, 1.7, 4.0), Vector3(1.3, 0.62, 0)],
-				"soul_harvest": [Vector3(1.3, 1.7, 4.0), Vector3(1.2, 0.68, 0)],
+				"wisp": [Vector3(0.45, 1.45, 4.9), Vector3(0.4, 1.0, 0)],
+				"raven": [Vector3(0.2, 1.6, 4.4), Vector3(0.2, 1.15, 0)],
+				"mimic": [Vector3(0.45, 1.35, 4.7), Vector3(0.4, 0.8, 0)],
+				"wyrm": [Vector3(0.65, 1.8, 5.8), Vector3(0.6, 1.25, 0)],   # (v436: the Wyrm is bigger and wider out)
+				# (Version 397: wider, on the skeleton the finisher bursts out of; v691: and the hero)
+				"gold_rush": [Vector3(0.75, 1.55, 5.6), Vector3(0.7, 0.85, 0)],
+				"soul_harvest": [Vector3(0.7, 1.55, 5.6), Vector3(0.65, 0.88, 0)],
+				"phoenix": [Vector3(-0.1, 1.85, 5.6), Vector3(-0.1, 1.25, 0)],
 				# (v536, review of 519 fix 8: the card cut the crown of skulls off, so it read as
 				# "a bald hero on a throne": back a little and higher, crown to footstep)
 				"emperor": [Vector3(0.0, 2.05, 5.6), Vector3(0, 1.38, 0)],
@@ -860,7 +865,7 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 					# hero has no head": the whole hero from above, the burning steps round them)
 					return [Vector3(0.0, 3.3, 4.3), Vector3(0, 0.8, 0.35)]
 				"wings":
-					return [Vector3(-0.2, 1.65, 3.5), Vector3(-0.25, 1.3, 0)]
+					return [Vector3(-0.1, 1.75, 5.0), Vector3(-0.1, 1.2, 0)]
 				"grand":
 					return [Vector3(0.0, 1.52, 4.64), Vector3(0, 1.0, 0)]
 	# (Version 397: the whole hero, plume to boots: the Knight's crest was cut off the card.)
