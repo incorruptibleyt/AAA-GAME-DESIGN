@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-06n"
+const BUILD := "2026-12-06o"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1768,7 +1768,11 @@ const LOBBY_BACK := 2.3   # (radians from facing us; PI is their back)
 ## "re-stage each hero three-quarter over the shoulder, so the profile shows, weapon posed away
 ## from the King"): each hero turns this far from facing us, nearer a profile than v658's back
 ## view; their weapon hand stays on the far side, away from the King's face.
-const LOBBY_BACK_HERO := {"knight": 1.85, "barbarian": 1.9, "mage": 1.85, "rogue": 1.6}   # (the Rogue's aim already turns her body away)
+## Version 701 (12-critic review of 686, fix 4: "re-stage as a three-quarter front shot: the
+## hero faces the camera in a held battle pose, face lit, the King looming behind with the chain
+## pulled tight"): with the sculpted heroes' faces the title shows them, turned three-quarters to
+## us (was 1.6-1.9, over the shoulder, so the new faces were never seen on the title).
+const LOBBY_BACK_HERO := {"knight": 0.55, "barbarian": 0.55, "mage": 0.55, "rogue": 0.55}
 
 func _lobby_back() -> float:
 	if OS.has_environment("LOBBY_BACK"):
@@ -2151,7 +2155,9 @@ func _lobby_chain_update(ks: Skeleton3D) -> void:
 ## King's jaw and eye; the sword-over-face fault 638 repaired is back"): the raised chop still
 ## crossed his face at some breaths. The Knight stands in his combat guard, sword low and pointed
 ## at the King, so the King's face is always clear.
-const LOBBY_HERO_POSE := {"knight": ["Idle_Combat", 0.3], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["1H_Melee_Attack_Stab", 0.3], "rogue": ["1H_Ranged_Aiming", 0.5]}
+## Version 701: facing us, the Knight's combat guard held the shield over his face (19-30% seen);
+## he holds his sword out two-handed toward the King instead, face clear (100%).
+const LOBBY_HERO_POSE := {"knight": ["2H_Melee_Idle", 0.3], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["1H_Melee_Attack_Stab", 0.3], "rogue": ["1H_Ranged_Aiming", 0.5]}
 var _lobby_hero_held: CharacterVisual
 
 func _lobby_hero_pose(on: bool) -> void:
