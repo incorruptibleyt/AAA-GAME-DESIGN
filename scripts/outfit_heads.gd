@@ -43,7 +43,7 @@ const TONES := {
 	"starweave": ["gold", "b"], "toxic": ["b", "a_light"], "prism": ["b", "a_light"],
 	"abyssal": ["a", "b"], "blood_moon": ["a_dark", "b"], "silver_moon": ["silver", "a"],
 	"yule_knit": ["b", "a"], "polar_night": ["ermine", "a"], "tidecaller": ["b", "a"],
-	"sunforged": ["fire_hot", "b"], "plaguebone": ["black", "b"], "nightbloom": ["lily", "a"],
+	"sunforged": ["fire_hot", "b"], "plaguebone": ["leather", "b"], "nightbloom": ["lily", "a"],
 	"pacesetter": ["b", "a_light"], "crystal_sprint": ["b", "a_light"],
 }
 
@@ -279,8 +279,8 @@ const HAT_TONES := {
 	"blood_moon": ["a_dark", "b"], "bonecarved": ["bone", "b"], "magma": ["coal", "fire"], "shadowflame": ["a", "b"],
 	"pacesetter": ["b", "a_light"], "sunforged": ["fire_hot", "b"],
 	"crystal_sprint": ["b", "a_light"], "prism": ["b", "a_light"], "frostbite": ["ice", "b"],
-	"toxic": ["a_dark", "b"], "abyssal": ["a", "b"], "ghostwalk": ["ghost", "white_glow"], "plaguebone": ["black", "b"],
-	"polar_night": ["ermine", "a"], "midnight": ["a", "silver"], "mythic": ["a", "b"],
+	"toxic": ["a_dark", "b"], "abyssal": ["a", "b"], "ghostwalk": ["ghost", "white_glow"], "plaguebone": ["leather", "b"],
+	"polar_night": ["a", "ermine"], "midnight": ["a", "silver"], "mythic": ["a", "b"],
 	"silver_moon": ["silver", "a"], "tidecaller": ["b", "a"],
 }
 

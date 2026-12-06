@@ -145,7 +145,13 @@ func _init() -> void:
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
-	_scroll.add_child(_grid)
+	# (v687, review of 686: the first row's NEW tags sit on the cards' top edge and the list's
+	# edge cut them in half; a strip of room above the first row keeps them whole)
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_top", 12)
+	pad.add_child(_grid)
+	_scroll.add_child(pad)
 	# Version 608 (review of 598, fix 10: "the wide phone gets the tall layout squeezed"): four
 	# cards a row when the window is wide enough for four of the usual size.
 	_scroll.resized.connect(func(): _grid.columns = Hud.grid_cols(_scroll.size.x, 3))
@@ -320,7 +326,8 @@ func _fit() -> void:
 		return
 	_set_wide(Hud.is_wide(self))
 	if _wide:
-		_left.custom_minimum_size.x = clampf(_col.size.x * 0.36, 230.0, 280.0)
+		# (v687, review of 686: 230-280 points cut the hero at both shoulders; nearly half now)
+		_left.custom_minimum_size.x = clampf(_col.size.x * 0.46, 260.0, 420.0)
 		_stage_box.custom_minimum_size.y = STAGE_MIN
 		_fit_stage_pic.call_deferred()
 		return
@@ -337,12 +344,17 @@ func _fit_stage_pic() -> void:
 	if _wide:
 		# (a tall, narrow stage sees less to the sides: the camera steps back for it, so the
 		# hero's shoulders, shield and weapon stay in the picture)
-		_stage.close = clampf(0.6 * h / maxf(_stage_box.size.x, 1.0), 1.0, 1.8)
+		# (v687: as far back as the stage's width needs, min_half_w; the old 1.8 cap cut the
+		# crossbow and shoulder spikes)
+		_stage.close = 1.0
+		_stage.min_half_w = 1.1
 		_stage.fit_to(_stage_box.size)
 	elif h > STAGE_H + 1.0:
+		_stage.min_half_w = 0.0
 		_stage.close = 1.0
 		_stage.fit_to(Vector2(504, h))
 	else:
+		_stage.min_half_w = 0.0
 		_stage.close = 1.0
 		_stage.fit_to(Vector2(504, STAGE_H))
 

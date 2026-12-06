@@ -839,8 +839,9 @@ func _elite_tick(delta: float) -> void:
 			_tag = null
 		if _bubble and _ward_hits > 0:
 			_bubble.visible = true
-		Game._teach("elite_" + elite_move, ELITE_MOVES[elite_move].tip, 4.0, "elite_" + elite_move)
-	elif _tag and Engine.get_process_frames() % 15 == 0 and not Game.taught("elite_" + elite_move):
+		if _in_view():
+			Game._teach("elite_" + elite_move, ELITE_MOVES[elite_move].tip, 4.0, "elite_" + elite_move)
+	elif _tag and Engine.get_process_frames() % 15 == 0 and not Game.taught("elite_" + elite_move) and _in_view():
 		# Version 298: the line may have waited for a calmer moment (Game.TIP_GAP); try again.
 		Game._teach("elite_" + elite_move, ELITE_MOVES[elite_move].tip, 4.0, "elite_" + elite_move)
 	if _tag:
@@ -889,6 +890,13 @@ func _elite_tick(delta: float) -> void:
 				# (v483, review of 479 fix 4: the hero inside or by the bubble was washed pale
 				# blue by it, a ghost under an arrow; it clears away as the hero comes close)
 				_bubble.transparency = clampf(HealthBar.near_hero(global_position) * 1.2, 0.0, 0.85)
+
+
+## Version 687 (12-critic review of 686: "the SPLITTER ELITE tip card plays while the only elite
+## on screen is a BURST"): an elite's lesson waits until that elite is in the picture.
+func _in_view() -> bool:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return cam != null and cam.is_position_in_frustum(global_position + Vector3.UP * 0.8)
 
 
 ## Version 278: the name tag fades out while it is up under the top bar (health, room and

@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-05zzf"
+const BUILD := "2026-12-06a"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -6048,7 +6048,9 @@ func _on_door_picked(i: int) -> void:
 		if cam != null and vs.x > 0.0 and vs.y > 0.0:
 			from = (DoorHall.current.door_rect(cam, i).get_center() / vs).lerp(Vector2(0.5, 0.5), 0.45)
 		var dd := Doors.describe(_door)
-		hud.door_flood(0.0, dd.color, from)
+		# (v687, review of 686: "the Dark Room floods the screen almost white"; its light is the
+		# dark it leads into, with one faint lantern glow at the doorway)
+		hud.door_flood(0.0, Color(0.1, 0.11, 0.26) if _door.get("kind", "") == "dark" else dd.color, from)
 		hud.door_name(str(dd.title), flight_line(str(dd.text)), dd.color)   # (v643: the room's name in its light)
 		hud.hand_off_out()   # (v610: the whole HUD goes down together as they walk in)
 		_hand_off = true

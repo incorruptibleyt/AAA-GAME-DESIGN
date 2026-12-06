@@ -53,6 +53,9 @@ var _stage_box: Control
 ## STAGE_MIN, so the buttons at the bottom always fit.
 const STAGE_H := 250.0
 const STAGE_MIN := 130.0
+## Version 687: on a wide phone's half-screen stage, metres kept in view either side of the hero
+## (the Barbarian's horns and axe, the Knight's shield, the Rogue's crossbow).
+const WIDE_HALF_W := 1.15
 ## On a tall phone the pedestal takes the spare height (v398; the page sat in the middle
 ## with empty bands above and below, the hero no bigger than on a short phone).
 const STAGE_MAX := 680.0   # (v455: 400; with the details folded away the hero takes the room; v676: 560 left an empty band under the buttons on a tall phone)
@@ -205,7 +208,8 @@ func _more_text() -> void:
 	if _more == null:
 		return
 	var sp := str(Heroes.get_hero(_row().id).get("special", "")) if not _rows.is_empty() else ""
-	_more.text = ("HIDE DETAILS" if _details.visible else ("SPECIAL  ·  STATS  ·  BLESSINGS" if _wide else "SPECIAL: %s  ·  STATS  ·  BLESSINGS" % sp.to_upper()))
+	# (v687: the wide column kept only "SPECIAL"; the special's name is the point of the line)
+	_more.text = ("HIDE DETAILS" if _details.visible else ("SPECIAL: %s  ·  STATS" if _wide else "SPECIAL: %s  ·  STATS  ·  BLESSINGS") % sp.to_upper())
 
 
 func _build_stage() -> Control:
@@ -450,7 +454,10 @@ func _fit_wide_stage() -> void:
 	if not _wide or _stage_box.size.y < 60.0:
 		return
 	var sz := _stage_box.size
-	_stage.close = clampf(0.5 * sz.y / maxf(sz.x, 1.0), 1.08, 1.6)   # (tall and narrow: the camera steps back, the weapon and shield kept in)
+	# (tall and narrow: the camera steps back, the weapon and shield kept in. v687: as far as
+	# the stage's width needs, set by min_half_w; the old 1.6 cap sliced horns and crossbows)
+	_stage.close = 1.08
+	_stage.min_half_w = WIDE_HALF_W
 	_stage.fit_to(sz)
 
 
@@ -459,8 +466,11 @@ func _fit() -> void:
 	if not visible or _col == null:
 		return
 	_set_wide(Hud.is_wide(self))
+	_stage.min_half_w = 0.0
 	if _wide:
-		_stage_box.custom_minimum_size = Vector2(clampf(_col.size.x * 0.4, 250.0, 300.0), STAGE_MIN)
+		# (v687, review of 686: the stage was held to 250-300 points, a strip that cut the hero at
+		# both shoulders; now it has half the screen)
+		_stage_box.custom_minimum_size = Vector2(clampf(_col.size.x * 0.47, 280.0, 460.0), STAGE_MIN)
 		_fit_wide_stage.call_deferred()
 		_wide_room.call_deferred()
 		return

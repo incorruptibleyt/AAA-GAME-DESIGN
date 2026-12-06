@@ -28,6 +28,9 @@ static func _m(outfit: String, tone: String, rough := 0.7, glow := 0.12) -> Mate
 			"bark": c = Color(0.42, 0.28, 0.16)
 			"ermine": c = Color(0.97, 0.96, 0.93)
 			"black": c = Color(0.06, 0.06, 0.08)
+			# (v687, review of 686: Plaguebone's hats drew as flat black holes with no shape; an
+			# oiled leather dark enough to read as black, light enough to show its folds)
+			"leather": c = Color(0.19, 0.18, 0.17)
 			"coal": c = Color(0.12, 0.1, 0.1)
 			"fire": c = Color(1.0, 0.55, 0.12)
 			"fire_hot": c = Color(1.0, 0.85, 0.4)

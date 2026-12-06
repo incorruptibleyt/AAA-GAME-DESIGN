@@ -914,6 +914,7 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 	v.add_child(holder)
 	if eclipse:
 		var halo := TierArt.new(t, eclipse, open or beaten, "back")
+		halo.frost = Events.frost(e)   # (v687: Frostfall's top crown wore the Blood Moon's crimson spikes)
 		halo.size = Vector2(d, d)
 		holder.add_child(halo)
 	var badge := TierArt.new(t, eclipse, open or beaten, "badge")
@@ -926,7 +927,9 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 		mark.size = Vector2(d, d)
 		mark.small = true
 		holder.add_child(mark)
-	var num := Hud.label(str(tier.name).trim_prefix("TIER ") if not eclipse else "ECLIPSE", 14 if eclipse else 16, Color.WHITE if open or beaten else DIM.lightened(0.15))
+	# (v687, review of 686: Frostfall's top crown read ECLIPSE, the Blood Moon's word; each event's
+	# own name now, WHITEOUT for the Krampus Hunt)
+	var num := Hud.label(str(tier.name).trim_prefix("TIER ") if not eclipse else str(tier.name), 14 if eclipse else 16, Color.WHITE if open or beaten else DIM.lightened(0.15))
 	num.autowrap_mode = TextServer.AUTOWRAP_OFF
 	num.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(num)
@@ -945,7 +948,9 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 			if int(e.chapters[i].tiers) > t:
 				if i > Events.chapter(e):
 					var dd := int(e.chapters[i].day) - Events.day(e)
-					word = "IN %d DAY%s" % [dd, "" if dd == 1 else "S"]
+					# (v687: "IN 10 DAYS" pushed the five crowns past a 1080-wide screen's edge;
+					# under a padlock the number of days says it)
+					word = "%d DAY%s" % [dd, "" if dd == 1 else "S"]
 				break
 	var w := Hud.label(word, 13, GOLD if beaten or open else DIM)
 	w.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -994,6 +999,7 @@ func _fill_queen(cfg: ConfigFile, e: Dictionary, open_n: int, live: bool) -> voi
 	var d := _hunt_queen.custom_minimum_size.x
 	var inset := 14.0
 	var halo := TierArt.new(top, top == Events.tiers(e).size() - 1, live, "back")
+	halo.frost = Events.frost(e)
 	halo.position = Vector2(inset, inset)
 	halo.size = Vector2(d - 2.0 * inset, d - 2.0 * inset)
 	_hunt_queen.add_child(halo)
@@ -1561,15 +1567,19 @@ class TierArt extends Control:
 		var r := size.x * 0.5
 		var ink := Color(0.08, 0.02, 0.03)
 		if _kind == "back":
+			# (v687, review of 686: "Frostfall's top tier wears Blood Moon's crimson spike ring";
+			# on Frostfall the ring and its points are ice)
 			if _eclipse:
-				draw_circle(c, r + 16.0, Color(0.85, 0.1, 0.12, 0.35 if _lit else 0.14))
-				draw_circle(c, r + 9.0, Color(0.02, 0.0, 0.01))
-				draw_arc(c, r + 9.0, 0, TAU, 48, Color(1.0, 0.3, 0.2, 0.95 if _lit else 0.4), 3.0, true)
+				draw_circle(c, r + 16.0, (Color(0.35, 0.7, 1.0) if frost else Color(0.85, 0.1, 0.12)) * Color(1, 1, 1, 0.35 if _lit else 0.14))
+				draw_circle(c, r + 9.0, Color(0.0, 0.02, 0.05) if frost else Color(0.02, 0.0, 0.01))
+				draw_arc(c, r + 9.0, 0, TAU, 48, (Color(0.75, 0.95, 1.0) if frost else Color(1.0, 0.3, 0.2)) * Color(1, 1, 1, 0.95 if _lit else 0.4), 3.0, true)
 			var n := 6 + _t * 2
 			var reach := 4.0 + _t * 3.0 + (6.0 if _eclipse else 0.0)
 			var col := Color(1.0, 0.25 + 0.1 * _t, 0.12, 0.95) if _lit else Color(0.5, 0.3, 0.32, 0.55)
 			if _eclipse:
 				col = Color(1.0, 0.18, 0.14, 0.95) if _lit else Color(0.55, 0.22, 0.24, 0.6)
+			if frost:
+				col = Color(0.62 + 0.06 * _t, 0.9, 1.0, 0.95) if _lit else Color(0.3, 0.4, 0.5, 0.55)
 			for k in n:
 				var a := TAU * k / n - PI / 2.0
 				var dir := Vector2(cos(a), sin(a))

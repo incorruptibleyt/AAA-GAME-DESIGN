@@ -202,11 +202,29 @@ var browse := ""
 var _browse_k := 0.0
 
 
+## Version 687 (12-critic review of 686: "on a wide phone the hero is sliced at the column's
+## edges, horns, shoulders and crossbow cut off"): on a narrow stage the camera steps back until
+## this much (metres) either side of the hero is in the picture, whoever stands there and
+## whatever they hold. 0: off (the stage's `close` alone).
+var min_half_w := 0.0
+
+
+## How far back the camera stands: `close`, or further when a narrow stage needs it (min_half_w).
+func _close_k() -> float:
+	if min_half_w <= 0.0 or _stage_size.y < 2.0 or _cam == null:
+		return close
+	var f := _framing_far()
+	var dz := absf((f[0] as Vector3).z - (f[1] as Vector3).z)
+	var aspect := _stage_size.x / _stage_size.y
+	return maxf(close, min_half_w / maxf(dz * tan(deg_to_rad(_cam.fov * 0.5)) * aspect, 0.001))
+
+
 ## The camera's usual place and the point it looks at.
 func _framing() -> Array:
 	var f := _framing_far()
-	var down := Vector3(0, -(1.0 - close) * 0.55, 0)   # (nearer, it looks a little lower: the feet stay in)
-	var r := [f[1] + (f[0] - f[1]) * close + down, f[1] + down]
+	var c := _close_k()
+	var down := Vector3(0, -(1.0 - minf(c, 1.25)) * 0.55, 0)   # (nearer, it looks a little lower: the feet stay in)
+	var r := [f[1] + (f[0] - f[1]) * c + down, f[1] + down]
 	if _browse_k > 0.001:
 		var z := _zoomed(browse if browse != "" else "head")
 		var k := _browse_k * 0.75
@@ -585,7 +603,7 @@ func _fit_set() -> void:
 	if _set_sides.is_empty() or _stage_size.y < 2.0 or _cam == null:
 		return
 	var f := _framing_far()
-	var eye_z: float = f[1].z + (f[0].z - f[1].z) * close
+	var eye_z: float = f[1].z + (f[0].z - f[1].z) * _close_k()
 	var half := absf(eye_z - SET_Z) * tan(deg_to_rad(_cam.fov * 0.5)) * (_stage_size.x / _stage_size.y)
 	var k := clampf((half - 0.55) / SET_X, 0.62, 1.0)
 	for p in _set_sides:

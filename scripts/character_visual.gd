@@ -588,8 +588,9 @@ const FLASH_TIME := 0.3   # (v493, review of 489 fix 4: 0.18 still missed in mos
 ## The hero's red flush lasts longer (version 403), so a hit is seen on the hero.
 const HERO_FLASH_TIME := 0.22   # (v671: 0.16 showed as a thin edge for a frame or two)
 ## Version 671 (12-critic review of 662, fix 1: "the hero taking a blow shows only a small red
-## number, no flinch or flash"): the first two frames of a hurt flush the whole hero red (gold
-## on the red floors, where red can't be seen) over a bright edge; then the edge alone fades.
+## number, no flinch or flash"): the first two frames of a hurt flush the whole hero (v687:
+## white-hot, red read as danger) inside a red edge (gold on the red floors, where red can't
+## be seen); then the edge alone fades.
 const HERO_FILL_TIME := 0.07
 const FLASH_GAP := 0.25
 ## v639: a boss's white-hot blink, how long, and how often at most (ms).
@@ -1303,7 +1304,7 @@ func _set_flash(on: bool) -> void:
 		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never;\n" \
 			+ "uniform float white = 0.0;\nuniform float fill = 0.0;\n" \
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tALBEDO = mix(vec3(1.0, 0.16, 0.1), vec3(1.0, 0.86, 0.45), white);\n\tALPHA = max(smoothstep(0.42, 0.9, rim) * 0.95, fill);\n}\n"   # (v592, review of 582 fix 4: "the hurt flash bleaches the Knight bone-white in a pile of skeletons": no wash over the body at all now, only a bright edge, warm gold not bone white, so the hero keeps their own colours)   # (v474, review of 469 fix 5: a red EDGE round the hurt hero; at 0.2 over the body a hurt Mage turned all red and lost the hero colour)   # (v437: 0.42 red over the body read as a red jelly blob; a hot red edge round the hero now)
+			+ "\tfloat e = smoothstep(0.42, 0.9, rim);\n\tALBEDO = mix(vec3(1.0, 0.95, 0.9), mix(vec3(1.0, 0.16, 0.1), vec3(1.0, 0.86, 0.45), white), e);\n\tALPHA = max(e * 0.95, fill);\n}\n"   # (v687, review of 686: "the hurt flush turns the hero danger red, and on the hazard floors she melts into the warnings": the body flushes white-hot now, the edge stays red, gold on the red floors)   # (v592, review of 582 fix 4: "the hurt flash bleaches the Knight bone-white in a pile of skeletons": no wash over the body at all now, only a bright edge, warm gold not bone white, so the hero keeps their own colours)   # (v474, review of 469 fix 5: a red EDGE round the hurt hero; at 0.2 over the body a hurt Mage turned all red and lost the hero colour)   # (v437: 0.42 red over the body read as a red jelly blob; a hot red edge round the hero now)
 		_hero_flash_mat = ShaderMaterial.new()
 		_hero_flash_mat.shader = sh
 	var warm := not (Floors.hot() or Floors.blood_moon()) and _warm_pop_mat != null

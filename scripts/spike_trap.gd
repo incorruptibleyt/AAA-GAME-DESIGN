@@ -20,7 +20,19 @@ var _edge: MeshInstance3D   # v452: the danger edge round the tile while it is a
 func _ready() -> void:
 	# Neighbouring traps fire at slightly different times.
 	_t = fmod(absf(global_position.x * 0.37 + global_position.z * 0.21), 1.0) * REST
-	U.floor_quad(self, Vector2(HALF * 2, HALF * 2), U.mat(Color(0.12, 0.11, 0.13), 0.6), Vector3(0, 0.02, 0))
+	# Version 687 (12-critic review of 686: "two solid black squares beside the throne on Low,
+	# they read as holes"): the resting trap is an iron grate, not a dark tile. A worn plate, a
+	# raised steel rim that catches a little light of its own (Low has no lamp near it), and the
+	# nine holes the spikes come up through.
+	U.floor_quad(self, Vector2(HALF * 2, HALF * 2), U.mat(Color(0.24, 0.22, 0.23), 0.55), Vector3(0, 0.02, 0))
+	var rim := U.mat(Color(0.56, 0.52, 0.48), 0.4, 0.18)
+	for side in [-1.0, 1.0]:
+		U.box(self, Vector3(HALF * 2.0, 0.05, 0.08), rim, Vector3(0, 0.035, side * (HALF - 0.04)))
+		U.box(self, Vector3(0.08, 0.05, HALF * 2.0 - 0.16), rim, Vector3(side * (HALF - 0.04), 0.035, 0))
+	var hole := U.unlit(Color(0.02, 0.01, 0.02, 0.92), U.soft_circle())
+	for x in 3:
+		for z in 3:
+			U.floor_quad(self, Vector2(0.22, 0.22), hole, Vector3((x - 1) * 0.38, 0.03, (z - 1) * 0.38))
 	_glow_mat = U.unlit(Color(1, 0.15, 0.1, 0.0), U.soft_circle()).duplicate()
 	var glow := U.floor_quad(self, Vector2(HALF * 2.4, HALF * 2.4), _glow_mat, Vector3(0, 0.04, 0))
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

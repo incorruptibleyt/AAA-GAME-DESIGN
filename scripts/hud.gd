@@ -5704,7 +5704,12 @@ func _fly_to_tray(i: int) -> void:
 		if f != null:
 			var sl: Control = wslot.get_ref()
 			var goal := sl.get_global_rect().get_center() if sl != null else to
-			f.global_position = from.lerp(goal, k) - f.size * 0.5, 0.0, 1.0, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			f.global_position = from.lerp(goal, k) - f.size * 0.5
+			# (v687, the v686 re-review: "on a wide phone the badge lands on YOUR BLESSINGS".
+			# The panel settles a few pixels as the cards fade, so for a frame the badge's goal
+			# was where the slot had just been, over the words. It melts into its slot over
+			# the last of the flight now and the slot's own badge pops in.)
+			f.modulate.a = clampf((1.0 - k) / 0.18, 0.0, 1.0), 0.0, 1.0, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(fly, "scale", Vector2(0.62 / 1.85, 0.62 / 1.85), 0.22).set_ease(Tween.EASE_OUT)   # (v437: shrinks early, so it never lands as a big disc over the YOUR BLESSINGS words)
 	tw.chain().tween_callback(func():
 		Sfx.play("chest_tick", 0.8, 1.5)
@@ -10453,6 +10458,7 @@ uniform float flood = 0.0;
 uniform float reveal = 0.0;
 uniform vec2 from = vec2(0.5, 0.55);
 uniform float aspect = 0.5;
+uniform float hot_mix = 0.62;   // (v687: how white the light's heart; a dark door's is a faint glow)
 const float P = 0.095;      // a link's pitch, in screen heights
 const float LEAN = -0.1;    // the chain runs a little uphill to the right
 
@@ -10466,7 +10472,7 @@ void fragment() {
 	float d = length(p - vec2(from.x * aspect, from.y));
 	float reach = flood * 1.65;   // the light's edge, spreading out of the doorway
 	float a = (1.0 - smoothstep(reach - 0.32, reach, d)) * smoothstep(0.0, 0.12, flood);
-	vec3 hot = mix(col.rgb, vec3(1.0), 0.62);
+	vec3 hot = mix(col.rgb, vec3(1.0), hot_mix);
 	vec3 rgb = mix(col.rgb * 0.55, hot, exp(-d * d * 2.6));
 	// rays of it, turning slowly, out of the doorway (a light, not a flat colour card)
 	vec2 dv = p - vec2(from.x * aspect, from.y);
@@ -10537,6 +10543,9 @@ func door_flood(k: float, col: Variant = null, from: Variant = null) -> void:
 	var m := _wipe.material as ShaderMaterial
 	if col != null:
 		m.set_shader_parameter("col", col)
+		# (v687, review of 686: "every door type gets the same pale card": the light keeps its
+		# door's own colour now, a warm white only at its heart)
+		m.set_shader_parameter("hot_mix", 0.4 if (col as Color).get_luminance() > 0.25 else 0.18)
 	if from != null:
 		m.set_shader_parameter("from", from)
 	var size := get_viewport().get_visible_rect().size
