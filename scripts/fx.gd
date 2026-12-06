@@ -1471,6 +1471,40 @@ void fragment() {
 	ALPHA = clamp(al * (1.0 - smoothstep(0.7, 1.0, t)), 0.0, 1.0);
 }
 """
+## v683 (12-critic review of 662, fix 6: "a floor mark lasting 1 s" for the Shadow Volley):
+## where her knives struck a skeleton, a star of three knife cuts in the floor, white-hot steel
+## for a blink, then dark gashes with a pale lip that fade out.
+const FLOOR_CUTS := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec4 glow : source_color = vec4(0.85, 0.93, 1.0, 1.0);
+uniform float t = 0.0;
+uniform float seed = 0.0;
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float cut = 0.0;
+	float core = 0.0;
+	for (int i = 0; i < 3; i++) {
+		float fi = float(i);
+		float a = seed * 6.2831853 + fi * 1.0472 + 0.22 * sin(seed * 17.0 + fi * 3.1);
+		vec2 dir = vec2(cos(a), sin(a));
+		float along = dot(p, dir) - 0.08 * sin(seed * 9.0 + fi);
+		float side = abs(dot(p, vec2(-dir.y, dir.x)));
+		float len = 0.9 - 0.14 * fi;
+		// thick across the middle, a point at each end, like a blade drawn through
+		float w = 0.075 * (1.0 - smoothstep(0.0, len, abs(along)));
+		float inside = step(abs(along), len);
+		cut = max(cut, (1.0 - smoothstep(w * 0.45, w, side)) * inside);
+		core = max(core, (1.0 - smoothstep(w * 0.05, w * 0.4, side)) * inside);
+	}
+	float fresh = 1.0 - smoothstep(0.0, 0.3, t);
+	vec3 groove = vec3(0.05, 0.035, 0.07);
+	vec3 lip = mix(glow.rgb, vec3(1.0), 0.35);
+	vec3 c = mix(mix(lip, groove, core), mix(glow.rgb, vec3(1.0), 0.5), fresh);
+	ALBEDO = c;
+	ALPHA = clamp(cut * 0.94 * (1.0 - smoothstep(0.6, 1.0, t)), 0.0, 1.0);
+}
+"""
 static var _mark_shaders := {}
 
 
@@ -1516,6 +1550,11 @@ static func floor_cracks(pos: Vector3, glow: Color, radius: float, life := 1.6, 
 ## Whirlwind's mark (v393): a spiral of scuffs, glowing in `glow` while fresh.
 static func floor_swirl(pos: Vector3, glow: Color, radius: float, life := 1.4) -> void:
 	_floor_fx(FLOOR_SWIRL, pos, radius, life, {"glow": glow, "seed": randf()}, 0.11)
+
+
+## The Shadow Volley's mark (v683): a star of knife cuts, `radius` metres out.
+static func floor_cuts(pos: Vector3, glow: Color, radius: float, life := 1.4) -> void:
+	_floor_fx(FLOOR_CUTS, pos, radius, life, {"glow": glow, "seed": randf()}, 0.12)
 
 
 ## A meteor's mark (v393): a pit with a raised rim and splashed rays, molten while fresh.

@@ -51,6 +51,13 @@ var _white_hot := false
 const SOLID_TIME := 0.07
 var _solid_white := false
 static var _solid_mat: ShaderMaterial
+## Version 683 (12-critic review of 662, fix 6: "Whirlwind's flash turns the pack chalky grey
+## like unlit plaster, not white-hot"): a skeleton a hero's special hits glows white-hot
+## instead of the two flat white frames: a white body going yellow, then orange at its edge,
+## like iron from a forge, held a little longer, then the warm pop as before.
+const SPECIAL_HOT_TIME := 0.2
+var _special_hot := false
+static var _hot_mat: ShaderMaterial
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
 const FOE_CHIN := deg_to_rad(30.0)
@@ -530,6 +537,22 @@ func wind_pose(n: String, at: float) -> bool:
 	return true
 
 
+## Version 683 (12-critic review of 662, fix 6): a hero's wind-up pose taken at once. A
+## special's wind-up lasts a blink of real time in slow motion, too short to play into, so the
+## body is put straight into `n` at `at` of its length and held there; wind_release() plays
+## the rest of it as the blow (the Barbarian's axe swung back, the Rogue's arm drawn to throw).
+func snap_pose(n: String, at: float) -> bool:
+	if _dead or _held or _anim == null or not _anim.has_animation(n):
+		return false
+	_queue.clear()
+	_anim.play(n, 0.0)
+	_hold_at = _anim.get_animation(n).length * clampf(at, 0.05, 0.95)
+	_anim.seek(_hold_at, true)
+	_holding = true
+	_anim.speed_scale = 0.0
+	return true
+
+
 func wind_release() -> void:
 	_hold_at = -1.0
 	_holding = false
@@ -588,7 +611,8 @@ func hit() -> void:
 	_flash = HERO_FLASH_TIME if hero_flash else FLASH_TIME
 	_popping = not hero_flash
 	_white_hot = _popping and not soft_flash
-	_solid_white = _white_hot
+	_special_hot = _white_hot and Enemy.special_hit
+	_solid_white = _white_hot and not _special_hot
 	# Version 639 (12-critic review of 633, fix 1: "a boss hit is a white star and a number;
 	# the edge flash is invisible"; "a two-frame white-hot fill flash"): a boss's plates flash
 	# white-hot for two frames, at most about twice a second (more often whited the face out,
@@ -1000,8 +1024,12 @@ func _process(delta: float) -> void:
 			_popping = false
 			_white_hot = false
 			_solid_white = false
+			_special_hot = false
 			_boss_hot = false
 			_set_flash(false)
+		elif _special_hot and _flash < FLASH_TIME - SPECIAL_HOT_TIME:
+			_special_hot = false
+			_set_flash(true)   # (v683: the special's white-hot glow is over: the pop)
 		elif _solid_white and _flash < FLASH_TIME - SOLID_TIME:
 			_solid_white = false
 			_set_flash(true)   # (v670: the solid white frames are over: the white-hot pop)
@@ -1245,6 +1273,14 @@ func _set_flash(on: bool) -> void:
 			+ "\tALPHA = 1.0;\n}\n"
 		_solid_mat = ShaderMaterial.new()
 		_solid_mat.shader = ssh
+		var hsh := Shader.new()
+		hsh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
+			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
+			+ "\tvec3 c = mix(vec3(1.0, 0.99, 0.94), vec3(1.0, 0.86, 0.42), smoothstep(0.28, 0.6, rim));\n" \
+			+ "\tc = mix(c, vec3(1.0, 0.45, 0.1), smoothstep(0.6, 0.9, rim));\n" \
+			+ "\tALBEDO = c;\n\tALPHA = 0.94;\n}\n"
+		_hot_mat = ShaderMaterial.new()
+		_hot_mat.shader = hsh
 	if _hero_flash_mat == null:
 		# Version 216 (review 2 fix #4): a red edge round the hero, painted over (not added
 		# to) the outfit, so a blue hero doesn't turn purple like an elite skeleton.
@@ -1267,6 +1303,8 @@ func _set_flash(on: bool) -> void:
 		hit_mat = _elite_hit(hit_ink)   # (v596: an elite flashes in its own colour)
 	if on and _solid_white and not hero_flash and not soft_flash and _solid_mat != null:
 		hit_mat = _solid_mat   # (v670: the first two frames, elites too, are solid white)
+	if on and _special_hot and not hero_flash and not soft_flash and _hot_mat != null:
+		hit_mat = _hot_mat   # (v683: a special's blow, white-hot)
 	var raw_hit: Material = hit_mat
 	if on and _body_overlay and _tint_mat != null:
 		# Version 387 (visual review of v383, fix 7): a body drawn by its overlay (the Star

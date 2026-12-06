@@ -96,10 +96,9 @@ var stick := false
 static var _knife_mesh: ArrayMesh
 static var _knife_mats: Array = []
 
-static func stick_knife(e: Enemy, at: Vector3, d: Vector3, col: Color) -> void:
-	if e.has_meta("knives") and int(e.get_meta("knives")) >= 4:
-		return
-	e.set_meta("knives", int(e.get_meta("knives", 0)) + 1)
+## The knife the Shadow Volley throws (a steel blade with a dark grip, the tip along -z),
+## made the first time it is wanted: stuck in a skeleton, and (v683) fanned round the Rogue.
+static func knife_mesh() -> ArrayMesh:
 	if _knife_mesh == null:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -123,8 +122,15 @@ static func stick_knife(e: Enemy, at: Vector3, d: Vector3, col: Color) -> void:
 		var grip_m := StandardMaterial3D.new()
 		grip_m.albedo_color = Color(0.12, 0.1, 0.18)
 		_knife_mats = [steel, grip_m]
+	return _knife_mesh
+
+
+static func stick_knife(e: Enemy, at: Vector3, d: Vector3, col: Color) -> void:
+	if e.has_meta("knives") and int(e.get_meta("knives")) >= 4:
+		return
+	e.set_meta("knives", int(e.get_meta("knives", 0)) + 1)
 	var k := MeshInstance3D.new()
-	k.mesh = _knife_mesh
+	k.mesh = knife_mesh()
 	k.set_surface_override_material(0, _knife_mats[0])
 	k.set_surface_override_material(1, _knife_mats[1])
 	k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -672,7 +672,10 @@ func _windup_pose() -> void:
 			visual.play_named("Block")
 			tw.tween_property(visual, "position:y", 0.75, WINDUP).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 		"barbarian":
-			visual.play_named("2H_Melee_Idle")
+			# (v683, review of 662 fix 6: "the Barbarian's axe wound back": the spin's own swing,
+			# held with the axe drawn back behind him; the rest of it plays as the spin starts)
+			if not visual.snap_pose("1H_Melee_Attack_Slice_Horizontal", WHIRL_POSE_AT):
+				visual.play_named("2H_Melee_Idle")
 			tw.tween_property(visual, "rotation:y", visual.rotation.y - 1.1, WINDUP).set_ease(Tween.EASE_OUT)
 			tw.parallel().tween_property(visual, "scale", _wind_scale * Vector3(1.08, 0.86, 1.08), WINDUP)
 		"mage":
@@ -682,7 +685,9 @@ func _windup_pose() -> void:
 			# logged "Tween started with no Tweeners"; it holds the staff up for the wind-up)
 			tw.tween_interval(WINDUP)
 		_:
-			visual.play_named("1H_Ranged_Aiming")
+			# (v683: her arm drawn back to throw and held; the knives fan out round her, below)
+			if not visual.snap_pose("Throw", VOLLEY_POSE_AT):
+				visual.play_named("1H_Ranged_Aiming")
 			tw.tween_property(visual, "scale", _wind_scale * Vector3(1.06, 0.88, 1.06), WINDUP)
 	# Version 640 (12-critic review of 633, fix 1: "the wind-up is the same eight-ray gather
 	# recoloured four ways"): each hero gathers in a way of their own, no shared rays. The
@@ -701,25 +706,31 @@ func _windup_pose() -> void:
 			Fx.dust(global_position, 10)
 			for i in 4:
 				Fx.skid(global_position + fwd.rotated(Vector3.UP, TAU * i / 4.0) * 0.6, fwd.rotated(Vector3.UP, TAU * i / 4.0 + 1.2))
+			_whirl_warn_ring()
 		"mage":
 			Fx.impact(global_position + Vector3.UP * 2.3 + fwd * 0.35, ARCANE_HOT, 1.7, 0.1)
 			Fx.magic(global_position + Vector3.UP * 2.2, ARCANE, 16)
 		_:
-			for i in 5:
-				Fx.glints(global_position + Vector3.UP * 1.0 + fwd.rotated(Vector3.UP, (i - 2) * 0.35) * 0.9, bolt_color.lerp(Color.WHITE, 0.4), 2)
 			Fx.dust_ring(global_position, Color(0.12, 0.08, 0.16, 0.7), 1.2, 14, 0.35)
+			_fan_out()
 
 
 ## v612: the special itself, after its wind-up (lost if the run ended or the hero fell).
 func _cast_special() -> void:
 	_winding = false
+	# (v683: a held wind-up pose plays on as the blow: the spin's swing, the throw)
+	var held := visual != null and visual.is_winding()
+	if held:
+		visual.wind_release()
 	if visual and hero_id != "knight":
 		visual.scale = _wind_scale
 	if dead or Game.state != Game.State.PLAYING:
 		if visual:
 			visual.position.y = 0.0
+		_fan_drop(false)
+		_warn_drop()
 		return
-	if visual and hero_id != "knight":
+	if visual and hero_id != "knight" and not held:
 		visual.attack(hero_id == "mage")   # (the release: a swing, a cast, a throw)
 	# Version 218 (review 4): the special's name only for the first 3 casts of a run (the
 	# button already shows it; every cast put big words over the fight), and nearly white
@@ -750,6 +761,7 @@ func _cast_special() -> void:
 			Fx.slam_wave(global_position, hero_col, WHIRL_R, 0.4)
 			Fx.floor_swirl(global_position, hero_col, WHIRL_R * 0.85, 1.4)   # v393: its own mark
 			Fx.impact(center(), hero_col.lerp(Color.WHITE, 0.35), 2.0)
+			_warn_drop()
 			_whirl_fling()   # v640: the spin opens by throwing the ring round him out (v525 dragged them in)
 			# (v406: the white flash of _payoff_begin)
 		"mage": _meteors()
@@ -786,7 +798,9 @@ func _special_land(at: Vector3) -> void:
 	_payoff_landed = _payoff_id
 	Game.hit_stop(0.08)
 	Game.shake(0.55)
-	Game.hud.flash(Color(1, 1, 1), 0.3)
+	# (v683: the spin and the volley land a blink after the cast; the bodies glow white-hot
+	# now, so their white flash over the whole picture is lighter)
+	Game.hud.flash(Color(1, 1, 1), 0.3 if hero_id == "knight" or hero_id == "mage" else 0.18)
 	# (v612, review of 609 fix 1: the camera pulls BACK on the impact, so the whole radius and
 	# the bodies thrown out of it are in the picture; the v604 push-in cut them off)
 	Game.camera_wide(0.75, 0.32)
@@ -797,12 +811,23 @@ func _special_land(at: Vector3) -> void:
 ## like every other special, and knocks a skeleton up and back.
 func volley_hit(a: Actor, dealt: float) -> void:
 	_payoff_sum += maxf(0.0, dealt)
-	if is_instance_valid(a) and a is Enemy and not a.dead and (a as Enemy)._thrown_left <= 0.0:
-		(a as Enemy).thrown(1.2)
-	if is_instance_valid(a) and a is Enemy and not a.dead:
+	if not is_instance_valid(a):
+		return
+	# (v683, review of 662 fix 6: the first knife into each skeleton throws it up and back a
+	# set distance, white-hot, and cuts a star of gashes into the floor where it stood)
+	var id := a.get_instance_id()
+	if not _tossed.has(id):
+		_tossed[id] = true
+		var away := a.global_position - global_position
+		Fx.floor_cuts(a.global_position, FAN_STEEL, a.radius + 0.75, VOLLEY_MARK_LIFE)
+		Fx.impact(a.center(), Color(1.0, 0.98, 0.9), 1.3)
+		if not a.dead:
+			_toss(a, away, VOLLEY_TOSS, 1.6)
+	if a is Enemy and not a.dead:
 		(a as Enemy)._flinch_left = maxf((a as Enemy)._flinch_left, 1.1)   # (v612: it reels, it doesn't strike back)
-	if is_instance_valid(a):
-		_special_land(a.global_position)
+	_special_land(a.global_position)
+
+const VOLLEY_MARK_LIFE := 1.4   # v683: how long the knife cuts stay in the floor
 
 
 ## Version 406 (fix 6): the special's pay-off. While it lasts the small white numbers are
@@ -819,7 +844,11 @@ func _payoff_begin(lasts: float) -> void:
 	# (critic: numbers came back over the foes just after: the spin's last tick and the
 	# meteor's burning ground are hushed too; the total waits for the last tick)
 	DamageNumber.hush_left = lasts + (3.2 if hero_id == "mage" else 0.4)
-	Game.hud.flash(Color(1, 1, 1), 0.42)
+	# (v683, review of 662 fix 6: "Whirlwind's flash turns the pack chalky grey": the spin and
+	# the volley land in the same instant they are cast, so their one white flash is the
+	# landing's (_special_land); two at once washed the whole picture out)
+	if hero_id == "knight" or hero_id == "mage":
+		Game.hud.flash(Color(1, 1, 1), 0.42)
 	get_tree().create_timer(lasts + (0.08 if hero_id == "mage" else 0.3), false).timeout.connect(func():
 		if id != _payoff_id or dead:
 			return
@@ -865,7 +894,12 @@ func _shadow_volley() -> void:
 		fw.y = 0.0
 		pop_at += fw.normalized() * 1.3
 	Fx.impact(pop_at, shadow.lerp(Color.WHITE, 0.4), 1.4)
+	_tossed.clear()
+	# (v683: the fan from the wind-up is the first ring: every knife at its mark at once)
+	var struck := _volley_strike()
 	for wave in volley_rings:
+		if wave == 0 and struck:
+			continue
 		get_tree().create_timer(0.22 * wave, false).timeout.connect(func():
 			if dead:
 				return
@@ -896,7 +930,10 @@ func _shadow_volley() -> void:
 				var p := Projectile.fire(Team.HERO, global_position + Vector3.UP * 1.1 + d * 0.5, d, damage * 1.4 * Game.chain, bolt_speed, bolt_color.lerp(Color(0.9, 0.95, 1.0), 0.45), bolt_size, "Shot", "volley")
 				p.pierce = pierce + 1
 				p.stick = true   # (v504: the knife stays stuck in the first it hits, a moment)
-				p.push = maxf(bolt_push, 6.0)   # (v472: each knife shoves what it hits, so the volley is seen landing)
+				# (v472: each knife shoved what it hit, 6; v683: the strike throws each skeleton
+				# once, a set distance, so the rings after it only nudge, and nobody is knocked
+				# out of the picture by a stack of knives)
+				p.push = 1.5
 				p.recall_after(QUIVER_TURN if perks.has("quiver") else 0.0))   # Shadow Quiver (version 308)
 	if perks.has("quiver"):
 		get_tree().create_timer(QUIVER_TURN + 0.05, false).timeout.connect(func():
@@ -904,6 +941,203 @@ func _shadow_volley() -> void:
 
 
 const VOLLEY_CONE := 44.0   # v604: degrees across the knives' cone at a pack
+
+## Version 683 (12-critic review of 662, fix 6: "give Volley the Meteor's three beats: a 0.3 s
+## readable pose, knives fanned round the Rogue; one impact frame with a pause where all six
+## bodies fly inside the frame; a floor mark lasting 1 s"; it was "~1 s of ordinary knife hits,
+## no bodies thrown"). In the wind-up her twelve knives fan out round her, each pointed at a
+## skeleton she has marked with a thin line on the floor and a ring under it; on the release
+## every knife flies at its mark and all of them land in the same instant (one freeze for all),
+## each skeleton thrown up and back a set distance so it lands in the picture; where each was
+## struck a star of knife cuts stays in the floor. With nobody near, the fan is a ring.
+const VOLLEY_KNIVES := 12
+const VOLLEY_REACH := 8.5      # metres: who the fan marks
+const VOLLEY_MARKS := 8        # at most this many skeletons marked
+const VOLLEY_STRIKE_T := 0.09  # game seconds from the release to every knife landing
+const VOLLEY_TOSS := 1.7       # metres a struck skeleton is thrown back
+const VOLLEY_POSE_AT := 0.32   # the Throw drawn back
+const FAN_R := 0.95            # metres from her middle to each knife in the fan
+const FAN_STEEL := Color(0.85, 0.93, 1.0)
+var _fan: Node3D
+var _fan_marks: Array = []     # the skeleton each knife is for (null: none)
+var _fan_lines: Array = []     # the floor lines and rings to the marks
+var _tossed := {}              # skeletons this cast has thrown already
+static var _line_box: BoxMesh
+
+
+## The skeletons the fan marks: those with a clear throw first, nearest first.
+func _volley_marks() -> Array:
+	var near: Array = []
+	for a: Actor in Actor.all:
+		if a.team != Team.UNDEAD or not a.can_be_hit() or a.dead:
+			continue
+		var to := a.global_position - global_position
+		to.y = 0.0
+		if to.length() < VOLLEY_REACH:
+			near.append(a)
+	near.sort_custom(func(x: Actor, y: Actor): return x.global_position.distance_squared_to(global_position) < y.global_position.distance_squared_to(global_position))
+	var clear: Array = []
+	var hidden: Array = []
+	for a: Actor in near:
+		if Room.current == null or Room.current.clear_shot(center(), a.center()):
+			clear.append(a)
+		else:
+			hidden.append(a)
+	return (clear + hidden).slice(0, VOLLEY_MARKS)
+
+
+func _fan_out() -> void:
+	_fan_drop(false)
+	if Room.current == null:
+		return
+	var fwd := -global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length_squared() > 0.001 else Vector3.FORWARD
+	var marks := _volley_marks()
+	var dirs: Array = []
+	_fan_marks.clear()
+	if marks.is_empty():
+		for i in VOLLEY_KNIVES:
+			dirs.append(fwd.rotated(Vector3.UP, TAU * i / VOLLEY_KNIVES))
+			_fan_marks.append(null)
+	else:
+		# the knives shared round the marks (nearest first), each mark's knives side by side
+		var per: Array = []
+		per.resize(marks.size())
+		per.fill(0)
+		for i in VOLLEY_KNIVES:
+			per[i % marks.size()] += 1
+		for j in marks.size():
+			var to: Vector3 = (marks[j] as Actor).global_position - global_position
+			to.y = 0.0
+			var base := to.normalized() if to.length_squared() > 0.01 else fwd
+			for k in per[j]:
+				dirs.append(base.rotated(Vector3.UP, (k - (per[j] - 1) * 0.5) * deg_to_rad(9.0)))
+				_fan_marks.append(marks[j])
+			_fan_lines.append_array(_mark_line(marks[j] as Actor))
+	_fan = Node3D.new()
+	Room.current.add_child(_fan)
+	_fan.global_position = Vector3(global_position.x, global_position.y + 1.05, global_position.z)
+	var mesh := Projectile.knife_mesh()
+	for i in dirs.size():
+		var d: Vector3 = dirs[i]
+		var k := MeshInstance3D.new()
+		k.mesh = mesh
+		k.set_surface_override_material(0, Projectile._knife_mats[0])
+		k.set_surface_override_material(1, Projectile._knife_mats[1])
+		k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_fan.add_child(k)
+		k.position = d * 0.2
+		k.basis = Basis.looking_at(d + Vector3.UP * 0.12, Vector3.UP)
+		k.scale = Vector3.ONE * 0.5
+		# (real time: the wind-up runs in slow motion) they spread out of her hand into the fan
+		var tw := k.create_tween().set_ignore_time_scale(true).set_parallel(true)
+		tw.tween_property(k, "position", d * FAN_R, WINDUP * 0.75).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(k, "scale", Vector3.ONE * 2.3, WINDUP * 0.75).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Fx.glints(_fan.global_position, FAN_STEEL, 8)
+
+
+## A thin line of cold light on the floor from the Rogue to a marked skeleton, and a ring
+## under it: where the knives will go (the Meteor's target ring, the Volley's way).
+func _mark_line(a: Actor) -> Array:
+	var span := a.global_position - global_position
+	span.y = 0.0
+	var dist := span.length() - a.radius
+	if dist < 0.6:
+		return []
+	var dir := span.normalized()
+	var line := MeshInstance3D.new()
+	if _line_box == null:
+		_line_box = BoxMesh.new()
+		_line_box.size = Vector3.ONE
+	line.mesh = _line_box
+	var m := U.unlit(Color(FAN_STEEL.r, FAN_STEEL.g, FAN_STEEL.b, 0.0)).duplicate() as StandardMaterial3D
+	m.render_priority = 2
+	line.material_override = m
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Room.current.add_child(line)
+	var from := global_position + dir * 0.45
+	var mid := from + dir * (dist - 0.45) * 0.5
+	mid.y = 0.13
+	line.look_at_from_position(mid, mid + dir, Vector3.UP)
+	line.scale = Vector3(0.07, 0.01, maxf(dist - 0.45, 0.1))
+	var rm := U.unlit(Color(FAN_STEEL.r, FAN_STEEL.g, FAN_STEEL.b, 0.0), U.ring()).duplicate() as StandardMaterial3D
+	rm.render_priority = 2
+	var ring := U.floor_quad(Room.current, Vector2(1.0, 1.0), rm, Vector3(a.global_position.x, 0.12, a.global_position.z))
+	ring.scale = Vector3.ONE * (a.radius * 2.0 + 0.9) * 1.4
+	var tw := line.create_tween().set_ignore_time_scale(true).set_parallel(true)
+	tw.tween_property(m, "albedo_color:a", 0.85, WINDUP * 0.6)
+	tw.tween_property(rm, "albedo_color:a", 0.95, WINDUP * 0.6)
+	tw.tween_property(ring, "scale", Vector3.ONE * (a.radius * 2.0 + 0.9), WINDUP * 0.8)
+	return [line, ring]
+
+
+## The fan's knives fly: each at its mark, timed so that all of them land in the same instant.
+## Returns false when there was no fan (the wind-up was cut short): the old first ring flies.
+func _volley_strike() -> bool:
+	if _fan == null or not is_instance_valid(_fan):
+		return false
+	var col := bolt_color.lerp(Color(0.9, 0.95, 1.0), 0.45)
+	var kids := _fan.get_children()
+	for i in kids.size():
+		var k := kids[i] as Node3D
+		var from := k.global_position
+		var aim := -k.global_basis.z
+		aim.y = 0.0
+		var speed := 60.0
+		var m = _fan_marks[i] if i < _fan_marks.size() else null
+		if m != null and is_instance_valid(m) and not (m as Actor).dead:
+			var to: Vector3 = (m as Actor).global_position - from
+			to.y = 0.0
+			if to.length() > 0.05:
+				aim = to.normalized()
+				speed = clampf(to.length() / VOLLEY_STRIKE_T, 30.0, 140.0)
+		var p := Projectile.fire(Team.HERO, Vector3(from.x, global_position.y + 1.1, from.z), aim, damage * 1.4 * Game.chain, speed, col, bolt_size, "Shot", "volley")
+		p.pierce = pierce + 1
+		p.stick = true
+		p.push = 0.0   # (the throw is the strike's own: _toss, once a skeleton)
+		p.recall_after(QUIVER_TURN if perks.has("quiver") else 0.0)
+	Sfx.play("shoot", 1.0, 0.9)
+	Fx.shockwave(global_position, Color(0.85, 0.93, 1.0), 2.6, 0.28)
+	_fan_drop(true)
+	return true
+
+
+## The fan is gone: its knives are in flight (`thrown`), or the cast was lost. The lines on the
+## floor flash as the knives run along them and fade out over a second, scored into the floor.
+func _fan_drop(thrown: bool) -> void:
+	if _fan != null and is_instance_valid(_fan):
+		_fan.queue_free()
+	_fan = null
+	for n in _fan_lines:
+		if not is_instance_valid(n):
+			continue
+		var mat := (n as MeshInstance3D).material_override as StandardMaterial3D
+		if not thrown or mat == null:
+			n.queue_free()
+			continue
+		mat.albedo_color = Color(1, 1, 1, 0.95)
+		var tw := (n as Node).create_tween()
+		tw.tween_property(mat, "albedo_color", Color(0.1, 0.08, 0.14, 0.7), 0.25)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.85)
+		tw.tween_callback(n.queue_free)
+	_fan_lines.clear()
+
+
+## v683: a special throws a skeleton `dist` metres (before walls) up in an arc, so every body
+## it throws lands inside the picture: knockback slows at 40 m/s each second (actor.gd), so a
+## throw of d metres starts at sqrt(80 d) m/s. It replaces the shove the blow itself gave (the
+## blow's shove times SHOVE times PAYOFF_PUSH threw skeletons 10-30 m, out of the picture).
+func _toss(a: Actor, dir: Vector3, dist: float, height: float) -> void:
+	if a == null or not is_instance_valid(a) or a.dead or not a is Enemy or (a as Enemy).is_boss:
+		return
+	dir.y = 0.0
+	if dir.length_squared() < 0.0001:
+		dir = -global_basis.z
+		dir.y = 0.0
+	var e := a as Enemy
+	e.knockback = dir.normalized() * sqrt(80.0 * dist * clampf(e.knockback_scale, 0.55, 1.0))
+	e.thrown(height)
 
 ## v595: the skeletons a volley can reach, nearest first, one per direction (each at least
 ## 35 degrees from the ones before), at most 6.
@@ -1777,6 +2011,7 @@ void fragment() {
 
 func _storm_show(on: bool) -> void:
 	_blades_show(on)
+	_funnel_show(on)
 	if not on:
 		if _storm:
 			_storm.visible = false
@@ -1832,7 +2067,11 @@ func _whirlwind(delta: float) -> void:
 		var hit_any := false
 		for a: Actor in Actor.all.duplicate():
 			if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(global_position) < WHIRL_R + 0.6 + a.radius:   # (v556: 2.8 left skeletons touching the ring untouched)
-				_special_hit(a, damage * 0.75, global_position, 5.0)   # (0.8 of 16 before version 234)
+				var boss := not a is Enemy or (a as Enemy).is_boss
+				if not boss and (a as Enemy)._thrown_left > 0.2:
+					continue   # (v683: already batted out and on its way: it flies, it lands)
+				# (v683: push 0: the bat below is the throw; the blow's own shove sent it 11 m)
+				_special_hit(a, damage * (0.75 if boss else WHIRL_BAT_HIT), global_position, 0.0)   # (0.8 of 16 before version 234)
 				hit_any = true
 				# Version 612 (12-critic review of 609, fix 1: "Whirlwind is 2.6 s of green disc and
 				# smeared ghosts; nothing is flung"): a skeleton the blades catch is batted OUT
@@ -1844,17 +2083,18 @@ func _whirlwind(delta: float) -> void:
 					r.y = 0.0
 					if r.length_squared() > 0.01:
 						var out := (r.normalized() + Vector3(-r.z, 0.0, r.x).normalized() * 0.6).normalized()
-						a.knockback += out * WHIRL_BAT * (a as Enemy).knockback_scale
+						# (v683: tossed up and out a set way, to land in the picture and be dragged
+						# back in: the tornado juggles the pack for the whole spin)
+						_toss(a, out, WHIRL_BAT_TOSS, 1.5)
 						Fx.hit_spray(a.center(), out, hero_col.lerp(Color.WHITE, 0.3), 1.0)
-					if (a as Enemy)._thrown_left <= 0.0:
-						(a as Enemy).thrown(1.3)
 		# One heal per spin tick, not one per enemy caught (a big crowd healed to full).
 		if hit_any:
 			heal(1.0)
-		# (v640: only Endless Whirl drags skeletons into the spin; the plain spin throws them
-		# out and keeps them out, so the pack no longer hugs him for the middle of it)
-		if perks.has("whirl"):
-			_whirl_pull(true)
+		# (v640: only Endless Whirl dragged skeletons into the spin, and the plain spin threw
+		# them out and kept them out: "~2 s of a green ring spinning on empty floor" (review of
+		# 662). v683: every spin drags the thrown pack back in as it lands, and bats it out
+		# again as it reaches the blades; Endless Whirl drags harder and further.)
+		_whirl_pull(perks.has("whirl"))
 	if _spin_left <= 0.0:
 		visual.rotation.y = 0.0
 		if _spin_waves > 0:
@@ -1880,7 +2120,8 @@ func _whirlwind(delta: float) -> void:
 						var out := a.global_position - global_position
 						out.y = 0.0
 						Fx.hit_spray(a.center(), out, hero_col.lerp(Color.WHITE, 0.3), 1.3)
-						_special_hit(a, damage * 1.2, global_position, 12.0)
+						_special_hit(a, damage * WHIRL_END_HIT, global_position, 0.0)
+						_toss(a, out, WHIRL_END_TOSS, 2.0)   # (v683: thrown out into the picture, not 20 m)
 				Fx.floor_cracks(global_position, hero_col, WHIRL_R + 0.6, 2.4)   # (v595: the ground scar the last spin leaves)
 
 
@@ -1891,7 +2132,6 @@ func _whirlwind(delta: float) -> void:
 ## a stream of glints in the hero's colour runs from it into the spin, so the pull shows in a
 ## still.
 const WHIRL_CARRY := 7.0   # (v546: how hard the blades carry a caught skeleton round)
-const WHIRL_BAT := 13.0   # (v612: how hard the blades bat a caught skeleton out of the spin)
 const WHIRL_PULL_BASE := 5.5   # (v556: 3.6 left the crowd standing outside the ring)
 const WHIRL_PULL_R_BASE := 6.5
 
@@ -1902,6 +2142,8 @@ func _whirl_pull(endless := true) -> void:
 	for a: Actor in Actor.all:
 		if a.team != Team.UNDEAD or not a.can_be_hit() or not a is Enemy or (a as Enemy).is_boss:
 			continue
+		if (a as Enemy)._thrown_left > 0.0:
+			continue   # (v683: in the air, thrown out: it lands before it is dragged back)
 		var to := global_position - a.global_position
 		to.y = 0.0
 		var d := to.length()
@@ -1945,7 +2187,114 @@ func _whirl_suck() -> void:
 ## with the cast's freeze and the camera pulled back (_special_land), so the payoff is seen at
 ## the start of the spin, not only at its end.
 const WHIRL_FLING_R := 1.9
-const WHIRL_FLING := 15.0
+## v683: the spin's throws in metres (the opening fling, each bat out of the blades, the last
+## blast), what each blow does (times her damage), and the held swing of its wind-up.
+const WHIRL_TOSS := 1.8
+const WHIRL_BAT_TOSS := 1.5
+const WHIRL_END_TOSS := 2.2
+const WHIRL_FLING_HIT := 0.7   # (1.0 before; a thrown skeleton comes back now and is hit again)
+const WHIRL_BAT_HIT := 0.5     # (0.75 a tick before)
+const WHIRL_END_HIT := 1.0     # (1.2 before)
+const WHIRL_POSE_AT := 0.3   # (the horizontal slice with the axe swung out behind him)
+
+## v683 (review of 662, fix 6, the Meteor's three beats for the Whirlwind): in the wind-up a
+## ring in his colour closes in on the floor round him, as far as the spin will throw from
+## (the Meteor's target ring); the spin opens as it lands.
+var _warn_ring: MeshInstance3D
+static var _warn_mat: ShaderMaterial
+
+func _whirl_warn_ring() -> void:
+	_warn_drop()
+	if Room.current == null:
+		return
+	if _warn_mat == null:
+		var sh := Shader.new()
+		sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec4 col : source_color = vec4(0.4, 1.0, 0.5, 1.0);
+void fragment() {
+	float r = length(UV * 2.0 - 1.0);
+	float rim = smoothstep(0.86, 0.92, r) * (1.0 - smoothstep(0.95, 1.0, r));
+	float inner = smoothstep(0.55, 0.9, r) * (1.0 - smoothstep(0.92, 0.95, r)) * 0.22;
+	ALBEDO = mix(col.rgb, vec3(1.0), rim * 0.3);
+	ALPHA = max(rim, inner) * col.a;
+}
+"""
+		_warn_mat = ShaderMaterial.new()
+		_warn_mat.shader = sh
+		_warn_mat.render_priority = 2
+	var m := _warn_mat.duplicate() as ShaderMaterial
+	m.set_shader_parameter("col", Color(hero_col.r, hero_col.g, hero_col.b, 0.95))
+	var r := WHIRL_R + 0.9
+	_warn_ring = U.floor_quad(Room.current, Vector2(r * 2.0, r * 2.0), m, Vector3(global_position.x, 0.12, global_position.z))
+	_warn_ring.scale = Vector3.ONE * 1.3
+	var tw := _warn_ring.create_tween().set_ignore_time_scale(true)
+	tw.tween_property(_warn_ring, "scale", Vector3.ONE, WINDUP).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+
+func _warn_drop() -> void:
+	if _warn_ring != null and is_instance_valid(_warn_ring):
+		_warn_ring.queue_free()
+	_warn_ring = null
+
+
+## v683 (review of 662, fix 6: "Whirlwind as a tornado dragging and tossing bodies for the
+## whole spin"): the far wall of a funnel of wind round him, dust streaked with his colour
+## racing round; only its back half is drawn (the side away from the camera), so it never
+## hides him or what is in front of him.
+static var _funnel_mat: ShaderMaterial
+static var _funnel_mesh: CylinderMesh
+var _funnel: MeshInstance3D
+
+func _funnel_show(on: bool) -> void:
+	if not on:
+		if _funnel:
+			_funnel.visible = false
+		return
+	if _funnel == null:
+		if _funnel_mat == null:
+			var sh := Shader.new()
+			sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_front, shadows_disabled;
+uniform vec4 col : source_color = vec4(0.4, 1.0, 0.5, 1.0);
+void fragment() {
+	float a = UV.x;
+	float h = UV.y;
+	float s1 = fract(a * 6.0 + h * 1.4 + TIME * 2.4);
+	float s2 = fract(a * 10.0 - h * 0.7 + TIME * 3.4 + 0.37);
+	float streak = smoothstep(0.0, 0.06, s1) * (1.0 - smoothstep(0.1, 0.5, s1));
+	float wisp = smoothstep(0.0, 0.04, s2) * (1.0 - smoothstep(0.06, 0.28, s2));
+	float fade = smoothstep(0.0, 0.3, h) * (1.0 - smoothstep(0.75, 1.0, h));
+	vec3 dust = vec3(0.8, 0.74, 0.66);
+	vec3 c = mix(dust, mix(col.rgb, vec3(1.0), 0.3), streak * (1.0 - smoothstep(0.02, 0.2, s1)) + streak * 0.55);
+	ALBEDO = c;
+	ALPHA = clamp((streak * 0.85 + wisp * 0.45) * fade, 0.0, 1.0);
+}
+"""
+			_funnel_mat = ShaderMaterial.new()
+			_funnel_mat.shader = sh
+			_funnel_mat.render_priority = 2
+			_funnel_mesh = CylinderMesh.new()
+			_funnel_mesh.top_radius = WHIRL_R + 0.7
+			_funnel_mesh.bottom_radius = WHIRL_R - 0.4
+			_funnel_mesh.height = 2.8
+			_funnel_mesh.radial_segments = 40
+			_funnel_mesh.rings = 2
+			_funnel_mesh.cap_top = false
+			_funnel_mesh.cap_bottom = false
+		_funnel = MeshInstance3D.new()
+		_funnel.mesh = _funnel_mesh
+		_funnel.material_override = _funnel_mat
+		_funnel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_funnel.top_level = true
+		add_child(_funnel)
+	_funnel_mat.set_shader_parameter("col", hero_col)
+	_funnel.global_position = global_position + Vector3.UP * 1.4
+	_funnel.global_rotation = Vector3.ZERO
+	_funnel.visible = true
+
 
 func _whirl_fling() -> void:
 	for a: Actor in Actor.all.duplicate():
@@ -1956,13 +2305,14 @@ func _whirl_fling() -> void:
 		if out.length() > WHIRL_R + WHIRL_FLING_R + a.radius:
 			continue
 		var dir := out.normalized() if out.length_squared() > 0.01 else -global_basis.z
-		_special_hit(a, damage * 1.0, global_position, 10.0)
+		# (v683, review of 662 fix 6: "Whirlwind throws the pack off screen by +0.45 s": the
+		# blow's shove, x2.4 and x1.4, threw them 20-30 m; now a set throw that lands each
+		# just outside the spin, in the picture, for the spin to drag back in)
+		_special_hit(a, damage * WHIRL_FLING_HIT, global_position, 0.0)
 		if not is_instance_valid(a) or a.dead or not a is Enemy or (a as Enemy).is_boss:
 			continue
 		var e := a as Enemy
-		# (a body too heavy for the shove still leaves the ring: at least half the push)
-		e.knockback += dir * WHIRL_FLING * maxf(e.knockback_scale, 0.5)
-		e.thrown(1.7)
+		_toss(e, dir, WHIRL_TOSS, 2.0)
 		Fx.hit_spray(e.center(), dir, hero_col.lerp(Color.WHITE, 0.3), 1.3)
 		Fx.skid(e.global_position, dir)
 
