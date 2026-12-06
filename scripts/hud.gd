@@ -149,6 +149,12 @@ var _room_label: Label
 var _heroic_crest: Label   # version 152: a gold HEROIC under the pause button while Heroic is on
 var _title_play_badge: Label   # HEROIC on PLAY while it's switched on
 const BOSS_BADGE_ROOM := 52.0
+## Version 695 (review of 686, fix 2, critic E: "a one-line boss bar, the name inside it, a
+## small portrait"): the boss bar is one line now, the face a small ring at its right end.
+const BOSS_FACE := 46.0
+const BOSS_BAR_H := 36.0
+var _boss_bar_holder: Control
+var _boss_name_size := 20
 var _boss_badge: BossBadge
 var _boss_phase: Label
 var _boss_box: Control
@@ -366,7 +372,6 @@ var _chain_pill: Panel   # v392: grows with the score, so no empty end on the pi
 var _broken_label: Label
 var _broken_time := 0.0
 var _top_shade: TextureRect
-var _boss_broken: Label   # v380: CHAIN BROKEN in a boss fight, under the boss bar
 var _tip: Label
 var _tip_time := 0.0
 var _tip_tag: Label
@@ -1454,7 +1459,7 @@ func _build_hud() -> void:
 	_boss_box.offset_left = 30
 	_boss_box.offset_right = -96   # (v614: clear of the pause button; was -30)
 	_boss_box.offset_top = 60
-	_boss_box.offset_bottom = 112
+	_boss_box.offset_bottom = 60 + BOSS_BAR_H   # (v695: one line, was 112 with the name on its own row)
 	root.add_child(_boss_box)
 	# Version 404 (re-review of v400, fix 4): the name and bar sit on a solid dark plate, so a
 	# bright boss or a flash behind never washes the bar out (the Lich's did, mid-fight).
@@ -1464,34 +1469,29 @@ func _build_hud() -> void:
 	plate.add_theme_stylebox_override("panel", plsb)
 	HudKit.trim(plate, 8.0, 2.4)
 	plate.set_anchors_preset(Control.PRESET_FULL_RECT)
-	plate.offset_left = -10
-	plate.offset_right = 10
-	plate.offset_top = -4
-	plate.offset_bottom = 8
+	plate.offset_left = -8
+	plate.offset_right = 8
+	plate.offset_top = -6
+	plate.offset_bottom = 6
 	_boss_box.add_child(plate)
-	_boss_name = label(SkeletonKing.DISPLAY_NAME, 20, Color(1, 0.8, 0.6))
-	chunky(_boss_name.label_settings)
-	_boss_name.label_settings.outline_size = 5
-	_boss_name.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_boss_name.offset_bottom = 26
-	_boss_name.offset_right = -BOSS_BADGE_ROOM - 18.0   # (v424: clear of the bigger face)
-	_boss_box.add_child(_boss_name)
 	# Version 413 (re-review of v410, fix 3): the boss's own badge at the plate's right end,
 	# a crowned skull in its colour, so the bar says whose it is at a glance.
+	# Version 695 (review of 686, fix 2): a small ring the bar's height, on the plate's end
+	# (it was a big face hanging under the bar, the name on a row of its own above).
 	_boss_badge = BossBadge.new()
 	_boss_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_badge.anchor_left = 1.0
 	_boss_badge.anchor_right = 1.0
-	_boss_badge.offset_left = -BOSS_BADGE_ROOM - 10.0   # v424: half as big again, its face sits on the plate's end
-	_boss_badge.offset_right = 14.0
-	_boss_badge.offset_top = 6.0   # (v594, review of 582 fix 6: at -10 its ring cut into the pause button's lip)
-	_boss_badge.offset_bottom = BOSS_BADGE_ROOM + 30.0
+	_boss_badge.offset_left = -BOSS_FACE - 2.0
+	_boss_badge.offset_right = 6.0
+	_boss_badge.offset_top = -7.0
+	_boss_badge.offset_bottom = BOSS_BAR_H + 5.0
 	_boss_box.add_child(_boss_badge)
 	var bar_holder := Control.new()
+	_boss_bar_holder = bar_holder
 	bar_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_holder.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bar_holder.offset_top = -30   # (v424: taller, for words that read on a phone)
-	bar_holder.offset_right = -BOSS_BADGE_ROOM - 18.0
+	bar_holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bar_holder.offset_right = -BOSS_FACE - 8.0
 	_boss_box.add_child(bar_holder)
 	_boss_fill = _bar(bar_holder, Color(0.75, 0.1, 0.12))
 	_boss_trail = Panel.new()
@@ -1533,6 +1533,22 @@ func _build_hud() -> void:
 	full(_boss_flash)
 	bar_holder.add_child(_boss_flash)
 	bar_holder.add_child(_boss_hp)
+	# Version 695 (review of 686, fix 2): the boss's name rides inside the bar, at its left end,
+	# bone on the boss's colour with a dark edge; the share left stays at the right end.
+	_boss_name = label(SkeletonKing.DISPLAY_NAME, 20, HudKit.BONE, HORIZONTAL_ALIGNMENT_LEFT)
+	chunky(_boss_name.label_settings)
+	_boss_name.label_settings.outline_size = 6
+	_boss_name.label_settings.outline_color = Color(0.08, 0.02, 0.03)
+	_boss_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_boss_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_boss_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	full(_boss_name)
+	_boss_name.offset_left = 12
+	_boss_name.offset_top = -1
+	_boss_name.offset_right = -64   # (clear of "100%")
+	bar_holder.add_child(_boss_name)
+	_boss_name.pivot_offset = Vector2(0, BOSS_BAR_H * 0.5)
+	bar_holder.resized.connect(_fit_boss_name)
 	# Version 424 (fix 4): which phase the fight is in, at the bar's left end (the share left
 	# is at its right end).
 	# Version 594 (12-critic review of 582, fix 6: "below 22% the PHASE 2 pill hides all the
@@ -1551,30 +1567,11 @@ func _build_hud() -> void:
 	_boss_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_boss_phase.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_boss_box.add_child(_boss_phase)
-	# Version 380 (visual review of 375, fix 5): a broken chain in a boss fight is told just
-	# under the boss bar. Before, the chain strip faded in over the boss's name to say it.
-	_boss_broken = label("", 18, Color(1, 0.38, 0.32))
-	chunky(_boss_broken.label_settings)
-	_boss_broken.label_settings.outline_size = 6
-	_boss_broken.autowrap_mode = TextServer.AUTOWRAP_OFF
-	# (v481, review of 479 fix 2: dark red on the dark floor could not be read; now a light
-	# red word on a dark plate that hugs it, centred under the boss bar)
-	_boss_broken.label_settings.font_color = Color(1, 0.6, 0.5)
-	_boss_broken.label_settings.outline_color = Color(0.12, 0.0, 0.03)
-	var bbp := StyleBoxFlat.new()
-	bbp.bg_color = Color(0.06, 0.01, 0.03, 0.85)
-	bbp.set_corner_radius_all(8)
-	bbp.content_margin_left = 12
-	bbp.content_margin_right = 12
-	bbp.content_margin_top = 2
-	bbp.content_margin_bottom = 2
-	_boss_broken.add_theme_stylebox_override("normal", bbp)
-	_boss_broken.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_boss_broken.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_boss_broken.offset_top = 4
-	_boss_broken.offset_bottom = 34
-	_boss_broken.modulate.a = 0.0
-	_boss_box.add_child(_boss_broken)
+	# (v695: no name row any more; the phase is two pips on the face's ring, BossBadge.phase)
+	_boss_phase.visible = false
+	# (Version 380 told a broken chain in a boss fight on a plate hung under the boss bar.
+	# Version 695, review of 686 fix 2, critic E: "CHAIN BROKEN x2.0 hanging under the boss
+	# bar": it comes on the notice ribbon now, like every other fight word. See chain_broken.)
 	_boss_box.visible = false
 
 	# Bone Chain: a spine of six vertebrae across the top with the multiplier beside it, and
@@ -1597,6 +1594,14 @@ func _build_hud() -> void:
 	pill.position = Vector2(-4, -2)
 	pill.size = Vector2(CHAIN_PILL_W, CHAIN_H + 4)
 	_chain_box.add_child(pill)
+	# Version 695 (12-critic review of 686, fix 2; critic E: "a forged frame, the chain meter
+	# fixed into the health bar"): two iron straps rivet the chain plate to the health bar's
+	# frame above it, so the two read as one piece of the same iron.
+	for sx: float in [10.0, 64.0]:
+		var strap := HudKit.Strap.new()
+		strap.position = Vector2(sx, -9.0)
+		strap.size = Vector2(11.0, 18.0)
+		_chain_box.add_child(strap)
 	# v392 (review v388 fix 4): the chain is one big number with a fuse bar under it (seven
 	# little grey bones read as nothing on a phone), and the score sits on one line,
 	# "SCORE 1,234", instead of a tiny word over a small number.
@@ -1965,48 +1970,85 @@ func phase_banner(move: String, col := Color(1.0, 0.3, 0.2)) -> void:
 
 
 var _phase_strip: Panel
-var _phase_strip_label: Label
 var _phase_strip_tw: Tween
+var _boss_name_text := ""
 
+## Version 505 (review of 499, fix 6): Phase 2 is told on the boss bar itself.
+## Version 695 (review of 686, fix 2, critic E: "one line, attack names inside the bar"): the
+## Phase 2 words take the name's place inside the bar for a moment, the bar ringed in the
+## boss's colour, and the share left stays in view all the while (the strip covered the name
+## row). Then the name comes back.
 func _phase_strip_show(move: String, col: Color) -> void:
 	if _phase_strip == null:
 		_phase_strip = Panel.new()
 		_phase_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.32, 0.03, 0.04, 0.96)
-		sb.set_corner_radius_all(12)
+		sb.draw_center = false
+		sb.set_corner_radius_all(9)
 		sb.set_border_width_all(3)
+		sb.anti_aliasing = true
 		_phase_strip.add_theme_stylebox_override("panel", sb)
-		_phase_strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		_phase_strip.offset_left = -10
-		_phase_strip.offset_right = -BOSS_BADGE_ROOM - 14.0
-		_phase_strip.offset_top = -4
-		_phase_strip.offset_bottom = 28
-		_boss_box.add_child(_phase_strip)
-		_phase_strip_label = label("", 21, Color.WHITE)
-		chunky(_phase_strip_label.label_settings)
-		_phase_strip_label.label_settings.outline_size = 5
-		full(_phase_strip_label)
-		_phase_strip_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_phase_strip.add_child(_phase_strip_label)
-	(_phase_strip.get_theme_stylebox("panel") as StyleBoxFlat).border_color = col
-	_phase_strip_label.text = ("PHASE 2  ·  " + move.to_upper()) if move != "" else "PHASE 2"
+		_phase_strip.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_phase_strip.offset_left = -3
+		_phase_strip.offset_right = 3
+		_phase_strip.offset_top = -3
+		_phase_strip.offset_bottom = 3
+		_boss_bar_holder.add_child(_phase_strip)
+		_boss_bar_holder.move_child(_phase_strip, _boss_name.get_index())
+	(_phase_strip.get_theme_stylebox("panel") as StyleBoxFlat).border_color = col.lightened(0.3)
 	_phase_strip.visible = true
 	_phase_strip.modulate.a = 1.0
-	_boss_name.modulate.a = 0.0   # (v510: the strip covers the name row; the name waits under it, hidden)
-	_boss_phase.modulate.a = 0.0   # (v594: the phase word is on that row too now)
-	_phase_strip.scale = Vector2(1.0, 0.2)
-	_phase_strip.pivot_offset = Vector2(0, 16)
+	if _boss_name_text == "":
+		_boss_name_text = _boss_name.text
+	_boss_name.text = ("PHASE 2  ·  " + move.to_upper()) if move != "" else "PHASE 2"
+	_boss_name.label_settings.font_color = Color(1.0, 0.88, 0.5)
+	_phase_link.visible = false   # (its snapped halves lay across the words; they show after)
+	_boss_name.modulate.a = 1.0
+	_fit_boss_name()
+	_boss_name.scale = Vector2(1.3, 1.3)
 	if _phase_strip_tw:
 		_phase_strip_tw.kill()
 	_phase_strip_tw = create_tween()
-	_phase_strip_tw.tween_property(_phase_strip, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_phase_strip_tw.tween_interval(2.2)
-	_phase_strip_tw.tween_property(_phase_strip, "modulate:a", 0.0, 0.35)
-	_phase_strip_tw.tween_callback(func():
-		_phase_strip.visible = false
-		_boss_phase.modulate.a = 1.0
-		_boss_name.modulate.a = 1.0)
+	_phase_strip_tw.tween_property(_boss_name, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_phase_strip_tw.tween_interval(2.4)
+	_phase_strip_tw.tween_property(_boss_name, "modulate:a", 0.0, 0.12)
+	_phase_strip_tw.parallel().tween_property(_phase_strip, "modulate:a", 0.0, 0.12)
+	_phase_strip_tw.tween_callback(_phase_strip_done)
+	_phase_strip_tw.tween_property(_boss_name, "modulate:a", 1.0, 0.15)
+
+
+func _phase_strip_done() -> void:
+	_phase_strip.visible = false
+	_phase_link.visible = true
+	_boss_name.text = _boss_name_text
+	_boss_name.label_settings.font_color = HudKit.BONE
+	_boss_name.scale = Vector2.ONE
+	_fit_boss_name()
+
+
+## Version 695: the boss's name (or the Phase 2 words) fits inside the bar: 20 px, down to 16;
+## then without its "The"s ("Crystal Tyrant & Cinder Colossus"), then cut short with "...".
+func _fit_boss_name() -> void:
+	if _boss_name == null or _boss_bar_holder == null:
+		return
+	var room := _boss_bar_holder.size.x - 12.0 - 66.0
+	if room < 40.0:
+		return
+	var f: Font = _boss_name.label_settings.font if _boss_name.label_settings.font else ThemeDB.fallback_font
+	var t := _boss_name.text
+	var fs := 20
+	while fs > Hud.MIN_TEXT and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 1
+	if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room and t.contains("The "):
+		var short := t.replace("The ", "")
+		_boss_name.text = short
+		fs = 20
+		while fs > Hud.MIN_TEXT and f.get_string_size(short, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			fs -= 1
+	_boss_name.label_settings.font_size = fs
+	# (a long name runs over the half link: the link steps back to a faint mark under it)
+	var name_end := 12.0 + f.get_string_size(_boss_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	_phase_link.modulate.a = 0.35 if name_end > _boss_bar_holder.size.x * 0.5 - 18.0 else 1.0
 
 
 ## Version 442 (road to 9.5, rebuild 3): the banner never lands on the hero. Its usual
@@ -5926,7 +5968,7 @@ func _process(delta: float) -> void:
 	# right over the boss in every boss picture. They step aside until the boss is down (the
 	# chain still counts; a break still flashes CHAIN BROKEN under the boss bar).
 	if Game.boss_fight_on():
-		want = 0.0   # (v380: a break is told under the boss bar instead, _boss_broken)
+		want = 0.0   # (v695: a break is told on the notice ribbon instead, chain_broken)
 	# Version 471 (review of 469, fix 2): not before there is a score ("x1.5  SCORE 0"), and
 	# gone at once under the PHASE banner (they overlapped on the King's half-health).
 	if Game.score <= 0 and _broken_time <= 0.0:
@@ -5959,8 +6001,7 @@ func _process(delta: float) -> void:
 		_broken_time -= delta
 		var fade := clampf(_broken_time / 0.4, 0.0, 1.0)
 		var in_boss := Game.boss_fight_on() and _boss_box.visible
-		_broken_label.modulate.a = 0.0 if in_boss else fade
-		_boss_broken.modulate.a = fade if in_boss else 0.0
+		_broken_label.modulate.a = 0.0 if in_boss else fade   # (v695: in a boss fight the ribbon tells it)
 		# (v465: a sharp cross-fade, so the two words are never both readable at once)
 		_chain_label.modulate.a = clampf(1.0 - _broken_label.modulate.a * 2.0, 0.0, 1.0)
 		# (v429: the score steps aside too; CHAIN BROKEN was written over SCORE 126)
@@ -5995,11 +6036,21 @@ func _process(delta: float) -> void:
 		var vh := get_viewport().get_visible_rect().size.y
 		var goal := maxf(0.0, (vh - 198.0) - (_callout_lane() + 62.0)) if _tip_over_hero() else 0.0
 		_tip_see = move_toward(_tip_see, goal, delta * 2600.0)
-		_tip.offset_top = -198.0 - _tip_see
-		_tip.offset_bottom = -158.0 - _tip_see
-		_tip.modulate.a = clampf(_tip_time / 0.4, 0.0, 1.0)
+		# Version 695 (review of 686, fix 2, critic E: "tip cards linger about 40% see-through
+		# across the lower play area instead of leaving cleanly"): in its last fifth of a second
+		# the card drops into its foot and goes, in one quick move. It faded over 0.4 s, a
+		# ghost card over the fight.
+		var out := clampf(_tip_time / TIP_OUT, 0.0, 1.0)
+		var sink := 16.0 * (1.0 - out)
+		_tip.offset_top = -198.0 - _tip_see + sink
+		_tip.offset_bottom = -158.0 - _tip_see + sink
+		_tip.modulate.a = out * out
+		if out < 1.0:
+			_tip.pivot_offset = Vector2(_tip.size.x * 0.5, _tip.size.y)
+			_tip.scale = Vector2.ONE * lerpf(0.72, 1.0, out)
 		if _tip_time <= 0.0:
 			_tip.visible = false
+			_tip.scale = Vector2.ONE
 	_update_end_count(delta)
 	_update_tally(delta)
 	if _end_hero_box.visible:
@@ -6088,6 +6139,9 @@ func _process(delta: float) -> void:
 		if not is_equal_approx(_phase_link.broken, snap):
 			_phase_link.broken = move_toward(_phase_link.broken, snap, delta * 6.0)
 			_phase_link.queue_redraw()
+		if _boss_badge.phase != (2 if two else 1):
+			_boss_badge.phase = 2 if two else 1
+			_boss_badge.queue_redraw()
 		if _boss_phase.text != ("PHASE 2" if two else "PHASE 1"):
 			_boss_phase.text = "PHASE 2" if two else "PHASE 1"
 			# (a pale yellow over the dark edge: red on the red bar could not be read)
@@ -6187,10 +6241,12 @@ func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 
 
 func set_boss_name(n: String) -> void:
+	_boss_name_text = n
+	if _phase_strip != null and _phase_strip.visible:
+		return   # (v695: the Phase 2 words hold the bar; the name comes back after them)
 	_boss_name.text = n
 	_boss_name.modulate.a = 1.0
-	if _phase_strip != null:
-		_phase_strip.visible = false
+	_fit_boss_name()
 	if is_instance_valid(Game.boss):
 		_boss_badge.col = Game.boss.boss_color()
 		var pic := "res://art/ui/bosses/%s.png" % str(Game.boss.get_script().get_global_name())
@@ -6198,7 +6254,8 @@ func set_boss_name(n: String) -> void:
 		_boss_badge.queue_redraw()
 	_boss_trail.anchor_right = 1.0
 	_trail_last = 1.0
-	_boss_name.label_settings.font_color = Color(1, 0.8, 0.6)
+	_boss_badge.phase = 1
+	_boss_name.label_settings.font_color = HudKit.BONE
 	# Version 431 (re-review of v428, fix 2): the boss's bar is filled in its own colour
 	# (it was the same red as the hero's health bar just above it).
 	var col := Color(0.75, 0.1, 0.12)
@@ -6216,6 +6273,10 @@ func set_boss_name(n: String) -> void:
 func hide_boss() -> void:
 	_boss_box.visible = false
 	_hide_phase()
+	if _phase_strip_tw:
+		_phase_strip_tw.kill()
+	if _phase_strip != null and _phase_strip.visible:
+		_phase_strip_done()
 
 
 ## Version 123: the Phase 2 banner is drawn above the pause menu and the end screen, so it
@@ -6363,8 +6424,12 @@ func chain_broken(was: float) -> void:
 	_chain_label.label_settings.font_color = ChainSpine.BONE
 	if was >= 2.0:
 		_broken_label.text = "CHAIN BROKEN  x%.1f" % was
-		_boss_broken.text = _broken_label.text
 		_broken_time = 1.3
+		# Version 695 (review of 686, fix 2, critic E): in a boss fight, where the chain plate
+		# steps aside, the break drops in on the notice ribbon under the boss bar (it hung
+		# there on a plate of its own).
+		if Game.boss_fight_on() and _boss_box.visible:
+			callout(_broken_label.text, Color(1, 0.6, 0.5), true)
 
 
 ## A short line under the chain meter, for teaching the first run. 0 seconds clears it.
@@ -6379,6 +6444,7 @@ const TIP_FONT_SMALL := 18
 var _tip_small := false
 const TIP_FONT_MIN := 18
 const TIP_WIDE := 508.0
+const TIP_OUT := 0.2   # v695: how long a tip takes to leave
 
 func tip(text: String, seconds := 5.0, delay := 0.0, foe := false, pic := "") -> void:
 	# Version 505 (review of 499, fix 6, "quiet fights"): no words over a boss fight at all.
@@ -6410,6 +6476,7 @@ func tip(text: String, seconds := 5.0, delay := 0.0, foe := false, pic := "") ->
 	var was := _tip.visible
 	_tip.visible = text != "" and seconds > 0.0 and _tip_delay <= 0.0
 	_tip.modulate.a = 1.0
+	_tip.scale = Vector2.ONE   # (v695: a new tip mid-way out of the old one)
 	_tip_see = 0.0
 	_tip_time = seconds if text != "" else 0.0
 	if _tip.visible and not was:
@@ -6571,7 +6638,7 @@ const CALLOUT_LANE := 106.0   # v416: under the taller chain pill
 func _callout_lane() -> float:
 	var y := CALLOUT_LANE
 	if _boss_box.visible:
-		y = _boss_box.offset_bottom + 54.0   # (v416: under the chain pill there)
+		y = _boss_box.offset_bottom + 28.0   # (v695: the chain plate steps aside in a boss fight; under the bar's plate)
 	if race_bar != null and race_bar.visible:
 		y = maxf(y, race_bar.position.y + race_bar.size.y + 6.0)
 	if _bless_row != null and _bless_row.visible:
@@ -6645,6 +6712,12 @@ const BLESS_MAX := 7
 func _tick_bless_row() -> void:
 	if _bless_row == null:
 		return
+	# (v695: in a boss fight the Moon Shards and the blessings' row sit under the boss bar's
+	# plate; at 86 and 88 px they lay across it)
+	var low := 0.0
+	if _boss_box != null and _boss_box.visible:
+		low = _boss_box.offset_bottom + 14.0
+	_shard_box.position.y = maxf(86.0, low)
 	var taken: Dictionary = Game._taken
 	var on := not taken.is_empty() and (Game.state == Game.State.PLAYING or Game.state == Game.State.PAUSED \
 			or Game.state == Game.State.UPGRADE or Game.state == Game.State.TRANSITION)
@@ -6653,7 +6726,7 @@ func _tick_bless_row() -> void:
 		_bless_sig = ""
 		return
 	# under the coins; under the Moon Shards or the race bar while they show
-	var y := BLESS_Y
+	var y := maxf(BLESS_Y, low)
 	if _shard_box.visible:
 		y = _shard_box.position.y + _shard_box.size.y + 2.0
 	if race_bar != null and race_bar.visible:
@@ -6731,6 +6804,8 @@ func hud_boxes(with_notices := false) -> Array[Rect2]:
 		var r := c.get_global_rect()
 		if c == _coins_box:
 			r.size.x = minf(r.size.x, _coin_label.get_minimum_size().x + 40.0)   # (the coins' own width)
+		if c == _boss_box:
+			r = r.grow_individual(8.0, 7.0, 8.0, 6.0)   # (v695: its plate and the face ring)
 		if c is Label and (c as Label).text == "":
 			continue
 		if r.size.x > 2.0 and r.size.y > 2.0:
@@ -11135,11 +11210,26 @@ class BossBadge extends Control:
 	## Version 424 (re-review of v420, fix 4): the boss's own face (art/ui/bosses/<Class>.png),
 	## drawn in the round in its colour; null draws the old crowned skull.
 	var tex: Texture2D
+	## Version 695 (review of 686, fix 2): which phase the fight is in, as two pips on the
+	## ring's foot (the PHASE 1 word had a row of its own over the bar).
+	var phase := 0
 
 	func _draw() -> void:
 		var c := size * 0.5 + Vector2(0, 2)
 		var r := minf(size.x, size.y) * 0.5 - 2.0
 		draw_circle(c, r, Color(0.06, 0.03, 0.06))
+		_face(c, r)
+		if phase > 0:
+			for i in 2:
+				var p := c + Vector2((i - 0.5) * 11.0, r - 1.0)
+				draw_circle(p + Vector2(0, 1), 5.2, Color(0, 0, 0, 0.6))
+				draw_circle(p, 4.6, Color(0.06, 0.03, 0.06))
+				if i < phase:
+					draw_circle(p, 3.2, HudKit.BONE if i == 0 else col.lightened(0.35))
+				else:
+					draw_arc(p, 2.6, 0.0, TAU, 12, HudKit.BONE_SHADE, 1.2, true)
+
+	func _face(c: Vector2, r: float) -> void:
 		if tex != null:
 			var pts := PackedVector2Array()
 			var uvs := PackedVector2Array()

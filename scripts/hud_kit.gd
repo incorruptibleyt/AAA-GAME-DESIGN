@@ -107,3 +107,25 @@ class PhaseLink extends Control:
 				pts.append(c + p + Vector2(half * gap, gap * 0.25))
 			draw_polyline(pts, IRON_LIP, 7.0, true)
 			draw_polyline(pts, BONE, 3.6, true)
+
+
+## Version 695 (12-critic review of 686, fix 2; critic E: "forge the health bar and the chain
+## meter into one frame"): an iron strap riveted across the seam where two plates meet, so the
+## chain plate hangs from the health bar's frame instead of floating under it.
+class Strap extends Control:
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 4.0 or h < 4.0:
+			return
+		draw_rect(Rect2(Vector2(1.0, 2.0), size), Color(0, 0, 0, 0.45))
+		draw_rect(Rect2(Vector2.ZERO, size), IRON_LIP)
+		draw_rect(Rect2(Vector2(1.5, 1.5), size - Vector2(3.0, 3.0)), Color(0.16, 0.15, 0.18))
+		draw_line(Vector2(2.5, 2.0), Vector2(2.5, h - 2.0), Color(1, 1, 1, 0.16), 1.2)
+		draw_line(Vector2(0.75, 0.0), Vector2(0.75, h), BONE_SHADE, 1.5)
+		draw_line(Vector2(w - 0.75, 0.0), Vector2(w - 0.75, h), BONE_SHADE, 1.5)
+		HudKit.rivet(self, Vector2(w * 0.5, 4.5), 2.3)
+		HudKit.rivet(self, Vector2(w * 0.5, h - 4.5), 2.3)
