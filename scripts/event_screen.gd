@@ -209,7 +209,7 @@ func _build_main() -> void:
 	var stage := HBoxContainer.new()
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.alignment = BoxContainer.ALIGNMENT_CENTER
-	stage.add_theme_constant_override("separation", 6)
+	stage.add_theme_constant_override("separation", 3)
 	hunt.add_child(stage)
 	_hunt_queen = Control.new()
 	_hunt_queen.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -219,7 +219,7 @@ func _build_main() -> void:
 	_ladder = HBoxContainer.new()
 	_ladder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ladder.alignment = BoxContainer.ALIGNMENT_CENTER
-	_ladder.add_theme_constant_override("separation", 4)
+	_ladder.add_theme_constant_override("separation", 0)   # (v689: the words under the crowns keep their own gap; WHITEOUT's row ran off a 1080 screen)
 	_ladder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# (a road between the crowns: gold as far as you have beaten, dark ahead)
 	_ladder.draw.connect(_draw_crown_road)
@@ -587,6 +587,21 @@ func _start_launch() -> void:
 		_head_box.add_child(_walker)
 	_walker.visible = true
 	_walker.modulate.a = 0.0
+	# Version 689 (12-critic review of 686, fix 1): the whole screen is the event's own place
+	# first (EventLaunch, about four seconds), the foe and your hero in it; this screen waits
+	# under it with its moon and banners up, then its road unrolls and PLAY lands as the
+	# picture fades. (The 2D walk out of the moon is left out then.)
+	_hold_launch = false
+	if EventLaunch.allowed():
+		if is_instance_valid(_launch3d):
+			_launch3d.queue_free()
+		_launch3d = EventLaunch.new()
+		_launch3d.fading.connect(func(): _hold_launch = false)
+		add_child(_launch3d)
+		_hold_launch = true
+		_walker.visible = false
+		_launch_t = HOLD_AT
+		_launch_step(0.0)
 	if _skip == null:
 		_skip = Button.new()
 		_skip.flat = true
@@ -596,12 +611,16 @@ func _start_launch() -> void:
 		Hud.full(_skip)
 		_skip.pressed.connect(skip_launch)
 		add_child(_skip)
+	move_child(_skip, -1)   # (over the 3D launch too)
 	_skip.visible = true
 	Sfx.play("sting", 0.7)
 
 
 ## Ends the launch at once (a tap, BACK, or the lab): everything where it stays.
 func skip_launch() -> void:
+	if is_instance_valid(_launch3d):
+		_launch3d.end_now()
+	_hold_launch = false
 	if _launch_t < 0.0:
 		return
 	_launch_t = LAUNCH_LEN
@@ -625,7 +644,7 @@ func _launch_step(delta: float) -> void:
 	# the banners drop, a little bounce at the end
 	_drop = _ease_back((t - 0.2) / 0.55)
 	# the Queen walks out of the moon to the front, raises her hand, and goes back
-	if _walker:
+	if _walker and not is_instance_valid(_launch3d):
 		var sz := Vector2(_set_stage.size.x * 1.05, _set_stage.size.y * 1.12)
 		_walker.size = sz
 		var home := _set_stage.position + Vector2((_set_stage.size.x - sz.x) * 0.5, _set_stage.size.y - sz.y)
@@ -929,8 +948,13 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 		holder.add_child(mark)
 	# (v687, review of 686: Frostfall's top crown read ECLIPSE, the Blood Moon's word; each event's
 	# own name now, WHITEOUT for the Krampus Hunt)
-	var num := Hud.label(str(tier.name).trim_prefix("TIER ") if not eclipse else str(tier.name), 14 if eclipse else 16, Color.WHITE if open or beaten else DIM.lightened(0.15))
+	# (v689: each event's own tier names, the short one under the crown)
+	var num := Hud.label(str(tier.get("short", tier.name)), Hud.MIN_TEXT, Color.WHITE if open or beaten else DIM.lightened(0.15))
 	num.autowrap_mode = TextServer.AUTOWRAP_OFF
+	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# (lab: FROST DRIFT ran together with no gap; a 6 px gap now, and the Hunt's foe gives up
+	# a little width when the words need it, see _fill_queen)
+	num.custom_minimum_size.x = num.get_minimum_size().x + 6.0
 	num.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(num)
 	# Version 617 (12-critic review of 609, fix 2, the copy pass: the crown road read "BEATEN
@@ -983,12 +1007,18 @@ func _fill_queen(cfg: ConfigFile, e: Dictionary, open_n: int, live: bool) -> voi
 	# the lab's before pictures (HUNT_MEDAL).
 	if not OS.has_environment("HUNT_MEDAL"):
 		var fr := Events.frost(e)
-		if _hunt_stage == null or not is_instance_valid(_hunt_stage) or _hunt_frost != fr:
+		# (v689: FROST DRIFT STORM WINTER WHITEOUT are wider than the Moon's words; on a
+		# 1080-wide phone they pushed the Hunt card off the screen's edge, so the foe's stage
+		# narrows to what is left beside them; at most down to 140, full size on wide screens)
+		var screen_w := size.x if size.x > 300.0 else get_viewport_rect().size.x
+		var room := screen_w - 32.0 - 8.0 - 28.0 - 3.0 - _ladder.get_combined_minimum_size().x - 2.0
+		var sz := Vector2(clampf(floorf(room), 140.0, HUNT_STAGE.x), HUNT_STAGE.y)
+		if _hunt_stage == null or not is_instance_valid(_hunt_stage) or _hunt_frost != fr or _hunt_queen.custom_minimum_size != sz:
 			for c in _hunt_queen.get_children():
 				_hunt_queen.remove_child(c)
 				c.queue_free()
-			_hunt_queen.custom_minimum_size = HUNT_STAGE
-			_hunt_stage = HuntStage.new(HUNT_STAGE, fr)
+			_hunt_queen.custom_minimum_size = sz
+			_hunt_stage = HuntStage.new(sz, fr)
 			_hunt_frost = fr
 			_hunt_queen.add_child(_hunt_stage)
 		_hunt_stage.set_tier(top, top == Events.tiers(e).size() - 1, live)
@@ -1422,6 +1452,11 @@ var _drop := 1.0   # how far the banners have come down (0 up out of sight, 1 ha
 var _road_goal := 0.0
 var _later: Array[Control] = []   # what comes in last (the button and what is under it)
 var _walked := false
+## Version 689: the 3D launch over this screen, and this screen's own launch held at HOLD_AT
+## (moon up, banners down, nothing else yet) until the picture starts to fade.
+var _launch3d: EventLaunch
+var _hold_launch := false
+const HOLD_AT := 1.95
 
 func _grow_head() -> void:
 	if _head_box == null or _moon == null:
@@ -1462,8 +1497,8 @@ func _process(delta: float) -> void:
 		return
 	_grow_head()
 	_t += delta
-	if _launch_t >= 0.0:
-		_launch_step(delta)
+	if _launch_t >= 0.0 and not _hold_launch:
+		_launch_step(float(OS.get_environment("LAUNCH_DT")) if OS.is_debug_build() and OS.has_environment("LAUNCH_DT") else delta)
 	if _banners:
 		_banners.queue_redraw()
 	# The countdown ticks; the double-shards line glows.

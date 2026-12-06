@@ -806,6 +806,7 @@ class RoadIcon extends Control:
 ## colour (silver for the Crypt Pass's Silver Moon set).
 class SetBadge extends Control:
 	var found := false
+	var hex := false   # (v689: Frostfall's six-sided ice frame)
 	var waiting := false
 	var tint := Color(1.0, 0.78, 0.3)
 	var _sw: Control
@@ -833,8 +834,20 @@ class SetBadge extends Control:
 		waiting = ready_now and not got
 		if _sw:
 			_sw.queue_free()
-		var sw := StyleScreen.Swatch.new()
-		sw.setup(id, slot, key, base)
+		hex = Events.frost()
+		var sw: Control
+		# Version 689 (12-critic review of 686, fix 1: "two of four prizes are the default Knight
+		# with a floor ring, alike at medallion size"; "own prize shapes per event"): a glow or
+		# an aura of an event's set is drawn as its own emblem (a crescent, a snowflake, a snow
+		# globe...), not the hero wearing a ring; Frostfall's frames are six-sided, like ice.
+		if Emblem.has(slot, key):
+			var em := Emblem.new()
+			em.kind = slot + ":" + key
+			sw = em
+		else:
+			var hs := StyleScreen.Swatch.new()
+			hs.setup(id, slot, key, base)
+			sw = hs
 		sw.position = Vector2(5, 5)
 		sw.size = size - Vector2(10, 10) if size.x > 10.0 else custom_minimum_size - Vector2(10, 10)
 		sw.modulate = Color.WHITE if got or waiting else Color(1, 1, 1, 0.72)
@@ -855,8 +868,16 @@ class SetBadge extends Control:
 		if waiting:
 			var p := 0.5 + 0.5 * sin(_t * 4.0)
 			draw_circle(c, r + 3.0 + 3.0 * p, Color(tint.r, tint.g, tint.b, 0.18 + 0.12 * p))
-		draw_circle(c, r, Color(0.05, 0.03, 0.045, 0.95))
 		var ring := tint if found or waiting else tint.darkened(0.55)
+		if hex:
+			var pts := PackedVector2Array()
+			for i in 7:
+				var a := TAU * i / 6.0 + PI / 6.0
+				pts.append(c + Vector2(cos(a), sin(a)) * (r - 1.5))
+			draw_colored_polygon(pts.slice(0, 6), Color(0.03, 0.05, 0.1, 0.95))
+			draw_polyline(pts, ring, 3.0 if found or waiting else 2.0, true)
+			return
+		draw_circle(c, r, Color(0.05, 0.03, 0.045, 0.95))
 		draw_arc(c, r - 1.5, 0, TAU, 48, ring, 3.0 if found or waiting else 2.0, true)
 
 	func _draw_tick() -> void:
@@ -868,6 +889,125 @@ class SetBadge extends Control:
 		_tick.draw_arc(c, r, 0, TAU, 24, Color(0.25, 0.12, 0.0), 2.0, true)
 		_tick.draw_polyline(PackedVector2Array([c + Vector2(-r * 0.5, 0), c + Vector2(-r * 0.12, r * 0.4), c + Vector2(r * 0.52, -r * 0.42)]),
 			Color(0.2, 0.08, 0.0), maxf(2.0, r * 0.3), true)
+
+
+## Version 689 (12-critic review of 686, fix 1): an event set's glow or aura as a picture of
+## its own, so the four prizes are four shapes: the Blood Moon's Moonlight a crescent in pale
+## gold light, its aura the blood moon with its bats; the Silver Moon's an eclipse's ring and
+## orbiting crescents; Frostfall's Snowbound a great snowflake, its Snow Globe a globe on a gold
+## base; Polar Night's northern lights and the compass star over them. Each moves a little.
+class Emblem extends Control:
+	const KINDS := ["glow:moonlight", "aura:blood_moon", "glow:silver_moon", "aura:silver_moon",
+		"glow:snowbound", "aura:snow_globe", "glow:polar_night", "aura:polar_night"]
+	var kind := ""
+	var _t := 0.0
+
+	static func has(slot: String, key: String) -> bool:
+		return KINDS.has(slot + ":" + key)
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if is_visible_in_tree():
+			queue_redraw()
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.42
+		match kind:
+			"glow:moonlight":
+				draw_circle(c, r * 1.05, Color(1.0, 0.55, 0.15, 0.12 + 0.05 * sin(_t * 2.0)))
+				draw_circle(c, r * 0.8, Color(1.0, 0.9, 0.65, 0.16))
+				draw_circle(c, r * 0.72, Color(1.0, 0.92, 0.7))
+				draw_circle(c + Vector2(r * 0.32, -r * 0.16), r * 0.62, Color(0.05, 0.03, 0.045))
+				for i in 3:
+					var offs: Array[Vector2] = [Vector2(r * 0.55, r * 0.45), Vector2(r * 0.7, -r * 0.55), Vector2(-r * 0.05, -r * 0.85)]
+					var p: Vector2 = c + offs[i]
+					_star4(p, r * (0.2 if i == 0 else 0.14) * (0.8 + 0.2 * sin(_t * 3.0 + i)), Color(1.0, 0.78, 0.4))
+			"aura:blood_moon":
+				draw_circle(c, r * 0.95, Color(1.0, 0.3, 0.1, 0.15))
+				draw_circle(c, r * 0.6, Color(0.88, 0.14, 0.08))
+				draw_circle(c + Vector2(-r * 0.2, -r * 0.12), r * 0.2, Color(0.55, 0.05, 0.04, 0.7))
+				draw_circle(c + Vector2(r * 0.18, r * 0.2), r * 0.14, Color(0.55, 0.05, 0.04, 0.6))
+				draw_arc(c, r * 0.6, 0, TAU, 40, Color(1.0, 0.66, 0.2), 2.0, true)
+				for i in 5:
+					var ang := _t * 0.9 + TAU * i / 5.0
+					_bat(c + Vector2(cos(ang), sin(ang) * 0.8) * r * 0.86, r * 0.26, sin(_t * 9.0 + i * 1.7), Color(0.12, 0.02, 0.03))
+			"glow:silver_moon":
+				draw_circle(c, r * 0.92, Color(0.3, 0.4, 1.0, 0.18))
+				for k in 12:
+					var ang := TAU * k / 12.0 + _t * 0.2
+					draw_line(c + Vector2(cos(ang), sin(ang)) * r * 0.66, c + Vector2(cos(ang), sin(ang)) * r * (0.9 if k % 2 == 0 else 0.78), Color(0.85, 0.9, 1.0, 0.8), 2.0, true)
+				draw_circle(c, r * 0.62, Color(0.22, 0.32, 0.95))
+				draw_circle(c, r * 0.54, Color(0.04, 0.04, 0.1))
+				draw_arc(c, r * 0.58, 0, TAU, 40, Color(0.92, 0.95, 1.0), 2.5, true)
+			"aura:silver_moon":
+				_star4(c, r * 0.36, Color(0.9, 0.94, 1.0))
+				for i in 4:
+					var ang := _t * 0.7 + TAU * i / 4.0
+					var p := c + Vector2(cos(ang), sin(ang)) * r * 0.72
+					draw_circle(p, r * 0.22, Color(0.78, 0.85, 1.0))
+					draw_circle(p + Vector2(cos(ang + 0.9), sin(ang + 0.9)) * r * 0.09, r * 0.18, Color(0.05, 0.03, 0.045))
+			"glow:snowbound":
+				draw_circle(c, r * 0.95, Color(0.6, 0.85, 1.0, 0.14 + 0.05 * sin(_t * 2.0)))
+				var spin := _t * 0.25
+				for k in 6:
+					var d := Vector2.from_angle(spin + TAU * k / 6.0)
+					var n := d.orthogonal()
+					draw_line(c, c + d * r * 0.88, Color(0.9, 0.97, 1.0), maxf(2.0, r * 0.1), true)
+					for f: float in [0.42, 0.66]:
+						var b: Vector2 = c + d * r * f
+						draw_line(b, b + (d + n) * r * 0.2, Color(0.75, 0.9, 1.0), maxf(1.5, r * 0.07), true)
+						draw_line(b, b + (d - n) * r * 0.2, Color(0.75, 0.9, 1.0), maxf(1.5, r * 0.07), true)
+				draw_circle(c, r * 0.14, Color(1.0, 0.82, 0.45))
+			"aura:snow_globe":
+				var gc := c + Vector2(0, -r * 0.12)
+				var gr := r * 0.7
+				draw_rect(Rect2(c + Vector2(-r * 0.62, r * 0.5), Vector2(r * 1.24, r * 0.36)), Color(0.85, 0.62, 0.25))
+				draw_rect(Rect2(c + Vector2(-r * 0.5, r * 0.44), Vector2(r * 1.0, r * 0.1)), Color(1.0, 0.82, 0.45))
+				draw_circle(gc, gr, Color(0.55, 0.8, 1.0, 0.28))
+				draw_colored_polygon(PackedVector2Array([gc + Vector2(0, -gr * 0.55), gc + Vector2(gr * 0.32, gr * 0.05), gc + Vector2(-gr * 0.32, gr * 0.05)]), Color(0.2, 0.55, 0.35))
+				draw_colored_polygon(PackedVector2Array([gc + Vector2(0, -gr * 0.25), gc + Vector2(gr * 0.42, gr * 0.42), gc + Vector2(-gr * 0.42, gr * 0.42)]), Color(0.16, 0.48, 0.3))
+				draw_rect(Rect2(gc + Vector2(-gr * 0.06, gr * 0.42), Vector2(gr * 0.12, gr * 0.14)), Color(0.4, 0.25, 0.12))
+				for k in 9:
+					var ph := fmod(_t * 0.35 + k * 0.37, 1.0)
+					var p := gc + Vector2(sin(k * 2.3 + _t) * gr * 0.6, lerpf(-gr * 0.7, gr * 0.6, ph))
+					draw_circle(p, maxf(1.5, r * 0.05), Color(1, 1, 1, 0.9))
+				draw_arc(gc, gr, 0, TAU, 40, Color(0.85, 0.95, 1.0), 2.5, true)
+				draw_arc(gc, gr * 0.78, -2.4, -1.5, 12, Color(1, 1, 1, 0.8), 2.5, true)
+			"glow:polar_night":
+				for k in 3:
+					var col: Color = [Color(0.3, 1.0, 0.55), Color(0.4, 0.95, 1.0), Color(0.7, 0.5, 1.0)][k]
+					var pts := PackedVector2Array()
+					for i in 13:
+						var x := -1.0 + i / 6.0
+						pts.append(c + Vector2(x * r * 0.92, -r * 0.35 + k * r * 0.3 + sin(x * 3.0 + _t * 1.6 + k) * r * 0.16))
+					draw_polyline(pts, Color(col, 0.85), maxf(3.0, r * 0.16), true)
+				for i in 4:
+					draw_circle(c + [Vector2(-0.6, -0.7), Vector2(0.5, -0.75), Vector2(0.75, 0.6), Vector2(-0.4, 0.7)][i] * r, maxf(1.2, r * 0.04), Color(1, 1, 1, 0.8))
+			"aura:polar_night":
+				draw_arc(c, r * 0.85, PI * 1.05, PI * 1.95, 24, Color(0.3, 1.0, 0.6, 0.8), maxf(3.0, r * 0.14), true)
+				draw_arc(c, r * 0.68, PI * 1.1, PI * 1.9, 24, Color(0.68, 0.45, 1.0, 0.7), maxf(2.5, r * 0.1), true)
+				var tw := 1.0 + 0.08 * sin(_t * 3.0)
+				for k in 8:
+					var d := Vector2.from_angle(TAU * k / 8.0 - PI / 2.0)
+					var n := d.orthogonal()
+					var ln := r * (0.78 if k % 2 == 0 else 0.42) * tw
+					draw_colored_polygon(PackedVector2Array([c + n * r * 0.1, c + d * ln, c - n * r * 0.1]), Color(0.85, 0.97, 1.0) if k % 2 == 0 else Color(0.55, 0.9, 1.0))
+				draw_circle(c, r * 0.1, Color(1, 1, 1))
+
+	func _star4(p: Vector2, s: float, col: Color) -> void:
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s), p + Vector2(s * 0.28, -s * 0.28), p + Vector2(s, 0), p + Vector2(s * 0.28, s * 0.28),
+			p + Vector2(0, s), p + Vector2(-s * 0.28, s * 0.28), p + Vector2(-s, 0), p + Vector2(-s * 0.28, -s * 0.28)]), col)
+
+	func _bat(p: Vector2, s: float, flap: float, col: Color) -> void:
+		var up := s * (0.3 + 0.25 * flap)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-s, -up), p + Vector2(-s * 0.55, s * 0.05), p + Vector2(-s * 0.3, -s * 0.05),
+			p + Vector2(0, s * 0.18), p + Vector2(s * 0.3, -s * 0.05), p + Vector2(s * 0.55, s * 0.05), p + Vector2(s, -up),
+			p + Vector2(s * 0.2, -s * 0.15), p + Vector2(0, -s * 0.22), p + Vector2(-s * 0.2, -s * 0.15)]), col)
+		draw_circle(p + Vector2(0, -s * 0.05), s * 0.14, col)
 
 
 ## Version 222 (design critique fix 4): the event road as a track. Its rows sit in `list`;

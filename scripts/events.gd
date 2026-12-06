@@ -29,8 +29,8 @@ const BLOOD_MOON := {
 	"gold": Color(1.0, 0.78, 0.4),
 	"story": "Once in a hundred years the moon bleeds, and the Blood Moon Queen wakes.",   # (v608: two lines at most)
 	"chapters": [
-		{"name": "MOONRISE", "day": 1, "text": "The Blood Moon run and Queen Hunt tiers 1-2 open.", "tiers": 2},
-		{"name": "THE HUNT", "day": 6, "text": "Hunt tiers 3-4 open. Double shards on the weekend!", "tiers": 4},
+		{"name": "MOONRISE", "day": 1, "text": "The Blood Moon run opens, and the Queen Hunt's Crescent and Half Moon.", "tiers": 2},
+		{"name": "THE HUNT", "day": 6, "text": "Full Moon and Red Moon open. Double shards on the weekend!", "tiers": 4},
 		{"name": "ECLIPSE", "day": 11, "text": "The moon goes black. The Queen at full power.", "tiers": 5},
 	],
 	# Event days (1 = the first) worth double Moon Shards: Saturday and Sunday, Nov 28-29.
@@ -60,8 +60,8 @@ const FROSTFALL := {
 	"gold": Color(1.0, 0.8, 0.45),
 	"story": "Each midwinter the snow falls into the crypt, and Krampus comes with it, his sack open for your gifts.",   # (v608: two lines at most)
 	"chapters": [
-		{"name": "FIRST SNOW", "day": 1, "text": "The Frostfall run and Krampus Hunt tiers 1-2 open.", "tiers": 2},
-		{"name": "THE LONG NIGHT", "day": 6, "text": "Hunt tiers 3-4 open. Double snowflakes on the weekend!", "tiers": 4},
+		{"name": "FIRST SNOW", "day": 1, "text": "The Frostfall run opens, and the Krampus Hunt's First Frost and Snowdrift.", "tiers": 2},
+		{"name": "THE LONG NIGHT", "day": 6, "text": "Ice Storm and Deep Winter open. Double snowflakes on the weekend!", "tiers": 4},
 		{"name": "WHITEOUT", "day": 11, "text": "The great storm comes. Krampus at full power.", "tiers": 5},
 	],
 	# Saturday and Sunday, Dec 19-20.
@@ -135,12 +135,15 @@ const PASS_BONUS := 0.5
 ## Version 142: the top tiers were a 5-7 minute slog (the Queen's health grows with the
 ## floor too: Eclipse had 18,900). Now her health climbs evenly, about 1,600 / 2,800 / 4,100
 ## / 5,300 / 7,100, for fights of roughly 1 to 2 minutes; the floor still makes her hit harder.
+## Version 689 (12-critic review of 686, fix 1: "both events are one template ... hunt tier names for
+## each event"): each Hunt's tiers have names of their own, the moon waxing to its eclipse for
+## the Queen, the winter deepening to its whiteout for Krampus; `short` under the ladder's crowns.
 const TIERS := [
-	{"name": "TIER I", "hp": 0.75, "floor": 2, "gifts": 4, "shards": 35},
-	{"name": "TIER II", "hp": 0.85, "floor": 3, "gifts": 5, "shards": 50},
-	{"name": "TIER III", "hp": 0.8, "floor": 4, "gifts": 6, "shards": 65},
-	{"name": "TIER IV", "hp": 0.65, "floor": 5, "gifts": 7, "shards": 80},
-	{"name": "ECLIPSE", "hp": 0.6, "floor": 6, "gifts": 8, "shards": 100},
+	{"name": "CRESCENT", "short": "CRESCENT", "hp": 0.75, "floor": 2, "gifts": 4, "shards": 35},
+	{"name": "HALF MOON", "short": "HALF", "hp": 0.85, "floor": 3, "gifts": 5, "shards": 50},
+	{"name": "FULL MOON", "short": "FULL", "hp": 0.8, "floor": 4, "gifts": 6, "shards": 65},
+	{"name": "RED MOON", "short": "RED", "hp": 0.65, "floor": 5, "gifts": 7, "shards": 80},
+	{"name": "ECLIPSE", "short": "ECLIPSE", "hp": 0.6, "floor": 6, "gifts": 8, "shards": 100},
 ]
 ## The Queen Hunt's own prize: a glow found nowhere else, for beating ECLIPSE once.
 const ECLIPSE_LOOK := ["glow", "blood_eclipse"]
@@ -239,11 +242,11 @@ const FROST_PASS_ROAD := [
 ## (krampus.gd: Bell Toll from III, a second avalanche from IV, the storm all fight in
 ## WHITEOUT).
 const FROST_TIERS := [
-	{"name": "TIER I", "hp": 0.75, "floor": 2, "gifts": 4, "shards": 35},
-	{"name": "TIER II", "hp": 0.85, "floor": 3, "gifts": 5, "shards": 50},
-	{"name": "TIER III", "hp": 0.8, "floor": 4, "gifts": 6, "shards": 65},
-	{"name": "TIER IV", "hp": 0.65, "floor": 5, "gifts": 7, "shards": 80},
-	{"name": "WHITEOUT", "hp": 0.6, "floor": 6, "gifts": 8, "shards": 100},
+	{"name": "FIRST FROST", "short": "FROST", "hp": 0.75, "floor": 2, "gifts": 4, "shards": 35},
+	{"name": "SNOWDRIFT", "short": "DRIFT", "hp": 0.85, "floor": 3, "gifts": 5, "shards": 50},
+	{"name": "ICE STORM", "short": "STORM", "hp": 0.8, "floor": 4, "gifts": 6, "shards": 65},
+	{"name": "DEEP WINTER", "short": "WINTER", "hp": 0.65, "floor": 5, "gifts": 7, "shards": 80},
+	{"name": "WHITEOUT", "short": "WHITEOUT", "hp": 0.6, "floor": 6, "gifts": 8, "shards": 100},
 ]
 
 
