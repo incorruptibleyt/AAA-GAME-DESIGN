@@ -213,6 +213,12 @@ var _rate_button: Button   # v220: hidden in the tutorial
 ## Quit; MORE SETTINGS opens the rest in place (the title's Settings always shows them all).
 var _pause_more := false
 var _pause_rows: Array[Control] = []
+var _pause_col: VBoxContainer   # (v692: the wide layout below)
+var _pause_card: Control
+var _pause_sc: VBoxContainer
+var _pause_pairs: Array = []    # [music/sounds, shake/flashes, vibration/colour-blind, trio, reports/reminders]
+var _pause_wide := false
+var _pause_act: HBoxContainer   # (v692: RESUME and QUIT RUN side by side on a wide phone)
 var _more_button: Button
 var _quit_armed := false
 var _pause_title: Label
@@ -3676,6 +3682,7 @@ func _build_pause() -> void:
 	# Tight enough that the whole menu fits a 16:9 phone.
 	col.add_theme_constant_override("separation", 12)
 	_pause_box.add_child(col)
+	_pause_col = col
 	_pause_title = label("PAUSED", 52, Color(1, 0.85, 0.55))
 	col.add_child(_pause_title)
 	# Version 374 (visual review of 366, fix 7): whose run this is, over the frozen fight.
@@ -3685,6 +3692,12 @@ func _build_pause() -> void:
 	resume.custom_minimum_size = Vector2(300, 86)
 	resume.pressed.connect(_on_resume_pressed)
 	_resume_button = resume
+	_pause_act = HBoxContainer.new()
+	_pause_act.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_act.alignment = BoxContainer.ALIGNMENT_CENTER
+	_pause_act.add_theme_constant_override("separation", 20)
+	_pause_act.visible = false
+	col.add_child(_pause_act)
 	col.add_child(_centered(resume))
 	# Version 159: the switches sit together on one dark card, so the menu reads as
 	# "Resume, your settings, leave" instead of a wall of blue buttons.
@@ -3706,6 +3719,8 @@ func _build_pause() -> void:
 	card.add_child(sc)
 	_pause_head = label("SETTINGS", 16, Color(1, 0.85, 0.55, 0.75))
 	sc.add_child(_pause_head)
+	_pause_card = card
+	_pause_sc = sc
 	col.add_child(_centered(card))
 	# Version 219: Music and Sounds share a row, to make room for the comfort settings.
 	_music_button = button("Music: On", 18)
@@ -3784,6 +3799,7 @@ func _build_pause() -> void:
 	pair.add_theme_constant_override("separation", 12)
 	sc.add_child(pair)
 	_pause_rows.append(pair)
+	_pause_pairs = [mpair, spair, vpair, trio, pair]
 	# Three small buttons side by side, so the menu still fits a 16:9 phone.
 	var small := HBoxContainer.new()
 	small.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -4807,18 +4823,35 @@ func _fit_pass() -> void:
 		img.custom_minimum_size.y = 95.0
 	for img in _pass_tile_imgs:
 		img.custom_minimum_size.y = 74.0
+	# Version 692 (12-critic review of 686, fix 2, critic K: "the Crypt Pass stays one centred
+	# column on wide phones, with empty bands at the sides"): on a wide phone your hero stands
+	# in the whole Crypt King set on the left, full height, and the offer fills the right.
+	var side_w := clampf(_pass_box.size.x - 32.0 - 512.0 - 10.0, 0.0, 400.0)
+	var side := is_wide(_pass_box) and side_w >= 150.0
+	if side:
+		if _pass_hero.get_parent() != _pass_box:
+			_pass_hero.reparent(_pass_box, false)
+		_pass_col.offset_left = 16.0 + side_w + 10.0
+		var hh := minf(room * 0.78, side_w * 2.6)
+		_pass_hero.min_half_w = 0.8
+		_pass_hero.custom_minimum_size = Vector2(side_w, hh)
+		_pass_hero.size = Vector2(side_w, hh)
+		_pass_hero.position = Vector2(10.0, 16.0 + (room - hh) * 0.5)
+		_pass_hero.fit_to(Vector2(side_w, hh))
+		_pass_hero.visible = true
+		_pass_dress_hero()
+	elif _pass_hero.get_parent() != _pass_col:
+		_pass_hero.reparent(_pass_col, false)
+		_pass_col.move_child(_pass_hero, 0)
+		_pass_hero.min_half_w = 0.0
+		_pass_hero.visible = false
 	var spare := room - _pass_col.get_combined_minimum_size().y
-	if spare > 330.0:
+	if not side and spare > 330.0:
 		var hh := minf(spare - 150.0, 330.0)
 		_pass_hero.custom_minimum_size = Vector2(hh * 1.15, hh)
 		_pass_hero.fit_to(Vector2(hh * 1.15, hh))
 		_pass_hero.visible = true
-		var cfg := Game._load_save()
-		var kit := {}
-		for slot: String in HeroStyle.PASS_SLOTS:
-			kit[slot] = HeroStyle.pass_key(slot)
-		_pass_hero.show_hero(HeroStyle.dressed(Heroes.get_hero(Heroes.selected(cfg)), kit))
-		_pass_hero.set_active(true)
+		_pass_dress_hero()
 		spare -= hh + 10.0
 	if spare > 40.0:
 		for img in _pass_boss_imgs:
@@ -4831,6 +4864,16 @@ func _fit_pass() -> void:
 	_pass_col.scale = Vector2(k, k)
 	if k < 1.0:
 		_pass_col.position.y = 16.0 + (room - need * k) * 0.5
+
+
+## The Pass screen's hero: the one you play, in the whole Crypt King set.
+func _pass_dress_hero() -> void:
+	var cfg := Game._load_save()
+	var kit := {}
+	for slot: String in HeroStyle.PASS_SLOTS:
+		kit[slot] = HeroStyle.pass_key(slot)
+	_pass_hero.show_hero(HeroStyle.dressed(Heroes.get_hero(Heroes.selected(cfg)), kit))
+	_pass_hero.set_active(true)
 
 
 ## The Daily Crypt screen: today's theme, hero and three rules, and START.
@@ -7765,11 +7808,23 @@ func show_rewards(v: bool) -> void:
 ## phone taller than 16:9 the four tiles and their pictures grow into the extra height,
 ## instead of leaving it empty under RECORDS.
 func _fit_rewards_tall() -> void:
-	var extra := clampf(get_viewport().get_visible_rect().size.y - 960.0, 0.0, 400.0)
+	var vs := get_viewport().get_visible_rect().size
+	var extra := clampf(vs.y - 960.0, 0.0, 400.0)
 	var k := 1.0 + extra / 700.0
+	# Version 692 (12-critic review of 686, fix 2, critic K: "Rewards stays one centred column
+	# on wide phones, with empty bands at the sides"): on a wide phone the four tiles fill the
+	# width, and each picture grows with its tile as far as the height allows.
+	var tw := 232.0
+	var grow := 0.0
+	if vs.x >= vs.y * WIDE_ASPECT:
+		tw = clampf((vs.x - 60.0 - 14.0) * 0.5, 232.0, 360.0)
+		grow = clampf((tw - 232.0) * 0.32, 0.0, 44.0)
+		k = maxf(k, (128.0 + grow) / 128.0)
 	for key: String in _rw_tiles:
 		var tile: Dictionary = _rw_tiles[key]
-		(tile.b as Control).custom_minimum_size.y = 262.0 + extra * 0.42
+		(tile.b as Control).custom_minimum_size.x = tw
+		(tile.s as Control).custom_minimum_size.x = tw - 32.0
+		(tile.b as Control).custom_minimum_size.y = 262.0 + extra * 0.42 + grow
 		(tile.pad as Control).custom_minimum_size.y = extra * 0.26
 		var holder := tile.pic as Control
 		holder.custom_minimum_size.y = 128.0 * k
@@ -8341,7 +8396,8 @@ func show_curses(v: bool, rows := [], info := "", goal := "") -> void:
 		altar.say(changed)
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grid.columns = grid_cols(_armory_rows.size.x if _armory_rows.size.x > 100.0 else 476.0)
+	# (v692, review of 686 fix 2: four a row on a wide phone, so the tablets fill its width)
+	grid.columns = grid_cols(_armory_rows.size.x if _armory_rows.size.x > 100.0 else 476.0, 4 if is_wide(_armory_box) else 3)
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	for r: Dictionary in rows:
@@ -10468,14 +10524,58 @@ func show_pause(v: bool, settings_only := false) -> void:
 
 
 ## The pause menu's longer rows: all of them on the title's Settings or after MORE SETTINGS.
+## Version 692 (12-critic review of 686, fix 2, critic K: "Pause stays one centred column on
+## wide phones, with empty bands at the sides"): on a wide phone the switches stand three a
+## row across the width, so every one of them and the run card show at once (no MORE SETTINGS).
 func _show_pause_rows() -> void:
-	var all := _settings_only or _pause_more
+	_lay_pause(is_wide(_pause_box))
+	var all := _settings_only or _pause_more or _pause_wide
 	for r in _pause_rows:
 		r.visible = all
+	if _pause_wide:
+		(_pause_pairs[2] as Control).visible = false   # (its two switches stand in the rows above)
 	if _pause_run:
-		(_pause_run.get_parent() as Control).visible = not all   # (the long list needs the room)
+		(_pause_run.get_parent() as Control).visible = not (_settings_only or _pause_more)   # (the long list needs the room)
 	if _more_button:
 		(_more_button.get_parent() as Control).visible = not all
+
+
+## Three switches a row on a wide phone (Vibration joins Music and Sounds, Colour-blind joins
+## Shake and Flashes), two a row (three small ones) on any other.
+func _lay_pause(wide: bool) -> void:
+	if _pause_pairs.size() < 5:
+		return
+	var vpair := _pause_pairs[2] as HBoxContainer
+	if wide != _pause_wide:
+		_pause_wide = wide
+		var res_h := _resume_button.get_parent() as Control
+		var quit_h := _quit_button.get_parent() as Control
+		if wide:
+			_vibration_button.reparent(_pause_pairs[0], false)
+			_colorblind_button.reparent(_pause_pairs[1], false)
+			res_h.reparent(_pause_act, false)
+			quit_h.reparent(_pause_act, false)
+		else:
+			_vibration_button.reparent(vpair, false)
+			_colorblind_button.reparent(vpair, false)
+			res_h.reparent(_pause_col, false)
+			_pause_col.move_child(res_h, _pause_act.get_index() + 1)
+			quit_h.reparent(_pause_col, false)
+			var small := _rate_button.get_parent() as Control
+			_pause_col.move_child(quit_h, small.get_index() + 1)
+	_pause_act.visible = wide and not _settings_only
+	var vs := get_viewport().get_visible_rect().size
+	var bw := clampf(floorf((vs.x - 24.0 - 32.0 - 24.0) / 3.0), 170.0, 212.0) if wide else 212.0
+	var bh := 58.0 if wide else 66.0
+	for p in _pause_pairs:
+		for b in (p as Node).get_children():
+			if b is Button:
+				(b as Button).custom_minimum_size = Vector2(bw if p != _pause_pairs[3] or wide else 140.0, bh)
+	_pause_sc.add_theme_constant_override("separation", 8 if wide else 10)
+	_pause_col.add_theme_constant_override("separation", 10 if wide else 12)
+	_more_button.custom_minimum_size.y = bh
+	if _pause_run:
+		_pause_run.custom_minimum_size.x = bw * 3.0 + 24.0 + 32.0 if wide else 452.0   # (as wide as the switches under it)
 
 
 ## The pause menu's settings, from the SETTINGS button on the title screen.

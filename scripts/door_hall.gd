@@ -15,6 +15,7 @@ const ARCH_H := 5.3      # ... and its height
 const ARCH_X := 2.0      # each doorway's middle, left and right of the hall's middle
 const WALL_Z := -5.0     # the wall the doorways are in (hall space)
 const VIEW_W := 8.5      # metres of that wall the camera shows across the phone
+const VIEW_W_TALL := 7.5 # (v692) the same on a tall phone (20:9 and taller)
 const LOOK_Y := 4.05     # the height the camera looks at (the doorways sit below the title)
 const FAR := 45.0        # how far past the room's far wall the hall is built
 
@@ -707,7 +708,12 @@ func pose(cam: Camera3D, settled := false) -> void:
 	var size := cam.get_viewport().get_visible_rect().size
 	var aspect := size.x / maxf(size.y, 1.0)
 	var half_h := atan(tan(deg_to_rad(cam.fov) * 0.5) * aspect)
-	var dist := VIEW_W * 0.5 / tan(half_h)
+	# Version 692 (12-critic review of 686, fix 2, critic K: "on tall phones the door hall
+	# leaves the bottom quarter as empty floor while the doors stay small"): a taller phone
+	# shows a narrower strip of the wall (down to the doorways and a little of their frames),
+	# so the camera comes in, the doors grow and the hero stands lower, over that floor.
+	var tall := clampf((0.5625 - aspect) / (0.5625 - 0.45), 0.0, 1.0)
+	var dist := lerpf(VIEW_W, VIEW_W_TALL, tall) * 0.5 / tan(half_h)
 	# Version 526 (Jesse's Fold recordings): on a near-square screen (a Fold opened, a
 	# tablet) fitting the wall across the width brought the camera so close that the hero,
 	# standing 3.3 m out from the wall, was cut off at the bottom (only the quiver showed).
