@@ -2967,9 +2967,19 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		# v453 (review of 446, fix 7, "every hit is felt"): a hit up close (a swing, a point-
 		# blank shot) stops time for a blink too, at most about 6 times a second.
 		_pause_ms = Time.get_ticks_msec()
+		_any_pause_ms = _pause_ms
 		# (v639, review of 633 fix 1: "hit-stop scaled to damage": two frames for a light blow,
 		# three for one that takes a third of its health)
 		Game.hit_stop(clampf(0.055 + 0.1 * amount / maxf(max_health, 1.0), 0.055, 0.1))   # (v545, review of 539 fix 3: a 2-3 frame pause within 3 m) (v485: 0.025)
+	elif not dead and not is_boss and amount < Actor.KILL and Game.hero and Time.get_ticks_msec() - _any_pause_ms > FAR_PAUSE_GAP \
+			and _on_screen():
+		# Version 697 (12-critic review of 686, fix 3: "hits from more than 3 m get no pause;
+		# Rogue and Mage hits are a number and a blink"; "a damage-scaled pause on every on-screen
+		# hit, ranged too"): a shot landing anywhere on screen stops time for a frame or two,
+		# scaled to the blow, at most about five times a second across all skeletons.
+		_any_pause_ms = Time.get_ticks_msec()
+		_pause_ms = _any_pause_ms
+		Game.hit_stop(clampf(0.035 + 0.08 * amount / maxf(max_health, 1.0), 0.035, 0.07))
 	if not dead and is_boss and amount >= max_health * 0.08 and Time.get_ticks_msec() - _big_hit_at > 400:
 		_big_hit_at = Time.get_ticks_msec()
 		_punch_scale(1.08, 0.06, 0.18)
@@ -3005,6 +3015,19 @@ func _hit_spark_col() -> Color:
 
 
 static var _deaths_frame := -1
+## v697: the last pause any skeleton's hit gave (ms), and the least gap between far pauses.
+static var _any_pause_ms := -100000
+const FAR_PAUSE_GAP := 190
+
+
+func _on_screen() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.is_position_behind(global_position):
+		return false
+	var p := cam.unproject_position(center())
+	return get_viewport().get_visible_rect().grow(-20.0).has_point(p)
+
+
 const SHOVE := 2.4   # (v611, review of 609 fix 1: a blow slides a skeleton about half a metre) (v596, review of 582 fix 8: "no still shows a push": about 0.4 m now, was 0.3)
 ## v611 (review of 609, fix 1: "the close-hit pause is about one frame"): two frames at 30.
 const HIT_PAUSE := 0.07

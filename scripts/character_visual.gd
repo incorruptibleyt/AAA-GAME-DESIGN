@@ -50,14 +50,24 @@ var _white_hot := false
 ## any floor and under any skin; then the white-hot and warm pop as before.
 const SOLID_TIME := 0.07
 var _solid_white := false
+## Version 697 (12-critic review of 686, fix 3, "a hit-react rebuild: 1 white frame plus 2
+## frames of rim"; "the flash is flat white over the whole body, so a mummy becomes a white
+## blob"; "the flash then fades through orange to gold, which reads as a recolour"): a
+## skeleton's hit is one solid white frame, then its edge alone lights white for a few frames
+## while the body keeps its own look, and it is over (no warm pop or gold fade after). A
+## special's blow rims the body in the hero's shot colour, held longer.
+const HIT_SOLID := 0.04
+const RIM_TIME := 0.17
+const SPECIAL_RIM_TIME := 0.3
+const RIM_WHITE := Color(1.0, 0.97, 0.88)
+var _rim_hit := false   # a plain skeleton's (or an elite's) hit: solid frame, then the rim
+var _rim_col := RIM_WHITE
+var _flash_len := 0.3
 static var _solid_mat: ShaderMaterial
-## Version 683 (12-critic review of 662, fix 6: "Whirlwind's flash turns the pack chalky grey
-## like unlit plaster, not white-hot"): a skeleton a hero's special hits glows white-hot
-## instead of the two flat white frames: a white body going yellow, then orange at its edge,
-## like iron from a forge, held a little longer, then the warm pop as before.
-const SPECIAL_HOT_TIME := 0.2
+## (Version 683 lit a skeleton a special hit white-hot, yellow, then orange, like forge iron;
+## the 12-critic review of 686 saw "six bodies fused into one white paper heap". Version 697:
+## the white frame, then a rim in the hero's shot colour: _special_hot.)
 var _special_hot := false
-static var _hot_mat: ShaderMaterial
 ## Bosses take many hits a second, so theirs is a soft glow, less often (see hit()).
 var soft_flash := false
 const FOE_CHIN := deg_to_rad(30.0)
@@ -609,11 +619,16 @@ func hit() -> void:
 	if now - _last_flash_ms < int((SOFT_FLASH_GAP if soft_flash else FLASH_GAP) * 1000.0):
 		return
 	_last_flash_ms = now
-	_flash = HERO_FLASH_TIME if hero_flash else FLASH_TIME
-	_popping = not hero_flash
-	_white_hot = _popping and not soft_flash
-	_special_hot = _white_hot and Enemy.special_hit
-	_solid_white = _white_hot and not _special_hot
+	_rim_hit = not hero_flash and not soft_flash
+	_flash_len = HERO_FLASH_TIME if hero_flash else (FLASH_TIME if soft_flash else (SPECIAL_RIM_TIME if Enemy.special_hit else RIM_TIME))
+	_flash = _flash_len
+	_popping = not hero_flash and not _rim_hit   # (v697: only a boss still pops)
+	_white_hot = _rim_hit   # (the see-through skeleton's first blink, and the solid frame)
+	_special_hot = _rim_hit and Enemy.special_hit
+	_solid_white = _rim_hit
+	_rim_col = RIM_WHITE
+	if _special_hot and Game.hero != null and is_instance_valid(Game.hero):
+		_rim_col = (Game.hero.shot_tint as Color).lightened(0.25)
 	# Version 639 (12-critic review of 633, fix 1: "a boss hit is a white star and a number;
 	# the edge flash is invisible"; "a two-frame white-hot fill flash"): a boss's plates flash
 	# white-hot for two frames, at most about twice a second (more often whited the face out,
@@ -1028,12 +1043,10 @@ func _process(delta: float) -> void:
 			_special_hot = false
 			_boss_hot = false
 			_set_flash(false)
-		elif _special_hot and _flash < FLASH_TIME - SPECIAL_HOT_TIME:
-			_special_hot = false
-			_set_flash(true)   # (v683: the special's white-hot glow is over: the pop)
-		elif _solid_white and _flash < FLASH_TIME - SOLID_TIME:
+		elif _solid_white and _flash < _flash_len - HIT_SOLID:
 			_solid_white = false
-			_set_flash(true)   # (v670: the solid white frames are over: the white-hot pop)
+			_white_hot = false
+			_set_flash(true)   # (v697: the white frame is over: the rim)
 		elif _boss_hot and _flash < FLASH_TIME - BOSS_HOT_TIME:
 			_boss_hot = false
 			_set_flash(true)   # (v639: the boss's white-hot blink is over: its warm edge)
@@ -1287,14 +1300,6 @@ func _set_flash(on: bool) -> void:
 			+ "\tALPHA = 1.0;\n}\n"
 		_solid_mat = ShaderMaterial.new()
 		_solid_mat.shader = ssh
-		var hsh := Shader.new()
-		hsh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
-			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tvec3 c = mix(vec3(1.0, 0.99, 0.94), vec3(1.0, 0.86, 0.42), smoothstep(0.28, 0.6, rim));\n" \
-			+ "\tc = mix(c, vec3(1.0, 0.45, 0.1), smoothstep(0.6, 0.9, rim));\n" \
-			+ "\tALBEDO = c;\n\tALPHA = 0.94;\n}\n"
-		_hot_mat = ShaderMaterial.new()
-		_hot_mat.shader = hsh
 	if _hero_flash_mat == null:
 		# Version 216 (review 2 fix #4): a red edge round the hero, painted over (not added
 		# to) the outfit, so a blue hero doesn't turn purple like an elite skeleton.
@@ -1317,8 +1322,10 @@ func _set_flash(on: bool) -> void:
 		hit_mat = _elite_hit(hit_ink)   # (v596: an elite flashes in its own colour)
 	if on and _solid_white and not hero_flash and not soft_flash and _solid_mat != null:
 		hit_mat = _solid_mat   # (v670: the first two frames, elites too, are solid white)
-	if on and _special_hot and not hero_flash and not soft_flash and _hot_mat != null:
-		hit_mat = _hot_mat   # (v683: a special's blow, white-hot)
+	if on and _rim_hit and not _solid_white and not hero_flash and not soft_flash:
+		# (v697: after the white frame, the edge alone: an elite's in its kind's colour, a
+		# special's in the hero's shot colour, every other skeleton's white)
+		hit_mat = _elite_hit(hit_ink if hit_ink.a > 0.0 and not _special_hot else _rim_col)
 	var raw_hit: Material = hit_mat
 	if on and _body_overlay and _tint_mat != null:
 		# Version 387 (visual review of v383, fix 7): a body drawn by its overlay (the Star
