@@ -771,14 +771,22 @@ func _cast_special() -> void:
 		_cold_snap()
 
 
-func _special_hit(a: Actor, amount: float, from: Vector3, push: float) -> void:
+## `share`: Version 696 (12-critic review of 686, fix 3, "specials that kill"): at least this
+## share of a plain skeleton's health comes off with the blow (Enemy.special_share), so each
+## special finishes a normal pack: the Slam and the great rock at once, the Whirlwind with its
+## last blast, the Volley with its knives (volley_pin).
+func _special_hit(a: Actor, amount: float, from: Vector3, push: float, share := 0.0) -> void:
 	var d := a.global_position - from
 	d.y = 0.0
 	var before := a.health
 	Enemy.special_hit = true   # (v546: a special shatters a Warded bubble, never BLOCKED)
+	Enemy.special_share = share
 	a.take_damage(amount * Game.chain, d, push * PAYOFF_PUSH)   # specials get the full chain
 	Enemy.special_hit = false
+	Enemy.special_share = 0.0
 	_payoff_sum += maxf(0.0, before - maxf(a.health, 0.0))
+	if a.dead and before > 0.0:
+		_special_kill(a)
 	# Version 425 (re-review of v420, fix 7, "specials that hit"): the skeletons it hits fly
 	# up and back, and the first hit of each cast stops time for a blink with a hard shake.
 	if a is Enemy and not a.dead:
@@ -788,6 +796,20 @@ func _special_hit(a: Actor, amount: float, from: Vector3, push: float) -> void:
 	if is_instance_valid(a):
 		Fx.impact(a.global_position + Vector3.UP * 0.9, Color(1.0, 0.98, 0.9), 1.3)
 		_special_land(a.global_position)
+
+
+## Version 696 (12-critic review of 686, fix 3: "add a 0.3 s hold on the kill and a camera
+## punch"): the first skeleton a cast kills holds the moment, time at a fifth for 0.3 s, and the
+## camera punches in on it.
+var _kill_held := -1
+
+func _special_kill(a: Actor) -> void:
+	if _kill_held == _payoff_id or not is_instance_valid(a):
+		return
+	_kill_held = _payoff_id
+	Game.slow_beat(0.2, 0.3)
+	Game.camera_punch(a.global_position.lerp(global_position, 0.35), 0.22)
+	Game.shake(0.45)
 
 
 ## The first blow of each cast: time stops for a blink, a hard shake, a white flash, and
@@ -822,13 +844,52 @@ func volley_hit(a: Actor, dealt: float) -> void:
 		var away := a.global_position - global_position
 		Fx.floor_cuts(a.global_position, FAN_STEEL, a.radius + 0.75, VOLLEY_MARK_LIFE)
 		Fx.impact(a.center(), Color(1.0, 0.98, 0.9), 1.3)
-		if not a.dead:
+		if not a.dead and not a.has_meta("pinned"):   # (v696: a pinned one stands, then shatters)
 			_toss(a, away, VOLLEY_TOSS, 1.6)
 	if a is Enemy and not a.dead:
 		(a as Enemy)._flinch_left = maxf((a as Enemy)._flinch_left, 1.1)   # (v612: it reels, it doesn't strike back)
 	_special_land(a.global_position)
 
 const VOLLEY_MARK_LIFE := 1.4   # v683: how long the knife cuts stay in the floor
+## v696 (review of 686, fix 3): the share of health a knife takes at least (Enemy.special_share;
+## halved for an elite, a quarter of its health a knife; a plain skeleton is pinned instead)
+const VOLLEY_SHARE := 0.5
+const PIN_TIME := 0.3   # game seconds a pinned skeleton stands before it shatters
+
+## Version 696 (12-critic review of 686, fix 3: "the Volley's knives hit for 1.4x a shot, so
+## all six health bars stay near 85%"; "the Volley pins skeletons before they shatter"): a knife
+## into a plain skeleton (not an elite or a boss) pins it: it stops dead with the knife in it,
+## shaking, and PIN_TIME later it shatters (share 1). True when the knife was taken here.
+func volley_pin(e: Enemy, dir: Vector3) -> bool:
+	if e == null or not is_instance_valid(e) or e.dead or e.is_boss or e.elite:
+		return false
+	if e.has_meta("pinned"):
+		return true   # (another knife into one already pinned: it sticks, the shatter is coming)
+	e.set_meta("pinned", true)
+	e.knockback = Vector3.ZERO
+	e._thrown_left = 0.0
+	e._flinch_left = maxf(e._flinch_left, PIN_TIME + 0.3)
+	if e.visual:
+		e.visual.hit()
+	Fx.impact(e.center(), FAN_STEEL.lerp(Color.WHITE, 0.4), 1.0)
+	var id := _payoff_id
+	get_tree().create_timer(PIN_TIME, false).timeout.connect(func():
+		if not is_instance_valid(e) or e.dead:
+			return
+		var before := e.health
+		Enemy.special_hit = true
+		Enemy.special_share = 1.0
+		e.take_damage(e.max_health, dir, 6.0)
+		Enemy.special_hit = false
+		Enemy.special_share = 0.0
+		if id == _payoff_id:
+			_payoff_sum += maxf(0.0, before - maxf(e.health, 0.0))
+		Fx.hit_spray(e.center(), dir, FAN_STEEL.lerp(Color.WHITE, 0.3), 1.5)
+		Fx.impact(e.center(), bolt_color.lerp(Color.WHITE, 0.3), 1.7)
+		Sfx.play("crack", 0.5, 1.2)
+		if e.dead:
+			_special_kill(e))
+	return true
 
 
 ## Version 406 (fix 6): the special's pay-off. While it lasts the small white numbers are
@@ -1215,7 +1276,7 @@ func _shield_slam() -> void:
 			visual.attack()
 			Game.shake(0.3)
 			Sfx.play("boom", 0.55, 0.8)
-			_slam(slam_reach * AFTERSHOCK_REACH, 2.0, 9.0)
+			_slam(slam_reach * AFTERSHOCK_REACH, 2.0, 9.0, 0.6)
 			Game._teach("aftershock", "AFTERSHOCK: Shield Slam hits a second time!"))
 
 
@@ -1285,7 +1346,7 @@ static func _flat(c: Color) -> StandardMaterial3D:
 	return m
 
 
-func _slam(reach: float, mult: float, push: float) -> void:
+func _slam(reach: float, mult: float, push: float, share := 1.0) -> void:
 	# Version 386 (visual review of v383, fix 5): a thick wave in the hero's colour, a pop of
 	# light, a quick tint over the screen and cracks torn in the floor (a thin see-through
 	# ring before, which no picture of the fight could find).
@@ -1302,7 +1363,7 @@ func _slam(reach: float, mult: float, push: float) -> void:
 		if a.team != Team.UNDEAD or not a.can_be_hit():
 			continue
 		if a.global_position.distance_to(global_position) < reach + a.body_r():
-			_special_hit(a, damage * mult, global_position, push)
+			_special_hit(a, damage * mult, global_position, push, share)
 			if not a.dead and a is Enemy:
 				(a as Enemy).chill(2.5)
 
@@ -1414,9 +1475,11 @@ const METEOR_WARN := 0.3   # v453: the shadow spreads this long before the rock 
 const METEOR_FROM := Vector3(-1.6, 5.6, -1.4)   # where it falls from, seen from the landing spot
 ## v640: the great rock: its warning, its fall (0.44 s from the release to the landing), what
 ## it hits, how big it is; and its shards: what each hits, how long each flies, and when.
-const BIG_WARN := 0.1
+## v696 (12-critic review of 686, fix 3: "the Meteor's first rock lands 1.3 s after the tap";
+## "the first meteor lands by 0.5 s"): a shorter warning and a faster fall (0.1 and 0.34 before).
+const BIG_WARN := 0.06
 const METEOR_GAP := 2.3   # v663: the great rock lands at least this far from the Mage
-const BIG_FALL := 0.34
+const BIG_FALL := 0.24
 const BIG_R := 3.3
 const BIG_SIZE := 2.5
 const SHARD_R := 1.9
@@ -1595,7 +1658,7 @@ func _rock_lands(spot: Vector3, reach: float, mult: float, big: bool) -> void:
 	_scorch(spot, reach + 0.5, 4.2 if big else 2.6)   # (v514, review of 509 fix 3: the burn and its fire ring stay long enough to be seen)
 	for a: Actor in Actor.all.duplicate():
 		if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(spot) < reach + a.radius:
-			_special_hit(a, damage * mult, spot, 8.0 if big else 6.0)
+			_special_hit(a, damage * mult, spot, 8.0 if big else 6.0, 1.0 if big else 0.6)
 			if not a.dead:
 				Burning.apply(a, maxf(burn_dps, 8.0), 3.0)
 	if perks.has("meteors"):
@@ -2052,6 +2115,8 @@ void fragment() {
 
 func _whirlwind(delta: float) -> void:
 	_spin_left -= delta
+	if _spin_left <= WHIRL_GATHER and _spin_left + delta > WHIRL_GATHER and not dead:
+		_whirl_gather()
 	_storm_show(_spin_left > 0.0 and not dead)
 	visual.rotation.y += delta * 22.0
 	if _axes and _axes.visible:
@@ -2072,7 +2137,7 @@ func _whirlwind(delta: float) -> void:
 				if not boss and (a as Enemy)._thrown_left > 0.2:
 					continue   # (v683: already batted out and on its way: it flies, it lands)
 				# (v683: push 0: the bat below is the throw; the blow's own shove sent it 11 m)
-				_special_hit(a, damage * (0.75 if boss else WHIRL_BAT_HIT), global_position, 0.0)   # (0.8 of 16 before version 234)
+				_special_hit(a, damage * (0.75 if boss else WHIRL_BAT_HIT), global_position, 0.0, WHIRL_BAT_SHARE)   # (0.8 of 16 before version 234)
 				hit_any = true
 				# Version 612 (12-critic review of 609, fix 1: "Whirlwind is 2.6 s of green disc and
 				# smeared ghosts; nothing is flung"): a skeleton the blades catch is batted OUT
@@ -2115,13 +2180,13 @@ func _whirlwind(delta: float) -> void:
 				Fx.dust_ring(global_position, Color(0.78, 0.72, 0.66, 0.75), WHIRL_R + 1.0)
 				Sfx.play("boom", 0.5, 1.2)
 				for a: Actor in Actor.all.duplicate():
-					if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(global_position) < WHIRL_R + 1.4 + a.radius:
+					if a.team == Team.UNDEAD and a.can_be_hit() and a.global_position.distance_to(global_position) < WHIRL_R + WHIRL_BLAST_R + a.radius:
 						# v595 (review of 582, fix 7: "Whirlwind has no impact"): each skeleton the
 						# last spin flings out sprays shards in the hero's colour as it goes.
 						var out := a.global_position - global_position
 						out.y = 0.0
 						Fx.hit_spray(a.center(), out, hero_col.lerp(Color.WHITE, 0.3), 1.3)
-						_special_hit(a, damage * WHIRL_END_HIT, global_position, 0.0)
+						_special_hit(a, damage * WHIRL_END_HIT, global_position, 0.0, 1.0)
 						_toss(a, out, WHIRL_END_TOSS, 2.0)   # (v683: thrown out into the picture, not 20 m)
 				Fx.floor_cracks(global_position, hero_col, WHIRL_R + 0.6, 2.4)   # (v595: the ground scar the last spin leaves)
 
@@ -2160,6 +2225,35 @@ func _whirl_pull(endless := true) -> void:
 
 var _pull_fx := false
 
+## Version 696 (12-critic review of 686, fix 3: "Whirlwind leaves the pack standing"; "give
+## it its own finisher: Whirlwind spirals the pack in and bursts it"): half a second before the
+## spin ends, every plain skeleton within WHIRL_SUCK_R is swept round and in towards the blades
+## (a spiral: in, and along the blades' turn), each with a streak in the hero's colour, so the
+## last blast (WHIRL_BLAST_R, share 1) bursts the whole pack at once.
+const WHIRL_BLAST_R := 2.2   # (1.4 before: the blast reached just past the blades)
+
+func _whirl_gather() -> void:
+	Fx.shockwave(global_position, hero_col.lerp(Color.WHITE, 0.25), WHIRL_SUCK_R * 0.8, 0.45)
+	Sfx.play("dash", 0.7, 0.7)
+	for a: Actor in Actor.all:
+		if a.team != Team.UNDEAD or not a.can_be_hit() or not a is Enemy or (a as Enemy).is_boss:
+			continue
+		var e := a as Enemy
+		var to := global_position - e.global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > WHIRL_SUCK_R or d < 0.2:
+			continue
+		e._thrown_left = minf(e._thrown_left, 0.05)
+		var inward := to / d
+		var along := Vector3(inward.z, 0.0, -inward.x)   # (the blades' turn)
+		var go := maxf(0.0, d - 1.7)
+		# (knockback slows at 40 m/s each second: v*v/80 metres. Bigger skeletons move less.)
+		e.knockback = (inward + along * 0.45).normalized() * sqrt(80.0 * go) * clampf(e.knockback_scale, 0.6, 1.0)
+		e._flinch_left = maxf(e._flinch_left, WHIRL_GATHER + 0.2)
+		Fx.drag_streak(e.global_position, global_position, hero_col)
+		Fx.skid(e.global_position, to)
+
 ## Version 525 (review of 519, fix 2, "Whirlwind spins in empty air"): the spin opens with
 ## a hard drag on every skeleton (not bosses) within WHIRL_SUCK_R, each leaving a stream in
 ## the hero's colour into the spin, so the pull reads in a still even when the crowd stood
@@ -2196,6 +2290,12 @@ const WHIRL_END_TOSS := 2.2
 const WHIRL_FLING_HIT := 0.7   # (1.0 before; a thrown skeleton comes back now and is hit again)
 const WHIRL_BAT_HIT := 0.5     # (0.75 a tick before)
 const WHIRL_END_HIT := 1.0     # (1.2 before)
+## v696 (review of 686, fix 3): the shares of a plain skeleton's health each blow takes; the
+## spin wears the pack down and its last blast (share 1) finishes it.
+const WHIRL_BAT_SHARE := 0.16
+const WHIRL_FLING_SHARE := 0.3
+## v696: the spin's last half second drags the whole pack in hard (the finisher's spiral)
+const WHIRL_GATHER := 0.55
 const WHIRL_POSE_AT := 0.3   # (the horizontal slice with the axe swung out behind him)
 
 ## v683 (review of 662, fix 6, the Meteor's three beats for the Whirlwind): in the wind-up a
@@ -2309,7 +2409,7 @@ func _whirl_fling() -> void:
 		# (v683, review of 662 fix 6: "Whirlwind throws the pack off screen by +0.45 s": the
 		# blow's shove, x2.4 and x1.4, threw them 20-30 m; now a set throw that lands each
 		# just outside the spin, in the picture, for the spin to drag back in)
-		_special_hit(a, damage * WHIRL_FLING_HIT, global_position, 0.0)
+		_special_hit(a, damage * WHIRL_FLING_HIT, global_position, 0.0, WHIRL_FLING_SHARE)
 		if not is_instance_valid(a) or a.dead or not a is Enemy or (a as Enemy).is_boss:
 			continue
 		var e := a as Enemy

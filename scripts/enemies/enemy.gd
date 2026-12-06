@@ -1442,6 +1442,11 @@ func _ward_block() -> void:
 
 ## Version 546: set by the hero while a special's blow lands (see Hero._special_hit).
 static var special_hit := false
+## Version 696 (12-critic review of 686, fix 3, "specials that kill": "Whirlwind and the Volley
+## are light shows with no kill; the pack walks back in with most of its health"): with a
+## special's blow, at least this share of a plain skeleton's health comes off (half for an
+## elite; a boss takes the blow as it is). 1.0 kills.
+static var special_share := 0.0
 static var _shard_mesh: PrismMesh
 
 func _ward_shatter() -> void:
@@ -2844,6 +2849,8 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	# Version 307: Deep Freeze shatters a chilled skeleton that falls to 20% health (a boss
 	# only takes +30%, as the card used to give everyone).
 	var shatter := false
+	if special_hit and special_share > 0.0 and not is_boss and amount < Actor.KILL:
+		amount = maxf(amount, max_health * special_share * (0.5 if elite else 1.0) + 0.5)
 	if _slow_left > 0.0 and Game.hero and Game.hero.perks.has("deepfreeze") and amount < Actor.KILL:
 		if is_boss:
 			amount *= 1.3

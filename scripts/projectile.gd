@@ -450,8 +450,14 @@ func _process(delta: float) -> void:
 		else:
 			Enemy.special_hit = special
 			var hp_was := a.health
-			a.take_damage(damage * crit_mult if crit else damage, dir, push, crit)
+			# Version 696 (12-critic review of 686, fix 3: "the Volley pins skeletons before they
+			# shatter"): a Shadow Volley knife pins a plain skeleton where it stands, and it
+			# shatters a beat later (Hero.volley_pin); elites and bosses take the knife's blow.
+			if not (special and owner_team == Actor.Team.HERO and Game.hero and a is Enemy and Game.hero.volley_pin(a as Enemy, dir)):
+				Enemy.special_share = Hero.VOLLEY_SHARE if special else 0.0
+				a.take_damage(damage * crit_mult if crit else damage, dir, push, crit)
 			Enemy.special_hit = false
+			Enemy.special_share = 0.0
 			if special and owner_team == Actor.Team.HERO and Game.hero:
 				Game.hero.volley_hit(a, hp_was - maxf(a.health, 0.0))   # (v604: the volley lands like a special)
 		if burn_dps > 0.0 and not a.dead:
