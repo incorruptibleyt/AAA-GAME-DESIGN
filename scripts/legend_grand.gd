@@ -232,7 +232,7 @@ func _rise_throne(at: Vector3) -> void:
 ## The bone throne stands behind the hero on the title screen and on a pedestal (built the
 ## first time it is wanted).
 func _throne_now() -> void:
-	var want := _staged or (_hero != null and Game.state == Game.State.TITLE)
+	var want := (_staged and not hold) or (_hero != null and Game.state == Game.State.TITLE)
 	if want and _throne == null:
 		_throne = LegendEmperor.throne()
 		# On a pedestal the hero turns (they sway, are dragged round, spin for a reveal) while
@@ -255,6 +255,20 @@ func _throne_now() -> void:
 	if _staged and _throne:
 		_sit()
 		_hold_scepter()
+
+
+## Version 690: the vault gate's walk-out (LegendUnlock) holds the throne back until the
+## Emperor has walked out of the vault; then it rises behind him (rise_on_stage) and he sits.
+var hold := false
+
+func rise_on_stage() -> void:
+	_throne_now()
+	if _throne == null:
+		return
+	var to := _throne.scale
+	_throne.scale = Vector3(to.x, to.y * 0.03, to.z)
+	var tw := _throne.create_tween()
+	tw.tween_property(_throne, "scale", to, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 const SEAT_SIZE := 0.86
@@ -442,10 +456,13 @@ void fragment() {
 ## with long blue tails of light, streak down out of the sky at a slant one after another
 ## and burst into glints where they land round the hero.
 func _meteors() -> void:
-	var world := Game.world
-	if world == null:
+	if Game.world == null:
 		return
-	var at := _hero.global_position
+	meteors_in(Game.world, _hero.global_position)
+
+
+## (v690: the shower called into any world: the vault gate's walk-out has its own)
+func meteors_in(world: Node3D, at: Vector3) -> void:
 	var side := 1.0 if randf() < 0.5 else -1.0
 	var gem := LegendPet._mat("star_gem", Color(1.0, 0.95, 0.8), 0.2, Color(1.0, 0.92, 0.7), 3.0)
 	for i in 5:

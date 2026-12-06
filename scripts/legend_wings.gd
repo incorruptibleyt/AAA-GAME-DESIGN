@@ -88,6 +88,17 @@ func _process(delta: float) -> void:
 	_pose(delta)
 
 
+## Version 690: one beat now, as in a dash, for a hero that is not a Hero (the vault gate's
+## walk-out, LegendUnlock): the Phoenix throws its firebird into `body`'s world.
+func beat_now(body: Node3D) -> void:
+	_beat = 1.0
+	if kind == "phoenix" and body:
+		var was := _hero
+		_hero = body
+		_firebird()
+		_hero = was
+
+
 ## The wings' pose: swept back and drooping at rest, breathing slowly; spread straight out to
 ## the sides and beating once in a dash.
 func _pose(_delta: float) -> void:

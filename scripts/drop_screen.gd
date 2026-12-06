@@ -596,21 +596,26 @@ func offer_bought(coins_left: int) -> void:
 	var legend: bool = _offer.get("legend", false)
 	if legend:
 		_offer.worn = false   # (v469: WEAR IT ends the moment; Game._legend_buy no longer wears it)
-		_seal_moment(coins_left)
+		if LegendUnlock.wants(int(_offer.get("full", _offer.get("price", 0)))) and _offer.look.size() >= 2:
+			_gate_moment(coins_left)   # (v690: the six dearest open in 3D)
+		else:
+			_seal_moment(coins_left)
 		return
 	_set_purse(coins_left)
 	_offer_buttons()
 	_unlocked(legend)
 
 
-func _unlocked(legend: bool) -> void:
+func _unlocked(legend: bool, gated := false) -> void:
 	_head.text = "UNLOCKED!" if legend else "YOURS!"
 	_flash = 1.0 if legend else 0.8
 	_pop = 1.0
-	_white_flash(0.6 if legend else 0.4, 0.35 if legend else 0.4)   # (v551: was 0.85 for 0.9 s on a Vault look: a milky veil hid the prize for half the moment)
+	_white_flash(0.2 if gated else (0.6 if legend else 0.4), 0.35 if legend else 0.4)   # (v690: soft after the gate) (v551: was 0.85 for 0.9 s on a Vault look: a milky veil hid the prize for half the moment)
 	var show := 0.0
 	if _offer.look.size() >= 2:
-		if legend:
+		if legend and gated:
+			_look.reveal(str(_offer.look[0]))   # (v690: the gate's walk-out was the show)
+		elif legend:
 			# Version 629 (12-critic review of 609, fix 5): a Vault look's first wearing is a
 			# show that grows with its price (HeroStage.first_wear): it rises into the light,
 			# a gold ring runs up the hero, the dais skulls light one by one.
@@ -702,6 +707,45 @@ func _seal_moment(coins_left: int) -> void:
 			_seal.queue_free()
 		_seal = null)
 	_ticks = 0
+
+
+## Version 690 (12-critic review of 686, fix 1: "a 3D unlock for the top six: chains snap,
+## the gate lifts, the hero walks out wearing it"): the six dearest looks open in a place of
+## their own over the whole screen (LegendUnlock); the purse is paid under it, and its end
+## lands on this page with the look on show and WEAR IT on its way.
+var _gate: LegendUnlock
+
+func _gate_moment(coins_left: int) -> void:
+	_end_seal()
+	_end_gate()
+	_wear.disabled = true
+	_wear.modulate.a = 0.0
+	_action.disabled = true
+	_save_bar.visible = false
+	_head.text = "UNLOCKED!"
+	_set_purse(coins_left)
+	_offer_buttons()
+	_action.disabled = true
+	_wear.disabled = true
+	_wear.modulate.a = 0.0
+	_gate = LegendUnlock.new()
+	_gate.def = _offer.get("preview", {})
+	_gate.legend_id = str(_offer.look[1])
+	_gate.price = int(_offer.get("price", 0))
+	add_child(_gate)
+	move_child(_gate, get_child_count() - 1)
+	_gate.finished.connect(func() -> void:
+		_gate = null
+		if not is_visible_in_tree():
+			return
+		_action.disabled = false
+		_unlocked(true, true))
+
+
+func _end_gate() -> void:
+	if _gate != null and is_instance_valid(_gate):
+		_gate.queue_free()
+	_gate = null
 
 
 func _end_seal() -> void:
