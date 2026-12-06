@@ -558,6 +558,17 @@ var _omen_rows: VBoxContainer
 var _omen_have: Label
 var _callout: Label
 var _callout_time := 0.0
+# Version 694 (12-critic review of 686, fix 2, "a quiet HUD"): the calls and the room's caption
+# on one forged ribbon that drops from the top bar and is drawn back up (NoticeRibbon).
+var _callout_rib: NoticeRibbon
+var _banner_rib: NoticeRibbon
+var _callout_age := 0.0
+var _banner_age := 0.0
+var _rib_cx := -1.0   # where the ribbon's middle is now (it steps aside from the hero)
+# (v694) the blessings held, a small row of badges under the coins
+var _bless_row: HBoxContainer
+var _bless_sig := ""
+var _bless_new := ""
 var _boss_card: Control
 var _boss_card_title: Label
 var _boss_card_sub: Label
@@ -1274,6 +1285,16 @@ func _build_hud() -> void:
 	_shard_label.pivot_offset = Vector2(0, 16)
 	_shard_box.add_child(_shard_label)
 
+	# Version 694 (12-critic review of 686, fix 2; critic E: "fix the blessing icons as a small
+	# row under the health bar"): the blessings held, small badges under the coins, a picked one
+	# landing there with a pop as the fight comes back (_tick_bless_row).
+	_bless_row = HBoxContainer.new()
+	_bless_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bless_row.add_theme_constant_override("separation", 1)
+	_bless_row.position = Vector2(BLESS_X, BLESS_Y)
+	_bless_row.visible = false
+	root.add_child(_bless_row)
+
 	_heroic_crest = label("HEROIC", 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	chunky(_heroic_crest.label_settings)
 	_heroic_crest.label_settings.outline_size = 5
@@ -1693,6 +1714,15 @@ func _build_hud() -> void:
 	_callout.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_callout.modulate.a = 0.0
 	root.add_child(_callout)
+	# (v694: the forged ribbon under the words in place of the see-through strip)
+	var rb := StyleBoxEmpty.new()
+	rb.content_margin_left = 22
+	rb.content_margin_right = 22
+	rb.content_margin_top = 0
+	rb.content_margin_bottom = 4
+	_callout.add_theme_stylebox_override("normal", rb)
+	_callout_rib = NoticeRibbon.new()
+	_callout.add_child(_callout_rib)
 
 	_banner = label("", 48, Color(1, 0.9, 0.7))
 	# Version 594 (12-critic review of 582, fix 6: "the big Room 1 · Wave 1/3 caption is drawn
@@ -1704,8 +1734,10 @@ func _build_hud() -> void:
 	_banner.offset_top = CALLOUT_LANE
 	_banner.offset_bottom = CALLOUT_LANE + 60
 	_banner.modulate.a = 0.0
-	_banner.add_theme_stylebox_override("normal", cb)   # (v644: on the callouts' strip)
+	_banner.add_theme_stylebox_override("normal", rb)   # (v644: on the callouts' strip; v694: the ribbon)
 	root.add_child(_banner)
+	_banner_rib = NoticeRibbon.new()
+	_banner.add_child(_banner_rib)
 	_make_slide_groups(root)
 
 
@@ -5718,6 +5750,7 @@ func _fly_to_tray(i: int) -> void:
 	slot.custom_minimum_size = Vector2(40, 40)
 	_cards_have_row.add_child(slot)
 	_cards_have.visible = true
+	_hug_have()
 	if not shown:
 		_cards_have.modulate.a = 0.0
 	await get_tree().process_frame
@@ -5989,12 +6022,8 @@ func _process(delta: float) -> void:
 		_callout_time = 0.25
 	if _callout_time > 0.0:
 		_callout_time -= delta
-		_callout.modulate.a = clampf(_callout_time / 0.3, 0.0, 1.0)
-		var cs := 1.0 + maxf(0.0, _callout_time - 0.8) * 3.0
-		# Never let the pop grow past the screen edges (long callouts on narrow phones).
-		cs = minf(cs, maxf(1.0, (get_viewport().get_visible_rect().size.x - 24.0) / maxf(_callout.size.x, 1.0)))
-		_callout.pivot_offset = _callout.size / 2
-		_callout.scale = Vector2(cs, cs)
+		_callout_age += delta
+		_drop_ribbon(_callout, _callout_age, _callout_time, 40.0, delta)
 	if Game.state != Game.State.PLAYING and _stick_touch != -1:
 		_release_stick()
 	var hero := Game.hero
@@ -6065,12 +6094,9 @@ func _process(delta: float) -> void:
 			_boss_phase.label_settings.font_color = HudKit.BONE   # (v614: one colour every phase)
 	if _banner_time > 0.0:
 		_banner_time -= delta
-		_banner.modulate.a = clampf(_banner_time / 0.4, 0.0, 1.0)
-		var s := 1.0 + maxf(0.0, _banner_time - 1.6)
-		# The pop-in never pushes a wide banner off the screen edges.
-		s = minf(s, maxf(1.0, (get_viewport().get_visible_rect().size.x - 24.0) / maxf(_banner_w, 1.0)))
-		_banner.scale = Vector2(s, s)
-		_banner.pivot_offset = _banner.size / 2
+		_banner_age += delta
+		_drop_ribbon(_banner, _banner_age, _banner_time, 44.0, delta)
+	_tick_bless_row()
 
 
 ## A-8: the DASH and special buttons and the boss bar sit over the arena. When the hero, an
@@ -6298,7 +6324,7 @@ func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
 	_banner.offset_top = lane
 	_banner.offset_bottom = lane + 60.0
 	# Long banners ("Loop 2 · Floor 6: Drowned Vault") shrink until they fit the screen.
-	var room := get_viewport().get_visible_rect().size.x - 40.0
+	var room := get_viewport().get_visible_rect().size.x - 40.0 - NoticeRibbon.TAIL * 2.0 - 16.0   # (v694: the ribbon's tails)
 	var font: Font = _banner.label_settings.font if _banner.label_settings.font else ThemeDB.fallback_font
 	var outline := _banner.label_settings.outline_size
 	while fs > 22 and font and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline > room:
@@ -6308,11 +6334,14 @@ func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
 	# Version 644 (12-critic review of 633, fix 2: "Room 1 · Wave 1/3 is bare text over the
 	# enemies"): the caption sits on the callouts' dark strip, which hugs the words.
 	var vw := get_viewport().get_visible_rect().size.x
-	var half := minf(vw * 0.5 - 12.0, _banner_w * 0.5 + 26.0)
+	var half := minf(vw * 0.5 - 12.0 - NoticeRibbon.TAIL, _banner_w * 0.5 + 30.0)
 	_banner.offset_left = vw * 0.5 - half
 	_banner.offset_right = -(vw * 0.5 - half)
 	_banner.offset_bottom = lane + 44.0
 	_banner_time = 1.5
+	_banner_age = 0.0
+	_banner_rib.set_accent(col)
+	_rib_cx = -1.0
 
 
 ## Updates the spine and the big "x2.4" under it. Each step up punches the number.
@@ -6526,10 +6555,13 @@ func _show_callout(text: String, col: Color, fight := false) -> void:
 	# The strip hugs the word (centred), never the whole width.
 	var cf: Font = _callout.label_settings.font if _callout.label_settings.font else ThemeDB.fallback_font
 	var vw := get_viewport().get_visible_rect().size.x
-	var half := minf(vw * 0.5 - 12.0, cf.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _callout.label_settings.font_size).x * 0.5 + 30.0)
+	var half := minf(vw * 0.5 - 12.0 - NoticeRibbon.TAIL, cf.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _callout.label_settings.font_size).x * 0.5 + 30.0)
 	_callout.offset_left = vw * 0.5 - half
 	_callout.offset_right = -(vw * 0.5 - half)
-	_callout_time = 0.9 if text.begins_with("Wave ") else 1.1   # (v558: a wave's call is gone within a second)
+	_callout_time = 1.05 if text.begins_with("Wave ") else 1.25   # (v558: a wave's call is gone within a second; v694: + its drop and lift)
+	_callout_age = 0.0
+	_callout_rib.set_accent(col)
+	_rib_cx = -1.0
 
 
 ## The callout lane (v392): under the top bar, the boss bar or the race bar, whichever is
@@ -6542,7 +6574,176 @@ func _callout_lane() -> float:
 		y = _boss_box.offset_bottom + 54.0   # (v416: under the chain pill there)
 	if race_bar != null and race_bar.visible:
 		y = maxf(y, race_bar.position.y + race_bar.size.y + 6.0)
+	if _bless_row != null and _bless_row.visible:
+		y = maxf(y, _bless_row.position.y + BLESS_SIZE + 8.0)   # (v694: under the blessings' row)
 	return y
+
+
+## Version 694 (review of 686, fix 2): a notice's ribbon drops from the top bar (its first
+## fifth of a second), hangs, then is drawn back up as it fades (its last 0.3 s). While the
+## hero stands under the lane the ribbon hangs to the side away from them (critic F: "Wave 3/3
+## lands on the hero's head when he is high on screen").
+func _drop_ribbon(l: Label, age: float, left: float, h: float, delta: float) -> void:
+	var lane := _callout_lane()
+	var inn := smoothstep(0.0, 0.2, age)
+	var out := clampf(left / 0.3, 0.0, 1.0)
+	var y := lane - 46.0 * (1.0 - inn) - 30.0 * (1.0 - out)
+	l.scale = Vector2.ONE
+	l.modulate.a = minf(clampf(inn * 1.6, 0.0, 1.0), out)
+	var vw := get_viewport().get_visible_rect().size.x
+	var w := vw - l.offset_left + l.offset_right
+	var half := w * 0.5
+	var want := _ribbon_centre(half, y, h, vw)
+	_rib_cx = want if _rib_cx < 0.0 else move_toward(_rib_cx, want, delta * 900.0)
+	l.offset_left = _rib_cx - half
+	l.offset_right = -(vw - _rib_cx - half)
+	l.offset_top = y
+	l.offset_bottom = y + h
+	# (the chains reach up to the top bar, or to the bottom of a plate hanging under it: they
+	# never run across the Chain plate or the coins)
+	var rib := l.get_child(-1) as NoticeRibbon
+	var pg := (l.get_parent() as Control).global_position
+	var boxes := hud_boxes()
+	for side: float in [-1.0, 1.0]:
+		var gx := pg.x + l.offset_left + NoticeRibbon.chain_x(w, side)
+		var anchor := pg.y + y - maxf(8.0, y - 50.0)
+		for r: Rect2 in boxes:
+			if gx > r.position.x - 6.0 and gx < r.end.x + 6.0 and r.end.y < pg.y + y and r.end.y > anchor:
+				anchor = r.end.y - 3.0
+		var reach := maxf(6.0, pg.y + y - anchor)
+		if side < 0.0:
+			rib.chain_up_l = reach
+		else:
+			rib.chain_up_r = reach
+	rib.queue_redraw()
+
+
+func _ribbon_centre(half: float, top: float, h: float, vw: float) -> float:
+	var c := vw * 0.5
+	var cam := get_viewport().get_camera_3d()
+	var hero := Game.hero
+	if cam == null or hero == null or not is_instance_valid(hero) or Game.state != Game.State.PLAYING:
+		return c
+	var at := (_callout.get_parent() as Control).global_position
+	var head := cam.unproject_position(hero.global_position + Vector3.UP * 2.3) - at
+	var feet := cam.unproject_position(hero.global_position) - at
+	if minf(head.y, feet.y) - 10.0 < top + h + 6.0 and maxf(head.y, feet.y) + 10.0 > top - 6.0 \
+			and absf(head.x - c) < half + NoticeRibbon.TAIL + 46.0:
+		var side := half + NoticeRibbon.TAIL + 12.0
+		c = vw - side if head.x < vw * 0.5 else side
+	return c
+
+
+## Version 694: the blessings held, a row of small badges under the coins (one per kind, the
+## last ones first if there are more than fit). A blessing just picked lands there with a pop
+## when the fight comes back.
+const BLESS_X := 8.0
+const BLESS_Y := 88.0
+const BLESS_SIZE := 24.0
+const BLESS_MAX := 7
+
+func _tick_bless_row() -> void:
+	if _bless_row == null:
+		return
+	var taken: Dictionary = Game._taken
+	var on := not taken.is_empty() and (Game.state == Game.State.PLAYING or Game.state == Game.State.PAUSED \
+			or Game.state == Game.State.UPGRADE or Game.state == Game.State.TRANSITION)
+	_bless_row.visible = on
+	if not on:
+		_bless_sig = ""
+		return
+	# under the coins; under the Moon Shards or the race bar while they show
+	var y := BLESS_Y
+	if _shard_box.visible:
+		y = _shard_box.position.y + _shard_box.size.y + 2.0
+	if race_bar != null and race_bar.visible:
+		y = maxf(y, race_bar.position.y + race_bar.size.y + 4.0)
+	_bless_row.position = Vector2(BLESS_X, y)
+	var sig := str(taken)
+	if sig != _bless_sig:
+		var before := _bless_sig
+		_bless_sig = sig
+		for id in taken:
+			if not before.contains('"%s"' % str(id)) or (before != "" and _bless_count(before, str(id)) < int(taken[id])):
+				_bless_new = str(id)
+		for c in _bless_row.get_children():
+			_bless_row.remove_child(c)
+			c.queue_free()
+		var ids: Array = taken.keys()
+		var more := maxi(0, ids.size() - BLESS_MAX)
+		for i in range(more, ids.size()):
+			var u := Upgrades.get_def(str(ids[i]))
+			if u.is_empty():
+				continue
+			var holder := Control.new()
+			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			holder.custom_minimum_size = Vector2(BLESS_SIZE, BLESS_SIZE)
+			holder.pivot_offset = Vector2(BLESS_SIZE, BLESS_SIZE) * 0.5
+			holder.set_meta("id", str(ids[i]))
+			var ic := BlessingIcon.new()
+			ic.show_for(u)
+			ic.scale = Vector2(BLESS_SIZE / 64.0, BLESS_SIZE / 64.0)
+			holder.add_child(ic)
+			_bless_row.add_child(holder)
+		if more > 0:
+			var m := label("+%d" % more, 16, HudKit.BONE)
+			chunky(m.label_settings)
+			m.label_settings.outline_size = 4
+			m.autowrap_mode = TextServer.AUTOWRAP_OFF
+			_bless_row.add_child(m)
+		if before == "":
+			_bless_new = ""   # (a run's first fill, or back from the title: nothing to land)
+	if _bless_new != "" and _hud_away < 0.05 and Game.state == Game.State.PLAYING:
+		for c in _bless_row.get_children():
+			if str(c.get_meta("id", "")) == _bless_new:
+				var cc := c as Control
+				cc.scale = Vector2(1.9, 1.9)
+				cc.modulate = Color(1.8, 1.7, 1.4)
+				var tw := cc.create_tween()
+				tw.set_parallel()
+				tw.tween_property(cc, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_property(cc, "modulate", Color.WHITE, 0.5)
+				Sfx.play("chest_tick", 0.6, 1.5)
+		_bless_new = ""
+
+
+static func _bless_count(sig: String, id: String) -> int:
+	var i := sig.find('"%s": ' % id)
+	if i < 0:
+		return 0
+	var j := i + id.length() + 4
+	var k := j
+	while k < sig.length() and sig[k].is_valid_int():
+		k += 1
+	return int(sig.substr(j, k - j))
+
+
+## Version 694 (review of 686, fix 2; critic F: "an off-screen enemy arrow sits on the coin
+## counter"): every box of the fight's HUD now showing, for the edge arrows to step round.
+func hud_boxes(with_notices := false) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if _safe == null or not _safe.visible or _safe.modulate.a < 0.05 or _hud_away > 0.5:
+		return out
+	for c: Control in [_hp_fill.get_parent().get_parent() as Control, _coins_box, _shard_box, _bless_row, _room_label, _wave_pips,
+			_timer_label, _pause_button, _heroic_crest, race_bar, _boss_box]:
+		if c == null or not c.is_visible_in_tree() or c.modulate.a < 0.05:
+			continue
+		var r := c.get_global_rect()
+		if c == _coins_box:
+			r.size.x = minf(r.size.x, _coin_label.get_minimum_size().x + 40.0)   # (the coins' own width)
+		if c is Label and (c as Label).text == "":
+			continue
+		if r.size.x > 2.0 and r.size.y > 2.0:
+			out.append(r)
+	var chip := chip_rect()
+	if chip.size != Vector2.ZERO:
+		out.append(chip)
+	# (the notice ribbons, chains and tails too: an arrow never hangs between the chains)
+	if with_notices:
+		for l: Label in [_callout, _banner]:
+			if l != null and l.visible and l.modulate.a > 0.3 and (_callout_time > 0.0 if l == _callout else _banner_time > 0.0):
+				out.append(l.get_global_rect().grow_individual(NoticeRibbon.TAIL, 56.0, NoticeRibbon.TAIL, 0.0))
+	return out
 
 
 ## Version 387 (visual review of v383, fix 8): the camera now lets a hero by the near wall
@@ -7276,6 +7477,15 @@ func _fill_have(taken: Dictionary) -> void:
 			holder.add_child(n)
 		_cards_have_row.add_child(holder)
 	_cards_have.visible = _cards_have_row.get_child_count() > 0
+	_hug_have()
+
+
+## Version 694 (12-critic review of 686, fix 2: "the YOUR BLESSINGS tray is a wide empty
+## bar with two icons in it"): the tray is as wide as its badges, from the width of its words
+## up to a full row.
+func _hug_have() -> void:
+	var n := _cards_have_row.get_child_count()
+	_cards_have.custom_minimum_size.x = clampf(n * 42.0 + 22.0, 196.0, 440.0)
 
 
 ## A blessing card in its rarity colour: the frame and the thick lip under it, a band across

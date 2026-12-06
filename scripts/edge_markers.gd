@@ -32,6 +32,7 @@ static func _side_of(at: Vector2, inner: Rect2) -> int:
 var _had_arrows := false
 var _buttons := Rect2()
 var _chip := Rect2()   # (v610: the chain plate, which arrows step round)
+var _boxes: Array[Rect2] = []   # (v694: every HUD box showing, which arrows step under)
 
 
 func _process(_delta: float) -> void:
@@ -98,6 +99,22 @@ func _add_point(cam: Camera3D, p: Vector3, view: Vector2, mid: Vector2, inner: R
 				at.x = clampf(at.x, inner.position.x, inner.end.x)
 			else:
 				at.y = _chip.end.y + 32.0
+		# Version 694 (12-critic review of 686, fix 2; critic F: "an off-screen enemy arrow sits
+		# on the coin counter; arrows jam against the pause button"): an arrow on any box of the
+		# HUD steps down the edge, under it.
+		for _pass in 3:
+			var moved := false
+			for r: Rect2 in _boxes:
+				if r.grow(20.0).has_point(at):
+					if side == 1 or side == 3:
+						# along the top or bottom edge: beside the box, on the side with room
+						var right := at.x >= r.get_center().x or r.position.x - 26.0 < inner.position.x
+						at.x = clampf(r.end.x + 26.0 if right else r.position.x - 26.0, inner.position.x, inner.end.x)
+					else:
+						at.y = clampf(r.end.y + 26.0, inner.position.y, inner.end.y)   # (down the side, under it)
+					moved = true
+			if not moved:
+				break
 		_sum[side] = at
 		_dir[side] = d.normalized()
 
@@ -119,6 +136,7 @@ func _find_arrows() -> void:
 	inner = Rect2(inner.position.x, top, inner.size.x, maxf(40.0, inner.end.y - top))
 	_buttons = Game.hud.button_rect() if Game.hud else Rect2()
 	_chip = Game.hud.chip_rect() if Game.hud else Rect2()
+	_boxes = Game.hud.hud_boxes(true) if Game.hud else ([] as Array[Rect2])
 	var mid := inner.get_center()
 	for a: Actor in Actor.all:
 		if a.team == Actor.Team.UNDEAD and not a.dead:
