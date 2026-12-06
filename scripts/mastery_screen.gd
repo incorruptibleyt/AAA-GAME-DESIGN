@@ -334,11 +334,25 @@ func _row(id: String, l: int, lv: int, p: int) -> Control:
 	texts.add_child(wl)
 	var need := extra
 	if not got:
-		var go := "%s to go" % Hud.thousands(int(HeroMastery.LEVELS[l - 1]) - p)
+		# (v693, review of 686 fix 2: "3,000 to / go" broke over two lines and never said what
+		# counts: the points, kept on one line)
+		var go := "%s\u00a0points\u00a0to\u00a0go" % Hud.thousands(int(HeroMastery.LEVELS[l - 1]) - p)
 		need = go if need == "" else "%s  ·  %s" % [need, go]
 	if need != "":
 		var nl := Hud.label(need, 14, Hud.GOLD if next else (DONE if got else DIM), HORIZONTAL_ALIGNMENT_LEFT)
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		# (v693: "Frame, 3 Bone Drops  · / 400 points to go" left the dot at a line end: a long
+		# pair goes on two lines instead)
+		if not got and extra != "":
+			var one := need
+			nl.resized.connect(func():
+				if nl.size.x < 40.0:
+					return
+				var nf: Font = nl.label_settings.font if nl.label_settings.font else nl.get_theme_font("font")
+				var fits := nf.get_string_size(one, HORIZONTAL_ALIGNMENT_LEFT, -1, nl.label_settings.font_size).x <= nl.size.x - 2.0
+				var t := one if fits else one.replace("  ·  ", "\n")
+				if nl.text != t:
+					nl.text = t)
 		texts.add_child(nl)
 	var items := HeroStyle.level_items(id, l)
 	if not items.is_empty():

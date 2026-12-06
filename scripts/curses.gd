@@ -11,17 +11,17 @@ class_name Curses
 ## after it come with the Crypt Pass.
 
 const LIST := [
-	{"id": "heroic", "title": "Heroic", "text": "Skeletons {0}% stronger, +{1}% coins", "n": [35, 50], "level": 2, "free": true, "unlock_boss": 5},
-	{"id": "restless", "title": "Restless Dead", "text": "Skeletons move {0}% faster", "n": [20], "level": 1, "free": true},
-	{"id": "gilded", "title": "Gilded Horde", "text": "Twice as many elites", "level": 1},
-	{"id": "narrow", "title": "Narrow Path", "text": "Pick from two blessings, no rerolls", "level": 1},
-	{"id": "blood", "title": "Blood Price", "text": "Your special costs a quarter of your health", "level": 1},
-	{"id": "fragile", "title": "Fragile Chain", "text": "The Chain runs out twice as fast", "level": 2},
-	{"id": "famine", "title": "Famine", "text": "Skeletons never drop hearts", "level": 2},
-	{"id": "hourglass", "title": "Hourglass", "text": "{0} seconds a room, then the Chain runs out fast", "n": [45], "level": 2},
-	{"id": "gravepact", "title": "Grave Pact", "text": "The Chain only grows right after a dash", "level": 2},
-	{"id": "twin", "title": "Twin Wardens", "text": "Two bosses at once, each a bit weaker", "level": 2},
-	{"id": "brittle", "title": "Brittle Bones", "text": "Start every run with half health", "level": 3},
+	{"id": "heroic", "title": "Heroic", "text": "Skeletons {0}% stronger, +{1}% coins", "n": [35, 50], "short": "Skeletons {0}% stronger, +{1}% coins", "level": 2, "free": true, "unlock_boss": 5},
+	{"id": "restless", "title": "Restless Dead", "text": "Skeletons move {0}% faster", "n": [20], "short": "Skeletons {0}% faster", "level": 1, "free": true},
+	{"id": "gilded", "title": "Gilded Horde", "text": "Twice as many elites", "short": "Twice the elites", "level": 1},
+	{"id": "narrow", "title": "Narrow Path", "text": "Pick from two blessings, no rerolls", "short": "Two blessing picks, no rerolls", "level": 1},
+	{"id": "blood", "title": "Blood Price", "text": "Your special costs a quarter of your health", "short": "Special costs 25% health", "level": 1},
+	{"id": "fragile", "title": "Fragile Chain", "text": "The Chain runs out twice as fast", "short": "Chain runs out twice as fast", "level": 2},
+	{"id": "famine", "title": "Famine", "text": "Skeletons never drop hearts", "short": "No hearts from skeletons", "level": 2},
+	{"id": "hourglass", "title": "Hourglass", "text": "{0} seconds a room, then the Chain runs out fast", "n": [45], "short": "A {0} s timer in every room", "level": 2},
+	{"id": "gravepact", "title": "Grave Pact", "text": "The Chain only grows right after a dash", "short": "Chain grows only after a dash", "level": 2},
+	{"id": "twin", "title": "Twin Wardens", "text": "Two bosses at once, each a bit weaker", "short": "Two bosses at once", "level": 2},
+	{"id": "brittle", "title": "Brittle Bones", "text": "Start every run with half health", "short": "Start on half health", "level": 3},
 ]
 
 const BONUS_PER_LEVEL := 0.15
@@ -58,6 +58,13 @@ static func pct(id: String, i := 0) -> float:
 
 static func words(c: Dictionary) -> String:
 	return str(c.get("text", "")).format(c.get("n", []))
+
+
+## Version 693 (12-critic review of 686, fix 2: "Curse tiles show only a name, LEVEL 1 and
+## OFF, so what each Curse does is hidden"): the line on a Curse's tablet, two short lines at
+## most, from the same numbers as its full words.
+static func short_words(c: Dictionary) -> String:
+	return str(c.get("short", c.get("text", ""))).format(c.get("n", []))
 
 
 static func get_curse(id: String) -> Dictionary:

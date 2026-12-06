@@ -154,7 +154,10 @@ func _init() -> void:
 	_scroll.add_child(pad)
 	# Version 608 (review of 598, fix 10: "the wide phone gets the tall layout squeezed"): four
 	# cards a row when the window is wide enough for four of the usual size.
-	_scroll.resized.connect(func(): _grid.columns = Hud.grid_cols(_scroll.size.x, 3))
+	# (v693, review of 686 fix 2: on a wide phone the right half held three cards of 100 points,
+	# "BAZAAR · 1 / 500" and "PASS · / EVENT" broke inside them: two a row there, each as wide
+	# as on a phone)
+	_scroll.resized.connect(func(): _grid.columns = Hud.grid_cols(_scroll.size.x, 2 if _scroll.size.x < 420.0 else 3))
 	# Version 122: BACK bottom-left, the other action on the right, as on every screen.
 	var back := Hud.button("BACK", 24)
 	back.custom_minimum_size = Vector2(180, 72)
@@ -611,7 +614,7 @@ func _card(it: Dictionary) -> Button:
 	elif it.has("bazaar"):
 		# With its price (version 175), so the player knows what to save for.
 		# (v676: held on one line, a narrow card broke it after the dot)
-		v.add_child(Hud.label("BAZAAR" if got else "BAZAAR\u00a0·\u00a0%d" % int(it.bazaar), 14, BAZAAR))
+		v.add_child(Hud.label("BAZAAR" if got else "BAZAAR\u00a0·\u00a0%s" % Hud.thousands(int(it.bazaar)), 14, BAZAAR))
 	elif it.has("race"):
 		v.add_child(Hud.label("CRYPT RACE", 14, RACE))
 	elif it.has("road"):

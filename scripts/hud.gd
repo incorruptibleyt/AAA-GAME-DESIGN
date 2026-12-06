@@ -2597,7 +2597,9 @@ func _build_doors() -> void:
 		words.add_child(name_l)
 		_door_names.append(name_l)
 		var text_l := label("", 16, Color(0.93, 0.93, 0.97))
-		text_l.label_settings.outline_size = 5
+		# (v693, review of 686 fix 2: "the subtitle's thick outline fills the gaps between
+		# words": the plate behind is dark, so a thin edge is enough)
+		text_l.label_settings.outline_size = 2
 		text_l.label_settings.outline_color = Color(0.03, 0.02, 0.06, 0.95)
 		words.add_child(text_l)
 		_door_texts.append(text_l)
@@ -3205,7 +3207,7 @@ func show_modes(v: bool) -> void:
 		_mode_race_tag.text = "LOCKED"
 	# (v562, review of 552 fix 8: "free and open" here, "No curses on" there: Heroic is one
 	# Curse among the others, said the same way on every screen)
-	_mode_curses_line.text = ("Heroic is a free Curse: stronger skeletons,\n+50% coins. Each Curse raises your level." if Curses.unlocked("heroic", cfg)
+	_mode_curses_line.text = ("Heroic is a free Curse: stronger skeletons,\n+50% coins. Each Curse adds to your score." if Curses.unlocked("heroic", cfg)
 			else "Turn on curses for harder runs, more score\nand rewards for your hero.")
 
 
@@ -3777,7 +3779,7 @@ func _build_pause() -> void:
 	_size_button = button("Buttons: Normal", 16)
 	_size_button.custom_minimum_size = Vector2(140, 66)
 	_size_button.pressed.connect(func(): button_size_changed.emit((_size_level + 1) % 3))
-	_dark_button = button("Darkness: Full", 16)
+	_dark_button = button("Dark rooms: Full", 16)   # (v693: "Darkness" read as a mode)
 	_dark_button.custom_minimum_size = Vector2(140, 66)
 	_dark_button.pressed.connect(func(): darkness_toggled.emit(not _dark_light))
 	var trio := HBoxContainer.new()
@@ -4772,7 +4774,7 @@ func show_pass(v: bool, owned := false, price := "", status := "") -> void:
 	# (v608, review of 598 fix 10: "the Crypt Pass is paragraph after paragraph": one line each)
 	_pass_tiles[0].text = "for every hero"
 	_pass_tiles[1].text = "replay any time"
-	_pass_tiles[2].text = "up to Level %d" % Curses.max_level()
+	_pass_tiles[2].text = "up to Curse\u00a0Level\u00a0%d" % Curses.max_level()   # (v693: one "level" name)
 	_pass_more.text = "Plus all 4 heroes now (worth %s coins)." % Hud.thousands(coins_of_heroes)
 	# v220 (v219 review): the event perks while an event runs.
 	if not Events.current().is_empty():
@@ -4923,6 +4925,9 @@ func _build_daily() -> void:
 	words.add_child(_daily_theme)
 	_daily_info = label("", 18, Color(0.8, 0.8, 0.86), HORIZONTAL_ALIGNMENT_LEFT)
 	words.add_child(_daily_info)
+	# (v693: in a narrow column "Knight  ·  3 floors  · / score x1.3" left a dot at a line end:
+	# the score goes on its own line when the hero line will not fit)
+	_daily_info.resized.connect(_daily_fit)
 	var sky := HBoxContainer.new()
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sky.add_theme_constant_override("separation", 8)
@@ -5033,7 +5038,8 @@ func show_daily(v: bool, info := {}) -> void:
 	# (v608, review of 598 fix 10: "the Daily header stacks six lines": the day's name, what it
 	# does, then hero, floors and score on one line; the weather by its name alone)
 	_daily_theme.text = str(info.theme)
-	_daily_info.text = "%s\n%s  ·  %d floors  ·  x%s" % [info.theme_text, info.hero, Curses.DAILY_FLOORS, info.mult]
+	_daily_info.text = "%s\n%s  ·  %d\u00a0floors  ·  score\u00a0x%s" % [no_widow(str(info.theme_text)), info.hero, Curses.DAILY_FLOORS, info.mult]   # (v693: "x1.3" alone said nothing)
+	_daily_fit()
 	if not def.is_empty():
 		_daily_hero.show_hero(def)
 	var sky: Dictionary = info.get("weather", {})
@@ -7579,7 +7585,7 @@ func _build_rewards() -> void:
 	_rw_today_sub = _rw_tiles.today.s
 	_rw_road_sub = _rw_tiles.road.s
 	_rw_drops_sub = _rw_tiles.drops.s
-	_rw_feats_sub = _rw_tiles.feats.s
+	_rw_feats_sub = even(_rw_tiles.feats.s)   # (v693: "...dodges by / floor 3" split evenly)
 	_tile_pic("today", LookShots.prize_rect("goals", 120))
 	_tile_pic("drops", LookShots.prize_rect("drop", 124))
 	var rec := button("RECORDS", 24)
@@ -7913,7 +7919,9 @@ func refresh_rewards() -> void:
 	(_rw_tiles.today.bar as TileBar).set_pips(Today.done_count(cfg), Today.COUNT)
 	var pity := Drops.pity_text(cfg)
 	_rw_drops_sub.text = (pity if pity != "" else "%d waiting" % n) if n > 0 else "Win runs to earn more"
-	_rw_feats_sub.text = ("NEW look won!" if fnew else (str(next_feat.get("name", "")) + " wins this" if not next_feat.is_empty() else "All done"))
+	# (v693, review of 686 fix 2: "Quick Feet wins this" named a Feat nobody knows; the tile
+	# says what to do for the look in its picture)
+	_rw_feats_sub.text = ("NEW look won!" if fnew else (no_widow("Next: " + str(next_feat.get("short", next_feat.get("name", "")))) if not next_feat.is_empty() else "All done"))
 	var tdone := Today.done_count(cfg)
 	var chest := Today.chest_ready(cfg)
 	_rw_tiles.today.t.text = "OPEN CHEST!" if chest else "TODAY %d/%d" % [tdone, Today.COUNT]
@@ -8272,7 +8280,7 @@ func set_button_size(level: int) -> void:
 
 func set_darkness_label(light: bool) -> void:
 	_dark_light = light
-	_dark_button.text = "Darkness: Light" if light else "Darkness: Full"
+	_dark_button.text = "Dark rooms: Soft" if light else "Dark rooms: Full"
 
 
 ## DASH, the special and the Race's Surge in the bottom corner: right (or left, mirrored,
@@ -8639,7 +8647,8 @@ func _badge_grid(have: Array) -> Control:
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# (v608: four a row on a wide phone; the tenth badge was cut in half under three rows)
-	grid.columns = grid_cols(_armory_rows.size.x if _armory_rows.size.x > 100.0 else get_viewport().get_visible_rect().size.x - 60.0, 3)   # (v676: the window's own width; on a wide phone it is the right half)
+	var gw: float = _armory_rows.size.x if _armory_rows.size.x > 100.0 else get_viewport().get_visible_rect().size.x - 60.0   # (v676: the window's own width; on a wide phone it is the right half)
+	grid.columns = grid_cols(gw, 2 if gw < 440.0 else 3)   # (v693: two a row in a narrow window, so each effect line fits in two lines)
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	for r: Dictionary in have:
@@ -8648,7 +8657,7 @@ func _badge_grid(have: Array) -> Control:
 		var badge := PanelContainer.new()
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		badge.custom_minimum_size = Vector2(0, 150)
+		badge.custom_minimum_size = Vector2(0, 196)   # (v693: with its effect under the name)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(col.r * 0.16, col.g * 0.16, col.b * 0.16, 0.97)
 		sb.border_color = col
@@ -8673,6 +8682,13 @@ func _badge_grid(have: Array) -> Control:
 		var t := label(str(r.title), 16, col.lightened(0.45))
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(t)
+		# Version 693 (12-critic review of 686, fix 2: "add a one-line effect to every curse and
+		# Armory blessing tile; today they show names only"): what it does, under its name.
+		if not blessing.is_empty():
+			var fx := label(no_widow(Upgrades.words(blessing)), 16, Color(0.84, 0.82, 0.9))
+			fx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			fx.label_settings.line_spacing = -3
+			v.add_child(fx)
 		grid.add_child(badge)
 	return grid
 
@@ -9169,7 +9185,9 @@ func _curse_row(r: Dictionary) -> Button:
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.add_theme_constant_override("separation", 0)
 	h.add_child(texts)
-	var t := label("%s   Lv %d%s" % [r.title, r.level, "  ·  FREE" if r.get("gold", false) and not locked else ""], 22 if r.get("gold", false) else 20, red.lightened(0.3) if on else (Color(0.6, 0.58, 0.62) if locked else Color.WHITE), HORIZONTAL_ALIGNMENT_LEFT)
+	# (v693, review of 686 fix 2: "Lv 2, LEVEL 1 and CURSE LEVEL 0 clash on one screen": every
+	# Curse says what it adds to the one Curse Level, "+2 LEVELS")
+	var t := label("%s   +%d %s%s" % [r.title, r.level, "LEVEL" if int(r.level) == 1 else "LEVELS", "  ·  FREE" if r.get("gold", false) and not locked else ""], 22 if r.get("gold", false) else 20, red.lightened(0.3) if on else (Color(0.6, 0.58, 0.62) if locked else Color.WHITE), HORIZONTAL_ALIGNMENT_LEFT)
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
 	texts.add_child(t)
 	var d := label(r.text, 15, Color(0.78, 0.78, 0.84), HORIZONTAL_ALIGNMENT_LEFT)
@@ -9192,7 +9210,7 @@ func _curse_card(r: Dictionary) -> Button:
 	var tint: Color = CURSE_TINTS[lv - 1]
 	var red := Color(0.95, 0.3, 0.32)
 	var b := button("", 18, Color(0.26, 0.05, 0.07, 0.98) if on else Color(0.13, 0.11, 0.15, 0.98), red if on else Color(0.42, 0.37, 0.46, 0.7))
-	b.custom_minimum_size = Vector2(0, 160)   # (v658: a tablet, its words on the altar)
+	b.custom_minimum_size = Vector2(0, 196)   # (v658: a tablet; v693: with its rule on it)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	(b.get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(4 if on else 2)
 	var cid: String = r.id
@@ -9228,7 +9246,15 @@ func _curse_card(r: Dictionary) -> Button:
 	while t.label_settings.font_size > 13 and tf.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.label_settings.font_size).x > 132.0:
 		t.label_settings.font_size -= 1
 	v.add_child(t)
-	var pips := label("LEVEL %d" % lv, 14, tint if not on else red.lightened(0.2))
+	# Version 693 (12-critic review of 686, fix 2: "Curse tiles show only a name, LEVEL 1 and
+	# OFF, so what each Curse does is hidden"): what it does, in two short lines at most, and
+	# what it adds to the Curse Level in the altar's own words.
+	var fx := label(no_widow(str(r.get("short", r.text))), 16, Color(0.62, 0.6, 0.64) if locked else Color(0.86, 0.84, 0.9))
+	fx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fx.custom_minimum_size = Vector2(124, 0)
+	fx.label_settings.line_spacing = -3
+	v.add_child(fx)
+	var pips := label("+%d %s" % [lv, "LEVEL" if lv == 1 else "LEVELS"], 14, tint if not on else red.lightened(0.2))
 	chunky(pips.label_settings)
 	pips.label_settings.outline_size = 3
 	v.add_child(pips)
@@ -11164,3 +11190,24 @@ class ModeArt extends Control:
 						draw_rect(Rect2(sx - sr * 0.55, sy + sr * 0.6, sr * 1.1, sr * 0.55), Color(col.darkened(0.3), a))
 						for ex in [-1.0, 1.0]:
 							draw_circle(Vector2(sx + ex * sr * 0.38, sy + sr * 0.05), sr * 0.24, Color(1.0, 0.8, 0.3, a * 1.6))
+
+
+
+## Version 693: the Daily hero line ("Knight  ·  3 floors  ·  score x1.3") breaks before the
+## score, not after a dot, when its column is too narrow for it.
+func _daily_fit() -> void:
+	if _daily_info == null or _daily_info.size.x < 40.0:
+		return
+	var lines := _daily_info.text.replace("\n score", "  ·  score").replace("\nscore", "  ·  score").split("\n")
+	if lines.size() < 2:
+		return
+	var font: Font = _daily_info.label_settings.font if _daily_info.label_settings.font else ThemeDB.fallback_font
+	var fs := _daily_info.label_settings.font_size
+	var last := lines[lines.size() - 1]
+	if font.get_string_size(last, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > _daily_info.size.x - 2.0:
+		last = last.replace("  ·  score", "\nscore")
+	lines[lines.size() - 1] = last
+	var t := "\n".join(lines)
+	if t != _daily_info.text:
+		_daily_info.text = t
+

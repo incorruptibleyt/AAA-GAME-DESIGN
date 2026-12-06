@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-06f"
+const BUILD := "2026-12-06g"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8172,6 +8172,7 @@ func _show_curses() -> void:
 	for c: Dictionary in Curses.LIST:
 		var shut := not Curses.unlocked(c.id, cfg)
 		rows.append({"id": c.id, "title": c.title, "text": "Beat the floor %d boss to open it" % Curses.unlock_boss(c.id) if shut else Curses.words(c),
+			"short": "Beat the floor %d boss" % Curses.unlock_boss(c.id) if shut else Curses.short_words(c),
 			"level": c.level, "on": on.has(c.id), "locked": shut or not Curses.available(c.id, owned),
 			"lock": "LOCKED" if shut else "PASS", "gold": c.id == "heroic"})
 	var hero_id := _trial_hero if _trial_hero != "" else Heroes.selected(cfg)

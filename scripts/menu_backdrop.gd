@@ -978,10 +978,13 @@ class _Pieces extends Control:
 				# wanted notes hang beside the arch, clear of the coins, the tabs and the buttons.
 				var nw := minf(s.x * 0.1, 62.0)
 				_note(Vector2(nw * 0.72, s.y * 0.27), -0.13, nw, 0)
-				_note(Vector2(s.x - nw * 0.62, s.y * 0.2), 0.1, nw * 0.92, 1)
-				# (v638, review of 633: at 0.41 of the height the third note poked out over the
-				# Style screen's AURA tab)
-				_note(Vector2(s.x - nw * 0.7, s.y * 0.32), -0.08, nw * 0.85, 2)
+				# (v693, review of 686 fix 2: "a pinned note covers LEVELS >" on a wide phone, where
+				# the right half is the hero's words: the right-hand notes only on a phone)
+				if s.x < s.y * Hud.WIDE_ASPECT:
+					_note(Vector2(s.x - nw * 0.62, s.y * 0.2), 0.1, nw * 0.92, 1)
+					# (v638, review of 633: at 0.41 of the height the third note poked out over the
+					# Style screen's AURA tab)
+					_note(Vector2(s.x - nw * 0.7, s.y * 0.32), -0.08, nw * 0.85, 2)
 			"notes":
 				_note(Vector2(s.x * 0.075, s.y * 0.055), -0.13, s.x * 0.11, 0)
 				_note(Vector2(s.x * 0.935, s.y * 0.05), 0.1, s.x * 0.1, 1)

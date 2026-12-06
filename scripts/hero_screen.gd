@@ -311,7 +311,9 @@ func _build_blessings() -> Control:
 		v.add_child(icon)
 		_icons.append(icon)
 		var n := Hud.label("", 14, TEXT)
-		n.autowrap_mode = TextServer.AUTOWRAP_OFF
+		# (v693: "Shadow Quiver" kept to one line held the wide column 13 px past the screen's
+		# edge, the coins, LEVELS and the stats cut off; a long name wraps under its picture)
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(n)
 		_icon_names.append(n)
 	return row
@@ -470,7 +472,12 @@ func _fit() -> void:
 	if _wide:
 		# (v687, review of 686: the stage was held to 250-300 points, a strip that cut the hero at
 		# both shoulders; now it has half the screen)
-		_stage_box.custom_minimum_size = Vector2(clampf(_col.size.x * 0.47, 280.0, 460.0), STAGE_MIN)
+		# (v693, review of 686 fix 2: from the screen's own width, never the column's, and no
+		# wider than leaves the words their room: with the Rogue's details open the column grew
+		# past the screen, the stage grew with it, and coins, LEVELS and the stats ran off the edge)
+		var avail := size.x - _col.offset_left + _col.offset_right
+		var words := _right.get_combined_minimum_size().x + 32.0
+		_stage_box.custom_minimum_size = Vector2(clampf(minf(avail * 0.47, avail - words), 240.0, 460.0), STAGE_MIN)
 		_fit_wide_stage.call_deferred()
 		_wide_room.call_deferred()
 		return

@@ -104,7 +104,7 @@ func _prize_panel() -> Control:
 	v.add_child(Hud.label("FINAL PRIZE", 16, Hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
 	v.add_child(Hud.label("%s aura" % pname, 28, Color(1, 0.9, 0.7), HORIZONTAL_ALIGNMENT_LEFT))
 	# (v617, review of 609 fix 2, the copy pass: the prize card ran to 3 lines plus a footer)
-	v.add_child(Hud.even(Hud.label("Bones that burn red-hot as your chain grows.", 15, TEXT, HORIZONTAL_ALIGNMENT_LEFT)))
+	v.add_child(Hud.even(Hud.label("Bones that burn red hot as your chain grows.", 15, TEXT, HORIZONTAL_ALIGNMENT_LEFT)))
 	_prize_state = Hud.label("", 16, Hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	v.add_child(_prize_state)
 	visibility_changed.connect(func(): _prize_stage.set_active(visible))
@@ -200,7 +200,9 @@ func _row(cfg: ConfigFile, i: int, b: int) -> Control:
 	var need := ("Claimed" if got else "Ready!") if reached else "%s bones to go" % Hud.thousands(int(s.at) - b)
 	if s.kind == "lucky":
 		# (Version 400: "890 bones to go Free blessing" ran together and wrapped.)
-		need = (need + " Free blessing") if reached else "%d to go  ·  free blessing" % (int(s.at) - b)
+		# (v693, review of 686 fix 2: "24 to go" said nothing of bones, unlike every other row)
+		# (v693: on its own line; "free / blessing" split across two)
+		need += "\nA free blessing to start a run"
 	texts.add_child(Hud.label(need, 14, Hud.GOLD if reached and not got else DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	if reached and not got:
 		var c := Hud.button("CLAIM", 20, Color(0.3, 0.2, 0.06, 0.97), Hud.GOLD)

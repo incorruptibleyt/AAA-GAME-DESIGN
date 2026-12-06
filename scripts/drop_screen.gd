@@ -1786,6 +1786,40 @@ func _land_all() -> void:
 	_fx.queue_redraw()
 
 
+## Where the rarity and prize words sit, in the effects layer's space (a little wider).
+func _words_rect() -> Rect2:
+	var r := Rect2()
+	for l: Label in [_rarity, _prize]:
+		if l == null or not l.is_visible_in_tree() or l.text.strip_edges() == "":
+			continue
+		var g := l.get_global_rect()
+		# (the line's own width, not its box's: a short word in a wide box)
+		var font: Font = l.label_settings.font if l.label_settings and l.label_settings.font else ThemeDB.fallback_font
+		var fs := l.label_settings.font_size if l.label_settings else 16
+		var w := 0.0
+		for line: String in l.text.split("\n"):
+			w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		w = minf(w + 24.0, g.size.x)
+		var lr := Rect2(g.position.x + (g.size.x - w) * 0.5, g.position.y, w, g.size.y)
+		lr.position -= _fx.global_position
+		r = lr if r.size == Vector2.ZERO else r.merge(lr)
+	return r.grow(10.0) if r.size != Vector2.ZERO else r
+
+
+## Draws the line through `pts`, left out where it crosses `keep` (the words).
+func _draw_clear_of(pts: PackedVector2Array, keep: Rect2, c: Color, w: float) -> void:
+	var run := PackedVector2Array()
+	for p: Vector2 in pts:
+		if keep.size != Vector2.ZERO and keep.has_point(p):
+			if run.size() >= 2:
+				_fx.draw_polyline(run, c, w, true)
+			run.clear()
+		else:
+			run.append(p)
+	if run.size() >= 2:
+		_fx.draw_polyline(run, c, w, true)
+
+
 func _draw_fx() -> void:
 	# Version 628 (12-critic review of 609, fix 5: the burst's rings and rays covered the hero
 	# held out in the new look): they start outside the hero.
@@ -1793,15 +1827,25 @@ func _draw_fx() -> void:
 	if _burst > 0.0:
 		var k := 1.0 - _burst
 		var bc := _burst_col
+		# Version 693 (12-critic review of 686, fix 2: "the burst ring's lines cut through EPIC
+		# and the caption"): the rings and rays break round the rarity and prize words.
+		var words := _words_rect()
 		for j in 3:
 			var kk := clampf(k * 1.3 - j * 0.15, 0.0, 1.0)
 			if kk > 0.0 and kk < 1.0:
-				_fx.draw_arc(_burst_at, 60.0 + held_r + 360.0 * kk, 0.0, TAU, 64, Color(bc.lightened(0.25), 0.85 * (1.0 - kk)), 14.0 * (1.0 - kk) + 2.0, true)
+				var rr := 60.0 + held_r + 360.0 * kk
+				var ring_pts := PackedVector2Array()
+				for q in 65:
+					ring_pts.append(_burst_at + Vector2.from_angle(TAU * q / 64.0) * rr)
+				_draw_clear_of(ring_pts, words, Color(bc.lightened(0.25), 0.85 * (1.0 - kk)), 14.0 * (1.0 - kk) + 2.0)
 		for i in 16:
 			var ang := TAU * i / 16.0 + 0.2
 			var r0 := 70.0 + held_r + 220.0 * k
 			var r1 := r0 + 120.0 * (1.0 - k) + 40.0
-			_fx.draw_line(_burst_at + Vector2.from_angle(ang) * r0, _burst_at + Vector2.from_angle(ang) * r1, Color(bc.lightened(0.4), 0.8 * _burst), 6.0 * _burst + 1.0, true)
+			var ray := PackedVector2Array()
+			for q in 9:
+				ray.append(_burst_at + Vector2.from_angle(ang) * lerpf(r0, r1, q / 8.0))
+			_draw_clear_of(ray, words, Color(bc.lightened(0.4), 0.8 * _burst), 6.0 * _burst + 1.0)
 	for c: Dictionary in _flying:
 		if c.t < 0.0:
 			continue
