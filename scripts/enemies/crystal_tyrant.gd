@@ -100,6 +100,8 @@ const FACE_TURN := 60.0
 
 func _setup() -> void:
 	is_boss = true
+	act_poses = {"garden": ["2H_Melee_Attack_Chop", 0.34], "carts": ["Spellcast_Shoot", 0.35], "ripple": ["Dualwield_Melee_Attack_Chop", 0.35], "prison": ["Spellcast_Summon", 0.45], "encore": ["Taunt", 0.4]}   # (v684, review of 662 fix 6: its own wind-up per move: fists up to smash the garden up, both arms raised for the ripple)
+	act_col = AMETHYST
 	roar_sound = "roar_tyrant"
 	init_health(860.0)
 	drop_chance = 0.0
@@ -693,7 +695,11 @@ func _brain() -> void:
 			moves.append("prison")   # phase 2's own move
 		if returning():
 			moves.append("encore")   # Rolling Geode (version 301)
-		match next_move(moves):
+		var pick := next_move(moves)
+		await act_begin(pick, false)   # (v684, review of 662 fix 6: a body wind-up before every move, its own pose)
+		if not _alive():
+			break
+		match pick:
 			"garden": await _garden()
 			"carts": await _run_carts()
 			"ripple": await _ripple()
@@ -701,7 +707,7 @@ func _brain() -> void:
 			"encore": await _geode()
 		_busy = false
 		_face_to = Vector3.ZERO
-		await _wait(1.0 if _enraged else 1.5)
+		await _wait((1.0 if _enraged else 1.5) - ACT_PACE)
 
 
 func _room() -> Node:

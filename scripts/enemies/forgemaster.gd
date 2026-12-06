@@ -94,6 +94,8 @@ var _hung: Array = []       # presses still waiting over their marks
 
 func _setup() -> void:
 	is_boss = true
+	act_poses = {"presses": ["2H_Melee_Attack_Chop", 0.34], "saws": ["Throw", 0.3], "belts": ["Spellcast_Raise", 0.55], "pendulum": ["2H_Melee_Attack_Slice", 0.3], "encore": ["Spellcast_Summon", 0.45]}   # (v684, review of 662 fix 6: its own wind-up per move: hammer raised for the presses, arm cocked to throw the saws)
+	act_col = EMBER
 	roar_sound = "roar_forge"
 	init_health(870.0)
 	drop_chance = 0.0
@@ -701,7 +703,11 @@ func _brain() -> void:
 			moves.append("pendulum")   # phase 2's own move
 		if returning() and _casts.is_empty():
 			moves.append("encore")   # Iron Casting (version 303)
-		match next_move(moves):
+		var pick := next_move(moves)
+		await act_begin(pick, false)   # (v684, review of 662 fix 6: a body wind-up before every move, its own pose)
+		if not _alive():
+			break
+		match pick:
 			"presses": await _presses()
 			"saws": await _throw_saws()
 			"belts": await _run_belts()
@@ -709,7 +715,7 @@ func _brain() -> void:
 			"encore": await _iron_casting()
 		_busy = false
 		_face_to = Vector3.ZERO
-		await _wait(1.0 if _enraged else 1.5)
+		await _wait((1.0 if _enraged else 1.5) - ACT_PACE)
 
 
 func _room() -> Node:

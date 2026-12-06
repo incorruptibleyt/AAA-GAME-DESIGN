@@ -25,6 +25,8 @@ var _flame: MeshInstance3D
 
 func _setup() -> void:
 	is_boss = true
+	act_poses = {"eruption": ["Dualwield_Melee_Attack_Chop", 0.35], "rush": ["1H_Melee_Attack_Stab", 0.3], "nova": ["Taunt", 0.4], "kindle": ["Spellcast_Summon", 0.45], "firestorm": ["Spellcast_Raise", 0.55], "encore": ["2H_Melee_Attack_Spin", 0.2]}   # (v684, review of 662 fix 6: its own wind-up per move: both fists up before the eruption, chest thrown out for the nova)
+	act_col = FIRE
 	roar_sound = "roar_colossus"
 	init_health(540.0)
 	drop_chance = 0.0
@@ -166,6 +168,9 @@ func _brain() -> void:
 		var m := next_move(moves)
 		if _bag.is_empty():
 			bags += 1
+		await act_begin(m, false)   # (v684, review of 662 fix 6: a body wind-up before every move, its own pose)
+		if not _alive():
+			break
 		match m:
 			"eruption": await _eruption()
 			"rush": await _rush()
@@ -175,7 +180,7 @@ func _brain() -> void:
 			"firestorm": await _firestorm()
 			"encore": await _flame_wheel()
 		_busy = false
-		await _wait(1.0 if _enraged else 1.6)
+		await _wait((1.0 if _enraged else 1.6) - ACT_PACE)
 
 
 ## Phase 2: the floor erupts, and the Colossus rushes through it before the fire dies,

@@ -15,6 +15,8 @@ var _hop := 0.0
 
 func _setup() -> void:
 	is_boss = true
+	act_poses = {"ring": ["2H_Melee_Attack_Chop", 0.36], "charge": ["1H_Melee_Attack_Stab", 0.3], "meteors": ["Spellcast_Summon", 0.45], "summon": ["Spellcast_Raise", 0.55], "rush": ["Taunt", 0.4], "encore": ["Jump_Start", 0.6]}   # (v684, review of 662 fix 6: its own wind-up per move: sword hauled up for the ring, a crouch for the leap)
+	act_col = Color(1.0, 0.3, 0.18)
 	roar_sound = "roar_king"
 	init_health(750.0)
 	drop_chance = 0.0
@@ -92,7 +94,11 @@ func _brain() -> void:
 			moves.append("rush")   # phase 2's own move
 		if returning():
 			moves.append("encore")   # King's Leap (version 238)
-		match next_move(moves):
+		var pick := next_move(moves)
+		await act_begin(pick, false)   # (v684, review of 662 fix 6: a body wind-up before every move, its own pose)
+		if not _alive():
+			break
+		match pick:
 			"ring": await _bone_ring()
 			"charge": await _charge()
 			"meteors": await _meteors()
@@ -100,7 +106,7 @@ func _brain() -> void:
 			"rush": await _royal_rush()
 			"encore": await _kings_leap()
 		_busy = false
-		await _wait(1.0 if _enraged else 1.6)
+		await _wait((1.0 if _enraged else 1.6) - ACT_PACE)
 
 
 func _bone_ring() -> void:

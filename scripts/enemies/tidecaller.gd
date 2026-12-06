@@ -32,6 +32,8 @@ var _staff_glow: MeshInstance3D
 
 func _setup() -> void:
 	is_boss = true
+	act_poses = {"spray": ["Spellcast_Shoot", 0.35], "wave": ["2H_Melee_Attack_Slice", 0.3], "dive": ["Jump_Start", 0.6], "call": ["Spellcast_Summon", 0.45], "riptide": ["2H_Melee_Attack_Spin", 0.2], "encore": ["Spellcast_Raise", 0.55]}   # (v684, review of 662 fix 6: its own wind-up per move: trident swung back for the wave, a crouch before the dive)
+	act_col = WATER
 	roar_sound = "roar_tide"
 	init_health(820.0)
 	drop_chance = 0.0
@@ -153,6 +155,9 @@ func _brain() -> void:
 		var m := next_move(moves)
 		if _bag.is_empty():
 			bags += 1
+		await act_begin(m, false)   # (v684, review of 662 fix 6: a body wind-up before every move, its own pose)
+		if not _alive():
+			break
 		match m:
 			"spray": await _spray()
 			"wave": await _wave()
@@ -162,7 +167,7 @@ func _brain() -> void:
 			"riptide": await _riptide()
 			"encore": await _geyser_chase()
 		_busy = false
-		await _wait(0.9 if _enraged else 1.4)
+		await _wait((0.9 if _enraged else 1.4) - ACT_PACE)
 
 
 ## Phase 2: a wave sweeps the room, and the Tidecaller fires its fans while you are still

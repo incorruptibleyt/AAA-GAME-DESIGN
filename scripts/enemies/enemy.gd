@@ -2588,24 +2588,33 @@ func _posed(_kind: String, _on: bool) -> void:
 ## move it sinks back down. The boss's brain calls act_begin() before a move (awaiting it)
 ## and act_end() after.
 const ACT_TIME := 0.5
+const ACT_PACE := 0.3       # (v684: a boss that poses before each move rests this much less after it)
 const ACT_LIFT := 0.24      # how high it rises, times its height scale
 const ACT_REAR := 0.12      # how far it rears back (radians)
 var act_pose := ["Spellcast_Raise", 0.55]
+## Version 684 (12-critic review of 662, fix 6: "7 of 10 floor bosses have no strike pose";
+## "the full 647 treatment for the other seven: a 0.5 s body wind-up per attack: raise, rear
+## back or coil"): a boss's own pose for each of its moves, so the body says which is coming
+## (the King hauls his sword up for the bone ring and crouches for the leap, the Forgemaster
+## raises his hammer for the presses). Moves not named here take act_pose.
+var act_poses := {}
 var act_col := Color(1.0, 0.8, 0.45)
 var _acting := false
 var _act := 0.0             # 0 standing .. 1 posed
 var _act_pool: MeshInstance3D
 var _act_light: OmniLight3D
 
-func act_begin() -> void:
+func act_begin(move := "", hold := true) -> void:
 	if visual == null or dead or not is_inside_tree():
 		return
 	if _wind_left > 0.0:
 		_wind_left = 0.0
 	_strike_left = 0.0
 	_acting = true
+	_flinch_left = maxf(_flinch_left, ACT_TIME - 0.05)   # (v684: it plants its feet for the pose)
 	visual.wind_release()
-	if not visual.wind_pose(str(act_pose[0]), float(act_pose[1])):
+	var p: Array = act_poses.get(move, act_pose)
+	if not visual.wind_pose(str(p[0]), float(p[1])):
 		visual.wind_pose("Spellcast_Raise", 0.55)
 	_posed("act", true)
 	var r := body_r()
@@ -2625,6 +2634,11 @@ func act_begin() -> void:
 		_act_light.position = Vector3(0, center_height * 0.9, 0.6)
 	_act_glow(0.0)
 	await get_tree().create_timer(ACT_TIME, false).timeout
+	# (v684: `hold` false: the pose is the move's wind-up only; it lets go as the move starts,
+	# the rest of the animation playing as the blow, and the body acts out each blow of the
+	# move after it (the critics: "the Pharaoh holds one pose for all 12 frames"))
+	if not hold and is_instance_valid(self):
+		act_end()
 
 
 func act_end() -> void:

@@ -36,6 +36,8 @@ func _gentle() -> bool:
 
 func _setup() -> void:
 	is_boss = true
+	act_poses = {"pods": ["Throw", 0.3], "roots": ["2H_Melee_Attack_Chop", 0.34], "ring": ["Spellcast_Raise", 0.55], "brood": ["Spellcast_Summon", 0.45], "bloom": ["Taunt", 0.4], "encore": ["Taunt_Longer", 0.3]}   # (v684, review of 662 fix 6: its own wind-up per move: arm cocked to lob the pods, both arms up to drive the roots)
+	act_col = PINK
 	roar_sound = "roar_spore"
 	init_health(560.0 if _gentle() else 640.0)
 	drop_chance = 0.0
@@ -177,6 +179,9 @@ func _brain() -> void:
 		var m := next_move(moves)
 		if _bag.is_empty():
 			bags += 1
+		await act_begin(m, false)   # (v684, review of 662 fix 6: a body wind-up before every move, its own pose)
+		if not _alive():
+			break
 		match m:
 			"pods": await _pods()
 			"roots": await _roots()
@@ -185,7 +190,7 @@ func _brain() -> void:
 			"bloom": await _bloom()
 			"encore": await _deep_breath()
 		_busy = false
-		await _wait(0.9 if _enraged else 1.4)
+		await _wait((0.9 if _enraged else 1.4) - ACT_PACE)
 
 
 ## Version 238, the returning Sporemother's own attack: she breathes in. A big circle round

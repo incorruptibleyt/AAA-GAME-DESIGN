@@ -21,6 +21,8 @@ func _gentle() -> bool:
 
 func _setup() -> void:
 	is_boss = true
+	act_poses = {"spiral": ["Spellcast_Long", 0.4], "volleys": ["Spellcast_Shoot", 0.35], "raise": ["Spellcast_Summon", 0.45], "encore": ["Spellcast_Raise", 0.55]}   # (v684, review of 662 fix 6: its own wind-up per move: staff drawn back for the volleys, arms up to raise the dead)
+	act_col = GREEN
 	roar_sound = "roar_lich"
 	init_health(590.0 if _gentle() else 650.0)
 	move_speed = 0.0
@@ -154,14 +156,20 @@ func _brain() -> void:
 			moves.append("blink")   # phase 2's own move
 		if returning():
 			moves.append("encore")   # Seeking Souls (version 238)
-		match next_move(moves):
+		var pick := next_move(moves)
+		var acts: bool = pick != "teleport" and pick != "blink"   # (a blink stays sudden)
+		if acts:
+			await act_begin(pick, false)   # (v684, review of 662 fix 6: a body wind-up before every move, its own pose)
+			if not _alive():
+				break
+		match pick:
 			"spiral": await _spiral()
 			"teleport": await _teleport()
 			"volleys": await _volleys()
 			"raise": await _raise()
 			"blink": await _blink_volley()
 			"encore": await _seeking_souls()
-		await _wait(0.9 if _enraged else 1.4)
+		await _wait((0.9 if _enraged else 1.4) - (ACT_PACE if acts else 0.0))
 
 
 ## Version 238, the returning Lich's own attack: big pale souls drift out of it and then
