@@ -521,13 +521,15 @@ func _own_phase_two(col: Color) -> bool:
 	tor.rings = 24
 	tor.ring_segments = 6
 	var i := 0
-	for m in [[-0.85, 1.15, 0.62], [0.0, 1.65, 0.88], [0.85, 1.15, 0.62]]:
+	# (v686: the middle one taller, smaller and further back: at 1.65 its cap came down over
+	# her face from the game's camera; the side ones stand wider to frame her head)
+	for m in [[-1.0, 1.2, 0.62, 0.0], [0.0, 2.35, 0.76, -0.4], [1.0, 1.2, 0.62, 0.0]]:
 		var x: float = m[0]
 		var h: float = m[1] * k
 		var r: float = m[2] * k
 		var shroom := Node3D.new()
 		grove.add_child(shroom)
-		shroom.position = Vector3(x * k, 0, 0)
+		shroom.position = Vector3(x * k, 0, float(m[3]) * k)
 		shroom.rotation.z = -x * 0.4   # (leaning out)
 		var st := MeshInstance3D.new()
 		st.mesh = cyl

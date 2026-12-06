@@ -309,27 +309,40 @@ func _own_phase_two(col: Color) -> bool:
 	var k: float = hk[1]
 	var fan := Node3D.new()
 	(hk[0] as Node3D).add_child(fan)
-	fan.position = Vector3(0, 0.45 * k, -0.5 * k)
+	fan.position = Vector3(0, 0.3 * k, -0.5 * k)
 	fan.rotation.x = -0.4   # (tipped back, so the camera above sees the blades' faces)
-	var ink := _p2_ink(Color(0.12, 0.02, 0.02))
-	var edge := _p2_solid(col.lerp(Color(1.0, 0.75, 0.6), 0.2))
-	var steel := _p2_solid(Color(0.96, 0.93, 0.88))
+	# Version 686 (repair): real swords, not spikes. v685's seven tapering white spikes round a
+	# ring of gold guards read from the game's camera as a sunburst (the Pharaoh's crown):
+	# now five flat steel blades with a bright ridge and a point, each with its own crossguard,
+	# grip and pommel, spaced so the hilts stand apart.
+	var ink := _p2_ink(Color(0.1, 0.02, 0.03))
+	var edge := _p2_solid(col.lerp(Color(1.0, 0.55, 0.4), 0.3))
+	var steel := _p2_solid(Color(0.66, 0.7, 0.8))
+	var ridge := _p2_solid(Color(0.95, 0.97, 1.0))
 	var gold := _p2_solid(Color(1.0, 0.76, 0.28))
-	_p2_glow(fan, Vector3(0, 1.5 * k, -0.12 * k), Vector2(3.6, 2.6) * k, Color(col, 0.5))
-	for i in 7:
-		var t := (float(i) - 3.0) / 3.0
+	var grip := _p2_solid(Color(0.32, 0.1, 0.08))
+	_p2_glow(fan, Vector3(0, 1.7 * k, -0.15 * k), Vector2(3.8, 2.8) * k, Color(col, 0.45))
+	for i in 5:
+		var t := (float(i) - 2.0) / 2.0
 		var piv := Node3D.new()
 		fan.add_child(piv)
-		piv.rotation.z = -t * 1.1
-		piv.scale.z = 0.35   # (flat blades)
-		var ln := (2.0 - 0.5 * absf(t)) * k
-		var base := Vector3(0, 0.55 * k, 0)
-		var tip := base + Vector3(0, ln, 0)
-		BossBodies._shard(piv, base - Vector3(0, 0.05 * k, 0), tip + Vector3(0, 0.12 * k, 0), 0.3 * k, ink, 4, 0.08)
-		BossBodies._shard(piv, base, tip, 0.25 * k, edge, 4, 0.08)
-		BossBodies._shard(piv, base + Vector3(0, 0.1 * k, 0.16 * k), tip - Vector3(0, 0.2 * k, -0.16 * k), 0.17 * k, steel, 4, 0.08)
-		_p2_box(piv, base + Vector3(0, -0.02 * k, 0.2 * k), Vector3(0.75, 0.14, 0.5) * k, gold)
-		_p2_box(piv, base + Vector3(0, -0.26 * k, 0.2 * k), Vector3(0.12, 0.38, 0.3) * k, gold)
+		piv.rotation.z = -t * 1.0
+		var ln := (1.75 - 0.3 * absf(t)) * k   # blade, guard to point
+		var g := 1.0 * k                        # the guard's distance from the fan's middle
+		var pt := 0.42 * k                      # the point's length
+		var mid := g + (ln - pt) * 0.5
+		var bl := ln - pt
+		_p2_box(piv, Vector3(0, mid, 0), Vector3(0.42 * k, bl + 0.1 * k, 0.12 * k), ink)
+		var pk := BossBodies._shard(piv, Vector3(0, g + bl - 0.02 * k, 0), Vector3(0, g + ln + 0.1 * k, 0), 0.21 * k, ink, 4, 0.02)
+		pk.scale.z = 0.1 * k
+		_p2_box(piv, Vector3(0, mid, -0.01 * k), Vector3(0.36 * k, bl, 0.07 * k), edge)
+		_p2_box(piv, Vector3(0, mid, 0.0), Vector3(0.29 * k, bl, 0.08 * k), steel)
+		_p2_box(piv, Vector3(0, mid + 0.05 * k, 0.045 * k), Vector3(0.06 * k, bl - 0.1 * k, 0.02 * k), ridge)
+		var ps := BossBodies._shard(piv, Vector3(0, g + bl - 0.01 * k, 0), Vector3(0, g + ln, 0), 0.145 * k, steel, 4, 0.02)
+		ps.scale.z = 0.06 * k
+		_p2_box(piv, Vector3(0, g - 0.02 * k, 0.02 * k), Vector3(0.62 * k, 0.12 * k, 0.16 * k), gold)
+		_p2_box(piv, Vector3(0, g - 0.25 * k, 0.0), Vector3(0.1 * k, 0.36 * k, 0.1 * k), grip)
+		_p2_box(piv, Vector3(0, g - 0.47 * k, 0.0), Vector3(0.18, 0.14, 0.18) * k, gold, Vector3(0, PI / 4.0, 0))
 	var sway := fan.create_tween().set_loops()
 	sway.tween_property(fan, "rotation:z", 0.07, 1.1).set_trans(Tween.TRANS_SINE)
 	sway.tween_property(fan, "rotation:z", -0.07, 1.1).set_trans(Tween.TRANS_SINE)

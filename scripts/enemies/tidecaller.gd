@@ -464,27 +464,54 @@ func _own_phase_two(col: Color) -> bool:
 	var deep := _p2_ink(Color(0.04, 0.16, 0.3))
 	var water := _p2_solid(col.lerp(Color(0.25, 0.65, 0.95), 0.4))
 	var foam := _p2_solid(Color(0.95, 1.0, 1.0))
+	var crest_m := _p2_solid(col.lerp(Color(0.8, 0.97, 1.0), 0.35))
 	_p2_glow(crest, Vector3(0, 1.3 * k, -0.15 * k), Vector2(4.0, 2.6) * k, Color(col, 0.42))
-	for i in 9:
-		var t := (float(i) - 4.0) / 4.0
-		var piv := Node3D.new()
-		crest.add_child(piv)
-		piv.rotation.z = -t * 1.25
-		var fin := Node3D.new()
-		piv.add_child(fin)
-		fin.scale.z = 0.5   # (flat fins of water)
-		var ln := (1.95 - 0.65 * absf(t)) * k
-		var base := Vector3(0, 0.3 * k, 0)
-		var tip := Vector3(0, 0.3 * k + ln, -0.1 * k)
-		BossBodies._shard(fin, base, tip + Vector3(0, 0.06 * k, 0), 0.36 * k, deep, 5, 0.35)
-		BossBodies._shard(fin, base + Vector3(0, 0.06 * k, 0.06 * k), tip + Vector3(0, -0.02 * k, 0.06 * k), 0.27 * k, water, 5, 0.35)
-		BossBodies._shard(fin, tip - Vector3(0, 0.3 * k, -0.08 * k), tip + Vector3(0, 0.02 * k, 0.6 * k), 0.17 * k, foam, 5, 0.3)
-		# (the wave rolls: each fin rocks forward and back a beat after the one before it)
-		var ph := 0.6 * float(i)
-		var roll := func(p: float) -> void:
-			if is_instance_valid(fin):
-				fin.rotation.x = 0.07 + 0.16 * sin(p + ph)
-		fin.create_tween().set_loops().tween_method(roll, 0.0, TAU, 1.3)
+	# Version 686 (repair): a wave that breaks, not a fan. v685's nine fins radiating from one
+	# point read from the game's camera as a spiky collar, the same shape as the Pharaoh's
+	# sunburst. Now a crescent wall of water behind her, low at the ends and high in the middle,
+	# whose top curls forward into a white lip of foam; a swell runs along it end to end.
+	var n := 15
+	var half := 1.9 * k
+	var w := half * 2.0 / float(n - 1) * 1.25
+	for i in n:
+		var u := (float(i) - float(n - 1) * 0.5) / (float(n - 1) * 0.5)
+		var h := (0.85 + 1.35 * (1.0 - u * u)) * k
+		var cn := Node3D.new()
+		crest.add_child(cn)
+		cn.position = Vector3(u * half, 0, 0.55 * k * u * u)   # (the ends come forward round her)
+		cn.rotation.y = -u * 0.55
+		var p1 := Vector3(0, 0.62 * h, 0)
+		var d2 := Vector3(0, cos(0.55), sin(0.55))
+		var l2 := 0.34 * h
+		var p2 := p1 + d2 * l2
+		var d3 := Vector3(0, cos(1.45), sin(1.45))
+		var l3 := 0.42 * k
+		var p3 := p2 + d3 * l3
+		_p2_box(cn, Vector3(0, p1.y * 0.5, 0), Vector3(w + 0.1 * k, p1.y + 0.1 * k, 0.42 * k), deep)
+		_p2_box(cn, p1 + d2 * l2 * 0.5, Vector3(w + 0.1 * k, l2 + 0.12 * k, 0.4 * k), deep, Vector3(0.55, 0, 0))
+		_p2_box(cn, p2 + d3 * l3 * 0.5, Vector3(w + 0.1 * k, l3 + 0.1 * k, 0.32 * k), deep, Vector3(1.45, 0, 0))
+		_p2_box(cn, Vector3(0, p1.y * 0.5, 0), Vector3(w, p1.y, 0.3 * k), water)
+		_p2_box(cn, p1 + d2 * l2 * 0.5, Vector3(w, l2 + 0.04 * k, 0.28 * k), water, Vector3(0.55, 0, 0))
+		_p2_box(cn, p2 + d3 * l3 * 0.5, Vector3(w, l3, 0.22 * k), crest_m, Vector3(1.45, 0, 0))
+		var lip := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 10
+		sm.rings = 5
+		lip.mesh = sm
+		lip.material_override = foam
+		lip.position = p3 + Vector3(0, -0.04 * k, 0)
+		lip.scale = Vector3(w * 1.15, 0.3 * k, 0.32 * k)
+		cn.add_child(lip)
+		_p2_box(cn, p2 + Vector3(0, 0.05 * k, 0.02 * k), Vector3(w * 0.9, 0.09 * k, 0.12 * k), foam, Vector3(1.0, 0, 0))
+		# (the swell: each column rises and leans a beat after the one before it)
+		var ph := -0.5 * float(i)
+		var swell := func(p: float) -> void:
+			if is_instance_valid(cn):
+				cn.scale.y = 1.0 + 0.07 * sin(p + ph)
+				cn.rotation.x = 0.06 * sin(p + ph - 0.8)
+		cn.create_tween().set_loops().tween_method(swell, 0.0, TAU, 1.4)
 	_p2_motes(crest, Vector3(0, 1.9 * k, 0.4 * k), Color(0.85, 1.0, 1.0), 14, Vector3(0, -0.4, 0.7), 0.11, 6.0)
 	_p2_reveal(crest, col)
 	return true

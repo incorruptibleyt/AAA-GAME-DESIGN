@@ -1139,8 +1139,21 @@ void fragment() {
 """
 static var _crack_shader: Shader
 
+## Version 686 (repair of fix 6): the glow of the cracks and the rim is the boss's colour made
+## deeper and less bright. Pale colours (the Forgemaster's white-hot, the Tidecaller's sea
+## foam, the Sporemother's pink) added over the whole body washed the sculpt out to a flat
+## near-white shape in phase two: the clock face, the robes and the faces were gone.
+static func glow_col(col: Color) -> Color:
+	var g := Color.from_hsv(col.h, maxf(col.s, 0.75), col.v)
+	var lum := g.get_luminance()
+	if lum > 0.42:
+		g = Color(g.r * 0.42 / lum, g.g * 0.42 / lum, g.b * 0.42 / lum)
+	return g
+
+
 func enrage(col: Color) -> void:
-	var rim := rim_material(Color(col, 0.75), 1.6)
+	col = glow_col(col)
+	var rim := rim_material(Color(col, 0.7), 2.2)
 	if soft_flash:   # (a boss: the cracks of its second phase, then the rim)
 		if _crack_shader == null:
 			_crack_shader = Shader.new()
