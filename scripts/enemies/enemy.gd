@@ -3111,6 +3111,9 @@ func _on_death() -> void:
 	var coins := coin_value()
 	if Game.hero and coins > 0:
 		coins = U.round_random(coins * COIN_RATE * (1.0 + Game.hero.coin_bonus) * Game.chain_coins() * Game.coin_mult())
-	Pickup.drop_coins(global_position, coins)
+	if is_boss and Game.boss_chest_takes(self):
+		Game.chest_coins += coins   # v688: the last boss's coins are in the chest it leaves (game.gd _win)
+	else:
+		Pickup.drop_coins(global_position, coins)
 	Game.on_enemy_died(self)
 	get_tree().create_timer(2.5, false).timeout.connect(queue_free)

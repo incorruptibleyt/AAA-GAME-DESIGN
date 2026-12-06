@@ -8073,9 +8073,13 @@ const MAX_FLIGHTS := 14
 
 ## A coin picked up in the room flies up to the coin counter, and the counter ticks up and
 ## bounces when it lands. Call before the coins are added (Game.add_coins).
-func fly_coin(world_pos: Vector3, value: int) -> void:
+## `held`: coins already kept off the counter by hold_coins (the boss's chest, v688).
+func fly_coin(world_pos: Vector3, value: int, held := false) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or not visible or _flights >= MAX_FLIGHTS or cam.is_position_behind(world_pos):
+		if held:
+			_coins_flying = maxi(0, _coins_flying - value)
+			_coin_label.text = Hud.thousands(_coin_target - _coins_flying)
 		return
 	var from := cam.unproject_position(world_pos)
 	var to: Vector2 = (_coin_label.get_parent() as Control).get_global_rect().position + Vector2(11, 14)
@@ -8087,7 +8091,8 @@ func fly_coin(world_pos: Vector3, value: int) -> void:
 	add_child(dot)
 	dot.position = from - dot.size * 0.5
 	_flights += 1
-	_coins_flying += value
+	if not held:
+		_coins_flying += value
 	# Up and to the side first, then a swoop into the counter.
 	var mid := from.lerp(to, 0.35) + Vector2(randf_range(-60.0, 60.0), -50.0)
 	var tw := dot.create_tween()
@@ -8103,6 +8108,45 @@ func fly_coin(world_pos: Vector3, value: int) -> void:
 		_coins_flying = maxi(0, _coins_flying - value)
 		_coin_label.text = Hud.thousands(_coin_target - _coins_flying)
 		_bump_coins())
+
+
+## Version 688 (12-critic review of 686, fix 1): coins already won but still inside the
+## boss's chest. They are counted (and saved) at once, and the counter shows them only as
+## they fly out of it (fly_coin with `held`).
+func hold_coins(n: int) -> void:
+	_coins_flying += maxi(0, n)
+	_coin_label.text = Hud.thousands(_coin_target - _coins_flying)
+
+
+## Any coins still held show at once (the end screen covers the counter anyway).
+func release_coins() -> void:
+	_coins_flying = 0
+	_coin_label.text = Hud.thousands(_coin_target)
+
+
+## Where the boss chest's bone tally goes: under the coin counter (under the Moon Shards in
+## an event run), in screen points.
+func bones_spot() -> Vector2:
+	var r := (_coin_label.get_parent() as Control).get_global_rect()
+	var y := r.end.y + 6.0
+	if _shard_box.visible:
+		y = _shard_box.get_global_rect().end.y + 6.0
+	return Vector2(r.position.x, y)
+
+
+## The words over the boss's chest and its bones' flight (chest_count.gd); null clears them.
+var _chest_count: ChestCount
+
+func chest_count(c: BossChest, coins_n: int, bones_n: int, drop: Dictionary) -> void:
+	if _chest_count and is_instance_valid(_chest_count):
+		_chest_count.queue_free()
+	_chest_count = null
+	if c == null:
+		return
+	_chest_count = ChestCount.new()
+	add_child(_chest_count)
+	move_child(_chest_count, _safe.get_index() + 1)   # (over the run's top bar, under every screen)
+	_chest_count.setup(c, coins_n, bones_n, drop, bones_spot())
 
 
 func _bump_coins() -> void:

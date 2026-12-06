@@ -1266,6 +1266,7 @@ func _tap() -> void:
 				closed.emit()
 				return
 			_left -= 1
+			_result = _fold_commons(_result)
 			_begin_open(_result)
 		Step.OPENING:
 			if _t > 0.2:
@@ -1465,9 +1466,9 @@ func _reveal() -> void:
 	# Version 601 (12-critic review of 598, fix 3: "seven '+30 COINS' in a row, the same card
 	# every time"): opening drops one by one keeps a running count under the coins, so a row
 	# of small ones adds up to something you can see grow.
-	if not _result.has("reel") and not _result.has("batch_coins") and _offer.is_empty() and not _feat_mode:
-		_one_by_one += 1
-		_one_by_one_coins += int(_result.get("coins", 0))
+	if not _result.has("reel") and (not _result.has("batch_coins") or _result.has("folded")) and _offer.is_empty() and not _feat_mode:
+		_one_by_one += 1 + int(_result.get("folded", 0)) - (1 if _result.has("folded") and _folded_alone(_result) else 0)
+		_one_by_one_coins += int(_result.get("coins", 0)) + int(_result.get("batch_coins", 0))
 		if _one_by_one >= 2 and _one_by_one_coins > 0:
 			_prize_extra += "\n%d opened  ·  +%s coins" % [_one_by_one, Hud.thousands(_one_by_one_coins)]   # (v646: "so far" left "far" alone on a line of its own)
 	_prize.label_settings.font_color = Hud.GOLD if _result.get("kind", "") == "coins" else c.lightened(0.35)
@@ -1533,6 +1534,59 @@ func _reveal() -> void:
 		get_tree().create_timer(0.22).timeout.connect(func(): _sound("chest_coins", 0.8))
 	if Game.vibration:
 		Input.vibrate_handheld(90 if _shown_tier >= 4 else (60 if _shown_tier >= 3 else 35))
+
+
+## Version 688 (12-critic review of 686, fix 1: "opening 77 drops begins with seven identical
+## COMMON +30 COINS frames"): Commons fold into one quick count. A Common opened while more
+## drops wait opens the next one at once, and so on until something rarer comes up (or none
+## are left, at most 20 at a time). The chest then climbs to that one, and every Common's coins
+## come out with it in one count. `r` is the drop just opened.
+func _fold_commons(r: Dictionary) -> Dictionary:
+	if casket or not _common(r) or _left <= 0 or not opener.is_valid() or not _offer.is_empty() or _feat_mode:
+		return r
+	var commons := 1
+	var coins_c := int(r.get("coins", 0))
+	var stop := {}
+	while _left > 0 and commons < 20:
+		var n: Dictionary = opener.call()
+		if n.is_empty():
+			break
+		_left -= 1
+		if _common(n):
+			commons += 1
+			coins_c += int(n.get("coins", 0))
+			continue
+		stop = n
+		break
+	if commons == 1 and stop.is_empty():
+		return r
+	var out: Dictionary
+	if stop.is_empty():
+		out = r.duplicate()
+		out.coins = coins_c
+		out.text = "+%s COINS\n%d Commons in one" % [Hud.thousands(coins_c), commons]
+	else:
+		out = stop.duplicate()
+		var plural := "s" if commons > 1 else ""
+		if str(stop.get("kind", "")) == "coins":
+			out.coins = int(stop.get("coins", 0)) + coins_c
+			out.text = "+%s COINS\n%s and %d Common%s in one" % [Hud.thousands(int(out.coins)), str(stop.get("name", "")).capitalize(), commons, plural]
+		else:
+			out.batch_coins = coins_c
+			var first := str(stop.get("text", "")).split("\n")[0] if str(stop.get("kind", "")) == "look" else str(stop.get("text", ""))
+			out.text = first + "\n+%s coins from %d Common%s" % [Hud.thousands(coins_c), commons, plural]
+	out.folded = commons
+	print("[drop] %d Commons folded in (%s coins)%s" % [commons, coins_c, "" if stop.is_empty() else ", then " + str(stop.get("name", ""))])
+	return out
+
+
+static func _common(r: Dictionary) -> bool:
+	return int(r.get("tier", 0)) == 0 and str(r.get("kind", "")) == "coins"
+
+
+## A fold of Commons alone (nothing rarer came up): one drop in the count per Common.
+static func _folded_alone(r: Dictionary) -> bool:
+	return r.has("folded") and _common(r)
 
 
 ## Plays a chest sound if this build has it (falls back to nothing).

@@ -1,0 +1,227 @@
+class_name BossChest
+extends Node3D
+## Version 688 (12-critic review of 686, fix 1, "payoffs worth the grind": "the win payout is a
+## stats sheet; the hero just stands, no chest, no burst"): the beaten boss leaves a chest.
+##
+## Out of the boss's last blast the Bone Drop's reliquary arcs down onto the floor in front of
+## the hero, in the fight camera. When the win paid a Bone Drop it is opened right here: the
+## chest shakes while its light climbs the rarities (grey, green, blue, purple, gold) up to
+## what's inside, the hero strikes it, the chains snap, the lid flies back and the rarity's
+## colour floods the room. Its coins and bones then fly out into the counters
+## (chest_count.gd). A win without a drop still leaves the chest with the boss's coins and the
+## Bone Road's bones in it, opened at once.
+##
+## It is the Bone Drop screen's own reliquary (reliquary.gd), built in its little world as
+## always and then moved into the room; its own picture is never drawn.
+
+## The arc out of the blast down to the floor (real seconds).
+const FLY := 0.5
+## The chest starts to shake this long after it lands...
+const SHAKE_AT := FLY + 0.12
+## ...and its light climbs one rarity every STEP.
+const STEP := 0.22
+## The hero's swing, from the wind-up to the blow that bursts it.
+const SWING := 0.18
+const SIZE := 1.05
+
+## What's inside: a Bone Drop's rarity (Drops.TIERS), or -1 for coins and bones alone.
+var tier := -1
+## The rarity's colour (a plain chest is gold).
+var col := Color(1.0, 0.8, 0.36)
+## True once the lid has blown open.
+var is_open := false
+## Where the chest stands, and how far up its top is (for the coins and the words over it).
+var top := Vector3.ZERO
+
+var _rel: Reliquary
+var _t := 0.0
+var _from := Vector3.ZERO
+var _to := Vector3.ZERO
+var _shown := 0
+var _landed := false
+var _struck := false
+var _rattled := false
+var _flood: OmniLight3D
+var _flood_e := 0.0
+var _glow: MeshInstance3D
+var _glow_mat: StandardMaterial3D
+var _glow_k := 0.0
+
+
+## Where the chest lands: beside the hero, a little toward the camera, on the side nearer
+## the room's middle (left first: its coins then fly up to the counter without crossing the
+## hero); else behind or in front, whichever is open floor first. In front it would hide the
+## hero's legs.
+static func drop_spot(hero_pos: Vector3) -> Vector3:
+	var room := Room.current
+	var side := 1.0 if hero_pos.x < -1.0 else -1.0
+	var tries := [Vector3(1.65 * side, 0, 0.3), Vector3(-1.65 * side, 0, 0.3), Vector3(1.7 * side, 0, -0.5),
+			Vector3(-1.7 * side, 0, -0.5), Vector3(0, 0, -1.7), Vector3(0, 0, 1.6), Vector3(1.2 * side, 0, 1.1)]
+	for d: Vector3 in tries:
+		var p: Vector3 = hero_pos + d
+		p.y = 0.0
+		if room == null or room.is_walkable(p, 0.75):
+			return p
+	return Vector3(hero_pos.x, 0.0, hero_pos.z + 1.1)
+
+
+## A chest flying from `from` (the boss's last blast) to `to`, holding a drop of `rarity`
+## (-1: none).
+static func spawn(parent: Node, from: Vector3, to: Vector3, rarity: int) -> BossChest:
+	var c := BossChest.new()
+	c.set_drop(rarity)
+	c._from = from
+	c._to = to
+	parent.add_child(c)
+	c.global_position = from
+	return c
+
+
+func _ready() -> void:
+	_rel = Reliquary.new()
+	_rel.visible = false   # (its own picture: never drawn, so its viewport never renders)
+	add_child(_rel)
+	var root: Node3D = _rel._root
+	root.get_parent().remove_child(root)
+	add_child(root)
+	_rel.reset()
+	scale = Vector3.ONE * SIZE * 0.6
+	# The light it throws over the room once it bursts (the reliquary's own reaches 3 m).
+	_flood = OmniLight3D.new()
+	_flood.omni_range = 9.0
+	_flood.omni_attenuation = 1.2
+	_flood.light_energy = 0.0
+	_flood.shadow_enabled = false
+	add_child(_flood)
+	_flood.position = Vector3(0, 1.7, 0.5)
+	# A wash of its colour on the floor round it.
+	_glow_mat = StandardMaterial3D.new()
+	_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_glow_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_glow_mat.albedo_texture = U.soft_circle()
+	_glow_mat.albedo_color = Color(col, 0.0)
+	_glow = U.floor_quad(self, Vector2(6.5, 6.5), _glow_mat, Vector3(0, 0.06, 0))
+	_glow.top_level = true
+	top = _to + Vector3.UP * Reliquary.TOP_Y * SIZE
+
+
+## What it holds, once the win's rewards are counted: a Bone Drop's rarity, or -1 for none
+## (its coins and bones only). Set before it starts to shake.
+func set_drop(rarity: int) -> void:
+	tier = rarity
+	col = Drops.TIERS[clampi(rarity, 0, Drops.TIERS.size() - 1)].color if rarity >= 0 else Color(1.0, 0.8, 0.36)
+
+
+## The opening's timings: when the hero swings, and when it bursts.
+func strike_at() -> float:
+	return SHAKE_AT + STEP * maxi(tier, 1)
+
+
+func open_at() -> float:
+	return strike_at() + SWING
+
+
+func _process(delta: float) -> void:
+	# Real time: the win's slow motion is still easing out as it lands.
+	var rd := delta / maxf(Engine.time_scale, 0.05)
+	_t += rd
+	var hero := Game.hero if Game.hero and is_instance_valid(Game.hero) and not Game.hero.dead else null
+	if _t < FLY:
+		# The arc: up out of the blast, a turn and a half, growing to its size as it comes.
+		var k := _t / FLY
+		var p := _from.lerp(_to, k)
+		p.y = lerpf(_from.y, 0.0, k) + 2.4 * 4.0 * k * (1.0 - k)
+		global_position = p
+		rotation.y = (1.0 - k) * PI * 3.0
+		rotation.z = sin(k * PI) * 0.35
+		scale = Vector3.ONE * SIZE * lerpf(0.6, 1.0, k)
+		_rel.animate(0, 0.0, col, 0, rd)
+		return
+	if not _landed:
+		_landed = true
+		global_position = _to
+		rotation = Vector3.ZERO
+		Fx.dust_ring(_to, Color(0.72, 0.64, 0.56, 0.85), 1.7)
+		Fx.bones(_to + Vector3.UP * 0.3, 6)
+		Sfx.play("slam", 0.75, 0.85)
+		Game.shake(0.22)
+	# The squash as it lands, then it stands.
+	var since := _t - FLY
+	var squash := exp(-9.0 * since) * sin(since * 26.0) * 0.16
+	scale = Vector3(SIZE * (1.0 + squash), SIZE * (1.0 - squash), SIZE * (1.0 + squash))
+	# The hero turns to it, and swings.
+	if hero and not is_open:
+		hero.face(_to - hero.global_position, 14.0, rd)
+	if not _struck and _t >= strike_at():
+		_struck = true
+		if hero and hero.visual:
+			hero.visual.attack(hero.hero_id == "mage")
+		Sfx.play("shoot_" + str(hero.hero_id) if hero else "hit", 0.8)
+	var climb_col := _step_col(_shown)
+	if not _rattled and _t >= SHAKE_AT:
+		_rattled = true
+		Sfx.play("chest_rattle", 0.7)
+	if _t < SHAKE_AT:
+		_rel.animate(0, 0.0, climb_col, 0, rd)
+	elif _t < open_at():
+		# Shaking harder, the chains straining, its light climbing up to what's inside.
+		var reach := 0
+		for i in range(1, maxi(tier, 0) + 1):
+			if _t >= SHAKE_AT + STEP * i:
+				reach = i
+		if reach > _shown:
+			_shown = reach
+			climb_col = _step_col(_shown)
+			_rel.hit()
+			Sfx.play("upgrade", 0.5, 0.8 + 0.15 * reach)
+			Fx.shockwave(_to, climb_col, 1.8 + 0.3 * reach, 0.35)
+			if Game.vibration:
+				Input.vibrate_handheld(20)
+		var k := clampf((_t - SHAKE_AT) / maxf(open_at() - SHAKE_AT, 0.05), 0.0, 1.0)
+		_rel.animate(1, k, climb_col, _shown, rd)
+		_flood.light_color = climb_col
+		_flood_e = 0.8 + 0.8 * float(_shown) + 0.8 * k
+		_glow_k = 0.18 + 0.1 * float(_shown)
+	else:
+		if not is_open:
+			_burst()
+		_rel.animate(2, 1.0, col, maxi(tier, 0), rd)
+		var s := _t - open_at()
+		_flood_e = lerpf(6.0, 2.2, clampf(s / 0.9, 0.0, 1.0))
+		_glow_k = lerpf(0.7, 0.3, clampf(s / 1.2, 0.0, 1.0))
+	_flood.light_energy = lerpf(_flood.light_energy, _flood_e, 1.0 - exp(-14.0 * rd))
+	_glow.global_position = Vector3(_to.x, 0.06, _to.z)
+	_glow_mat.albedo_color = Color(_flood.light_color, lerpf(_glow_mat.albedo_color.a, _glow_k, 1.0 - exp(-10.0 * rd)))
+
+
+## The colour of rarity step `i` as the light climbs (a plain chest stays gold).
+func _step_col(i: int) -> Color:
+	if tier < 0:
+		return col
+	return Drops.TIERS[clampi(i, 0, Drops.TIERS.size() - 1)].color
+
+
+## The blow lands: the chains snap, the lid flies back, and its colour floods the room.
+func _burst() -> void:
+	is_open = true
+	_shown = maxi(tier, 0)
+	_rel.open_up(col, maxi(tier, 0), true)
+	_flood.light_color = col.lightened(0.15)
+	_flood.light_energy = 7.0
+	var c := col.lightened(0.25)
+	Fx.shockwave(_to, c, 5.5 + 0.5 * maxi(tier, 0), 0.55)
+	Fx.impact(top + Vector3.UP * 0.2, c, 1.5)
+	Fx.magic(top + Vector3.UP * 0.4, c, 24 + 6 * maxi(tier, 0))
+	Fx.glints(top + Vector3.UP * 0.3, Color(1.0, 0.84, 0.3), 10)
+	if Game.hud:
+		Game.hud.flash(c, 0.16 + 0.03 * maxi(tier, 0))
+	Game.shake(0.3)
+	Sfx.play("chest_snap" if Sfx.has("chest_snap") else "crack", 0.9)
+	Sfx.play("boom", 0.6, 0.95)
+	Sfx.play("chest_coins", 0.8)
+	get_tree().create_timer(0.1).timeout.connect(func():
+		if is_inside_tree():
+			Sfx.play("chest_lid" if Sfx.has("chest_lid") else "coin", 0.9))
+	if Game.vibration:
+		Input.vibrate_handheld(60)

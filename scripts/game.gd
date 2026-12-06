@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-06a"
+const BUILD := "2026-12-06b"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4569,7 +4569,7 @@ func quick_wins(cfg: ConfigFile = null) -> int:
 func _quick_text(cfg: ConfigFile) -> String:
 	var wins := quick_wins(cfg)
 	if wins <= QUICK_DROPS:
-		return "+1 Bone Drop  (Quick Play drop %d of %d today)" % [wins, QUICK_DROPS]
+		return "Bone Drop opened  (Quick Play drop %d of %d today)" % [wins, QUICK_DROPS]   # (v688: opened out of the boss's chest)
 	return "Coins, bones and Mastery count.\nQuick Play's Bone Drops come back tomorrow."
 
 
@@ -6106,6 +6106,48 @@ func _clear_enemy_attacks() -> void:
 			(n as Telegraph).cancel()
 
 
+## Version 688 (12-critic review of 686, fix 1, "payoffs worth the grind"): the beaten boss's
+## chest arcs out of its last blast onto the floor in front of the hero (boss_chest.gd). What
+## it holds (a Bone Drop's rarity) is set once the win's rewards are counted.
+var chest_coins := 0
+
+func _boss_chest(from: Vector3) -> BossChest:
+	if hero == null or not is_instance_valid(hero) or hero.dead or Room.current == null or bench:
+		return null
+	var to := BossChest.drop_spot(hero.global_position)
+	var c := BossChest.spawn(Room.current, from + Vector3.UP * 1.3, to, -1)
+	_zoom_point = hero.global_position.lerp(to, 0.4)
+	_zoom_hold = 3.2
+	return c
+
+
+## The coins pour out of the open chest into the coin counter (they were held off it).
+func _chest_payout(c: BossChest, coins_n: int, _bones_n: int) -> void:
+	if coins_n <= 0:
+		return
+	var pieces := clampi(coins_n / 4, 4, 10)
+	for i in pieces:
+		var v := coins_n / pieces + (1 if i < coins_n % pieces else 0)
+		var at := c.top + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.2, 0.2))
+		get_tree().create_timer(0.04 + 0.055 * i, true, false, true).timeout.connect(func():
+			if state == State.VICTORY:
+				hud.fly_coin(at, v, true)
+				Sfx.coin(0.35)
+			else:
+				hud.release_coins())
+
+
+## True when the boss `e` dying now is the last of the room's bosses: its coins go into the
+## chest it leaves (not onto the floor).
+func boss_chest_takes(e: Enemy) -> bool:
+	if race or bench or state != State.PLAYING or not _bosses.has(e):
+		return false
+	for b in _bosses:
+		if b != e and is_instance_valid(b) and not b.dead:
+			return false
+	return true
+
+
 ## After the slow-motion finish on a boss: the camera moves in on the hero, who celebrates in
 ## their own way (their emote, a burst in their colour) and says one of their "win" lines
 ## (version 129; from version 122 to 128 everyone did the same cheer, mostly hidden by the
@@ -6173,15 +6215,22 @@ func _win() -> void:
 	hud.hide_boss()
 	_celebrating = true
 	_boss_collapse(where, boss.head_top() if is_instance_valid(boss) else 3.0)
-	await get_tree().create_timer(1.4, true, false, true).timeout
-	_celebrate()
-	await get_tree().create_timer(0.2, true, false, true).timeout
+	# Version 688 (12-critic review of 686, fix 1, "payoffs worth the grind"): the boss's coins
+	# are inside its chest. They are counted (and saved just below) now; the coin counter
+	# shows them as they fly out of it.
+	var in_chest := chest_coins
+	chest_coins = 0
+	if in_chest > 0:
+		hud.hold_coins(in_chest)
+		add_coins(in_chest)
+	# (v688: 1.2 s, was 1.4: the chest arcs out of the boss's last blast, at 1.16 s)
+	await get_tree().create_timer(1.2, true, false, true).timeout
+	var chest := _boss_chest(where)
+	if chest == null:
+		hud.release_coins()
 	Pickup.grant_all()   # coins still flying to the hero count, and are saved
 	_save_coins()
-	Sfx.play("victory")
-	Sfx.play("vo_win", 0.8)
-	# The hero's moment before the end screen covers them (version 129).
-	await get_tree().create_timer(CELEBRATE - 0.2, true, false, true).timeout
+	var drops_before := _drops_run
 	var cfg := _load_save()
 	# A floor's boss beaten for the first time (not in the Daily Crypt): worth sharing,
 	# unless it's the tutorial.
@@ -6226,7 +6275,8 @@ func _win() -> void:
 	# Version 218: a repeat Hunt win (no casket) pays a third of the bones and Mastery too;
 	# both ladders pay Bone Drops, so full pay kept the drop farm open.
 	var repeat_hunt := event == "hunt" and not bool(hunt.get("casket", false))
-	_add_bones(roundi(BoneRoad.BOSS_BONES / 3.0) if repeat_hunt else BoneRoad.BOSS_BONES)
+	var chest_bones := roundi(BoneRoad.BOSS_BONES / 3.0) if repeat_hunt else BoneRoad.BOSS_BONES
+	_add_bones(chest_bones)
 	var boss_points := roundi(HeroMastery.BOSS_POINTS / 3.0) if repeat_hunt else HeroMastery.BOSS_POINTS
 	# Version 306 (player panel fix 1): the tutorial win promises Mastery level 2, but its two
 	# rooms and the boss came to 14 of the 20 points. The tutorial boss tops the hero up to level 2.
@@ -6249,6 +6299,14 @@ func _win() -> void:
 	if not daily and event == "" and floor_num >= Store.FREE_FLOORS and Curses.level_of(curses) > 0 and hero:
 		rewards = Curses.record_mastery(cfg, hero.hero_id, Curses.level_of(curses))
 	write_save(cfg)
+	# Version 688 (12-critic review of 686, fix 1: "merge the victory and the drop"): the Bone
+	# Drop this win paid is opened right here, out of the boss's chest, in the room.
+	var drop := {}
+	if _drops_run > drops_before and chest:
+		drop = _open_one_drop()
+		if int(drop.get("coins", 0)) > 0:
+			hud.hold_coins(int(drop.coins))   # (they fly out of the chest with the boss's)
+		chest.set_drop(int(drop.get("tier", -1)) if not drop.is_empty() else -1)
 	var was_first := first_run
 	if was_first:
 		Telemetry.step("won")
@@ -6258,7 +6316,6 @@ func _win() -> void:
 		_tutorial_gifts()
 	_finish_first_run()
 	first_run = false   # from here it's a normal run: saved, with doors and each floor's own skeletons
-	Music.play("dungeon")
 	_daily_done = daily and floor_num >= Curses.DAILY_FLOORS
 	_free_end = not daily and event == "" and not _side_run() and floor_num >= Store.FREE_FLOORS and not Store.owned()
 	if _free_end:
@@ -6308,8 +6365,31 @@ func _win() -> void:
 		news.append("All 3 goals done: open the Today Chest!")
 	elif today != "":
 		news.append("Today's goal done  +%d coins" % (Today.GOAL_COINS * today.count("Today's goal done")))
+	# (v688) What the chest's Bone Drop gave, when it is more than coins, is the biggest news.
+	if str(drop.get("kind", "coins")) != "coins":
+		news.push_front(str(drop.text).replace("\n", " "))
 	if not news.is_empty():
 		extra += "\n\n" + str(news[0])
+	# The chest bursts in front of the hero; then the hero's moment before the end screen
+	# covers them (version 129).
+	if chest:
+		var waited := 0.0
+		while is_instance_valid(chest) and not chest.is_open and waited < 4.0 and state == State.VICTORY:
+			await get_tree().create_timer(0.05, true, false, true).timeout
+			waited += 0.05
+		if is_instance_valid(chest) and state == State.VICTORY:
+			_chest_payout(chest, in_chest + int(drop.get("coins", 0)), chest_bones)
+			hud.chest_count(chest, in_chest + int(drop.get("coins", 0)), chest_bones, drop)
+		else:
+			hud.release_coins()
+		await get_tree().create_timer(0.35, true, false, true).timeout
+	_celebrate()
+	Sfx.play("victory")
+	Sfx.play("vo_win", 0.8)
+	await get_tree().create_timer(CELEBRATE - 0.2, true, false, true).timeout
+	Music.play("dungeon")
+	hud.chest_count(null, 0, 0, {})
+	hud.release_coins()
 	_celebrating = false
 	hud.hero_quiet()   # the bubble would show through the end screen
 	var tap := "Tap to return to the title" if _daily_done or _event_done or _dive_done else "Tap to descend to floor %d" % (floor_num + 1)
@@ -6332,6 +6412,8 @@ func _win() -> void:
 	hud.end_hide_best = _side_run()
 	if hero and is_instance_valid(hero):
 		hud.end_hero_def = HeroStyle.styled(_load_save(), Heroes.get_hero(hero.hero_id))   # v388: the hero cheers on the win screen
+		if str(drop.get("kind", "")) == "look" and str(drop.get("hero", "")) == hero.hero_id:
+			hud.end_hero_def = drop.preview   # (v688: in the look the chest just gave)
 	hud.show_end(true, true, "%s\n\nTime  %s\nSkeletons destroyed  %d\nCoins this run  %s%s\nBone Road  +%d bones%s" % [fallen, _format_time(_run_time), _kills, Hud.thousands(run_coins), _heroic_tag(), bones, extra],
 		tap, false, score, best, offer)
 	if _dive_done:
