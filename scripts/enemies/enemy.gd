@@ -2134,6 +2134,105 @@ func _own_phase_two(_col: Color) -> bool:
 	return false
 
 
+## Version 685 (12-critic review of 662, fix 6: "seven bosses share one phase two, the same
+## crown of shards"; "its own phase-two change with a 1 s beat"): a boss's own new part breaks
+## out of it over about a second. It bursts out a third too big in a spray of the boss's
+## colour, settles, and at the second flares once more with a ring on the floor, a roar and a
+## shake: hunch, break open, roar (the parts used to pop in over a quarter of a second).
+const P2_FLARE_AT := 0.92
+
+func _p2_reveal(part: Node3D, col: Color) -> void:
+	_p2_parts.append(part)
+	part.scale = Vector3.ONE * 0.01
+	var tw := part.create_tween()
+	tw.tween_property(part, "scale", Vector3.ONE * 1.35, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(part, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(P2_FLARE_AT - 0.5)
+	tw.tween_property(part, "scale", Vector3.ONE * 1.22, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(part, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	Fx.magic(part.global_position, col, 26)
+	get_tree().create_timer(P2_FLARE_AT, false).timeout.connect(func():
+		if not is_instance_valid(self) or dead:
+			return
+		Fx.shockwave(global_position, col, body_r() * 3.4, 0.55)
+		Fx.dust_ring(global_position, Color(col, 0.7), body_r() * 2.2, 30, 0.5)
+		Fx.magic(part.global_position if is_instance_valid(part) else center(), col.lerp(Color.WHITE, 0.3), 30)
+		Sfx.play(roar_sound, 0.5, 1.2)
+		Game.shake(0.3)
+		_punch_scale(1.08, 0.08, 0.3))
+
+
+## An unlit colour that hides what is behind it (U.unlit is always see-through, which sorts
+## badly on a solid part).
+static func _p2_solid(c: Color) -> StandardMaterial3D:
+	var m := U.unlit(c).duplicate() as StandardMaterial3D
+	m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	return m
+
+
+## Where a boss's own phase-2 part rides (v685): a node on its body (the visual, so it leans,
+## rises and swells with it), not on a bone, so its size and place come out the same on every
+## sculpt (each sculpt's bones turn their own way: on the King's, a fan built on the chest
+## bone came out as a ring of short spikes round his head). `frac` of the way up to the top
+## of its head; +y up and -z behind its back, as on the KayKit bones; one unit of size k
+## follows the boss's height. [node, k], or [] with no body.
+func _p2_back(frac: float) -> Array:
+	if visual == null:
+		return []
+	var vs := maxf(_vis_scale.x if _vis_scale != Vector3.ZERO else visual.scale.x, 0.01)
+	var top := head_top()
+	var n := Node3D.new()
+	visual.add_child(n)
+	n.scale = Vector3.ONE / vs
+	n.rotation.y = PI
+	n.position.y = top * frac / vs
+	var k := clampf(top / 3.0, 0.75, 1.6)
+	return [n, k]
+
+
+## A dark outline layer: only its back faces are drawn, so a slightly bigger copy behind a
+## shape shows as its rim instead of hiding it.
+static func _p2_ink(c: Color) -> StandardMaterial3D:
+	var m := _p2_solid(c)
+	m.cull_mode = BaseMaterial3D.CULL_FRONT
+	return m
+
+
+## Motes coming off a phase-2 part (PieceLife's sparks): embers, spores, spray, kept their
+## true size and speed on a bone whatever the bone's scale.
+func _p2_motes(part: Node3D, at: Vector3, col: Color, count: int, vel: Vector3, size: float, grav := 0.0) -> void:
+	var bs := maxf(part.get_parent().global_transform.basis.get_scale().x, 0.0001)
+	var p := PieceLife._sparks(part, at, 0.18, col, count, 0.9, vel, size, grav)
+	p.scale = Vector3.ONE / bs
+
+
+## A glow card behind a part: a soft disc of the boss's colour, `size` across.
+static func _p2_glow(parent: Node3D, at: Vector3, size: Vector2, col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = size
+	mi.mesh = q
+	mi.material_override = U.unlit(col, U.soft_circle())
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+## A box of `size` at `at` (rotated `rot`), for guards, teeth and spokes.
+static func _p2_box(parent: Node3D, at: Vector3, size: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = at
+	mi.rotation = rot
+	mi.scale = size
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
 ## A node on bone `bone` of this boss's model, and the size one unit of the boss's body has
 ## there (so parts come out the same size whatever the bone's scale). [node, k] or [].
 func _p2_holder(bone: String) -> Array:

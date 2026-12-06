@@ -446,3 +446,45 @@ func _on_death() -> void:
 	for i in 4:
 		Fx.bones(global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 	super._on_death()
+
+
+## Version 685 (12-critic review of 662, fix 6: "phase two is the same crown of shards on
+## seven bosses"): in phase two a great wave rises over its back and stays there, rolling,
+## its white crests curling forward over its head and spray falling off them: the sea
+## standing up behind it.
+func _own_phase_two(col: Color) -> bool:
+	var hk := _p2_back(0.5)
+	if hk.is_empty():
+		return false
+	var k: float = hk[1]
+	var crest := Node3D.new()
+	(hk[0] as Node3D).add_child(crest)
+	crest.position = Vector3(0, 0.4 * k, -0.6 * k)
+	crest.rotation.x = -0.3
+	var deep := _p2_ink(Color(0.04, 0.16, 0.3))
+	var water := _p2_solid(col.lerp(Color(0.25, 0.65, 0.95), 0.4))
+	var foam := _p2_solid(Color(0.95, 1.0, 1.0))
+	_p2_glow(crest, Vector3(0, 1.3 * k, -0.15 * k), Vector2(4.0, 2.6) * k, Color(col, 0.42))
+	for i in 9:
+		var t := (float(i) - 4.0) / 4.0
+		var piv := Node3D.new()
+		crest.add_child(piv)
+		piv.rotation.z = -t * 1.25
+		var fin := Node3D.new()
+		piv.add_child(fin)
+		fin.scale.z = 0.5   # (flat fins of water)
+		var ln := (1.95 - 0.65 * absf(t)) * k
+		var base := Vector3(0, 0.3 * k, 0)
+		var tip := Vector3(0, 0.3 * k + ln, -0.1 * k)
+		BossBodies._shard(fin, base, tip + Vector3(0, 0.06 * k, 0), 0.36 * k, deep, 5, 0.35)
+		BossBodies._shard(fin, base + Vector3(0, 0.06 * k, 0.06 * k), tip + Vector3(0, -0.02 * k, 0.06 * k), 0.27 * k, water, 5, 0.35)
+		BossBodies._shard(fin, tip - Vector3(0, 0.3 * k, -0.08 * k), tip + Vector3(0, 0.02 * k, 0.6 * k), 0.17 * k, foam, 5, 0.3)
+		# (the wave rolls: each fin rocks forward and back a beat after the one before it)
+		var ph := 0.6 * float(i)
+		var roll := func(p: float) -> void:
+			if is_instance_valid(fin):
+				fin.rotation.x = 0.07 + 0.16 * sin(p + ph)
+		fin.create_tween().set_loops().tween_method(roll, 0.0, TAU, 1.3)
+	_p2_motes(crest, Vector3(0, 1.9 * k, 0.4 * k), Color(0.85, 1.0, 1.0), 14, Vector3(0, -0.4, 0.7), 0.11, 6.0)
+	_p2_reveal(crest, col)
+	return true

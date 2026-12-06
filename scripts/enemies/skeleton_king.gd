@@ -296,3 +296,42 @@ func _on_death() -> void:
 	for i in 4:
 		Fx.bones(global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 	super._on_death()
+
+
+## Version 685 (12-critic review of 662, fix 6: "phase two is the same crown of shards on
+## seven bosses"): in phase two a fan of seven great blades breaks open behind his back like a
+## throne of swords, points up, edged in red fire and swaying: the king draws every sword he
+## has.
+func _own_phase_two(col: Color) -> bool:
+	var hk := _p2_back(0.62)
+	if hk.is_empty():
+		return false
+	var k: float = hk[1]
+	var fan := Node3D.new()
+	(hk[0] as Node3D).add_child(fan)
+	fan.position = Vector3(0, 0.45 * k, -0.5 * k)
+	fan.rotation.x = -0.4   # (tipped back, so the camera above sees the blades' faces)
+	var ink := _p2_ink(Color(0.12, 0.02, 0.02))
+	var edge := _p2_solid(col.lerp(Color(1.0, 0.75, 0.6), 0.2))
+	var steel := _p2_solid(Color(0.96, 0.93, 0.88))
+	var gold := _p2_solid(Color(1.0, 0.76, 0.28))
+	_p2_glow(fan, Vector3(0, 1.5 * k, -0.12 * k), Vector2(3.6, 2.6) * k, Color(col, 0.5))
+	for i in 7:
+		var t := (float(i) - 3.0) / 3.0
+		var piv := Node3D.new()
+		fan.add_child(piv)
+		piv.rotation.z = -t * 1.1
+		piv.scale.z = 0.35   # (flat blades)
+		var ln := (2.0 - 0.5 * absf(t)) * k
+		var base := Vector3(0, 0.55 * k, 0)
+		var tip := base + Vector3(0, ln, 0)
+		BossBodies._shard(piv, base - Vector3(0, 0.05 * k, 0), tip + Vector3(0, 0.12 * k, 0), 0.3 * k, ink, 4, 0.08)
+		BossBodies._shard(piv, base, tip, 0.25 * k, edge, 4, 0.08)
+		BossBodies._shard(piv, base + Vector3(0, 0.1 * k, 0.16 * k), tip - Vector3(0, 0.2 * k, -0.16 * k), 0.17 * k, steel, 4, 0.08)
+		_p2_box(piv, base + Vector3(0, -0.02 * k, 0.2 * k), Vector3(0.75, 0.14, 0.5) * k, gold)
+		_p2_box(piv, base + Vector3(0, -0.26 * k, 0.2 * k), Vector3(0.12, 0.38, 0.3) * k, gold)
+	var sway := fan.create_tween().set_loops()
+	sway.tween_property(fan, "rotation:z", 0.07, 1.1).set_trans(Tween.TRANS_SINE)
+	sway.tween_property(fan, "rotation:z", -0.07, 1.1).set_trans(Tween.TRANS_SINE)
+	_p2_reveal(fan, col)
+	return true

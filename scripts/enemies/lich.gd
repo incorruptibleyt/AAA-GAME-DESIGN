@@ -356,3 +356,62 @@ func _on_death() -> void:
 	Game.shake(0.8)
 	Fx.magic(center(), GREEN, 60)
 	super._on_death()
+
+
+## Version 685 (12-critic review of 662, fix 6: "phase two is the same crown of shards on
+## seven bosses"): in phase two a wide ring of six ghost skulls breaks out of its chest and
+## circles it at shoulder height, staring up with burning eyes and trailing soul fire: the
+## dead it has bound crowding round it.
+func _own_phase_two(col: Color) -> bool:
+	var hk := _p2_back(0.5)
+	if hk.is_empty():
+		return false
+	var k: float = hk[1]
+	var halo := Node3D.new()
+	(hk[0] as Node3D).add_child(halo)
+	halo.position = Vector3(0, 0.3 * k, 0)
+	var ring := Node3D.new()
+	halo.add_child(ring)
+	var bone := _p2_solid(Color(0.88, 0.96, 0.94))
+	var dark := _p2_solid(Color(0.06, 0.02, 0.1))
+	var eye := _p2_solid(col.lerp(Color.WHITE, 0.35))
+	var trail := U.unlit(Color(col, 0.42), U.soft_circle(), true)
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 16
+	ball.rings = 8
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	var rr := 1.6 * k
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		var sk := Node3D.new()
+		ring.add_child(sk)
+		sk.position = Vector3(cos(a), 0.0, sin(a)) * rr
+		sk.rotation = Vector3(-0.75, PI * 0.5 - a, 0)   # (facing out, tipped up at the camera)
+		for part in [[bone, Vector3(0, 0, 0), Vector3(0.64, 0.58, 0.64)], [bone, Vector3(0, -0.3, 0.1), Vector3(0.36, 0.16, 0.3)],
+				[dark, Vector3(-0.13, 0.0, 0.25), Vector3(0.17, 0.19, 0.12)], [dark, Vector3(0.13, 0.0, 0.25), Vector3(0.17, 0.19, 0.12)],
+				[eye, Vector3(-0.13, 0.0, 0.3), Vector3(0.08, 0.08, 0.06)], [eye, Vector3(0.13, 0.0, 0.3), Vector3(0.08, 0.08, 0.06)]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = ball
+			mi.material_override = part[0]
+			mi.position = (part[1] as Vector3) * k
+			mi.scale = (part[2] as Vector3) * k
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sk.add_child(mi)
+		for j in 3:   # soul fire trailing it round the ring
+			var b := a + 0.16 * float(j + 1)
+			var tr := MeshInstance3D.new()
+			tr.mesh = q
+			tr.material_override = trail
+			tr.position = Vector3(cos(b), 0.05, sin(b)) * rr
+			tr.scale = Vector3.ONE * (0.7 - 0.17 * j) * k
+			tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ring.add_child(tr)
+	ring.create_tween().set_loops().tween_property(ring, "rotation:y", TAU, 5.5).from(0.0)
+	var bob := halo.create_tween().set_loops()
+	bob.tween_property(halo, "position:y", 0.45 * k, 0.9).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(halo, "position:y", 0.3 * k, 0.9).set_trans(Tween.TRANS_SINE)
+	_p2_reveal(halo, col)
+	return true

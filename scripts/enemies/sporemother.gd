@@ -481,3 +481,89 @@ func _on_death() -> void:
 	for i in 4:
 		Fx.bones(global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 	super._on_death()
+
+
+## Version 685 (12-critic review of 662, fix 6: "phase two is the same crown of shards on
+## seven bosses"): in phase two three great toadstools burst up out of her back and spread
+## their spotted caps, rims glowing, breathing out clouds of spores: the grove in full bloom.
+func _own_phase_two(col: Color) -> bool:
+	var hk := _p2_back(0.5)
+	if hk.is_empty():
+		return false
+	var k: float = hk[1]
+	var grove := Node3D.new()
+	(hk[0] as Node3D).add_child(grove)
+	grove.position = Vector3(0, 0.3 * k, -0.45 * k)
+	var stem_m := _p2_solid(Color(0.95, 0.9, 0.8))
+	var cap_m := _p2_solid(col.lerp(Color(0.85, 0.2, 0.6), 0.25))
+	var ink := _p2_ink(Color(0.14, 0.03, 0.12))
+	var spot := _p2_solid(Color(1.0, 0.97, 0.9))
+	var rim_m := _p2_solid(LIME)
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.42
+	cyl.bottom_radius = 0.55
+	cyl.height = 1.0
+	cyl.radial_segments = 12
+	var dome := SphereMesh.new()
+	dome.radius = 1.0
+	dome.height = 1.0
+	dome.is_hemisphere = true
+	dome.radial_segments = 24
+	dome.rings = 8
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 10
+	ball.rings = 5
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.9
+	tor.outer_radius = 1.0
+	tor.rings = 24
+	tor.ring_segments = 6
+	var i := 0
+	for m in [[-0.85, 1.15, 0.62], [0.0, 1.65, 0.88], [0.85, 1.15, 0.62]]:
+		var x: float = m[0]
+		var h: float = m[1] * k
+		var r: float = m[2] * k
+		var shroom := Node3D.new()
+		grove.add_child(shroom)
+		shroom.position = Vector3(x * k, 0, 0)
+		shroom.rotation.z = -x * 0.4   # (leaning out)
+		var st := MeshInstance3D.new()
+		st.mesh = cyl
+		st.material_override = stem_m
+		st.scale = Vector3(0.36 * k, h, 0.36 * k)
+		st.position.y = h * 0.5
+		shroom.add_child(st)
+		var cap := Node3D.new()
+		shroom.add_child(cap)
+		cap.position.y = h
+		cap.rotation.x = 0.45   # (tipped towards the camera)
+		for layer in [[ink, Vector3(1.08, 0.62, 1.08), -0.03], [cap_m, Vector3(1.0, 0.56, 1.0), 0.0]]:
+			var d := MeshInstance3D.new()
+			d.mesh = dome
+			d.material_override = layer[0]
+			d.scale = (layer[1] as Vector3) * r
+			d.position.y = float(layer[2]) * r
+			cap.add_child(d)
+		var rim := MeshInstance3D.new()
+		rim.mesh = tor
+		rim.material_override = rim_m
+		rim.scale = Vector3(r, r * 0.6, r)
+		cap.add_child(rim)
+		for s in 5:
+			var phi := TAU * float(s) / 5.0 + 0.4 * i
+			var psi := 0.45 + 0.35 * float(s % 2)
+			var dot := MeshInstance3D.new()
+			dot.mesh = ball
+			dot.material_override = spot
+			dot.position = Vector3(cos(phi) * sin(psi), cos(psi) * 0.56, sin(phi) * sin(psi)) * r
+			dot.scale = Vector3(0.26, 0.12, 0.26) * r
+			cap.add_child(dot)
+		var br := cap.create_tween().set_loops()
+		br.tween_property(cap, "scale", Vector3(1.07, 0.93, 1.07), 0.7 + 0.15 * i).set_trans(Tween.TRANS_SINE)
+		br.tween_property(cap, "scale", Vector3.ONE, 0.7 + 0.15 * i).set_trans(Tween.TRANS_SINE)
+		_p2_motes(grove, shroom.position + Vector3(-sin(shroom.rotation.z), cos(shroom.rotation.z), 0) * (h + 0.3 * r), LIME.lerp(Color.WHITE, 0.3), 7, Vector3(0, 0.7, 0.2), 0.16, -0.2)
+		i += 1
+	_p2_reveal(grove, col)
+	return true

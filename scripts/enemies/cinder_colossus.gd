@@ -380,3 +380,36 @@ func _on_death() -> void:
 	for i in 4:
 		Fx.bones(global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 	super._on_death()
+
+
+## Version 685 (12-critic review of 662, fix 6: "phase two is the same crown of shards on
+## seven bosses"): in phase two three horns of black basalt burst up out of its back, their
+## tops molten and spitting embers: the mountain erupting.
+func _own_phase_two(col: Color) -> bool:
+	var hk := _p2_back(0.55)
+	if hk.is_empty():
+		return false
+	var k: float = hk[1]
+	var back := Node3D.new()
+	(hk[0] as Node3D).add_child(back)
+	back.position = Vector3(0, 0.35 * k, -0.45 * k)
+	back.rotation.x = -0.25
+	var rock := U.mat(Color(0.14, 0.1, 0.09), 0.95)
+	var lava := _p2_solid(col.lerp(Color(1.0, 0.82, 0.35), 0.35))
+	var hot := _p2_solid(Color(1.0, 0.95, 0.72))
+	for i in 3:
+		var t := float(i) - 1.0
+		var mid := i == 1
+		var base := Vector3(t * 0.55 * k, 0, 0)
+		var tip := Vector3(t * 1.35 * k, (2.55 if mid else 1.95) * k, -0.2 * k * absf(t))
+		BossBodies._shard(back, base, base.lerp(tip, 0.8), (0.58 if mid else 0.46) * k, rock, 6, 0.25)
+		BossBodies._shard(back, base.lerp(tip, 0.42), tip, (0.24 if mid else 0.19) * k, lava, 6, 0.3)
+		BossBodies._shard(back, base.lerp(tip, 0.72), tip + (tip - base).normalized() * 0.06 * k, 0.11 * k, hot, 6, 0.3)
+		var g := _p2_glow(back, tip, Vector2.ONE * (1.2 if mid else 0.9) * k, Color(col, 0.75))
+		g.material_override = U.unlit(Color(col, 0.75), U.soft_circle(), true)
+		var gl := g.create_tween().set_loops()
+		gl.tween_property(g, "scale", Vector3.ONE * 1.3, 0.3 + 0.07 * i).set_trans(Tween.TRANS_SINE)
+		gl.tween_property(g, "scale", Vector3.ONE, 0.3 + 0.07 * i).set_trans(Tween.TRANS_SINE)
+		_p2_motes(back, tip, col.lerp(Color(1.0, 0.85, 0.4), 0.4), 10 if mid else 7, Vector3(t * 0.6, 2.6, 0), 0.13, 3.0)
+	_p2_reveal(back, col)
+	return true

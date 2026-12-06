@@ -1431,3 +1431,71 @@ func _on_death() -> void:
 	for i in 4:
 		Fx.bones(global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 	super._on_death()
+
+
+## Version 685 (12-critic review of 662, fix 6: "phase two is the same crown of shards on
+## seven bosses"): in phase two a great iron cog opens out behind its back and turns, its teeth
+## white-hot in the furnace light behind it, a smaller cog grinding against it and throwing
+## sparks: the forge itself running at full blast.
+func _own_phase_two(col: Color) -> bool:
+	var hk := _p2_back(0.6)
+	if hk.is_empty():
+		return false
+	var k: float = hk[1]
+	var gear := Node3D.new()
+	(hk[0] as Node3D).add_child(gear)
+	gear.position = Vector3(0, 1.25 * k, -0.85 * k)
+	gear.rotation.x = -0.5   # (its face tipped up at the camera)
+	var brass := U.mat(BRASS.darkened(0.2), 0.45)
+	var iron := U.mat(Color(0.24, 0.2, 0.18), 0.6)
+	var hot := _p2_solid(HOT)
+	_p2_glow(gear, Vector3(0, 0, -0.12 * k), Vector2.ONE * 4.2 * k, Color(EMBER, 0.6))
+	var big := _p2_cog(gear, 1.5 * k, 14, brass, hot, iron)
+	var small := _p2_cog(gear, 0.55 * k, 8, iron, hot, brass)
+	var dir := Vector3(cos(0.55), sin(0.55), 0)
+	small.position = dir * 2.13 * k + Vector3(0, 0, 0.06 * k)
+	big.create_tween().set_loops().tween_property(big, "rotation:z", TAU, 7.0).from(0.0)
+	small.create_tween().set_loops().tween_property(small, "rotation:z", -TAU * 14.0 / 8.0, 7.0).from(0.0)
+	_p2_motes(gear, dir * 1.55 * k + Vector3(0, 0, 0.15 * k), HOT, 14, Vector3(0.9, 1.8, 0.7), 0.09, 7.0)
+	_p2_reveal(gear, col)
+	return true
+
+
+## A cog of radius `r` with `teeth` teeth, facing +z: a ring, spokes and a hub, the teeth's
+## tips white-hot.
+func _p2_cog(parent: Node3D, r: float, teeth: int, body: Material, tips: Material, hub: Material) -> Node3D:
+	var c := Node3D.new()
+	parent.add_child(c)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.7
+	tm.outer_radius = 1.0
+	tm.rings = 32
+	tm.ring_segments = 6
+	ring.mesh = tm
+	ring.material_override = body
+	ring.rotation.x = PI * 0.5
+	ring.scale = Vector3.ONE * r
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.add_child(ring)
+	for i in teeth:
+		var piv := Node3D.new()
+		c.add_child(piv)
+		piv.rotation.z = TAU * float(i) / float(teeth)
+		_p2_box(piv, Vector3(0, 1.08 * r, 0), Vector3(0.3, 0.26, 0.24) * r, body)
+		_p2_box(piv, Vector3(0, 1.2 * r, 0.02 * r), Vector3(0.24, 0.08, 0.2) * r, tips)
+	for j in 3:
+		_p2_box(c, Vector3.ZERO, Vector3(0.16, 1.5, 0.12) * r, body, Vector3(0, 0, PI * float(j) / 3.0))
+	var hb := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.0
+	cm.bottom_radius = 1.0
+	cm.height = 1.0
+	cm.radial_segments = 16
+	hb.mesh = cm
+	hb.material_override = hub
+	hb.rotation.x = PI * 0.5
+	hb.scale = Vector3(0.28, 0.3, 0.28) * r
+	hb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.add_child(hb)
+	return c

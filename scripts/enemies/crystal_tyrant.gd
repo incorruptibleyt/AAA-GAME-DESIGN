@@ -1458,3 +1458,58 @@ func _on_death() -> void:
 	for i in 4:
 		Fx.bones(global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 	super._on_death()
+
+
+## Version 685 (12-critic review of 662, fix 6: "phase two is the same crown of shards on
+## seven bosses"): in phase two its back splits open into a great geode: a ring of dark rock
+## tipped up behind its shoulders, lined with amethyst teeth pointing in to a burning heart:
+## the mine's treasure was inside it.
+func _own_phase_two(col: Color) -> bool:
+	var hk := _p2_back(0.6)
+	if hk.is_empty():
+		return false
+	var k: float = hk[1]
+	var geo := Node3D.new()
+	(hk[0] as Node3D).add_child(geo)
+	geo.position = Vector3(0, 0.75 * k, -0.65 * k)
+	geo.scale = Vector3.ONE * 0.75
+	geo.rotation.x = -0.55   # (its open face tipped up at the camera)
+	var rock := U.mat(Color(0.22, 0.17, 0.22), 0.9)
+	var crust := _p2_solid(Color(0.09, 0.05, 0.11))
+	var mats := [_p2_solid(PALE), _p2_solid(col), _p2_solid(DEEP.lerp(col, 0.35))]
+	var shell := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.0
+	cm.bottom_radius = 1.0
+	cm.height = 1.0
+	cm.radial_segments = 24
+	shell.mesh = cm
+	shell.material_override = rock
+	shell.rotation.x = PI * 0.5
+	shell.scale = Vector3(1.4, 0.2, 1.4) * k
+	shell.position.z = -0.1 * k
+	geo.add_child(shell)
+	var rim := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.18
+	tm.outer_radius = 1.45
+	tm.rings = 24
+	tm.ring_segments = 6
+	rim.mesh = tm
+	rim.material_override = crust
+	rim.rotation.x = PI * 0.5
+	rim.scale = Vector3.ONE * k
+	geo.add_child(rim)
+	var heart := _p2_glow(geo, Vector3(0, 0, 0.04 * k), Vector2.ONE * 2.4 * k, Color(col.lerp(Color.WHITE, 0.2), 0.85))
+	var hb := heart.create_tween().set_loops()
+	hb.tween_property(heart, "scale", Vector3.ONE * 1.15, 0.45).set_trans(Tween.TRANS_SINE)
+	hb.tween_property(heart, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_SINE)
+	for i in 16:
+		var a := TAU * float(i) / 16.0
+		var d := Vector3(cos(a), sin(a), 0)
+		var inner := 0.4 + 0.14 * float(i % 3)
+		BossBodies._shard(geo, d * 1.15 * k + Vector3(0, 0, 0.02 * k), d * inner * k + Vector3(0, 0, 0.42 * k), (0.21 if i % 2 == 0 else 0.15) * k, mats[i % 3], 6, 0.3)
+	BossBodies._gem(geo, Vector3(0, 0, 0.3 * k), Vector3(0.42, 0.9, 0.42) * k, mats[0], 6, Vector3(PI * 0.5, 0, 0))
+	_p2_motes(geo, Vector3(0, 0, 0.35 * k), PALE, 9, Vector3(0, 0.9, 0.4), 0.11, -0.2)
+	_p2_reveal(geo, col)
+	return true
