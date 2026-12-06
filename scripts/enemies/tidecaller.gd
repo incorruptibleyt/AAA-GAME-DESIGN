@@ -280,6 +280,13 @@ func _sweep(lane: float, gap: float) -> void:
 			continue
 		var mi := U.box(wave, Vector3(width, 1.3, 0.7), foam, Vector3((inner + outer) * 0.5, 0.65, 0))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Version 698 (12-critic review of 686, fix 3: "the Tidecaller's moving foam walls are
+		# pale cyan with no danger edge"; "every moving harmful body carries the pink edge"):
+		# the pink danger edge over each wall, and the pink line round its foot on the floor.
+		ShotLook.mark_danger(mi)
+		var ol := ShotLook.danger_outline(wave, Vector2(width, 0.9), false, 0.12)
+		ol.position.x = (inner + outer) * 0.5
+		ShotLook.danger_outline_set(ol, 1.0)
 	Sfx.play("splash", 1.0, 0.6)
 	Game.shake(0.25)
 	var speed := 11.0 if _enraged else 9.0

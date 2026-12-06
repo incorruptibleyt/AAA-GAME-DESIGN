@@ -1183,7 +1183,9 @@ void fragment() {
 	}
 	float fill = 1.0 - smoothstep(-0.015, 0.005, d);
 	float ink = 1.0 - smoothstep(0.05, 0.075, d);
-	vec3 c = mix(col.rgb, vec3(1.0, 0.99, 0.95), clamp(core, 0.0, 1.0));
+	// (v698, review of 686 fix 3: the heart of the mark is a light tint of the hero's colour,
+	// not white, so each hero's hit reads as theirs)
+	vec3 c = mix(col.rgb, mix(col.rgb, vec3(1.0, 0.99, 0.95), 0.5), clamp(core, 0.0, 1.0));
 	ALBEDO = mix(vec3(0.05, 0.02, 0.05), c, fill);
 	ALPHA = ink;
 }

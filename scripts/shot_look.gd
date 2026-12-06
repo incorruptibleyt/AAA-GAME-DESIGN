@@ -13,6 +13,14 @@ class_name ShotLook
 
 const DANGER := Color(1.0, 0.12, 0.38)
 const HERO_LOOK := 1.5
+## Version 698 (12-critic review of 686, fix 3: "one shot language. Hero shots get a saturated
+## hero-colour core with a dark rim, a muzzle flash and an impact mark ... nothing on the
+## hero's side is yellow-white"): the hero's shot colour at full strength. A near-white glow
+## picked on purpose (the Pearl Ring) stays as it is.
+static func hero_sat(c: Color) -> Color:
+	if c.s < 0.2:
+		return Color(c.r, c.g, c.b, 1.0)
+	return Color.from_hsv(c.h, maxf(c.s, 0.82), maxf(c.v, 0.95), 1.0)
 
 ## Which hero shot each hero throws.
 const HERO_KIND := {"rogue": "bolt", "knight": "wave", "barbarian": "axe", "mage": "orb"}
@@ -269,7 +277,7 @@ void vertex() {
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 void fragment() {
 	vec2 p = q;   // -1..1; on flat cards -y is the way the shot flies
-	vec3 hot = mix(col.rgb, vec3(1.0), 0.8);
+	vec3 hot = mix(col.rgb, vec3(1.0), 0.45);   // (v698: 0.8, which read white)
 	vec3 c = vec3(0.0);
 	if (kind == 0) {
 		// Bolt: a bright dart with a white edge and a tail that thins and fades.
@@ -367,7 +375,9 @@ void fragment() {
 		d0 = max(d0, -0.82 - u0.y);
 		float heat = 1.0 - smoothstep(0.0, 0.3, length(h0 * vec2(1.0, 0.7)));
 		vec3 body = mix(col.rgb * 0.85, vec3(1.0, 0.45, 0.35), 1.0 - smoothstep(0.1, 0.5, t0));
-		body = mix(body, vec3(1.0, 0.97, 0.9), heat);
+		// (v698, 12-critic review of 686 fix 3: "enemy shots get one pink-red core": the
+		// white-hot head is a hot pink now, light only at its very heart)
+		body = mix(body, mix(vec3(1.0, 0.36, 0.5), vec3(1.0, 0.8, 0.84), heat * heat), heat);
 		float fill0 = 1.0 - smoothstep(-0.012, 0.012, d0);
 		float line0 = 1.0 - smoothstep(0.03, 0.05, d0);
 		float rim0 = 1.0 - smoothstep(0.09, 0.115, d0);
@@ -560,7 +570,7 @@ void fragment() {
 		// the place or the boss) is bigger, so floors differ by more than the shape. The pink
 		// band stays as the shared mark of danger, a little thinner.
 		mc *= mix(0.72, 1.0, smoothstep(0.0, 0.045, -d));
-		mc = mix(mc, vec3(1.0, 0.97, 0.9), smoothstep(0.1, 0.26, -d) * 0.4);
+		mc = mix(mc, vec3(1.0, 0.3, 0.46), smoothstep(0.07, 0.2, -d) * 0.85);   // (v698: every skeleton shot's core is the one pink-red, was a warm white)
 		float fill = 1.0 - smoothstep(-0.012, 0.012, d);
 		float line = 1.0 - smoothstep(0.03, 0.05, d);
 		float rim = 1.0 - smoothstep(0.085, 0.108, d);
@@ -674,7 +684,7 @@ void fragment() {
 		inner = (1.0 - smoothstep(w * 0.6 - 0.05, w * 0.6, ax)) * smoothstep(0.04, 0.1, t);
 		halo = (1.0 - smoothstep(w + 0.03, w + 0.11, ax)) * fade * smoothstep(0.0, 0.1, t);
 		paint = mix(col.rgb * 1.1, col.rgb * 0.7, smoothstep(0.1, 0.9, t));
-		paint = mix(paint, vec3(1.0), 0.4 * (1.0 - smoothstep(0.0, w * 0.3 + 0.02, ax)));   // a light spine
+		paint = mix(paint, vec3(1.0), 0.18 * (1.0 - smoothstep(0.0, w * 0.3 + 0.02, ax)));   // a light spine (v698: 0.4)
 	} else if (kind == 1) {
 		// (Version 402, critic: the Knight's wave was still a thin line.) A thick gold crescent
 		// laid a little ahead of the light (see ShotLook.hero), with a light leading edge.
@@ -684,7 +694,7 @@ void fragment() {
 		m = (1.0 - smoothstep(0.34, 0.41, band)) * tips;
 		inner = (1.0 - smoothstep(0.21, 0.28, band)) * tips;
 		halo = (1.0 - smoothstep(0.42, 0.5, band)) * tips;
-		paint = mix(col.rgb * 0.8, mix(col.rgb, vec3(1.0), 0.45), smoothstep(0.1, -0.2, d - 2.0));
+		paint = mix(col.rgb * 0.8, mix(col.rgb, vec3(1.0), 0.15), smoothstep(0.1, -0.2, d - 2.0));   // (v698: 0.45, a yellow-white edge like the fire beams)
 	} else if (kind == 2) {
 		// A spinning saw ring round the Barbarian's thrown axe, in his colour (version 402).
 		float r = length(p);
@@ -703,7 +713,7 @@ void fragment() {
 		m = 1.0 - smoothstep(-0.02, 0.03, d);
 		inner = 1.0 - smoothstep(-0.1, -0.05, d);
 		halo = 1.0 - smoothstep(0.04, 0.12, d);
-		paint = mix(col.rgb, vec3(1.0), 1.0 - smoothstep(0.05, 0.3, r));
+		paint = mix(col.rgb, vec3(1.0), 0.55 * (1.0 - smoothstep(0.05, 0.3, r)));   // (v698: a pale heart, not white)
 	}
 	vec3 ink = mix(vec3(0.92, 0.95, 1.0), vec3(0.05, 0.03, 0.07), m);
 	ALBEDO = mix(ink, paint, inner);
@@ -716,7 +726,7 @@ void fragment() {
 	var m := ShaderMaterial.new()
 	m.shader = _base_shader
 	# the hero's colour at full strength (the shot's own colour is often a pale tint of it)
-	var c := Color.from_hsv(col.h, maxf(col.s, 0.7), minf(1.0, maxf(col.v, 0.85)), 0.92)
+	var c := Color.from_hsv(col.h, maxf(col.s, 0.82), minf(1.0, maxf(col.v, 0.9)), 0.95)   # (v698: 0.7 / 0.85)
 	m.set_shader_parameter("col", c)
 	m.set_shader_parameter("kind", kind)
 	m.set_shader_parameter("bill", bill)
@@ -832,22 +842,25 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 	# Version 444 (rebuild 5): a hero's shot is drawn half as big again as before (its hit
 	# size is unchanged): critics could not find the hero's own shots in a busy fight.
 	size *= HERO_LOOK
-	var glow_col := Color(tint.r, tint.g, tint.b, 0.5)
+	# (v698: the light added over the solid shape is the saturated colour too; the pale shot
+	# colour on top washed every hero's shot to white, the Barbarian's to a mint splat)
+	var sat := hero_sat(tint)
+	var glow_col := Color(sat.r, sat.g, sat.b, 0.5)
 	var glow := 3.2
 	match kind:
 		"wave":
 			# (The Knight's own bolt colour is the gold of the wave: a mastery color shows as is.)
-			glow_col = Color(tint.r, tint.g, tint.b, 0.45)
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.5)), Vector3(size * 5.0, 1.0, size * 6.0), Vector3(0, 0, size * 4.2))   # (v425: its wake)
+			glow_col = Color(sat.r, sat.g, sat.b, 0.45)
+			_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.45)), Vector3(size * 5.0, 1.0, size * 6.0), Vector3(0, 0, size * 4.2))   # (v425: its wake)
 			_put(p, _flat, base_mat(K_WAVE, tint), Vector3(size * 8.4, 1.0, size * 4.2), Vector3(0, 0, size * 0.5))
-			_put(p, _flat, hero_mat(K_WAVE, Color(col.r, col.g, col.b, 0.8)), Vector3(size * 7.0, 1.0, size * 3.4), Vector3(0, 0, size * 0.9))
+			_put(p, _flat, hero_mat(K_WAVE, Color(sat.r, sat.g, sat.b, 0.5)), Vector3(size * 7.0, 1.0, size * 3.4), Vector3(0, 0, size * 0.9))   # (v698: was the pale gold at 0.8, yellow-white like a Wall of Fire)
 			glow = 2.6
 		"axe":
 			# (v493, fix 4: no solid disc under the axe; it read as a blue pickup)
 			_axe(p, size * 4.0, tint)
-			_put(p, _flat, hero_mat(K_AXE, Color(tint.r, tint.g, tint.b, 0.55)), Vector3(size * 4.0, 1.0, size * 4.0))
+			_put(p, _flat, hero_mat(K_AXE, Color(sat.r, sat.g, sat.b, 0.6)), Vector3(size * 4.0, 1.0, size * 4.0))
 			# (v613, review of 609 fix 1: "Barbarian axes fly with no trail": a long bright wake)
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.85)), Vector3(size * 3.4, 1.0, size * 10.0), Vector3(0, 0, size * 5.6))
+			_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.8)), Vector3(size * 3.4, 1.0, size * 10.0), Vector3(0, 0, size * 5.6))
 			glow = 2.0
 		"orb":
 			# (v434: no solid ball with a ring, which read as a poker chip from above; a small
@@ -857,14 +870,16 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			# (v641, review of 633 fix 1: "the Mage's bolt is tiny at play distance": a quarter
 			# bigger, with a wider tail)
 			_put(p, _card, base_mat(K_ORB, tint, true), Vector3(size * 5.5, size * 5.5, 1.0))
-			_put(p, _card, hero_mat(K_ORB, Color(col.r, col.g, col.b, 0.5), true), Vector3(size * 5.5, size * 5.5, 1.0))
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.95)), Vector3(size * 4.0, 1.0, size * 14.0), Vector3(0, 0, size * 7.4))
-			glow = 0.0
+			_put(p, _card, hero_mat(K_ORB, Color(sat.r, sat.g, sat.b, 0.5), true), Vector3(size * 5.5, size * 5.5, 1.0))
+			_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.95)), Vector3(size * 4.0, 1.0, size * 14.0), Vector3(0, 0, size * 7.4))
+			# (v698: a small glow, hidden under the orb in flight, so the orb leaves the staff
+			# with a muzzle flash like the other heroes' shots: it starts three times as big)
+			glow = 1.6
 		"shard":
 			# (The Rogue's knives: a thin white streak before version 402.)
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.55)), Vector3(size * 2.6, 1.0, size * 9.0), Vector3(0, 0, size * 7.5))
+			_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.55)), Vector3(size * 2.6, 1.0, size * 9.0), Vector3(0, 0, size * 7.5))
 			_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 5.6, 1.0, size * 9.6), Vector3(0, 0, size * 9.6 * 0.4))
-			_put(p, _flat, hero_mat(K_BOLT, Color(col.r, col.g, col.b, 1.0)), Vector3(size * 2.2, 1.0, size * 7.2), Vector3(0, 0, size * 7.2 * 0.41))
+			_put(p, _flat, hero_mat(K_BOLT, Color(sat.r, sat.g, sat.b, 0.8)), Vector3(size * 2.2, 1.0, size * 7.2), Vector3(0, 0, size * 7.2 * 0.41))
 			glow = 2.8   # (v477, review of 469 fix 8: the Rogue's knives barely showed)
 		"volley":
 			# Version 386 (visual review of v383, fix 5): Shadow Volley's knives were all white
@@ -879,9 +894,9 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			# a thin sliver was lost among the sparks)
 			# (v434, re-review of v428 fix 5: slim and stretched the way it flies; the solid
 			# bolt with fins read as a flying crossbow)
-			_put(p, _flat, hero_mat(K_TAIL, Color(tint.r, tint.g, tint.b, 0.95)), Vector3(size * 2.4, 1.0, size * 16.0), Vector3(0, 0, size * 12.0))
+			_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.95)), Vector3(size * 2.4, 1.0, size * 16.0), Vector3(0, 0, size * 12.0))
 			_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 3.2, 1.0, size * 14.0), Vector3(0, 0, size * 14.0 * 0.4))
-			_put(p, _flat, hero_mat(K_BOLT, Color(col.r, col.g, col.b, 1.0)), Vector3(size * 2.1, 1.0, size * 11.0), Vector3(0, 0, size * 11.0 * 0.41))   # (v477: brighter)
+			_put(p, _flat, hero_mat(K_BOLT, Color(sat.r, sat.g, sat.b, 0.85)), Vector3(size * 2.1, 1.0, size * 11.0), Vector3(0, 0, size * 11.0 * 0.41))   # (v477: brighter) (v698: the saturated colour, not the pale one)
 	# (No pool of light on the floor under hero shots: a Mage with Twin Shots and Fan of Shots
 	# has dozens in the air, and each pool was one more thing to draw. Undead shots keep theirs.)
 	if glow <= 0.0:
@@ -915,15 +930,18 @@ void fragment() {
 	float rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 	float e = smoothstep(0.35, 0.85, rim);
 	// (the colour at full strength, so a pale steel axe reads as his colour, not grey)
+	// (v698, 12-critic review of 686 fix 3: "the Barbarian's axes are pale, flat mint
+	// splats": a saturated body, a lighter band inside, then a dark ink rim at the edge)
 	vec3 c = col.rgb / max(max(col.r, max(col.g, col.b)), 0.01);
-	ALBEDO = mix(c * 0.95, vec3(1.0, 1.0, 0.96), smoothstep(0.86, 0.98, rim));
-	ALPHA = 0.72 + 0.28 * e;
+	vec3 a = mix(c * 0.9, mix(c, vec3(1.0), 0.3), smoothstep(0.45, 0.7, rim));
+	ALBEDO = mix(a, vec3(0.03, 0.06, 0.03), smoothstep(0.78, 0.94, rim));
+	ALPHA = 0.82 + 0.18 * e;
 }
 """
 			_axe_glows["_sh"] = sh
 		var m := ShaderMaterial.new()
 		m.shader = sh
-		m.set_shader_parameter("col", Color(col.r, col.g, col.b, 1.0))
+		m.set_shader_parameter("col", hero_sat(col))   # (v698: full strength)
 		_axe_glows[key] = m
 	return _axe_glows[key]
 

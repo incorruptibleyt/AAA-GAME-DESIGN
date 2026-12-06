@@ -35,7 +35,9 @@ const PRESS_R := 1.08   # v283 (Tweaks report #6): was 0.82, which left the poin
 const PRESS_FIRST := 0.9
 const PRESS_BEAT := 0.72
 const PRESS_DAMAGE := 15.0
-const PRESS_DROP := 0.2     # how long a press takes to shoot down
+const PRESS_DROP := 0.12    # how long a press takes to slam down from where it hangs (v698: 0.2 from out of sight)
+const PRESS_LOWER := 0.5    # (v698) how long it takes to lower into view first
+const PRESS_HANG := 2.2     # (v698) and how high it hangs before the slam
 ## Saw Blades.
 const SAW_AIM := 0.95
 const SAW_SPEED := 10.5
@@ -794,13 +796,19 @@ func _hang_press(p: Vector3, warn: float) -> Node3D:
 	n.rotation.y = randf() * TAU
 	# Its whole life is its own tween (down, a moment on the floor, back up and gone), so no
 	# press is ever left behind; the stamp itself (_stamp) only hurts.
+	# Version 698 (12-critic review of 686, fix 3: "the Forgemaster's gears pop from flat
+	# circles to full pillars in one frame and drop just as fast, with no rise"; "hazards rise
+	# over 3 or more frames"): a press lowers into view over half a second and hangs over its
+	# circle, then slams; after the stamp it hauls back up over almost half a second.
 	var tw := n.create_tween()
-	tw.tween_interval(maxf(warn - PRESS_DROP, 0.0))
+	var lower := minf(PRESS_LOWER, maxf(warn - PRESS_DROP - 0.05, 0.0))
+	tw.tween_interval(maxf(warn - PRESS_DROP - lower, 0.0))
 	tw.tween_callback(n.show)
+	tw.tween_property(n, "global_position:y", PRESS_HANG, lower).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(n, "global_position:y", 0.0, PRESS_DROP).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_interval(0.24)
-	tw.tween_property(n, "global_position:y", 3.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(n, "scale", Vector3.ONE * 0.05, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(n, "global_position:y", 4.5, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(n, "scale", Vector3.ONE * 0.05, 0.2).set_delay(0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(n.queue_free)
 	_hung.append(n)
 	return n

@@ -628,7 +628,7 @@ func hit() -> void:
 	_solid_white = _rim_hit
 	_rim_col = RIM_WHITE
 	if _special_hot and Game.hero != null and is_instance_valid(Game.hero):
-		_rim_col = (Game.hero.shot_tint as Color).lightened(0.25)
+		_rim_col = ShotLook.hero_sat(Game.hero.shot_tint).lightened(0.2)
 	# Version 639 (12-critic review of 633, fix 1: "a boss hit is a white star and a number;
 	# the edge flash is invisible"; "a two-frame white-hot fill flash"): a boss's plates flash
 	# white-hot for two frames, at most about twice a second (more often whited the face out,

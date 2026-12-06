@@ -36,7 +36,7 @@ const LIST := [
 		"emote": ["Block", "Cheer"]},
 	{"id": "barbarian", "difficulty": 2, "title": "Barbarian", "text": "Axes fly out and back, cutting both ways. Every kill heals a little.", "cost": 200,
 		"key": "Barbarian", "hide": ["1H_Axe_Offhand", "Barbarian_Round_Shield", "2H_Axe", "Mug"], "attack_anim": "Throw",
-		"body": Color(0.7, 0.45, 0.3), "horns": true, "ring": Color(0.35, 1.0, 0.5), "shot": Color(0.72, 0.86, 1.0),
+		"body": Color(0.7, 0.45, 0.3), "horns": true, "ring": Color(0.35, 1.0, 0.5), "shot": Color(0.25, 0.95, 0.42),
 		"health": 120.0, "move_speed": 5.0, "damage": 17.0, "rate": 1.2, "bolt_speed": 15.0, "bolt_size": 0.3, "pierce": 1,
 		"bolt_color": Color(0.86, 0.94, 1.0), "push": 9.0, "heal_on_kill": 2.0, "boomerang": 6.0,
 		"special": "Whirlwind", "special_text": "Spin with your axes, shredding and healing as you go.",

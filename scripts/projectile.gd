@@ -32,6 +32,9 @@ var _glow: Node3D
 var _glow_size := 1.0
 var _age := 0.0
 var _col := Color.WHITE
+## v698 (12-critic review of 686, fix 3, "an impact mark in the hero's colour"): a hero shot's
+## pop and mark are the hero's shot colour at full strength (ShotLook.hero_sat), not the pale tint.
+var _mark_col := Color.WHITE
 ## The Barbarian's axe turns on this.
 var spin: Node3D
 ## Version 234: the Barbarian's axes fly out this far (or until they run out of cuts or hit
@@ -186,6 +189,7 @@ static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd
 		danger.append(p)
 	p.rotation.y = atan2(-p.dir.x, -p.dir.z)
 	p._col = col if hero_shot else DANGER
+	p._mark_col = ShotLook.hero_sat(tint) if hero_shot else DANGER
 	if fresh:
 		if hero_shot:
 			p._glow = ShotLook.hero(p, style, col, size, origin.y, tint)
@@ -429,13 +433,13 @@ func _process(delta: float) -> void:
 		# cream disc over the face it hit ("a snowball"). The hero's pop is small and in the
 		# shot's own tint; the white is the star glints (Fx.hit_sparks) and the body flash.
 		if owner_team == Actor.Team.HERO:
-			pop_col = Color(1.0, 0.8, 0.28) if crit else _col.lerp(Color.WHITE, 0.35)
+			pop_col = Color(1.0, 0.8, 0.28) if crit else _mark_col.lerp(Color.WHITE, 0.2)   # (v698: was the pale tint, 35% white)
 		Fx.impact(Vector3(next.x, global_position.y, next.z), pop_col, radius * ((3.0 if crit else 2.0) if owner_team == Actor.Team.HERO else 4.0))
 		if owner_team == Actor.Team.HERO and Game.hero:
 			# v604 (review of 598, fix 6): the hero's own mark where the shot strikes
 			# (v641, review of 633 fix 1: "all four heroes end in the same small white star":
 			# each hero's own mark is the hit now, half as big again and held longer)
-			Fx.hero_mark(Game.hero.hero_id, Vector3(next.x, global_position.y + 0.15, next.z), dir, pop_col if crit else _col, 1.85 if crit else 1.45)
+			Fx.hero_mark(Game.hero.hero_id, Vector3(next.x, global_position.y + 0.15, next.z), dir, pop_col if crit else _mark_col, 1.85 if crit else 1.45)
 		if a is Hero:
 			Game.hit_source = source
 		if stick and a is Enemy and not (a as Enemy).is_boss:
