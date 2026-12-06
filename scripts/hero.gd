@@ -633,7 +633,8 @@ func use_special() -> void:
 	Game.report_event("special")
 	if Game.curses.has("blood"):
 		# Blood Price: the special costs a quarter of max health, but never kills.
-		health = maxf(1.0, health - max_health * 0.25)
+		# (v694: the share read from the Curse's own number, as its words are)
+		health = maxf(1.0, health - max_health * Curses.num("blood") / 100.0)
 		Game.hud.flash(Color(0.9, 0.1, 0.1), 0.3)
 	Game.hud.tip("", 0.0)
 	# Version 612 (12-critic review of 609, fix 1: "rebuild each special in three beats: a

@@ -15,7 +15,7 @@ const LIST := [
 	{"id": "restless", "title": "Restless Dead", "text": "Skeletons move {0}% faster", "n": [20], "short": "Skeletons {0}% faster", "level": 1, "free": true},
 	{"id": "gilded", "title": "Gilded Horde", "text": "Twice as many elites", "short": "Twice the elites", "level": 1},
 	{"id": "narrow", "title": "Narrow Path", "text": "Pick from two blessings, no rerolls", "short": "Two blessing picks, no rerolls", "level": 1},
-	{"id": "blood", "title": "Blood Price", "text": "Your special costs a quarter of your health", "short": "Special costs 25% health", "level": 1},
+	{"id": "blood", "title": "Blood Price", "text": "Your special costs {0}% of your health", "n": [25], "short": "Special costs {0}% health", "level": 1},
 	{"id": "fragile", "title": "Fragile Chain", "text": "The Chain runs out twice as fast", "short": "Chain runs out twice as fast", "level": 2},
 	{"id": "famine", "title": "Famine", "text": "Skeletons never drop hearts", "short": "No hearts from skeletons", "level": 2},
 	{"id": "hourglass", "title": "Hourglass", "text": "{0} seconds a room, then the Chain runs out fast", "n": [45], "short": "A {0} s timer in every room", "level": 2},
