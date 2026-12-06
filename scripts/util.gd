@@ -9,7 +9,11 @@ static var _mat_cache := {}
 ## is the brightest thing on screen"): a shader global, where the player's hero stands (far
 ## away when there is none), read by the shared spark and shot shaders. NEAR_HERO is the
 ## GLSL that dims light within a hero-sized circle round it: half strength on the hero.
-const NEAR_HERO := "global uniform vec3 hero_at;\nfloat near_hero(vec3 w) {\n\tif (w.y > hero_at.y + 2.4) { return 1.0; }\n\treturn mix(0.32, 1.0, smoothstep(0.45, 1.2, length(w.xz - hero_at.xz)));\n}\n"
+## behind_hero (Version 699, 12-critic review of 686, fix 3: "her bursts draw behind her body"): how far
+## (view metres) a glow card or spark hanging on the hero is pushed away from the camera, so
+## the hero's body stands in front of it, lit from behind, instead of being washed out by it.
+const NEAR_HERO := "global uniform vec3 hero_at;\nfloat near_hero(vec3 w) {\n\tif (w.y > hero_at.y + 2.4) { return 1.0; }\n\treturn mix(0.32, 1.0, smoothstep(0.45, 1.2, length(w.xz - hero_at.xz)));\n}\n" \
+	+ "float behind_hero(vec3 w) {\n\tif (w.y > hero_at.y + 2.4 || w.y < hero_at.y + 0.3) { return 0.0; }\n\treturn 0.5 * (1.0 - smoothstep(0.5, 1.3, length(w.xz - hero_at.xz)));\n}\n"
 
 static var _hero_at_made := false
 

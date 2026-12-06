@@ -364,7 +364,7 @@ func _build_key_light() -> void:
 	var key := DirectionalLight3D.new()
 	key.name = "HeroKey"
 	key.light_color = Color(1.0, 0.94, 0.84)
-	key.light_energy = 0.4
+	key.light_energy = KEY_ENERGY
 	key.light_cull_mask = HERO_LIGHT_LAYER
 	key.shadow_enabled = false
 	key.top_level = true
@@ -383,6 +383,54 @@ func _build_key_light() -> void:
 	rim.rotation_degrees = Vector3(-30.0, 180.0, 0.0)   # (from behind, toward the camera)
 	rim.visible = false
 	_rim_l = rim
+	_build_floor_pool()
+
+
+## Version 699 (12-critic review of 686, fix 3: "a lighting pass just for the hero. A key light
+## follows her and the floor around her dims"; "the hero is not the brightest thing on screen"):
+## her own key light is half as strong again, and the floor round her darkens from about a
+## stride out, so she stands in a pool of her own light. Not on Low (one more blend over half
+## the screen) and not in the dark (Omen of Night, Dark Rooms: her lantern is the light there).
+const KEY_ENERGY := 0.62   # (v642: 0.4)
+const POOL_DIM := 0.78
+const POOL_SIZE := 15.0
+var _pool: MeshInstance3D
+static var _pool_mat: ShaderMaterial
+
+func _build_floor_pool() -> void:
+	if _pool_mat == null:
+		var sh := Shader.new()
+		sh.code = """shader_type spatial;
+render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform float dim = 0.78;
+varying vec2 q;
+void vertex() { q = VERTEX.xz; }
+void fragment() {
+	float r = length(q);
+	float k = smoothstep(1.0, 3.4, r) * (1.0 - smoothstep(5.6, 7.4, r));
+	ALBEDO = vec3(mix(1.0, dim, k));
+}
+"""
+		_pool_mat = ShaderMaterial.new()
+		_pool_mat.shader = sh
+		_pool_mat.set_shader_parameter("dim", POOL_DIM)
+		_pool_mat.render_priority = -2   # (under the rings and marks on the floor)
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(POOL_SIZE, POOL_SIZE)
+	_pool = MeshInstance3D.new()
+	_pool.name = "HeroPool"
+	_pool.mesh = pm
+	_pool.material_override = _pool_mat
+	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pool.position = Vector3(0, 0.022, 0)
+	_pool.visible = false
+	add_child(_pool)
+
+
+func _pool_wanted() -> bool:
+	if Game.state == Game.State.TITLE or Game.graphics_level < 2:
+		return false
+	return lantern == null or lantern.light_energy <= LANTERN_ENERGY + 0.01
 
 
 ## v642: the run's chin lift and the hero's own lights are off on the title (it has its own
@@ -394,6 +442,10 @@ func _hero_lights_tick(delta: float) -> void:
 	if is_instance_valid(_key_l) and _key_l.visible != on:
 		_key_l.visible = on
 		_rim_l.visible = on
+	if is_instance_valid(_pool):
+		var want := _pool_wanted()
+		if _pool.visible != want:
+			_pool.visible = want
 
 
 ## The hero's lantern, and how it burns in a normal room. Under the Omen of Night (v241) it
