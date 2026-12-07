@@ -370,6 +370,22 @@ var _score_label: Label
 var _score_cap: Control   # (v429: the SCORE word, faded with the number under CHAIN BROKEN)
 var _chain_pill: Panel   # v392: grows with the score, so no empty end on the pill
 var _broken_label: Label
+## Version 717 (12-critic review of 708, fix 3, critic E: "one top-centre slot. Wave calls and
+## CHAIN BROKEN swap text inside the Chain plate instead of hanging a second plate"): in a
+## fight the chain plate is the one place the fight's words go. A wave call or a fight word
+## takes the plate for its beat (it widens to fit and the chain steps behind it), then the
+## chain comes back. The notice ribbon is kept for boss fights (under the boss bar, where the
+## plate steps aside), the Crypt Race and the screens between rooms.
+var _slot_lbl: Label
+var _slot_banner := false   # the banner showing now is in the plate
+var _slot_callout := false  # the callout showing now is in the plate
+var _slot_pend := false     # a banner set between rooms, waiting for the fight to say where it goes
+var _slot_col := Color.WHITE
+var _slot_a := 0.0          # how much of the plate the words have now
+var _slot_w := 0.0          # the plate's width for those words
+var _chain_vis := 0.0       # the chain's own share of the plate (it was the plate's alpha)
+const SLOT_LEFT := 60.0     # (the plate may slide left to here for long words: the portrait ends at 56)
+const SLOT_RIGHT := 88.0    # (and never reaches under the pause button)
 var _broken_time := 0.0
 var _top_shade: TextureRect
 var _tip: Label
@@ -1659,6 +1675,13 @@ func _build_hud() -> void:
 	_broken_label.size = Vector2(CHAIN_W, CHAIN_H)
 	_broken_label.modulate.a = 0.0
 	_chain_box.add_child(_broken_label)
+	_slot_lbl = label("", 26, Color(1, 0.9, 0.7))
+	_slot_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_slot_lbl.position = Vector2(-4, -2)
+	_slot_lbl.size = Vector2(CHAIN_PILL_W, CHAIN_H + 4)
+	_slot_lbl.pivot_offset = Vector2(CHAIN_PILL_W * 0.5, (CHAIN_H + 4) * 0.5)
+	_slot_lbl.self_modulate.a = 0.0
+	_chain_box.add_child(_slot_lbl)
 
 	# First-run tips ("Kill fast. Your chain grows.") and the first-meeting lines ("BOMBER:
 	# runs in and explodes"). Big, short and on a dark panel, so young players and anyone on
@@ -5947,7 +5970,8 @@ func _process(delta: float) -> void:
 			_coins_last = _coin_label.text
 			_coins_quiet = 0.0
 		_coins_quiet += delta
-		var coins_want := 0.0 if _boss_box.visible or (_coins_quiet > QUIET_AFTER and Game.state == Game.State.PLAYING) else 1.0
+		var coins_want := 0.0 if _boss_box.visible or (_coins_quiet > QUIET_AFTER and Game.state == Game.State.PLAYING) \
+				or (_slot_a > 0.05 and _chain_pill.position.x < -10.0) else 1.0   # (v717: a long fight word slides the plate over them)
 		if _coins_fit != _coin_label.text:
 			# (v614: a long count shrinks to fit its slot, clear of the chain's)
 			_coins_fit = _coin_label.text
@@ -5974,7 +5998,7 @@ func _process(delta: float) -> void:
 	# CHAIN BROKEN, in one move, instead of fading on its own after the words had gone.
 	if meter and Game.chain <= 1.01 and _broken_time > 0.0:
 		want = clampf(_broken_time / 0.4, 0.0, 1.0)
-		_chain_box.modulate.a = minf(_chain_box.modulate.a, maxf(want, 0.0))
+		_chain_vis = minf(_chain_vis, maxf(want, 0.0))
 	# Version 219 (review 4 fix 19): a boss at the top of the room (the Queen's throne end)
 	# stood under the chain and score. Then they go see-through so she can be read.
 	if want > 0.0 and _boss_near_top():
@@ -5989,8 +6013,33 @@ func _process(delta: float) -> void:
 	if Game.score <= 0 and _broken_time <= 0.0:
 		want = 0.0
 	if _phase_showing():
-		_chain_box.modulate.a = 0.0
-	_chain_box.modulate.a = move_toward(_chain_box.modulate.a, want, delta * (8.0 if want > 0.0 else 3.0))
+		_chain_vis = 0.0
+	_chain_vis = move_toward(_chain_vis, want, delta * (8.0 if want > 0.0 else 3.0))
+	# (v717: the fight's words in the plate; see _slot_lbl)
+	var sa := 0.0
+	var s_age := 9.0
+	if _slot_banner and _banner_time > 0.0:
+		sa = minf(smoothstep(0.0, 0.12, _banner_age), clampf(_banner_time / 0.25, 0.0, 1.0))
+		s_age = _banner_age
+	if _slot_callout and _callout_time > 0.0:
+		var ca := minf(smoothstep(0.0, 0.12, _callout_age), clampf(_callout_time / 0.25, 0.0, 1.0))
+		if ca > sa:
+			s_age = _callout_age
+		sa = maxf(sa, ca)
+	if _overlay_open():
+		sa = 0.0
+	_slot_a = sa
+	var box_a := maxf(_chain_vis, _slot_a)
+	_chain_box.modulate.a = box_a
+	# (the chain leaves before the words come, and the words leave before the chain comes back:
+	# both at once in one plate read as a smudge)
+	var chain_k := _chain_vis / maxf(box_a, 0.001) * (1.0 - smoothstep(0.0, 0.5, _slot_a))
+	for c: CanvasItem in [_chain_label, _spine, _broken_label, _score_label, _score_cap]:
+		c.self_modulate.a = chain_k
+	var turn := lerpf(1.0, smoothstep(0.5, 1.0, _slot_a), clampf(_chain_vis * 4.0, 0.0, 1.0))
+	_slot_lbl.self_modulate.a = _slot_a / maxf(box_a, 0.001) * turn
+	# (a little punch as the words land, like the chain number's)
+	_slot_lbl.scale = Vector2.ONE * (1.0 + 0.14 * (1.0 - smoothstep(0.0, 0.2, s_age)))
 	_spine.drain = clampf(Game._combo_left / Game.chain_time(), 0.0, 1.0) if Game.chain > 1.01 else 0.0
 	_chain_pop = move_toward(_chain_pop, 0.0, delta * 3.0)
 	var pulse := 1.0 + _chain_pop * 0.5 + (0.05 * sin(Time.get_ticks_msec() * 0.012) if Game.chain >= Game.chain_max() else 0.0)
@@ -6011,7 +6060,19 @@ func _process(delta: float) -> void:
 	var plate_w := maxf(CHAIN_PILL_W, CHAIN_NUM_W + _spine.chain_width() + 6.0)
 	if _broken_time > 0.0:
 		plate_w = maxf(plate_w, CHAIN_W + 8.0)
+	# (v717: a fight word widens the plate to fit, sliding it left if it would reach the pause
+	# button; the chain's own width comes back as the words go)
+	var shift := 0.0
+	if _slot_a > 0.001:
+		var wk := smoothstep(0.0, 1.0, minf(1.0, _slot_a * 1.6))
+		plate_w = lerpf(plate_w if _chain_vis > 0.05 else _slot_w, _slot_w, wk)
+		var vw := get_viewport().get_visible_rect().size.x
+		shift = clampf(CHAIN_X - 4.0 + plate_w - (vw - SLOT_RIGHT), 0.0, CHAIN_X - 4.0 - SLOT_LEFT)
 	_chain_pill.size.x = plate_w
+	_chain_pill.position.x = -4.0 - shift
+	_slot_lbl.position.x = -4.0 - shift
+	_slot_lbl.size.x = plate_w
+	_slot_lbl.pivot_offset.x = plate_w * 0.5
 	if _broken_time > 0.0:
 		_broken_time -= delta
 		var fade := clampf(_broken_time / 0.4, 0.0, 1.0)
@@ -6089,7 +6150,10 @@ func _process(delta: float) -> void:
 	if _callout_time > 0.0:
 		_callout_time -= delta
 		_callout_age += delta
-		_drop_ribbon(_callout, _callout_age, _callout_time, 40.0, delta)
+		if _slot_callout:
+			_callout.modulate.a = 0.0   # (v717: told in the chain plate)
+		else:
+			_drop_ribbon(_callout, _callout_age, _callout_time, 40.0, delta)
 	if Game.state != Game.State.PLAYING and _stick_touch != -1:
 		_release_stick()
 	var hero := Game.hero
@@ -6164,7 +6228,17 @@ func _process(delta: float) -> void:
 	if _banner_time > 0.0:
 		_banner_time -= delta
 		_banner_age += delta
-		_drop_ribbon(_banner, _banner_age, _banner_time, 44.0, delta)
+		if _slot_pend and (Game.state != Game.State.TRANSITION or _banner_age > 0.25):
+			_slot_pend = false
+			_slot_banner = _slot_ok()
+			_banner.visible = not _slot_banner
+			if _slot_banner:
+				_slot_set(_banner.text, _slot_col)
+				_banner_age = 0.0
+		if _slot_banner or _slot_pend:
+			_banner.modulate.a = 0.0   # (v717: told in the chain plate)
+		else:
+			_drop_ribbon(_banner, _banner_age, _banner_time, 44.0, delta)
 	_tick_bless_row()
 
 
@@ -6418,6 +6492,14 @@ func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
 	_banner_age = 0.0
 	_banner_rib.set_accent(col)
 	_rib_cx = -1.0
+	_slot_banner = _slot_ok()
+	# (a room's caption is set while the room is still being built; it takes the plate as the
+	# fight starts, a frame later)
+	_slot_pend = not _slot_banner and Game.state == Game.State.TRANSITION and _slot_ok(true)
+	_slot_col = col
+	_banner.visible = not (_slot_banner or _slot_pend)
+	if _slot_banner:
+		_slot_set(text, col)
 
 
 ## Updates the spine and the big "x2.4" under it. Each step up punches the number.
@@ -6644,6 +6726,39 @@ func _show_callout(text: String, col: Color, fight := false) -> void:
 	_callout_age = 0.0
 	_callout_rib.set_accent(col)
 	_rib_cx = -1.0
+	_slot_callout = _slot_ok()
+	_callout.visible = not _slot_callout
+	if _slot_callout:
+		_slot_set(text, col)
+
+
+## (v717) True when a fight word goes in the chain plate: in play, outside a boss fight and
+## the Crypt Race (see _slot_lbl).
+func _slot_ok(any_state := false) -> bool:
+	if (Game.state != Game.State.PLAYING and not any_state) or _chain_box == null or OS.has_environment("NOSLOT"):
+		return false
+	if Game.boss_fight_on() or (_boss_box != null and _boss_box.visible):
+		return false
+	return race_bar == null or not race_bar.visible
+
+
+## (v717) Puts the words in the chain plate, sized to fit between the portrait and the pause
+## button (long ones shrink a little).
+func _slot_set(text: String, col: Color) -> void:
+	# (the room plate just above already says "Room 2/5": the slot keeps only the wave)
+	if text.begins_with("Room ") and text.contains("·"):
+		text = text.get_slice("·", 1).strip_edges()
+	_slot_lbl.text = text
+	_slot_lbl.label_settings.font_color = col
+	var vw := get_viewport().get_visible_rect().size.x
+	var room := (vw - SLOT_RIGHT) - SLOT_LEFT - 30.0
+	var f: Font = _slot_lbl.label_settings.font if _slot_lbl.label_settings.font else ThemeDB.fallback_font
+	var outline := float(_slot_lbl.label_settings.outline_size)
+	var fs := 26 if text.length() <= 16 else 23
+	while fs > 16 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline > room:
+		fs -= 1
+	_slot_lbl.label_settings.font_size = fs
+	_slot_w = maxf(CHAIN_PILL_W, f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline + 30.0)
 
 
 ## The callout lane (v392): under the top bar, the boss bar or the race bar, whichever is
