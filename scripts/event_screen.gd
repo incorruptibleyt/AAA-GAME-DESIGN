@@ -88,6 +88,11 @@ func _init() -> void:
 	visible = false
 	_build_main()
 	_build_road()
+	# (v714: the hall goes with the screen; it renders every frame while it stands)
+	visibility_changed.connect(func():
+		if not visible and is_instance_valid(_launch3d):
+			_launch3d.queue_free()
+			_launch3d = null)
 
 
 func _page(parent: Control) -> VBoxContainer:
@@ -242,6 +247,7 @@ func _build_main() -> void:
 	var folded: Array[Control] = [hunt.get_parent(), ch.get_parent()]
 	for f in folded:
 		f.visible = false
+		f.set_meta("fold", true)
 	_more_btn.pressed.connect(func():
 		Sfx.play("click")
 		var open := not folded[0].visible
@@ -397,9 +403,33 @@ func _fill_set(cfg: ConfigFile) -> void:
 		var need := Hud.label("FOUND" if got else ("ON THE ROAD!" if reached else "%s %s" % [Hud.thousands(int(st.at)), Events.word("unit")]), 15, GOLD if got or reached else DIM)
 		need.autowrap_mode = TextServer.AUTOWRAP_OFF
 		v.add_child(need)
+		if _live:
+			# (v714: the piece is the prize; its price on a tap, on a dark tag, for a moment)
+			need.visible = false
+			var tag := StyleBoxFlat.new()
+			tag.bg_color = Color(0.03, 0.02, 0.04, 0.88)
+			tag.set_corner_radius_all(10)
+			tag.content_margin_left = 8
+			tag.content_margin_right = 8
+			need.add_theme_stylebox_override("normal", tag)
+			badge.mouse_filter = Control.MOUSE_FILTER_STOP
+			badge.gui_input.connect(func(ev: InputEvent):
+				if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+					_peek(need))
 	_set_title.text = "%s  %d/4  ·  for every hero" % [Events.word("set").to_upper(), found]
 	_set_stage.show_hero(HeroStyle.dressed(Heroes.get_hero(id), p), found >= 4, CRIMSON)
-	_set_stage.set_active(visible and _main.visible)
+	_set_stage.set_active(visible and _main.visible and not _live)
+
+
+## v714: a piece's price shown for a moment.
+func _peek(l: Label) -> void:
+	Sfx.play("click")
+	l.visible = true
+	l.modulate.a = 1.0
+	var tw := l.create_tween()
+	tw.tween_interval(2.2)
+	tw.tween_property(l, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(func(): l.visible = false)
 
 
 ## Version 608: the prizes waiting on the road, added up: "Moon Crown, 6 Moon Caskets,
@@ -552,9 +582,10 @@ func _build_road() -> void:
 ## Shows the screen, filled from the save (also after a claim or a casket).
 func open_event(cfg: ConfigFile) -> void:
 	skip_launch()   # (one left half-way when the screen closed)
+	var e := Events.current()
+	_set_live(not e.is_empty() and EventLaunch.allowed())
 	visible = true
 	refresh(cfg)
-	var e := Events.current()
 	if e.is_empty() or _road_page.visible:
 		return
 	var key := "%s:%d" % [str(e.get("id", e.get("name", ""))), Events.chapter(e)]
@@ -563,6 +594,44 @@ func open_event(cfg: ConfigFile) -> void:
 		c2.set_value("event_launch", "seen", key)
 		Game.write_save(c2)
 		_start_launch()
+	elif _live:
+		_open_hall(true)
+
+
+## Version 714 (12-critic review of 708, fix 1, critic I: "end the launch on a live page:
+## hall behind, foe and hero on screen, one PLAY, the road as a strip, prizes as objects with
+## numbers on tap"): the event's 3D hall (EventLaunch, `live`) under the page on every visit,
+## the foe looming behind your hero in the set. The page over it keeps the name, the chapter,
+## the four pieces (their prices on a tap), the road, PLAY and the fold; the moon, the hero's
+## small stage, the set's line and the "Ready:" line are gone from it.
+var _live := false
+
+func _set_live(on: bool) -> void:
+	_live = on
+	_moon.visible = not on
+	_banners.visible = not on
+	_set_stage.visible = not on
+	if on:
+		_set_stage.set_active(false)
+	_set_title.visible = not on
+	_road_sub.visible = not on
+	_grown = -1.0
+	if not on and is_instance_valid(_launch3d):
+		_launch3d.queue_free()
+		_launch3d = null
+	_main.modulate.a = 1.0
+
+
+## The hall under the page (`rest`: already where the launch leaves it).
+func _open_hall(rest: bool) -> void:
+	if is_instance_valid(_launch3d):
+		_launch3d.queue_free()
+	_launch3d = EventLaunch.new()
+	_launch3d.live = true
+	_launch3d.at_rest = rest
+	add_child(_launch3d)
+	move_child(_launch3d, _main.get_index())   # (under the page, over the wall)
+	_band()
 
 
 ## Version 656: the launch (see LAUNCH_LEN).
@@ -595,9 +664,12 @@ func _start_launch() -> void:
 	if EventLaunch.allowed():
 		if is_instance_valid(_launch3d):
 			_launch3d.queue_free()
-		_launch3d = EventLaunch.new()
+		if _live:
+			_open_hall(false)
+		else:
+			_launch3d = EventLaunch.new()
+			add_child(_launch3d)
 		_launch3d.fading.connect(func(): _hold_launch = false)
-		add_child(_launch3d)
 		_hold_launch = true
 		_walker.visible = false
 		_launch_t = HOLD_AT
@@ -738,6 +810,8 @@ func show_road() -> void:
 	_main.visible = false
 	_road_page.visible = true
 	_set_stage.set_active(false)
+	if _live and is_instance_valid(_launch3d):
+		_launch3d.rest_on(false)
 	_fill_road(Game._load_save())
 
 
@@ -749,7 +823,9 @@ func back() -> void:
 	if _road_page.visible:
 		_road_page.visible = false
 		_main.visible = true
-		_set_stage.set_active(true)
+		_set_stage.set_active(not _live)
+		if _live and is_instance_valid(_launch3d):
+			_launch3d.rest_on(true)
 	else:
 		visible = false
 		_set_stage.set_active(false)
@@ -1461,6 +1537,9 @@ const HOLD_AT := 1.95
 func _grow_head() -> void:
 	if _head_box == null or _moon == null:
 		return
+	if _live:
+		_grow_live()
+		return
 	var extra := clampf(get_viewport_rect().size.y - 960.0, 0.0, 300.0)
 	if absf(extra - _grown) < 1.0 and _grown >= 0.0:
 		return
@@ -1492,11 +1571,54 @@ func _grow_head() -> void:
 		v.offset_bottom = v.offset_top + 130.0
 
 
+## v714: in a live page the head is the hall's window: as tall as PLAY, the road and the
+## fold under it leave, the four pieces down its sides.
+func _grow_live() -> void:
+	if _scroll == null or _scroll.size.y < 10.0:
+		return
+	var col := _head_box.get_parent() as VBoxContainer
+	var rest := 0.0
+	var n := 0
+	for c in col.get_children():
+		var k := c as Control
+		if k == null or k == _head_box or not k.visible:
+			continue
+		if k.get_meta("fold", false):
+			continue
+		rest += k.get_combined_minimum_size().y
+		n += 1
+	rest += float(n) * float(col.get_theme_constant("separation"))
+	var h := clampf(_scroll.size.y - rest - 6.0, 330.0, 1400.0)
+	if absf(h - _grown) < 1.0:
+		return
+	_grown = h
+	_head_box.custom_minimum_size.y = h
+	for i in _badges.size():
+		var v: VBoxContainer = _badges[i]
+		v.offset_top = (h * 0.2) if i < 2 else (h * 0.2 + maxf(150.0, h * 0.3))
+		v.offset_bottom = v.offset_top + 130.0
+
+
+## v714: tell the hall where the page leaves it showing (under the chapter's tag, down to the
+## head's foot), so the foe's head and the hero's feet stand there.
+func _band() -> void:
+	if not is_instance_valid(_launch3d) or _head_box == null:
+		return
+	var vs := get_viewport_rect().size
+	var r := _head_box.get_global_rect()
+	if vs.y < 10.0 or r.size.y < 10.0:
+		return
+	_launch3d.band = Vector2((r.position.y + 104.0) / vs.y, (r.end.y - 8.0) / vs.y)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_grow_head()
 	_t += delta
+	if _live:
+		_main.modulate.a = move_toward(_main.modulate.a, 0.0 if _hold_launch else 1.0, delta * 4.0)
+		_band()
 	if _launch_t >= 0.0 and not _hold_launch:
 		_launch_step(float(OS.get_environment("LAUNCH_DT")) if OS.is_debug_build() and OS.has_environment("LAUNCH_DT") else delta)
 	if _banners:

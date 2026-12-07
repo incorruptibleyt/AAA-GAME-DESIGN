@@ -72,6 +72,31 @@ var _shake := 0.0
 var _done := {}
 var _fade_sent := false
 var _end_at := -1.0   # a tap: the picture goes at once (0.25 s)
+## Version 714 (12-critic review of 708, fix 1, critic I: "the page under the launch is
+## unchanged: about nine lines of small text"; "end the launch on a live page: the hall behind,
+## foe and hero on screen, one PLAY, the road as a strip, prizes as objects with numbers on
+## tap"): with `live` the picture does not fade at the end. The camera comes down low in the
+## hall, the foe looming behind your hero, and stays there (the fires burning, the snow or the
+## embers blowing, the camera drifting a little) while the event screen's page lands over it.
+## `at_rest` starts it there with no shots (the chapter's launch already seen): the hall is
+## the page's own place on every visit.
+var live := false
+var at_rest := false
+## Where the page leaves the hall showing, as fractions of the screen's height from the top:
+## the foe's head just under `band.x`, the hero's feet on `band.y` (EventScreen sets it).
+var band := Vector2(0.11, 0.6)
+const LIVE_IN := 0.9   # (seconds after FADE_AT for the camera to come down)
+const REST_POS := Vector3(2.4, 1.2, 5.0)   # (close: the hero is the page's face; e1 at 8 m left him 330 px tall)
+const REST_LOOK := Vector3(0.0, 0.6, -6.0)
+## Where the hero's feet and the foe's head fall in that shot on a phone held upright (lab).
+const REST_FEET := 0.663
+const REST_TOP := 0.044
+const REST_LAMP := 1.5   # (the hero's lamp at rest: the set's gold glow washed his face out at 0.9)
+const GUARD := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "2H_Melee_Idle", "rogue": "1H_Ranged_Aiming"}
+var _fov0 := 52.0
+var _fit := Vector2(0.0, 52.0)   # (the tilt up and the fov that fit `band`)
+var _fit_for := Vector2(-1, -1)
+var _age := 0.0
 
 
 ## May the 3D launch play here? (Not in the robot's runs, which time menus.)
@@ -94,11 +119,25 @@ func _ready() -> void:
 	_build_foe()
 	_build_hero()
 	_build_words()
+	if at_rest:
+		live = true
+		t = FADE_AT + LIVE_IN
+		_fade_sent = true
+		_settle()
+		modulate.a = 0.0
 	_pose(0.0)
 
 
 ## Ends it now (a tap, BACK): the picture fades out in a quarter of a second.
 func end_now() -> void:
+	if live:
+		if t < FADE_AT + LIVE_IN:
+			t = FADE_AT + LIVE_IN
+			_settle()
+		if not _fade_sent:
+			_fade_sent = true
+			fading.emit()
+		return
 	if _end_at < 0.0:
 		_end_at = t
 		if not _fade_sent:
@@ -128,6 +167,7 @@ func _build_view() -> void:
 	add_child(_pic)
 	_cam = Camera3D.new()
 	_cam.fov = 52.0 if vs.y > vs.x else 42.0
+	_fov0 = _cam.fov
 	_cam.far = 160.0
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -471,7 +511,14 @@ func _build_hero() -> void:
 	_hero_pivot.add_child(_hero)
 	_hero.build(Heroes.look(_hero_def, true))
 	if _hero_def.has("aura"):
-		_hero.add_child(LookFx.aura_fx(_hero_def.aura, true))
+		# (v714: the page rests on this hero now, so the aura is what the hero stage shows: its
+		# motif and things round them, and only a breath of its column; at full strength the
+		# column stood behind them as a gold glass box and washed them gold)
+		var au: Dictionary = _hero_def.aura.duplicate()
+		au.soft = 0.4 * float(au.get("soft", 1.0))
+		_hero.add_child(LookFx.aura_fx(au, true))
+		if not str(au.get("motif", "")) in ["souls", "skulls"]:
+			_hero.add_child(Fx.aura_motif(au, 1.0, true))
 	var col: Color = _hero_def.get("ring", _pal.main)
 	_ring = LookFx.ring(col, _hero_def.get("ring2"), str(_hero_def.get("ring_fx", "flow")), 1.25, 0.5, 1.0, int(_hero_def.get("ring_tier", 0)))
 	_ring.position = HERO_AT + Vector3(0, 0.03, 0)
@@ -643,11 +690,23 @@ static func _along(keys: Array, at: float) -> Array:
 func _pose(delta: float) -> void:
 	var s := _along(SHOTS_A if t < CUT else SHOTS_B, t)
 	var pos: Vector3 = s[0]
+	var look: Vector3 = s[1]
+	var rest := smoothstep(FADE_AT, FADE_AT + LIVE_IN, t) if live else 0.0
+	if rest > 0.0:
+		var drift := Vector3(0.3 * sin(t * 0.21), 0.08 * sin(t * 0.33), 0.0)
+		pos = pos.lerp(REST_POS + drift, rest)
+		look = look.lerp(REST_LOOK, rest)
 	if _shake > 0.001:
 		pos += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake
 		_shake = move_toward(_shake, 0.0, delta * 1.4)
 	_cam.position = pos
-	_cam.look_at(s[1])
+	_cam.look_at(look)
+	if rest > 0.0:
+		if band != _fit_for:
+			_fit_for = band
+			_fit = _fit_band()
+		_cam.rotate_object_local(Vector3.RIGHT, _fit.x * rest)
+		_cam.fov = lerpf(_fov0, _fit.y, rest)
 	# the foe: out of the haze to its mark, then the roar
 	var w := clampf((t - 0.6) / (ROAR - 0.1 - 0.6), 0.0, 1.0)
 	_foe_pivot.position.z = lerpf(FOE_FROM, FOE_TO, 1.0 - pow(1.0 - w, 1.6))
@@ -667,6 +726,7 @@ func _pose(delta: float) -> void:
 	_column_mat.albedo_color = Color(_pal.glow.lerp(_pal.light, 0.4), 0.2 * sin(c * PI))   # (lab 1: 0.55 of white burned the hero out)
 	if _hero_lamp:
 		_hero_lamp.visible = t >= CUT
+		_hero_lamp.light_energy = lerpf(0.9, REST_LAMP, rest)
 	_column.scale = Vector3(1.0 - 0.5 * c, 1.0, 1.0 - 0.5 * c)
 
 
@@ -701,10 +761,18 @@ func _process(delta: float) -> void:
 	var a := 1.0 - smoothstep(FADE_AT, LEN, t)
 	if _end_at >= 0.0:
 		a = minf(a, 1.0 - clampf((t - _end_at) / 0.25, 0.0, 1.0))
+	_age += d
+	if live:
+		a = smoothstep(0.0, 0.3, _age) if at_rest else 1.0
 	modulate.a = a
 	if not _fade_sent and t >= FADE_AT:
 		_fade_sent = true
 		fading.emit()
+	if live:
+		if t >= LEN and not _done.has("end"):
+			_done.end = true
+			finished.emit()
+		return
 	if t >= LEN or (_end_at >= 0.0 and t >= _end_at + 0.25):
 		set_process(false)
 		finished.emit()
@@ -735,5 +803,52 @@ func _once() -> void:
 	if t >= CUT + 0.7 and not _done.has("guard"):
 		_done.guard = true
 		if _hero:
-			var guard := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "2H_Melee_Idle", "rogue": "1H_Ranged_Aiming"}
-			_hero.play_named(str(guard.get(str(_hero_def.get("id", "")), "Idle")))
+			_hero.play_named(str(GUARD.get(str(_hero_def.get("id", "")), "Idle")))
+
+
+## v714: everything where the launch leaves it, at once and quietly (a tap, or at rest).
+func _settle() -> void:
+	for k in ["roar", "idle", "hero", "guard"]:
+		_done[k] = true
+	_shake = 0.0
+	_hero_pivot.visible = true
+	_ring.visible = true
+	if _q:
+		_q.play_named("2H_Melee_Idle" if frost else "Idle")
+	if _hero:
+		_hero.play_named(str(GUARD.get(str(_hero_def.get("id", "")), "Idle")))
+
+
+## v714: the picture paused (the road page over it) or going again.
+func rest_on(on: bool) -> void:
+	visible = on
+	set_process(on)
+	if _vp:
+		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+
+
+## v714: the tilt (up) and the fov that put the rest shot's foe head on band.x and the hero's
+## feet on band.y. Turning the camera moves the whole picture without parallax, and the fov
+## sizes it; a small search over both is plenty.
+func _fit_band() -> Vector2:
+	var t0 := tan(deg_to_rad(_fov0) * 0.5)
+	var feet := atan((0.5 - REST_FEET) * 2.0 * t0)
+	var top := atan((0.5 - REST_TOP) * 2.0 * t0)
+	var best := Vector2(0.0, _fov0)
+	var err := INF
+	var span := Vector2(0.5, 25.0)
+	for pass_i in 3:
+		var c := best
+		for i in 21:
+			for j in 21:
+				var phi := c.x + span.x * (i / 10.0 - 1.0)
+				var fov := clampf(c.y + span.y * (j / 10.0 - 1.0), 28.0, 80.0)
+				var th := tan(deg_to_rad(fov) * 0.5)
+				var yf := 0.5 - tan(feet - phi) / (2.0 * th)
+				var yt := 0.5 - tan(top - phi) / (2.0 * th)
+				var e := (yf - band.y) * (yf - band.y) + (yt - band.x) * (yt - band.x)
+				if e < err:
+					err = e
+					best = Vector2(phi, fov)
+		span *= 0.2
+	return best
