@@ -10,6 +10,7 @@ extends RefCounted
 ##   Sandfall Tomb: sand pours onto the coffin.    Drowned Vault: the dragon pours, the basin ripples.
 ##   Amethyst Mine: the turntable turns the cart.  Library: loose pages flutter round the book.
 ##   Foundry: the forge hammer strikes, sparks fly. Starfall Abyss: the caught star spins.
+##   Furnace Catacomb (v704): the crucible's melt spits sparks, molten drops fall from its lip.
 ## Places are in the sculpt's own metres (before CentrePiece's scale; tools/blender/piece_prep.py
 ## stands each sculpt on y = 0 with its front to +z, and prints where its glowing parts are).
 
@@ -24,6 +25,7 @@ const LIGHT := {
 	"library": [Vector3(0.0, 1.4, 0.7), Color(1.0, 0.85, 0.5), 1.8, "flicker"],
 	"foundry": [Vector3(0.05, 1.6, 0.2), Color(1.0, 0.55, 0.2), 2.6, "flicker"],
 	"abyss": [Vector3(-0.04, 1.2, 0.35), Color(1.0, 0.85, 0.5), 2.4, "breathe"],
+	"furnace": [Vector3(0.0, 1.45, 0.2), Color(1.0, 0.45, 0.12), 2.8, "flicker"],
 }
 ## On Low, where the halo glows instead of the light (its strength): the piece's glowing part,
 ## never over a pale face (v638: a halo on the throne's skull turned it flat white).
@@ -32,7 +34,7 @@ const HALO := {
 	"water": [Vector3(0.0, 1.3, 0.7), 0.45], "fungus": [Vector3(0.0, 2.1, 0.35), 0.55],
 	"sand": [Vector3(0.0, 1.5, 0.5), 0.3], "mine": [Vector3(0.0, 1.6, 0.2), 0.55],
 	"library": [Vector3(-0.03, 2.15, 0.1), 0.4], "foundry": [Vector3(0.05, 1.4, 0.2), 0.55],
-	"abyss": [Vector3(-0.04, 1.2, 0.35), 0.55],
+	"abyss": [Vector3(-0.04, 1.2, 0.35), 0.55], "furnace": [Vector3(0.0, 1.3, 0.15), 0.55],
 }
 ## The throne's candles (bone), the coal bed's flames (ember).
 const CANDLES := [Vector3(0.78, 1.17, 0.29), Vector3(-0.8, 1.17, 0.29)]
@@ -46,6 +48,8 @@ const BOOK := Vector3(-0.03, 1.95, 0.0)    # the open book on the lectern
 const IRON := Vector3(0.044, 1.173, -0.019)   # the hot iron on the anvil (foundry)
 const STAR := Vector3(-0.04, 1.18, -0.05)  # the caught star (abyss)
 const CRYSTALS := Vector3(0.0, 1.3, 0.0)   # the cart's crystals (mine)
+const MELT := Vector3(-0.01, 1.25, 0.15)    # the crucible's molten iron (furnace, v704)
+const LIP := Vector3(-0.04, 1.14, 0.66)     # its pouring lip, where the drip hangs
 
 const P = preload("res://scripts/props.gd")
 
@@ -88,6 +92,10 @@ static func add(n: Node3D, mi: MeshInstance3D, kind: String) -> void:
 			_hammer(n, IRON * s, s)
 		"abyss":
 			_star(n, STAR * s, s)
+		"furnace":
+			# (v704) the melt spits sparks, and drops of molten iron fall from the lip
+			_sparks(n, MELT * s, 0.45 * s, Color(1.0, 0.55, 0.15), 16, 1.5, Vector3.UP * 1.3, 0.1)
+			_sparks(n, LIP * s, 0.04, Color(1.0, 0.62, 0.2), 4, 0.7, Vector3.ZERO, 0.11, 6.0)
 
 
 # ------------------------------------------------------------------ the light

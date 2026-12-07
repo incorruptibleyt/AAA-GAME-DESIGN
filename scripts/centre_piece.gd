@@ -17,6 +17,8 @@ static var _made := {}
 ## Builds the place's piece standing on top of the dais at `p` (the dais's top). Returns
 ## false where the place has none (the caller puts the place's pillar there instead).
 static func build(parent: Node3D, p: Vector3, kind: String) -> bool:
+	if P._furnace():
+		kind = "furnace"   # (v704: the furnaces' own sculpted crucible)
 	var sc := sculpt(kind)
 	var mesh: Mesh = sc[0] if sc.size() > 0 else piece(kind)
 	if mesh == null:
@@ -54,10 +56,13 @@ static func build(parent: Node3D, p: Vector3, kind: String) -> bool:
 ## beside sculpted bosses"): each place's piece is a sculpt now, made like the bosses (a
 ## painted concept of the old piece, then image-to-3D; tools/blender/piece_prep.py fits it to
 ## the old piece's size and polish_tex.py cleans its paint and makes its glow map), with its
-## own light and one moving part (PieceLife). The Furnace Catacomb keeps its built crucible;
-## `codepieces` on the command line shows the old built pieces, for side-by-side pictures.
+## own light and one moving part (PieceLife). `codepieces` on the command line shows the old
+## built pieces, for side-by-side pictures.
+## Version 704 (review of 686, fix 6: "floor 12 still has an old code-shape centre piece, a flat
+## red octagon cauldron"): the Furnace Catacomb's crucible is sculpted too, hung between iron
+## posts with its tipping wheel, brimming with molten iron that bubbles and drips.
 const SCULPT := "res://art/original/pieces/piece_%s.glb"
-const SCULPT_GLOW := {"ember": 1.3, "water": 0.35, "fungus": 1.5, "mine": 1.2, "library": 0.6, "foundry": 1.6, "abyss": 0.9}
+const SCULPT_GLOW := {"ember": 1.3, "water": 0.35, "fungus": 1.5, "mine": 1.2, "library": 0.6, "foundry": 1.6, "abyss": 0.9, "furnace": 1.6}
 static var _sculpt_kind := ""
 static var _sculpt := []
 
@@ -65,7 +70,7 @@ static var _sculpt := []
 ## [mesh, materials] of `kind`'s sculpt, or [] (none, or the furnace). Only the place in play
 ## is kept, so a run never holds more than one sculpt's textures.
 static func sculpt(kind: String) -> Array:
-	if P._furnace() or "codepieces" in OS.get_cmdline_user_args():
+	if "codepieces" in OS.get_cmdline_user_args():
 		return []
 	if kind == _sculpt_kind:
 		return _sculpt

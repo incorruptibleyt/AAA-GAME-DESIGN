@@ -33,7 +33,7 @@ const PLANS := {
 	"library": ["shelf_maze", "reading_hall"],
 	"foundry": ["belts", "coolant"],
 	"abyss": ["twin_bridges", "fallen_plates"],
-	"furnace": ["causeway", "lava_fork"],
+	"furnace": ["casting_floor", "lava_fork"],
 }
 
 ## Row 0 is the far end (the door, column 4); the hero comes in at row 11, column 4.
@@ -159,6 +159,25 @@ const MASKS := {
 		".........",
 		"PPPPPP===",
 		"PPPPPP===",
+		".........",
+		".........",
+		".........",
+		".........",
+		".........",
+	],
+	# Version 704 (review of 686, fix 6: "floor 12's room 2 repeats floor 3's causeway"): the
+	# Furnace Catacomb's casting floor, rows of ingot moulds full of molten glass, lanes between.
+	"casting_floor": [
+		".........",
+		".........",
+		".P.P.P.P.",
+		".P.P.P.P.",
+		".........",
+		"..P.P.P..",
+		"..P.P.P..",
+		".........",
+		".P.P.P.P.",
+		".P.P.P.P.",
 		".........",
 		".........",
 		".........",
