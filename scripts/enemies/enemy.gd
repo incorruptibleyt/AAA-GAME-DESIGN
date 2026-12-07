@@ -285,6 +285,8 @@ func _liven(delta: float) -> void:
 		visual.position.y = MENDER_FLOAT + sin(_live_t * 2.2) * 0.09   # (v508: it floats; no steps)
 	visual.rotation.x = -0.17 * _live_step + 0.3 * _live_rear - _hunch
 	visual.rotation.z = sin(_live_t * 4.25 * _gait) * 0.09 * _live_step + _lean
+	if elite and _tell_kind == "" and _m2_run <= 0.0:
+		_elite_idle(1.0 - _live_step)
 	if walk_style != "" and elite_move != "mender":
 		_walk_style(delta)
 	if _recoil_left > 0.0:
@@ -325,6 +327,34 @@ func _liven(delta: float) -> void:
 		if _thrown_left <= 0.0 and not dead:
 			Fx.dust(global_position, 10)
 			Fx.dust_ring(global_position, Color(0.75, 0.7, 0.66, 0.6), 1.3, 18, 0.4)   # (v494: lands in a ring of dust)
+
+
+## Version 707 (12-critic review of 686, fix 5: "plus an idle with character"): standing, each
+## elite kind moves its own way, so it reads before it acts: the Fury's shoulders heave with
+## each snorting breath, the Burst rocks on its feet like the keg it is, the Splitter's two
+## halves twitch against each other, the Mender sways with its lantern, the Warded shifts its
+## weight behind its shield. `k`: how still it stands (1 = standing, 0 = on the move).
+func _elite_idle(k: float) -> void:
+	if k <= 0.01:
+		return
+	var t := _live_t
+	match elite_move:
+		"fury":
+			var br := pow(absf(sin(t * 3.1)), 3.0)
+			visual.rotation.x += (0.12 * br - 0.04) * k
+			visual.position.y += 0.06 * br * k
+		"burst":
+			visual.rotation.z += 0.11 * sin(t * 2.7) * k
+			visual.position.y += 0.035 * absf(sin(t * 5.4)) * k
+		"split":
+			var ph := fmod(t, 1.9)
+			if ph < 0.24:
+				visual.rotation.z += sin(ph / 0.24 * PI * 3.0) * 0.16 * k
+		"mender":
+			visual.rotation.z += 0.07 * sin(t * 1.7) * k
+		"ward":
+			visual.rotation.z += 0.05 * sin(t * 1.3) * k
+			visual.rotation.x += 0.04 * sin(t * 2.6) * k
 
 
 ## v604: how long a hit's snap back lasts, and how far it tips the skeleton (radians).
@@ -697,9 +727,11 @@ const TELL_POSES := {
 const WIND_TIME := 0.4
 const WIND_SHAPE := {
 	"fury": [Vector3(1.26, 1.14, 1.26), 0.28, 0.0, 0.0],     # swelling, chest out
-	"leap": [Vector3(1.28, 0.64, 1.28), -0.38, 0.3, 0.0],    # a deep crouch, drawn back to spring
-	"toss": [Vector3(1.06, 1.08, 1.06), 0.55, 0.32, 0.0],    # rearing back, the keg held high behind
-	"shards": [Vector3(1.36, 0.9, 1.36), 0.0, 0.0, 0.0],     # bulging, about to burst apart
+	# (v707, review of 686, fix 5: "one hand-keyed signature move per elite with 25-30% squash
+	# and stretch"; "a wind-up that changes the shape seen from above": wider, lower, further)
+	"leap": [Vector3(1.42, 0.56, 1.42), -0.52, 0.45, 0.0],   # squashed low and wide, horns forward
+	"toss": [Vector3(0.88, 1.24, 0.88), 0.4, 0.22, 0.14],    # drawn up tall, the keg lifted overhead
+	"shards": [Vector3(1.46, 0.86, 1.46), 0.0, 0.0, 0.0],    # bulging round its glowing crack
 	"flare": [Vector3(0.9, 1.24, 0.9), 0.18, 0.0, 0.22],     # drawn up tall, lifting, the lantern high
 	"mend": [Vector3(0.9, 1.18, 0.9), 0.14, 0.0, 0.16],
 	"ward": [Vector3(1.18, 0.82, 1.18), -0.2, 0.12, 0.0],    # set low behind the shield
@@ -728,6 +760,10 @@ func _tell(kind: String) -> void:
 		visual.scale = _vis_scale
 	_stamped = false
 	match kind:
+		"toss":
+			_lift_keg()
+		"shards":
+			_open_crack()
 		"fury":
 			Sfx.play("roar", 0.22, 0.75)   # (a low growl first; the roar comes when it breaks loose)
 		"mend":
@@ -772,6 +808,24 @@ func _tell_tick(delta: float) -> void:
 			Sfx.play("slam", 0.25, 1.3)
 			Game.shake(0.05)
 	match _tell_kind:
+		"toss":
+			# (v707) the lifted keg's fuse spits a fountain of sparks, faster as it burns down
+			if is_instance_valid(_held_keg):
+				var fz := _held_keg.get_node_or_null("Fuse") as Node3D
+				if fz:
+					if randf() < delta * (30.0 + 50.0 * k):
+						Fx.sparks(fz.global_position, Color(1.0, 0.82, 0.32))
+					fz.scale = Vector3.ONE * (1.4 + 0.9 * k + 0.4 * sin(_tell_t * 40.0))
+		"shards":
+			# (v707) the crack down its middle glows and opens wider as it builds
+			if is_instance_valid(_crack):
+				var e2 := 1.0 - pow(1.0 - clampf(_tell_t / WIND_TIME, 0.0, 1.0), 2.0)
+				_crack.scale = Vector3(lerpf(0.3, 1.0, e2) * (0.85 + 0.15 * sin(_tell_t * 37.0)), 1.0, 1.0)
+				for g in _crack_glow:
+					if is_instance_valid(g[0]):
+						(g[0] as StandardMaterial3D).emission_energy_multiplier = g[1] * (1.0 + 3.2 * e2 * (0.8 + 0.2 * sin(_tell_t * 31.0)))
+				if randf() < delta * 20.0:
+					Fx.magic(center() + Vector3(0, randf_range(-0.4, 0.5), 0), col, 1)
 		"fury":
 			if randf() < delta * 24.0:
 				Fx.magic(center() + Vector3(randf_range(-0.4, 0.4), 0.3, randf_range(-0.4, 0.4)), col, 1)
@@ -827,6 +881,8 @@ func _mend_wanted() -> bool:
 func _elite_tick(delta: float) -> void:
 	if _tell_kind != "":
 		_tell_tick(delta)
+	elif _held_keg != null or _crack != null:
+		_drop_held()   # (v707: a wind-up cut short leaves nothing hanging in the air)
 	if _tag and not _tag.visible:
 		# Version 296: the tag only until this kind of elite has been explained once.
 		# v497 (review of 489, fix 8, "fewer words in fights"): and only on the first elite of
@@ -1079,6 +1135,9 @@ const SECOND_FIRST := Vector2(2.5, 4.5)    # seconds before the first one
 const SECOND_EVERY := Vector2(5.5, 7.5)    # and between them
 const M2_LEAP_R := 1.5
 const LEAP_TIME := 0.42
+## (v707) the Fury's body in flight, and as it lands (times its own size)
+const LEAP_STRETCH := Vector3(0.78, 1.34, 0.78)
+const LEAP_SLAM := Vector3(1.46, 0.58, 1.46)
 const TOSS_R := 1.6
 const TOSS_FLY := 0.6
 const SHARD_LEN := 6.5
@@ -1171,6 +1230,8 @@ func _second_go(kind: String) -> void:
 			_m2_from = global_position
 			_m2_run = LEAP_TIME
 			_flinch_left = maxf(_flinch_left, LEAP_TIME + 0.25)
+			if _scale_tw:
+				_scale_tw.kill()   # (v707: the flight's own stretch below, not the release's)
 			Sfx.play("roar", 0.3, 1.4)
 			Fx.dust_ring(global_position, Color(0.78, 0.72, 0.64, 0.7), 1.2, 16, 0.3)   # (v674: the push off)
 			_leap_shadow()
@@ -1183,6 +1244,9 @@ func _second_go(kind: String) -> void:
 		"shards":
 			if visual:
 				visual.attack(true)
+			if is_instance_valid(_crack):
+				Fx.impact(center(), col, 1.4)   # (v707: the crack bursts open and the shards fly out of it)
+			_drop_held()
 			_shards_go(col)
 		"flare":
 			pass   # (the floor ring's own callback throws them back)
@@ -1211,6 +1275,9 @@ func _second_run(delta: float) -> void:
 			if visual:
 				visual.position.y += sin(k * PI) * 1.6
 				visual.rotation.x -= 0.5 * sin(k * PI)
+				# (v707) stretched thin and long as it flies, back to its size as it comes down
+				if _vis_scale != Vector3.ZERO:
+					visual.scale = _vis_scale * Vector3.ONE.lerp(LEAP_STRETCH, sin(minf(k * 1.25, 1.0) * PI))
 		"bash":
 			var dir: Vector3 = _m2_dirs[0] if not _m2_dirs.is_empty() else -global_basis.z
 			move_by(dir * (BASH_LEN / BASH_TIME) * delta, delta)
@@ -1253,6 +1320,14 @@ func _leap_land(src: String) -> void:
 		return
 	var col: Color = ELITE_MOVES.fury.col
 	var at := global_position
+	# (v707) it slams down: squashed flat and wide for a moment, then springs back up
+	if visual and _vis_scale != Vector3.ZERO:
+		if _scale_tw:
+			_scale_tw.kill()
+		_scale_tw = visual.create_tween()
+		_scale_tw.tween_property(visual, "scale", _vis_scale * LEAP_SLAM, 0.05)
+		_scale_tw.tween_interval(0.07)
+		_scale_tw.tween_property(visual, "scale", _vis_scale, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Fx.shockwave(at, col, M2_LEAP_R * 2.0, 0.45)
 	Fx.dust_ring(at, Color(0.8, 0.72, 0.62, 0.8), M2_LEAP_R * 1.4, 26, 0.45)
 	Fx.floor_cracks(at, col, M2_LEAP_R, 1.2)
@@ -1262,8 +1337,24 @@ func _leap_land(src: String) -> void:
 
 
 func _toss_keg(col: Color) -> void:
-	# Version 674 (12-critic review of 662, fix 2: "the Burst lobs a real keg with a sparking
-	# fuse"): a wooden keg with two iron bands and a lit fuse (it was a brown ball).
+	var keg := _make_keg()
+	var room: Node = Room.current if is_instance_valid(Room.current) else get_parent()
+	room.add_child(keg)
+	var a := global_position + Vector3.UP * (center_height * 1.15)
+	if is_instance_valid(_held_keg):
+		a = _held_keg.global_position   # (v707: thrown from over its head, where it was lifted)
+		_held_keg.queue_free()
+		_held_keg = null
+	var b := _m2_to + Vector3.UP * 0.3
+	keg.global_position = a
+	var tw := keg.create_tween()
+	tw.tween_method(_keg_fly.bind(keg, a, b, col), 0.0, 1.0, TOSS_FLY)
+	tw.tween_callback(keg.queue_free)
+
+
+## Version 674 (12-critic review of 662, fix 2: "the Burst lobs a real keg with a sparking
+## fuse"): a wooden keg with two iron bands and a lit fuse (it was a brown ball).
+static func _make_keg() -> MeshInstance3D:
 	var keg := MeshInstance3D.new()
 	var sm := CylinderMesh.new()
 	sm.top_radius = 0.31
@@ -1283,14 +1374,82 @@ func _toss_keg(col: Color) -> void:
 	var tip := U.sphere(keg, 0.08, U.unlit(Color(1.0, 0.85, 0.35)), Vector3(0, 0.53, 0))
 	tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tip.name = "Fuse"
-	var room: Node = Room.current if is_instance_valid(Room.current) else get_parent()
-	room.add_child(keg)
-	var a := global_position + Vector3.UP * (center_height * 1.15)
-	var b := _m2_to + Vector3.UP * 0.3
-	keg.global_position = a
-	var tw := keg.create_tween()
-	tw.tween_method(_keg_fly.bind(keg, a, b, col), 0.0, 1.0, TOSS_FLY)
-	tw.tween_callback(keg.queue_free)
+	return keg
+
+
+## Version 707 (12-critic review of 686, fix 5: "the Burst lifts its keg overhead with a big
+## fuse spark"; "the Burst's keg doesn't show from the camera"): over its wind-up the Burst
+## swings a keg up from behind its back to high over its head, the fuse fizzing, and throws
+## it from there.
+var _held_keg: Node3D
+## (v707) the Splitter's crack: a slab of light down its middle that opens as it winds up
+var _crack: Node3D
+var _crack_glow: Array = []   # [material, its own glow] of the sculpt, while the crack burns
+
+func _lift_keg() -> void:
+	_drop_held()
+	var keg := _make_keg()
+	add_child(keg)
+	keg.scale = Vector3.ONE * 1.2
+	# (over its real head: a sculpted Burst stands well over center_height * 2, and the wind-up
+	# stretches it a quarter taller again)
+	var head := (_tag_over - 0.5) if _tag_over > 0.0 else center_height * 2.0
+	var top := head * 1.06 + 0.22   # (just over the skull: higher, it left the top of the screen)
+	keg.position = Vector3(0, center_height * 1.1, -0.45)
+	keg.rotation.x = 0.9
+	var tw := keg.create_tween().set_parallel(true)
+	tw.tween_property(keg, "position", Vector3(0, top, -0.08), WIND_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(keg, "rotation:x", 0.0, WIND_TIME)
+	_held_keg = keg
+	Sfx.play("ignite", 0.35, 1.3)   # (the fuse catches)
+
+
+func _open_crack() -> void:
+	_drop_held()
+	var col: Color = ELITE_MOVES.split.col
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.no_depth_test = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(col.r, col.g, col.b, 0.9)
+	m.albedo_texture = U.soft_circle()
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.34, center_height * 2.6)
+	q.mesh = qm
+	q.material_override = m
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.position = Vector3(0, center_height * 1.15, 0.25)
+	q.scale = Vector3(0.3, 1.0, 1.0)
+	add_child(q)
+	_crack = q
+	# and the cracks painted into its sculpted body (the glow map) blaze up with it
+	_crack_glow.clear()
+	for mi in (visual.find_children("*", "MeshInstance3D", true, false) if visual else []):
+		var g := mi as MeshInstance3D
+		if g.mesh == null or not g.visible:
+			continue
+		for i in g.mesh.get_surface_count():
+			var sm := g.get_surface_override_material(i) as StandardMaterial3D
+			if sm and sm.emission_enabled:
+				_crack_glow.append([sm, sm.emission_energy_multiplier])
+	Sfx.play("crack", 0.3, 1.25)
+
+
+## Puts down whatever a wind-up left in its hands (a cancelled or finished move, or death).
+func _drop_held() -> void:
+	if is_instance_valid(_held_keg):
+		_held_keg.queue_free()
+	_held_keg = null
+	if is_instance_valid(_crack):
+		_crack.queue_free()
+	_crack = null
+	for g in _crack_glow:
+		if is_instance_valid(g[0]):
+			(g[0] as StandardMaterial3D).emission_energy_multiplier = g[1]
+	_crack_glow.clear()
 
 
 ## (v674: was 2.4 from higher up, which carried the keg off the top of the screen)
@@ -3125,6 +3284,7 @@ func _on_death() -> void:
 		(_parts.halo as Node3D).visible = false
 	if _parts.has("plates"):
 		(_parts.plates as Node3D).visible = false
+	_drop_held()   # (v707: a keg held up or a crack opening goes with it)
 	if _pool:
 		_pool.visible = false
 	# An elite's last move (not when it crumbles because its boss fell). Before the game
