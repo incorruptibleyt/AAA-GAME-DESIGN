@@ -2037,9 +2037,16 @@ static func charm(c: Dictionary, ink: Color, ink2: Color, scale := 1.0) -> Multi
 
 ## A Master aura's trail of light (motif) with its charm, if it has one: what a hero on a
 ## stage, in a run or in a Bone Drop wears.
-static func aura_motif(aura: Dictionary, size := 1.0) -> CPUParticles3D:
+## `things` (v713, on a stage): the charm, or the look's own things, as solid objects
+## (AuraThings) instead of the flat charm, and half the sparkles under them.
+static func aura_motif(aura: Dictionary, size := 1.0, things := false) -> CPUParticles3D:
 	var p := motif(str(aura.get("motif", "wisps")), aura.get("spark", Color.WHITE), size)
-	if aura.has("charm"):
+	if things and AuraThings.has_things(aura):
+		var th := AuraThings.make(aura, size)
+		th.position = -p.position   # (counted from the feet, as the charm is)
+		p.add_child(th)
+		p.amount = maxi(4, p.amount / 2)
+	elif aura.has("charm"):
 		var ink: Color = aura.get("ink", Color.WHITE)
 		var ch := charm(aura.charm, ink, aura.get("ink2", aura.get("spark", ink)), 1.1 if size > 1.2 else 1.0)
 		ch.position = -p.position   # (the motif's emitter stands a little off the floor; the charm counts from the feet)

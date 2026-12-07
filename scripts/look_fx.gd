@@ -196,8 +196,10 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		# (v477, review of 469 fix 9: a souls aura's column is faint; the souls themselves rise
 		# round the hero instead. The full column washed the hero gold: "hero painted gold".)
 		# (v503, review of 499 fix 4: none at all for souls; even at 0.16 it fogged the hero gold)
+		# (v713, review of 708 fix 1: "auras as real objects, not colour washes": with its
+		# things round the hero (AuraThings) the column is only a breath of its colour)
 		if not souls:
-			root.add_child(shell(ink, ink2, 0.46 * k, int(sh[1]), 0.9, 2.3 + 0.15 * g))
+			root.add_child(shell(ink, ink2, 0.46 * k * (0.3 if AuraThings.has_things(aura) else 1.0), int(sh[1]), 0.9, 2.3 + 0.15 * g))
 	else:
 		root.add_child(shell(ink, ink2, 0.09 * k, int(sh[1]), 0.95, 1.9))   # (v197: 0.15; the shared egg-shaped shell was the loudest part of every aura)
 	if not aura.get("sigil", false):

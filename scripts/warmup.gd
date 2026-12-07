@@ -223,7 +223,12 @@ static func run(core := false, from := 0) -> bool:
 			# Version 607: the Mastery auras' charms (one shader for all of them).
 			var cm := Fx.charm({"form": "sun", "move": "orbit"}, Color.CYAN, Color.WHITE)
 			holder.add_child(cm)
-			cm.position = at + Vector3(0, 0.3, 5.2))
+			cm.position = at + Vector3(0, 0.3, 5.2)
+			# Version 713: an aura's things in the round (solid, glass bubbles, see-through wings).
+			for kind in 3:
+				var th := AuraThings.make({"ink": Color.CYAN, "motif": ["sun", "bubbles", "fireflies"][kind]})
+				holder.add_child(th)
+				th.position = at + Vector3(kind - 1.0, 0.0, 6.2))
 
 	# The Heroes/Style pedestal and the Bone Drop chest: each has its own little 3D world with
 	# its own lights, so their shaders differ from the room's (version 119: the first reveal

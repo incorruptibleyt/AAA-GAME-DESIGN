@@ -200,6 +200,8 @@ func _send(cbs: Array, tex: Texture2D) -> void:
 ## Version 625 (12-critic review of 609, fix 4: "crop aura cards on a charm three times
 ## bigger"): how much bigger an aura's charm stands on its card (it was 1.15).
 const CARD_CHARM := 2.6
+## (v713) how much bigger an aura's things stand on its card (solid, at 2.6 they hid the hero).
+const CARD_THINGS := 1.7
 
 
 func _path(k: String) -> String:
@@ -323,17 +325,19 @@ func _take(job: Array) -> void:
 		_take_prize(k, slot.substr(6))
 		return
 	var v := CharacterVisual.new()
+	var th: AuraThings = null
 	v.outline_me = true
 	v.aura_boost = 1.8
 	_pivot.add_child(v)
 	v.build(Heroes.look(def, true))
 	if def.has("aura") and slot == "aura":
 		v.add_child(LookFx.aura_fx(def.aura, true))
-		if def.aura.has("charm"):
+		th = AuraThings.make(def.aura, CARD_THINGS)
+		if th != null:
 			# (Version 607, review of 598 fix 9: "five near-identical aura tiles": each aura's own
 			# charm, its moons, drops, swords or axes, stands round the hero on its card too)
-			var ch := Fx.charm(def.aura.charm, def.aura.get("ink", Color.WHITE), def.aura.get("ink2", def.aura.get("spark", Color.WHITE)), CARD_CHARM)
-			v.add_child(ch)
+			# (v713: as solid things, AuraThings, and the looks with no charm get theirs too)
+			v.add_child(th)
 		if not def.aura.get("sigil", false):
 			# (Version 362: the aura's own mark on the floor, again and bolder: on a small card
 			# it is what tells one aura from the next.)
@@ -395,6 +399,8 @@ func _take(job: Array) -> void:
 		var n := Array(OS.get_environment("LS_FRAME").split(",")).map(func(x: String) -> float: return float(x))
 		f = [Vector3(n[0], n[1], n[2]), Vector3(n[3], n[4], n[5])]
 	_cam.transform = Transform3D(Basis.looking_at(f[1] - f[0]), f[0])
+	if th != null:
+		th.pose_now()   # (v713: turned to this camera, and off the face, before the picture)
 	if slot == "hold" and not shield:
 		# v496 (review of 489, fix 7, "weapon tiles are slivers"): the camera is tipped so the
 		# weapon lies corner to corner across the card (three-quarters), and the card is cut

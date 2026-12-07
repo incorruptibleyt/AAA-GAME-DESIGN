@@ -1648,7 +1648,7 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 	_frame_camera(tall)
 	if def.has("aura"):
 		if str(def.aura.get("motif", "")) != "souls":   # (v477: souls rise as real souls on the pedestal, LookFx.soul_rise)
-			_visual.add_child(Fx.aura_motif(def.aura))   # a Master aura's trail of light (v607: with its charm)
+			_visual.add_child(Fx.aura_motif(def.aura, 1.0, true))   # a Master aura's trail of light (v607: with its charm; v713: its things, solid)
 		if def.aura.get("sigil", false):
 			CryptSigil.make(_visual, 2.6, 1.2)   # the Crypt King's sigil on the pedestal
 		_visual.add_child(LookFx.aura_fx(def.aura, true))
