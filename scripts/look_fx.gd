@@ -1091,6 +1091,8 @@ uniform vec4 glow : source_color = vec4(0.0);
 uniform vec4 book : source_color = vec4(0.0);
 uniform float rough = 0.5;
 uniform float metal = 0.0;
+const float STEEL_FROM = 0.35;
+const float STEEL_FACE = 0.42;
 varying vec3 mpos;
 
 void vertex() {
@@ -1203,7 +1205,20 @@ void fragment() {
 		al = al * mix(vec3(0.55, 0.52, 0.6), vec3(1.06, 1.03, 0.96), up);
 		al *= 1.0 - 0.3 * smoothstep(0.45, 0.85, vnoise(mpos * 3.0 + vec3(2.0)));
 		al *= 0.86 + 0.22 * vnoise(mpos * vec3(40.0, 6.0, 40.0));
-		em += c * (0.06 + edge * 0.42) + vec3(1.0, 0.97, 0.9) * sweep * 0.25;
+		// Version 716 (review fix 2: "the weapon is a flat, untextured grey block, and it is
+		// the biggest shape in the picture"): its pale grey is polished steel now, not grey
+		// paint. A face turned to us is dark with the crypt it mirrors and brightens toward its
+		// edges into a cold bevel; a cooler tint and a tighter shine; and the steel no longer
+		// lights itself (that self-light made a white block of it under the title's lamps).
+		float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+		float steel = smoothstep(STEEL_FROM, STEEL_FROM + 0.2, lum) * (1.0 - smoothstep(0.08, 0.16, sat));
+		float bevel = smoothstep(0.04, 0.45, edge);
+		vec3 st = vec3(0.74, 0.79, 0.86) * lum * mix(STEEL_FACE, 1.15, bevel) * mix(0.8, 1.1, up);
+		al = mix(al, st, steel);
+		ro = mix(ro, 0.28, steel);
+		me = mix(me, 0.4, steel);
+		em += c * (0.06 + edge * 0.42) * (1.0 - steel * 0.65) + vec3(1.0, 0.97, 0.9) * sweep * 0.25;
+		em += vec3(0.75, 0.85, 1.0) * steel * bevel * bevel * 0.22;
 	}
 	if (glow.a > 0.5) {
 		// The Glow worn: its colour at the weapon's edges and in the gleam.

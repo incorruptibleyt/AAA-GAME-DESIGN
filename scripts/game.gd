@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-07m"
+const BUILD := "2026-12-07n"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1857,6 +1857,7 @@ func _lobby_looming(on: bool) -> void:
 			_lobby_boss.visible = false
 			_lobby_red.visible = false
 			_lobby_clash.visible = false
+			_lobby_keyart(null, false)
 			if _lobby_chain:
 				_lobby_chain.visible = false
 		_lobby_pillars(false)
@@ -1881,7 +1882,7 @@ func _lobby_looming(on: bool) -> void:
 		_lobby_boss.build(look)
 		_lobby_red = OmniLight3D.new()
 		_lobby_red.light_color = Color(1.0, 0.22, 0.1)
-		_lobby_red.light_energy = 2.5
+		_lobby_red.light_energy = _lk("KRED", LOBBY_RED)
 		_lobby_red.omni_range = 5.5
 		_lobby_red.shadow_enabled = false
 		world.add_child(_lobby_red)
@@ -1899,6 +1900,8 @@ func _lobby_looming(on: bool) -> void:
 	_lobby_boss.visible = vis
 	_lobby_red.visible = vis
 	_lobby_clash.visible = vis
+	if not vis:
+		_lobby_keyart(null, false)
 	_lobby_pillars(vis)
 	if vis:
 		# (v537: on a wide 3:4 phone he stands further out to the side: he was pressed behind
@@ -1943,12 +1946,86 @@ func _lobby_looming(on: bool) -> void:
 		_lobby_clash.global_position = hero.global_position.lerp(_lobby_boss.global_position, 0.45) + Vector3(0, 2.6, 0)
 		_lobby_chain_update(ks)
 		_lobby_king_eyes(ks)
+		_lobby_keyart(ks, true)
 		if _lobby_eye_light != null and is_instance_valid(_lobby_eye_light):
 			var beat := 0.8 + 0.2 * pow(0.5 + 0.5 * sin(t * 2.3), 3.0)
 			_lobby_eye_light.light_energy = _eye_light() * beat
 			for e in _lobby_eyes:
 				if is_instance_valid(e):
 					e.scale = Vector3.ONE * beat
+
+
+## Version 716 (12-critic review of 686/708, fix 2 part b: "the King is dim, red-washed and as
+## bright as the skull wallpaper"; "rebuild the scene as key art, rim-light both"): the title is
+## lit like a poster. A neutral key light falls on the King's face from our side, so his sculpt
+## reads as bone and gold rather than red; a cold light behind him draws his crown and shoulders
+## off the wall; the red behind him is half as strong (2.5 was a red wash over all of him).
+const LOBBY_RED := 1.4
+const LOBBY_KFACE := 1.8
+const LOBBY_KBACK := 24.0
+const LOBBY_HRIM := 9.0
+const LOBBY_KSIDE := -1.2   # (from the hero's side, high: a straight-on key flattened his face and drowned his eyes)
+var _lobby_kface: SpotLight3D
+var _lobby_kback: SpotLight3D
+var _lobby_hrim: SpotLight3D
+
+func _lobby_keyart(ks: Skeleton3D, on: bool) -> void:
+	if _lobby_kface == null:
+		if not on:
+			return
+		_lobby_kface = SpotLight3D.new()
+		_lobby_kface.light_color = Color(1.0, 0.93, 0.84)
+		_lobby_kface.spot_range = 8.0
+		_lobby_kface.spot_angle = 15.0
+		_lobby_kface.spot_attenuation = 0.5
+		_lobby_kface.light_specular = 0.35
+		_lobby_kface.shadow_enabled = false
+		world.add_child(_lobby_kface)
+		_lobby_kback = SpotLight3D.new()
+		_lobby_kback.light_color = Color(0.55, 0.72, 1.0)
+		_lobby_kback.spot_range = 7.0
+		_lobby_kback.spot_angle = 34.0
+		_lobby_kback.spot_attenuation = 0.5
+		_lobby_kback.light_specular = 0.8
+		_lobby_kback.shadow_enabled = false
+		world.add_child(_lobby_kback)
+		# (and the hero: the same cold edge from behind and above, on hair, hat and shoulders, so
+		# they stand off the warm floor the way the King stands off the wall)
+		_lobby_hrim = SpotLight3D.new()
+		_lobby_hrim.light_color = Color(0.6, 0.76, 1.0)
+		_lobby_hrim.spot_range = 6.0
+		_lobby_hrim.spot_angle = 22.0
+		_lobby_hrim.spot_attenuation = 0.4
+		_lobby_hrim.light_specular = 0.8
+		_lobby_hrim.shadow_enabled = false
+		world.add_child(_lobby_hrim)
+	_lobby_kface.visible = on
+	_lobby_kback.visible = on
+	_lobby_hrim.visible = on and hero != null
+	if not on or _lobby_boss == null:
+		return
+	var head := _lobby_boss.global_position + Vector3(0, 3.3 * _lobby_boss_s, 0)
+	var hb := ks.find_bone("head") if ks != null else -1
+	if hb >= 0:
+		head = ks.global_transform * ks.get_bone_global_pose(hb).origin
+	var cam := get_viewport().get_camera_3d()
+	var toward := Vector3(0, 0, 1)
+	if cam != null:
+		toward = cam.global_position - head
+		toward.y = 0.0
+		toward = toward.normalized() if toward.length() > 0.01 else Vector3(0, 0, 1)
+	var right := toward.cross(Vector3.UP).normalized() * -1.0
+	_lobby_kface.light_energy = _lk("KFACE", LOBBY_KFACE) * _lobby
+	_lobby_kface.global_position = head + toward * 3.6 + right * _lk("KSIDE", LOBBY_KSIDE) + Vector3(0, _lk("KHIGH", 1.6), 0)
+	_lobby_kface.look_at(head + Vector3(0, -0.15, 0))
+	_lobby_kback.light_energy = _lk("KBACK", LOBBY_KBACK) * _lobby
+	_lobby_kback.global_position = head - toward * 2.2 + right * _lk("KBSIDE", 1.8) + Vector3(0, _lk("KBHIGH", 0.6), 0)
+	_lobby_kback.look_at(head + Vector3(0, -0.9, 0))
+	if hero != null:
+		var tall := _lobby_hero_tall()
+		_lobby_hrim.light_energy = _lk("HRIM", LOBBY_HRIM) * _lobby
+		_lobby_hrim.global_position = hero.global_position - toward * 2.4 + right * 0.6 + Vector3(0, tall * 1.6, 0)
+		_lobby_hrim.look_at(hero.global_position + Vector3(0, tall * 0.65, 0))
 
 
 ## Version 623 (12-critic review of 609, fix 4: "the King's eyes are hidden under a red brim:
@@ -2222,8 +2299,11 @@ func _lobby_spot() -> void:
 ## the King (the gap the two face each other across), and a red haze rising behind him up to
 ## the logo (on a tall phone the wall there was a dead black band).
 const LOBBY_POOL := 7.0
+const LOBBY_FOG_A := 0.26   # (v716: was 0.42; with the veil under it, it is the glow behind him, not a red wall)
+const LOBBY_VEIL := Color(0.12, 0.04, 0.05, 1.0)   # (its soft edge fades it out; full only behind him)
 var _lobby_pool: SpotLight3D
 var _lobby_fog: MeshInstance3D
+var _lobby_veil: MeshInstance3D
 
 func _lobby_haze(k: float) -> void:
 	if _lobby_pool == null:
@@ -2247,8 +2327,23 @@ func _lobby_haze(k: float) -> void:
 		_lobby_fog.mesh = q
 		_lobby_fog.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		world.add_child(_lobby_fog)
+		# Version 716 (fix 2 part b: "haze on the skull wall"): a smoky veil over the wall
+		# behind him, under the red glow: it flattens the rows of skulls into a dim backdrop, so
+		# the King, lit, is the brightest thing up there and not the wallpaper.
+		_lobby_veil = MeshInstance3D.new()
+		var vq := QuadMesh.new()
+		vq.size = Vector2(15.0, 10.0)
+		var vm := U.unlit(LOBBY_VEIL, U.soft_circle()).duplicate() as StandardMaterial3D
+		vm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		vm.no_depth_test = false
+		vm.render_priority = -1
+		vq.material = vm
+		_lobby_veil.mesh = vq
+		_lobby_veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(_lobby_veil)
 	_lobby_pool.visible = k > 0.0
 	_lobby_fog.visible = k > 0.0
+	_lobby_veil.visible = k > 0.0
 	if k <= 0.0 or hero == null or _lobby_boss == null:
 		return
 	var mid := hero.global_position.lerp(_lobby_boss.global_position, 0.5)
@@ -2256,9 +2351,12 @@ func _lobby_haze(k: float) -> void:
 	_lobby_pool.look_at(mid, Vector3.FORWARD)
 	_lobby_pool.light_energy = _lk("POOL", LOBBY_POOL) * k * (1.0 + 0.25 * _lobby_lift())
 	_lobby_fog.global_position = _lobby_boss.global_position + Vector3(0, 3.6 * _lobby_boss_s + 1.0, -1.6)
+	_lobby_veil.global_position = _lobby_boss.global_position + Vector3(0, 3.6 * _lobby_boss_s + 1.2, -2.0)
 	var fm := (_lobby_fog.mesh as QuadMesh).material as StandardMaterial3D
 	var beat := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.0017)
-	fm.albedo_color = Color(1.0, 0.24, 0.12, 0.42 * k * beat)
+	fm.albedo_color = Color(1.0, 0.24, 0.12, _lk("FOGA", LOBBY_FOG_A) * k * beat)
+	var vm := (_lobby_veil.mesh as QuadMesh).material as StandardMaterial3D
+	vm.albedo_color = Color(LOBBY_VEIL, _lk("VEILA", LOBBY_VEIL.a) * k)
 
 
 ## Version 602 (fix 4: "a key light and an edge light on the hero so they match the King in
