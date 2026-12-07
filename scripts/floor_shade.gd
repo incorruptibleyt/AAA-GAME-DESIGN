@@ -39,11 +39,28 @@ uniform sampler2D shade : filter_linear, repeat_disable;
 uniform sampler2D wide : filter_linear, repeat_disable;
 uniform vec4 dark : source_color;
 uniform float wide_a;
+// v705 (ActorShade): the bodies seen along the moon's light, where it falls on this floor
+uniform sampler2D actors : filter_linear, repeat_disable;
+uniform mat4 to_uv;
+uniform vec2 actor_px = vec2(0.004);
+uniform float actor_a = 0.0;
+varying vec3 wp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 void fragment() {
 	float s = (1.0 - texture(shade, UV).r) * dark.a;
 	float w = (1.0 - texture(wide, UV).r) * wide_a;
+	float a = max(s, w);
+	if (actor_a > 0.0) {
+		vec2 u = (to_uv * vec4(wp, 1.0)).xy;
+		float c = texture(actors, u).a * 0.4;
+		c += (texture(actors, u + actor_px).a + texture(actors, u - actor_px).a
+				+ texture(actors, u + vec2(actor_px.x, -actor_px.y)).a + texture(actors, u + vec2(-actor_px.x, actor_px.y)).a) * 0.15;
+		a = max(a, c * actor_a);
+	}
 	ALBEDO = dark.rgb;
-	ALPHA = clamp(max(s, w), 0.0, 1.0);
+	ALPHA = clamp(a, 0.0, 1.0);
 }
 """
 

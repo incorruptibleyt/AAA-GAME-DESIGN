@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-07b"
+const BUILD := "2026-12-07c"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -7866,6 +7866,7 @@ func _set_graphics(level: int, save := true, by_watch := false) -> void:
 	_high_graphics = high
 	Engine.max_fps = 30 if level == 0 else 60   # no need to drain the battery past what phones show
 	Actor.show_blobs(level < 3)
+	ActorShade.ensure(self)   # (v705: on Medium and Low each body throws its own shadow; it hides their spots)
 	# Version 384 (review of v383, fix 2): Low keeps the dark edge, so crowds of the same
 	# skeleton (the Tomb's mummies) don't melt into one shape. Only "Low · 30 FPS", for the
 	# weakest phones, goes without.
