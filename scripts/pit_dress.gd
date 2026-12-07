@@ -421,7 +421,7 @@ static func _stump(i: int) -> ArrayMesh:
 static func _wreckage() -> ArrayMesh:
 	if _baked.has("wreckage"):
 		return _baked["wreckage"]
-	var wood := _float_mat(Color(0.3, 0.2, 0.12), 0.85, 0.0, 0.018, 0.8, 0.3)
+	var wood := _float_mat(Color(0.56, 0.38, 0.22), 0.85, 0.0, 0.018, 0.8, 0.3)  # v703: lighter, it sank into the dark water
 	var band := _float_mat(Color(0.16, 0.15, 0.14), 0.5, 0.0, 0.018, 0.8, 0.3)
 	var parts := []
 	for k in 3:
@@ -441,7 +441,7 @@ static func _water(root: Node3D, r: Rect2, rng: RandomNumberGenerator) -> void:
 		if k == 0 or (k == 1 and spots.size() > 3):
 			_put(root, _stump(k), Vector3(p.x, 0.0, p.y), rng.randf() * TAU)
 		else:
-			_put(root, _wreckage(), Vector3(p.x, 0.02, p.y), rng.randf() * TAU, 0.8)
+			_put(root, _wreckage(), Vector3(p.x, 0.02, p.y), rng.randf() * TAU, 1.15)
 
 
 # ---------------------------------------------------------------------------------------------

@@ -37,6 +37,9 @@ static func dress(room: Room, layout: Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(layout)) + Game.floor_num * 7919 + 3
 	_near_half(room, kind, look, rng)
+	# v703 (review of 686, fix 6): and the place's own ground under it (GroundKit)
+	GroundKit.begin()
+	GroundKit.dress(room, kind, rng)
 	_frame(room, kind, look)
 
 
