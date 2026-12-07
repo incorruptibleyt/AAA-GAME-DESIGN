@@ -47,6 +47,24 @@ var _glow: MeshInstance3D
 var _glow_mat: StandardMaterial3D
 var _glow_k := 0.0
 
+## Version 710 (12-critic review of 708, fix 1, "payoffs you can see": "the room chest says EPIC
+## NEW LOOK! on a plate but never shows the look"; "the look flies onto the hero, who poses in
+## the room wearing it"): a look won from the chest rises out of it as a ball of its rarity's
+## light, arcs over to the hero and bursts on them, and the hero is wearing it (Hero.wear_now).
+## The hero dressed in it (HeroStyle.styled), and its slot. Empty: no look to give.
+var look_def := {}
+var look_slot := ""
+## True once the look has landed on the hero (or there was none to give).
+var look_done := false
+## When the ball leaves the chest, after the lid bursts, and how long it flies (real seconds).
+const LOOK_AFTER := 0.32
+const LOOK_FLY := 0.6
+var _orb: Node3D
+var _orb_mat: StandardMaterial3D
+var _orb_from := Vector3.ZERO
+var _orb_trail := 0.0
+var _worn_at := -1.0
+
 
 ## Where the chest lands: beside the hero, a little toward the camera, on the side nearer
 ## the room's middle (left first: its coins then fly up to the counter without crossing the
@@ -113,6 +131,28 @@ func set_drop(rarity: int) -> void:
 	col = Drops.TIERS[clampi(rarity, 0, Drops.TIERS.size() - 1)].color if rarity >= 0 else Color(1.0, 0.8, 0.36)
 
 
+## A look to put on the hero once the chest is open: `def` the hero dressed in it.
+## How far the hero turns from square-on to the camera when showing a new look.
+const FACE_TURN := 0.45
+
+
+func _face_turn() -> float:
+	if OS.is_debug_build() and OS.has_environment("FACE_TURN"):
+		return float(OS.get_environment("FACE_TURN"))
+	return FACE_TURN
+
+
+func give_look(def: Dictionary, slot: String) -> void:
+	look_def = def
+	look_slot = slot
+	look_done = false
+
+
+## When the look lands on the hero (seconds after the chest lands), or -1 with none.
+func look_at_time() -> float:
+	return open_at() + LOOK_AFTER + LOOK_FLY if not look_def.is_empty() else -1.0
+
+
 ## The opening's timings: when the hero swings, and when it bursts.
 func strike_at() -> float:
 	return SHAKE_AT + STEP * maxi(tier, 1)
@@ -153,6 +193,14 @@ func _process(delta: float) -> void:
 	# The hero turns to it, and swings.
 	if hero and not is_open:
 		hero.face(_to - hero.global_position, 14.0, rd)
+	elif hero and _worn_at >= 0.0 and _t - _worn_at < 2.6:
+		# (v710) Wearing the new look, the hero turns to the camera to show it off.
+		# (lab: square on, the Mage's staff stood over her face; a three-quarter turn shows both)
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var to := cam.global_position - hero.global_position
+			to.y = 0.0
+			hero.face(to.rotated(Vector3.UP, _face_turn()), 7.0, rd)
 	if not _struck and _t >= strike_at():
 		_struck = true
 		if hero and hero.visual:
@@ -190,6 +238,8 @@ func _process(delta: float) -> void:
 		var s := _t - open_at()
 		_flood_e = lerpf(6.0, 2.2, clampf(s / 0.9, 0.0, 1.0))
 		_glow_k = lerpf(0.7, 0.3, clampf(s / 1.2, 0.0, 1.0))
+		if not look_def.is_empty() and not look_done:
+			_fly_look(s - LOOK_AFTER, hero, rd)
 	_flood.light_energy = lerpf(_flood.light_energy, _flood_e, 1.0 - exp(-14.0 * rd))
 	_glow.global_position = Vector3(_to.x, 0.06, _to.z)
 	_glow_mat.albedo_color = Color(_flood.light_color, lerpf(_glow_mat.albedo_color.a, _glow_k, 1.0 - exp(-10.0 * rd)))
@@ -225,3 +275,83 @@ func _burst() -> void:
 			Sfx.play("chest_lid" if Sfx.has("chest_lid") else "coin", 0.9))
 	if Game.vibration:
 		Input.vibrate_handheld(60)
+
+
+## The won look's flight, `s` seconds after it leaves the chest: a ball of the rarity's light
+## climbs out of the open lid, arcs over and drops onto the hero, trailing sparks; then it
+## bursts on them and they are wearing it.
+func _fly_look(s: float, hero: Hero, rd: float) -> void:
+	if s < 0.0:
+		return
+	if hero == null:
+		look_done = true
+		return
+	if _orb == null:
+		_orb_from = top + Vector3.UP * 0.35
+		_orb = Node3D.new()
+		_orb.top_level = true
+		add_child(_orb)
+		_orb_mat = StandardMaterial3D.new()
+		_orb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_orb_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_orb_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_orb_mat.albedo_texture = U.soft_circle()
+		_orb_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		_orb_mat.albedo_color = Color(col.lightened(0.35), 1.0)
+		for k: float in [1.5, 0.75]:   # a wide soft halo and a hot core
+			var q := MeshInstance3D.new()
+			var qm := QuadMesh.new()
+			qm.size = Vector2(k, k)
+			q.mesh = qm
+			q.material_override = _orb_mat if k > 1.0 else _core_mat()
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_orb.add_child(q)
+		var l := OmniLight3D.new()
+		l.light_color = col.lightened(0.2)
+		l.light_energy = 3.0
+		l.omni_range = 3.5
+		l.shadow_enabled = false
+		_orb.add_child(l)
+		Sfx.play("upgrade", 0.6, 1.35)
+		Fx.magic(_orb_from, col.lightened(0.25), 14)
+	var k := clampf(s / LOOK_FLY, 0.0, 1.0)
+	var to := hero.center() + Vector3.UP * 0.35
+	var e := ease(k, 0.75)
+	var p := _orb_from.lerp(to, e)
+	p.y += 1.6 * 4.0 * e * (1.0 - e)
+	_orb.global_position = p
+	_orb.scale = Vector3.ONE * (1.0 + 0.18 * sin(s * 30.0)) * lerpf(0.7, 1.0, minf(k * 3.0, 1.0))
+	_orb_trail -= rd
+	if _orb_trail <= 0.0:
+		_orb_trail = 0.035
+		Fx.glints(p, col.lightened(0.3), 2)
+	if k < 1.0:
+		return
+	# It bursts on the hero, and they are wearing it.
+	look_done = true
+	_worn_at = _t
+	_orb.queue_free()
+	_orb = null
+	hero.wear_now(look_def, look_slot)
+	var c := col.lightened(0.3)
+	var at := hero.global_position
+	Fx.shockwave(at, c, 3.2, 0.45)
+	Fx.impact(hero.center(), c, 1.3)
+	Fx.magic(hero.center() + Vector3.UP * 0.4, c, 34)
+	Fx.glints(hero.center() + Vector3.UP * 0.6, Color(1.0, 0.9, 0.55), 12)
+	if Game.hud:
+		Game.hud.flash(c, 0.14)
+	Game.shake(0.16)
+	Sfx.play("upgrade", 0.85, 1.1)
+	Sfx.play("magic" if Sfx.has("magic") else "pickup", 0.7)
+	if Game.vibration:
+		Input.vibrate_handheld(40)
+
+
+var _core: StandardMaterial3D
+
+func _core_mat() -> StandardMaterial3D:
+	if _core == null:
+		_core = _orb_mat.duplicate()
+		_core.albedo_color = Color(1.0, 0.97, 0.9, 1.0)
+	return _core

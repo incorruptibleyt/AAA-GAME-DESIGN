@@ -287,24 +287,9 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 	# (Version 421: the Knight's was pale silver, the colour of bone, so behind a skeleton he
 	# looked like one more skeleton. Now a deep gold under the hard white edge every hero has.)
 	h.xray_tint = def.get("sil", def.ring)
-	var hl := Heroes.look(def)
-	# Version 642 (12-critic review of 633, fix 1: "from the run camera every hero is the top of
-	# a hat or helmet with no face"; "the head scaled up and tilted toward the camera so a
-	# face reads from above"): in a run the hero's head is a little bigger, and the hero lifts
-	# their chin to the camera (face_camera.gd, chin only, as the title does), so the high
-	# camera sees the face under the hat or helmet.
-	var hs: Dictionary = (hl.get("shape", {}) as Dictionary).duplicate(true)
-	var hsc: Dictionary = hs.get("scale", {})
-	hsc["head"] = HEAD_BIG
-	hs["scale"] = hsc
-	hl["shape"] = hs
-	h.make_visual(hl)
+	h.make_visual(_run_look(def))
 	h._build_key_light()
-	h._chin = load("res://scripts/face_camera.gd").add_to(h.visual)
-	if h._chin != null:
-		h._chin.set("pitch_only", true)
-		h._chin.set("max_turn", RUN_CHIN)
-		h._chin.set("weight", 0.0)   # (off on the title, which has its own: _hero_lights_tick)
+	h._add_chin(0.0)   # (off on the title, which has its own: _hero_lights_tick)
 	# (Version 182: with an aura on, the glow's ring is fainter, so the two don't stack into
 	# one sparkling blob round the feet.)
 	h._build_feet_marker(def.ring, def.get("ring2"), str(def.get("ring_fx", "flow")), int(def.get("ring_tier", 0)), 0.5 if def.has("aura") else 1.0)
@@ -347,6 +332,77 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 const HEAD_BIG := 1.12
 const RUN_CHIN := deg_to_rad(24.0)
 var _chin: Node
+
+
+## The look `def` as worn in a run.
+## Version 642 (12-critic review of 633, fix 1: "from the run camera every hero is the top of
+## a hat or helmet with no face"; "the head scaled up and tilted toward the camera so a
+## face reads from above"): in a run the hero's head is a little bigger, and the hero lifts
+## their chin to the camera (face_camera.gd, chin only, as the title does), so the high
+## camera sees the face under the hat or helmet.
+static func _run_look(def: Dictionary) -> Dictionary:
+	var hl := Heroes.look(def)
+	var hs: Dictionary = (hl.get("shape", {}) as Dictionary).duplicate(true)
+	var hsc: Dictionary = hs.get("scale", {})
+	hsc["head"] = HEAD_BIG
+	hs["scale"] = hsc
+	hl["shape"] = hs
+	return hl
+
+
+func _add_chin(weight: float) -> void:
+	_chin = load("res://scripts/face_camera.gd").add_to(visual)
+	if _chin != null:
+		_chin.set("pitch_only", true)
+		_chin.set("max_turn", RUN_CHIN)
+		_chin.set("weight", weight)
+
+
+## Version 710 (12-critic review of 708, fix 1, "payoffs you can see": "the boss chest says
+## EPIC NEW LOOK! on a plate but the won look never appears in the room"): the hero puts on a
+## look in the middle of a run, without being made again (their health, blessings and rings
+## stay): a new body in the new look (lit by the hero's own key light, chin up as before),
+## the Glow's ring and shot colour, and the aura's trail.
+func wear_now(def: Dictionary, slot: String) -> void:
+	var old := visual
+	var w := 0.0
+	if _chin != null and is_instance_valid(_chin):
+		w = float(_chin.get("weight"))
+	if slot == "glow":
+		xray_tint = def.get("sil", def.ring)   # (the colour seen through walls: set before the body is made)
+	make_visual(_run_look(def))
+	if old and is_instance_valid(old):
+		visual.transform = old.transform
+		old.queue_free()   # (the old chin goes with it)
+	for gi in visual.find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).layers |= HERO_LIGHT_LAYER
+	_add_chin(w)
+	if slot == "glow":
+		# The Glow: the ring at the feet and the shots.
+		hero_col = def.ring
+		bolt_color = def.bolt_color
+		shot_tint = def.get("shot", def.ring)
+		for n in get_children():
+			if n.name.begins_with("GlowRing"):
+				_rings.erase(n)
+				n.queue_free()
+		var ring := LookFx.ring(def.ring, def.get("ring2"), str(def.get("ring_fx", "flow")), 1.15, 0.48, 0.5 if def.has("aura") else 1.0, int(def.get("ring_tier", 0)))
+		ring.name = "GlowRing"
+		ring.position = Vector3(0, 0.04, 0)
+		add_child(ring)
+		_rings.append(ring)
+	var aura: Dictionary = def.get("aura", {})
+	if slot == "aura" and aura != _master_aura:
+		# The aura's trail of light.
+		for n in get_children():
+			if n.name.begins_with("AuraMotif") or n == _aura_fx:
+				_rings.erase(n)
+				n.queue_free()
+		_aura_fx = null
+		_chain_mat = null
+		_master_aura = aura
+		if not aura.is_empty():
+			_build_motif()
 var _key_l: DirectionalLight3D
 var _rim_l: DirectionalLight3D
 ## Version 642 (12-critic review of 633, fix 1: "the hero is not the brightest, clearest thing
@@ -3569,6 +3625,7 @@ func _build_feet_marker(col: Color, col2: Variant = null, fx := "flow", tier := 
 	_rings.append(disc)
 	# Version 172: a ring of light with its Glow's own shape (LookFx.ring), not a flat hoop.
 	var ring := LookFx.ring(col, col2, fx, 1.15, 0.48, power, tier)
+	ring.name = "GlowRing"   # (v710: a look put on in a run swaps it, wear_now)
 	ring.position = Vector3(0, 0.04, 0)
 	add_child(ring)
 	_rings.append(ring)
@@ -3707,6 +3764,7 @@ func _build_sparkles() -> void:
 ## A Master aura's trail of light (Fx.motif).
 func _build_motif() -> void:
 	var p := Fx.aura_motif(_master_aura, 1.4)   # bigger: seen from far above (v607: with its charm)
+	p.name = "AuraMotif"   # (v710: wear_now swaps it)
 	add_child(p)
 	_rings.append(p)
 	for c in p.get_children():

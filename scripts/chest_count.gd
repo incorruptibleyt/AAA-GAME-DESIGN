@@ -19,6 +19,7 @@ var _t := 0.0
 var _coins := 0
 var _bones := 0
 var _prize := ""
+var _worn := false
 var _col := Color(1.0, 0.8, 0.36)
 ## The bone tally under the coin counter, and the bones flying into it.
 var _chip_at := Vector2.ZERO
@@ -51,7 +52,13 @@ func setup(c: BossChest, coins: int, bones: int, drop: Dictionary, chip_at: Vect
 		_box.add_child(_title)
 	match kind:
 		"look":
+			# (v710: the look's own name; the chest sends it onto the hero)
 			_prize = "NEW LOOK!"
+			var look: Array = drop.get("look", [])
+			if look.size() >= 2:
+				var id := Game.hero.hero_id if Game.hero and is_instance_valid(Game.hero) else str(drop.get("hero", "knight"))
+				_prize = HeroStyle.item_label(id, str(look[0]), str(look[1])).to_upper()
+				_worn = bool(drop.get("worn", false))
 		"lucky":
 			_prize = "LUCKY START!"
 		"armory":
@@ -75,6 +82,8 @@ func _fill(k: float) -> void:
 	if _prize != "":
 		_line.text = _prize
 		var bits := []
+		if _worn and chest and is_instance_valid(chest) and chest.look_done:
+			bits.append("WORN NOW")
 		if _coins > 0:
 			bits.append("+%s coins" % Hud.thousands(c))
 		if _bones > 0:

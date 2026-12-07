@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-07g"
+const BUILD := "2026-12-07h"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3188,7 +3188,9 @@ func _update_camera(real_delta: float) -> void:
 	if _intro_wide and _intro_focus:
 		_solve_intro_wide()   # (each frame: the boss is still finishing its rise when the card shows)
 	_wide_hold -= real_delta
-	var zoom_goal := shake_scale if _zoom_hold > 0.0 else ((_intro_wide_zoom if _intro_wide else 0.55) if _intro_focus else (-_wide_amt if _wide_hold > 0.0 else 0.0))
+	if _zoom_hold <= 0.0 or state != State.VICTORY:
+		_push_in = 0.0
+	var zoom_goal := shake_scale * (1.0 + _push_in) if _zoom_hold > 0.0 else ((_intro_wide_zoom if _intro_wide else 0.55) if _intro_focus else (-_wide_amt if _wide_hold > 0.0 else 0.0))
 	# (v490: the boss card's wide shot pulls out as fast as the card slides in, so the crown
 	# and the hero are framed by the time the name shows)
 	_zoom = lerpf(_zoom, zoom_goal, 1.0 - exp(-(10.0 if zoom_goal > _zoom or _intro_wide or _wide_hold > 0.0 else 4.0) * real_delta))
@@ -6127,6 +6129,43 @@ func _boss_chest(from: Vector3) -> BossChest:
 	return c
 
 
+## Version 710 (12-critic review of 708, fix 1, "payoffs you can see": "the boss chest puts the
+## look on the hero in the room, with a push-in"): a look won from the chest is worn at once
+## (the run's hero, from now on: the Style screen changes it back), and the chest sends it
+## flying onto the hero (BossChest.give_look). Not when it would take off a paid look: the
+## Crypt King set's piece in that place, or a Legend Vault grand set's crown for a head look.
+## Then it is only found, as before ("Wear it from Style").
+## How much further the camera pushes in on the hero as the look lands (on top of the win's).
+const LOOK_PUSH := 0.45
+var _push_in := 0.0
+var _look_shown := false
+
+func _chest_look(chest: BossChest, drop: Dictionary) -> void:
+	if str(drop.get("kind", "")) != "look" or hero == null or not is_instance_valid(hero) or hero.dead:
+		return
+	var look: Array = drop.get("look", [])
+	if look.size() < 2:
+		return
+	var slot := str(look[0])
+	var key := str(look[1])
+	var id := hero.hero_id
+	var cfg := _load_save()
+	if not HeroStyle.has_look(cfg, id, slot, key):
+		return
+	var now := HeroStyle.worn(cfg, id, slot)
+	if now != "" and now == HeroStyle.pass_key(slot):
+		return
+	if slot == "head" and str(Legends.worn(cfg).get("grand", "")) != "":
+		return
+	HeroStyle.wear(cfg, id, slot, key)
+	write_save(cfg)
+	print("[style] %s wears %s %s (boss chest)" % [id, slot, key])
+	drop.text = "NEW LOOK: %s\nYou're wearing it!" % HeroStyle.item_label(id, slot, key)
+	drop.worn = true
+	chest.give_look(HeroStyle.styled(cfg, Heroes.get_hero(id)), slot)
+	_look_shown = true
+
+
 ## The coins pour out of the open chest into the coin counter (they were held off it).
 func _chest_payout(c: BossChest, coins_n: int, _bones_n: int) -> void:
 	if coins_n <= 0:
@@ -6166,8 +6205,13 @@ func _celebrate() -> void:
 	if hero == null or not is_instance_valid(hero) or hero.dead or state != State.VICTORY:
 		return
 	var h := Heroes.get_hero(hero.hero_id)
+	var em: Array = h.get("emote", ["Cheer"])
+	if _look_shown:
+		# (v710) In a look just won the hero shows it off: no shield raised in front of it.
+		em = em.filter(func(n): return n != "Block")
+		_look_shown = false
 	if hero.visual:
-		hero.visual.emote(h.get("emote", ["Cheer"]))
+		hero.visual.emote(em if not em.is_empty() else ["Cheer"])
 	Fx.magic(hero.center() + Vector3.UP * 0.6, h.ring, 18)
 	Fx.shockwave(hero.global_position, h.ring, 2.2)
 	_zoom_point = hero.global_position
@@ -6209,6 +6253,7 @@ func _win() -> void:
 		return
 	var boss_name := boss.display_name() if is_instance_valid(boss) else "The boss"
 	var where := boss.global_position if is_instance_valid(boss) else hero.global_position
+	_look_shown = false
 	_boss_feats()
 	_report_room_done("F%d Boss" % floor_num)
 	Today.add("bosses")   # version 311 (banked with the coins just below)
@@ -6313,6 +6358,7 @@ func _win() -> void:
 		if int(drop.get("coins", 0)) > 0:
 			hud.hold_coins(int(drop.coins))   # (they fly out of the chest with the boss's)
 		chest.set_drop(int(drop.get("tier", -1)) if not drop.is_empty() else -1)
+		_chest_look(chest, drop)
 	var was_first := first_run
 	if was_first:
 		Telemetry.step("won")
@@ -6389,6 +6435,16 @@ func _win() -> void:
 		else:
 			hud.release_coins()
 		await get_tree().create_timer(0.35, true, false, true).timeout
+		# (v710) A won look flies out of it onto the hero, the camera pushing in on them.
+		if is_instance_valid(chest) and not chest.look_def.is_empty() and state == State.VICTORY and hero:
+			_zoom_point = hero.global_position
+			_zoom_hold = maxf(_zoom_hold, BossChest.LOOK_FLY + CELEBRATE + 0.6)
+			_push_in = LOOK_PUSH
+			var w := 0.0
+			while is_instance_valid(chest) and not chest.look_done and w < 1.6 and state == State.VICTORY:
+				await get_tree().create_timer(0.05, true, false, true).timeout
+				w += 0.05
+			await get_tree().create_timer(0.15, true, false, true).timeout
 	_celebrate()
 	Sfx.play("victory")
 	Sfx.play("vo_win", 0.8)
