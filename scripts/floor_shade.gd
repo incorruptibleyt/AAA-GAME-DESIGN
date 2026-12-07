@@ -44,6 +44,9 @@ uniform sampler2D actors : filter_linear, repeat_disable;
 uniform mat4 to_uv;
 uniform vec2 actor_px = vec2(0.004);
 uniform float actor_a = 0.0;
+// v706: the hero's own pool of light (Hero.POOL_DIM): the floor darkens from a stride out
+uniform vec3 hero_at;
+uniform float pool_a = 0.0;
 varying vec3 wp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -59,6 +62,11 @@ void fragment() {
 				+ texture(actors, u + vec2(actor_px.x, -actor_px.y)).a + texture(actors, u + vec2(-actor_px.x, actor_px.y)).a) * 0.15;
 		a = max(a, c * actor_a);
 	}
+	if (pool_a > 0.0) {
+		float r = length(wp.xz - hero_at.xz);
+		float k = smoothstep(1.0, 3.4, r) * (1.0 - smoothstep(5.6, 7.4, r));
+		a = 1.0 - (1.0 - a) * (1.0 - k * pool_a);
+	}
 	ALBEDO = dark.rgb;
 	ALPHA = clamp(a, 0.0, 1.0);
 }
@@ -71,6 +79,23 @@ static var _lay_shader: Shader
 ## True when the moon draws no shadows of its own (Medium and Low).
 static func wanted() -> bool:
 	return Game._moon != null and is_instance_valid(Game._moon) and not Game._moon.shadow_enabled
+
+
+## Version 706: the hero's pool of light (Hero.POOL_DIM), laid into `room`'s shadow layer
+## (`a`: how much darker the floor gets round `at`; 0 for none). False when the room shows no
+## shadow layer (High, where the hero draws her own).
+static func hero_pool(room: Node3D, at: Vector3, a: float) -> bool:
+	if room == null or not is_instance_valid(room):
+		return false
+	var lay := room.get_node_or_null("FloorShade") as MeshInstance3D
+	if lay == null or not lay.visible:
+		return false
+	var m := lay.material_override as ShaderMaterial
+	if m == null:
+		return false
+	m.set_shader_parameter("hero_at", at)
+	m.set_shader_parameter("pool_a", a)
+	return true
 
 
 ## Shows `room`'s baked shadows when wanted, baking them the first time.

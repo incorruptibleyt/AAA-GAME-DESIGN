@@ -56,6 +56,31 @@ static func dress(room: Node3D, rect: Rect2, kind: String, seed_n: int) -> void:
 		"foundry": _foundry(root, inner, rng)
 		"abyss": _abyss(root, inner, rng)
 	P._no_shadow(root)
+	# Version 706 (review of 686, fix 6: "on Low the Ember Catacomb loses its heat ... the lava
+	# pits go dull"): on the places whose pits glow, halo cards set down into the hole, shown
+	# only while there is no glow pass (LowGlow): the floor round the hole hides all but the
+	# glow coming up out of it and over its rim.
+	if GLOW.has(kind):
+		_halos(root, rect, GLOW[kind])
+
+
+## The pits' glow on Low, by place (its alpha is its strength).
+const GLOW := {
+	"ember": Color(1.0, 0.45, 0.1, 0.34), "furnace": Color(1.0, 0.4, 0.08, 0.36),
+	"mine": Color(0.72, 0.38, 1.0, 0.3), "abyss": Color(1.0, 0.82, 0.48, 0.22),
+	"fungus": Color(0.4, 0.78, 1.0, 0.22),
+}
+
+static func _halos(root: Node3D, r: Rect2, col: Color) -> void:
+	var short := minf(r.size.x, r.size.y)
+	var long := maxf(r.size.x, r.size.y)
+	var n := clampi(roundi(long / maxf(short * 1.2, 0.5)), 1, 4)
+	var size := clampf(short * 1.5, 1.2, 3.6)
+	var c := r.get_center()
+	for i in n:
+		var t := (float(i) + 0.5) / n - 0.5
+		var p := c + (Vector2(t * long, 0.0) if r.size.x >= r.size.y else Vector2(0.0, t * long))
+		LowGlow.halo(root, Vector3(p.x, 0.1, p.y), size, col, -0.6)
 
 
 ## Up to `n` spots spread over `r` (a jittered grid), each at least `gap` from the others.

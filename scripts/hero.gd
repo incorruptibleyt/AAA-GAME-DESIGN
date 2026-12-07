@@ -389,10 +389,14 @@ func _build_key_light() -> void:
 ## Version 699 (12-critic review of 686, fix 3: "a lighting pass just for the hero. A key light
 ## follows her and the floor around her dims"; "the hero is not the brightest thing on screen"):
 ## her own key light is half as strong again, and the floor round her darkens from about a
-## stride out, so she stands in a pool of her own light. Not on Low (one more blend over half
-## the screen) and not in the dark (Omen of Night, Dark Rooms: her lantern is the light there).
+## stride out, so she stands in a pool of her own light (v706: on Low too, at no cost; see
+## FloorShade.hero_pool), but not in the dark (Omen of Night, Dark Rooms: her lantern is the light there).
 const KEY_ENERGY := 0.62   # (v642: 0.4)
-const POOL_DIM := 0.78
+## (v706: the pool was a multiply blend, and on Medium and High this renderer multiplies a
+## multiply blend's colour down again, so even its untouched middle and edges halved the floor
+## and the 15 m square's corners showed as straight dark edges. It is now a see-through black,
+## which every graphics level draws the same, at the strength first meant, a little deeper.)
+const POOL_DIM := 0.64
 const POOL_SIZE := 15.0
 var _pool: MeshInstance3D
 static var _pool_mat: ShaderMaterial
@@ -401,14 +405,15 @@ func _build_floor_pool() -> void:
 	if _pool_mat == null:
 		var sh := Shader.new()
 		sh.code = """shader_type spatial;
-render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform float dim = 0.78;
 varying vec2 q;
 void vertex() { q = VERTEX.xz; }
 void fragment() {
 	float r = length(q);
 	float k = smoothstep(1.0, 3.4, r) * (1.0 - smoothstep(5.6, 7.4, r));
-	ALBEDO = vec3(mix(1.0, dim, k));
+	ALBEDO = vec3(0.0);
+	ALPHA = (1.0 - dim) * k;
 }
 """
 		_pool_mat = ShaderMaterial.new()
@@ -428,7 +433,7 @@ void fragment() {
 
 
 func _pool_wanted() -> bool:
-	if Game.state == Game.State.TITLE or Game.graphics_level < 2:
+	if Game.state == Game.State.TITLE:
 		return false
 	return lantern == null or lantern.light_energy <= LANTERN_ENERGY + 0.01
 
@@ -444,6 +449,10 @@ func _hero_lights_tick(delta: float) -> void:
 		_rim_l.visible = on
 	if is_instance_valid(_pool):
 		var want := _pool_wanted()
+		# (v706: on Medium and Low the floor's shadow layer, drawn anyway, darkens round her
+		# too, so Low gets her pool of light for nothing; the extra card is for High only)
+		if FloorShade.hero_pool(Room.current, global_position, (1.0 - POOL_DIM) if want else 0.0):
+			want = false
 		if _pool.visible != want:
 			_pool.visible = want
 

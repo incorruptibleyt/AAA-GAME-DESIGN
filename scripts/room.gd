@@ -1756,6 +1756,9 @@ void fragment() {
 		// weaker and the colour and contrast stronger)
 		c = mix(vec3(lum), c, 1.0 + (0.3 + 0.4 * low_warm) * low_gfx);
 		c = max((c - 0.16) * (1.0 + (0.14 + 0.2 * low_warm) * low_gfx) + 0.16, 0.0);
+		// (v706, review of 686: "the Ember Catacomb on Low goes grey-tan". Without the glow
+		// pass and the colour pass a warm floor's orange drifted to tan; it is laid back in.)
+		c *= mix(vec3(1.0), vec3(1.08, 0.92, 0.74), low_warm * low_gfx);
 	}
 	ALBEDO = clamp(c * dim, 0.0, 1.0);
 	ROUGHNESS = rough;
