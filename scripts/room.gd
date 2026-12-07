@@ -3028,6 +3028,8 @@ func _build_pits(cells: Array[Vector2i], deck: Array[Vector2i]) -> void:
 		for c in groups[i]:
 			obstacles.append({"pos": cell_to_world(c.x, c.y), "r": 0.62, "shape": "pit", "tall": 0.0, "pit": true})
 		_pit_visual(rect, look, trim)
+		# v702 (review of 686, fix 6): the place's own things in the hole (PitDress)
+		PitDress.dress(self, rect, _rim_kind(look), int(rect.position.x * 31.0 + rect.position.y * 17.0) + Game.floor_num * 101 + i)
 	for br in bridges:
 		_bridge_visual(br, look, trim)
 
