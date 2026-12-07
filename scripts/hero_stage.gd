@@ -1503,9 +1503,16 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 ## of sparks, the camera moves in on it (the head for headwear, the hands for a weapon...)
 ## while the hero spins round once, then they cheer and the camera eases back. A glow or
 ## aura shines brighter through all of it. `quick`: a shorter one, for trying looks on.
-func reveal(slot: String, quick := false) -> void:
+## `turn` false (v711, after the Vault's gate: "hold on the hero's face with no spin"; the
+## Emperor's spin ended on the back of his throne): the camera leans in on the hero as they stand.
+var _reveal_turn := true
+
+func reveal(slot: String, quick := false, turn := true) -> void:
 	if _visual == null:
 		return
+	_reveal_turn = turn
+	if not turn:
+		_pivot.rotation.y = _rest()
 	_reveal_slot = slot
 	_reveal_t = 0.0
 	_reveal_len = 1.8 if quick else 2.9
@@ -1728,7 +1735,7 @@ func _update_reveal(delta: float) -> void:
 	var x := clampf(_reveal_t / _reveal_len, 0.0, 1.0)
 	# One full turn, fast at first and slowing to a stop facing the front.
 	var s := clampf(_reveal_t / (_reveal_len * 0.55), 0.0, 1.0)
-	_pivot.rotation.y = _rest() + TAU * (1.0 - pow(1.0 - s, 3.0))
+	_pivot.rotation.y = _rest() + (TAU * (1.0 - pow(1.0 - s, 3.0)) if _reveal_turn else 0.0)
 	# In, hold, back out.
 	var z := smoothstep(0.0, 0.18, x) * (1.0 - smoothstep(0.8, 1.0, x))
 	var a := _framing()

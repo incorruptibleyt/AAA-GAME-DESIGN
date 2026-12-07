@@ -18,13 +18,26 @@ extends Control
 ##   5.0  it fades to the Vault's page, where WEAR IT waits.
 ## A tap skips to the end. On Low graphics the picture is drawn smaller, without haze, glow
 ## or most lamps.
+##
+## Version 711 (12-critic review of 708, fix 1, "payoffs you can see": "one gate for all six:
+## the same padlock, bars and gold heaps whether the look costs 250k or 1M"; "each top look
+## gets its own unlock place and final pose (Wyrm bursts from a bone heap, the throne builds
+## itself from skulls)"; "hold the end camera on the hero's face with no spin"): each of the six
+## opens in a place of its own (ROOMS). The lock, the torches and the light out of the vault
+## take the look's colour, and behind the bars lies its own place: the Mimic's hoard, the Soul
+## Harvest's graveyard, the Phoenix's ember nest, the Bone Wyrm's bone cave, the Starfall
+## Mantle's night sky, the Bone Emperor's throne hall. Each ends its own way: the Mimic and the
+## Wyrm burst out of a heap beside the hero, the nest blazes up round the Phoenix, the stars of
+## a ring light one by one at the Mantle's feet, the dead climb out of the graves in a green
+## flare, and the Emperor's throne builds itself out of skulls flying in from the hall. Then
+## the camera moves in on the hero's face and holds there (about 6.8 s in all).
 
 signal finished
 
 ## The looks that open here (the Vault's six dearest).
 const TOP_PRICE := 150000
-const LEN := 5.6
-const FADE_AT := 5.05
+const LEN := 6.8
+const FADE_AT := 6.25
 const SNAP := 1.8
 const LIFT := 2.1
 const LIFT_LEN := 1.05
@@ -38,6 +51,31 @@ const LOCK_AT := Vector3(0, 2.55, GATE_Z + 0.62)
 const HERO_FROM := Vector3(0, 0, -5.2)
 const HERO_TO := Vector3(0, 0, 1.0)
 const HERO_LAYER := 2
+## When the camera starts in on the face, and when it is there.
+const FACE_FROM := 5.2
+const FACE_AT := 5.85
+
+const ROOMS := {
+	"mimic": {"name": "THE HOARD", "light": Color(1.0, 0.75, 0.4), "flame": Color(1.0, 0.6, 0.25), "lock": Color(1.0, 0.76, 0.3), "fog": Color(0.07, 0.045, 0.025)},
+	"soul_harvest": {"name": "THE GRAVEYARD", "light": Color(0.45, 1.0, 0.68), "flame": Color(0.45, 1.0, 0.6), "lock": Color(0.62, 0.95, 0.78), "fog": Color(0.03, 0.07, 0.05)},
+	"phoenix": {"name": "THE EMBER NEST", "light": Color(1.0, 0.5, 0.2), "flame": Color(1.0, 0.45, 0.15), "lock": Color(1.0, 0.5, 0.22), "fog": Color(0.09, 0.035, 0.015)},
+	"wyrm": {"name": "THE BONE CAVE", "light": Color(0.72, 0.5, 1.0), "flame": Color(0.72, 0.45, 1.0), "lock": Color(0.93, 0.89, 0.8), "fog": Color(0.05, 0.03, 0.08)},
+	"starfall": {"name": "THE STAR VAULT", "light": Color(0.5, 0.65, 1.0), "flame": Color(0.55, 0.72, 1.0), "lock": Color(0.62, 0.76, 1.0), "fog": Color(0.02, 0.03, 0.08)},
+	"emperor": {"name": "THE THRONE HALL", "light": Color(1.0, 0.62, 0.3), "flame": Color(1.0, 0.55, 0.2), "lock": Color(1.0, 0.76, 0.3), "fog": Color(0.08, 0.03, 0.02)},
+}
+var _room: Dictionary = ROOMS.mimic
+var _pet: Node3D                   # (Mimic, Wyrm: out of sight until it bursts out of its heap)
+var _pet_base := Vector3.ZERO
+var _rise_t := -1.0
+var _heap_bits: Array[Node3D] = [] # (the heap's top: it flies when the pet bursts out)
+var _heap_at := Vector3.ZERO
+var _fly: Array = []               # (the Emperor's skulls: {node, at, len, from, to (on the hero's pivot), arc, size})
+var _nest_light: OmniLight3D
+var _flare: CPUParticles3D         # (the nest's fire, the graves' souls)
+var _ring_mat: StandardMaterial3D  # (the Mantle's ring at the hero's feet)
+var _ring_stars: Array[MeshInstance3D] = []
+var _ground_wave: MeshInstance3D
+var _wave_t := -1.0
 var _lamps: Array[Light3D] = []
 
 var def: Dictionary = {}
@@ -98,6 +136,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_low = Game.graphics_level <= 1 or not Game._high_graphics
+	_room = ROOMS.get(legend_id, ROOMS.mimic)
 	_build_view()
 	_build_place()
 	_build_gate()
@@ -150,7 +189,7 @@ func _build_view() -> void:
 	env.ambient_light_energy = 0.38
 	if not _low:
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.07, 0.045, 0.025)
+		env.fog_light_color = _room.fog
 		env.fog_density = 0.035
 		env.glow_enabled = true
 		env.glow_intensity = 0.5
@@ -199,33 +238,30 @@ func _build_place() -> void:
 		var at := Vector3(side * (ARCH_HALF + 1.35), 3.3, GATE_Z + 0.45)
 		U.box(_root, Vector3(0.14, 0.5, 0.14), trim, at - Vector3(0, 0.35, 0))
 		U.cylinder(_root, 0.16, 0.2, gold, at - Vector3(0, 0.12, 0))
-		_flame(at + Vector3(0, 0.22, 0))
+		_flame(at + Vector3(0, 0.22, 0), _room.flame)
 		if lamps > 0:
 			lamps -= 1
 			var l := OmniLight3D.new()
-			l.light_color = Color(1.0, 0.62, 0.3)
+			l.light_color = _room.flame
 			l.light_energy = 1.8
 			l.omni_range = 6.0
 			l.position = at + Vector3(0, 0.6, 0.4)
 			_root.add_child(l)
 			_lamps.append(l)
-	# inside: heaps of gold against the far wall and the sides, a glow behind it all
-	for hp: Array in [[Vector3(-2.4, 0, -6.8), 1.5], [Vector3(2.5, 0, -7.2), 1.8], [Vector3(-0.2, 0, -8.6), 2.2], [Vector3(3.6, 0, -4.4), 1.0], [Vector3(-3.5, 0, -4.8), 1.1]]:
-		var heap := U.sphere(_root, 1.0, gold, hp[0])
-		var r: float = hp[1]
-		heap.scale = Vector3(r, r * 0.45, r)
+	# inside: the look's own place (v711), a glow behind it all
+	_build_inside(gold)
 	var glow := MeshInstance3D.new()
 	var gq := QuadMesh.new()
 	gq.size = Vector2(12, 9)
 	glow.mesh = gq
-	_glow_mat = U.unlit(Color(1.0, 0.72, 0.3, 0.0), U.soft_circle()).duplicate() as StandardMaterial3D
+	_glow_mat = U.unlit(Color(_room.light, 0.0), U.soft_circle()).duplicate() as StandardMaterial3D
 	_glow_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_glow_mat.disable_fog = true
 	glow.material_override = _glow_mat
 	glow.position = Vector3(0, 2.6, -9.0)
 	_root.add_child(glow)
 	_inner = OmniLight3D.new()
-	_inner.light_color = Color(1.0, 0.75, 0.4)
+	_inner.light_color = _room.light
 	_inner.light_energy = 0.25
 	_inner.omni_range = 9.0
 	_inner.position = Vector3(0, 3.2, -4.5)
@@ -236,7 +272,7 @@ func _build_place() -> void:
 		var sq := QuadMesh.new()
 		sq.size = Vector2(1.4 + 0.5 * k, 9.0)
 		sh.mesh = sq
-		var sm := U.unlit(Color(1.0, 0.78, 0.4, 0.0), _shaft_tex()).duplicate() as StandardMaterial3D
+		var sm := U.unlit(Color(_room.light.lightened(0.15), 0.0), _shaft_tex()).duplicate() as StandardMaterial3D
 		sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		sm.disable_fog = true
@@ -300,12 +336,12 @@ func _arch_fill(m: Material) -> void:
 	_root.add_child(mi)
 
 
-func _flame(at: Vector3) -> void:
+func _flame(at: Vector3, col := Color(1.0, 0.6, 0.25)) -> void:
 	var f := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.5, 0.75)
 	f.mesh = q
-	var m := U.unlit(Color(1.0, 0.6, 0.25), U.soft_circle(), true).duplicate() as StandardMaterial3D
+	var m := U.unlit(col, U.soft_circle(), true).duplicate() as StandardMaterial3D
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	f.material_override = m
 	f.position = at
@@ -405,11 +441,11 @@ func _build_gate() -> void:
 	_lock.position = LOCK_AT
 	_root.add_child(_lock)
 	_lock_mat = StandardMaterial3D.new()
-	_lock_mat.albedo_color = Color(1.0, 0.76, 0.3)
+	_lock_mat.albedo_color = _room.lock
 	_lock_mat.metallic = 0.55
 	_lock_mat.roughness = 0.3
 	_lock_mat.emission_enabled = true
-	_lock_mat.emission = Color(1.0, 0.55, 0.15)
+	_lock_mat.emission = _room.light.darkened(0.1)
 	_lock_mat.emission_energy_multiplier = 0.0
 	for side: float in [-1.0, 1.0]:
 		var hb := Node3D.new()
@@ -435,7 +471,7 @@ func _build_gate() -> void:
 	hole.position = Vector3(0, 0.02, 0.135)
 	U.box(_lock, Vector3(0.05, 0.14, 0.02), dark, Vector3(0, -0.07, 0.137))
 	_lock_light = OmniLight3D.new()
-	_lock_light.light_color = Color(1.0, 0.7, 0.3)
+	_lock_light.light_color = _room.light
 	_lock_light.light_energy = 0.0
 	_lock_light.omni_range = 3.5
 	_lock_light.position = LOCK_AT + Vector3(0, 0, 0.6)
@@ -472,7 +508,7 @@ func _build_gate() -> void:
 	_sparks.initial_velocity_min = 2.0
 	_sparks.initial_velocity_max = 6.5
 	_sparks.gravity = Vector3(0, -6.0, 0)
-	_sparks.color = Color(1.0, 0.8, 0.4)
+	_sparks.color = _room.light.lightened(0.25)
 	_sparks.position = LOCK_AT
 	_root.add_child(_sparks)
 
@@ -498,6 +534,11 @@ func _build_hero() -> void:
 		elif c is LegendGrand and str((c as LegendGrand).kind) == "emperor":
 			_grand = c
 			(c as LegendGrand).hold = true
+	if legend_id in ["wyrm", "mimic"]:
+		_pet = _hero.get_node_or_null("LegendPet") as Node3D
+		if _pet:
+			_pet_base = _pet.position
+			_pet.visible = false
 	# In the dark behind the bars until the gate lifts (lab 1: lit bright from the first frame,
 	# the hero gave the reveal away): on a layer of their own that the lamps leave out.
 	for n in _hero.find_children("*", "VisualInstance3D", true, false):
@@ -505,7 +546,7 @@ func _build_hero() -> void:
 	_lamps.append(_lock_light)
 	for l in _lamps:
 		l.light_cull_mask = 0xFFFFF & ~HERO_LAYER
-	_ring = LookFx.ring(Color(1.0, 0.8, 0.35), Color(1.0, 0.5, 0.15), "flow", 1.2, 0.5, 1.0, 2)
+	_ring = LookFx.ring(_room.light.lightened(0.3), _room.light.darkened(0.15), "flow", 1.2, 0.5, 1.0, 2)   # (v711: in the place's own light)
 	_ring.position = HERO_TO + Vector3(0, 0.03, 0)
 	_ring.visible = false
 	_root.add_child(_ring)
@@ -525,7 +566,7 @@ func _build_words() -> void:
 	_flash.color = Color(1, 0.95, 0.8, 0)
 	Hud.full(_flash)
 	add_child(_flash)
-	_head = Hud.label("BREAKING THE SEAL", 40, Hud.GOLD)
+	_head = Hud.label(str(_room.name), 40, _room.lock.lightened(0.2) if legend_id in ["soul_harvest", "starfall", "wyrm"] else Hud.GOLD)
 	_head.label_settings.outline_size = 10
 	_head.label_settings.outline_color = Hud.INK
 	_head.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -566,11 +607,14 @@ func _lay_words() -> void:
 	var fit := minf(1.0, (vs.x - 70.0) / maxf(1.0, _name.get_minimum_size().x))
 	_name.size = _name.get_minimum_size()
 	_name.pivot_offset = _name.size * 0.5
-	_name.position = Vector2(vs.x * 0.5, vs.y * 0.2) - _name.size * 0.5
+	# (v711: in the bottom band, under the hero: the end shot holds on the face, which the name
+	# at a fifth of the way down covered)
+	var name_y := vs.y - bar * 1.6 * 0.5 - 4.0
+	_name.position = Vector2(vs.x * 0.5, name_y) - _name.size * 0.5
 	var k := clampf((t - MOVE - 0.05) / 0.22, 0.0, 1.0)
 	_name.scale = Vector2.ONE * fit * (lerpf(2.4, 1.0, k * k) if k < 1.0 else 1.0)
 	_unlocked.size = _unlocked.get_minimum_size()
-	_unlocked.position = Vector2((vs.x - _unlocked.size.x) * 0.5, vs.y * 0.2 - _name.size.y * 0.5 * fit - _unlocked.size.y - 4.0)
+	_unlocked.position = Vector2((vs.x - _unlocked.size.x) * 0.5, name_y - _name.size.y * 0.5 * fit - _unlocked.size.y - 2.0)
 
 
 # ---------------------------------------------------------------- the shots
@@ -583,20 +627,10 @@ const SHOTS := [
 	[4.25, Vector3(1.3, 1.65, 5.2), Vector3(-0.1, 1.25, 0.5)],
 	[LEN, Vector3(1.6, 1.75, 5.7), Vector3(-0.1, 1.3, 0.5)],
 ]
-## (lab: the Mantle's stars and the Harvest's skeletons land round the hero, out of the close
-## shot: those two end further back)
-const SHOTS_FAR := [
-	[0.0, Vector3(0.0, 2.45, 2.9), Vector3(0.0, 2.4, -2.0)],
-	[1.55, Vector3(0.0, 2.55, 3.8), Vector3(0.0, 2.4, -2.0)],
-	[2.05, Vector3(0.0, 2.7, 6.6), Vector3(0.0, 2.5, -2.0)],
-	[3.0, Vector3(0.5, 2.0, 7.0), Vector3(0.0, 1.8, -2.5)],
-	[4.25, Vector3(1.6, 2.0, 6.6), Vector3(-0.3, 1.05, 0.3)],
-	[LEN, Vector3(1.9, 2.15, 7.2), Vector3(-0.3, 1.1, 0.3)],
-]
 
 
 func _pose(delta: float) -> void:
-	var s := EventLaunch._along(SHOTS_FAR if legend_id in ["starfall", "soul_harvest"] else SHOTS, t)
+	var s := EventLaunch._along(_shots(), t)
 	var pos: Vector3 = s[0]
 	if _shake > 0.001:
 		pos += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake
@@ -660,15 +694,16 @@ func _pose(delta: float) -> void:
 	_gate.position.y = lk * (ARCH_TOP + 0.6)
 	_gate.position.x = sin(t * 38.0) * 0.012 * float(lift > 0.0 and lift < 1.0)
 	_inner.light_energy = 0.25 + 3.2 * lk
-	_glow_mat.albedo_color = Color(1.0, 0.72, 0.3, 0.12 + 0.6 * lk)
+	_glow_mat.albedo_color = Color(_room.light, 0.12 + 0.6 * lk)
+	var sc: Color = _room.light.lightened(0.15)
 	for i in _shafts.size():
-		_shafts[i].albedo_color = Color(1.0, 0.78, 0.4, (0.16 - 0.03 * i) * lk * (0.85 + 0.15 * sin(t * 2.0 + i)))
+		_shafts[i].albedo_color = Color(sc, (0.16 - 0.03 * i) * lk * (0.85 + 0.15 * sin(t * 2.0 + i)))
 	# the hero walks out
 	var w := clampf((t - WALK) / (WALK_END - WALK), 0.0, 1.0)
 	_hero_pivot.position = HERO_FROM.lerp(HERO_TO, w * (2.0 - w) * 0.35 + w * 0.65)
 	# (a hero model looks down -Z: turned round to walk at the camera, then a little to its side)
-	var turn := 0.75 if legend_id == "starfall" else 0.3   # (the Mantle turns so its night sky shows)
-	_hero_pivot.rotation.y = PI + lerpf(0.0, turn, smoothstep(WALK_END - 0.2, MOVE + 0.3, t))
+	_hero_pivot.rotation.y = PI + lerpf(0.0, _turn(), smoothstep(WALK_END - 0.2, MOVE + 0.3, t))
+	_finale(delta)
 
 
 func _process(delta: float) -> void:
@@ -757,6 +792,23 @@ func _once() -> void:
 	if t >= MOVE and not _done.has("move"):
 		_done.move = true
 		_move()
+	if t >= MOVE + RISE_LEN and legend_id in ["wyrm", "mimic"] and not _done.has("pet"):
+		_done.pet = true
+		_pet_move()
+	if t >= MOVE + THRONE_AFTER and legend_id == "emperor" and not _done.has("throne"):
+		_done.throne = true
+		# the throne rises behind him out of the skulls, and he sits
+		if _grand:
+			(_grand as LegendGrand).hold = false
+			(_grand as LegendGrand).rise_on_stage()
+		_shake = 0.14
+		_sparks.position = _hero_pivot.to_global(Vector3(0, 0.9, 0.35))
+		_sparks.direction = Vector3.UP
+		_sparks.restart()
+		_sparks.emitting = true
+		Sfx.play("slam", 0.8, 0.7)
+		if Game.vibration:
+			Input.vibrate_handheld(90)
 
 
 ## The look's own move, and the ring and the gold at the hero's feet.
@@ -774,13 +826,11 @@ func _move() -> void:
 	if Game.vibration:
 		Input.vibrate_handheld(80)
 	var kind := legend_id
+	_finale_start()
 	match kind:
 		"emperor":
-			# the throne rises behind him out of the floor, and he sits
-			if _grand:
-				(_grand as LegendGrand).hold = false
-				(_grand as LegendGrand).rise_on_stage()
-			_shake = 0.12
+			# (v711: the skulls fly in first; the throne rises out of them, _once "throne")
+			_shake = 0.06
 		"starfall":
 			for g in _hero.get_children():
 				if g is LegendGrand:
@@ -791,13 +841,24 @@ func _move() -> void:
 				if w is LegendWings:
 					(w as LegendWings).beat_now(_hero_pivot)
 			_hero.attack()
+		"soul_harvest":
+			if _show:
+				_show.visible = true
+				_show.process_mode = Node.PROCESS_MODE_INHERIT
+			_hero.attack()
+		_:
+			_hero.attack()   # (v711: the Wyrm and the Mimic make their move once out of their heap, _pet_move)
+
+
+## v711: the pet's own move, once it is out of its heap.
+func _pet_move() -> void:
+	match legend_id:
 		"wyrm":
 			var pet := _hero.get_node_or_null("LegendPet")
 			if pet:
 				pet.set("_breath_at", (pet.get("_head_at") as Vector3) + Vector3(0.9, 0.0, 1.1))
 				pet.set("_breath", 1.6)
 				pet.set("_breath_wait", 3.0)
-			_hero.attack()
 		"mimic":
 			# it spits a fountain of the gold it has eaten
 			var pet := _hero.get_node_or_null("LegendPet") as Node3D
@@ -812,11 +873,530 @@ func _move() -> void:
 				var ang := randf() * TAU
 				_links.append({"node": c, "vel": Vector3(cos(ang) * randf_range(0.6, 1.8), randf_range(3.5, 5.5), absf(sin(ang)) * randf_range(0.4, 1.6)), "spin": Vector3(randf_range(-12, 12), randf_range(-6, 6), 0)})
 			Sfx.play("coin", 0.7)
-			_hero.attack()
+
+
+# ---------------------------------------------------------------- v711: each look's own place
+
+const THRONE_AFTER := 0.34   # (the Emperor's skulls reach the throne's place first)
+const RISE_LEN := 0.45       # (a pet out of its heap)
+const FLARE_LEN := 0.8
+## (lab 1: the sculpted heroes stand about 1.9 m with big heads, so the old end shot was
+## already on the face, and the look's own ending played cramped in it, the Wyrm's heap hidden
+## behind the hero.) Now the camera is back for the ending, WIDE at the move, then moves in to
+## FACE and holds: [eye, looking at].
+const WIDE := {
+	"mimic": [Vector3(1.1, 2.1, 7.8), Vector3(0.3, 0.95, 0.8)],
+	"soul_harvest": [Vector3(1.9, 2.3, 8.6), Vector3(-0.2, 1.0, 0.3)],
+	"phoenix": [Vector3(0.6, 2.3, 8.6), Vector3(0.0, 1.5, 0.4)],
+	"wyrm": [Vector3(1.6, 2.4, 8.4), Vector3(0.5, 1.3, 0.4)],
+	"starfall": [Vector3(1.6, 2.4, 8.4), Vector3(-0.2, 1.0, 0.3)],
+	"emperor": [Vector3(0.8, 2.3, 8.3), Vector3(0.0, 1.4, 0.3)],
+}
+const FACE := {
+	"mimic": [Vector3(1.3, 1.65, 5.3), Vector3(0.1, 1.25, 0.7)],
+	"soul_harvest": [Vector3(1.1, 1.7, 5.4), Vector3(0.0, 1.3, 0.6)],
+	"phoenix": [Vector3(1.1, 1.8, 5.6), Vector3(0.0, 1.4, 0.6)],
+	"wyrm": [Vector3(1.7, 1.85, 5.6), Vector3(0.25, 1.4, 0.6)],
+	"starfall": [Vector3(1.3, 1.9, 5.9), Vector3(0.0, 1.4, 0.6)],   # (its crown of stars stands tall)
+	"emperor": [Vector3(1.1, 1.85, 5.6), Vector3(0.0, 1.45, 0.5)],
+}
+## The skulls that build the Emperor's throne, on the hero's pivot (its +Z is behind him):
+## [where, stays]. Most sink into the throne as it rises; the rest land round its foot.
+const THRONE_SKULLS := [
+	[Vector3(0, 1.95, 0.45), false], [Vector3(-0.42, 1.8, 0.45), false], [Vector3(0.42, 1.8, 0.45), false],
+	[Vector3(-0.55, 1.0, 0.1), false], [Vector3(0.55, 1.0, 0.1), false], [Vector3(0, 1.3, 0.5), false],
+	[Vector3(-0.3, 0.6, 0.45), false], [Vector3(0.3, 0.6, 0.45), false],
+	[Vector3(-0.85, 0.13, 0.05), true], [Vector3(0.85, 0.13, 0.05), true], [Vector3(-0.72, 0.13, 0.6), true],
+	[Vector3(0.72, 0.13, 0.6), true], [Vector3(-0.95, 0.13, -0.4), true], [Vector3(0.95, 0.13, -0.4), true],
+]
+var _keys: Array = []
+var _launch: Array[Vector3] = []   # (the Emperor's skull piles by the path)
+
+
+func _turn() -> float:
+	return 0.75 if legend_id == "starfall" else 0.3   # (the Mantle turns so its night sky shows)
+
+
+## Where a point on the hero (their pivot, as the walk-out leaves it) will stand in the room.
+func _final_spot(local: Vector3) -> Vector3:
+	return HERO_TO + Basis(Vector3.UP, PI + _turn()) * local
+
+
+## The camera's way: the gate, the walk-out and the move as before, then in on the face.
+func _shots() -> Array:
+	if not _keys.is_empty():
+		return _keys
+	var wide: Array = WIDE.get(legend_id, WIDE.mimic)
+	var face: Array = FACE.get(legend_id, FACE.mimic)
+	_keys = SHOTS.slice(0, SHOTS.size() - 2)   # (the gate, the lift, the walk-out)
+	_keys.append([WALK_END, wide[0], wide[1]])
+	_keys.append([FACE_FROM, (wide[0] as Vector3).lerp(wide[1], 0.04), wide[1]])
+	_keys.append([FACE_AT, face[0], face[1]])
+	_keys.append([LEN, (face[0] as Vector3).lerp(face[1], 0.05), face[1]])
+	return _keys
+
+
+func _build_inside(gold: Material) -> void:
+	match legend_id:
 		"soul_harvest":
-			if _show:
-				_show.visible = true
-				_show.process_mode = Node.PROCESS_MODE_INHERIT
-			_hero.attack()
+			_inside_graves()
+		"phoenix":
+			_inside_embers()
+		"wyrm":
+			_inside_bones()
+		"starfall":
+			_inside_stars()
+		"emperor":
+			_inside_hall(gold)
 		_:
-			_hero.attack()
+			_inside_gold(gold)
+
+
+const HEAPS := [[Vector3(-2.4, 0, -6.8), 1.5], [Vector3(2.5, 0, -7.2), 1.8], [Vector3(-0.2, 0, -8.6), 2.2], [Vector3(3.6, 0, -4.4), 1.0], [Vector3(-3.5, 0, -4.8), 1.1]]
+
+## The Mimic's hoard: heaps of gold, chests against the walls, and a heap by the path.
+func _inside_gold(gold: Material) -> void:
+	for hp: Array in HEAPS:
+		var heap := U.sphere(_root, 1.0, gold, hp[0])
+		var r: float = hp[1]
+		heap.scale = Vector3(r, r * 0.45, r)
+	var wood := U.mat(Color(0.36, 0.2, 0.1), 0.8)
+	for c: Array in [[Vector3(-3.1, 0, -6.2), 0.5], [Vector3(3.0, 0, -6.0), -0.45], [Vector3(1.4, 0, -8.9), 0.15]]:
+		var ch := Node3D.new()
+		ch.position = c[0]
+		ch.rotation.y = c[1]
+		_root.add_child(ch)
+		U.box(ch, Vector3(1.0, 0.58, 0.66), wood, Vector3(0, 0.29, 0))
+		U.box(ch, Vector3(1.04, 0.24, 0.7), wood, Vector3(0, 0.7, 0))
+		for x: float in [-0.36, 0.36]:
+			U.box(ch, Vector3(0.1, 0.84, 0.72), gold, Vector3(x, 0.42, 0))
+		U.box(ch, Vector3(0.2, 0.22, 0.06), gold, Vector3(0, 0.55, 0.36))
+	# the heap the Mimic bursts out of, beside where the hero stops
+	_heap_at = _final_spot(LegendPet.STAGE_SPOT.mimic)
+	var big := U.sphere(_root, 1.0, gold, _heap_at)
+	big.scale = Vector3(0.62, 0.26, 0.62)
+	for i in (8 if _low else 16):
+		var a := randf() * TAU
+		var d := sqrt(randf()) * 0.5
+		var c := MeshInstance3D.new()
+		c.mesh = LegendFinish.coin_mesh()
+		c.material_override = LegendFinish.coin_material()
+		c.scale = Vector3.ONE * 0.5
+		c.position = _heap_at + Vector3(cos(a) * d, 0.26 * sqrt(maxf(0.0, 1.0 - d * d / 0.39)) + 0.02, sin(a) * d)
+		c.rotation = Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))
+		_root.add_child(c)
+		_heap_bits.append(c)
+
+
+## A bone: a shaft with two knobs at each end, lying where it fell.
+func _bone(at: Vector3, length: float, m: Material) -> Node3D:
+	length = snappedf(length, 0.05)
+	var b := Node3D.new()
+	b.position = at
+	b.rotation = Vector3(randf_range(-0.3, 0.3), randf() * TAU, PI * 0.5 + randf_range(-0.45, 0.45))
+	_root.add_child(b)
+	U.cylinder(b, 0.032, length, m, Vector3(0, -length * 0.5, 0))
+	for e: float in [-1.0, 1.0]:
+		for sd: float in [-1.0, 1.0]:
+			U.sphere(b, 0.045, m, Vector3(sd * 0.032, e * length * 0.5, 0))
+	return b
+
+
+## A heap of bones and skulls on a low mound; `bits`: its top flies when something bursts out.
+func _bone_heap(at: Vector3, r: float, m: Material, bits: bool) -> void:
+	var dirt := U.mat(Color(0.2, 0.16, 0.14), 0.95)
+	var mound := U.sphere(_root, 1.0, dirt, at)
+	mound.scale = Vector3(r, r * 0.3, r)
+	var n := int((10.0 + r * 10.0) * (0.6 if _low else 1.0))
+	for i in n:
+		var a := randf() * TAU
+		var d := sqrt(randf()) * r * 0.85
+		var p := at + Vector3(cos(a) * d, r * 0.3 * sqrt(maxf(0.0, 1.0 - d * d / (r * r))) + 0.04, sin(a) * d)
+		var b := _bone(p, randf_range(0.3, 0.5) * clampf(r, 0.7, 1.3), m)
+		if bits and d < r * 0.7:
+			_heap_bits.append(b)
+	for i in int(1.0 + r * 2.0):
+		var a := randf() * TAU
+		var d := sqrt(randf()) * r * 0.5
+		var p := at + Vector3(cos(a) * d, r * 0.3 * sqrt(maxf(0.0, 1.0 - d * d / (r * r))) + 0.1, sin(a) * d)
+		var sk := LegendEmperor.skull(_root, randf_range(0.22, 0.3), p, false, null, false)
+		sk.rotation = Vector3(randf_range(-0.4, 0.2), randf_range(-0.8, 0.8), randf_range(-0.3, 0.3))
+		if bits:
+			_heap_bits.append(sk)
+
+
+## The Bone Wyrm's cave: heaps of bones in the vault, and a heap by the path it bursts out of.
+func _inside_bones() -> void:
+	var bone := U.mat(Color(0.86, 0.82, 0.72), 0.75)
+	for hp: Array in HEAPS:
+		_bone_heap(hp[0], float(hp[1]) * 0.85, bone, false)
+	_heap_at = _final_spot(Vector3(LegendPet.WYRM_STAGE_X, 0, 0.4))
+	_bone_heap(_heap_at, 0.75, bone, true)
+	# a great skull set in the vault's far end, its eyes lit
+	var big := LegendEmperor.skull(_root, 1.3, Vector3(0, 2.4, -9.6), true, null, true)
+	big.rotation.x = -0.1
+
+
+## The Soul Harvest's graveyard: gravestones and crosses in the vault and by the path, mist.
+func _inside_graves() -> void:
+	var stone := U.mat(Color(0.34, 0.37, 0.36), 0.92)
+	var moss := U.mat(Color(0.2, 0.3, 0.19), 0.95)
+	var dirt := U.mat(Color(0.18, 0.15, 0.12), 0.95)
+	var at := [[Vector3(-2.6, 0, -5.2), 0.2], [Vector3(-1.2, 0, -7.4), -0.15], [Vector3(1.2, 0, -6.6), 0.1], [Vector3(2.7, 0, -5.0), -0.25],
+		[Vector3(-3.2, 0, -7.9), 0.3], [Vector3(2.9, 0, -8.2), -0.1], [Vector3(0.1, 0, -9.0), 0.0], [Vector3(-1.75, 0, 0.0), -0.25], [Vector3(1.75, 0, 0.0), 0.25]]
+	for i in at.size():
+		var g := Node3D.new()
+		g.position = at[i][0]
+		g.rotation = Vector3(randf_range(-0.08, 0.04), at[i][1], randf_range(-0.12, 0.12))
+		_root.add_child(g)
+		if i % 3 == 1:
+			U.box(g, Vector3(0.16, 1.05, 0.14), stone, Vector3(0, 0.52, 0))
+			U.box(g, Vector3(0.62, 0.15, 0.14), stone, Vector3(0, 0.74, 0))
+		else:
+			U.box(g, Vector3(0.62, 0.64, 0.16), stone, Vector3(0, 0.32, 0))
+			var top := U.cylinder(g, 0.31, 0.16, stone)
+			top.position = Vector3(0, 0.64, 0)
+			top.rotation.x = PI * 0.5
+		U.box(g, Vector3(0.76, 0.08, 0.3), moss, Vector3(0, 0.04, 0))
+		var mound := U.sphere(g, 1.0, dirt, Vector3(0, 0, 0.5))
+		mound.scale = Vector3(0.36, 0.1, 0.5)
+	# a low green mist over the floor of the vault and round the path
+	for mp: Array in [[Vector3(0, 0.05, -6.0), Vector2(10, 7)], [Vector3(0, 0.05, 0.4), Vector2(6, 3)]]:
+		var mist := MeshInstance3D.new()
+		var q := PlaneMesh.new()
+		q.size = mp[1]
+		mist.mesh = q
+		var mm := U.unlit(Color(_room.light, 0.16), U.soft_circle()).duplicate() as StandardMaterial3D
+		mm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mm.disable_fog = true
+		mist.material_override = mm
+		mist.position = mp[0]
+		_root.add_child(mist)
+	_flare = _flare_maker(Color(0.55, 1.0, 0.75), Vector3(2.0, 0.1, 0.5), 2.0, 1.2)
+	_flare.position = Vector3(0, 0.1, 0.3)
+	_ground_wave = _wave_maker(_room.light)
+
+
+## The Phoenix's ember nest: glowing coals in the vault, embers rising, and a nest of twigs
+## round the spot where the hero stops.
+func _inside_embers() -> void:
+	var rock := U.mat(Color(0.13, 0.09, 0.08), 0.9)
+	var coal := U.mat(Color(1.0, 0.42, 0.12), 0.6, 3.0)
+	for hp: Array in HEAPS:
+		var r: float = float(hp[1]) * 0.8
+		var heap := U.sphere(_root, 1.0, rock, hp[0])
+		heap.scale = Vector3(r, r * 0.4, r)
+		for i in int(4 + r * 3):
+			var a := randf() * TAU
+			var d := sqrt(randf()) * r * 0.75
+			var p: Vector3 = hp[0] + Vector3(cos(a) * d, r * 0.4 * sqrt(maxf(0.0, 1.0 - d * d / (r * r))), sin(a) * d)
+			U.sphere(_root, snappedf(randf_range(0.08, 0.16), 0.02), coal, p)
+	var emb := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.07, 0.07)
+	var pm := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
+	pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	pm.vertex_color_use_as_albedo = true
+	pm.disable_fog = true
+	q.material = pm
+	emb.mesh = q
+	emb.amount = 30 if _low else 80
+	emb.lifetime = 3.0
+	emb.preprocess = 3.0
+	emb.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	emb.emission_box_extents = Vector3(3.6, 0.2, 2.6)
+	emb.position = Vector3(0, 0.3, -6.4)
+	emb.direction = Vector3.UP
+	emb.spread = 25.0
+	emb.initial_velocity_min = 0.4
+	emb.initial_velocity_max = 1.2
+	emb.gravity = Vector3(0, 0.5, 0)
+	emb.color = Color(1.0, 0.55, 0.2)
+	_root.add_child(emb)
+	# the nest: two rings of twigs round the hero's feet, coals in the middle
+	var twig := U.mat(Color(0.27, 0.16, 0.09), 0.95)
+	for layer in 2:
+		for i in 14:
+			var a := TAU * i / 14.0 + layer * 0.22
+			var r := 0.62 + layer * 0.07
+			var tw := U.box(_root, Vector3(0.6, 0.06, 0.06), twig, HERO_TO + Vector3(cos(a) * r, 0.05 + layer * 0.09, sin(a) * r))
+			tw.rotation = Vector3(randf_range(-0.25, 0.25), a + PI * 0.5 + randf_range(-0.3, 0.3), randf_range(-0.2, 0.2))
+	for i in 9:
+		var a := randf() * TAU
+		var d := randf_range(0.15, 0.48)
+		U.sphere(_root, snappedf(randf_range(0.06, 0.1), 0.02), coal, HERO_TO + Vector3(cos(a) * d, 0.03, sin(a) * d))
+	if not _low:
+		_nest_light = OmniLight3D.new()
+		_nest_light.light_color = Color(1.0, 0.5, 0.2)
+		_nest_light.light_energy = 0.6
+		_nest_light.omni_range = 2.8
+		_nest_light.position = HERO_TO + Vector3(0, 0.35, 0.35)
+		_root.add_child(_nest_light)
+		_lamps.append(_nest_light)
+	_flare = _flare_maker(Color(1.0, 0.55, 0.15), Vector3(0.5, 0.05, 0.5), 3.5, 0.9)
+	_flare.position = HERO_TO + Vector3(0, 0.1, 0)
+	_ground_wave = _wave_maker(Color(1.0, 0.5, 0.15))
+
+
+## The Starfall Mantle's vault: a night sky at its far end, star crystals, and a ring of stars
+## on the floor where the hero stops.
+func _inside_stars() -> void:
+	var sky := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(12.5, 7.4)
+	sky.mesh = q
+	var sm := U.unlit(Color.WHITE, _star_tex()).duplicate() as StandardMaterial3D
+	sm.disable_fog = true
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	sky.material_override = sm
+	sky.position = Vector3(0, 3.6, -9.6)
+	_root.add_child(sky)
+	var gem := U.mat(Color(0.5, 0.66, 1.0), 0.25, 1.3)
+	for hp: Array in HEAPS:
+		var r: float = float(hp[1]) * 0.6
+		for i in 4:
+			var c := U.cone(_root, snappedf(randf_range(0.12, 0.24) * r, 0.02), snappedf(randf_range(0.6, 1.3) * r, 0.05), gem, hp[0] + Vector3(randf_range(-0.4, 0.4) * r, 0, randf_range(-0.4, 0.4) * r))
+			c.rotation = Vector3(randf_range(-0.45, 0.45), 0, randf_range(-0.45, 0.45))
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.93
+	tm.outer_radius = 1.0
+	ring.mesh = tm
+	_ring_mat = U.unlit(Color(0.6, 0.75, 1.0, 0.12)).duplicate() as StandardMaterial3D
+	_ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_ring_mat.disable_fog = true
+	ring.material_override = _ring_mat
+	ring.position = HERO_TO + Vector3(0, 0.02, 0)
+	ring.scale = Vector3(1, 0.2, 1)
+	_root.add_child(ring)
+	var star_m := U.unlit(Color(0.85, 0.92, 1.0), U.soft_circle(), true).duplicate() as StandardMaterial3D
+	star_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	star_m.disable_fog = true
+	for a: float in [0.3, 1.1, 1.7, 2.6, 3.4, 4.3, 5.0, 5.8]:
+		var st := MeshInstance3D.new()
+		var sq := QuadMesh.new()
+		sq.size = Vector2(0.42, 0.42)
+		st.mesh = sq
+		st.material_override = star_m
+		st.position = HERO_TO + Vector3(cos(a) * 0.965, 0.08, sin(a) * 0.965)
+		st.scale = Vector3.ONE * 0.15
+		_root.add_child(st)
+		_ring_stars.append(st)
+	_ground_wave = _wave_maker(Color(0.6, 0.75, 1.0))
+
+
+static var _stars: ImageTexture
+static func _star_tex() -> ImageTexture:
+	if _stars:
+		return _stars
+	var w := 256
+	var h := 152
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	for y in h:
+		var k := float(y) / h
+		var c := Color(0.02, 0.025, 0.09).lerp(Color(0.07, 0.05, 0.18), k)
+		for x in w:
+			var band := exp(-pow((float(x) / w - 0.35 - 0.3 * k) / 0.12, 2.0)) * 0.08   # (a faint milky way)
+			img.set_pixel(x, y, Color(c.r + band * 0.7, c.g + band * 0.75, c.b + band))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 711
+	for i in 260:
+		var x := rng.randi_range(1, w - 2)
+		var y := rng.randi_range(1, h - 2)
+		var b := rng.randf_range(0.45, 1.0)
+		var col := Color(b, b, minf(1.0, b + 0.15))
+		img.set_pixel(x, y, col)
+		if b > 0.9:
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				img.set_pixel(x + d.x, y + d.y, col * 0.6)
+	_stars = ImageTexture.create_from_image(img)
+	return _stars
+
+
+## The Bone Emperor's throne hall: a red carpet up to where he stops, banners, skull piles in
+## the vault and two by the path, where the skulls that build his throne come from.
+func _inside_hall(gold: Material) -> void:
+	var red := U.mat(Color(0.52, 0.06, 0.05), 0.85)
+	U.floor_quad(_root, Vector2(1.5, 9.0), red, Vector3(0, 0.015, -3.3))
+	for x: float in [-0.78, 0.78]:
+		U.floor_quad(_root, Vector2(0.08, 9.0), gold, Vector3(x, 0.018, -3.3))
+	for side: float in [-1.0, 1.0]:
+		for z: float in [-4.2, -7.2]:
+			U.box(_root, Vector3(0.05, 3.0, 1.1), red, Vector3(side * (ARCH_HALF + 3.15), 3.6, z))
+			U.box(_root, Vector3(0.08, 0.1, 1.3), gold, Vector3(side * (ARCH_HALF + 3.14), 5.12, z))
+			var crest := LegendEmperor.skull(_root, 0.34, Vector3(side * (ARCH_HALF + 3.08), 3.9, z), false, gold, false)
+			crest.rotation.y = -side * PI * 0.5
+	for hp: Array in HEAPS:
+		_skull_pile(hp[0], float(hp[1]) * 0.7)
+	for side: float in [-1.0, 1.0]:
+		var at := Vector3(side * 2.1, 0, 0.7)
+		_skull_pile(at, 0.7)
+		_launch.append(at + Vector3(0, 0.55, 0))
+
+
+func _skull_pile(at: Vector3, r: float) -> void:
+	for i in int((4.0 + r * 6.0) * (0.55 if _low else 1.0)):
+		var a := randf() * TAU
+		var d := sqrt(randf()) * r * 0.8
+		var p := at + Vector3(cos(a) * d, 0.12 + (1.0 - d / r) * r * 0.5, sin(a) * d)
+		var sk := LegendEmperor.skull(_root, 0.26, p, false, null, false)
+		sk.rotation = Vector3(randf_range(-0.3, 0.2), randf_range(-0.7, 0.7), randf_range(-0.3, 0.3))
+
+
+func _flare_maker(col: Color, box: Vector3, speed: float, life: float) -> CPUParticles3D:
+	var f := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.28, 0.28)
+	var pm := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
+	pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	pm.vertex_color_use_as_albedo = true
+	pm.disable_fog = true
+	q.material = pm
+	f.mesh = q
+	f.amount = 40 if _low else 100
+	f.lifetime = life
+	f.emitting = false
+	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	f.emission_box_extents = box
+	f.direction = Vector3.UP
+	f.spread = 14.0
+	f.initial_velocity_min = speed * 0.6
+	f.initial_velocity_max = speed
+	f.gravity = Vector3(0, 1.0, 0)
+	f.scale_amount_min = 0.6
+	f.scale_amount_max = 1.6
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 1.0))
+	sc.add_point(Vector2(1, 0.2))
+	f.scale_amount_curve = sc
+	var g := Gradient.new()
+	g.set_color(0, Color(col.lightened(0.5), 1.0))
+	g.add_point(0.4, Color(col, 0.85))
+	g.set_color(g.get_point_count() - 1, Color(col.darkened(0.4), 0.0))
+	f.color_ramp = g
+	_root.add_child(f)
+	return f
+
+
+func _wave_maker(col: Color) -> MeshInstance3D:
+	var w := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.88
+	tm.outer_radius = 1.0
+	w.mesh = tm
+	var m := U.unlit(Color(col, 0.0)).duplicate() as StandardMaterial3D
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.disable_fog = true
+	w.material_override = m
+	w.position = HERO_TO + Vector3(0, 0.04, 0)
+	w.visible = false
+	_root.add_child(w)
+	return w
+
+
+## The look's own ending, at the move.
+func _finale_start() -> void:
+	if _ground_wave:
+		_wave_t = 0.0
+		_ground_wave.visible = true
+	if _flare:
+		_flare.restart()
+		_flare.emitting = true
+	match legend_id:
+		"wyrm", "mimic":
+			if _pet:
+				_pet.visible = true
+				_pet.position = _pet_base + Vector3(0, -3.0, 0)
+				_rise_t = 0.0
+			for b in _heap_bits:
+				if not is_instance_valid(b):
+					continue
+				var out := b.global_position - _heap_at
+				out.y = 0.0
+				out = out.normalized() if out.length() > 0.01 else Vector3.RIGHT
+				var o := out * randf_range(1.4, 3.2)
+				o.z = o.z * 0.35 - 0.5   # (lab 1: a skull flew across the hero's face at the lens)
+				_links.append({"node": b, "vel": o + Vector3(0, randf_range(3.0, 5.5), 0),
+					"spin": Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10))})
+			_shake = maxf(_shake, 0.18 if legend_id == "wyrm" else 0.1)
+			Sfx.play("slam", 0.8, 0.75 if legend_id == "wyrm" else 1.1)
+			if legend_id == "wyrm":
+				Sfx.play("roar", 0.7, 0.8)
+			else:
+				Sfx.play("coin", 0.8)
+		"phoenix":
+			Sfx.play("ignite" if Sfx.has("ignite") else "boom", 0.8)
+		"starfall":
+			Sfx.play("shimmer", 0.8)
+		"soul_harvest":
+			Sfx.play("wraith" if Sfx.has("wraith") else "shimmer", 0.8)
+		"emperor":
+			Sfx.play("crack" if Sfx.has("crack") else "slam", 0.7)
+			var n := 0
+			for e: Array in THRONE_SKULLS:
+				if _low and n % 2 == 1 and not e[1]:
+					n += 1
+					continue
+				var from: Vector3 = _launch[n % _launch.size()] if not _launch.is_empty() else HERO_TO + Vector3(0, 0.5, 2.0)
+				var sk := LegendEmperor.skull(_root, 0.26, from, false, null, false)
+				sk.visible = false
+				_fly.append({"node": sk, "at": MOVE + 0.03 * n, "len": 0.3 + (0.12 if e[1] else 0.0), "from": from, "to": e[0],
+					"arc": randf_range(0.9, 1.4), "stay": e[1], "spin": randf_range(0.6, 1.4), "yaw": randf_range(-0.6, 0.6)})
+				n += 1
+
+
+func _finale(delta: float) -> void:
+	if t < MOVE:
+		return
+	var v := t - MOVE
+	if _rise_t >= 0.0 and _pet:
+		_rise_t += delta
+		var k := clampf(_rise_t / RISE_LEN, 0.0, 1.0)
+		var e := 1.0 - pow(1.0 - k, 3.0)
+		_pet.position = _pet_base + Vector3(0, -3.0 * (1.0 - e), 0)
+		if k >= 1.0:
+			_rise_t = -1.0
+	if _wave_t >= 0.0 and _ground_wave:
+		_wave_t += delta
+		var k := clampf(_wave_t / 0.7, 0.0, 1.0)
+		var sc := lerpf(0.4, 3.2, 1.0 - pow(1.0 - k, 2.0))
+		_ground_wave.scale = Vector3(sc, 0.12, sc)
+		var wm := _ground_wave.material_override as StandardMaterial3D
+		wm.albedo_color = Color(wm.albedo_color, 0.85 * (1.0 - k))
+		if k >= 1.0:
+			_wave_t = -1.0
+			_ground_wave.visible = false
+	if _flare and _flare.emitting and v > FLARE_LEN:
+		_flare.emitting = false
+	if _nest_light:
+		_nest_light.light_energy = 0.6 + 3.2 * exp(-2.2 * v)
+	if _ring_mat:
+		_ring_mat.albedo_color = Color(_ring_mat.albedo_color, 0.12 + 0.55 * smoothstep(0.0, 0.6, v))
+		for i in _ring_stars.size():
+			var k := clampf((v - 0.06 * i) / 0.18, 0.0, 1.0)
+			var pop := sin(k * PI) * 0.5
+			_ring_stars[i].scale = Vector3.ONE * (0.15 + 0.85 * k + pop)
+	for f: Dictionary in _fly:
+		var node := f.node as Node3D
+		if not is_instance_valid(node):
+			continue
+		var u := (t - float(f.at)) / float(f.len)
+		if u < 0.0:
+			continue
+		var to := _hero_pivot.to_global(f.to as Vector3)
+		if u >= 1.0:
+			node.visible = f.stay
+			if f.stay:
+				node.global_position = to
+				node.rotation = Vector3(0, float(f.yaw), 0)
+				node.scale = Vector3.ONE * 0.26
+			continue
+		node.visible = true
+		var p := (f.from as Vector3).lerp(to, u)
+		p.y += sin(u * PI) * float(f.arc)
+		node.global_position = p
+		node.rotation = Vector3(u * 7.0 * float(f.spin), u * 9.0, 0)
+		var sz := 0.26 if f.stay else 0.26 * (1.0 - smoothstep(0.8, 1.0, u))
+		node.scale = Vector3.ONE * maxf(sz, 0.001)

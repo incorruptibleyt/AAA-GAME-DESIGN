@@ -621,7 +621,7 @@ func _unlocked(legend: bool, gated := false) -> void:
 	var show := 0.0
 	if _offer.look.size() >= 2:
 		if legend and gated:
-			_look.reveal(str(_offer.look[0]))   # (v690: the gate's walk-out was the show)
+			_look.reveal(str(_offer.look[0]), false, false)   # (v690: the gate's walk-out was the show) (v711: no spin; it ended on the face)
 		elif legend:
 			# Version 629 (12-critic review of 609, fix 5): a Vault look's first wearing is a
 			# show that grows with its price (HeroStage.first_wear): it rises into the light,
@@ -634,7 +634,7 @@ func _unlocked(legend: bool, gated := false) -> void:
 	if Game.vibration:
 		Input.vibrate_handheld(60 if not legend else 140)
 	if legend:
-		_vault_moment(show)
+		_vault_moment(show, not gated)
 
 
 ## Version 606 (12-critic review of 598, fix 8: "the unlock has no build-up: UNLOCKED!, the
@@ -774,18 +774,20 @@ func _end_seal() -> void:
 ## 1,100-coin Bazaar outfit, its big green button TAKE IT OFF. Now: a long white burst, a ring
 ## of gold light racing out from the pedestal, a second chime as the hero turns to show it,
 ## and only then WEAR IT pops up, big and green.
-func _vault_moment(show := 0.0) -> void:   # (v629: `show`, how long the first-wear show runs; WEAR IT waits for its end)
+func _vault_moment(show := 0.0, rings := true) -> void:   # (v629: `show`, how long the first-wear show runs; WEAR IT waits for its end)
 	_wear.disabled = true
 	_wear.modulate.a = 0.0
-	var ring := _VaultRing.new()
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Hud.full(ring)
-	add_child(ring)
-	move_child(ring, get_child_count() - 1)
-	ring.centre = _look.get_global_rect().get_center() - get_global_rect().position if _look else size * 0.4
-	var tw := create_tween()
-	tw.tween_property(ring, "t", 1.0, 1.7).set_ease(Tween.EASE_OUT)   # (v629 lab: stretched over the show, its rays hid the rise)
-	tw.tween_callback(ring.queue_free)
+	# (v711: not after the gate: the critics saw "gold rings sit over the hero's face")
+	if rings:
+		var ring := _VaultRing.new()
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Hud.full(ring)
+		add_child(ring)
+		move_child(ring, get_child_count() - 1)
+		ring.centre = _look.get_global_rect().get_center() - get_global_rect().position if _look else size * 0.4
+		var tw := create_tween()
+		tw.tween_property(ring, "t", 1.0, 1.7).set_ease(Tween.EASE_OUT)   # (v629 lab: stretched over the show, its rays hid the rise)
+		tw.tween_callback(ring.queue_free)
 	var later := create_tween()
 	later.tween_interval(maxf(0.9, show - 1.0))
 	later.tween_callback(func() -> void:
