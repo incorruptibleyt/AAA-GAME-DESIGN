@@ -201,12 +201,16 @@ var _aura_width := -1.0
 ## a pile the hero is the brightest thing there (their own ring colour and the lime line
 ## stay). One material per hero: you_rim_k() sets how strong, brighter in a crowd.
 const YOU_RIM := Color(1.0, 0.9, 0.62)
+## v715: with the lime line gone it is the hero's mark, so it is a little wider and stronger, alone and
+## in a crowd (was 0.8 and 1.25, power 1.7).
+const YOU_RIM_K := Vector2(0.95, 1.35)
+const YOU_RIM_POWER := 1.55
 var _you_rim: ShaderMaterial
 var _you_rimmed := {}
 
 func _with_you_rim(inner: Material) -> Material:
 	if _you_rim == null:
-		_you_rim = rim_material(Color(YOU_RIM, 0.8), 1.7)
+		_you_rim = rim_material(Color(YOU_RIM, YOU_RIM_K.x), YOU_RIM_POWER)
 	if not _you_rimmed.has(inner):
 		var m: Material = inner.duplicate()
 		var last := m
@@ -221,7 +225,7 @@ func _with_you_rim(inner: Material) -> Material:
 ## How strong the white-gold edge burns (0..1).
 func you_rim_k(k: float) -> void:
 	if _you_rim != null:
-		_you_rim.set_shader_parameter("rim", Color(YOU_RIM, lerpf(0.8, 1.25, clampf(k, 0.0, 1.0))))
+		_you_rim.set_shader_parameter("rim", Color(YOU_RIM, lerpf(YOU_RIM_K.x, YOU_RIM_K.y, clampf(k, 0.0, 1.0))))
 
 
 ## Version 382: the hero's run marks on or off: the bright "this is you" line (off = the dark
@@ -1887,10 +1891,16 @@ func _with_outline(inner: Material) -> Material:
 	if team_line and _aura.is_empty():
 		# (v437, 12-critic review fix 2: the pale cyan line plus the cyan ring read as glass or
 		# a halo; a thick line in the hero's own strong colour reads as a solid cartoon rim)
-		var ink := hero_ink(xray_color)
-		m.set_shader_parameter("ink", ink)
-		m.set_shader_parameter("ink2", ink.lightened(0.3))
-		m.set_shader_parameter("width", TEAM_WIDTH_RUN)
+		# (v715, 12-critic review of 708 fix 2, "heroes that read in play": every critic saw a
+		# helmet "in a thick lime sticker no skeleton has". The line is the dark cartoon ink the
+		# bosses wear, a little bolder; the warm light on the hero's edges (_with_you_rim) and the
+		# lime ring at the feet say "you" now.)
+		m.set_shader_parameter("ink", HERO_LINE)
+		m.set_shader_parameter("ink2", HERO_LINE)
+		m.set_shader_parameter("width", HERO_LINE_W)
+		m.next_pass = inner
+		_outlined[inner] = m
+		return m
 	if not _aura.is_empty():
 		var ink: Color = _aura.ink
 		m.set_shader_parameter("ink", ink)
@@ -1931,6 +1941,10 @@ func _with_arm_line(inner: Material) -> Material:
 	_arm_lined[inner] = m
 	return m
 
+
+## v715: the hero's line in a run, the bosses' dark ink a little bolder (see _with_outline).
+const HERO_LINE := Color(0.05, 0.025, 0.06)
+const HERO_LINE_W := 0.0034
 
 ## v603: the hero's dark under-line, and how many times wider than the bright line it is.
 const HERO_UNDER_INK := Color(0.03, 0.02, 0.05)

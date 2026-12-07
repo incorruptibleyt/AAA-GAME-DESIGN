@@ -332,6 +332,7 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 const HEAD_BIG := 1.12
 const RUN_CHIN := deg_to_rad(24.0)
 var _chin: Node
+var _lean: Node   # (v715, lean_camera.gd: the body tipped to face the run camera)
 
 
 ## The look `def` as worn in a run.
@@ -351,6 +352,10 @@ static func _run_look(def: Dictionary) -> Dictionary:
 
 
 func _add_chin(weight: float) -> void:
+	# (v715: first the body tipped to face the high camera, then the chin lift on top of it)
+	_lean = load("res://scripts/lean_camera.gd").add_to(visual)
+	if _lean != null:
+		_lean.set("weight", weight)
 	_chin = load("res://scripts/face_camera.gd").add_to(visual)
 	if _chin != null:
 		_chin.set("pitch_only", true)
@@ -500,6 +505,8 @@ func _hero_lights_tick(delta: float) -> void:
 	var on := Game.state != Game.State.TITLE
 	if is_instance_valid(_chin):
 		_chin.set("weight", move_toward(float(_chin.get("weight")), 1.0 if on else 0.0, delta * 3.0))
+	if is_instance_valid(_lean):
+		_lean.set("weight", move_toward(float(_lean.get("weight")), 1.0 if on else 0.0, delta * 3.0))
 	if is_instance_valid(_key_l) and _key_l.visible != on:
 		_key_l.visible = on
 		_rim_l.visible = on
@@ -3719,15 +3726,15 @@ func _build_you_disc() -> void:
 		for y in n:
 			for x in n:
 				var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length() / (n / 2.0)
-				var fill := clampf((1.0 - d) / 0.4, 0.0, 1.0) * 0.4
-				var edge := clampf(1.0 - absf(d - 0.8) / 0.1, 0.0, 1.0)
+				var fill := clampf((1.0 - d) / 0.4, 0.0, 1.0) * 0.16   # (v715: 0.4; a lime pool under the feet read as the old sticker's fill)
+				var edge := clampf(1.0 - absf(d - 0.8) / 0.12, 0.0, 1.0)
 				img.set_pixel(x, y, Color(1, 1, 1, maxf(fill, edge)))
 		_you_disc_tex = ImageTexture.create_from_image(img)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = _you_disc_tex
-	m.albedo_color = Color(CharacterVisual.YOU_RIM, 0.42)
+	m.albedo_color = Color(CharacterVisual.YOU, 0.42)   # (v715: the "you" colour lives at the feet now, a soft lime ring, not a line round the body)
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_you_disc = U.floor_quad(self, Vector2(1.7, 1.7), m, Vector3(0, 0.035, 0))
 	_you_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
