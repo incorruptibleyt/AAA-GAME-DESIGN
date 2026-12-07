@@ -4219,11 +4219,15 @@ func _build_armory() -> void:
 	_shop_front.visible = false
 	_shop_front.pressed.connect(func() -> void:
 		Sfx.play("click")
-		if _shop_feat.has("legend"):
+		if _shop_front.trying():   # (v712: the look the hero has on in the Bazaar's stall)
+			var on: Array = _shop_front.current().look
+			bazaar_look.emit(str(on[0]), str(on[1]))
+		elif _shop_feat.has("legend"):
 			bazaar_look.emit("legend", str(_shop_feat.legend))
 		elif _shop_feat.has("look"):
 			bazaar_look.emit(str(_shop_feat.look[0]), str(_shop_feat.look[1])))
 	col.add_child(_shop_front)
+	_shop_front.tried.connect(_mark_tried)
 	var tabs := []
 	# Version 312: a fourth tab, the Legend Vault (legends.gd); the four share the width.
 	# (v456 copy pass: the blessings tab said VAULT, beside the LEGEND VAULT of looks)
@@ -8755,7 +8759,13 @@ func _fill_shop(rows: Array, coins: int) -> void:
 	refresh_armory_badge()
 	_armory_tabs.visible = true
 	_shop_feat = _featured(rows)
-	_shop_front.show_look(_shop_feat, coins)
+	if bazaar:
+		# Version 712 (12-critic review of 708, fix 1): the Bazaar's window is its stall, the
+		# player's own hero in it trying the day's looks on, the dearest first.
+		_shop_front.try_on(rows.filter(func(r: Dictionary) -> bool: return r.has("try") and not r.get("back_room", false)),
+				coins, _shop_feat.get("look", []))
+	else:
+		_shop_front.show_look(_shop_feat, coins)
 	_fit_armory()
 	for id: String in _tab_buttons:
 		paint(_tab_buttons[id], "gold" if id == _armory_tab else "slate")
@@ -8781,7 +8791,8 @@ func _fill_shop(rows: Array, coins: int) -> void:
 				day.append(r)
 				shown += 1
 		if shown > 0:
-			_armory_rows.add_child(_stall(day, coins, BAZAAR_AMBER))
+			_armory_rows.add_child(_stall(day, coins, BAZAAR_AMBER, true))
+			_mark_tried(_shop_front.current().get("look", []))
 			# Version 661 (the v660 check: "three looks on one shelf over a half-empty panel"):
 			# under today's shelf, tomorrow's looks stand smaller under cloth, with the time
 			# left till the shelf turns over on their plates.
@@ -9251,17 +9262,28 @@ func _featured(rows: Array) -> Dictionary:
 	return {}
 
 
+## (v712) The plinth whose look the hero has on in the Bazaar's stall shines.
+func _mark_tried(look: Array) -> void:
+	for st in _armory_rows.get_children():
+		if st is Stall and not st.is_queued_for_deletion():
+			for p in st.get_children():
+				if p is Stall.Plinth and p.has_meta("look"):
+					(p as Stall.Plinth).on_stall = str(p.get_meta("look")) == str(look)
+
+
 ## Version 655 (review of 633, fix 5): a shelf of looks on priced plinths (Stall), in `tint`'s
 ## light. Each is a Legend look or a Bazaar look (a row of the Armory).
-func _stall(looks: Array, coins: int, tint: Color) -> Stall:
+## `try`: (v712) a tap on a look puts it on the hero in the Bazaar's stall (the shop window);
+## a tap on the look they have on already opens its page.
+func _stall(looks: Array, coins: int, tint: Color, try := false) -> Stall:
 	var st := Stall.new()
 	st.tint = tint
 	for r: Dictionary in looks:
-		st.add_child(_plinth(r, coins, tint))
+		st.add_child(_plinth(r, coins, tint, try))
 	return st
 
 
-func _plinth(r: Dictionary, coins: int, tint: Color) -> Stall.Plinth:
+func _plinth(r: Dictionary, coins: int, tint: Color, try := false) -> Stall.Plinth:
 	var legend := r.has("legend")
 	var owned: bool = int(r.cost) < 0
 	var ready: bool = r.get("ready", true)
@@ -9282,7 +9304,12 @@ func _plinth(r: Dictionary, coins: int, tint: Color) -> Stall.Plinth:
 	else:
 		var look: Array = r.look
 		p.look_figure(str(r.hero), str(look[0]), str(look[1]), r.get("base", {}))
-		_shop_tap(p, func(): bazaar_look.emit(str(look[0]), str(look[1])))
+		if try:
+			p.set_meta("look", str(look))
+		_shop_tap(p, func():
+			if try and _shop_front.trying() and str(_shop_front.current().look) != str(look) and _shop_front.try_look(look):
+				return
+			bazaar_look.emit(str(look[0]), str(look[1])))
 	return p
 
 

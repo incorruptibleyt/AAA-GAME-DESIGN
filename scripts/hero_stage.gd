@@ -466,6 +466,8 @@ func set_place(id: String) -> void:
 			_set_forge(_place_bits, ring)
 		"mage":
 			_set_study(_place_bits, ring)
+		"bazaar":
+			_set_bazaar(_place_bits)
 	for m in _place_bits.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# (v659: the set's sides, drawn in so that nothing on them is cut by the picture's edge)
@@ -1283,6 +1285,192 @@ func _set_study(root: Node3D, ring: Color) -> void:
 		_set_anim(cn, "bob", c.x * 2.0)
 
 
+## Version 712 (12-critic review of 708, fix 1: "the Bazaar becomes a 3D stall where your
+## own hero tries each daily look on, and a tap puts it on"): the Bone Bazaar's stall, round
+## the pedestal in the shop window. A teal and cream striped awning on two poles overhead, a
+## lantern swinging under it, a rail of hanging cloaks and a tall mirror on one side; crates
+## with coins spilling off them, an open chest of gold and a hat on its stand on the other.
+func _set_bazaar(root: Node3D) -> void:
+	var wood := U.mat(Color(0.46, 0.29, 0.15), 0.85)
+	var dark := U.mat(Color(0.22, 0.13, 0.07), 0.9)
+	var red := U.mat(Color(0.06, 0.46, 0.5), 0.8)   # (teal: the shop window's own awning over it is red)
+	var cream := U.mat(Color(0.96, 0.82, 0.56), 0.8)
+	var gold := U.mat(Color(1.0, 0.76, 0.3), 0.35, 0.3)
+	var iron := U.mat(Color(0.2, 0.2, 0.24), 0.5)
+	# the awning: its stripes slope down towards us from high at the back, a scalloped edge
+	var back_y := 2.72
+	var front := Vector3(0, 2.36, -0.95)
+	var depth := Vector2(front.z - (SET_Z - 0.35), back_y - front.y).length()
+	var tilt := atan2(back_y - front.y, front.z - (SET_Z - 0.35))
+	var aw := Node3D.new()
+	aw.position = front
+	aw.rotation.x = tilt
+	root.add_child(aw)
+	var n := 11
+	var sw := 0.46
+	for i in n:
+		var x := (i - (n - 1) * 0.5) * sw
+		var m := red if i % 2 == 0 else cream
+		U.box(aw, Vector3(sw + 0.002, 0.035, depth), m, Vector3(x, 0, -depth * 0.5))
+	var val := Node3D.new()
+	val.position = front
+	root.add_child(val)
+	for i in n:
+		var x := (i - (n - 1) * 0.5) * sw
+		var m := red if i % 2 == 0 else cream
+		U.box(val, Vector3(sw + 0.002, 0.12, 0.02), m, Vector3(x, -0.06, 0))
+		var sc := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = sw * 0.5
+		cy.bottom_radius = sw * 0.5
+		cy.height = 0.02
+		cy.radial_segments = 16
+		sc.mesh = cy
+		sc.material_override = m
+		sc.rotation.x = PI * 0.5   # (a disc facing us: its lower half the scallop)
+		sc.position = Vector3(x, -0.12, 0)
+		sc.scale = Vector3(1.0, 1.0, 0.5)
+		val.add_child(sc)
+	U.box(val, Vector3(sw * n, 0.05, 0.05), wood, Vector3(0, 0.0, 0.0))   # (the awning's front rail)
+	# each side's things together, so that a narrow picture draws them in as one (_fit_set)
+	for side in [-1.0, 1.0]:
+		var g := Node3D.new()
+		g.position = Vector3(side * 1.95, 0, 0)
+		root.add_child(g)
+		U.cylinder(g, 0.06, front.y - SET_FLOOR, dark, Vector3(side * 0.42, SET_FLOOR, front.z))
+		U.sphere(g, 0.08, gold, Vector3(side * 0.42, front.y + 0.04, front.z))
+		if side < 0.0:
+			_bazaar_rail(g, wood, dark, gold)
+			_bazaar_mirror(g, gold)
+		else:
+			_bazaar_goods(g, wood, dark, gold)
+	# the lantern, swinging on its chain from the awning over the goods
+	var pivot := Node3D.new()
+	pivot.position = Vector3(1.32, 2.5, -1.05)
+	root.add_child(pivot)
+	U.cylinder(pivot, 0.015, 0.36, iron, Vector3(0, -0.36, 0))
+	U.box(pivot, Vector3(0.22, 0.05, 0.22), iron, Vector3(0, -0.38, 0))
+	U.box(pivot, Vector3(0.22, 0.05, 0.22), iron, Vector3(0, -0.7, 0))
+	for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		U.box(pivot, Vector3(0.03, 0.32, 0.03), iron, Vector3(k.x * 0.09, -0.54, k.y * 0.09))
+	U.sphere(pivot, 0.08, U.unlit(Color(1.0, 0.78, 0.4)), Vector3(0, -0.54, 0)).scale = Vector3(1, 1.3, 1)
+	_glow_light(pivot, Color(1.0, 0.68, 0.32), 1.4, 3.0, Vector3(0, -0.56, 0.12))
+	_set_anim(pivot, "swing", 0.6)
+
+
+## (v712) The stall's rail of cloaks for trying on, behind the mirror.
+func _bazaar_rail(g: Node3D, wood: Material, dark: Material, gold: Material) -> void:
+	var z := SET_Z + 0.05
+	var top := SET_FLOOR + 1.9
+	for x in [-0.62, 0.5]:
+		U.cylinder(g, 0.035, top - SET_FLOOR, dark, Vector3(x, SET_FLOOR, z))
+		U.box(g, Vector3(0.34, 0.04, 0.3), dark, Vector3(x, SET_FLOOR + 0.02, z))
+	var bar := U.cylinder(g, 0.025, 1.2, gold, Vector3.ZERO)
+	bar.rotation.z = PI * 0.5
+	bar.position = Vector3(-0.06, top, z)
+	var cloths := [Color(0.1, 0.55, 0.62), Color(0.5, 0.22, 0.66), Color(0.86, 0.6, 0.16), Color(0.2, 0.5, 0.24)]
+	for k in cloths.size():
+		var hg := Node3D.new()
+		hg.position = Vector3(-0.48 + 0.29 * k, top - 0.02, z + 0.02 * k)
+		hg.rotation.y = 0.12 * (k - 1.5)
+		g.add_child(hg)
+		var c: Color = cloths[k]
+		U.box(hg, Vector3(0.24, 0.03, 0.03), dark, Vector3(0, -0.05, 0))   # (the hanger)
+		U.box(hg, Vector3(0.27, 0.9 - 0.08 * (k % 2), 0.05), U.mat(c, 0.85), Vector3(0, -0.52 + 0.04 * (k % 2), 0))
+		U.box(hg, Vector3(0.28, 0.05, 0.06), U.mat(c.lightened(0.45), 0.7), Vector3(0, -0.12, 0.0))   # (a bright collar)
+		_set_anim(hg, "banner", k * 1.3)
+
+
+## (v712) A tall standing mirror, turned towards the hero.
+func _bazaar_mirror(g: Node3D, gold: Material) -> void:
+	var mr := Node3D.new()
+	mr.position = Vector3(0.62, SET_FLOOR, -0.5)
+	mr.rotation.y = 0.62
+	g.add_child(mr)
+	for x in [-0.3, 0.3]:
+		U.box(mr, Vector3(0.05, 0.08, 0.36), gold, Vector3(x, 0.04, 0))   # (its feet)
+	var face := Node3D.new()
+	face.position = Vector3(0, 1.0, 0)
+	face.scale = Vector3(0.62, 1.0, 1.0)
+	mr.add_child(face)
+	var rim := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.66
+	t.outer_radius = 0.75
+	rim.mesh = t
+	rim.material_override = gold
+	rim.rotation.x = PI * 0.5
+	face.add_child(rim)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.55, 0.66, 0.78)
+	glass.metallic = 0.85
+	glass.roughness = 0.06
+	glass.emission_enabled = true
+	glass.emission = Color(0.2, 0.27, 0.36)
+	var gl := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.67
+	cy.bottom_radius = 0.67
+	cy.height = 0.02
+	cy.radial_segments = 24
+	gl.mesh = cy
+	gl.material_override = glass
+	gl.rotation.x = PI * 0.5
+	face.add_child(gl)
+	# a streak of light across the glass
+	var streak := U.box(face, Vector3(0.1, 0.9, 0.005), U.unlit(Color(1, 1, 1, 0.22)), Vector3(-0.18, 0.1, 0.02))
+	streak.rotation.z = -0.5
+
+
+## (v712) Crates of goods with coins spilling off them, an open chest of gold and a hat on
+## its stand.
+func _bazaar_goods(g: Node3D, wood: Material, dark: Material, gold: Material) -> void:
+	for c in [[Vector3(0.18, 0, SET_Z + 0.05), 0.72, 0.18], [Vector3(0.2, 0.72, SET_Z + 0.02), 0.5, -0.3]]:
+		var at: Vector3 = c[0]
+		var s: float = c[1]
+		var cr := Node3D.new()
+		cr.position = Vector3(at.x, SET_FLOOR + at.y, at.z)
+		cr.rotation.y = float(c[2])
+		g.add_child(cr)
+		U.box(cr, Vector3(s, s, s), wood, Vector3(0, s * 0.5, 0))
+		for k in [-1.0, 1.0]:
+			U.box(cr, Vector3(s + 0.02, 0.05, s + 0.02), dark, Vector3(0, s * 0.5 + k * s * 0.42, 0))
+	# coins: a heap on the top crate and a few spilt down its side
+	var heap := U.sphere(g, 0.2, gold, Vector3(0.2, SET_FLOOR + 1.22, SET_Z + 0.02))
+	heap.scale = Vector3(1.0, 0.45, 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 712
+	for k in 9:
+		var coin := U.cylinder(g, 0.065, 0.02, gold, Vector3.ZERO)
+		coin.position = Vector3(rng.randf_range(-0.25, 0.6), SET_FLOOR + 0.01 + (0.73 if k < 4 else 0.0), SET_Z + rng.randf_range(0.2, 0.55))
+		coin.rotation = Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
+	# the open chest, gold shining out of it
+	var ch := Node3D.new()
+	ch.position = Vector3(-0.32, SET_FLOOR, -0.42)
+	ch.rotation.y = -0.45
+	g.add_child(ch)
+	U.box(ch, Vector3(0.56, 0.32, 0.36), wood, Vector3(0, 0.16, 0))
+	for x in [-0.22, 0.22]:
+		U.box(ch, Vector3(0.05, 0.34, 0.38), gold, Vector3(x, 0.17, 0))
+	U.box(ch, Vector3(0.5, 0.06, 0.3), U.mat(Color(1.0, 0.8, 0.32), 0.3, 0.9), Vector3(0, 0.31, 0))
+	var lid := Node3D.new()
+	lid.position = Vector3(0, 0.32, -0.18)
+	lid.rotation.x = -1.15
+	ch.add_child(lid)
+	U.box(lid, Vector3(0.56, 0.05, 0.36), wood, Vector3(0, 0, 0.18))
+	_glow_light(ch, Color(1.0, 0.75, 0.3), 0.9, 1.6, Vector3(0, 0.55, 0.15))
+	# a hat on its stand
+	var hs := Node3D.new()
+	hs.position = Vector3(0.78, SET_FLOOR, -0.55)
+	g.add_child(hs)
+	U.cylinder(hs, 0.16, 0.04, dark, Vector3.ZERO)
+	U.cylinder(hs, 0.025, 1.45, dark, Vector3(0, 0.04, 0))
+	var hat := U.mat(Color(0.32, 0.16, 0.5), 0.8)
+	U.cylinder(hs, 0.26, 0.03, hat, Vector3(0, 1.48, 0))
+	U.cone(hs, 0.15, 0.42, hat, Vector3(0, 1.5, 0), 0.02).rotation.z = 0.12
+	U.cylinder(hs, 0.152, 0.05, gold, Vector3(0, 1.5, 0))
+
+
 ## Version 606 (12-critic review of 598, fix 8: "a 1,000,000 look gets the same arch room,
 ## gold ring and buttons as a 900-coin Bazaar outfit"): what the hero stands on says the
 ## price. "" the stone drum; "gold" a drum banded in gold on a gold step (the Vault's
@@ -1506,6 +1694,9 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 ## `turn` false (v711, after the Vault's gate: "hold on the hero's face with no spin"; the
 ## Emperor's spin ended on the back of his throne): the camera leans in on the hero as they stand.
 var _reveal_turn := true
+## (v712) false: a reveal keeps the camera where it is (the Bazaar's stall is a short, wide
+## window; leaning in on a hat there cut the hero off at the chin).
+var reveal_lean := true
 
 func reveal(slot: String, quick := false, turn := true) -> void:
 	if _visual == null:
@@ -1543,13 +1734,13 @@ const REVEAL_STEP := 0.05
 var _wear_ring: MeshInstance3D
 var _wear_ring_t := -1.0
 
-func wear_it(slot: String, col: Color) -> void:
+func wear_it(slot: String, col: Color, sound := true, turn := true) -> void:
 	if _visual == null or _root == null:
 		return
 	_end_wear()
 	# (lab: Midnight's pale silver trim swept up as plain white; the look's own hue, made bright)
 	col = Color(1.0, 0.85, 0.45) if col.s < 0.06 else Color.from_hsv(col.h, maxf(col.s, 0.5), maxf(col.v, 0.95))
-	reveal(slot, true)
+	reveal(slot, true, turn)
 	_reveal_len = WEAR_IT_LEN
 	_emoted = true   # (no emote: a second is a flourish, not a show)
 	var g := Gradient.new()
@@ -1574,7 +1765,8 @@ func wear_it(slot: String, col: Color) -> void:
 	(_wear_ring.material_override as StandardMaterial3D).set_meta("col", col)
 	_wear_ring_t = 0.0
 	_wear_ring_tick(0.0)
-	Sfx.play("shimmer", 0.7, 1.2)
+	if sound:   # (v712: not when the Bazaar's stall tries the day's looks on by itself)
+		Sfx.play("shimmer", 0.7, 1.2)
 
 
 ## The band of light, 0.7 s from the pedestal to over the head.
@@ -1738,6 +1930,8 @@ func _update_reveal(delta: float) -> void:
 	_pivot.rotation.y = _rest() + (TAU * (1.0 - pow(1.0 - s, 3.0)) if _reveal_turn else 0.0)
 	# In, hold, back out.
 	var z := smoothstep(0.0, 0.18, x) * (1.0 - smoothstep(0.8, 1.0, x))
+	if not reveal_lean:
+		z = 0.0
 	var a := _framing()
 	# (v520, review of 519: the glow's look-down-at-the-feet framing is for browsing the Style
 	# tab only; a reveal (a Feat, a drop) keeps the whole hero, face and ring, in the picture)

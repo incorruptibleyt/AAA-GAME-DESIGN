@@ -31,6 +31,20 @@ var _t := 0.0
 var _col := AMBER
 var _tag_full := ""
 
+## Version 712 (12-critic review of 708, fix 1: "the Bazaar becomes a 3D stall where your own
+## hero tries each daily look on, and a tap puts it on"): on the Bazaar tab the window is the
+## Bazaar's stall (HeroStage set "bazaar"), and in it the player's own hero tries the day's
+## looks on, one after another (TRY_EVERY). A tap on a look on the shelf puts that one on them
+## there and then (try_look) and the stall holds it a while (TRY_HOLD); a tap on the stall
+## opens the look's page, with BUY.
+const TRY_EVERY := 4.2
+const TRY_HOLD := 10.0
+var _tries: Array = []   # the day's Bazaar rows, each with "try": the player's hero wearing it
+var _try_i := -1
+var _try_t := 0.0
+var _coins := 0
+signal tried(look: Array)   # (v712) the hero in the stall has look [slot, key] on now
+
 
 ## (v676) The deal's tag on two lines in the tall window ("VAULT DEAL" over "25% OFF TODAY").
 func _tag_text() -> String:
@@ -63,6 +77,7 @@ func _init() -> void:
 		add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	_stage = HeroStage.new(Vector2(196, 188))
 	_stage.soft_edge = true
+	_stage.reveal_lean = false   # (v712: no lean-in on a look in this short window)
 	_stage.idle_moves = true
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_stage)
@@ -111,6 +126,11 @@ func _init() -> void:
 
 ## `r`: a row of the Armory (a Legend row: legend, slot, hero; or a Bazaar row: look, preview).
 func show_look(r: Dictionary, coins: int) -> void:
+	if not _tries.is_empty():
+		_tries = []
+		_try_i = -1
+		_stage.set_place("")
+		_place()
 	if r.is_empty():
 		visible = false
 		return
@@ -125,6 +145,12 @@ func show_look(r: Dictionary, coins: int) -> void:
 			def = LookShots.legend_def(Heroes.get_hero(str(r.get("hero", Heroes.selected(Game._load_save())))), str(r.legend))
 		if not def.is_empty():
 			_stage.show_hero(def)
+	_words(r, coins)
+
+
+## (v712) The window's words for row `r`: its tag, name, kind and price.
+func _words(r: Dictionary, coins: int) -> void:
+	var legend := r.has("legend")
 	var tag := "TODAY'S FEATURED LOOK"
 	if r.get("deal", false):
 		# (Version 663, review of 662: the Bazaar's back-room deal is a fifth off, not the
@@ -136,6 +162,8 @@ func show_look(r: Dictionary, coins: int) -> void:
 		tag = "%s  ·  %d%% OFF TODAY" % ["BAZAAR DEAL" if r.get("back_room", false) else "VAULT DEAL", roundi(off * 100.0)]   # ("BACK ROOM DEAL" ran past the card on a 1080x1920 phone)
 	elif r.has("tag"):
 		tag = str(r.tag)
+	if trying():
+		tag = "TRYING ON  ·  %d OF %d" % [_try_i + 1, _tries.size()]
 	_tag_full = tag
 	_tag.text = _tag_text()
 	var tsb := StyleBoxFlat.new()
@@ -148,18 +176,99 @@ func show_look(r: Dictionary, coins: int) -> void:
 	_tag.add_theme_stylebox_override("normal", tsb)
 	_name.text = str(r.get("title", ""))
 	_name.label_settings.font_color = _col.lightened(0.4)
-	_kind.text = str(Legends.SLOT_NAMES.get(str(r.slot), "")) if legend else str(r.get("text", ""))   # (v645: "every hero" once, under the Vault's title)
+	_kind.text = str(Legends.SLOT_NAMES.get(str(r.slot), "")) if legend else str(r.get("text", ""))
+	if trying():   # (v712: the stall's words are narrower; the hero in it shows whose it can be)
+		_kind.text = Bazaar.slot_name(str(r.look[0]))   # (v645: "every hero" once, under the Vault's title)
 	for c in _price.get_children():
 		_price.remove_child(c)
 		c.queue_free()
 	var afford := int(r.cost) >= 0 and int(r.cost) <= coins
-	var cost := Hud.coin_row(28, _price)
-	cost.text = Hud.thousands(int(r.cost))
-	if not afford:
-		cost.label_settings.font_color = Color(0.68, 0.6, 0.52)
-	if r.has("full") and int(r.full) > int(r.cost):
-		_price.add_child(_struck(int(r.full), 18))
+	_try.text = "Tap to try it on"
+	if int(r.cost) < 0:
+		# (v712: a look of the day already yours, tried on in the stall)
+		var own := Hud.label("YOURS", 26, Hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+		own.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_price.add_child(own)
+		_try.text = "Tap to see it"
+	else:
+		var cost := Hud.coin_row(28, _price)
+		cost.text = Hud.thousands(int(r.cost))
+		if not afford:
+			cost.label_settings.font_color = Color(0.68, 0.6, 0.52)
+		if r.has("full") and int(r.full) > int(r.cost):
+			_price.add_child(_struck(int(r.full), 18))
+		if trying():
+			_try.text = "Tap to buy it"
 	_place()
+
+
+## (v712) The Bazaar's stall: `rows` are the day's looks (Armory rows with "try"), tried on
+## by the player's own hero in turn, starting with `first` (a look [slot, key]) if it is there.
+func try_on(rows: Array, coins: int, first: Array = []) -> void:
+	var looks := rows.filter(func(r: Dictionary) -> bool: return r.has("try") and r.has("look"))
+	if looks.is_empty():
+		show_look({}, coins)
+		return
+	visible = true
+	_coins = coins
+	var same := looks.size() == _tries.size()
+	if same:
+		for i in looks.size():
+			same = same and str(looks[i].look) == str(_tries[i].look)
+	_tries = looks
+	_col = AMBER
+	_stage.set_place("bazaar")
+	if same and _try_i >= 0 and _try_i < _tries.size():
+		_words(_tries[_try_i], coins)   # (a coin count or a purchase: the same look stays on)
+	else:
+		var at := 0
+		for i in _tries.size():
+			if str(_tries[i].look) == str(first):
+				at = i
+		_wear(at, false)
+	_place()
+
+
+func trying() -> bool:
+	return not _tries.is_empty() and _try_i >= 0 and _try_i < _tries.size()
+
+
+## The look on the hero in the stall now (an Armory row), or {}.
+func current() -> Dictionary:
+	return _tries[_try_i] if trying() else {}
+
+
+## A tap on look [slot, key] on the shelf: the hero in the stall puts it on, now.
+func try_look(look: Array) -> bool:
+	for i in _tries.size():
+		if str(_tries[i].look) == str(look):
+			_wear(i, true)
+			_try_t = -TRY_HOLD
+			return true
+	return false
+
+
+func _wear(i: int, loud: bool) -> void:
+	_try_i = i
+	_try_t = 0.0
+	var r: Dictionary = _tries[i]
+	var look: Array = r.look
+	_key = "try:%s" % str(look)
+	_stage.show_hero(r.try)
+	_stage.wear_it(str(look[0]), _try_col(str(r.try.get("id", "")), str(look[0]), str(look[1])), loud, loud)
+	_words(r, _coins)
+	tried.emit(look)
+
+
+## The colour a look's moment shines in (as on the Style screen): an outfit's brighter colour,
+## a glow's ring, an aura's light, gold for the rest.
+static func _try_col(hero: String, slot: String, key: String) -> Color:
+	if slot == "outfit":
+		var o: Dictionary = HeroStyle.OUTFITS.get(key, HeroStyle.extra("outfit", key))
+		var b: Color = o.get("b", Hud.GOLD)
+		var a: Color = o.get("a", b)
+		return b if b.get_luminance() > a.get_luminance() else a
+	return HaulShelf.look_col(hero, slot, key, Hud.GOLD)
 
 
 ## The full price, struck through in red (as on the Armory's cards).
@@ -190,6 +299,8 @@ func _place() -> void:
 		texts.size = Vector2(win.size.x - 16.0, win.end.y - texts.position.y - 8.0)
 	else:
 		var sw := minf(196.0, w * 0.42)
+		if trying():   # (v712: the stall stands round the hero, so it takes more of the window)
+			sw = clampf(w * 0.56, 196.0, 430.0)
 		_stage.size = Vector2(sw, win.size.y - 6.0)
 		_stage.position = Vector2(win.position.x + 4.0, win.position.y + 4.0)
 		texts.position = Vector2(_stage.position.x + sw + 6.0, win.position.y + 6.0)
@@ -212,6 +323,10 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_glass.queue_redraw()
+	if trying() and _tries.size() > 1:
+		_try_t += delta
+		if _try_t >= TRY_EVERY and not _stage.revealing():
+			_wear((_try_i + 1) % _tries.size(), false)
 
 
 func _draw() -> void:

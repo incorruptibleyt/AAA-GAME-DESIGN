@@ -104,6 +104,14 @@ class Plinth extends Button:
 
 	var tint := Color(1.0, 0.62, 0.3)
 	var state := "buy"
+	## (v712) its look is on the hero in the Bazaar's stall now: a bright ring pulses round it.
+	var on_stall := false:
+		set(v):
+			if v != on_stall:
+				on_stall = v
+				if _name:
+					_name.modulate = Color(1.0, 0.82, 0.42) if v else Color.WHITE
+				queue_redraw()
 	var _fig: Control
 	var _float := 0.0
 	var _name: Label
@@ -282,6 +290,8 @@ class Plinth extends Button:
 		_t += delta
 		_float = sin(_t * 1.5) * 2.5 - 1.0
 		_fig.position.y = FIG_TOP + _float
+		if on_stall:
+			queue_redraw()
 
 	func _draw() -> void:
 		var w := size.x
@@ -321,6 +331,12 @@ class Plinth extends Button:
 		draw_style_box(sb, plate)
 		if state == "covered":
 			_cloth(cx, rx)
+		if on_stall:
+			var pulse := 0.7 + 0.3 * sin(_t * 4.0)
+			draw_texture_rect(glow, Rect2(Vector2(cx - rx - 30, TOP_Y - 40), Vector2(rx * 2.0 + 60, 80)), false, Color(1.0, 0.82, 0.45, 0.6 * pulse))
+			_ring(Vector2(cx, TOP_Y), rx + 6.0, ry + 3.5, Color(1.0, 0.92, 0.6, pulse), 4.0)
+			_ring(Vector2(cx, bot), rx + 5.0, ry + 2.5, Color(1.0, 0.84, 0.48, 0.75 * pulse), 3.0)
+			draw_rect(Rect2(Vector2(cx - rx, TOP_Y), Vector2(rx * 2.0, FRONT_H)), Color(1.0, 0.8, 0.4, 0.1 * pulse))
 
 	## Version 661 (the v660 check: "the Bazaar's three looks on one shelf over a half-empty
 	## panel"): tomorrow's look, under a cloth thrown over its plinth, a question mark on it.

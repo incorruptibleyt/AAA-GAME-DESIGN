@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-07i"
+const BUILD := "2026-12-07j"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8959,7 +8959,8 @@ func _armory_rows() -> Array:
 		rows.append({"id": "bazaar", "look": l, "title": HeroStyle.item_name(hero_id, slot, key),
 			"text": "%s  ·  every hero" % Bazaar.slot_name(slot), "level": 0, "max": 1,
 			"cost": -1 if Bazaar.has(cfg, slot, key) else Deals.bazaar_price(cfg, slot, key),
-			"hero": on_id, "base": Heroes.get_hero(on_id), "preview": _bazaar_def(cfg, on_id, slot, key)})
+			"hero": on_id, "base": Heroes.get_hero(on_id), "preview": _bazaar_def(cfg, on_id, slot, key),
+			"try": _bazaar_def(cfg, hero_id, slot, key)})   # (v712: the player's own hero in it, in the Bazaar's stall)
 		var e := HeroStyle.extra(slot, key)
 		if e.has("drop"):
 			var tier: Dictionary = Drops.TIERS[int(e.drop)]
