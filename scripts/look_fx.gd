@@ -587,6 +587,7 @@ static func weapon(src: BaseMaterial3D, finish: String, glow: Variant, book: Var
 	# A plain weapon keeps how shiny its own material is (a Glow turned steel matte before).
 	m.set_shader_parameter("rough", src.roughness)
 	m.set_shader_parameter("metal", src.metallic)
+	m.set_shader_parameter("painted", 1.0 if HeroSculpt.is_arms(src.albedo_texture) else 0.0)
 	var g: Color = glow if glow is Color else Color.BLACK
 	m.set_shader_parameter("glow", Color(g.r, g.g, g.b, 1.0 if glow is Color else 0.0))
 	# A spellbook (version 176): its cover in `book`'s colour, and pages that glow with
@@ -1091,6 +1092,7 @@ uniform vec4 glow : source_color = vec4(0.0);
 uniform vec4 book : source_color = vec4(0.0);
 uniform float rough = 0.5;
 uniform float metal = 0.0;
+uniform float painted = 0.0;
 const float STEEL_FROM = 0.35;
 const float STEEL_FACE = 0.42;
 varying vec3 mpos;
@@ -1202,6 +1204,13 @@ void fragment() {
 		// scratches running along it; still lit at the edges, so it stands out from the floor.
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		float up = smoothstep(-0.5, 0.9, nw.y);
+		if (painted > 0.5) {
+		// Version 718: a sculpted weapon (HeroSculpt.WEAPONS) brings its own painted wear,
+		// steel and gold: no grime, scratches or steel of ours over it, only a soft light
+		// from above, a lit edge so it stands out from the floor, and the gleam.
+		al = c * mix(0.78, 1.08, up);
+		em += c * (0.07 + edge * 0.38) + vec3(1.0, 0.97, 0.9) * sweep * 0.25;
+		} else {
 		al = al * mix(vec3(0.55, 0.52, 0.6), vec3(1.06, 1.03, 0.96), up);
 		al *= 1.0 - 0.3 * smoothstep(0.45, 0.85, vnoise(mpos * 3.0 + vec3(2.0)));
 		al *= 0.86 + 0.22 * vnoise(mpos * vec3(40.0, 6.0, 40.0));
@@ -1219,6 +1228,7 @@ void fragment() {
 		me = mix(me, 0.4, steel);
 		em += c * (0.06 + edge * 0.42) * (1.0 - steel * 0.65) + vec3(1.0, 0.97, 0.9) * sweep * 0.25;
 		em += vec3(0.75, 0.85, 1.0) * steel * bevel * bevel * 0.22;
+		}
 	}
 	if (glow.a > 0.5) {
 		// The Glow worn: its colour at the weapon's edges and in the gleam.

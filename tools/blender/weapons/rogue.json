@@ -1,0 +1,2 @@
+{"src": "SCRATCH/weap717/crossbow.glb", "out": "SCRATCH/weap717/out/weapon_rogue.glb", "name": "1H_Crossbow",
+ "grip": [0, -0.45, -0.05], "rot": [0, 0, 180], "scale": 0.6, "at": [0, 0, 0], "tris": 6000, "tex": 1024}

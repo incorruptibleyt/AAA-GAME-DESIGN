@@ -16,6 +16,21 @@ for o in list(bpy.data.objects):
     n=o.name.split(".")[0]
     if n in body or n in HIDE or (n.endswith("_Cape") and not CAPE):
         bpy.data.objects.remove(o)
+# WEAPON_GLB=<game weapon glb> WEAPON_PARTS=1H_Sword:1H_Sword,...: the sculpted weapon
+# (tools/blender/weapon_fit.py) put into the KayKit weapon parts, as HeroSculpt.WEAPONS does
+_wg=__import__("os").environ.get("WEAPON_GLB","")
+if _wg:
+    _before=set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=_wg)
+    _new=[o for o in bpy.data.objects if o not in _before]
+    _wm={o.name.split(".")[0]:o for o in _new if o.type=='MESH'}
+    for _pair in __import__("os").environ.get("WEAPON_PARTS","").split(","):
+        _d,_s=_pair.split(":")
+        for o in bpy.data.objects:
+            if o.type=='MESH' and o not in _new and o.name.split(".")[0]==_d and _s in _wm:
+                o.data=_wm[_s].data
+    for o in _new:
+        bpy.data.objects.remove(o)
 bpy.ops.import_scene.gltf(filepath=GLB)
 # HELM_TEX=<png>: swap the sculpted helmet's colour map (the game paints the Knight's helmet blued steel)
 _ht=__import__("os").environ.get("HELM_TEX","")

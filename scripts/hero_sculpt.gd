@@ -23,6 +23,20 @@ const PARTS := {
 	"rogue": ["Rogue_Body", "Rogue_Head_Hooded"],
 }
 const HIDE := ["ArmLeft", "ArmRight", "LegLeft", "LegRight"]
+## Fix 2 part c of the 12-critic review of Version 708 ("the heroes' weapons are still KayKit
+## plastic in sculpted hands"): each hero's own weapon sculpted from new design art (Sir
+## Bram's winged sword, Bjorn's bearded axe with its bone charm, Quill's green orb staff,
+## Wren's crossbow), fitted in Blender into the KayKit weapon's own space
+## (tools/blender/weapon_fit.py, configs in tools/blender/weapons/), so the hand slot, the
+## run size (HeroStyle.WEAPON_SIZE_RUN), the weapon material and the forged weapons that
+## replace it all still work. The twin looks hold the same weapon in the other hand.
+const WEAPON_DIR := "res://art/original/heroes/weapon_%s.glb"
+const WEAPONS := {
+	"knight": {"1H_Sword": "1H_Sword", "1H_Sword_Offhand": "1H_Sword"},
+	"barbarian": {"1H_Axe": "1H_Axe", "1H_Axe_Offhand": "1H_Axe"},
+	"mage": {"2H_Staff": "2H_Staff"},
+	"rogue": {"1H_Crossbow": "1H_Crossbow"},
+}
 ## KayKit parts that go too (Bjorn's flat brown cape stood off his sculpted fur like a board).
 const HIDE_PARTS := {"barbarian": ["Barbarian_Cape"]}
 
@@ -54,6 +68,7 @@ const HEAD_FIT := {"knight": 0.9, "barbarian": 0.82, "mage": 1.0, "rogue": 0.96}
 
 static var _packed := {}
 static var _tex := {}   # sculpt colour texture -> the part it paints ("Knight_Body", ...)
+static var _arms_tex := {}   # the sculpted weapons' colour textures (LookFx.weapon "painted")
 
 
 ## Whether hero `id` ("knight") wears its sculpt.
@@ -87,12 +102,24 @@ static func dressed(key: String, scene: PackedScene) -> PackedScene:
 		var m := from.mesh.surface_get_material(0) as BaseMaterial3D
 		if m and m.albedo_texture and not _tex.has(m.albedo_texture):
 			_tex[m.albedo_texture] = part
+	src.free()
+	# (the sculpted weapon goes into the KayKit weapon part, which keeps its place on the hand)
+	if ResourceLoader.exists(WEAPON_DIR % id):
+		var arms := (load(WEAPON_DIR % id) as PackedScene).instantiate()
+		for part: String in WEAPONS.get(id, {}):
+			var dst := root.find_child(part, true, false) as MeshInstance3D
+			var from := arms.find_child(str(WEAPONS[id][part]), true, false) as MeshInstance3D
+			if dst and from and from.mesh:
+				dst.mesh = from.mesh
+				var wm := from.mesh.surface_get_material(0) as BaseMaterial3D
+				if wm and wm.albedo_texture:
+					_arms_tex[wm.albedo_texture] = true
+		arms.free()
 	var pre: String = HeroStyle.PREFIX[id]
 	for part: String in HIDE.map(func(l: String) -> String: return pre + l) + HIDE_PARTS.get(id, []):
 		var n := root.find_child(part, true, false) as Node3D
 		if n:
 			n.visible = false
-	src.free()
 	# (v709: the outfit shapes fit themselves to a sculpt's head and chest, OutfitShapes.sculpt_of)
 	var skel := Art._find_skeleton(root)
 	if skel:
@@ -116,6 +143,11 @@ static func channels(tex: Texture2D) -> Dictionary:
 ## Whether `tex` is a sculpted hero's own paint.
 static func is_sculpt(tex: Variant) -> bool:
 	return tex is Texture2D and _tex.has(tex)
+
+
+## Whether `tex` is a sculpted weapon's own paint.
+static func is_arms(tex: Variant) -> bool:
+	return tex is Texture2D and _arms_tex.has(tex)
 
 
 static func head_top(id: String) -> float:
