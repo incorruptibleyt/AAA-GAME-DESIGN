@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://diflsy3m30b0c"
-path.s3tc="res://.godot/imported/crypt_minion_texture_metallic-texture_roughness.webp-f02b58f18117c8c1d5999cb6b50eb6e1.s3tc.ctex"
-path.etc2="res://.godot/imported/crypt_minion_texture_metallic-texture_roughness.webp-f02b58f18117c8c1d5999cb6b50eb6e1.etc2.ctex"
+uid="uid://dme0six1ygc6x"
+path.s3tc="res://.godot/imported/tomb_shambler_texture_normal.webp-f079759361e595ace950c94e54d516b7.s3tc.ctex"
+path.etc2="res://.godot/imported/tomb_shambler_texture_normal.webp-f079759361e595ace950c94e54d516b7.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "5f14088bfda5d68eab8d00dc1305ccba"
+"md5": "a71256903578a80f297c2e05112f1bb8"
 }
 
 [deps]
 
-source_file="res://art/original/foes/crypt_minion_texture_metallic-texture_roughness.webp"
-dest_files=["res://.godot/imported/crypt_minion_texture_metallic-texture_roughness.webp-f02b58f18117c8c1d5999cb6b50eb6e1.s3tc.ctex", "res://.godot/imported/crypt_minion_texture_metallic-texture_roughness.webp-f02b58f18117c8c1d5999cb6b50eb6e1.etc2.ctex"]
+source_file="res://art/original/foes/tomb_shambler_texture_normal.webp"
+dest_files=["res://.godot/imported/tomb_shambler_texture_normal.webp-f079759361e595ace950c94e54d516b7.s3tc.ctex", "res://.godot/imported/tomb_shambler_texture_normal.webp-f079759361e595ace950c94e54d516b7.etc2.ctex"]
 
 [params]
 
@@ -26,7 +26,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

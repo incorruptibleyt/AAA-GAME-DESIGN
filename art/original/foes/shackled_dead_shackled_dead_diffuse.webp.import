@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://tw4880dcxa1"
-path.s3tc="res://.godot/imported/crypt_minion_texture_normal.webp-40c37a214ecef7ec99a0ca3f2bd87690.s3tc.ctex"
-path.etc2="res://.godot/imported/crypt_minion_texture_normal.webp-40c37a214ecef7ec99a0ca3f2bd87690.etc2.ctex"
+uid="uid://d3d0xhnfvjnuh"
+path.s3tc="res://.godot/imported/shackled_dead_shackled_dead_diffuse.webp-8836e9e33838a8c8c4556f8a3e0b5d59.s3tc.ctex"
+path.etc2="res://.godot/imported/shackled_dead_shackled_dead_diffuse.webp-8836e9e33838a8c8c4556f8a3e0b5d59.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "760b6fea3c6e0b3200b97d55b30cc2bb"
+"md5": "fb1d28e4eb4d6d0012131dcad7b05382"
 }
 
 [deps]
 
-source_file="res://art/original/foes/crypt_minion_texture_normal.webp"
-dest_files=["res://.godot/imported/crypt_minion_texture_normal.webp-40c37a214ecef7ec99a0ca3f2bd87690.s3tc.ctex", "res://.godot/imported/crypt_minion_texture_normal.webp-40c37a214ecef7ec99a0ca3f2bd87690.etc2.ctex"]
+source_file="res://art/original/foes/shackled_dead_shackled_dead_diffuse.webp"
+dest_files=["res://.godot/imported/shackled_dead_shackled_dead_diffuse.webp-8836e9e33838a8c8c4556f8a3e0b5d59.s3tc.ctex", "res://.godot/imported/shackled_dead_shackled_dead_diffuse.webp-8836e9e33838a8c8c4556f8a3e0b5d59.etc2.ctex"]
 
 [params]
 
@@ -26,7 +26,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -41,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=512
+process/size_limit=1024
 detect_3d/compress_to=1

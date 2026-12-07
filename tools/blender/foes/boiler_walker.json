@@ -1,0 +1,41 @@
+{
+  "src": "SCRATCH/ai/foes/boiler_walker.glb",
+  "out": "SCRATCH/rig/out/boiler_walker.glb",
+  "name": "boiler_walker",
+  "kaykit": "Skeleton_Warrior",
+  "scale": 1.25,
+  "hand_l": [
+    0.851,
+    -0.095,
+    0.427
+  ],
+  "hand_r": [
+    -0.853,
+    -0.095,
+    0.42
+  ],
+  "rules": [
+    [
+      "y<-0.02 and z>1.22 and abs(x)<0.42",
+      {
+        "head": 1.0
+      }
+    ],
+    [
+      "y>0.02 and z>0.62 and abs(x)<0.52",
+      {
+        "chest": 1.0
+      }
+    ],
+    [
+      "z<0.5 and abs(x)<0.35",
+      {
+        "hips": 1.0
+      }
+    ]
+  ],
+  "arm_islands": {
+    "x": 0.5,
+    "zmax": 1.15
+  }
+}

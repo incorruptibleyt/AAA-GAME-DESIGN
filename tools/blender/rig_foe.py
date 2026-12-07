@@ -170,6 +170,43 @@ if DA>0:
             for g in v.groups:
                 if g.group in armset: g.weight*=(1-DA)
             chest.add([v.index],aw*DA,'ADD')
+AI_=C.get("arm_islands")   # {"x":0.5,"zmax":1.15}: loose bits round the hands (fingers, chain links) that
+if AI_:                    # the heat weights tied to a leg, foot or the chest float off the hand in play: give
+    from mathutils import kdtree   # them the weights of the nearest vertex that follows that arm alone
+    import bmesh
+    gname={g.index:g.name for g in ai.vertex_groups}
+    def _side_arm(n,s): return n.split(".")[0] in ("upperarm","lowerarm","wrist","hand") and n.endswith("."+s)
+    bm=bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); seen=set(); isl=[]
+    for v0 in bm.verts:
+        if v0.index in seen: continue
+        st=[v0]; I=[]; seen.add(v0.index)
+        while st:
+            v=st.pop(); I.append(v.index)
+            for e in v.link_edges:
+                w=e.other_vert(v)
+                if w.index not in seen: seen.add(w.index); st.append(w)
+        isl.append(I)
+    bm.free()
+    def _off(i,s):
+        t=sum(g.weight for g in me.vertices[i].groups) or 1.0
+        return sum(g.weight for g in me.vertices[i].groups if not _side_arm(gname[g.group],s))/t
+    for s,sx in (("l",1),("r",-1)):
+        good=[v.index for v in me.vertices if v.co.x*sx>AI_.get("x",0.5)-0.15 and v.groups and _off(v.index,s)<0.02]
+        kd=kdtree.KDTree(len(good))
+        for k,i in enumerate(good): kd.insert(me.vertices[i].co,k)
+        kd.balance(); fixed=0
+        for I in isl:
+            c=sum((me.vertices[i].co for i in I),Vector())/len(I)
+            if c.x*sx<AI_.get("x",0.5) or c.z>AI_.get("zmax",1.15): continue
+            if sum(_off(i,s) for i in I)/len(I)<0.01: continue
+            Is=set(I)
+            for i in I:
+                for co,k,d in kd.find_n(me.vertices[i].co,8):
+                    j=good[k]
+                    if j in Is: continue
+                    setw(me.vertices[i],{gname[g.group]:g.weight for g in me.vertices[j].groups}); break
+            fixed+=1
+        print("ARM_ISLANDS",s,fixed)
 for v in me.vertices:
     t=sum(g.weight for g in v.groups)
     if t>0:

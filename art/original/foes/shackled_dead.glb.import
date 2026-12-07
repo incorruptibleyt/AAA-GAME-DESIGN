@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://jebnigrdbt2g"
-path="res://.godot/imported/crypt_minion.glb-23b86d0007c15cac6ed5a54458304098.scn"
+uid="uid://t4h137g8olgx"
+path="res://.godot/imported/shackled_dead.glb-5c2425b10955ceeb7a057c657aede5c6.scn"
 
 [deps]
 
-source_file="res://art/original/foes/crypt_minion.glb"
-dest_files=["res://.godot/imported/crypt_minion.glb-23b86d0007c15cac6ed5a54458304098.scn"]
+source_file="res://art/original/foes/shackled_dead.glb"
+dest_files=["res://.godot/imported/shackled_dead.glb-5c2425b10955ceeb7a057c657aede5c6.scn"]
 
 [params]
 

@@ -260,6 +260,11 @@ func _pick_walk() -> void:
 		if visual._moving:
 			visual._play("run")
 
+## (v708) how much bigger the walk is than it was: the side to side sway, the bob, the lean
+const WALK_BIG := 2.2
+const WALK_BOB := 1.8
+const WALK_LEAN := 1.45
+const WALK_WIDE := 1.4   # (the walks that already swayed wide: a stomp, a shamble, a stagger, a loll)
 var _live_t := randf() * 10.0
 ## Version 577 (fix 5): this skeleton's own step speed, lean and hunch (crowd_variety.gd).
 var _gait := 1.0
@@ -280,11 +285,14 @@ func _liven(delta: float) -> void:
 	var moving := visual._moving and _frozen_left <= 0.0
 	_live_step = move_toward(_live_step, 1.0 if moving else 0.0, delta * 5.0)
 	_live_rear = move_toward(_live_rear, 1.0 if is_instance_valid(_swipe) else 0.0, delta * 4.0)
-	visual.position.y = absf(sin(_live_t * 8.5 * _gait)) * 0.11 * _live_step + sin(_live_t * 2.4) * 0.02 * (1.0 - _live_step)
+	# Version 708 (fix 5 of the 12-critic review of 686: "the 673 walks show in no still or
+	# 0.08 s strip": "a head bob two to three times bigger, a lean"): each step bobs, sways
+	# and leans about twice as far (WALK_BIG), so the walk shows from the run camera.
+	visual.position.y = absf(sin(_live_t * 8.5 * _gait)) * 0.11 * WALK_BOB * _live_step + sin(_live_t * 2.4) * 0.02 * (1.0 - _live_step)
 	if elite_move == "mender":
 		visual.position.y = MENDER_FLOAT + sin(_live_t * 2.2) * 0.09   # (v508: it floats; no steps)
-	visual.rotation.x = -0.17 * _live_step + 0.3 * _live_rear - _hunch
-	visual.rotation.z = sin(_live_t * 4.25 * _gait) * 0.09 * _live_step + _lean
+	visual.rotation.x = -0.17 * WALK_LEAN * _live_step + 0.3 * _live_rear - _hunch
+	visual.rotation.z = sin(_live_t * 4.25 * _gait) * 0.09 * WALK_BIG * _live_step + _lean
 	if elite and _tell_kind == "" and _m2_run <= 0.0:
 		_elite_idle(1.0 - _live_step)
 	if walk_style != "" and elite_move != "mender":
@@ -638,15 +646,15 @@ func _walk_style(delta: float) -> void:
 			var was := _walk_ph
 			_walk_ph = fposmod(_walk_ph + delta * 1.7 * _gait, 1.0)
 			var lurch := sin(clampf(_walk_ph / 0.35, 0.0, 1.0) * PI)   # (up on the good leg, quick)
-			visual.position.y = lurch * 0.12 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
-			visual.rotation.z = (0.15 + 0.07 * (1.0 - lurch)) * _drag_side * s + _lean
+			visual.position.y = lurch * 0.12 * WALK_BOB * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = (0.15 + 0.07 * WALK_BIG * (1.0 - lurch)) * _drag_side * s + _lean
 			visual.rotation.x = -0.22 * s + 0.3 * _live_rear - _hunch
 			if s > 0.5 and was < 0.5 and _walk_ph >= 0.5 and Game.alive_enemies < 14:
 				Fx.dust(global_position - global_basis.z * -0.35 + global_basis.x * 0.25 * _drag_side, 3)   # (the dragged foot)
 		"hop":
 			_walk_ph = fposmod(_walk_ph + delta * 2.3 * _gait, 1.0)
 			var up := pow(sin(_walk_ph * PI), 0.7)
-			visual.position.y = up * 0.26 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.position.y = up * 0.26 * WALK_BOB * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
 			visual.rotation.z = _lean   # (stiff: no sway)
 			visual.rotation.x = (-0.06 - 0.16 * (1.0 if _walk_ph < 0.18 else 0.0)) * s + 0.3 * _live_rear - _hunch   # (a snap forward as it springs)
 		"glide":
@@ -655,28 +663,28 @@ func _walk_style(delta: float) -> void:
 			visual.rotation.z = sin(_live_t * 1.3 * _gait) * 0.06 + _lean
 		"stomp":
 			var ph := _live_t * 4.6 * _gait
-			visual.position.y = absf(sin(ph)) * 0.07 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
-			visual.rotation.z = sin(ph) * 0.15 * s + _lean
+			visual.position.y = absf(sin(ph)) * 0.07 * WALK_BOB * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(ph) * 0.15 * WALK_WIDE * s + _lean
 			visual.rotation.x = -0.08 * s + 0.3 * _live_rear - _hunch
 		"shamble":
-			visual.position.y = absf(sin(_live_t * 5.2 * _gait)) * 0.06 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
-			visual.rotation.z = sin(_live_t * 2.6 * _gait) * 0.19 * s + _lean
+			visual.position.y = absf(sin(_live_t * 5.2 * _gait)) * 0.06 * WALK_BOB * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(_live_t * 2.6 * _gait) * 0.19 * WALK_WIDE * s + _lean
 			visual.rotation.x = -0.1 * s + 0.3 * _live_rear - _hunch
 		"scuttle":
-			visual.position.y = absf(sin(_live_t * 13.0 * _gait)) * 0.05 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
-			visual.rotation.z = sin(_live_t * 6.5 * _gait) * 0.05 * s + _lean
+			visual.position.y = absf(sin(_live_t * 13.0 * _gait)) * 0.05 * WALK_BOB * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(_live_t * 6.5 * _gait) * 0.05 * WALK_BIG * s + _lean
 			visual.rotation.x = -0.3 * s + 0.3 * _live_rear - _hunch
 		# Version 673 (12-critic review of 662, fix 2: "each floor's own body shape and walk"):
 		# the body's motion under each floor's carriage (PlaceGait poses the limbs).
 		"hover":   # floating off the floor, bobbing slowly, leaning into its drift
-			visual.position.y = _hover_lift + sin(_live_t * 1.8) * 0.07
+			visual.position.y = _hover_lift + sin(_live_t * 1.8) * 0.07 * WALK_BOB
 			visual.rotation.x = -0.14 * s + 0.3 * _live_rear - _hunch
-			visual.rotation.z = sin(_live_t * 1.3 * _gait) * 0.07 + _lean
+			visual.rotation.z = sin(_live_t * 1.3 * _gait) * 0.07 * WALK_BIG + _lean
 		"clank":   # upright and stiff; each heavy step drops hard, with a puff from the boiler
 			var ph := _live_t * 4.0 * _gait
 			var up := absf(sin(ph))
-			visual.position.y = pow(up, 0.6) * 0.1 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
-			visual.rotation.z = sin(ph) * 0.05 * s + _lean
+			visual.position.y = pow(up, 0.6) * 0.1 * WALK_BOB * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(ph) * 0.05 * WALK_BIG * s + _lean
 			visual.rotation.x = 0.03 * s + 0.3 * _live_rear - _hunch * 0.3
 			if s > 0.5 and up < 0.12 and _clank_up >= 0.12 and Game.alive_enemies < 14:
 				var puff = get_meta("gait_puff", null)
@@ -684,16 +692,16 @@ func _walk_style(delta: float) -> void:
 					Fx.dust((puff as Node3D).global_position, 3)
 			_clank_up = up
 		"shiver":   # quick short stiff steps, trembling all over
-			visual.position.y = absf(sin(_live_t * 11.0 * _gait)) * 0.04 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.position.y = absf(sin(_live_t * 11.0 * _gait)) * 0.04 * WALK_BOB * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
 			visual.rotation.z = sin(_live_t * 40.0) * 0.03 + _lean
 			visual.rotation.x = -0.12 * s + 0.3 * _live_rear - _hunch
 		"stagger":   # slumped forward, staggering from side to side
-			visual.position.y = absf(sin(_live_t * 4.2 * _gait)) * 0.07 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
-			visual.rotation.z = sin(_live_t * 2.1 * _gait) * 0.16 * s + _lean
+			visual.position.y = absf(sin(_live_t * 4.2 * _gait)) * 0.07 * WALK_BOB * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(_live_t * 2.1 * _gait) * 0.16 * WALK_WIDE * s + _lean
 			visual.rotation.x = -0.24 * s + 0.3 * _live_rear - _hunch
 		"loll":   # a slow, heavy roll from side to side under its growths
-			visual.position.y = absf(sin(_live_t * 3.2 * _gait)) * 0.05 * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
-			visual.rotation.z = sin(_live_t * 1.6 * _gait) * 0.2 * s + _lean
+			visual.position.y = absf(sin(_live_t * 3.2 * _gait)) * 0.05 * WALK_BOB * s + sin(_live_t * 2.4) * 0.02 * (1.0 - s)
+			visual.rotation.z = sin(_live_t * 1.6 * _gait) * 0.2 * WALK_WIDE * s + _lean
 			visual.rotation.x = -0.08 * s + 0.3 * _live_rear - _hunch
 
 

@@ -1,0 +1,35 @@
+{
+  "src": "SCRATCH/ai/foes/void_wisp.glb",
+  "out": "SCRATCH/rig/out/void_wisp.glb",
+  "name": "void_wisp",
+  "kaykit": "Skeleton_Warrior",
+  "scale": 1.15,
+  "hand_l": [
+    0.788,
+    0.04,
+    0.583
+  ],
+  "hand_r": [
+    -0.789,
+    0.042,
+    0.584
+  ],
+  "rules": [
+    [
+      "z>1.36 and abs(x)<0.4 and not (abs(x)>0.25 and z<1.45)",
+      {
+        "head": 1.0
+      }
+    ],
+    [
+      "z<0.85 and abs(x)<0.42",
+      {
+        "hips": 1.0
+      }
+    ]
+  ],
+  "arm_islands": {
+    "x": 0.5,
+    "zmax": 1.15
+  }
+}

@@ -9,6 +9,7 @@ var dist := 8.6
 var px := 1024
 var elite := ""
 var jaw := false   # (opens the Crypt King's jaw for the picture)
+var floor_at := 0   # (v708: the floor it rose on, for the places' own bodies: FoeSculpt.FLOOR_BODY)
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -18,6 +19,7 @@ func _initialize() -> void:
 		if a.begins_with("px="): px = int(a.substr(3))
 		if a.begins_with("elite="): elite = a.substr(6)
 		if a == "jaw": jaw = true
+		if a.begins_with("floor="): floor_at = int(a.substr(6))
 
 func _process(_d: float) -> bool:
 	_t += 1
@@ -57,6 +59,8 @@ func _stage() -> void:
 	env.environment = e; _vp.add_child(env)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-40, -25, 0); sun.light_energy = 1.3; _vp.add_child(sun)
 	var fill := DirectionalLight3D.new(); fill.rotation_degrees = Vector3(-20, 150, 0); fill.light_energy = 0.5; _vp.add_child(fill)
+	if floor_at > 0 and g:
+		g.floor_num = floor_at
 	var scr: Script = load("res://scripts/enemies/%s.gd" % foe)
 	var n: Node3D = scr.new()
 	n.set("team", 1)

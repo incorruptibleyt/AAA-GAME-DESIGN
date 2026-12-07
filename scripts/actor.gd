@@ -86,10 +86,13 @@ func make_visual(look: Dictionary) -> CharacterVisual:
 		# (art/original/foes/<script name>.glb, foe_sculpt.gd).
 		look.sculpt = (get_script() as Script).resource_path.get_file().get_basename()
 		# Version 559 (review of 552, art: "a common skeleton of its own per floor"): in the
-		# Bone Crypt the minions are the Chained Dead, in burial shrouds and iron shackles.
-		if look.sculpt == "skeleton_minion" and Game.event == "" and not Floors.lobby \
-				and Floors.index(Game.floor_num) == 0 and FoeSculpt.has("crypt_minion"):
-			look.sculpt = "crypt_minion"
+		# Bone Crypt the minions were the Chained Dead, in hooded burial shrouds. Version 708
+		# (fix 5 of the 12-critic review of 686): the warriors and minions of four places rise
+		# in a body of that place, bare-skulled (FoeSculpt.floor_body).
+		var own := FoeSculpt.floor_body(look.sculpt)
+		if own != "":
+			look.sculpt = own
+			set_meta("floor_body", own)
 	visual.build(look)
 	if team == Team.UNDEAD:
 		_add_blob()

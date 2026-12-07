@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://baqaqu1clq6rw"
-path.s3tc="res://.godot/imported/crypt_minion_crypt_minion_diffuse.webp-be33a69afe8e501fd0c2a8b4a0e93c78.s3tc.ctex"
-path.etc2="res://.godot/imported/crypt_minion_crypt_minion_diffuse.webp-be33a69afe8e501fd0c2a8b4a0e93c78.etc2.ctex"
+uid="uid://djimm5qi8omsm"
+path.s3tc="res://.godot/imported/tomb_shambler_tomb_shambler_diffuse.webp-97cb9bb8adbb6f031c43daddc8d3be20.s3tc.ctex"
+path.etc2="res://.godot/imported/tomb_shambler_tomb_shambler_diffuse.webp-97cb9bb8adbb6f031c43daddc8d3be20.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "0c57de879d8c461233a8723209eeeae7"
+"md5": "54c6b5d2dbc1b1caa4b2b22c8b9647e6"
 }
 
 [deps]
 
-source_file="res://art/original/foes/crypt_minion_crypt_minion_diffuse.webp"
-dest_files=["res://.godot/imported/crypt_minion_crypt_minion_diffuse.webp-be33a69afe8e501fd0c2a8b4a0e93c78.s3tc.ctex", "res://.godot/imported/crypt_minion_crypt_minion_diffuse.webp-be33a69afe8e501fd0c2a8b4a0e93c78.etc2.ctex"]
+source_file="res://art/original/foes/tomb_shambler_tomb_shambler_diffuse.webp"
+dest_files=["res://.godot/imported/tomb_shambler_tomb_shambler_diffuse.webp-97cb9bb8adbb6f031c43daddc8d3be20.s3tc.ctex", "res://.godot/imported/tomb_shambler_tomb_shambler_diffuse.webp-97cb9bb8adbb6f031c43daddc8d3be20.etc2.ctex"]
 
 [params]
 

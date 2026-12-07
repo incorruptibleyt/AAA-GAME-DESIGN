@@ -1,0 +1,35 @@
+{
+  "src": "SCRATCH/ai/foes/tomb_shambler.glb",
+  "out": "SCRATCH/rig/out/tomb_shambler.glb",
+  "name": "tomb_shambler",
+  "kaykit": "Skeleton_Warrior",
+  "scale": 1.25,
+  "hand_l": [
+    1.013,
+    0.072,
+    0.515
+  ],
+  "hand_r": [
+    -1.016,
+    0.058,
+    0.507
+  ],
+  "rules": [
+    [
+      "y<0.02 and abs(x)<0.3 and z>1.33",
+      {
+        "head": 1.0
+      }
+    ],
+    [
+      "z<0.5 and abs(x)<0.38",
+      {
+        "hips": 1.0
+      }
+    ]
+  ],
+  "arm_islands": {
+    "x": 0.47,
+    "zmax": 1.25
+  }
+}

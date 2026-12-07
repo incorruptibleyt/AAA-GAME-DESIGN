@@ -15,7 +15,9 @@ extends RefCounted
 ## - Library: an old tome worn like a hat, a quill through it, a candle stub.
 ## - Foundry: a riveted iron welding mask with a glowing slit, a cog on the shoulder.
 ## - Abyss: horns of the starry void, a little star burning over the skull.
-## The Bone Crypt keeps its own crowd (the Chained Dead, character_visual / actor.gd).
+## - Bone Crypt, Sandfall Tomb, Clockwork Foundry, Starfall Abyss (Version 708): the warriors and
+##   minions rise in a body sculpted for the place (FoeSculpt.FLOOR_BODY), which keeps only the walk;
+##   in the Bone Crypt the archers lose their hoods.
 
 const COMMON := ["skeleton_archer", "skeleton_warrior", "skeleton_minion", "skeleton_mage", "skeleton_bomber"]
 ## The place's light on the body: the bone and cloth colours are multiplied by this.
@@ -46,7 +48,7 @@ static func place() -> String:
 static func dress(e: Enemy, where := "") -> bool:
 	if where == "":
 		where = place()
-	if not TINT.has(where) or e.visual == null or e.visual._model == null:
+	if e.visual == null or e.visual._model == null:
 		return false
 	var kind := (e.get_script() as Script).resource_path.get_file().get_basename()
 	if kind not in COMMON:
@@ -54,6 +56,19 @@ static func dress(e: Enemy, where := "") -> bool:
 	var skel := Art._find_skeleton(e.visual._model)
 	if skel == null or skel.find_bone("head") < 0:
 		return false
+	if where == "bone" and _bare_head(e):
+		# Version 708 (fix 5 of the 12-critic review of 686: "on floor 1 a red hood hides the
+		# face, so it reads as a hat"): the Bone Crypt's archers lose their hoods.
+		e.set_meta("place_dress", where)
+		return true
+	if not TINT.has(where):
+		return false
+	if e.has_meta("floor_body"):
+		# Version 708: a body sculpted for the place (FoeSculpt.FLOOR_BODY) already wears it;
+		# it keeps only the place's walk.
+		PlaceGait.apply(e, skel, where)
+		e.set_meta("place_dress", where)
+		return true
 	_tint(e.visual._model, where)
 	if SKIN.has(where):
 		# Version 665 (12-critic review of 633, art: "F5 commons are helmeted skeletons, not
@@ -84,6 +99,17 @@ static func dress(e: Enemy, where := "") -> bool:
 	PlaceGait.apply(e, skel, where)
 	e.set_meta("place_dress", where)
 	return true
+
+
+## Hides the hood and cape of a hooded skeleton (the archers); false if it wears none.
+static func _bare_head(e: Enemy) -> bool:
+	var hid := false
+	for mi in e.visual._model.find_children("*", "MeshInstance3D", true, false):
+		if mi.visible and (str(mi.name).ends_with("_Hood") or str(mi.name).ends_with("_Cape")):
+			mi.visible = false
+			mi.set_meta("place_hid", true)
+			hid = true
+	return hid
 
 
 static func undo(e: Enemy) -> void:

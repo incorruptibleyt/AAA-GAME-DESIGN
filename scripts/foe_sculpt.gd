@@ -8,7 +8,8 @@ extends RefCounted
 const DIR := "res://art/original/foes/%s.glb"
 ## How much bigger a sculpt is drawn than its KayKit skeleton, so it keeps the size the old
 ## body had with its bone scales and code-built robes (checked side by side in a fight).
-const SIZE := {"lich": 1.35, "tidecaller": 1.4, "sporemother": 1.15, "sand_pharaoh": 1.1, "archivist": 1.1, "blood_queen": 1.5, "krampus": 1.2, "cinder_colossus": 1.85, "star_eater": 1.4, "skeleton_warrior": 1.35, "skeleton_mage": 1.15, "skeleton_minion": 1.1, "crypt_minion": 1.1, "cinder_skeleton": 1.2}
+const SIZE := {"lich": 1.35, "tidecaller": 1.4, "sporemother": 1.15, "sand_pharaoh": 1.1, "archivist": 1.1, "blood_queen": 1.5, "krampus": 1.2, "cinder_colossus": 1.85, "star_eater": 1.4, "skeleton_warrior": 1.35, "skeleton_mage": 1.15, "skeleton_minion": 1.1, "cinder_skeleton": 1.2,
+	"shackled_dead": 1.25, "tomb_shambler": 1.25, "boiler_walker": 1.25, "void_wisp": 1.25}
 ## Critic review of the sculpts (Dec 1): a few were washed out by the rim light or blown out by
 ## their glow, so both are softer by default, with a few foes set on their own.
 const RIM := {"lich": 0.1, "forgemaster": 0.15, "rootbinder": 0.12}
@@ -29,7 +30,31 @@ const SHAPE := {"forgemaster": {"scale": {"upperleg.l": Vector3(1.35, 1.0, 1.35)
 const HEAD_PHARAOH := 1.3
 const HEAD_TYRANT := 1.35
 ## Code-built extras a sculpt keeps (character_visual.gd drops the rest).
-const KEEP := {"cinder_skeleton": ["parts"], "moon_howler": ["weapon"], "tidecaller": ["weapon"], "skeleton_minion": ["weapon"], "skeleton_warrior": ["weapon"]}
+const KEEP := {"cinder_skeleton": ["parts"], "moon_howler": ["weapon"], "tidecaller": ["weapon"], "skeleton_minion": ["weapon"], "skeleton_warrior": ["weapon"],
+	"shackled_dead": ["weapon"], "tomb_shambler": ["weapon"], "boiler_walker": ["weapon"], "void_wisp": ["weapon"]}
+
+
+## Version 708 (fix 5 of the 12-critic review of 686, "one outline per floor that reads at play
+## distance": "floor 1 still uses the plain skeletons: a red hood and a grey helmet hide their
+## faces"; "the floor 5 mummies melt into one beige heap"; "floor 9's clank skeleton is the
+## standard skeleton painted brass"; "floor 10's is a plain pale skeleton"): the warriors and
+## minions of four places rise in a body of the place, sculpted for it, bare-skulled so the face
+## shows from above: the Shackled Dead in the Bone Crypt (iron collar, shackles and chains), the
+## Tomb Shamblers in the Sandfall Tomb (hunched and wide, wound in dark linen, a turquoise and
+## gold collar), the Boiler Walkers in the Clockwork Foundry (a copper boiler and smokestack on
+## the back, pistons on the limbs) and the Void Wisps in the Starfall Abyss (no legs: a tail of
+## starry smoke). The archers, mages and bombers keep their kinds' bodies, so a shot or a
+## spell is still read by its body.
+const FLOOR_BODY := {"bone": "shackled_dead", "sand": "tomb_shambler", "foundry": "boiler_walker", "abyss": "void_wisp"}
+const FLOOR_BODY_KINDS := ["skeleton_warrior", "skeleton_minion"]
+
+
+## The place's own body for a common skeleton of kind `kind` (its script's name), or "".
+static func floor_body(kind: String) -> String:
+	if kind not in FLOOR_BODY_KINDS or Game.event != "" or Floors.lobby:
+		return ""
+	var id: String = FLOOR_BODY.get(str(Floors.current().get("props", "")), "")
+	return id if has(id) else ""
 
 
 ## v533: the sculpts first made on the KayKit bodies (the 11 bosses, Version 521-522).
