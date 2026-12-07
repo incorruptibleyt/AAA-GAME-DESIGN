@@ -239,12 +239,17 @@ void fragment() {
 		}
 		c = col.rgb * best;
 		a = step(0.01, best) * (1.0 - smoothstep(0.85, 1.0, r));
-	} else if (mode == 6) {   // oil: a black slick with a rainbow sheen
+	} else if (mode == 6) {   // oil: a dark glossy slick
+		// (v709, 12-critic review of 708, critic E: the rainbow sheen went below black in places
+		// and read as a broken red, green and blue texture under the hero. Now it is a dark
+		// pool, deeper in its middle, with a faint cold gleam drifting over it.)
 		float s = fbm(w * 1.8 + TIME * 0.03);
-		c = col.rgb + 0.12 * vec3(sin(s * 12.0), sin(s * 12.0 + 2.1), sin(s * 12.0 + 4.2)) * smoothstep(0.3, 0.7, s);
-		rough = 0.1;
-		spec = 0.8;
-		a *= 0.9;
+		float deep = smoothstep(0.2, 0.75, a);
+		c = col.rgb * (0.75 + 0.5 * s) * (1.0 - 0.35 * deep);
+		c += vec3(0.05, 0.06, 0.075) * smoothstep(0.58, 0.78, s) * deep;
+		rough = 0.06;
+		spec = 0.9;
+		a *= 0.92;
 	} else {                  // stars: the floor cracked open on the starry void
 		float k = cracks(w * 0.9);
 		float v = 1.0 - smoothstep(0.02, 0.08, k);

@@ -2046,9 +2046,11 @@ func _fit_boss_name() -> void:
 		while fs > Hud.MIN_TEXT and f.get_string_size(short, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 			fs -= 1
 	_boss_name.label_settings.font_size = fs
-	# (a long name runs over the half link: the link steps back to a faint mark under it)
+	# (a long name runs over the half link: the link steps aside under it. v709, 12-critic
+	# review of 708: even faint, its ring crossed the end of "Colossus" and "Pharaoh"; the
+	# face's ring keeps the phase pips, so under a long name the link is not drawn at all)
 	var name_end := 12.0 + f.get_string_size(_boss_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	_phase_link.modulate.a = 0.35 if name_end > _boss_bar_holder.size.x * 0.5 - 18.0 else 1.0
+	_phase_link.modulate.a = 0.0 if name_end > _boss_bar_holder.size.x * 0.5 - 22.0 else 1.0
 
 
 ## Version 442 (road to 9.5, rebuild 3): the banner never lands on the hero. Its usual
@@ -3268,7 +3270,10 @@ func show_modes(v: bool) -> void:
 	var owned := Store.owned()
 	var cfg := Game._load_save()
 	var theme := Curses.theme()
-	_mode_daily_text.text = "%s: %s.\nThe same crypt for everyone, once a day." % [theme.name, theme.text]
+	# (v709: Marrow Monday's long line wrapped to two, which pushed the third line out under
+	# the card's edge; a day line too long for one line now stands alone)
+	var day_line := "%s: %s." % [theme.name, theme.text]
+	_mode_daily_text.text = day_line if day_line.length() > 48 else day_line + "\nThe same crypt for everyone, once a day."
 	_mode_daily_tag.text = "PLAYED" if Curses.official_used(cfg) else "READY"
 	var level := Curses.level_of(Curses.chosen(cfg, owned))
 	_mode_curses_tag.text = "NEW" if Game.heroic_new() else ("LEVEL %d" % level if level > 0 else "OFF")
@@ -5960,6 +5965,12 @@ func _process(delta: float) -> void:
 	# Version 465 (review of 456, fix 6): hidden while no chain runs (a big "x1.0" and
 	# "SCORE 0" were the loudest words on the fight screen); it rises with the first chain.
 	var want := (1.0 if Game.chain > 1.01 or _broken_time > 0.0 else 0.0) if meter else 0.0
+	# Version 709 (12-critic review of 708, critics E and F: "after a break the Chain plate
+	# hangs on as an empty box of broken links"): with the chain gone the plate leaves with
+	# CHAIN BROKEN, in one move, instead of fading on its own after the words had gone.
+	if meter and Game.chain <= 1.01 and _broken_time > 0.0:
+		want = clampf(_broken_time / 0.4, 0.0, 1.0)
+		_chain_box.modulate.a = minf(_chain_box.modulate.a, maxf(want, 0.0))
 	# Version 219 (review 4 fix 19): a boss at the top of the room (the Queen's throne end)
 	# stood under the chain and score. Then they go see-through so she can be read.
 	if want > 0.0 and _boss_near_top():
@@ -6003,7 +6014,7 @@ func _process(delta: float) -> void:
 		var in_boss := Game.boss_fight_on() and _boss_box.visible
 		_broken_label.modulate.a = 0.0 if in_boss else fade   # (v695: in a boss fight the ribbon tells it)
 		# (v465: a sharp cross-fade, so the two words are never both readable at once)
-		_chain_label.modulate.a = clampf(1.0 - _broken_label.modulate.a * 2.0, 0.0, 1.0)
+		_chain_label.modulate.a = clampf(1.0 - _broken_label.modulate.a * 2.0, 0.0, 1.0) if Game.chain > 1.01 else 0.0
 		# (v429: the score steps aside too; CHAIN BROKEN was written over SCORE 126)
 		_score_label.modulate.a = 0.0 if CHAIN_ONLY else _chain_label.modulate.a
 		_score_cap.modulate.a = _score_label.modulate.a
@@ -6662,6 +6673,18 @@ func _drop_ribbon(l: Label, age: float, left: float, h: float, delta: float) -> 
 	var half := w * 0.5
 	var want := _ribbon_centre(half, y, h, vw)
 	_rib_cx = want if _rib_cx < 0.0 else move_toward(_rib_cx, want, delta * 900.0)
+	var pg := (l.get_parent() as Control).global_position
+	var boxes := hud_boxes()
+	# Version 709 (12-critic review of 708, critics E and F: "the Wave ribbon's chain runs
+	# through the x1.1 on the Chain plate"): dropping in and drawn back up, the ribbon rose
+	# past the bottom of the Chain plate hanging over its lane, and its chains then reached
+	# for the top bar straight through the plate's number. It never rises above a plate over
+	# its lane now (it fades there instead), and a chain stops at any plate it meets.
+	var gl := pg.x + _rib_cx - half - NoticeRibbon.TAIL
+	var gr := pg.x + _rib_cx + half + NoticeRibbon.TAIL
+	for r: Rect2 in boxes:
+		if r.end.x > gl and r.position.x < gr and r.position.y < pg.y + lane and r.end.y < pg.y + lane + h:
+			y = maxf(y, r.end.y - pg.y + 4.0)
 	l.offset_left = _rib_cx - half
 	l.offset_right = -(vw - _rib_cx - half)
 	l.offset_top = y
@@ -6669,14 +6692,12 @@ func _drop_ribbon(l: Label, age: float, left: float, h: float, delta: float) -> 
 	# (the chains reach up to the top bar, or to the bottom of a plate hanging under it: they
 	# never run across the Chain plate or the coins)
 	var rib := l.get_child(-1) as NoticeRibbon
-	var pg := (l.get_parent() as Control).global_position
-	var boxes := hud_boxes()
 	for side: float in [-1.0, 1.0]:
 		var gx := pg.x + l.offset_left + NoticeRibbon.chain_x(w, side)
 		var anchor := pg.y + y - maxf(8.0, y - 50.0)
 		for r: Rect2 in boxes:
-			if gx > r.position.x - 6.0 and gx < r.end.x + 6.0 and r.end.y < pg.y + y and r.end.y > anchor:
-				anchor = r.end.y - 3.0
+			if gx > r.position.x - 6.0 and gx < r.end.x + 6.0 and r.position.y < pg.y + y and r.end.y > anchor:
+				anchor = minf(r.end.y, pg.y + y) - 3.0
 		var reach := maxf(6.0, pg.y + y - anchor)
 		if side < 0.0:
 			rib.chain_up_l = reach

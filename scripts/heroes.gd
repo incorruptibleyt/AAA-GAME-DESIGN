@@ -22,7 +22,10 @@ const LIST := [
 		"pick": ["Quick hands, quicker feet.", "They won't even hear me coming.", "Bones? I'll take the noisy ones."],
 		"hello": ["Stay sharp, stay quiet.", "In and out. Easy.", "Let's see what's down here."],
 		"win": ["Too easy. Next!", "Didn't even break a sweat.", "Who's counting? Me. I'm counting."],
-		"emote": ["Jump_Full_Short", "1H_Ranged_Reload"]},
+		# (v709, 12-critic review of 708: "Wren T-poses on the Victory pedestal": mid-jump her arms
+		# fling straight out, which the sculpted body's long arms read as a T-pose; she cheers
+		# with the crossbow raised now, then reloads)
+		"emote": ["Cheer", "1H_Ranged_Reload"]},
 	{"id": "knight", "difficulty": 1, "title": "Knight", "text": "Sword up close, sword waves from afar. Stand still: his shield blocks shots.", "cost": 100,
 		"key": "Knight", "hide": ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Spike_Shield", "2H_Sword"],
 		"attack_anim": "1H_Melee_Attack_Slice_Horizontal", "body": Color(0.6, 0.62, 0.7), "helmet": true, "ring": Color(1.0, 0.85, 0.35), "sil": Color(1.0, 0.72, 0.16),
@@ -44,7 +47,9 @@ const LIST := [
 		"pick": ["MORE SKELETONS! MORE!", "I'll crack every bone in here!", "Axes ready. Belly full. GO!"],
 		"hello": ["Come out, bones! Bjorn is here!", "Smells like a fight. Good!", "Last one down is a skeleton!"],
 		"win": ["HA! Who's next?!", "That one was crunchy!", "Bring me a bigger one!"],
-		"emote": ["2H_Melee_Attack_Spin", "Cheer"]},
+		# (v709, same review: "Bjorn's arms stay out for about 1.5 s": the spin holds both arms
+		# out level; he cheers first now, then chops)
+		"emote": ["Cheer", "2H_Melee_Attack_Chop"]},
 	{"id": "mage", "difficulty": 3, "title": "Mage", "text": "Fragile. Orbs blast whole groups. Move to charge: the next orb is huge.", "cost": 300,
 		"key": "Mage", "hide": ["Spellbook", "Spellbook_open", "1H_Wand"], "attack_anim": "Spellcast_Shoot",
 		"body": Color(0.45, 0.3, 0.75), "hat": true, "ring": Color(0.68, 0.5, 1.0), "shot": Color(0.2, 0.85, 1.0),

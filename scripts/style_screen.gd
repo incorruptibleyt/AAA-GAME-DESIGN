@@ -23,7 +23,10 @@ const PIC_H := 92.0   # v340: a card's picture (was a 58 px drawn symbol)
 ## of the card height"; "redraw the cards with the hero at 60-70% of the card height, framed
 ## on the slot"): a card that shows the whole hero (an outfit, glow, aura or set) has a taller
 ## picture, cut down to the hero and what they wear (Swatch.fill).
-const PIC_BODY := 26.0
+## (v709, 12-critic review of 708: with the strip v687 added over the first row, the second
+## row's names fell under the list's bottom edge on a 1080x1920 phone; 14 px less picture per
+## body card brings them back up, about 24 px, the hero still filling the card)
+const PIC_BODY := 14.0
 const BODY_SLOTS := ["outfit", "glow", "aura", "set"]
 const STAGE_MIN := 190.0
 ## Version 676 (12-critic review of 662, fix 3): a tall phone's spare height goes to the

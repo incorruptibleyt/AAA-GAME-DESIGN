@@ -605,7 +605,7 @@ const HERO_FILL_TIME := 0.07
 const FLASH_GAP := 0.25
 ## v639: a boss's white-hot blink, how long, and how often at most (ms).
 const BOSS_HOT_TIME := 0.07
-const BOSS_HOT_GAP := 450
+const BOSS_HOT_GAP := 700   # (v709: was 450; a whirlwind's hits whited a boss out one frame in four)
 var _boss_hot := false
 var _boss_hot_ms := -100000
 static var _boss_hot_mat: ShaderMaterial
@@ -1266,9 +1266,13 @@ func _set_flash(on: bool) -> void:
 		var bh := ShaderMaterial.new()
 		bh.shader = fsh
 		bh.set_shader_parameter("col", Vector3(1.0, 0.97, 0.88))
-		bh.set_shader_parameter("fill", 0.24)
-		bh.set_shader_parameter("edge", 1.25)
-		bh.set_shader_parameter("band", Vector2(0.3, 0.85))
+		# (v709, 12-critic review of 708, critics A and B: "the hit glow turns the Colossus,
+		# the Forgemaster and the Tyrant into white ghosts in about one frame in four"; on a
+		# boss already lit by its own lava or crystals the added white went past white. The
+		# blink is capped: a lighter lift inside, the edge carries it.)
+		bh.set_shader_parameter("fill", 0.09)
+		bh.set_shader_parameter("edge", 0.95)
+		bh.set_shader_parameter("band", Vector2(0.45, 0.9))
 		_boss_hot_mat = bh
 		# Version 540 (review of 539): a see-through skeleton in front of the hero flashes a
 		# dim cool edge; the boss's white edge drew a bright scribble right over the hero.

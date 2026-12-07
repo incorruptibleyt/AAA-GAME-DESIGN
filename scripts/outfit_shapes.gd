@@ -32,6 +32,10 @@ static func _m(outfit: String, tone: String, rough := 0.7, glow := 0.12) -> Mate
 			# oiled leather dark enough to read as black, light enough to show its folds)
 			"leather": c = Color(0.19, 0.18, 0.17)
 			"coal": c = Color(0.12, 0.1, 0.1)
+			# (v709, review of 708: "Plaguebone still renders as flat unlit black slabs": crow
+			# feathers, blue-black with a sheen, so their shape shows on a dark shop shelf)
+			"crow": c = Color(0.16, 0.2, 0.3)
+			"crow_green": c = Color(0.12, 0.26, 0.2)
 			"fire": c = Color(1.0, 0.55, 0.12)
 			"fire_hot": c = Color(1.0, 0.85, 0.4)
 			"ice": c = Color(0.65, 0.9, 1.0)
@@ -76,8 +80,37 @@ static func _root(att: Node3D) -> Node3D:
 	var root := Node3D.new()
 	root.name = "OutfitShape"
 	root.scale = Vector3.ONE * 1.45   # (the heroes' big heads hide anything smaller from above)
+	var sid := sculpt_of(att.get_parent())
+	if sid != "":
+		root.scale *= SCULPT_CHEST_SCALE
+		root.position = SCULPT_CHEST.get(sid, Vector3.ZERO)
 	att.add_child(root)
 	return root
+
+
+## Version 709 (12-critic review of 708, step-back 2: "the add-ons don't fit the new sculpted
+## head: Forest sticks an acorn over Bram's mouth, Ghostwalk's collar is a black bar across
+## Bjorn's mouth, Plaguebone's goggles sit on the hair"): the shapes were placed on KayKit's
+## heroes, whose big square heads sit high over a deep chest. The sculpted heroes (v700) have
+## round heads that come down to the shoulders, a slimmer chest, and the face lower on the
+## head bone. On them the chest shapes sit lower, a little smaller and nearer the body
+## (offset in the chest bone's space: up, forward), and the face masks sit on the sculpt's own
+## face, sized to its head (HeroSculpt.HEAD_FIT).
+const SCULPT_CHEST_SCALE := 0.9
+const SCULPT_CHEST := {"knight": Vector3(0, -0.12, -0.04), "barbarian": Vector3(0, -0.12, -0.04),
+	"mage": Vector3(0, -0.1, -0.04), "rogue": Vector3(0, -0.12, -0.04)}
+## The middle of the face on a sculpt, from the head bone (up, forward); KayKit's is FACE_Y, FACE_Z.
+const SCULPT_FACE := {"knight": Vector2(0.26, 0.39), "barbarian": Vector2(0.24, 0.33),
+	"mage": Vector2(0.36, 0.42), "rogue": Vector2(0.33, 0.38)}
+
+
+## Whether the hero being dressed is a sculpt (set by dress(); the shapes' own builders read it).
+static var _sc := false
+
+
+## The sculpted hero (HeroSculpt) whose skeleton `n` is ("knight"), or "" for KayKit's.
+static func sculpt_of(n: Node) -> String:
+	return str(n.get_meta("sculpt", "")) if n != null else ""
 
 
 ## A cone (a spike, a flame, a strip) from `from` pointing along `dir`. (U.cone turns
@@ -106,6 +139,7 @@ const READY := ["crimson", "forest", "midnight", "ivory", "shadow", "royal", "em
 ## Puts outfit `key`'s shapes on a hero's skeleton. `wings`: the hero wears Legend wings
 ## (nothing hangs down the back then: it would go through them).
 static func dress(skel: Skeleton3D, key: String, wings := false, id := "", no_cloak := false) -> void:
+	_sc = sculpt_of(skel) != ""
 	_cut(skel, id, key, wings or no_cloak)
 	_face(skel, key)
 	if key in MORE:
@@ -155,6 +189,12 @@ static func _face(skel: Skeleton3D, o: String) -> void:
 	att.add_child(root)
 	var fy := FACE_Y
 	var fz := FACE_Z
+	var sid := sculpt_of(skel)
+	if sid != "":   # (v709: on the sculpt's own face, sized to its head; the parts stay as baked)
+		var k := HeroSculpt.head_fit(sid)
+		var at: Vector2 = SCULPT_FACE.get(sid, Vector2(FACE_Y, FACE_Z))
+		root.scale = Vector3.ONE * k
+		root.position = Vector3(0, at.x - FACE_Y * k, at.y - FACE_Z * k)
 	if o == "plaguebone":
 		var bone := _m(o, "bone", 0.55, 0.06)
 		var beak := _ray(root, 0.24, 0.8, bone, Vector3(0, fy - 0.08, fz - 0.1), Vector3(0, -0.4, 1.0), 0.02)
@@ -643,13 +683,16 @@ static func _forest(skel: Skeleton3D, o: String) -> void:
 	for k in 4:   # and down the back
 		var x := 0.15 * (k - 1.5)
 		_leaf(root, _m(o, "a" if k % 2 == 0 else "a_dark", 0.6, 0.1), Vector3(x * 0.6, 0.28, -0.3), Vector3(x * 0.8, -0.9, -0.35).normalized(), 1.0 if x > 0 else -1.0, 0.62, 0.3, Vector3(x, 0.2, -1.0))
-	# the acorn clasp
-	var nut := U.sphere(root, 0.07, _m(o, "b", 0.5, 0.15), Vector3(0, 0.18, 0.31))
+	# the acorn clasp (v709: on a sculpt it is pinned lower, on the chest: at the KayKit
+	# collar's height it sat on the sculpted face's mouth)
+	var ay := 0.0 if _sc else 0.18
+	var az := 0.27 if _sc else 0.31
+	var nut := U.sphere(root, 0.07, _m(o, "b", 0.5, 0.15), Vector3(0, ay, az))
 	nut.scale = Vector3(0.9, 1.15, 0.9)
-	var cap := U.sphere(root, 0.075, _m(o, "bark", 0.85, 0.0), Vector3(0, 0.235, 0.31))
+	var cap := U.sphere(root, 0.075, _m(o, "bark", 0.85, 0.0), Vector3(0, ay + 0.055, az))
 	cap.scale = Vector3(1.05, 0.55, 1.05)
-	U.cylinder(root, 0.012, 0.05, _m(o, "bark", 0.85, 0.0), Vector3(0, 0.26, 0.31))
-	FeatHeads.bake(root, "outfit forest v573")
+	U.cylinder(root, 0.012, 0.05, _m(o, "bark", 0.85, 0.0), Vector3(0, ay + 0.08, az))
+	FeatHeads.bake(root, "outfit forest v573" + (" sc" if _sc else ""))
 	_keep(root)
 
 
@@ -1270,7 +1313,7 @@ static func _more(skel: Skeleton3D, o: String, wings: bool) -> void:
 		"nightbloom": _x_nightbloom(root, o, wings)
 		"pacesetter": _x_fins(root, o, false)
 		"crystal_sprint": _x_fins(root, o, true)
-	FeatHeads.bake(root, "outfit %s %s" % [o, wings])
+	FeatHeads.bake(root, "outfit %s %s%s" % [o, wings, " sc" if _sc else ""])
 	_keep(root)
 
 
@@ -1371,8 +1414,12 @@ static func _x_basalt(root: Node3D, o: String) -> void:
 ## Ghostwalk: mint ghost-light trailing off the shoulders and back like a long veil in the
 ## wind, and two will-o'-wisps floating by the head.
 static func _x_ghost(root: Node3D, o: String, wings: bool) -> void:
-	var cowl := U.cylinder(root, 0.42, 0.14, _m(o, "a", 0.8, 0.05), Vector3(0, 0.12, -0.06))
-	cowl.scale = Vector3(1.0, 1.0, 0.85)
+	# (v709, review of 708: "Ghostwalk's collar is a black bar across Bjorn's mouth, two white
+	# balls float beside his head": a sculpt's head comes down over the collar, so it wears
+	# no cowl, and no wisps by the head; the ghost-light trails carry the look)
+	if not _sc:
+		var cowl := U.cylinder(root, 0.42, 0.14, _m(o, "a", 0.8, 0.05), Vector3(0, 0.12, -0.06))
+		cowl.scale = Vector3(1.0, 1.0, 0.85)
 	for side in [-1.0, 1.0]:   # trails of ghost-light drifting off, waving, thinning out
 		for k in 2:
 			for j in 8:
@@ -1384,7 +1431,8 @@ static func _x_ghost(root: Node3D, o: String, wings: bool) -> void:
 			var t := float(j) / 7.0
 			U.sphere(root, lerpf(0.13, 0.04, t), _m(o, "ghost" if j % 2 == 0 else "ghost_deep", 0.5, 0.45), Vector3(0.1 * sin(t * 6.0), 0.1 + 0.15 * t, -0.34 - 0.7 * t))
 	for side in [-1.0, 1.0]:   # will-o'-wisps
-		U.sphere(root, 0.08, _m(o, "b_glow", 0.4, 1.0), Vector3(side * 0.62, 0.6, -0.18))
+		if not _sc:
+			U.sphere(root, 0.08, _m(o, "b_glow", 0.4, 1.0), Vector3(side * 0.62, 0.6, -0.18))
 
 
 ## Thunder: a dark storm cloud on each shoulder, yellow lightning forking down out of it,
@@ -1671,10 +1719,13 @@ static func _x_sunforged(root: Node3D, o: String, wings: bool) -> void:
 ## the shoulders, a bone-white beak mask hanging at the chest, and a censer of lime smoke
 ## swinging on the back.
 static func _x_plague(root: Node3D, o: String, wings: bool) -> void:
-	var collar := U.cone(root, 0.34, 0.42, _m(o, "a", 0.7, 0.0), Vector3(0, 0.14, -0.08), 0.48)
-	collar.scale = Vector3(1.0, 1.0, 0.85)
-	var black := _m(o, "black", 0.6, 0.0)
-	var dark := _m(o, "a", 0.6, 0.05)
+	# (v709, review of 708: "Plaguebone puts a flat black block behind the face": the funnel
+	# collar stood round a sculpt's lower head; the beak mask and the feathers carry it)
+	if not _sc:
+		var collar := U.cone(root, 0.34, 0.42, _m(o, "a", 0.7, 0.0), Vector3(0, 0.14, -0.08), 0.48)
+		collar.scale = Vector3(1.0, 1.0, 0.85)
+	var black := _m(o, "crow", 0.3, 0.12)
+	var dark := _m(o, "crow_green", 0.3, 0.12)
 	for side in [-1.0, 1.0]:
 		for k in 7:   # long crow feathers, fanned up and back from each shoulder
 			var ang := -0.25 + 0.2 * k
@@ -1769,7 +1820,7 @@ static func _more_hat(root: Node3D, o: String) -> void:
 		var out := Vector3(cos(ang), 0, sin(ang))
 		var at := out * 0.9 + Vector3(0, 0.06, 0)
 		match o:
-			"bonecarved", "plaguebone": _ray(root, 0.07, 0.3, _m(o, "a" if o == "bonecarved" else "black", 0.6, 0.0), at, out * 0.5 + Vector3.UP)
+			"bonecarved", "plaguebone": _ray(root, 0.07, 0.3, _m(o, "a", 0.6, 0.0) if o == "bonecarved" else _m(o, "crow", 0.3, 0.12), at, out * 0.5 + Vector3.UP)
 			"frostbite", "prism", "crystal_sprint", "magma": _ray(root, 0.08, 0.36, _m(o, ["pink", "mint", "sky"][k % 3] if o == "prism" else "b_glow", 0.2, 1.0), at, out * 0.3 + Vector3.UP)
 			"thunder": _bolt(root, _m(o, "b_glow", 0.3, 1.8), at, Vector3.DOWN + out * 0.4, out.cross(Vector3.UP), 2, 0.14)
 			"shadowflame", "ghostwalk", "polar_night": _ray(root, 0.1, 0.45, _m(o, "b_glow", 0.4, 1.4), at, Vector3.UP + out * 0.2)

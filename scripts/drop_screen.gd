@@ -999,7 +999,7 @@ func _next_feat() -> void:
 	_pity.text = ""
 	_rarity.text = str(f.name).to_upper()
 	_rarity.label_settings.font_color = Hud.GOLD
-	_prize.text = "NEW LOOK: %s\nEarned, never sold. Find it in HEROES, STYLE." % str(f.label)
+	_prize.text = "NEW LOOK: %s\nWear it now, or later in Style." % str(f.label)   # (v709, review of 708 critic L: three lines, "STYLE." alone on the last)
 	_prize.label_settings.font_color = Color(0.75, 0.97, 1.0)
 	_prize.label_settings.font_size = 22
 	_odds.visible = false

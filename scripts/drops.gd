@@ -228,7 +228,7 @@ static func open(cfg: ConfigFile, rng: RandomNumberGenerator = null) -> Dictiona
 		out.look = look
 		out.preview = HeroStyle.dressed(Heroes.get_hero(id), picks)
 		out.hero = id
-		out.text = "NEW LOOK: %s\nWear it from HEROES, STYLE." % HeroStyle.item_label(id, look[0], look[1])   # (v517: it said "Only found in Bone Drops" while the Bazaar sells drop looks)
+		out.text = "NEW LOOK: %s\nWear it from Style." % HeroStyle.item_label(id, look[0], look[1])   # (v517: it said "Only found in Bone Drops" while the Bazaar sells drop looks)
 		cfg.set_value(SECTION, "waiting", waiting(cfg) - 1)
 		cfg.set_value(SECTION, "opened", int(cfg.get_value(SECTION, "opened", 0)) + 1)
 		cfg.set_value(SECTION, "dry", 0)

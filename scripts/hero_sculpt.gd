@@ -93,6 +93,10 @@ static func dressed(key: String, scene: PackedScene) -> PackedScene:
 		if n:
 			n.visible = false
 	src.free()
+	# (v709: the outfit shapes fit themselves to a sculpt's head and chest, OutfitShapes.sculpt_of)
+	var skel := Art._find_skeleton(root)
+	if skel:
+		skel.set_meta("sculpt", id)
 	var out := PackedScene.new()
 	if out.pack(root) != OK:
 		root.free()

@@ -559,6 +559,18 @@ func _build_words() -> void:
 	_sub.label_settings.outline_size = 12
 	_sub.label_settings.outline_color = _pal.ink
 	_sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+	# (v709, 12-critic review of 708: "CHAPTER 1 · MOONRISE vanishes into the Queen's crown":
+	# the line sits on a dark band of its own, so it reads over any boss behind it)
+	var band := StyleBoxFlat.new()
+	band.bg_color = Color(_pal.ink, 0.78)
+	band.set_corner_radius_all(14)
+	band.content_margin_left = 22
+	band.content_margin_right = 22
+	band.content_margin_top = 4
+	band.content_margin_bottom = 6
+	band.border_color = Color(1.0, 0.85, 0.5, 0.35)
+	band.set_border_width_all(2)
+	_sub.add_theme_stylebox_override("normal", band)
 	_sub.modulate.a = 0.0
 	add_child(_sub)
 	_story = Hud.label(str(_e.get("story", "")), 26, Color(0.95, 0.92, 0.9))

@@ -551,6 +551,7 @@ func _mark_on() -> bool:
 
 func _hud_overlaps() -> void:
 	var boxes: Array = []
+	var chains: Array = []   # [the ribbon's own label, the chain's box]
 	var stack: Array = [Game.hud]
 	while not stack.is_empty():
 		var nd: Node = stack.pop_back()
@@ -559,6 +560,20 @@ func _hud_overlaps() -> void:
 			continue
 		for c in nd.get_children():
 			stack.append(c)
+		# Version 709 (12-critic review of 708, critic F: "the Wave ribbon's chain runs through
+		# the x1.1, yet the robot reports 0 overlaps"): a notice ribbon's chains count too,
+		# each as a thin box from the ribbon up to where it hangs from.
+		var rib := nd as NoticeRibbon
+		if rib != null and _alpha(rib) >= 0.35:
+			var xf := rib.get_global_transform()
+			for side: float in [-1.0, 1.0]:
+				var reach: float = rib.chain_up_l if side < 0.0 else rib.chain_up_r
+				if reach < 0.0:
+					reach = rib.chain_up
+				var cx := NoticeRibbon.chain_x(rib.size.x, side)
+				var a := xf * Vector2(cx - 4.0, -reach)
+				var b := xf * Vector2(cx + 4.0, -2.0)
+				chains.append([rib.get_parent(), Rect2(a, b - a).abs()])
 		var l := nd as Label
 		if l == null or l.text.strip_edges() == "":
 			continue
@@ -586,6 +601,19 @@ func _hud_overlaps() -> void:
 			var k := "%s '%s' | %s '%s'" % [la.name, la.text.left(14).replace("\n", " "), lb.name, lb.text.left(14).replace("\n", " ")]
 			overlaps[k] = int(overlaps.get(k, 0)) + 1
 			_save("hud_overlap")
+	for ch: Array in chains:
+		var cr: Rect2 = ch[1]
+		if cr.size.y < 3.0:
+			continue
+		for b: Array in boxes:
+			var lb: Label = b[0]
+			if lb == ch[0] or (ch[0] as Node).is_ancestor_of(lb):
+				continue
+			var x := cr.intersection(b[1])
+			if x.size.x > 1.0 and x.size.y > 3.0:
+				var k := "ribbon chain | %s '%s'" % [lb.name, lb.text.left(14).replace("\n", " ")]
+				overlaps[k] = int(overlaps.get(k, 0)) + 1
+				_save("hud_overlap")
 
 
 static func _alpha(c: CanvasItem) -> float:

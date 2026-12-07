@@ -157,6 +157,9 @@ static func _helm(hat: MeshInstance3D) -> void:
 	OutfitShapes._keep(root)
 
 
+## The outfit helm on the sculpted Barbarian (v709): its scale, and how far down it sits.
+const SCULPT_HELM := Vector2(0.82, -0.056)
+
 ## Which helm each outfit gives the Barbarian (Version 542), in its own colours.
 const BARB_HELM := {"crimson": "plume", "royal": "plume", "gold": "plume", "legend": "plume",
 	"forest": "wolf", "frost": "wolf", "ivory": "wolf", "bone": "wolf",
@@ -175,6 +178,12 @@ const BARB_HELM := {"crimson": "plume", "royal": "plume", "gold": "plume", "lege
 static func _outfit_helm(hat: MeshInstance3D, o: String) -> void:
 	var root := _holder(hat)
 	root.name = "HeroTopOutfitHelm"
+	if HeroSculpt.on("barbarian"):
+		# Version 709 (12-critic review of 708: "the helmet floats above his head"): the
+		# sculpted Barbarian's head is smaller and lower than KayKit's (top 0.74 m over the
+		# hat's root, not 0.97), so the outfit helm is sized to it and brought down onto it.
+		root.scale = Vector3.ONE * SCULPT_HELM.x
+		root.position.y = SCULPT_HELM.y
 	var kind: String = BARB_HELM[o]
 	match kind:
 		"plume":
