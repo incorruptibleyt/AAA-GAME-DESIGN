@@ -178,6 +178,28 @@ var knives := 0   # thrown this run
 var _knife_timer := 0.35
 const KNIFE_SHARE := 0.6
 
+## Version 729 (Jesse, Dec 8 2026: a fifth hero for Crypt Pass holders, who "plays
+## differently, not stronger"): the Chain Warden. A skeleton within her chain's reach
+## (chain_reach) is LASHED: the chain shoots out in a straight line, hits every skeleton
+## along it and yanks them toward her (PULL metres; bosses only take the hit). Farther off
+## she throws a hook (a weaker shot). So she drags packs into a line in front of her,
+## where the next lash hits them all: the opposite of the Rogue's dance away.
+var chain_reach := 0.0
+var lashes := 0   # this run
+const LASH_WIDTH := 1.0   # the line the chain sweeps is this wide (plus each body)
+const LASH_MULT := 1.15   # a lash hits a little harder than a hook, and hits the whole line
+const PULL := 1.8         # metres a lash drags a skeleton toward her (never into her)
+const HOOK_SHARE := 0.6   # a hook thrown past the chain, of a lash's damage
+const GRIP_TIME := 0.6    # Iron Grip: a pulled skeleton stands dazed this long
+const FLAIL_EVERY := 3    # Flail: every third lash swings the chain all the way round her
+## Her special, Chain Slam: chains hook every skeleton within SLAM_GRAB, drag them into one
+## heap in front of her in SLAM_DRAG seconds, and she brings the chain down on the heap.
+const SLAM_GRAB := 7.5
+const SLAM_MAX := 12
+const SLAM_DRAG := 0.3
+const SLAM_HIT_R := 2.8
+const CAGE_TIME := 2.0    # Iron Cage: the heap stays chained in place this long
+
 ## Version 239 (whole-game review fix 8): each hero's own blessings change how that hero
 ## attacks. They are looked up in `perks` (so a saved run brings them back by itself).
 ##   Knight:    Riposte (blocked shots fly back as sword waves), Cutting Wind (a swing
@@ -280,6 +302,7 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 	h.boomerang = def.get("boomerang", 0.0)
 	h.charges = def.get("charge", false)
 	h.run_fire = def.get("run_fire", 0.0)
+	h.chain_reach = def.get("chain", 0.0)
 	parent.add_child(h)
 	h.global_position = pos
 	# Version 401: hidden in a crowd, the hero is a solid figure in their own colour. (The
