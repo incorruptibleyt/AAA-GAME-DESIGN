@@ -498,6 +498,9 @@ var _pass_status: Label
 var _pass_restore: Button
 var _pass_col: VBoxContainer   # v279: shrunk to fit on short phones
 var _pass_hero: HeroStage      # v618: on a tall phone, your hero in the Crypt King set heads the screen
+var _pass_head: HBoxContainer  # v728: your hero beside the CRYPT PASS title, on every phone
+var _pass_tag: PanelContainer  # v728: the sticker on UNLOCK (SAVE 40% / ONE-TIME)
+var _pass_tag_label: Label
 var _pass_boss_imgs: Array[TextureRect] = []
 var _pass_tile_imgs: Array[TextureRect] = []
 var _daily_gaps: Array[Control] = []   # v618: the Daily screen's spare height, shared out
@@ -4525,17 +4528,48 @@ func _build_pass() -> void:
 	# screen keeps bare brick bands top and bottom, about a third of the screen"): on a tall
 	# phone your hero stands at the head of the screen in the whole Crypt King set, and the
 	# bosses and the tiles grow into what height is left.
-	_pass_hero = HeroStage.new(Vector2(300, 250))
+	# Version 728 (production lookover, Jesse: "make this page a little more enticing"): your
+	# own hero stands in the whole Crypt King set beside the title on every phone (it showed
+	# only on tall phones with height to spare), so the page opens on what you will look like.
+	_pass_head = HBoxContainer.new()
+	_pass_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pass_head.alignment = BoxContainer.ALIGNMENT_CENTER
+	_pass_head.add_theme_constant_override("separation", 4)
+	col.add_child(_pass_head)
+	_pass_hero = HeroStage.new(Vector2(190, 220))
 	_pass_hero.soft_edge = true
-	_pass_hero.custom_minimum_size = Vector2(300, 250)
+	_pass_hero.custom_minimum_size = Vector2(190, 220)
 	_pass_hero.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_pass_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pass_hero.visible = false
-	col.add_child(_pass_hero)
-	_pass_deal = _deal_ribbon(28)
-	col.add_child(_centered(_pass_deal))
-	col.add_child(label("CRYPT PASS", 48, GOLD))
-	col.add_child(label("Pay once. No ads, no subscription. Yours forever.", 18, Color(0.88, 0.85, 0.78)))   # (v608: one line)
+	_pass_head.add_child(_pass_hero)
+	# (the words on a dark glass plate: on the bright brick the small lines were hard to read)
+	var plate := PanelContainer.new()
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.05, 0.03, 0.06, 0.62)
+	psb.set_corner_radius_all(16)
+	psb.content_margin_left = 8
+	psb.content_margin_right = 8
+	psb.content_margin_top = 8
+	psb.content_margin_bottom = 10
+	plate.add_theme_stylebox_override("panel", psb)
+	_pass_head.add_child(plate)
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 4)
+	plate.add_child(words)
+	_pass_deal = _deal_ribbon(24)
+	words.add_child(_centered(_pass_deal))
+	words.add_child(label("CRYPT PASS", 48, GOLD))
+	var twice := label("TWICE THE CRYPT", 24, Color(1.0, 0.55, 0.3))
+	twice.autowrap_mode = TextServer.AUTOWRAP_OFF
+	chunky(twice.label_settings)
+	words.add_child(twice)
+	words.add_child(label("Pay once. No ads,\nno subscription. Yours forever.", 18, Color(0.88, 0.85, 0.78)))
 	col.add_child(_centered(_pass_bosses()))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4544,8 +4578,22 @@ func _build_pass() -> void:
 	col.add_child(row)
 	for tile in [["looks", "Crypt King set"], ["daily", "Daily practice"], ["curses", "All %d Curses" % Curses.LIST.size()]]:
 		row.add_child(_pass_tile(tile[0], tile[1]))
-	_pass_more = label("", 16, Color(0.88, 0.85, 0.78))
-	col.add_child(_pass_more)
+	# (v728: the four heroes' faces beside "all 4 heroes now", the value seen, not only read)
+	var heroes_row := HBoxContainer.new()
+	heroes_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heroes_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	heroes_row.add_theme_constant_override("separation", 2)
+	for h: Dictionary in Heroes.LIST:
+		var face := HeroBadge.new()
+		face.fixed_id = str(h.id)
+		face.custom_minimum_size = Vector2(44, 44)
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		heroes_row.add_child(face)
+	_pass_more = label("", 17, Color(1.0, 0.9, 0.7))
+	_pass_more.custom_minimum_size.x = 250
+	_pass_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	heroes_row.add_child(_pass_more)
+	col.add_child(heroes_row)
 	# During the deal: "Normally $4.99", the price struck through in red.
 	var was := HBoxContainer.new()
 	was.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4571,8 +4619,59 @@ func _build_pass() -> void:
 	_pass_was = was
 	col.add_child(was)
 	_pass_buy = button("UNLOCK", 32, Color(0.45, 0.3, 0.08, 0.98), GOLD)
-	_pass_buy.custom_minimum_size = Vector2(320, 86)
+	_pass_buy.custom_minimum_size = Vector2(340, 88)
 	_pass_buy.pressed.connect(func(): pass_buy.emit())
+	# (v728) A bright band sweeps across UNLOCK every few seconds, and a red sticker on its
+	# corner says the deal (SAVE 40%) or, with no deal, ONE-TIME.
+	var shine_clip := Control.new()
+	shine_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine_clip.clip_contents = true
+	shine_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shine_clip.offset_left = 6
+	shine_clip.offset_right = -6
+	shine_clip.offset_top = 5
+	shine_clip.offset_bottom = -9
+	_pass_buy.add_child(shine_clip)
+	var shine := ColorRect.new()
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = """
+shader_type canvas_item;
+void fragment() {
+	float t = mod(TIME, 3.2) / 1.1;   // a sweep of 1.1 s, then a rest
+	float x = UV.x + (UV.y - 0.5) * 0.35;
+	float d = abs(x - (t * 1.6 - 0.3));
+	float a = (1.0 - smoothstep(0.0, 0.09, d)) * step(t, 1.0);
+	COLOR = vec4(1.0, 1.0, 0.92, a * 0.55);
+}
+"""
+	shine.material = sm
+	shine_clip.add_child(shine)
+	_pass_tag = PanelContainer.new()
+	_pass_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tsb := StyleBoxFlat.new()
+	tsb.bg_color = Color(0.78, 0.1, 0.1)
+	tsb.border_color = Color(1, 0.92, 0.6)
+	tsb.set_border_width_all(2)
+	tsb.set_corner_radius_all(9)
+	tsb.content_margin_left = 9
+	tsb.content_margin_right = 9
+	tsb.content_margin_top = 1
+	tsb.content_margin_bottom = 3
+	tsb.shadow_color = Color(0, 0, 0, 0.45)
+	tsb.shadow_size = 4
+	_pass_tag.add_theme_stylebox_override("panel", tsb)
+	_pass_tag_label = label("ONE-TIME", 16, Color(1, 0.97, 0.9))
+	_pass_tag_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	chunky(_pass_tag_label.label_settings)
+	_pass_tag.add_child(_pass_tag_label)
+	_pass_tag.rotation = deg_to_rad(8.0)
+	_pass_buy.add_child(_pass_tag)
+	_pass_buy.resized.connect(func():
+		_pass_tag.reset_size()
+		_pass_tag.position = Vector2(_pass_buy.size.x - _pass_tag.size.x * 0.75, -_pass_tag.size.y * 0.55))
 	col.add_child(_centered(_pass_buy))
 	_pass_status = label("", 18, Color(1, 0.75, 0.6))
 	col.add_child(_pass_status)
@@ -4657,6 +4756,13 @@ func _beat_deals(delta: float) -> void:
 		_title_pass_row.scale = Vector2(kb, kb)
 	elif _title_pass_row.scale != Vector2.ONE:
 		_title_pass_row.scale = Vector2.ONE
+	# (v728) UNLOCK on the Crypt Pass beats gently too, a breath every couple of seconds.
+	if _pass_buy != null and _pass_buy.is_visible_in_tree() and not _pass_buy.disabled:
+		_pass_buy.pivot_offset = _pass_buy.size * 0.5
+		var kp := 1.0 + 0.035 * maxf(0.0, sin(_deal_tick * 3.0))
+		_pass_buy.scale = Vector2(kp, kp)
+	elif _pass_buy != null and _pass_buy.scale != Vector2.ONE:
+		_pass_buy.scale = Vector2.ONE
 	var any := false
 	for r: PanelContainer in _deal_ribbons:
 		if r.is_visible_in_tree():
@@ -4885,10 +4991,10 @@ func show_pass(v: bool, owned := false, price := "", status := "") -> void:
 	_pass_tiles[0].text = "for every hero"
 	_pass_tiles[1].text = "replay any time"
 	_pass_tiles[2].text = "up to Curse\u00a0Level\u00a0%d" % Curses.max_level()   # (v693: one "level" name)
-	_pass_more.text = "Plus all 4 heroes now (worth %s coins)." % Hud.thousands(coins_of_heroes)
+	_pass_more.text = "+ all 4 heroes now\n(worth %s coins)" % Hud.thousands(coins_of_heroes)
 	# v220 (v219 review): the event perks while an event runs.
 	if not Events.current().is_empty():
-		_pass_more.text = "Plus all 4 heroes. Event: %s, +50%% %s." % [Events.word("pass_set"), Events.word("unit")]
+		_pass_more.text = "+ all 4 heroes now\nEvent: %s, +50%% %s" % [Events.word("pass_set"), Events.word("unit")]
 	_pass_buy.disabled = owned
 	# On a Play install the button waits for Play's price in the player's own currency;
 	# elsewhere (the test build, which can't buy) it shows the US price.
@@ -4899,6 +5005,9 @@ func show_pass(v: bool, owned := false, price := "", status := "") -> void:
 		shown_price = str(d.price)
 	_pass_buy.text = "OWNED - THANK YOU!" if owned else ("UNLOCK  " + shown_price).strip_edges()
 	_pass_buy.add_theme_font_size_override("font_size", 26 if owned else 32)
+	_pass_tag.visible = not owned
+	_pass_tag_label.text = ("SAVE %d%%" % int(d.pct)) if not d.is_empty() else "ONE-TIME"
+	(_pass_buy.get_child(0) as Control).visible = not owned   # the shine
 	_show_deal(_pass_deal)
 	_pass_was.visible = not owned and not d.is_empty() and str(d.get("full", "")) != ""
 	_pass_was_price.text = str(d.get("full", ""))
@@ -4945,26 +5054,28 @@ func _fit_pass() -> void:
 			_pass_hero.reparent(_pass_box, false)
 		_pass_col.offset_left = 16.0 + side_w + 10.0
 		var hh := minf(room * 0.78, side_w * 2.6)
-		_pass_hero.min_half_w = 0.8
+		_pass_hero.min_half_w = 1.4   # (v728: 0.8 showed a close-up, the crossbow across the face and cut at the edges)
+		_pass_hero.view_h = 0.0
 		_pass_hero.custom_minimum_size = Vector2(side_w, hh)
 		_pass_hero.size = Vector2(side_w, hh)
 		_pass_hero.position = Vector2(10.0, 16.0 + (room - hh) * 0.5)
 		_pass_hero.fit_to(Vector2(side_w, hh))
 		_pass_hero.visible = true
 		_pass_dress_hero()
-	elif _pass_hero.get_parent() != _pass_col:
-		_pass_hero.reparent(_pass_col, false)
-		_pass_col.move_child(_pass_hero, 0)
-		_pass_hero.min_half_w = 0.0
-		_pass_hero.visible = false
+	elif _pass_hero.get_parent() != _pass_head:
+		_pass_hero.reparent(_pass_head, false)
+		_pass_head.move_child(_pass_hero, 0)
 	var spare := room - _pass_col.get_combined_minimum_size().y
-	if not side and spare > 330.0:
-		var hh := minf(spare - 150.0, 330.0)
-		_pass_hero.custom_minimum_size = Vector2(hh * 1.15, hh)
-		_pass_hero.fit_to(Vector2(hh * 1.15, hh))
+	if not side:
+		# (v728: on every phone, beside the title; a tall phone's spare height makes it bigger)
+		_pass_hero.min_half_w = 0.55
+		_pass_hero.view_h = 0.0
+		var hh := clampf(200.0 + (spare - 30.0) * 0.6, 200.0, 300.0)
+		_pass_hero.custom_minimum_size = Vector2(hh * 0.86, hh)
+		_pass_hero.fit_to(Vector2(hh * 0.86, hh))
 		_pass_hero.visible = true
 		_pass_dress_hero()
-		spare -= hh + 10.0
+		spare = room - _pass_col.get_combined_minimum_size().y
 	if spare > 40.0:
 		for img in _pass_boss_imgs:
 			img.custom_minimum_size.y = 95.0 + minf(spare * 0.35, 40.0)

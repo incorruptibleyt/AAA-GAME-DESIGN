@@ -9,6 +9,8 @@ const HEAD := Rect2(0.29, 0.19, 0.42, 0.42)   # the head in art/ui/heroes pictur
 var _pic: TextureRect
 var _rim: Control
 var _hero_id := ""
+## (v728) Always this hero's face, not the one playing (the Crypt Pass's row of heroes).
+var fixed_id := ""
 var _ring := Color(0.6, 0.9, 1.0)
 static var _mask: Shader
 
@@ -68,10 +70,15 @@ func _fit() -> void:
 
 
 func _process(_delta: float) -> void:
-	var h := Game.hero
-	if h == null or h.hero_id == _hero_id:
+	var want := fixed_id
+	if want == "":
+		var h := Game.hero
+		if h == null:
+			return
+		want = h.hero_id
+	if want == _hero_id:
 		return
-	_hero_id = h.hero_id
+	_hero_id = want
 	var def := Heroes.get_hero(_hero_id)
 	_ring = def.get("ring", Color(0.6, 0.9, 1.0))
 	var path := "res://art/ui/heroes/%s.png" % _hero_id
