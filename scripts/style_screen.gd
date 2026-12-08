@@ -862,6 +862,9 @@ class Swatch extends Control:
 						shape = str({"ember": "magma_maul", "gold": "ram_mace", "void": "moon_axe", "crypt": "king_axe"}.get(finish, shape))
 					elif shape == "heavy" and finish == "crypt":
 						shape = "king_bow"   # (v253: the Crypt King's arms are whole weapons, CryptArms)
+				if id == "warden":   # (v729: the end of his chain, WardenArms; no forged shapes)
+					shape = "chain_" + str(h.get("chain", "ball"))
+					forged = false
 		queue_redraw()
 		_ask_picture(id)
 
@@ -1760,6 +1763,8 @@ class Swatch extends Control:
 				parts = ["crossbow", "knife"]
 			"twin_knives":
 				parts = ["knife2", "knife"]
+			"chain_ball", "chain_hook", "chain_keys", "chain_twin":
+				parts = [shape]
 		for p: String in parts:
 			match p:
 				"sword", "sword2":
@@ -1881,6 +1886,29 @@ class Swatch extends Control:
 					draw_line(c + Vector2(0, r * 0.8), c + Vector2(0, -r * 0.6), wood, r * 0.14)
 					if not (p == "heavy" and finish in ["gold", "void"]):   # (v231: wings or a portal for limbs)
 						draw_arc(c + Vector2(0, -r * 0.1), w, PI * 1.15, PI * 1.85, 16, steel, r * 0.12, true)
+				"chain_ball", "chain_hook", "chain_keys", "chain_twin":
+					# v729: a hanging chain of links and its end
+					for side: float in ([-1.0, 1.0] if p == "chain_twin" else [0.0]):
+						var top := c + Vector2(side * r * 0.42, -r * 0.9)
+						for k in 4:
+							var at := top + Vector2(0, r * 0.26 * k)
+							var sz := Vector2(r * 0.1, r * 0.16) if k % 2 == 0 else Vector2(r * 0.04, r * 0.16)
+							draw_rect(Rect2(at - sz, sz * 2.0), steel, false, r * 0.07)
+						var end := top + Vector2(0, r * 1.25)
+						match p:
+							"chain_hook":
+								draw_line(end + Vector2(0, -r * 0.2), end + Vector2(0, r * 0.25), steel, r * 0.1)
+								draw_arc(end + Vector2(-r * 0.22, r * 0.25), r * 0.22, 0.0, PI, 10, steel, r * 0.09, true)
+								draw_arc(end + Vector2(r * 0.22, r * 0.25), r * 0.22, 0.0, PI, 10, steel, r * 0.09, true)
+							"chain_keys":
+								draw_arc(end, r * 0.24, 0.0, TAU, 16, steel, r * 0.07, true)
+								for kk in 3:
+									var a := 0.5 + 0.5 * kk
+									var kp := end + Vector2(cos(a), sin(a)) * r * 0.24
+									draw_line(kp, kp + Vector2(cos(a), sin(a)) * r * 0.4, Color(1.0, 0.8, 0.35), r * 0.08)
+							_:
+								draw_circle(end, r * (0.22 if p == "chain_twin" else 0.3), steel)
+								draw_circle(end + Vector2(-r * 0.08, -r * 0.08), r * 0.08, Color(1, 1, 1, 0.5))
 				"knife", "knife2":
 					var o := c + Vector2(r * 0.45 if p == "knife" else -r * 0.45, 0)
 					draw_line(o + Vector2(0, r * 0.6), o + Vector2(0, -r * 0.5), steel, r * 0.14)

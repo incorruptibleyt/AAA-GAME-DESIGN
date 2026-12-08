@@ -58,14 +58,17 @@ const CHANNELS := {
 	"Mage_Hat": {"a": [0.72, 0.05, 0.25, 1.1, 0.54, 0.34], "b": [0.9, 0.06, 0.4, 1.1, 0.61, 0.46]},
 	# Quill: the blue hood, cape and tunic take the cloth, the brown leather the leather.
 	"Rogue_Body": {"a": [0.61, 0.05, 0.35, 1.1, 0.68, 0.36], "b": [0.07, 0.035, 0.45, 0.8, 0.59, 0.32]},
+	# Hollis (v729): the teal coat takes the cloth, the gold sash the trim (skin, a redder
+	# orange under 0.06, is left alone).
+	"Warden_Body": {"a": [0.545, 0.035, 0.45, 1.1, 0.78, 0.31], "b": [0.085, 0.025, 0.42, 1.1, 0.52, 0.46]},
 }
 ## Where a crown sits on the sculpt's head, in the head bone's space (HeroStyle.HEAD_TOP):
 ## the KayKit value scaled by the sculpt's head top over the KayKit one (measured in Godot:
 ## Knight 0.775, Barbarian 0.735, Mage 1.027, Rogue 0.898).
-const HEAD_TOP := {"knight": 0.667, "barbarian": 0.544, "mage": 0.739, "rogue": 0.665}
+const HEAD_TOP := {"knight": 0.667, "barbarian": 0.544, "mage": 0.739, "rogue": 0.665, "warden": 0.665}
 ## How wide the sculpt's head is next to the KayKit head (hair in), for looks made to fit
 ## the old head: a crown on the bare head shrinks by this much.
-const HEAD_FIT := {"knight": 0.9, "barbarian": 0.82, "mage": 1.0, "rogue": 0.96}
+const HEAD_FIT := {"knight": 0.9, "barbarian": 0.82, "mage": 1.0, "rogue": 0.96, "warden": 0.96}
 
 static var _packed := {}
 static var _tex := {}   # sculpt colour texture -> the part it paints ("Knight_Body", ...)

@@ -663,6 +663,9 @@ func set_moment(id: String) -> bool:
 			Sfx.play("flutter", 0.6)
 		"rogue":
 			_moment_knife()
+		"warden":
+			_visual.play_named("1H_Melee_Attack_Chop")
+			Sfx.play("swing", 0.7)
 		_:
 			return false
 	return true
@@ -2043,6 +2046,15 @@ func showcase() -> void:
 			_visual.play_named("Spellcast_Raise")
 			tw.tween_interval(0.35)
 			tw.tween_callback(func() -> void: _fx_meteor(fx, Vector3(0.85, 0.08, 0.9), Color(1.0, 0.5, 0.15)))
+		"warden":
+			# Hollis's Chain Slam: the chain swung down, the heap slammed, a ring of force
+			_visual.play_named("1H_Melee_Attack_Chop")
+			tw.tween_interval(0.36)
+			tw.tween_callback(func() -> void:
+				_fx_ring(fx, Vector3(0, 0.06, 0.7), Color(0.3, 1.0, 0.85), 0.2, 2.0, 0.6)
+				_fx_ring(fx, Vector3(0, 0.06, 0.7), ring.lightened(0.35), 0.12, 1.3, 0.45)
+				_fx_rocks(fx, Vector3(0, 0.05, 0.7), Color(0.4, 0.42, 0.46), 8, 1.4, 0.8)
+				_fx_flash(fx, Vector3(0, 0.5, 0.9), Color(0.5, 1.0, 0.9)))
 		"rogue":
 			_visual.play_named("Throw")
 			tw.tween_interval(0.28)

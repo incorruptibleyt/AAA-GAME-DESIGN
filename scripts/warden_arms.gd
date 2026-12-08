@@ -6,7 +6,7 @@ extends RefCounted
 ## Emberforged, Gilded, Voidsteel, the Crypt King's) lights the iron in its colour. Built from
 ## a few primitive meshes on the hand bones, so every look and screen gets it for free.
 
-const LINKS := 5
+const LINKS := 2
 const GAP := 0.13
 
 static var _link: TorusMesh
@@ -41,9 +41,9 @@ static func dress(skel: Skeleton3D, kind: String, finish: String, glow: Variant,
 		var right := str(att.bone_name) == "handslot.r"
 		if not right and kind != "twin":
 			continue
-		var root := Node3D.new()
+		var root := Hang.new()
 		root.name = "WardenChain"
-		root.scale = Vector3.ONE * size * 0.8
+		root.scale = Vector3.ONE * size * 0.95
 		att.add_child(root)
 		_build(root, kind if right else "ball", finish, glow)
 
@@ -137,3 +137,14 @@ static func _build(root: Node3D, kind: String, finish: String, glow: Variant) ->
 				var d := Vector3(cos(k * 1.05), 0.35 * (k % 2 * 2 - 1), sin(k * 1.05)).normalized()
 				var sp := U.box(b, Vector3(0.05, 0.12, 0.05), iron, d * 0.15)
 				sp.transform = Transform3D(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT) * Basis(Vector3.RIGHT, -PI * 0.5), d * 0.15)
+
+
+## The chain hangs straight down whatever the arm does (the hand slot's own down pointed
+## sideways in his stance, so the chain stuck out of his fist like a stick).
+class Hang extends Node3D:
+	func _process(_delta: float) -> void:
+		var b := global_basis
+		var s := b.get_scale()
+		var fwd := Vector3(b.z.x, 0, b.z.z)
+		var yaw := atan2(fwd.x, fwd.z) if fwd.length_squared() > 0.0001 else 0.0
+		global_basis = Basis(Vector3.UP, yaw).scaled(s)

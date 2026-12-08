@@ -262,6 +262,18 @@ func _own(id: String, r: float) -> void:
 				edge.scale = Vector3(1.0, 1.0, 0.3)
 			var drop := OutfitShapes._ray(_still, 0.07, 0.2, _gem, Vector3(0, 0.02, r * 1.12), Vector3.DOWN)   # a gem hanging over the brow
 			drop.scale = Vector3(1.0, 1.0, 0.6)
+		"warden":
+			for k in 5:   # a fan of jailer's keys behind the crown, bits up
+				var x := (k - 2) * 0.24
+				var tall := 0.8 - 0.1 * absf(k - 2.0)
+				var from := Vector3(x, 0.12, -r * 0.9)
+				var dir := Vector3(x * 1.4, 1.0, -0.3).normalized()
+				OutfitShapes._ray(_still, 0.05, tall, _dark, from, dir)
+				var top := from + dir * tall
+				U.sphere(_still, 0.1, _gold, top).scale = Vector3(1.0, 1.0, 0.45)
+				U.box(_still, Vector3(0.12, 0.05, 0.04), _gold, from + dir * tall * 0.55 + Vector3(0.06, 0, 0))
+			var lock := U.box(_still, Vector3(0.16, 0.14, 0.08), _gem, Vector3(0, -0.02, r * 1.1))   # a padlock gem over the brow
+			lock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"mage":
 			_rings = Node3D.new()
 			add_child(_rings)

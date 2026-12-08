@@ -77,7 +77,7 @@ const LIST := [
 	{"id": "meteors", "hero": "mage", "family": "flame", "rarity": "epic", "title": "Meteor Storm", "text": "Meteors leave burning craters", "max": 1},
 	# Version 729: the Chain Warden's (hero.gd _lash, _chain_slam).
 	{"id": "iron_grip", "hero": "warden", "family": "bone", "rarity": "rare", "title": "Iron Grip", "text": "Foes your chain drags stand dazed", "max": 1},
-	{"id": "flail", "hero": "warden", "family": "bolt", "rarity": "common", "title": "Flail", "text": "Every 3rd lash swings all round you", "max": 1},
+	{"id": "flail", "hero": "warden", "family": "bolt", "rarity": "common", "title": "Flail", "text": "Every third lash sweeps round you", "max": 1},
 	{"id": "cage", "hero": "warden", "family": "bone", "rarity": "epic", "title": "Iron Cage", "text": "Chain Slam chains the heap in place", "max": 1},
 	# Event blessings: only offered in that event's runs and hunts ("event" is its id). The
 	# Blood Moon's (version 134):
