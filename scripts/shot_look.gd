@@ -12,7 +12,7 @@ class_name ShotLook
 ## coming at you.
 
 const DANGER := Color(1.0, 0.12, 0.38)
-const HERO_LOOK := 1.5
+const HERO_LOOK := 1.8   # (v725, review of 708 fix 4: "chunkier hero shots": 1.5)
 ## Version 698 (12-critic review of 686, fix 3: "one shot language. Hero shots get a saturated
 ## hero-colour core with a dark rim, a muzzle flash and an impact mark ... nothing on the
 ## hero's side is yellow-white"): the hero's shot colour at full strength. A near-white glow
@@ -21,6 +21,17 @@ static func hero_sat(c: Color) -> Color:
 	if c.s < 0.2:
 		return Color(c.r, c.g, c.b, 1.0)
 	return Color.from_hsv(c.h, maxf(c.s, 0.82), maxf(c.v, 0.95), 1.0)
+
+## Version 725 (review of 708, fix 4: "each hero's own colour kept off the floors; the Knight
+## steel-blue on hot floors"): a warm gold or orange shot on a lava, forge or Blood Moon floor
+## melts into the floor, so there it flies steel-blue. Other colours stay as they are.
+const STEEL := Color(0.5, 0.74, 1.0)
+static func floor_safe(tint: Color) -> Color:
+	if tint.s < 0.25 or not (Floors.hot() or Floors.blood_moon()):
+		return tint
+	if tint.h < 0.19 or tint.h > 0.95:
+		return STEEL
+	return tint
 
 ## Which hero shot each hero throws.
 const HERO_KIND := {"rogue": "bolt", "knight": "wave", "barbarian": "axe", "mage": "orb"}
@@ -279,6 +290,7 @@ float sat(float x) { return clamp(x, 0.0, 1.0); }
 void fragment() {
 	vec2 p = q;   // -1..1; on flat cards -y is the way the shot flies
 	vec3 hot = mix(col.rgb, vec3(1.0), 0.45);   // (v698: 0.8, which read white)
+	vec3 white_hot = mix(col.rgb, vec3(1.0), 0.82);   // (v725, review of 708 fix 4: a white-hot core, thin, inside the hero's colour)
 	vec3 c = vec3(0.0);
 	if (kind == 0) {
 		// Bolt: a bright dart with a white edge and a tail that thins and fades.
@@ -288,7 +300,7 @@ void fragment() {
 		float core = 1.0 - smoothstep(w * 0.16, w * 0.42, ax);
 		float glow = 1.0 - smoothstep(w * 0.25, w * 1.5 + 0.06, ax);
 		float fade = pow(1.0 - t, 1.4) * smoothstep(-1.0, -0.8, p.y);
-		c = (col.rgb * glow + hot * core * 1.2) * fade;
+		c = (col.rgb * glow + mix(hot, white_hot, 1.0 - smoothstep(0.0, 0.45, t)) * core * 1.2) * fade;
 	} else if (kind == 1) {
 		// Sword wave: a crescent bowed forward, white on its leading edge, with a soft wake.
 		float d = length(p - vec2(0.0, 1.25));
@@ -297,7 +309,7 @@ void fragment() {
 		float edge = 1.0 - smoothstep(0.0, 0.28, abs(d - R));
 		float line = 1.0 - smoothstep(0.0, 0.08, abs(d - R + 0.04));
 		float wake = smoothstep(R - 1.3, R, d) * step(d, R) * 0.6;
-		c = (col.rgb * (edge * 0.9 + wake) + hot * line * 1.2) * tips;
+		c = (col.rgb * (edge * 0.9 + wake) + white_hot * line * 1.1) * tips;
 	} else if (kind == 2) {
 		// Two swooshes chasing round a spinning axe (v493, review of 489 fix 4: a full blur
 		// ring with a lit middle read as a blue disc, a pickup or a portal).
@@ -312,7 +324,7 @@ void fragment() {
 		float body = 1.0 - smoothstep(0.32, 0.5, r);
 		float core = 1.0 - smoothstep(0.0, 0.3, r);
 		float halo = (1.0 - smoothstep(0.35, 1.0, r)) * (0.25 + 0.4 * sw);
-		c = col.rgb * (body * (0.55 + 0.45 * sw) + halo) + hot * core * 1.2;
+		c = col.rgb * (body * (0.55 + 0.45 * sw) + halo) + white_hot * core * 1.2;
 	} else if (kind == 4) {
 		// Soft glow: the head of a shot, a flash where it lands.
 		float g = 1.0 - smoothstep(0.0, 1.0, length(p));
@@ -678,7 +690,7 @@ void fragment() {
 		// Version 402 (re-review of v400, fix 2): a chunky dart, about twice as wide, with a
 		// point at the front and a thick ink rim. It was a thin streak that read as white.
 		float t = sat((p.y + 0.9) / 1.8);
-		float w = mix(0.62, 0.07, pow(t, 0.8)) * smoothstep(0.0, 0.16, t);
+		float w = mix(0.74, 0.08, pow(t, 0.8)) * smoothstep(0.0, 0.16, t);   // (v725: 0.62 at the head, a chunkier dart)
 		float ax = abs(p.x);
 		float fade = (1.0 - smoothstep(0.72, 0.98, t)) * step(-0.9, p.y);
 		m = (1.0 - smoothstep(w - 0.05, w, ax)) * fade;
@@ -692,9 +704,9 @@ void fragment() {
 		float d = length(p - vec2(0.0, 1.47));
 		float tips = 1.0 - smoothstep(0.4, 0.95, abs(p.x));
 		float band = abs(d - 2.0);
-		m = (1.0 - smoothstep(0.34, 0.41, band)) * tips;
-		inner = (1.0 - smoothstep(0.21, 0.28, band)) * tips;
-		halo = (1.0 - smoothstep(0.42, 0.5, band)) * tips;
+		m = (1.0 - smoothstep(0.42, 0.49, band)) * tips;   // (v725: 0.34-0.41, a chunkier crescent)
+		inner = (1.0 - smoothstep(0.28, 0.35, band)) * tips;
+		halo = (1.0 - smoothstep(0.5, 0.58, band)) * tips;
 		paint = mix(col.rgb * 0.8, mix(col.rgb, vec3(1.0), 0.15), smoothstep(0.1, -0.2, d - 2.0));   // (v698: 0.45, a yellow-white edge like the fire beams)
 	} else if (kind == 2) {
 		// A spinning saw ring round the Barbarian's thrown axe, in his colour (version 402).
