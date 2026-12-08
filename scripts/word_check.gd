@@ -77,16 +77,18 @@ static func run(hud: Hud) -> int:
 const BOXES := {
 	"vault blessing": [16, 140.0, 2, true],   # Armory, Vault badges (hud.gd _badge_grid): 142 wide on a phone, 182 wide
 	"curse tile": [16, 132.0, 2, true],       # Curses, the line on each tablet (hud.gd _curse_card): 134, 140
-	"special": [16, 328.0, 2, true],          # Heroes screen, SPECIAL (hero_screen.gd): 472, 330 wide
+	"special": [16, 250.0, 2, true],          # Heroes screen, SPECIAL (hero_screen.gd): 472, 330; 252 in the wide panel (v721)
 	"bazaar look": [22, 404.0, 2, false, true],     # a Bazaar look on show (drop_screen.gd PRIZE_W 410, less its edge)
-	"daily theme": [18, 224.0, 2, true],      # Daily Crypt, the day's line (hud.gd _daily_words): 290, 226 wide
-	"daily heroes": [18, 224.0, 2, false],    # its hero line, the score on a line of its own when it won't fit (_daily_fit)
+	"bazaar look wide": [20, 314.0, 2, false, true],   # (v721) the same on a wide phone, in the column beside the stage (_prize_w 320)
+	"vault look wide": [20, 314.0, 2, false, true],    # (v721) a Vault look you don't own yet, what it does, in that column
+	"daily theme": [18, 278.0, 2, true],      # Daily Crypt, the day's line (hud.gd _daily_words): 290, 280 wide (v721; was 226)
+	"daily heroes": [18, 278.0, 2, false],    # its hero line, the score on a line of its own when it won't fit (_daily_fit)
 }
 
 
 static func _boxes(fails: Array[String]) -> Array:
 	var lists := {
-		"vault blessing": [], "curse tile": [], "special": [], "bazaar look": [], "daily theme": [], "daily heroes": [],
+		"vault blessing": [], "curse tile": [], "special": [], "bazaar look": [], "bazaar look wide": [], "vault look wide": [], "daily theme": [], "daily heroes": [],
 	}
 	for u: Dictionary in Upgrades.LIST:
 		if u.get("vault", false):
@@ -99,6 +101,10 @@ static func _boxes(fails: Array[String]) -> Array:
 		lists["daily heroes"].append([h.id, Hud.daily_meta(str(h.title), "1.45").replace(" · score", "\nscore")])
 	for k: String in Bazaar.SAYS:
 		lists["bazaar look"].append([k, str(Bazaar.SAYS[k])])
+		lists["bazaar look wide"].append([k, str(Bazaar.SAYS[k])])
+	for d: Dictionary in Legends.LIST:
+		if str(d.get("text", "")) != "":
+			lists["vault look wide"].append([d.id, str(d.text)])
 	for t: Dictionary in Curses.THEMES:
 		lists["daily theme"].append([t.name, str(t.text)])
 	var font := ThemeDB.fallback_font

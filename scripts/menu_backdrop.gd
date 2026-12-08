@@ -997,7 +997,9 @@ class _Pieces extends Control:
 					_shield(Vector2(s.x * side, s.y * 0.06), s.x * 0.095, key.darkened(0.35), side < 0.5)
 			"shields_mid":
 				# (v607: the Knight's own shields, beside his arch rather than up by the tabs)
-				for side in [0.075, 0.925]:
+				# (v721: on a wide phone the right half is the hero's panel, and the right-hand
+				# shield's sword ran into "SIR BRAM": the left one only)
+				for side in ([0.075] if s.x >= s.y * Hud.WIDE_ASPECT else [0.075, 0.925]):
 					_shield(Vector2(s.x * side, s.y * 0.27), s.x * 0.12, key.darkened(0.35), side < 0.5)
 			"signs":
 				_sign(Vector2(s.x * 0.08, 0.0), s.x * 0.12, s.y * 0.05, -1.0)

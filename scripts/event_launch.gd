@@ -85,6 +85,10 @@ var at_rest := false
 ## Where the page leaves the hall showing, as fractions of the screen's height from the top:
 ## the foe's head just under `band.x`, the hero's feet on `band.y` (EventScreen sets it).
 var band := Vector2(0.11, 0.6)
+## Version 721 (review of 708, fix 3c: "the wide event page is one stretched column"): on a wide
+## phone the page is a panel on the right and the hall shows on the left: the rest shot turned
+## so its middle (the hero and the foe) stands at this share of the screen's width.
+var mid_x := 0.5
 const LIVE_IN := 0.9   # (seconds after FADE_AT for the camera to come down)
 const REST_POS := Vector3(2.4, 1.2, 5.0)   # (close: the hero is the page's face; e1 at 8 m left him 330 px tall)
 const REST_LOOK := Vector3(0.0, 0.6, -6.0)
@@ -705,6 +709,10 @@ func _pose(delta: float) -> void:
 		if band != _fit_for:
 			_fit_for = band
 			_fit = _fit_band()
+		if absf(mid_x - 0.5) > 0.001 and _vp:
+			var th := tan(deg_to_rad(_fit.y) * 0.5)
+			var asp := float(_vp.size.x) / maxf(1.0, float(_vp.size.y))
+			_cam.rotate_object_local(Vector3.UP, atan((mid_x - 0.5) * 2.0 * th * asp) * rest)
 		_cam.rotate_object_local(Vector3.RIGHT, _fit.x * rest)
 		_cam.fov = lerpf(_fov0, _fit.y, rest)
 	# the foe: out of the haze to its mark, then the roar

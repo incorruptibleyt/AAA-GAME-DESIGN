@@ -54,7 +54,7 @@ var _ladder: HBoxContainer
 var _locked: Label
 var _caskets: Button
 var _casket_note: Label
-var _chapters: HBoxContainer
+var _chapters: BoxContainer   # (v721: a BoxContainer, one a row on the wide panel)
 var _chapter_note: Label
 var _scroll: ScrollContainer
 var _road_count: Label
@@ -71,6 +71,18 @@ var _badges: Array[VBoxContainer] = []
 
 
 var _more_btn: Button
+## Version 721 (12-critic review of 708, fix 3c: "the wide event page is one stretched column
+## with an empty panel; compose each wide screen as a stage plus a panel"): on a wide phone the
+## event's picture (its name, the hall or the moon, your hero in the set) is a stage on the
+## left, and the page (the set's pieces, PLAY, the road, the fold) a panel on the right.
+const WIDE_SPLIT := 0.45
+var _wide := false
+var _outer: VBoxContainer
+var _plate: Panel
+var _pieces: GridContainer
+var _last_cfg: ConfigFile   # (v721: to fill again when the layout turns wide)
+var _tag: Control
+var _run_w := 440.0   # (PLAY's width on a phone: wider with the Queen's medal)
 
 func _init() -> void:
 	color = Color(0.04, 0.01, 0.02, 0.98)
@@ -115,6 +127,21 @@ func _build_main() -> void:
 	Hud.full(_main)
 	add_child(_main)
 	var outer := _page(_main)
+	_outer = outer
+	# (v721: the wide layout's panel, behind the page column)
+	_plate = Panel.new()
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(CARD, 0.86)
+	psb.border_color = Color(EDGE, 0.9)
+	psb.set_border_width_all(2)
+	psb.set_corner_radius_all(18)
+	psb.shadow_color = Color(0, 0, 0, 0.45)
+	psb.shadow_size = 14
+	_plate.add_theme_stylebox_override("panel", psb)
+	_plate.visible = false
+	_main.add_child(_plate)
+	_main.move_child(_plate, outer.get_index())
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -128,6 +155,7 @@ func _build_main() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 10)
 	_scroll.add_child(col)
+	col.sort_children.connect(func() -> void: _fit_plate.call_deferred())
 	_build_head(col)
 	# The one big button, gold like every way into a fight on this screen (it was red, the
 	# game's danger colour, on red cards).
@@ -157,6 +185,7 @@ func _build_main() -> void:
 		medal.size = Vector2(146, 146)
 		_run_btn.add_child(medal)
 		_run_btn.custom_minimum_size.x = 470
+		_run_w = 470.0
 		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var sb := _run_btn.get_theme_stylebox(st)
 			if sb:
@@ -211,7 +240,7 @@ func _build_main() -> void:
 	# Version 608 (review of 598, fix 10: "Queen Hunt is a wall of text, and its five tier
 	# icons all use the same Queen portrait"): the Queen herself, big, on the left, and the
 	# tiers as a road of her crowns on the right, growing tier by tier to the Eclipse's.
-	var stage := HBoxContainer.new()
+	var stage := BoxContainer.new()   # (v721: turns upright on the wide panel)
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.alignment = BoxContainer.ALIGNMENT_CENTER
 	stage.add_theme_constant_override("separation", 3)
@@ -220,12 +249,14 @@ func _build_main() -> void:
 	_hunt_queen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hunt_queen.custom_minimum_size = Vector2(132, 132)
 	_hunt_queen.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hunt_queen.size_flags_horizontal = Control.SIZE_SHRINK_CENTER   # (v721: centred when the stage stands upright)
 	stage.add_child(_hunt_queen)
 	_ladder = HBoxContainer.new()
 	_ladder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ladder.alignment = BoxContainer.ALIGNMENT_CENTER
 	_ladder.add_theme_constant_override("separation", 0)   # (v689: the words under the crowns keep their own gap; WHITEOUT's row ran off a 1080 screen)
 	_ladder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_ladder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	# (a road between the crowns: gold as far as you have beaten, dark ahead)
 	_ladder.draw.connect(_draw_crown_road)
 	_ladder.sort_children.connect(_ladder.queue_redraw)
@@ -238,7 +269,7 @@ func _build_main() -> void:
 	hunt.add_child(_locked)
 	# The chapters: three side by side, and what the next one brings.
 	var ch := _card(col, "CHAPTERS", "")
-	_chapters = HBoxContainer.new()
+	_chapters = BoxContainer.new()
 	_chapters.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chapters.add_theme_constant_override("separation", 6)
 	ch.add_child(_chapters)
@@ -311,6 +342,7 @@ func _build_head(col: VBoxContainer) -> void:
 	head.add_child(_title)
 	# The chapter and the time left, on one dark tag under the name.
 	var tag := PanelContainer.new()
+	_tag = tag
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.02, 0.035, 0.88) if not Events.frost() else Color(0.02, 0.04, 0.09, 0.88)
@@ -328,7 +360,7 @@ func _build_head(col: VBoxContainer) -> void:
 	tag.offset_top = 60
 	tag.offset_bottom = 92
 	head.add_child(tag)
-	var tag_row := HBoxContainer.new()
+	var tag_row := BoxContainer.new()
 	tag_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag_row.add_theme_constant_override("separation", 10)
 	tag.add_child(tag_row)
@@ -833,6 +865,7 @@ func back() -> void:
 
 
 func refresh(cfg: ConfigFile) -> void:
+	_last_cfg = cfg
 	var e := Events.current()
 	var live := not e.is_empty()
 	if not live:
@@ -899,6 +932,8 @@ func refresh(cfg: ConfigFile) -> void:
 	_run_btn.disabled = not live
 	_run_btn.text = ("PLAY " + ("FROSTFALL" if Events.frost(e) else "THE BLOOD MOON")) if live else "OPENS IN %s" % Events.time_text(Events.seconds_left(e)).to_upper()
 	_title.text = str(e.name)
+	if _wide:
+		_fit_title()
 	_double.text = "DOUBLE %s TODAY!" % Events.word("shards", e).to_upper()
 	_pass_btn.text = "CRYPT PASS: +50%% %s" % Events.word("unit", e).to_upper()
 	_hunt_head.text = Events.word("hunt", e).to_upper()
@@ -1088,6 +1123,8 @@ func _fill_queen(cfg: ConfigFile, e: Dictionary, open_n: int, live: bool) -> voi
 		# narrows to what is left beside them; at most down to 140, full size on wide screens)
 		var screen_w := size.x if size.x > 300.0 else get_viewport_rect().size.x
 		var room := screen_w - 32.0 - 8.0 - 28.0 - 3.0 - _ladder.get_combined_minimum_size().x - 2.0
+		if _wide:   # (v721: on the wide panel the foe stands over the crowns, the column's width)
+			room = floorf(screen_w * (1.0 - WIDE_SPLIT)) - 48.0 - 28.0
 		var sz := Vector2(clampf(floorf(room), 140.0, HUNT_STAGE.x), HUNT_STAGE.y)
 		if _hunt_stage == null or not is_instance_valid(_hunt_stage) or _hunt_frost != fr or _hunt_queen.custom_minimum_size != sz:
 			for c in _hunt_queen.get_children():
@@ -1534,8 +1571,168 @@ var _launch3d: EventLaunch
 var _hold_launch := false
 const HOLD_AT := 1.95
 
+## (v721) The wide panel ends under the page's last line: in the live hall the page is
+## shorter, and a third of the panel stood empty under the Hunt button.
+func _fit_plate() -> void:
+	if not _wide or not _plate.visible:
+		return
+	var col := _scroll.get_child(0) as VBoxContainer
+	var end := -1.0
+	for c in col.get_children():
+		var cc := c as Control
+		if cc and cc.visible and cc.size.y > 1.0:
+			end = maxf(end, cc.get_global_rect().end.y)
+	if end < 0.0:
+		return
+	var low := _main.get_global_rect().end.y - 104.0
+	_plate.offset_bottom = -104.0 - maxf(0.0, low - minf(low, end + 22.0))
+
+
+func _check_wide() -> void:
+	var on := Hud.is_wide(self)
+	if on == _wide or _head_box == null:
+		return
+	_wide = on
+	_grown = -1.0
+	var col := _scroll.get_child(0) as VBoxContainer
+	if on:
+		_head_box.reparent(_main, false)
+		_main.move_child(_head_box, _plate.get_index())
+		_head_box.custom_minimum_size = Vector2.ZERO
+		_head_box.anchor_left = 0.0
+		_head_box.anchor_right = WIDE_SPLIT
+		_head_box.anchor_top = 0.0
+		_head_box.anchor_bottom = 1.0
+		_head_box.offset_left = 16.0
+		_head_box.offset_right = -6.0
+		_head_box.offset_top = 14.0
+		_head_box.offset_bottom = -104.0
+		_outer.anchor_left = WIDE_SPLIT
+		_outer.offset_left = 18.0
+		_outer.offset_right = -26.0
+		_outer.offset_top = 24.0
+		_plate.anchor_left = WIDE_SPLIT
+		_plate.anchor_right = 1.0
+		_plate.anchor_top = 0.0
+		_plate.anchor_bottom = 1.0
+		_plate.offset_left = 6.0
+		_plate.offset_right = -14.0
+		_plate.offset_top = 14.0
+		_plate.offset_bottom = -104.0
+		if _pieces == null:
+			_pieces = GridContainer.new()
+			_pieces.columns = 2
+			_pieces.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_pieces.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			_pieces.add_theme_constant_override("h_separation", 18)
+			_pieces.add_theme_constant_override("v_separation", 2)
+		col.add_child(_pieces)
+		col.move_child(_pieces, 0)
+		for v in _badges:
+			v.reparent(_pieces, false)
+			v.custom_minimum_size = Vector2(140, 0)
+		_set_title.reparent(col, false)
+		col.move_child(_set_title, 0)
+		# (the chapter and the time left head the panel; the stage keeps the event's name)
+		_tag.reparent(col, false)
+		col.move_child(_tag, 0)
+		_tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	else:
+		_head_box.reparent(col, false)
+		col.move_child(_head_box, 0)
+		_head_box.anchor_right = 0.0
+		_head_box.anchor_bottom = 0.0
+		_outer.anchor_left = 0.0
+		_outer.offset_left = 16.0
+		_outer.offset_right = -16.0
+		_outer.offset_top = 14.0
+		for i in _badges.size():
+			var v: VBoxContainer = _badges[i]
+			v.reparent(_head_box, false)
+			v.custom_minimum_size = Vector2.ZERO
+			var right := i % 2 == 1
+			v.anchor_left = 1.0 if right else 0.0
+			v.anchor_right = v.anchor_left
+			v.anchor_top = 0.0
+			v.anchor_bottom = 0.0
+			v.offset_left = -136.0 if right else 0.0
+			v.offset_right = 0.0 if right else 136.0
+		if _pieces and _pieces.get_parent():
+			_pieces.get_parent().remove_child(_pieces)
+		_tag.reparent(_head_box, false)
+		_tag.anchor_left = 0.5
+		_tag.anchor_right = 0.5
+		_tag.anchor_top = 0.0
+		_tag.anchor_bottom = 0.0
+		_tag.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_tag.offset_left = 0.0
+		_tag.offset_right = 0.0
+		_tag.offset_top = 60
+		_tag.offset_bottom = 92
+		_set_title.reparent(_head_box, false)
+		_set_title.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		_set_title.offset_top = -34
+		_set_title.offset_bottom = 0
+	# (the page's widest parts sized to the panel; on a phone as they were)
+	var narrow := floorf(get_viewport_rect().size.x * (1.0 - WIDE_SPLIT)) - 48.0
+	_run_btn.custom_minimum_size.x = narrow if on else _run_w
+	_road_bar.custom_minimum_size.x = narrow if on else 480.0
+	_more_btn.custom_minimum_size.x = narrow if on else 380.0
+	_caskets.custom_minimum_size.x = minf(narrow, 360.0)
+	_plate.visible = on
+	# (the chapter over the time left; the Hunt's foe over its crowns; the chapters one a row)
+	(_chapter.get_parent() as BoxContainer).vertical = on
+	(_ladder.get_parent() as BoxContainer).vertical = on
+	_chapters.vertical = on
+	if _launch3d and is_instance_valid(_launch3d):
+		_launch3d.mid_x = 0.5
+	_fit_title()
+	if _last_cfg:
+		refresh.call_deferred(_last_cfg)   # (the Hunt's foe sized again for the panel)
+
+
+## (v721) The event's name as big as 54 but never wider than the stage (BLOOD MOON is).
+func _fit_title() -> void:
+	var ls := _title.label_settings
+	var f: Font = ls.font if ls.font else ThemeDB.fallback_font
+	var room := _head_box.size.x - 8.0 - ls.outline_size * 2.0
+	var fs := 54
+	while fs > 30 and f.get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 2
+	ls.font_size = fs if _wide else 54
+
+
+## (v721) On a wide phone the head is the stage on the left, its own height: the moon and your
+## hero in the set as big as it leaves room for.
+func _grow_wide() -> void:
+	var sz := _head_box.size
+	if sz.y < 100.0 or absf(sz.y + sz.x * 0.001 - _grown) < 0.5:
+		return
+	_grown = sz.y + sz.x * 0.001
+	_fit_title()
+	if _live:
+		return
+	var r := minf(sz.x * 0.42, sz.y * 0.2)
+	_moon.offset_left = -r
+	_moon.offset_right = r
+	_moon.offset_top = 104.0
+	_moon.offset_bottom = _moon.offset_top + r * 2.0
+	var sh := clampf(sz.y - 96.0 - 50.0, 272.0, sz.x * 1.7)
+	var sw := minf(sz.x * 0.94, sh * 0.82)
+	_set_stage.offset_left = -sw * 0.5
+	_set_stage.offset_right = sw * 0.5
+	_set_stage.offset_top = sz.y - 30.0 - sh
+	_set_stage.offset_bottom = sz.y - 30.0
+	_set_stage.custom_minimum_size = Vector2(sw, sh)
+	_set_stage.fit_to(Vector2(sw, sh))
+
+
 func _grow_head() -> void:
 	if _head_box == null or _moon == null:
+		return
+	_check_wide()
+	if _wide:
+		_grow_wide()
 		return
 	if _live:
 		_grow_live()
@@ -1609,6 +1806,12 @@ func _band() -> void:
 	if vs.y < 10.0 or r.size.y < 10.0:
 		return
 	_launch3d.band = Vector2((r.position.y + 104.0) / vs.y, (r.end.y - 8.0) / vs.y)
+	# (v721: on a wide phone the hall shows on the left; its rest shot's hero stands left of
+	# its middle, so the middle goes a little right of the stage's, and the band stops short
+	# of the stage's foot: a band down to the BACK button drew him three-quarters of the screen tall)
+	if _wide:
+		_launch3d.band = Vector2((r.position.y + 70.0) / vs.y, minf((r.end.y - 8.0) / vs.y, 0.62))
+	_launch3d.mid_x = (r.position.x + r.size.x * 0.8) / vs.x if _wide else 0.5
 
 
 func _process(delta: float) -> void:

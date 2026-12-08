@@ -207,10 +207,21 @@ var _browse_k := 0.0
 ## this much (metres) either side of the hero is in the picture, whoever stands there and
 ## whatever they hold. 0: off (the stage's `close` alone).
 var min_half_w := 0.0
+## Version 721 (review of 708, fix 3c: "compose each wide screen as a stage plus a panel, the
+## hero large on a stage about 55% of the width"): metres of height the picture shows at the
+## hero (0: off, `close` and min_half_w decide), whatever the picture's shape.
+var view_h := 0.0
+## (v721) The hero drawn this share of the picture's width left of its middle (the picture runs
+## on under the wide Heroes panel, so the hero stands in the middle of the part you see).
+var shift_x := 0.0
 
 
 ## How far back the camera stands: `close`, or further when a narrow stage needs it (min_half_w).
 func _close_k() -> float:
+	if view_h > 0.0 and _cam != null:
+		var fv := _framing_far()
+		var dv := absf((fv[0] as Vector3).z - (fv[1] as Vector3).z)
+		return view_h / maxf(2.0 * dv * tan(deg_to_rad(_cam.fov * 0.5)), 0.001)
 	if min_half_w <= 0.0 or _stage_size.y < 2.0 or _cam == null:
 		return close
 	var f := _framing_far()
@@ -224,6 +235,9 @@ func _framing() -> Array:
 	var f := _framing_far()
 	var c := _close_k()
 	var down := Vector3(0, -(1.0 - minf(c, 1.25)) * 0.55, 0)   # (nearer, it looks a little lower: the feet stay in)
+	if absf(shift_x) > 0.0001 and _stage_size.y > 2.0 and _cam != null:
+		var half := absf((f[0] as Vector3).z - (f[1] as Vector3).z) * c * tan(deg_to_rad(_cam.fov * 0.5)) * (_stage_size.x / _stage_size.y)
+		down += Vector3(shift_x * 2.0 * half, 0, 0)
 	var r := [f[1] + (f[0] - f[1]) * c + down, f[1] + down]
 	if _browse_k > 0.001:
 		var z := _zoomed(browse if browse != "" else "head")

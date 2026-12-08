@@ -206,7 +206,7 @@ func _init() -> void:
 	_wear.visible = false
 	_wear.pressed.connect(_on_wear)
 	_wear.visibility_changed.connect(func():
-		_action.custom_minimum_size = Vector2(260, 64) if _wear.visible else Vector2(340, 86))
+		_action.custom_minimum_size = Vector2(260, 64) if _wear.visible else Vector2(minf(340.0, _side_w() - 6.0) if _split_on else 340.0, 86))
 	var wbox := CenterContainer.new()
 	wbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wbox.add_child(_wear)
@@ -330,6 +330,7 @@ func open_screen(waiting: int, is_casket := false) -> void:
 	_one_by_one = 0
 	_one_by_one_coins = 0
 	_offer = {}
+	_offer_layout(false)
 	_look.show_back = false
 	_look.front_turn = 0.0
 	_look.fit_weapon = false
@@ -373,6 +374,7 @@ func close() -> void:
 	_feat_mode = false
 	_feat_queue.clear()
 	_offer = {}
+	_offer_layout(false)
 	_calm()
 	_dim.color.a = 0.0
 	visible = false
@@ -405,6 +407,7 @@ func reveal_feats(list: Array) -> void:
 	if list.is_empty():
 		return
 	_offer = {}
+	_offer_layout(false)
 	_land_all()   # (v719: an OPEN ALL shelf of winnings stayed under the Feat, its words pushed off the screen)
 	_haul_on = false
 	_haul.clear()
@@ -427,6 +430,7 @@ const WEAPON_TURN := -0.3
 
 func show_offer(o: Dictionary) -> void:
 	_offer = o
+	_offer_layout(true)
 	# Version 638 (12-critic review of 633: the OPEN ALL shelf of winnings stayed over every
 	# Vault and Bazaar look opened after it, over its name and price): an offer starts clean.
 	_land_all()
@@ -450,9 +454,11 @@ func show_offer(o: Dictionary) -> void:
 	_head.label_settings.font_color = Legends.GOLD if legend else BAZAAR
 	_count.text = "%s  ·  every hero can wear it" % str(o.kind)
 	_pity.text = ""
-	_rarity.text = str(o.name).to_upper()
+	# (v721: in the wide page's side column "THE BONE / EMPEROR" left a word alone; its words
+	# are a size smaller there, two lines, not three)
+	_rarity.text = Hud.no_widow(str(o.name).to_upper()) if _split_on else str(o.name).to_upper()
 	_rarity.label_settings.font_color = (Legends.GOLD if legend else BAZAAR).lightened(0.3)
-	_prize.label_settings.font_size = 22
+	_prize.label_settings.font_size = 20 if _split_on else 22
 	_odds.visible = false   # (v388: the Bone Drop's odds never stay open over a look on sale)
 	_odds_dim.visible = false
 	var slot := str(Legends.def(str(o.look[1])).get("slot", "")) if legend and o.look.size() >= 2 else ""
@@ -463,6 +469,8 @@ func show_offer(o: Dictionary) -> void:
 	# on nobody).
 	_look.show_back = slot == "wings" and not seated
 	_look.front_turn = 1.0 if slot == "grand" and not seated else 0.0
+	if _split_on:   # (v721: the wide stage shows the whole wingspan; the edges fade, so a little more round any look)
+		_look.min_half_w = 1.5 if slot == "wings" or slot == "pet" else 1.15
 	if not legend and o.look.size() >= 1 and str(o.look[0]) == "hold":
 		# (v439, 12-critic review fix 9: a weapon for sale pointed straight at the camera,
 		# a huge flat blade; the hero turns so it is seen side-on in their hand)
@@ -575,6 +583,75 @@ static func offer_place(o: Dictionary, full: int, slot: String) -> String:
 
 ## Back to the treasure cave and the plain drum (the Bone Drops and feat reveals).
 const PRIZE_W := 410.0
+
+## Version 721 (12-critic review of 708, fix 3c: "wide Event and Legend Vault are a centred
+## phone column; compose each wide screen as a stage plus a panel"): on a wide phone a look on
+## sale stands on a big stage on the left, its name, words, price and buttons beside it.
+const SPLIT_STAGE := 0.5
+var _split: HBoxContainer
+var _side: VBoxContainer
+var _split_on := false
+
+
+## How wide the prize words may run: the column's middle, or the wide page's side.
+func _prize_w() -> float:
+	return clampf(_side_w() - 8.0, 240.0, PRIZE_W) if _split_on else PRIZE_W
+
+
+func _side_w() -> float:
+	return floorf((size.x - 40.0) * (1.0 - SPLIT_STAGE)) - 12.0
+
+
+func _offer_layout(on: bool) -> void:
+	on = on and Hud.is_wide(self)
+	if on == _split_on:
+		return
+	_split_on = on
+	var moving: Array[Control] = [_rarity, _prize, _save_bar.get_parent() as Control, _wear.get_parent() as Control, _action.get_parent() as Control]
+	if on:
+		if _split == null:
+			_split = HBoxContainer.new()
+			_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_split.alignment = BoxContainer.ALIGNMENT_CENTER
+			_split.add_theme_constant_override("separation", 12)
+			_side = VBoxContainer.new()
+			_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_side.alignment = BoxContainer.ALIGNMENT_CENTER
+			_side.add_theme_constant_override("separation", 14)
+			_split.add_child(_side)
+			# (the picture drawn at the stage's own tall shape: the hero as tall as it is)
+			_look.resized.connect(func() -> void:
+				if _split_on and _look.size.x > 40.0 and _look.size.y > 40.0:
+					_look.fit_to(_look.size))
+		_col.add_child(_split)
+		_col.move_child(_split, _look.get_index())
+		_look.reparent(_split, false)
+		_split.move_child(_look, 0)
+		for c in moving:
+			c.reparent(_side, false)
+		var sw := _side_w()
+		_side.custom_minimum_size.x = sw
+		_look.custom_minimum_size.x = floorf((size.x - 40.0) * SPLIT_STAGE)
+		_prize.custom_minimum_size.x = _prize_w()
+		_save_bar.custom_minimum_size.x = minf(420.0, sw - 6.0)
+		_wear.custom_minimum_size.x = minf(340.0, sw - 6.0)
+		_look.min_half_w = 0.95
+	else:
+		var at := _split.get_index()
+		_look.reparent(_col, false)
+		_col.move_child(_look, at)
+		at = _haul.get_index()
+		for c in moving:
+			c.reparent(_col, false)
+			at += 1
+			_col.move_child(c, at)
+		_col.remove_child(_split)
+		_look.custom_minimum_size.x = 440.0
+		_prize.custom_minimum_size.x = PRIZE_W
+		_save_bar.custom_minimum_size.x = 420.0
+		_wear.custom_minimum_size.x = 340.0
+		_look.min_half_w = 0.0
+		_look.fit_to(Vector2(320, 320))
 
 ## (v610) The dark plate under the words of a look on sale (false takes it off).
 func _prize_plate(on: bool) -> void:
@@ -1433,7 +1510,7 @@ func _process(delta: float) -> void:
 		# (v617, the copy pass: even lines, no word left alone on the last one)
 		_bal_text = _prize.text
 		_bal_plate = _prize.has_theme_stylebox_override("normal")
-		Hud.balance(_prize, PRIZE_W, 160.0)
+		Hud.balance(_prize, _prize_w(), 160.0)
 	_t += delta
 	_clock += delta
 	_flash = move_toward(_flash, 0.0, delta * 3.0)
@@ -1540,7 +1617,7 @@ func _reveal() -> void:
 	# "NEW LOOK: Bubbles / aura / Wear it from / Style." for a frame)
 	_bal_text = _prize.text
 	_bal_plate = _prize.has_theme_stylebox_override("normal")
-	Hud.balance(_prize, PRIZE_W, 160.0)
+	Hud.balance(_prize, _prize_w(), 160.0)
 	# Version 651 (review of 633, fix 4): a Legendary (and, shorter, an Epic) is held alone in
 	# the dark before the writing comes back: the rarity slams in and the coins fly then.
 	var hold := ChestShow.hold_for(_shown_tier) if big else 0.0
@@ -1727,7 +1804,9 @@ func _place_purse() -> void:
 	var low := not _offer.is_empty()
 	if low:
 		var y := _action.get_global_rect().end.y - get_global_rect().position.y + 16.0
-		_purse.position = Vector2((size.x - _purse.size.x) * 0.5, minf(y, size.y - _purse.size.y - 6.0))
+		# (v721: on the wide page, under BACK in the side column, off the stage)
+		var x := (_action.get_global_rect().get_center().x - get_global_rect().position.x - _purse.size.x * 0.5) if _split_on else (size.x - _purse.size.x) * 0.5
+		_purse.position = Vector2(x, minf(y, size.y - _purse.size.y - 6.0))
 	elif _purse_low:
 		_purse.position = Vector2(20, 24)
 		_purse.remove_meta("safe_base")
@@ -2054,7 +2133,10 @@ func _fit_head() -> void:
 ## hero's picture gives up height until everything fits (it keeps its shape).
 func _fit_look() -> void:
 	var want := LOOK_TALL
-	if _look.visible:
+	if _split_on:   # (v721: the wide page's stage as tall as the page leaves it)
+		want = maxf(LOOK_TALL, size.y - 40.0 - (_col.get_combined_minimum_size().y - _split.get_combined_minimum_size().y) - 24.0)
+		want = minf(want, size.y * 0.72)
+	elif _look.visible:
 		var room := size.y - 40.0
 		var need := _col.get_combined_minimum_size().y - _look.custom_minimum_size.y + LOOK_TALL
 		if need > room:

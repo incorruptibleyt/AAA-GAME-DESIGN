@@ -64,6 +64,14 @@ const STAGE_MAX := 680.0   # (v455: 400; with the details folded away the hero t
 ## whole height of the screen, and the hero's name, Mastery and details on the right.
 var _split: HBoxContainer
 var _right: VBoxContainer
+var _role: Label
+var _special_panel: PanelContainer   # (v721: on the wide panel, always out, above the details strip)
+var _plate: PanelContainer   # (v721: the wide layout's panel the words stand on)
+var _grid: GridContainer     # (v721: the stats, one a row in the wide panel)
+## (v721) The wide Heroes stage's share of the width, and the height of the picture (metres)
+## at the hero: about 60% of the stage tall, not the third of the screen it was.
+const WIDE_STAGE := 0.56
+const WIDE_VIEW_H := 3.3
 var _wide := false
 var _who_bits: Array = []   # (v676: the title and the about, joined by _who_text)
 var _mbtns: HBoxContainer   # (v676: STYLE and FEATS under the Mastery bar in the narrower column)
@@ -115,6 +123,9 @@ func _init() -> void:
 	MenuBackdrop.of(self).show_off(_stage_box, Vector2(0.5, 0.42), 0.86, 0.6)
 	_name = Hud.label("", 36, Color.WHITE)
 	col.add_child(_name)
+	_role = Hud.label("", 16, Hud.GOLD.lerp(TEXT, 0.4))   # (v721: "THE KNIGHT" on a line of its own on the wide panel)
+	_role.visible = false
+	col.add_child(_role)
 	_who = Hud.label("", 16, TEXT)
 	col.add_child(_who)
 	_badge = Hud.label("", 16, Hud.GOLD)
@@ -182,12 +193,28 @@ func _init() -> void:
 	_split.add_theme_constant_override("separation", 16)
 	_split.visible = false
 	col.add_child(_split)
+	# Version 721 (review of 708, fix 3c: "wide screens look like the portrait screen cut in
+	# two, not composed for the shape"): the words stand on a panel, the stage runs on behind it.
+	_plate = _panel(Color(0.06, 0.045, 0.08, 0.9))
+	var psb := _plate.get_theme_stylebox("panel") as StyleBoxFlat
+	psb.border_color = Color(1.0, 0.8, 0.45, 0.35)
+	psb.set_border_width_all(2)
+	psb.set_corner_radius_all(18)
+	psb.content_margin_left = 16
+	psb.content_margin_right = 16
+	psb.content_margin_top = 14
+	psb.content_margin_bottom = 14
+	psb.shadow_color = Color(0, 0, 0, 0.45)
+	psb.shadow_size = 14
+	_plate.mouse_filter = Control.MOUSE_FILTER_STOP
+	_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_split.add_child(_plate)
 	_right = VBoxContainer.new()
 	_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_right.alignment = BoxContainer.ALIGNMENT_CENTER
 	_right.add_theme_constant_override("separation", 8)
-	_split.add_child(_right)
+	_plate.add_child(_right)
 	var edge := Control.new()   # (the split's gap keeps the words off the screen's edge)
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_split.add_child(edge)
@@ -209,7 +236,8 @@ func _more_text() -> void:
 		return
 	var sp := str(Heroes.get_hero(_row().id).get("special", "")) if not _rows.is_empty() else ""
 	# (v687: the wide column kept only "SPECIAL"; the special's name is the point of the line)
-	_more.text = ("HIDE DETAILS" if _details.visible else ("SPECIAL: %s  ·  STATS" if _wide else "SPECIAL: %s  ·  STATS  ·  BLESSINGS") % sp.to_upper())
+	# (v721: the wide panel shows the special itself; the strip holds the rest)
+	_more.text = ("HIDE DETAILS" if _details.visible else ("STATS  ·  BLESSINGS" if _wide else "SPECIAL: %s  ·  STATS  ·  BLESSINGS" % sp.to_upper()))
 
 
 func _build_stage() -> Control:
@@ -250,6 +278,7 @@ func _build_stats() -> Control:
 	# Version 398 (visual review of 388, fix 10): two numbers a row, not one. The four
 	# rows took the height the hero needed, on a page that read as a wall of text.
 	grid.columns = 6
+	_grid = grid
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 6)
@@ -281,6 +310,7 @@ func _build_stats() -> Control:
 
 func _build_special() -> Control:
 	var panel := _panel(Color(0.12, 0.1, 0.16, 0.98))
+	_special_panel = panel
 	_special_box = panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_special_box.border_width_left = 8
 	_special_box.content_margin_left = 18
@@ -401,7 +431,7 @@ func _set_wide(on: bool) -> void:
 	if on == _wide:
 		return
 	_wide = on
-	var words: Array[Control] = [_name, _who, _badge, _mastery_bar.get_parent() as Control, _more, _details]
+	var words: Array[Control] = [_name, _role, _who, _badge, _mastery_bar.get_parent() as Control, _more, _details]
 	if on:
 		_stage_box.reparent(_split, false)
 		_split.move_child(_stage_box, 0)
@@ -409,7 +439,9 @@ func _set_wide(on: bool) -> void:
 			c.reparent(_right, false)
 		for b: Button in [_style_button, _feats_button]:
 			b.reparent(_mbtns, false)
-		_right.move_child(_mbtns, words[3].get_index() + 1)
+		_right.move_child(_mbtns, words[4].get_index() + 1)
+		_special_panel.reparent(_right, false)
+		_right.move_child(_special_panel, _more.get_index())
 		_col.move_child(_split, _action.get_parent().get_index())
 		_details.visible = true
 	else:
@@ -421,15 +453,22 @@ func _set_wide(on: bool) -> void:
 			at += 1
 			_col.move_child(c, at)
 		for b: Button in [_style_button, _feats_button]:
-			b.reparent(words[3], false)
+			b.reparent(words[4], false)
 		_col.move_child(_split, -1)
+		_special_panel.reparent(_details, false)
+		_details.move_child(_special_panel, 2)
 		_details.visible = false
 		_stage_box.custom_minimum_size.x = 0.0
 		_stage.fit_to(Vector2(504, STAGE_H))
 	_split.visible = on
 	_mbtns.visible = on
 	for icon in _icons:   # (the three blessings a row in the narrower column)
-		(icon.get_parent() as Control).custom_minimum_size.x = 112.0 if on else 160.0
+		(icon.get_parent() as Control).custom_minimum_size.x = 92.0 if on else 160.0
+	_grid.columns = 3 if on else 6   # (v721: one stat a row, so the panel leaves the stage its 55%)
+	if not on:
+		_stage.view_h = 0.0
+		_stage.shift_x = 0.0
+		Hud.full(_stage)
 	_more_text()
 	_who_text()
 
@@ -438,7 +477,10 @@ func _set_wide(on: bool) -> void:
 ## narrower column the title on one line and who they are on the next.
 func _who_text() -> void:
 	if _who_bits.size() == 2:
-		_who.text = ("THE %s\n%s" if _wide else "THE %s  ·  %s") % _who_bits
+		# (v721: on the wide panel the about line is never left with one word under it)
+		_who.text = Hud.no_widow(str(_who_bits[1])) if _wide else ("THE %s  ·  %s" % _who_bits)
+		_role.text = "THE %s" % _who_bits[0]
+		_role.visible = _wide
 
 
 ## (v676) On a short wide screen the details fold, as on a phone (looked at two frames on,
@@ -456,11 +498,20 @@ func _fit_wide_stage() -> void:
 	if not _wide or _stage_box.size.y < 60.0:
 		return
 	var sz := _stage_box.size
-	# (tall and narrow: the camera steps back, the weapon and shield kept in. v687: as far as
-	# the stage's width needs, set by min_half_w; the old 1.6 cap sliced horns and crossbows)
-	_stage.close = 1.08
-	_stage.min_half_w = WIDE_HALF_W
-	_stage.fit_to(sz)
+	# (v721: the picture runs on to the screen's left edge and on under the panel, so a sword,
+	# horns or a crossbow reach past the stage instead of the camera stepping back for them;
+	# the hero stands in the middle of the part you see, about 60% of its height)
+	var lb := _col.offset_left
+	var rb := sz.x * 0.4
+	_stage.offset_left = -lb
+	_stage.offset_right = rb
+	_stage.offset_top = 0.0
+	_stage.offset_bottom = 0.0
+	var w := sz.x + lb + rb
+	_stage.min_half_w = 0.0
+	_stage.view_h = WIDE_VIEW_H
+	_stage.shift_x = 0.5 - (lb + sz.x * 0.54) / w   # (a little right of the middle: swords and shields held out to the left stay in)
+	_stage.fit_to(Vector2(w, sz.y))
 
 
 ## Shrinks the pedestal just enough for everything else to fit on screen.
@@ -476,8 +527,8 @@ func _fit() -> void:
 		# wider than leaves the words their room: with the Rogue's details open the column grew
 		# past the screen, the stage grew with it, and coins, LEVELS and the stats ran off the edge)
 		var avail := size.x - _col.offset_left + _col.offset_right
-		var words := _right.get_combined_minimum_size().x + 32.0
-		_stage_box.custom_minimum_size = Vector2(clampf(minf(avail * 0.47, avail - words), 240.0, 460.0), STAGE_MIN)
+		var words := _plate.get_combined_minimum_size().x + 32.0
+		_stage_box.custom_minimum_size = Vector2(clampf(minf(avail * WIDE_STAGE, avail - words), 240.0, 520.0), STAGE_MIN)
 		_fit_wide_stage.call_deferred()
 		_wide_room.call_deferred()
 		return

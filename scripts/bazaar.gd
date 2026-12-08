@@ -20,11 +20,11 @@ const BANDS := [[0, 700], [701, 1100], [1101, 99999]]
 ## Version 454 (review of 446, fix 8): what each look on sale is, in a line, under its name
 ## (an offer said "Buy it once, keep it for good." whatever it sold).
 const SAYS := {
-	"toxic": "Glass tanks of glowing poison on your back, tubes to the shoulders.",
+	"toxic": "Glass tanks of glowing poison, tubes to the shoulders.",
 	"prism": "Tall pastel crystals growing off your shoulders and back.",
-	"abyssal": "Tentacles over the shoulders and an angler's glowing lure overhead.",
+	"abyssal": "Tentacles over the shoulders and a glowing angler's lure.",
 	"tidecaller": "Scallop-shell pauldrons and sea coral growing up your back.",
-	"sunforged": "Gold-riveted plates, molten seams and a forge hammer on your back.",
+	"sunforged": "Gold-riveted plates, molten seams and a forge hammer.",
 	"plaguebone": "A plague doctor's beaked mask, collar and crow feathers.",
 	"nightbloom": "Vines over the shoulders, night lilies glowing violet.",
 	"antlers": "Great branching antlers.",
@@ -38,7 +38,7 @@ const SAYS := {
 	"spectral": "A broken ring of ghost runes, and pale green shots.",
 	"sapphire": "A blue ring set with gold beads, and blue shots.",
 	"gilded": "A new gold weapon, shaped its own way for each hero.",
-	"voidsteel": "A new weapon of broken void steel, shaped its own way for each hero.",
+	"voidsteel": "A void steel weapon, shaped its own way for each hero.",
 	"snowfall": "Snow falling round you as you run.",
 	"bubbles": "Green bubbles rising round you as you run.",
 	"fireflies": "Fireflies dancing round you as you run.",

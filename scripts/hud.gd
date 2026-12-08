@@ -560,6 +560,9 @@ var _daily_left: VBoxContainer
 var _daily_right: VBoxContainer
 var _daily_top: HBoxContainer
 var _daily_words: VBoxContainer
+const DAILY_HERO_WIDE := 256.0    # (v721: the day's hero in its gate on a wide phone; 176 on a tall one)
+const DAILY_WORDS_WIDE := 280.0   # (v721: the words under it; were 226, four lines)
+const DAILY_MEDAL_WIDE := 112.0   # (v721: a rule medal beside them; was 132)
 var _daily_prize_row: HBoxContainer
 var _pass_tiles: Array[Label] = []
 var _pass_dev: Label
@@ -5160,7 +5163,7 @@ func show_daily(v: bool, info := {}) -> void:
 	for c in _daily_rules.get_children():
 		c.queue_free()
 	for r: Dictionary in info.rules:
-		_daily_rules.add_child(_rule_medal(r, 132.0 if is_wide(_daily_box) else 150.0))
+		_daily_rules.add_child(_rule_medal(r, DAILY_MEDAL_WIDE if is_wide(_daily_box) else 150.0))
 	_daily_tip.text = "Tap a rule to read it"
 	_daily_tip.label_settings.font_color = Color(0.62, 0.6, 0.68)
 	_daily_tip_t = 0.0
@@ -5207,7 +5210,17 @@ func _fit_daily() -> void:
 				_daily_col.move_child(run[i], after[i].get_index() + 1)
 			_daily_col.move_child(_daily_pair, -1)
 		_daily_pair.visible = wide
-	_daily_words.custom_minimum_size.x = 226.0 if wide else 290.0
+	# Version 721 (v708 review fix 3c, critic K: "wide Daily: rules squeezed into 4 narrow
+	# lines"): on a wide phone the day's hero stands larger in its gate, and the words under it
+	# take the column's width (two lines, not four); the medals beside are a little narrower.
+	_daily_words.custom_minimum_size.x = DAILY_WORDS_WIDE if wide else 290.0
+	var hs := DAILY_HERO_WIDE if wide else 176.0
+	if not is_equal_approx(_daily_hero_box.custom_minimum_size.x, hs):
+		_daily_hero_box.custom_minimum_size = Vector2(hs, hs)
+		_daily_hero.custom_minimum_size = Vector2(hs, hs)
+		_daily_hero.size = Vector2(hs, hs)
+		_daily_hero.fit_to(Vector2(hs, hs))
+		_daily_hero_box.queue_redraw()
 	await get_tree().process_frame
 	if not _daily_box.visible:
 		return
@@ -10725,14 +10738,15 @@ func _draw_daily_sun() -> void:
 	var c := _daily_hero_box.size * Vector2(0.5, 0.5)
 	var t := Time.get_ticks_msec() / 1000.0
 	var glow := Color(1.0, 0.78, 0.36)
+	var k := _daily_hero_box.size.x / 176.0   # (v721: the gate is larger on a wide phone)
 	for i in 12:
 		var a := t * 0.18 + TAU * i / 12.0
-		var r := 96.0 if i % 2 == 0 else 80.0
-		var pts := PackedVector2Array([c + Vector2.from_angle(a - 0.16) * 56.0, c + Vector2.from_angle(a) * r, c + Vector2.from_angle(a + 0.16) * 56.0])
+		var r := (96.0 if i % 2 == 0 else 80.0) * k
+		var pts := PackedVector2Array([c + Vector2.from_angle(a - 0.16) * 56.0 * k, c + Vector2.from_angle(a) * r, c + Vector2.from_angle(a + 0.16) * 56.0 * k])
 		_daily_hero_box.draw_colored_polygon(pts, Color(glow, 0.5))
-	_daily_hero_box.draw_circle(c, 62.0, Color(0.34, 0.22, 0.06, 0.95))
-	_daily_hero_box.draw_arc(c, 62.0, 0.0, TAU, 48, Color(glow, 0.9), 4.0, true)
-	_daily_hero_box.draw_circle(c, 50.0, Color(glow, 0.12))
+	_daily_hero_box.draw_circle(c, 62.0 * k, Color(0.34, 0.22, 0.06, 0.95))
+	_daily_hero_box.draw_arc(c, 62.0 * k, 0.0, TAU, 48, Color(glow, 0.9), 4.0, true)
+	_daily_hero_box.draw_circle(c, 50.0 * k, Color(glow, 0.12))
 	# Version 657 (review of 633, fix 5: "the Daily becomes a gate with today's hero"): the
 	# crypt's gate round the hero, its stone arch and pillars, the iron teeth of its raised
 	# portcullis under the keystone, and today's sun behind.
