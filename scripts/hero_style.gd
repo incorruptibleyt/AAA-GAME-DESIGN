@@ -1241,7 +1241,7 @@ const CAP_Z := -0.06
 ## A crown, horns or a halo on the hero's head.
 const SCULPT_SEAT := 0.1
 ## (the Crypt Crown's band is narrower than Bjorn's thick hair, so it sat on top with a gap)
-const SCULPT_CRYPT_SEAT := {"barbarian": 0.12}
+const SCULPT_CRYPT_SEAT := {"barbarian": 0.12, "warden": 0.2}
 
 static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h := 0.45, style := {}) -> void:
 	if skel.find_bone("head") < 0:

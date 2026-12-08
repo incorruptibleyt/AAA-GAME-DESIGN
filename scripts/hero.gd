@@ -189,6 +189,7 @@ var lashes := 0   # this run
 const LASH_WIDTH := 1.0   # the line the chain sweeps is this wide (plus each body)
 const LASH_MULT := 1.15   # a lash hits a little harder than a hook, and hits the whole line
 const PULL := 1.8         # metres a lash drags a skeleton toward her (never into her)
+const BOSS_LASH := 2.4
 const HOOK_SHARE := 0.75   # a hook thrown past the chain, of a lash's damage
 const GRIP_TIME := 0.6    # Iron Grip: a pulled skeleton stands dazed this long
 const FLAIL_EVERY := 3    # Flail: every third lash swings the chain all the way round her
@@ -3084,7 +3085,10 @@ func _lash(fwd: Vector3) -> void:
 			var pull := minf(PULL, gap)
 			var push := sqrt(80.0 * pull) / Enemy.SHOVE if pull > 0.05 else 0.0
 			var boss := a is Enemy and (a as Enemy).is_boss
-			a.take_damage(dmg * crit_mult if crit else dmg, -dn, 0.0 if boss else push, crit)
+			# (a boss is one foe, never a line to drag: the chain bites harder on it instead, so
+			# his boss fights take about as long as the other heroes')
+			var hurt := dmg * (BOSS_LASH if boss else 1.0)
+			a.take_damage(hurt * crit_mult if crit else hurt, -dn, 0.0 if boss else push, crit)
 			if burn_dps > 0.0 and not a.dead:
 				Burning.apply(a, burn_dps, 2.5)
 			elif crit and perks.has("flashfire") and not a.dead:
