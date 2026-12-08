@@ -56,7 +56,7 @@ var _solid_white := false
 ## skeleton's hit is one solid white frame, then its edge alone lights white for a few frames
 ## while the body keeps its own look, and it is over (no warm pop or gold fade after). A
 ## special's blow rims the body in the hero's shot colour, held longer.
-const HIT_SOLID := 0.04
+const HIT_SOLID := 0.07   # (v724, review of 708 fix 4: about two frames; 0.04 was one at 30 fps, missed in most stills)
 const RIM_TIME := 0.17
 const SPECIAL_RIM_TIME := 0.3
 const RIM_WHITE := Color(1.0, 0.97, 0.88)
@@ -1304,8 +1304,10 @@ func _set_flash(on: bool) -> void:
 		var ssh := Shader.new()
 		ssh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tALBEDO = mix(vec3(1.0, 0.98, 0.94), vec3(0.16, 0.05, 0.02), smoothstep(0.8, 0.98, rim));\n" \
-			+ "\tALPHA = 1.0;\n}\n"
+			+ "\tfloat lit = clamp(dot(normalize(NORMAL), normalize(vec3(-0.35, 0.75, 0.55))), 0.0, 1.0);\n" \
+			+ "\tvec3 body = vec3(1.0, 0.98, 0.94) * (0.58 + 0.42 * lit);\n" \
+			+ "\tALBEDO = mix(body, vec3(0.16, 0.05, 0.02), smoothstep(0.8, 0.98, rim));\n" \
+			+ "\tALPHA = 1.0;\n}\n"   # (v724, review of 708 fix 4: "a shaded hit flash": lit from the top left, so a struck skeleton is a white figure with its own form, not a flat paper cut-out)
 		_solid_mat = ShaderMaterial.new()
 		_solid_mat.shader = ssh
 	if _hero_flash_mat == null:
@@ -1402,7 +1404,12 @@ func _set_flash(on: bool) -> void:
 				# (v596, 12-critic review of 582, fix 8: "a skeleton pressed on the hero fades into
 				# a see-through smear, and you can't tell which elite it is"): while faded it keeps
 				# a crisp edge, pale bone or the elite's own colour, so it still reads as itself.
-				m.material_overlay = (thin_hit if not hero_flash and thin_hit != null else hit_mat) if on else _thin_edge(hit_ink)
+				# (v724, review of 708 fix 4: "struck skeletons stay solid": a plain skeleton's hit
+				# shows whole on a faded one too, the shaded white frame and then its rim, so a
+				# blow in front of the hero lands on a body, not a ghost)
+				# (its body pieces only: loose bits round it, an elite's wisps, keep the thin flash)
+				var whole := _rim_hit and not hero_flash and not soft_flash and _outline_set.has(m)
+				m.material_overlay = (hit_mat if whole or hero_flash or thin_hit == null else thin_hit) if on else _thin_edge(hit_ink)
 
 
 ## v596: the faded skeleton's edge, one material per colour (alpha 0 = plain bone).

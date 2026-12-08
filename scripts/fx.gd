@@ -761,7 +761,7 @@ static var _bone_mats := {}
 static var _bone_curve: Curve
 static var _bone_pool: Array = []
 static var _bone_next := 0
-const BONE_EMITTERS := 10
+const BONE_EMITTERS := 16   # (v724: 10; hits chip bones too now, so kills keep their own)
 
 static func bone_chunks(pos: Vector3, count := 7, color := Color(0.96, 0.92, 0.8)) -> void:
 	var world := Game.world

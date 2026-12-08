@@ -1585,7 +1585,12 @@ func _ward_block() -> void:
 	# v434 (re-review of v428, fix 6): a hit on the bubble says so: a flash in the ward's
 	# colour and BLOCKED over the skeleton (it showed nothing but a few sparks).
 	Fx.impact(center(), col, 1.5)
-	DamageNumber.word(self, "BLOCKED", col)
+	# v724 (review of 708, fix 4: "a shield spark instead of BLOCKED spam"): every blocked
+	# hit throws a ring of sparks off the bubble in its colour; the word shows once a while.
+	Fx.hit_burst(center(), 1.2, col.lerp(Color.WHITE, 0.3))
+	if Time.get_ticks_msec() - _blocked_ms > 1600:
+		_blocked_ms = Time.get_ticks_msec()
+		DamageNumber.word(self, "BLOCKED", col)
 	if _bar:
 		_bar.reveal()
 	if _ward_hits > 0:
@@ -3060,6 +3065,11 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		# a still.
 		Fx.hit_spray(hit_at, direction, _hit_spark_col(), 1.3 if crit else 1.0)
 		Fx.hit_burst(hit_at, 1.5 if crit else 1.15, _hit_spark_col())
+		# v724 (review of 708, fix 4: "a hit flash with bone chips"): a blow knocks a couple of
+		# chips of bone off where it lands, at most about five times a second each
+		if Time.get_ticks_msec() - _chip_ms > 200:
+			_chip_ms = Time.get_ticks_msec()
+			Fx.bone_chunks(hit_at, 3 if crit else 2, chunk_col())   # (the same bone its kill throws)
 		_recoil_from(direction, 1.3 if crit else 1.0)   # (v604: the body snaps back and squashes)
 		# v485 (review of 479, fix 6): every shove kicks up a puff at its feet (only hard
 		# shoves did), so the push-back shows as a skid, not just a slide.
@@ -3213,6 +3223,8 @@ const CHUNKS := {"die_bat": Color(0.42, 0.12, 0.16), "die_cinder": Color(0.3, 0.
 func chunk_col() -> Color:
 	return CHUNKS.get(die_sound, Color(0.95, 0.91, 0.8))
 var _spark_ms := -100000
+var _chip_ms := -100000
+var _blocked_ms := -100000
 static var _pause_ms := -100000   # (v453: the last close hit's blink of a pause)
 static var _deaths_n := 0
 
