@@ -89,16 +89,16 @@ const LIST := [
 	# Vault blessings: bought once with coins in the Armory, then they can turn up in runs.
 	{"id": "siphon", "vault": true, "family": "bone", "rarity": "rare", "title": "Soul Siphon", "text": "Perfect dodges heal {0}", "n": [10], "max": 2},
 	{"id": "frozen_ground", "vault": true, "family": "frost", "rarity": "rare", "title": "Frozen Ground", "text": "Perfect dodges chill foes nearby", "max": 1},
-	{"id": "executioner", "vault": true, "family": "bolt", "rarity": "rare", "title": "Executioner", "text": "Hit foes under {1}% health for +{0}%", "n": [50, 30], "max": 1},
+	{"id": "executioner", "vault": true, "family": "bolt", "rarity": "rare", "title": "Executioner", "text": "Foes under {1}% health take +{0}%", "n": [50, 30], "max": 1},
 	{"id": "flashfire", "vault": true, "family": "flame", "rarity": "rare", "title": "Flashfire", "text": "Critical hits set foes on fire", "max": 1},
 	{"id": "splinters", "vault": true, "family": "bone", "rarity": "epic", "title": "Bone Splinters", "text": "Kills burst into {0} bone shards", "n": [3], "max": 1},
 	{"id": "overcharge", "vault": true, "family": "bolt", "rarity": "epic", "title": "Overcharge", "text": "+{0}% damage at Chain x{1} or more", "n": [25, 2], "max": 1},
 	# Version 219 (review 4 fix 29): more Vault cards that change how a run plays, so coins
 	# have something worth saving for.
-	{"id": "opening_volley", "vault": true, "family": "bolt", "rarity": "rare", "title": "Opening Volley", "text": "Your special starts each room ready", "max": 1},
+	{"id": "opening_volley", "vault": true, "family": "bolt", "rarity": "rare", "title": "Opening Volley", "text": "Special ready at each room's start", "max": 1},
 	{"id": "last_stand", "vault": true, "family": "bone", "rarity": "rare", "title": "Last Stand", "text": "+{0}% damage under {1}% health", "n": [40, 30], "max": 1},
 	{"id": "blood_rush", "vault": true, "family": "bone", "rarity": "rare", "title": "Blood Rush", "text": "Kills at a full Chain heal you", "max": 1},
-	{"id": "chain_echo", "vault": true, "family": "bolt", "rarity": "epic", "title": "Chain Echo", "text": "A lost Chain keeps half its power", "max": 1},
+	{"id": "chain_echo", "vault": true, "family": "bolt", "rarity": "epic", "title": "Chain Echo", "text": "Lost Chains keep half their power", "max": 1},
 ]
 
 const SYNERGIES := [

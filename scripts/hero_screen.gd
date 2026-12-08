@@ -598,7 +598,7 @@ func _refresh() -> void:
 		tw.tween_property(_fills[i], "anchor_right", _share(key, def[key]), 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_special_box.border_color = ring
 	_special_title.text = "SPECIAL  ·  " + def.special
-	_special_text.text = def.special_text
+	_special_text.text = Hud.no_widow(def.special_text)   # (v719: "...onto the / rest." left one word alone)
 	_only.text = "Only the %s can find these blessings:" % def.title
 	_more_text()
 	var own := Upgrades.LIST.filter(func(u: Dictionary): return u.get("hero", "") == r.id)

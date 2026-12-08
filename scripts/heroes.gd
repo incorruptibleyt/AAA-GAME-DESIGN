@@ -44,7 +44,7 @@ const LIST := [
 		"bolt_color": Color(0.86, 0.94, 1.0), "push": 9.0, "heal_on_kill": 2.0, "boomerang": 6.0,
 		"special": "Whirlwind", "special_text": "Spin with your axes, shredding and healing as you go.",
 		"name": "Bjorn", "about": "Loud, happy, and hungry for a fight.", "voice": 0.72,
-		"pick": ["MORE SKELETONS! MORE!", "I'll crack every bone in here!", "Axes ready. Belly full. GO!"],
+		"pick": ["MORE SKELETONS! MORE! MORE!", "I'll crack every bone in here!", "Axes ready. Belly full. GO!"],
 		"hello": ["Come out, bones! Bjorn is here!", "Smells like a fight. Good!", "Last one down is a skeleton!"],
 		"win": ["HA! Who's next?!", "That one was crunchy!", "Bring me a bigger one!"],
 		# (v709, same review: "Bjorn's arms stay out for about 1.5 s": the spin holds both arms
@@ -55,7 +55,7 @@ const LIST := [
 		"body": Color(0.45, 0.3, 0.75), "hat": true, "ring": Color(0.68, 0.5, 1.0), "shot": Color(0.2, 0.85, 1.0),
 		"health": 80.0, "move_speed": 5.4, "damage": 11.0, "rate": 1.7, "bolt_speed": 14.0, "bolt_size": 0.3,
 		"bolt_color": Color(0.55, 0.95, 1.0), "splash": 1.8, "charge": true,
-		"special": "Meteor", "special_text": "A great rock crushes the biggest pack, then bursts onto the rest.",
+		"special": "Meteor", "special_text": "A great rock crushes the biggest pack and bursts on the rest.",
 		"name": "Quill", "about": "Clever, curious, and a bit of a show-off.", "voice": 1.12,
 		"pick": ["Bones are just puzzles that walk.", "Stand back. This gets bright.", "This crypt? Badly written."],
 		"hello": ["Let's make this interesting.", "Mind the sparks.", "Fascinating. And smelly."],

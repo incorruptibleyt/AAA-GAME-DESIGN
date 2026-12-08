@@ -451,6 +451,7 @@ func set_place(id: String) -> void:
 	if _place_bits != null:
 		_place_bits.queue_free()
 		_place_bits = null
+	_set_sides.clear()   # (v719: they went with the old set; a freed side broke _fit_set)
 	if id == "" or _root == null:
 		return
 	_place_bits = Node3D.new()
@@ -609,9 +610,8 @@ func _fit_set() -> void:
 	var half := absf(eye_z - SET_Z) * tan(deg_to_rad(_cam.fov * 0.5)) * (_stage_size.x / _stage_size.y)
 	var k := clampf((half - 0.55) / SET_X, 0.62, 1.0)
 	for p in _set_sides:
-		var n: Node3D = p[0]
-		if is_instance_valid(n):
-			n.position.x = float(p[1]) * k
+		if is_instance_valid(p[0]):
+			(p[0] as Node3D).position.x = float(p[1]) * k
 
 
 func _moment_clear() -> void:

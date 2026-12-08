@@ -405,6 +405,9 @@ func reveal_feats(list: Array) -> void:
 	if list.is_empty():
 		return
 	_offer = {}
+	_land_all()   # (v719: an OPEN ALL shelf of winnings stayed under the Feat, its words pushed off the screen)
+	_haul_on = false
+	_haul.clear()
 	_plain_stage()
 	_feat_queue = list.duplicate()
 	_feat_mode = true
@@ -1524,9 +1527,20 @@ func _reveal() -> void:
 		_one_by_one += 1 + int(_result.get("folded", 0)) - (1 if _result.has("folded") and _folded_alone(_result) else 0)
 		_one_by_one_coins += int(_result.get("coins", 0)) + int(_result.get("batch_coins", 0))
 		if _one_by_one >= 2 and _one_by_one_coins > 0:
+			# (v719, the two-line copy pass: "+80 COINS / Rare + 1 Common / 2 opened" was three
+			# lines; the running count holds the folded Commons too, so it takes their line)
+			if _result.has("folded") and str(_result.get("kind", "")) == "coins":
+				var keep := Array(_prize_extra.split("\n", false))
+				keep.pop_back()
+				_prize_extra = "" if keep.is_empty() else "\n" + "\n".join(keep)
 			_prize_extra += "\n%d opened  ·  +%s coins" % [_one_by_one, Hud.thousands(_one_by_one_coins)]   # (v646: "so far" left "far" alone on a line of its own)
 	_prize.label_settings.font_color = Hud.GOLD if _result.get("kind", "") == "coins" else c.lightened(0.35)
 	_prize.label_settings.font_size = 34 if _result.get("kind", "") == "coins" else 22
+	# (v719: fitted at once, not a frame late at the last prize's width, where a won look read
+	# "NEW LOOK: Bubbles / aura / Wear it from / Style." for a frame)
+	_bal_text = _prize.text
+	_bal_plate = _prize.has_theme_stylebox_override("normal")
+	Hud.balance(_prize, PRIZE_W, 160.0)
 	# Version 651 (review of 633, fix 4): a Legendary (and, shorter, an Epic) is held alone in
 	# the dark before the writing comes back: the rarity slams in and the coins fly then.
 	var hold := ChestShow.hold_for(_shown_tier) if big else 0.0
@@ -1624,7 +1638,7 @@ func _fold_commons(r: Dictionary) -> Dictionary:
 		var plural := "s" if commons > 1 else ""
 		if str(stop.get("kind", "")) == "coins":
 			out.coins = int(stop.get("coins", 0)) + coins_c
-			out.text = "+%s COINS\n%s and %d Common%s in one" % [Hud.thousands(int(out.coins)), str(stop.get("name", "")).capitalize(), commons, plural]
+			out.text = "+%s COINS\n%s + %d Common%s" % [Hud.thousands(int(out.coins)), str(stop.get("name", "")).capitalize(), commons, plural]
 		else:
 			out.batch_coins = coins_c
 			var first := str(stop.get("text", "")).split("\n")[0] if str(stop.get("kind", "")) == "look" else str(stop.get("text", ""))
@@ -1672,7 +1686,15 @@ func _show_haul() -> void:
 		# two parts on the same line.
 		var room := _prize.size.x if _prize.size.x > 40.0 else get_viewport_rect().size.x * 0.86
 		var font: Font = _prize.label_settings.font if _prize.label_settings.font else ThemeDB.fallback_font
-		_prize.text = str(_result.get("haul_head", "")) + "\n" + pack_parts(_result.haul_parts, font, 24, room - _prize.label_settings.outline_size * 2.0)
+		# (v719, the two-line copy pass: "72 drops opened / +3,140 coins · 11 new looks / Lucky
+		# Start x2" was three lines) the count goes in line with the parts; if two lines still
+		# can't hold it all, the count goes (the shelf above shows every drop).
+		var w := room - _prize.label_settings.outline_size * 2.0
+		var parts: Array = _result.haul_parts
+		var packed := pack_parts([str(_result.get("haul_head", ""))] + parts, font, 24, w)
+		if packed.count("\n") >= 2:
+			packed = pack_parts(parts, font, 24, w)
+		_prize.text = "\n".join(packed.split("\n").slice(0, 2))
 	_wear.visible = false
 	_action.text = "OPEN NEXT" if _left > 0 else "DONE"
 	_fx.queue_redraw()

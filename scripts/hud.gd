@@ -541,6 +541,7 @@ var _daily_box: Control
 var _daily_title: Label
 var _daily_theme: Label
 var _daily_info: Label
+var _daily_meta: Label   # (v719: the hero, floors and score, a label of its own under the day's line)
 var _daily_hero: HeroStage   # v396: the day's hero on the Daily screen
 var _daily_hero_box: Control
 var _daily_sky: Label   # the day's weather
@@ -5031,9 +5032,13 @@ func _build_daily() -> void:
 	words.add_child(_daily_theme)
 	_daily_info = label("", 18, Color(0.8, 0.8, 0.86), HORIZONTAL_ALIGNMENT_LEFT)
 	words.add_child(_daily_info)
+	# (v719, the two-line copy pass: the day's line and the hero line were one label, three or
+	# four lines on a wide phone; each is its own now, two lines at most)
+	_daily_meta = label("", 18, Color(0.8, 0.8, 0.86), HORIZONTAL_ALIGNMENT_LEFT)
+	words.add_child(_daily_meta)
 	# (v693: in a narrow column "Knight  ·  3 floors  · / score x1.3" left a dot at a line end:
 	# the score goes on its own line when the hero line will not fit)
-	_daily_info.resized.connect(_daily_fit)
+	_daily_meta.resized.connect(_daily_fit)
 	var sky := HBoxContainer.new()
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sky.add_theme_constant_override("separation", 8)
@@ -5144,7 +5149,8 @@ func show_daily(v: bool, info := {}) -> void:
 	# (v608, review of 598 fix 10: "the Daily header stacks six lines": the day's name, what it
 	# does, then hero, floors and score on one line; the weather by its name alone)
 	_daily_theme.text = str(info.theme)
-	_daily_info.text = "%s\n%s  ·  %d\u00a0floors  ·  score\u00a0x%s" % [no_widow(str(info.theme_text)), info.hero, Curses.DAILY_FLOORS, info.mult]   # (v693: "x1.3" alone said nothing)
+	_daily_info.text = no_widow(str(info.theme_text))
+	_daily_meta.text = daily_meta(str(info.hero), str(info.mult))
 	_daily_fit()
 	if not def.is_empty():
 		_daily_hero.show_hero(def)
@@ -5170,6 +5176,12 @@ func show_daily(v: bool, info := {}) -> void:
 	_daily_next.text = info.next
 	_daily_board.visible = Leaders.available()
 	_fit_daily.call_deferred()
+
+
+## The Daily's hero, floors and score line (v693: "x1.3" alone said nothing; v719: single
+## spaces round the dots, so "Barbarian · 3 floors · score x1.45" keeps to one line).
+static func daily_meta(hero: String, mult: String) -> String:
+	return "%s · %d\u00a0floors · score\u00a0x%s" % [hero, Curses.DAILY_FLOORS, mult]
 
 
 func _fit_daily() -> void:
@@ -11656,21 +11668,15 @@ class ModeArt extends Control:
 
 
 
-## Version 693: the Daily hero line ("Knight  ·  3 floors  ·  score x1.3") breaks before the
+## Version 693: the Daily hero line ("Knight · 3 floors · score x1.3") breaks before the
 ## score, not after a dot, when its column is too narrow for it.
 func _daily_fit() -> void:
-	if _daily_info == null or _daily_info.size.x < 40.0:
+	if _daily_meta == null or _daily_meta.size.x < 40.0:
 		return
-	var lines := _daily_info.text.replace("\n score", "  ·  score").replace("\nscore", "  ·  score").split("\n")
-	if lines.size() < 2:
-		return
-	var font: Font = _daily_info.label_settings.font if _daily_info.label_settings.font else ThemeDB.fallback_font
-	var fs := _daily_info.label_settings.font_size
-	var last := lines[lines.size() - 1]
-	if font.get_string_size(last, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > _daily_info.size.x - 2.0:
-		last = last.replace("  ·  score", "\nscore")
-	lines[lines.size() - 1] = last
-	var t := "\n".join(lines)
-	if t != _daily_info.text:
-		_daily_info.text = t
-
+	var one := _daily_meta.text.replace("\nscore", " · score")
+	var font: Font = _daily_meta.label_settings.font if _daily_meta.label_settings.font else ThemeDB.fallback_font
+	var t := one
+	if font.get_string_size(one, HORIZONTAL_ALIGNMENT_LEFT, -1, _daily_meta.label_settings.font_size).x > _daily_meta.size.x - 2.0:
+		t = one.replace(" · score", "\nscore")
+	if t != _daily_meta.text:
+		_daily_meta.text = t
