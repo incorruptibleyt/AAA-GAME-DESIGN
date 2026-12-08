@@ -82,7 +82,7 @@ static func _root(att: Node3D) -> Node3D:
 	root.scale = Vector3.ONE * 1.45   # (the heroes' big heads hide anything smaller from above)
 	var sid := sculpt_of(att.get_parent())
 	if sid != "":
-		root.scale *= SCULPT_CHEST_SCALE
+		root.scale *= float(SCULPT_CHEST_SCALE.get(sid, 0.9))
 		root.position = SCULPT_CHEST.get(sid, Vector3.ZERO)
 	att.add_child(root)
 	return root
@@ -96,11 +96,16 @@ static func _root(att: Node3D) -> Node3D:
 ## head bone. On them the chest shapes sit lower, a little smaller and nearer the body
 ## (offset in the chest bone's space: up, forward), and the face masks sit on the sculpt's own
 ## face, sized to its head (HeroSculpt.HEAD_FIT).
-const SCULPT_CHEST_SCALE := 0.9
-const SCULPT_CHEST := {"knight": Vector3(0, -0.12, -0.04), "barbarian": Vector3(0, -0.12, -0.04),
-	"mage": Vector3(0, -0.1, -0.04), "rogue": Vector3(0, -0.12, -0.04)}
+## Production lookover (Dec 8, every outfit pictured on every sculpted hero): at 0.9 the
+## collars still stood round the chin and mouth (Frost, Bonecarved, Frostbite) and the
+## shoulder shells stood off the sculpts' narrower shoulders (Ivory, Gilded, Sunforged, Sea).
+## Smaller and lower, the collars sit on the shoulders under the chin and the shells on the
+## arms.
+const SCULPT_CHEST_SCALE := {"knight": 0.75, "barbarian": 0.75, "mage": 0.75, "rogue": 0.75}
+const SCULPT_CHEST := {"knight": Vector3(0, -0.2, -0.04), "barbarian": Vector3(0, -0.2, -0.04),
+	"mage": Vector3(0, -0.18, -0.04), "rogue": Vector3(0, -0.2, -0.04)}
 ## The middle of the face on a sculpt, from the head bone (up, forward); KayKit's is FACE_Y, FACE_Z.
-const SCULPT_FACE := {"knight": Vector2(0.26, 0.39), "barbarian": Vector2(0.24, 0.33),
+const SCULPT_FACE := {"knight": Vector2(0.26, 0.39), "barbarian": Vector2(0.15, 0.35),
 	"mage": Vector2(0.36, 0.42), "rogue": Vector2(0.33, 0.38)}
 
 
@@ -252,7 +257,7 @@ static func _crest(skel: Skeleton3D, o: String, id: String) -> void:
 	if o == "crypt" or o not in READY or not own.visible or own.mesh == null:
 		return
 	# Sized and placed from the hat's own mesh: its top middle, a head about 0.9 wide.
-	var box := own.mesh.get_aabb()
+	var box := OutfitHeads.head_box(id, own)
 	var fit := box.size.x / 0.9
 	var root := Node3D.new()
 	root.name = "OutfitCrest"
@@ -405,6 +410,26 @@ static func _crest(skel: Skeleton3D, o: String, id: String) -> void:
 	_keep(root)
 
 
+## Production lookover (Dec 8): the hat pieces were placed for KayKit's wizard hat (brim
+## 2.09 across, -0.15 to 0.99 high). The sculpted hat (v700) is 1.46 across and 0.06 to 0.89
+## high, so Midnight's brim spread to twice the hat (a navy disc over the whole Mage from the
+## run camera) and Ivory's, Lilac's and Velvet's puffs ringed the air round it. The pieces
+## are fitted to the hat they are on.
+const KAYKIT_HAT := AABB(Vector3(-1.046, -0.145, -1.071), Vector3(2.093, 1.133, 2.094))
+
+static func fit_hat(root: Node3D, hat: MeshInstance3D) -> void:
+	if hat.mesh == null:
+		return
+	var box := hat.mesh.get_aabb()
+	if absf(box.size.x - KAYKIT_HAT.size.x) < 0.05:
+		return
+	var sx := box.size.x / KAYKIT_HAT.size.x
+	var sy := box.size.y / KAYKIT_HAT.size.y
+	var sz := box.size.z / KAYKIT_HAT.size.z
+	root.scale = Vector3(sx, sy, sz)
+	root.position = Vector3(box.get_center().x, box.position.y - KAYKIT_HAT.position.y * sy, box.get_center().z)
+
+
 static func _wizard_hat(skel: Skeleton3D) -> MeshInstance3D:
 	for h in skel.find_children("*Mage_Hat*", "MeshInstance3D", true, false):
 		if (h as MeshInstance3D).visible:
@@ -423,6 +448,7 @@ static func _hat(skel: Skeleton3D, o: String) -> void:
 	var root := Node3D.new()
 	root.name = "OutfitHat"
 	hat.add_child(root)
+	fit_hat(root, hat)
 	if o in MORE:
 		_more_hat(root, o)
 		FeatHeads.bake(root, "hat " + o)

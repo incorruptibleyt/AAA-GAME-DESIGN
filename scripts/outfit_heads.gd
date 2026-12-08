@@ -48,6 +48,22 @@ const TONES := {
 }
 
 
+## Production lookover (Dec 8): the sculpted Knight's helmet (v700) carries its long plume
+## inside the same mesh, so its bounding box reached 0.3 above the dome and 0.4 behind it,
+## and every piece framed by it (Midnight's brim, Royal's ruff, Yule Knit's ball, the
+## crests) floated over the helmet. The helmet dome alone, measured from the mesh (top 1.12
+## at the middle, 1.12 wide, front edge 0.85, back 0.45 behind the middle), framed the same
+## way as KayKit's helmet (a head about 1.07 of its width tall).
+const SCULPT_BOX := {"knight": AABB(Vector3(-0.56, -0.21, -0.45), Vector3(1.12, 1.33, 1.3))}
+
+
+## The box a head piece or crest is framed by on hero `id`'s own helmet or hood.
+static func head_box(id: String, own: MeshInstance3D) -> AABB:
+	if SCULPT_BOX.has(id) and HeroSculpt.on(id):
+		return SCULPT_BOX[id]
+	return own.mesh.get_aabb()
+
+
 static func _m(o: String, tone: String, rough := 0.55, glow := 0.18) -> Material:
 	return OutfitShapes._m(o, tone, rough, glow)
 
@@ -69,7 +85,7 @@ static func dress(skel: Skeleton3D, key: String, id: String) -> void:
 		return
 	# The head's own frame, as the crests (v668): x across, y up from the top of the helmet
 	# or hood, z to the front; a head 0.9 wide. `hu`: how far down the head goes.
-	var box := own.mesh.get_aabb()
+	var box := head_box(id, own)
 	var fit := box.size.x / 0.9
 	var hu := box.size.y / fit
 	var root := Node3D.new()
@@ -82,6 +98,7 @@ static func dress(skel: Skeleton3D, key: String, id: String) -> void:
 	var b := _m(key, str(t[1]), 0.4, 0.4)
 	var kind: String = PIECE[key]
 	var rogue := id == "rogue"
+	_drop = float(SCULPT_MANTLE_DROP.get(id, 0.0)) if HeroSculpt.on(id) else 0.0
 	match kind:
 		"brim": _brim(root, a, b, hu, key)
 		"mantle": _mantle(root, a, b, hu, key)
@@ -96,7 +113,7 @@ static func dress(skel: Skeleton3D, key: String, id: String) -> void:
 		"plume": _plume(root, a, b, hu)
 	if rogue and kind in ["brim", "spike"]:
 		root.position.y -= 0.1 * fit   # (the hood's point stands above the head)
-	FeatHeads.bake(root, "outfit head %s %s" % [id, key])
+	FeatHeads.bake(root, "outfit head %s %s %s" % [id, key, _drop])
 	OutfitShapes._keep(root)
 
 
@@ -120,8 +137,13 @@ static func _brim(root: Node3D, a: Material, b: Material, hu: float, o: String) 
 ## A mantle from below the ears flaring out over the shoulders round the sides and back, the
 ## face left open, so the head's outline becomes a bell: two tiers of rounded scales (leaves,
 ## bone, mail), or for Royal and Polar Night a thick ruff of fur.
+## (Dec 8) How much lower a mantle sits on a sculpt: the sculpted Knight's round head comes
+## down to his shoulders, so Royal's and Polar Night's ruffs stood beside his cheeks.
+const SCULPT_MANTLE_DROP := {"knight": 0.22, "rogue": 0.14}
+static var _drop := 0.0
+
 static func _mantle(root: Node3D, a: Material, b: Material, hu: float, o: String) -> void:
-	var y0 := -0.62 * hu
+	var y0 := -0.62 * hu - _drop
 	if o == "royal" or o == "polar_night":
 		for i in 13:
 			var ang := lerpf(-2.3, 2.3, i / 12.0)
@@ -304,6 +326,7 @@ static func dress_hat(skel: Skeleton3D, key: String, id: String) -> void:
 	var root := Node3D.new()
 	root.name = "OutfitHeadHat"
 	hat.add_child(root)
+	OutfitShapes.fit_hat(root, hat)
 	var t: Array = HAT_TONES.get(key, ["a", "b"])
 	var a := _m(key, str(t[0]))
 	var b := _m(key, str(t[1]), 0.4, 0.5)
@@ -333,7 +356,10 @@ static func run_brim(hat: Node3D, t: float) -> void:
 	var piece := hat.get_node_or_null("OutfitHeadHat") as Node3D
 	if piece and piece.has_meta("wide"):
 		var s := lerpf(1.0 / 1.45, 1.0, t)
-		piece.scale = Vector3(s, 1.0, s)
+		if not piece.has_meta("fit"):
+			piece.set_meta("fit", piece.scale)   # (Dec 8: the fit to a sculpted hat, OutfitShapes.fit_hat)
+		var f: Vector3 = piece.get_meta("fit")
+		piece.scale = Vector3(s * f.x, f.y, s * f.z)
 		piece.visible = t > 0.02
 
 

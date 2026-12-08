@@ -1470,8 +1470,12 @@ func set_thin(step: int, parts: Array = []) -> void:
 		_thin_list = parts if not parts.is_empty() else Array(_meshes)
 	see_through = step
 	for g in _thin_list:
+		# (production lookover, Dec 8: a hung part freed mid-fade, an elite's crown or sign,
+		# stopped the fade with "Trying to cast a freed object"; look before casting)
+		if not is_instance_valid(g):
+			continue
 		var m := g as MeshInstance3D
-		if m == null or not is_instance_valid(m) or m.mesh == null:
+		if m == null or m.mesh == null:
 			continue
 		if not _solid.has(m):
 			var keep := [m.material_override]

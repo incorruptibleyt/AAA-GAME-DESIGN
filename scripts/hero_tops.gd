@@ -99,6 +99,7 @@ const BROW_Y := 0.74   # (v623: the fur roll over the hood's eye holes, in the h
 
 ## How far behind the chest bone the quiver hangs (the chest bone's -z is the back).
 const QUIVER_BACK := -0.42
+const SCULPT_QUIVER := Vector2(0.8, 0.0)
 const QX := 15.0
 const QZ := -20.0
 
@@ -158,7 +159,7 @@ static func _helm(hat: MeshInstance3D) -> void:
 
 
 ## The outfit helm on the sculpted Barbarian (v709): its scale, and how far down it sits.
-const SCULPT_HELM := Vector2(0.82, -0.056)
+const SCULPT_HELM := Vector2(0.86, -0.16)
 
 ## Which helm each outfit gives the Barbarian (Version 542), in its own colours.
 const BARB_HELM := {"crimson": "plume", "royal": "plume", "gold": "plume", "legend": "plume",
@@ -414,6 +415,14 @@ static func _quiver(chest: Node3D) -> void:
 	var tube := root   # every piece straight under the holder, so they bake into one mesh
 	tube.position = Vector3(0.22, 0.3, QUIVER_BACK)
 	tube.rotation = Vector3(deg_to_rad(QX), 0.0, deg_to_rad(QZ))
+	if HeroSculpt.on("rogue"):
+		# (production lookover, Dec 8: the sculpted Rogue's head is lower and rounder than
+		# KayKit's, so the orange flights stood up over the top of her hood on every look,
+		# a crown of flames from the run camera. Smaller and lower, they show over her
+		# shoulder, beside the hood.)
+		tube.scale *= SCULPT_QUIVER.x
+		tube.position = Vector3(0.3, SCULPT_QUIVER.y, QUIVER_BACK)
+		tube.rotation.z = deg_to_rad(QZ - 12.0)
 	U.cylinder(tube, 0.16, 0.78, leather, Vector3(0, -0.4, 0))
 	U.cylinder(tube, 0.175, 0.07, gold, Vector3(0, 0.3, 0))
 	U.cylinder(tube, 0.175, 0.07, dark, Vector3(0, -0.36, 0))

@@ -778,7 +778,9 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 	style.eye = d.get("ring", Color(0.6, 0.8, 1.0))
 	# How far a halo floats over the hat: high over a wizard's hat, just over a helmet.
 	var wizard: bool = (id == "mage" and head.get("hat", true)) or p.get("head", "") == "wizard"
-	style.hat_h = 0.8 if wizard else 0.42
+	# (Dec 8: the sculpted wizard hat is a quarter shorter than KayKit's; the halo floated
+	# a hand's width over its tip)
+	style.hat_h = (0.56 if HeroSculpt.on("mage") else 0.8) if wizard else 0.42
 	var hold: Dictionary = HOLDS.get(id, {}).get(p.get("hold", ""), {})
 	var xh := extra("hold", p.get("hold", ""))
 	if is_pass(p.get("hold", "")):
@@ -1206,6 +1208,10 @@ const CAP_Y := -0.2
 const CAP_Z := -0.06
 
 ## A crown, horns or a halo on the hero's head.
+const SCULPT_SEAT := 0.1
+## (the Crypt Crown's band is narrower than Bjorn's thick hair, so it sat on top with a gap)
+const SCULPT_CRYPT_SEAT := {"barbarian": 0.12}
+
 static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h := 0.45, style := {}) -> void:
 	if skel.find_bone("head") < 0:
 		return
@@ -1216,6 +1222,12 @@ static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h 
 	# sculpted head the look shrinks to the new head's width; over a hat it stays as it was.)
 	var hold: Node3D = att
 	var fit := 1.0 if hat else HeroSculpt.head_fit(id)
+	# (production lookover, Dec 8: on the sculpts' full hair a crown or circlet stood on the
+	# top of the hair with a gap under it; it sits down into the hair now)
+	if not hat and HeroSculpt.on(id) and kind != "mage_hood" and kind != "skull_helm":
+		y -= SCULPT_SEAT
+		if kind == "crypt_crown":
+			y -= float(SCULPT_CRYPT_SEAT.get(id, 0.0))
 	if fit != 1.0:
 		hold = Node3D.new()
 		hold.name = "HeadFit"
@@ -1313,9 +1325,15 @@ static func _crown(att: Node3D, id: String, y: float, hat: bool) -> void:
 	band.bottom_radius = r
 	band.height = 0.2
 	band.radial_segments = 20
+	# (production lookover, Dec 8: the band was a closed drum, so from the run camera above
+	# the crown was a solid gold disc over the whole head. Open, the hair shows inside it.)
+	band.cap_top = false
+	band.cap_bottom = false
 	var bm := MeshInstance3D.new()
 	bm.mesh = band
-	bm.material_override = gold
+	var inside := gold.duplicate() as StandardMaterial3D
+	inside.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bm.material_override = inside
 	bm.position = Vector3(0, base + 0.1, 0)
 	att.add_child(bm)
 	# (Version 175: emeralds, not rubies. Red-pink is the colour of danger in this game.)
