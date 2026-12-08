@@ -32,6 +32,11 @@ static var _blade_shader: Shader
 
 
 ## The hunt's tier (the Blood Moon run's Queen fights like tier II).
+## Version 730 balance patch: run reports Nov 25 - Dec 2 show 14 deaths to the Queen in her
+## boss room, each in only 4-8 hits (one of every three deaths in the game). Her hits are a
+## fifth softer; her moves and their warnings are unchanged.
+const HIT_SCALE := 0.8
+
 func _tier() -> int:
 	return Game.event_tier if Game.event == "hunt" else 2
 
@@ -42,7 +47,7 @@ func _setup() -> void:
 	init_health(620.0)
 	drop_chance = 0.0
 	move_speed = 1.4
-	contact_damage = 16.0
+	contact_damage = 16.0 * HIT_SCALE
 	radius = 1.1
 	center_height = 1.9
 	knockback_scale = 0.05
@@ -266,7 +271,7 @@ class Blade extends Node3D:
 				else:
 					_hit_out = true
 				Game.hit_source = BloodQueen.DISPLAY_NAME
-				hero.take_damage(12.0, d, 6.0)
+				hero.take_damage(12.0 * HIT_SCALE, d, 6.0)
 
 
 # ---------------------------------------------------------------- Moonbeams
@@ -380,7 +385,7 @@ class Beams extends Node3D:
 			if off < WIDTH * 0.5 + hero.radius * 0.5:
 				_cool = 0.7
 				Game.hit_source = BloodQueen.DISPLAY_NAME
-				hero.take_damage(14.0, p, 5.0)
+				hero.take_damage(14.0 * HIT_SCALE, p, 5.0)
 				Fx.magic(hero.center(), Color(1.0, 0.3, 0.2), 10)
 				break
 
@@ -419,7 +424,7 @@ func _rain_hit(at: Vector3) -> void:
 	d.y = 0.0
 	if d.length() < 1.15 + hero.radius * 0.5:
 		Game.hit_source = DISPLAY_NAME
-		hero.take_damage(13.0, d, 6.0)
+		hero.take_damage(13.0 * HIT_SCALE, d, 6.0)
 
 
 # ---------------------------------------------------------------- Bat Storm
@@ -496,7 +501,7 @@ func _eclipse_move() -> void:
 	Game.set_eclipse(false)
 	_eclipse = false
 	_stunned = STUN
-	contact_damage = 16.0
+	contact_damage = 16.0 * HIT_SCALE
 	if _bats:
 		_bats.visible = true
 	_ghost(0.0)

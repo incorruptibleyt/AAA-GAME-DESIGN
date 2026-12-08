@@ -630,6 +630,10 @@ func _build_words() -> void:
 	add_child(_story)
 
 
+var _story_for := -1.0
+var _story_w := 0.0
+
+
 func _lay_words() -> void:
 	var vs := size if size.x > 2.0 else get_viewport_rect().size
 	var bar := vs.y * 0.085
@@ -646,7 +650,11 @@ func _lay_words() -> void:
 	_title.scale = Vector2.ONE * fit * _slam()
 	_sub.size = _sub.get_minimum_size()
 	_sub.position = Vector2((vs.x - _sub.size.x) * 0.5, vs.y * 0.2 + _title.size.y * 0.5 * fit + 6.0)
-	_story.size = Vector2(minf(vs.x - 80.0, 860.0), 0)
+	# (v730: an even split, "...Blood Moon Queen / wakes." left one word on its own line)
+	if _story_for != vs.x:
+		_story_for = vs.x
+		_story_w = Hud.balance(_story, minf(vs.x - 80.0, 860.0))
+	_story.size = Vector2(_story_w, 0)
 	_story.size.y = _story.get_minimum_size().y
 	_story.position = Vector2((vs.x - _story.size.x) * 0.5, vs.y - bar * 1.4 * 0.5 - _story.size.y * 0.5)
 

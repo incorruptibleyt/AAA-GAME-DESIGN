@@ -4564,7 +4564,9 @@ func _build_pass() -> void:
 	plate.add_child(words)
 	_pass_deal = _deal_ribbon(24)
 	words.add_child(_centered(_pass_deal))
-	words.add_child(label("CRYPT PASS", 48, GOLD))
+	var pass_title := label("CRYPT PASS", 48, GOLD)
+	pass_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	words.add_child(pass_title)
 	var twice := label("TWICE THE CRYPT", 24, Color(1.0, 0.55, 0.3))
 	twice.autowrap_mode = TextServer.AUTOWRAP_OFF
 	chunky(twice.label_settings)
@@ -5074,8 +5076,12 @@ func _fit_pass() -> void:
 		_pass_hero.min_half_w = 0.55
 		_pass_hero.view_h = 0.0
 		var hh := clampf(200.0 + (spare - 30.0) * 0.6, 200.0, 300.0)
-		_pass_hero.custom_minimum_size = Vector2(hh * 0.86, hh)
-		_pass_hero.fit_to(Vector2(hh * 0.86, hh))
+		# (v730: no wider than 190, so the plate keeps room for CRYPT PASS on one line; once
+		# owned, a tall phone's spare height made the hero 258 wide and the title broke in two)
+		var hw := minf(hh * 0.86, 190.0)
+		hh = minf(hh, hw / 0.86 + 20.0)
+		_pass_hero.custom_minimum_size = Vector2(hw, hh)
+		_pass_hero.fit_to(Vector2(hw, hh))
 		_pass_hero.visible = true
 		_pass_dress_hero()
 		spare = room - _pass_col.get_combined_minimum_size().y
@@ -5098,7 +5104,14 @@ func _pass_dress_hero() -> void:
 	var kit := {}
 	for slot: String in HeroStyle.PASS_SLOTS:
 		kit[slot] = HeroStyle.pass_key(slot)
-	_pass_hero.show_hero(HeroStyle.dressed(Heroes.get_hero(Heroes.selected(cfg)), kit))
+	# (Version 730: before you own the Pass, Hollis stands there: the hero you get with it)
+	var id := Heroes.selected(cfg)
+	if not Store.owned(cfg):
+		for h: Dictionary in Heroes.LIST:
+			if h.get("pass", false):
+				id = str(h.id)
+				break
+	_pass_hero.show_hero(HeroStyle.dressed(Heroes.get_hero(id), kit))
 	_pass_hero.set_active(true)
 
 
@@ -5380,12 +5393,24 @@ func _build_omens() -> void:
 	col.add_child(label("CHOOSE AN OMEN", 44, Color(0.95, 0.4, 0.42)))
 	_omen_info = label("", 20, Color(1, 0.9, 0.8))
 	col.add_child(_omen_info)
+	var gap_top := Control.new()
+	gap_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap_top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(gap_top)
 	_omen_rows = VBoxContainer.new()
 	_omen_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_omen_rows.add_theme_constant_override("separation", 12)
+	_omen_rows.add_theme_constant_override("separation", 16)
 	col.add_child(_omen_rows)
+	# (v730: "Your Omens" under the rules, not under the cards: on a tall phone it sat on the
+	# blood seal drawn at the foot of the screen)
 	_omen_have = label("", 17, Color(0.75, 0.72, 0.8))
 	col.add_child(_omen_have)
+	col.move_child(_omen_have, _omen_info.get_index() + 1)
+	var gap_low := Control.new()   # (v730: the cards in the middle of the screen, not its top half)
+	gap_low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap_low.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap_low.size_flags_stretch_ratio = 1.4
+	col.add_child(gap_low)
 	var back := button("BACK", 24)
 	back.pressed.connect(func(): show_omens(false))
 	_frame(_omen_box, col, back)
@@ -5406,10 +5431,43 @@ func show_omens(v: bool, choices := [], next_loop := 2, have := "") -> void:
 	for o: Dictionary in choices:
 		# v241: the rule Omens say more, so their line breaks (an unbroken line widened the
 		# whole screen past the phone's edge).
-		var text := _break_line(Loops.words(o), 34)
-		var b := button("%s  ·  +%d%% score\n%s" % [o.title, roundi(Loops.OMEN_SCORE * 100.0), text], 22, Color(0.16, 0.06, 0.09, 0.98), Color(0.95, 0.4, 0.42, 0.8))
-		b.custom_minimum_size = Vector2(0, 92 + 28 * text.count("\n"))
+		# (Version 730, production lookover polish: a card with its own sigil, the name in
+		# big letters and the rule under it; the three plain text buttons sat in the top
+		# half of an empty screen)
+		var b := button("", 22, Color(0.16, 0.06, 0.09, 0.98), Color(0.95, 0.4, 0.42, 0.8))
+		b.custom_minimum_size = Vector2(0, 128)
 		b.pressed.connect(func(): omen_picked.emit(o.id))
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 14)
+		full(row)
+		row.offset_left = 14
+		row.offset_right = -14
+		row.offset_top = 10
+		row.offset_bottom = -10
+		b.add_child(row)
+		var sigil := OmenSigil.new()
+		sigil.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sigil.show_for(str(o.id))
+		row.add_child(sigil)
+		var words := VBoxContainer.new()
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_theme_constant_override("separation", 2)
+		row.add_child(words)
+		var title_l := label(str(o.title).to_upper(), 24, Color(1.0, 0.86, 0.7))
+		title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		chunky(title_l.label_settings)
+		words.add_child(title_l)
+		var tag := label("+%d%% score" % roundi(Loops.OMEN_SCORE * 100.0), 17, Color(1.0, 0.6, 0.35))
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		words.add_child(tag)
+		var rule := label(Loops.words(o), 19, Color(0.95, 0.9, 0.86))
+		rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rule.custom_minimum_size.x = 120
+		words.add_child(rule)
 		_omen_rows.add_child(b)
 	_omen_have.text = "Your Omens: " + have if have != "" else "No Omens yet"
 

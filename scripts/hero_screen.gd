@@ -628,7 +628,7 @@ func _refresh() -> void:
 	if r.mastery > 0:
 		bits.append("Best Curse Level beaten: %d" % r.mastery)
 	if not r.unlocked and Heroes.pass_only(str(r.id)):
-		bits.append("Only with the Crypt Pass" + (" · TRY FREE once" if r.trial else ""))
+		bits.append("Crypt Pass hero" + (" · TRY FREE once" if r.trial else ""))
 	elif not r.unlocked:
 		bits.append("Locked · or get every hero with the Crypt Pass")
 	_badge.label_settings.font_color = Hud.GOLD
