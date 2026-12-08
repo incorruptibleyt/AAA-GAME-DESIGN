@@ -945,9 +945,10 @@ func _special_land(at: Vector3) -> void:
 	_payoff_landed = _payoff_id
 	Game.hit_stop(0.08)
 	Game.shake(0.55)
-	# (v683: the spin and the volley land a blink after the cast; the bodies glow white-hot
-	# now, so their white flash over the whole picture is lighter)
-	Game.hud.flash(Color(1, 1, 1), 0.3 if hero_id == "knight" or hero_id == "mage" else 0.18)
+	# Version 723 (review of 708, fix 4: "one knockout frame, not a white wash"): the screen's
+	# edges drop dark for a blink as it lands, so the lit blow and the bodies thrown out of it
+	# read bright in the middle (a white flash over the whole picture turned the pack chalky).
+	Game.hud.knockout(1.0, 0.12 if hero_id == "knight" or hero_id == "mage" else 0.08)
 	# (v612, review of 609 fix 1: the camera pulls BACK on the impact, so the whole radius and
 	# the bodies thrown out of it are in the picture; the v604 push-in cut them off)
 	Game.camera_wide(0.75, 0.32)
@@ -978,7 +979,7 @@ const VOLLEY_MARK_LIFE := 1.4   # v683: how long the knife cuts stay in the floo
 ## v696 (review of 686, fix 3): the share of health a knife takes at least (Enemy.special_share;
 ## halved for an elite, a quarter of its health a knife; a plain skeleton is pinned instead)
 const VOLLEY_SHARE := 0.5
-const PIN_TIME := 0.3   # game seconds a pinned skeleton stands before it shatters
+const PIN_TIME := 0.22   # game seconds a pinned skeleton stands before it shatters (v723: 0.3; kills inside half a second)
 
 ## Version 696 (12-critic review of 686, fix 3: "the Volley's knives hit for 1.4x a shot, so
 ## all six health bars stay near 85%"; "the Volley pins skeletons before they shatter"): a knife
@@ -1033,8 +1034,8 @@ func _payoff_begin(lasts: float) -> void:
 	# (v683, review of 662 fix 6: "Whirlwind's flash turns the pack chalky grey": the spin and
 	# the volley land in the same instant they are cast, so their one white flash is the
 	# landing's (_special_land); two at once washed the whole picture out)
-	if hero_id == "knight" or hero_id == "mage":
-		Game.hud.flash(Color(1, 1, 1), 0.42)
+	# (v723, review of 708 fix 4: no white flash at the cast; the landing's knockout frame,
+	# _special_land, is the one screen beat)
 	get_tree().create_timer(lasts + (0.08 if hero_id == "mage" else 0.3), false).timeout.connect(func():
 		if id != _payoff_id or dead:
 			return
@@ -1603,7 +1604,7 @@ const METEOR_FROM := Vector3(-1.6, 5.6, -1.4)   # where it falls from, seen from
 ## "the first meteor lands by 0.5 s"): a shorter warning and a faster fall (0.1 and 0.34 before).
 const BIG_WARN := 0.06
 const METEOR_GAP := 2.3   # v663: the great rock lands at least this far from the Mage
-const BIG_FALL := 0.24
+const BIG_FALL := 0.18   # (v723, review of 708 fix 4: 0.24; the rock is down by 0.4 s after the release)
 const BIG_R := 3.3
 const BIG_SIZE := 2.5
 const SHARD_R := 1.9
@@ -1772,7 +1773,7 @@ func _rock_lands(spot: Vector3, reach: float, mult: float, big: bool) -> void:
 	if Game._high_graphics and big:
 		Fx.dust(spot, 12)
 	if big:
-		Game.hud.flash(Color(1, 1, 1), 0.22)   # (v406: it lands with a white flash)
+		Game.hud.knockout(0.85, 0.1)   # (v723: it lands with the knockout frame, not a white flash)
 		Sfx.play("boom", 0.8)
 		Game.shake(0.5)
 	else:
@@ -2299,6 +2300,7 @@ func _whirlwind(delta: float) -> void:
 				# (v604, review of 598 fix 6: "pulls them in and flings them out": the fling is
 				# the spin's real impact, so it freezes a blink and the camera punches in)
 				Game.hit_stop(0.07)
+				Game.hud.knockout(0.8, 0.08)   # (v723: the last blast's own knockout frame)
 				Game.camera_wide(0.7, 0.3)   # (v612: back, so the ring of bodies thrown out is seen)
 				Fx.impact(center(), Color(1.0, 0.96, 0.85), 2.6)
 				Fx.dust_ring(global_position, Color(0.78, 0.72, 0.66, 0.75), WHIRL_R + 1.0)
@@ -2407,7 +2409,7 @@ func _whirl_suck() -> void:
 ## the start of the spin, not only at its end.
 const WHIRL_FLING_R := 1.9
 ## v683: the spin's throws in metres (the opening fling, each bat out of the blades, the last
-## blast), what each blow does (times her damage), and the held swing of its wind-up.
+## blast), what each blow does (times his damage), and the held swing of its wind-up.
 const WHIRL_TOSS := 1.8
 const WHIRL_BAT_TOSS := 1.5
 const WHIRL_END_TOSS := 2.2
@@ -2416,7 +2418,7 @@ const WHIRL_BAT_HIT := 0.5     # (0.75 a tick before)
 const WHIRL_END_HIT := 1.0     # (1.2 before)
 ## v696 (review of 686, fix 3): the shares of a plain skeleton's health each blow takes; the
 ## spin wears the pack down and its last blast (share 1) finishes it.
-const WHIRL_BAT_SHARE := 0.16
+const WHIRL_BAT_SHARE := 0.34   # (v723: 0.16; a skeleton batted three times in a lap breaks)
 const WHIRL_FLING_SHARE := 0.3
 ## v696: the spin's last half second drags the whole pack in hard (the finisher's spiral)
 const WHIRL_GATHER := 0.55
@@ -2533,7 +2535,10 @@ func _whirl_fling() -> void:
 		# (v683, review of 662 fix 6: "Whirlwind throws the pack off screen by +0.45 s": the
 		# blow's shove, x2.4 and x1.4, threw them 20-30 m; now a set throw that lands each
 		# just outside the spin, in the picture, for the spin to drag back in)
-		_special_hit(a, damage * WHIRL_FLING_HIT, global_position, 0.0, WHIRL_FLING_SHARE)
+		# (v723, review of 708 fix 4: "kills inside half a second": the blades' first sweep
+		# finishes each plain skeleton they touch; the ring further out is thrown and hurt)
+		var inside := out.length() < WHIRL_R + a.radius
+		_special_hit(a, damage * WHIRL_FLING_HIT, global_position, 0.0, 1.0 if inside else WHIRL_FLING_SHARE)
 		if not is_instance_valid(a) or a.dead or not a is Enemy or (a as Enemy).is_boss:
 			continue
 		var e := a as Enemy

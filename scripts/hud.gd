@@ -7233,6 +7233,47 @@ func special_edge(col: Color, strength := 0.85) -> void:
 	_special_tw.tween_property(_special_edge, "modulate:a", 0.0, 0.6)
 
 
+## Version 723 (review of 708, fix 4: "a knockout frame, not a white wash"): the moment a
+## special lands the screen's edges drop to near black for a blink and ease back, so the
+## lit blow and the bodies it throws stand out bright in the middle. It replaces the white
+## flash the specials used, which turned the pack chalky grey. It eases out in real time
+## (the landing's freeze doesn't stretch it) and softer with Flashes turned down.
+var _knockout: TextureRect
+var _knockout_tw: Tween
+
+func knockout(strength := 1.0, hold := 0.1) -> void:
+	if _knockout == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0))
+		g.set_color(1, Color(0, 0, 0, 0.86))
+		g.add_point(0.42, Color(0, 0, 0, 0))
+		g.add_point(0.72, Color(0, 0, 0, 0.5))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 1.0)
+		t.width = 128
+		t.height = 128
+		_knockout = TextureRect.new()
+		_knockout.texture = t
+		_knockout.stretch_mode = TextureRect.STRETCH_SCALE
+		_knockout.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_knockout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		full(_knockout)
+		add_child(_knockout)
+		move_child(_knockout, _flash.get_index())   # (under the flash and every button)
+	_knockout.visible = true
+	_knockout.modulate.a = clampf(strength, 0.0, 1.0) * lerpf(0.5, 1.0, Game.flash_scale)
+	if _knockout_tw:
+		_knockout_tw.kill()
+	_knockout_tw = create_tween()
+	_knockout_tw.set_ignore_time_scale(true)
+	_knockout_tw.tween_interval(hold)
+	_knockout_tw.tween_property(_knockout, "modulate:a", 0.0, 0.32).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_knockout_tw.tween_callback(func(): _knockout.visible = false)
+
+
 ## A quick white (or coloured) flash over the whole screen.
 ## Flashes are softer with Screen shake reduced or off, for anyone who finds them too much.
 func flash(col := Color(1, 1, 1), strength := 0.6) -> void:
