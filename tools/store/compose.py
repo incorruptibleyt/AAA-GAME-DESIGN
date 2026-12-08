@@ -38,7 +38,7 @@ SHOTS = [
     ("places", "TEN DEADLY PLACES", "Crystal mines, lava halls, sunken vaults"),
     ("dodge", "DASH AND STRIKE BACK", "Read the warnings, dodge, hit hard"),
     ("special", "HUGE SPECIALS", "Meteor, Whirlwind, Chain Slam and more"),
-    ("pass", "THE CRYPT PASS", "Pay once: 5 more places, yours forever"),
+    ("pass", "THE CRYPT PASS", "Five more places, five more bosses"),
 ]
 
 
