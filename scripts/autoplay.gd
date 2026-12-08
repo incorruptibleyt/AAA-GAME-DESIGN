@@ -92,6 +92,7 @@ var _props := false
 ## "bigshots": draw the 3D at half size between pictures, so a 1080 x 1920 window plays
 ## fast enough to reach the blessing and door screens (store screenshots).
 var _big_shots := false
+var _shot_gap := 4.0   # shotgap=<s>: seconds between run pictures (v730: store screenshots)
 var _title_shot := false
 var _share := false
 var _bank := false
@@ -210,6 +211,8 @@ func _ready() -> void:
 		elif a == "newfoes":
 			gallery = true
 			_new_foes = true
+		elif a.begins_with("shotgap="):
+			_shot_gap = float(a.substr(8))
 		elif a == "bigshots":
 			_big_shots = true
 			get_viewport().scaling_3d_scale = 0.5
@@ -530,7 +533,7 @@ func _process(delta: float) -> void:
 		if shots_dir != "" and Game.state == Game.State.PLAYING and Room.current and Room.current.door_open:
 			_next_shot = _t + 0.3   # catch the exit arrow right after a blessing
 	if shots_dir != "" and _t > _next_shot and Game.state == Game.State.PLAYING:
-		_next_shot = _t + 4.0
+		_next_shot = _t + _shot_gap
 		_shot()
 
 	if shots_dir != "" and _perfect_shots < 2 and Game.hud._callout_time > 0.85:

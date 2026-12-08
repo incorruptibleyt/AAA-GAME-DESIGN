@@ -103,15 +103,15 @@ This link is pinned to one saved version of the policy, so it keeps working even
 ## Graphics (tap a link on your phone to download)
 
 - App icon, 512 x 512: [icon-512.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-j5ioix/store/icon-512.png)
-- Feature graphic, 1024 x 500 (the Crypt King since version 116): [feature-1024x500.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-b8w5ks/store/feature-1024x500.png)
-- Phone screenshots, 1080 x 1920, all 8 in this order (Play allows up to 8; these replace the old 6):
-    1. [screenshot-1.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-b8w5ks/store/screenshot-1.png): Chain your kills
-    2. [screenshot-2.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-b8w5ks/store/screenshot-2.png): Dash through danger
-    3. [screenshot-3.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-b8w5ks/store/screenshot-3.png): Fight giant bosses (Cinder Colossus)
-    4. [screenshot-4.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-b8w5ks/store/screenshot-4.png): A new build every run
-    5. [screenshot-5.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-b8w5ks/store/screenshot-5.png): Outsmart the Lich
-    6. [screenshot-6.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-b8w5ks/store/screenshot-6.png): The Drowned Vault (Crypt Pass, Tidecaller)
-    7. [screenshot-7.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-b8w5ks/store/screenshot-7.png): The Crypt King set (Crypt Pass, on the Style screen; new in version 116)
-    8. [screenshot-8.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-b8w5ks/store/screenshot-8.png): Earn 20 Feats (a Feat's reveal; new in version 116)
+- Feature graphic, 1024 x 500 (version 731, Dec 8 2026: painted cover of the 5 heroes and the Crypt King): [feature-1024x500.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/feature-1024x500.png)
+- Phone screenshots, 1080 x 1920, all 8 in this order (version 731, Dec 8 2026, the sculpted heroes):
+    1. [screenshot-1.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-1.png): Lash the horde (Hollis the Warden's Chain Slam)
+    2. [screenshot-2.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-2.png): Five heroes (Sir Bram, Bjorn, Quill, Wren, Hollis)
+    3. [screenshot-3.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-3.png): Fight giant bosses (Bjorn's Whirlwind on the Star Eater)
+    4. [screenshot-4.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-4.png): Chain your kills (a 532 hit at x2.7)
+    5. [screenshot-5.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-5.png): Ten deadly places (Wren in the Amethyst Mine)
+    6. [screenshot-6.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-6.png): Dash and strike back (Sir Bram against the Tidecaller)
+    7. [screenshot-7.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-7.png): Huge specials (Quill's Meteor)
+    8. [screenshot-8.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-8.png): The Crypt Pass (the Pass page)
 
-The icon, banner and screenshots are made by tools/store/render_art.gd and tools/store/compose.py.
+The icon is made by tools/store/render_art.gd; the screenshots by tools/store/compose.py (shots from the autoplay robot at 1080x1920 with `bigshots shotgap=`, the heroes panel by tools/store/heroes5.py); the feature graphic by tools/store/feature_ai.py from store/src/cover_ai.jpg (Nano Banana 2.1 painting).

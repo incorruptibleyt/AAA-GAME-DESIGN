@@ -29,16 +29,16 @@ GOLD = (255, 205, 110)
 EMBER = (255, 120, 40)
 NIGHT = (24, 16, 38)
 
-# (screenshot, caption, sub-caption). The chain comes first: it's the game's name.
+# (screenshot, caption, sub-caption). Version 731 (Dec 8 2026): new shots of the sculpted heroes.
 SHOTS = [
-    ("ember", "CHAIN YOUR KILLS", "The higher the chain, the harder you hit"),
-    ("dodge", "DASH THROUGH DANGER", "Perfect dodges slow time and shatter shots"),
-    ("colossus", "FIGHT GIANT BOSSES", "Four bosses, each with its own tricks"),
-    ("blessings", "A NEW BUILD EVERY RUN", "Fire, frost, bolts and bone blessings"),
-    ("lich", "OUTSMART THE LICH", "Read the warnings, dash, strike back"),
-    ("tide", "THE DROWNED VAULT", "Crypt Pass: face the Tidecaller below"),
-    ("mastery", "MASTER YOUR HEROES", "30 looks to unlock for every hero"),
-    ("daily", "A NEW CRYPT EVERY DAY", "The same rooms for everyone, then share"),
+    ("chain", "LASH THE HORDE", "Hollis the Warden whips a whole pack"),
+    ("heroes", "FIVE HEROES", "Each one fights in their own way"),
+    ("boss", "FIGHT GIANT BOSSES", "Every place ends with its own boss"),
+    ("combo", "CHAIN YOUR KILLS", "Keep the chain alive and hit harder"),
+    ("places", "TEN DEADLY PLACES", "Crystal mines, lava halls, sunken vaults"),
+    ("dodge", "DASH AND STRIKE BACK", "Read the warnings, dodge, hit hard"),
+    ("special", "HUGE SPECIALS", "Meteor, Whirlwind, Chain Slam and more"),
+    ("pass", "THE CRYPT PASS", "Pay once: 5 more places, yours forever"),
 ]
 
 
