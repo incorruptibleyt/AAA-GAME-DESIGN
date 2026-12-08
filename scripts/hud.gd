@@ -5280,6 +5280,9 @@ func _build_omens() -> void:
 ## choices: three Omens ({id, title, text}); `have` lists the Omens already in play.
 func show_omens(v: bool, choices := [], next_loop := 2, have := "") -> void:
 	_omen_box.visible = v
+	if v and _coins_box:   # (the coin count, drawn over overlays, sat on the title; the game may be paused here)
+		_coins_box.modulate.a = 0.0
+		_coins_box.visible = false
 	if not v:
 		return
 	_omen_info.text = "Loop %d. Omens stack, and each adds +%d%% score.\nIn between loops: full health and +%d rerolls." % [next_loop,
@@ -5995,7 +5998,9 @@ func _process(delta: float) -> void:
 			_coins_last = _coin_label.text
 			_coins_quiet = 0.0
 		_coins_quiet += delta
-		var coins_want := 0.0 if _boss_box.visible or (_coins_quiet > QUIET_AFTER and Game.state == Game.State.PLAYING) \
+		# (production lookover, Dec 8: the coin count, drawn over overlays, sat on the
+		# "CHOOSE AN OMEN" title between loops)
+		var coins_want := 0.0 if _boss_box.visible or _omen_box.visible or (_coins_quiet > QUIET_AFTER and Game.state == Game.State.PLAYING) \
 				or (_slot_a > 0.05 and _chain_pill.position.x < -10.0) else 1.0   # (v717: a long fight word slides the plate over them)
 		if _coins_fit != _coin_label.text:
 			# (v614: a long count shrinks to fit its slot, clear of the chain's)
@@ -6004,6 +6009,8 @@ func _process(delta: float) -> void:
 			var cw: float = cf.get_string_size(_coins_fit, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 			_coin_label.label_settings.font_size = clampi(floori(24.0 * minf(1.0, 58.0 / maxf(cw, 1.0))), 15, 24)
 		_coins_box.modulate.a = move_toward(_coins_box.modulate.a, coins_want, delta * (4.0 if coins_want > 0.0 else 2.0))
+		if _omen_box.visible:
+			_coins_box.modulate.a = 0.0
 		_coins_box.visible = _coins_box.modulate.a > 0.01
 	# Version 614 (review of 609, fix 2: "F9 · Room 1/5 stays up every frame"): the floor and
 	# room plate shows at the room's start, then steps out of the fight.
