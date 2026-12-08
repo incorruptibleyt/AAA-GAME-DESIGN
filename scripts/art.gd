@@ -19,6 +19,7 @@ const TORCH := "torch_mounted"
 ## File-name alternatives, best first (KayKit renamed some files between versions).
 const ALIASES := {
 	"Rogue_Hooded": ["Rogue_Hooded", "Rogue"],
+	"Warden": ["Rogue_Hooded", "Rogue"],   # (v729: the Chain Warden, HeroSculpt.as_warden)
 	"barrel_large": ["barrel_large", "barrel"],
 	"crates_stacked": ["crates_stacked", "box_stacked", "crate"],
 	"torch_mounted": ["torch_mounted", "torch_lit", "torch"],
@@ -74,6 +75,8 @@ static func get_model(key: String) -> PackedScene:
 				break
 	if scene:
 		_share_textures(scene)
+		if key == "Warden":
+			scene = HeroSculpt.as_warden(scene)
 		scene = HeroSculpt.dressed(key, scene)   # (v700: the sculpted heroes, hero_sculpt.gd)
 	_cache[key] = scene
 	return scene

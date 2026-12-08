@@ -818,7 +818,7 @@ class Swatch extends Control:
 			"outfit":
 				var o: Dictionary = HeroStyle.OUTFITS.get(k, {})
 				a = o.get("a", HeroStyle.CLASSIC_OUTFIT.get(id, Color.GRAY))
-				var bb = o.get("armor") if id == "knight" else (o.get("leather") if id == "rogue" else o.get("b"))
+				var bb = o.get("armor") if id == "knight" else (o.get("leather") if id in ["rogue", "warden"] else o.get("b"))
 				b = bb if bb != null else HeroStyle.CLASSIC_TRIM.get(id, Color.GRAY)
 				pat = int(o.get("pat", 0))   # the Legend road outfits (Diamond, Mythic, Legend)
 				if pat > 0:
@@ -836,9 +836,9 @@ class Swatch extends Control:
 				a = aura.get("ink", Color(0.35, 0.32, 0.4))
 				b = aura.get("spark", Color(0.5, 0.48, 0.55))
 			"head":
-				shape = k if k != "" else {"rogue": "hood", "knight": "helm", "barbarian": "bear", "mage": "wizard"}.get(id, "hood")
+				shape = k if k != "" else {"rogue": "hood", "knight": "helm", "barbarian": "bear", "mage": "wizard", "warden": "bare"}.get(id, "hood")
 			"hold":
-				shape = k if k != "" else {"rogue": "crossbow", "knight": "sword_shield", "barbarian": "axe", "mage": "staff"}.get(id, "")
+				shape = k if k != "" else {"rogue": "crossbow", "knight": "sword_shield", "barbarian": "axe", "mage": "staff", "warden": "chain"}.get(id, "")
 				# A weapon finish (version 172): the weapon it is worn on, in the finish's colours.
 				var h: Dictionary = HeroStyle.HOLDS.get(id, {}).get(k, HeroStyle.extra(s, k))
 				if HeroStyle.is_pass(k):
@@ -846,9 +846,9 @@ class Swatch extends Control:
 					shine = true
 				finish = str(h.get("finish", ""))
 				if finish != "":
-					var grand := {"rogue": "heavy", "knight": "greatsword", "barbarian": "great_axe", "mage": "staff"}
-					var by := {"frostforged": {"rogue": "heavy", "knight": "badge", "barbarian": "twin_axes", "mage": "staff"},
-						"emberforged": {"rogue": "twin_knives", "knight": "greatsword", "barbarian": "great_axe", "mage": "open_tome"}}
+					var grand := {"rogue": "heavy", "knight": "greatsword", "barbarian": "great_axe", "mage": "staff", "warden": "chain"}
+					var by := {"frostforged": {"rogue": "heavy", "knight": "badge", "barbarian": "twin_axes", "mage": "staff", "warden": "chain"},
+						"emberforged": {"rogue": "twin_knives", "knight": "greatsword", "barbarian": "great_axe", "mage": "open_tome", "warden": "hook"}}
 					shape = str(by.get(k, grand).get(id, ""))
 					# v228: the Mage's forged, gilded and void weapons have their own shapes (ForgedArms).
 					if id == "mage":

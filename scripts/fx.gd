@@ -253,7 +253,7 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 	var p := sparkle_trail(color)
 	# Round sparks for the Rogue's wisps and the Barbarian's embers, four-pointed glints for
 	# the Knight's motes and the Mage's stars.
-	var shape := "dot" if kind in ["wisps", "embers", "souls", "skulls", "snow", "fireflies", "wisp", "blades", "bonechain"] else ("soft" if kind == "bubbles" else "glint")
+	var shape := "dot" if kind in ["wisps", "embers", "souls", "skulls", "snow", "fireflies", "wisp", "blades", "bonechain", "gaol", "rust"] else ("soft" if kind == "bubbles" else "glint")
 	p.mesh = _shaped(shape)
 	p.color = Color(color, 0.85 if kind in ["wisps", "snow", "blades"] else (0.45 if kind in ["souls", "skulls"] else (0.8 if kind == "bubbles" else 1.0)))
 	var run := size > 1.2   # (hero.gd draws a run's aura at 1.4: seen from far above, kept fainter)
@@ -295,6 +295,20 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.72
 			p.emission_ring_inner_radius = 0.5
 			p.position = Vector3(0, 0.3, 0)
+		"rust":
+			# v729, the Warden's trail: sparks struck off iron, kicked out low and falling fast.
+			p.amount = 18
+			p.lifetime = 0.5
+			p.spread = 70.0
+			p.direction = Vector3(0, 1, 0)
+			p.initial_velocity_min = 1.4
+			p.initial_velocity_max = 2.4
+			p.gravity = Vector3(0, -7.0, 0)
+			p.scale_amount_min = 0.1
+			p.scale_amount_max = 0.18
+			p.emission_ring_radius = 0.7
+			p.emission_ring_inner_radius = 0.6
+			p.position = Vector3(0, 0.15, 0)
 		"regal":
 			# The Crypt King: big gold glints rising slowly in a wide ring, and hanging behind.
 			p.amount = 10   # (16, up to 0.95 before v142: a gold haze over the hero in fights)
@@ -569,6 +583,23 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			ch.position = Vector3(0, -0.5, 0)
 			ch.material_override.set_shader_parameter("demo", 0.0 if run else 1.0)
 			p.add_child(ch)
+		"gaol":
+			# v729, Gaoler, the Warden: two rings of iron chain circling him the opposite ways,
+			# their links lit in his colour (Fx.gaol), and sparks shaken off them.
+			p.amount = 10
+			p.lifetime = 0.7
+			p.spread = 180.0
+			p.initial_velocity_min = 0.3
+			p.initial_velocity_max = 0.8
+			p.gravity = Vector3(0, -2.0, 0)
+			p.scale_amount_min = 0.14
+			p.scale_amount_max = 0.24
+			p.emission_ring_radius = 0.95
+			p.emission_ring_inner_radius = 0.8
+			p.position = Vector3(0, 0.9, 0)
+			var g := gaol(Color(color, 1.0), 0.95 * size, 0.55 if run else 1.0)
+			g.position = Vector3(0, -0.9, 0)
+			p.add_child(g)
 		"orrery":
 			# Starsage, the Mage: gold stars running round two tilted rings that turn round
 			# her, like the planets in an orrery (Fx.orrery).
@@ -1055,7 +1086,7 @@ void fragment() {
 ## Rogue's knife a stab with a glint across it. White-hot middle, the shot's colour round it,
 ## a dark ink edge so it reads on any floor. Turned to the way the shot flew (the angle rides
 ## in the quad's unused depth scale, see the shader).
-const MARK_KIND := {"knight": 0, "barbarian": 1, "mage": 2, "rogue": 3}
+const MARK_KIND := {"knight": 0, "barbarian": 1, "mage": 2, "rogue": 3, "warden": 1}
 static var _mark_sh: Shader
 static var _mark_mats := {}
 static var _marks: Array = []
@@ -1875,6 +1906,76 @@ static func bone_chain(radius: float, height: float, size: float, count: int) ->
 	return mi
 
 
+## v729: the Warden's level-20 aura, two rings of chain links turning round him (a 3D link
+## each, placed and turned by the shader, so the rings cost two draws and no script).
+const GAOL_CODE := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 ink : source_color;
+uniform float radius = 0.95;
+uniform float height = 0.9;
+uniform float count = 18.0;
+uniform float speed = 0.6;
+uniform float power = 1.0;
+void vertex() {
+	float i = INSTANCE_CUSTOM.r;
+	float a = i / count * 6.2831853 + TIME * speed;
+	vec3 v = VERTEX;
+	// every other link turned a quarter round the chain's line (its local z)
+	if (mod(i, 2.0) > 0.5) { v = vec3(v.y, -v.x, v.z); }
+	vec3 t = vec3(-sin(a), 0.0, cos(a));   // along the ring
+	vec3 n = vec3(cos(a), 0.0, sin(a));
+	vec3 up = vec3(0.0, 1.0, 0.0);
+	vec3 w = n * v.x + up * v.y + t * v.z;
+	VERTEX = w + n * radius + up * (height + 0.08 * sin(a * 3.0 + TIME * 2.0));
+	NORMAL = normalize(n * NORMAL.x + up * NORMAL.y + t * NORMAL.z);
+}
+void fragment() {
+	ALBEDO = vec3(0.3, 0.32, 0.36);
+	METALLIC = 0.8;
+	ROUGHNESS = 0.35;
+	EMISSION = ink.rgb * (0.6 + 0.6 * pow(0.5 + 0.5 * sin(TIME * 3.0), 3.0)) * power;
+}
+"""
+static var _gaol_shader: Shader
+
+static func gaol(ink: Color, radius: float, power := 1.0) -> Node3D:
+	if _gaol_shader == null:
+		_gaol_shader = Shader.new()
+		_gaol_shader.code = GAOL_CODE
+	var root := Node3D.new()
+	var link := TorusMesh.new()
+	link.inner_radius = 0.05
+	link.outer_radius = 0.11
+	link.rings = 10
+	link.ring_segments = 5
+	for k in 2:
+		var count := 18 if k == 0 else 14
+		var m := ShaderMaterial.new()
+		m.shader = _gaol_shader
+		m.set_shader_parameter("ink", ink)
+		m.set_shader_parameter("radius", radius * (1.0 if k == 0 else 0.78))
+		m.set_shader_parameter("height", 0.7 if k == 0 else 1.35)
+		m.set_shader_parameter("count", float(count))
+		m.set_shader_parameter("speed", 0.7 if k == 0 else -0.95)
+		m.set_shader_parameter("power", power)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = link
+		mm.instance_count = count
+		for i in count:
+			mm.set_instance_transform(i, Transform3D())   # (the shader places and turns each link)
+			mm.set_instance_custom_data(i, Color(float(i), 0, 0, 0))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = radius + 2.0
+		root.add_child(mi)
+	return root
+
+
 static func orrery(ring: Color, star: Color, radius: float, size: float, power := 1.0) -> Node3D:
 	if _orbit_shader == null:
 		_orbit_shader = Shader.new()
@@ -1988,7 +2089,7 @@ void fragment() {
 ## feathers; the Knight's suns, rising stars, standing swords and shields; the Barbarian's
 ## flames, falling bolts, spinning axes and rising whirls; the Mage's stars, ice shards,
 ## runes and watching eyes. One MultiMesh each, one shader for all of them.
-const CHARM_FORMS := ["drop", "crescent", "spike", "feather", "sun", "star4", "sword", "shield", "flame", "bolt", "axe", "swirl", "star5", "shard", "rune", "eye"]
+const CHARM_FORMS := ["drop", "crescent", "spike", "feather", "sun", "star4", "sword", "shield", "flame", "bolt", "axe", "swirl", "star5", "shard", "rune", "eye", "link", "key", "padlock", "hook"]
 const CHARM_MOVES := ["orbit", "fall", "rise", "stand"]
 static var _charm_shader: Shader
 
@@ -2170,6 +2271,25 @@ float shape(vec2 p) {
 		float ring = abs(length(p) - 0.74) - 0.085;
 		float g = min(sdseg(p, vec2(0.0, -0.45), vec2(0.0, 0.45)), min(sdseg(p, vec2(0.0, 0.45), vec2(-0.32, 0.12)), sdseg(p, vec2(0.0, 0.05), vec2(0.32, -0.25))));
 		return min(ring, g - 0.075);
+	}
+	if (form == 16) {   // v729, the Warden's: a chain link, an open oval
+		return abs(length(p / vec2(0.55, 0.92)) - 1.0) * 0.5 - 0.085;
+	} else if (form == 17) {   // a jailer's key, its bow up
+		float bow = abs(length(p - vec2(0.0, 0.5)) - 0.3) - 0.1;
+		float stem = sdbox(p - vec2(0.0, -0.22), vec2(0.075, 0.5));
+		float bit = min(sdbox(p - vec2(0.17, -0.62), vec2(0.13, 0.07)), sdbox(p - vec2(0.15, -0.38), vec2(0.1, 0.06)));
+		return min(bow, min(stem, bit));
+	} else if (form == 18) {   // a padlock
+		float body = sdbox(p - vec2(0.0, -0.3), vec2(0.5, 0.42)) - 0.06;
+		float shackle = max(abs(length(p - vec2(0.0, 0.22)) - 0.34) - 0.09, -p.y + 0.1);
+		shackle = min(shackle, min(sdbox(p - vec2(0.34, 0.12), vec2(0.09, 0.12)), sdbox(p - vec2(-0.34, 0.12), vec2(0.09, 0.12))));
+		return max(min(body, shackle), -(length(p - vec2(0.0, -0.26)) - 0.1));
+	} else if (form == 19) {   // a grapple hook
+		float shank = sdbox(p - vec2(0.0, 0.3), vec2(0.07, 0.58));
+		vec2 q = vec2(abs(p.x), p.y);
+		float claw = max(abs(length(q - vec2(0.0, -0.18)) - 0.5) - 0.09, q.y + 0.18);
+		claw = max(claw, -q.x + 0.02);
+		return min(min(shank, claw), length(p - vec2(0.0, 0.92)) - 0.14);
 	}
 	// an eye
 	return max(length(p - vec2(0.0, -0.52)) - 0.9, length(p - vec2(0.0, 0.52)) - 0.9);

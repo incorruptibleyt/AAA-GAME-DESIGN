@@ -475,7 +475,7 @@ func set_place(id: String) -> void:
 	match id:
 		"knight":
 			_set_keep(_place_bits, ring)
-		"rogue":
+		"rogue", "warden":
 			_set_den(_place_bits, ring)
 		"barbarian":
 			_set_forge(_place_bits, ring)
@@ -1973,10 +1973,10 @@ func _update_reveal(delta: float) -> void:
 ## stands in their own stance, looped, instead of the same stock idle: the Knight behind his
 ## raised shield, the Barbarian in a fighter's crouch, the Mage weaving a spell, the Rogue
 ## aiming the crossbow. (A looping copy, so the game's own one-shot animations are untouched.)
-const SIGNATURE := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "Spellcasting", "rogue": "1H_Ranged_Aiming"}
+const SIGNATURE := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "Spellcasting", "rogue": "1H_Ranged_Aiming", "warden": "2H_Melee_Idle"}
 ## The short idle moves: the Knight bashes with his shield, the Barbarian takes a practice
 ## swing, the Mage flicks a spell, the Rogue reloads the crossbow.
-const IDLE_MOVE := {"knight": "Block_Attack", "barbarian": "2H_Melee_Attack_Slice", "mage": "Spellcast_Shoot", "rogue": "1H_Ranged_Reload"}
+const IDLE_MOVE := {"knight": "Block_Attack", "barbarian": "2H_Melee_Attack_Slice", "mage": "Spellcast_Shoot", "rogue": "1H_Ranged_Reload", "warden": "1H_Melee_Attack_Slice_Diagonal"}
 ## Version 624 (review of 609, fix 4: "the Knight lowers his shield and salutes"): without his
 ## raised-shield stance (Heroes since v610) he raises his sword in salute now and then.
 const IDLE_MOVE_OPEN := {"knight": "Cheer"}

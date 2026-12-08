@@ -61,6 +61,21 @@ const LIST := [
 		"hello": ["Let's make this interesting.", "Mind the sparks.", "Fascinating. And smelly."],
 		"win": ["As calculated.", "Was that the boss? Huh.", "Write that one down!"],
 		"emote": ["Spellcast_Raise", "Spellcast_Long"]},
+	# Version 729 (Jesse, Dec 8 2026): the fifth hero, only with the Crypt Pass ("pass"). He
+	# plays differently, not stronger: his chain lashes a whole line and drags them in
+	# (hero.gd _lash), past it he throws a weak hook; Chain Slam heaps a pack and slams it.
+	# Built on the Rogue's KayKit file, renamed Warden_* (HeroSculpt.WARDEN).
+	{"id": "warden", "difficulty": 2, "title": "Warden", "text": "His chain hits a whole line and drags them in. Weak past its reach.", "cost": 0, "pass": true,
+		"key": "Warden", "hide": ["Knife", "Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Throwable", "Warden_Cape"], "attack_anim": "1H_Melee_Attack_Slice_Diagonal",
+		"body": Color(0.1, 0.45, 0.45), "ring": Color(0.15, 0.95, 0.78), "shot": Color(0.2, 0.95, 0.8),
+		"health": 125.0, "move_speed": 5.0, "damage": 16.0, "rate": 1.15, "bolt_speed": 15.0, "bolt_size": 0.26,
+		"bolt_color": Color(0.45, 1.0, 0.86), "chain": 6.0, "push": 3.0,
+		"special": "Chain Slam", "special_text": "Hooks every foe near you, heaps them up and slams.",
+		"name": "Hollis", "about": "Calm, wry, and never lets go.", "voice": 0.94,
+		"pick": ["Nobody gets away from me.", "Come here. All of you.", "Keys, chain, patience. That's the job."],
+		"hello": ["Lock up behind me.", "Every bone in here is under arrest.", "Right. Who's first?"],
+		"win": ["Case closed.", "Should've stayed buried.", "Chained, slammed, done."],
+		"emote": ["Cheer", "1H_Melee_Attack_Chop"]},
 ]
 
 ## Version 150 (coins review, fix 3): how hard each hero is to play, shown on the Heroes
@@ -147,8 +162,16 @@ static func full_name(def: Dictionary) -> String:
 	return "%s the %s" % [h.get("name", h.title), h.title]
 
 
+## Whether hero `id` comes only with the Crypt Pass (v729: the Warden).
+static func pass_only(id: String) -> bool:
+	return bool(get_hero(id).get("pass", false))
+
+
 ## Bought with coins, or every hero with the Crypt Pass.
+
 static func unlocked(cfg: ConfigFile, id: String) -> bool:
+	if get_hero(id).get("pass", false):
+		return Store.owned(cfg)   # (v729: the Warden comes only with the Crypt Pass)
 	return get_hero(id).cost == 0 or Store.owned(cfg) or bool(cfg.get_value(SAVE_SECTION, id, false))
 
 

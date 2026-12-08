@@ -4583,7 +4583,9 @@ func _build_pass() -> void:
 	heroes_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heroes_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	heroes_row.add_theme_constant_override("separation", 2)
-	for h: Dictionary in Heroes.LIST:
+	var faces := Heroes.LIST.filter(func(h: Dictionary) -> bool: return h.get("pass", false))
+	faces.append_array(Heroes.LIST.filter(func(h: Dictionary) -> bool: return not h.get("pass", false)))
+	for h: Dictionary in faces:
 		var face := HeroBadge.new()
 		face.fixed_id = str(h.id)
 		face.custom_minimum_size = Vector2(44, 44)
@@ -4991,10 +4993,11 @@ func show_pass(v: bool, owned := false, price := "", status := "") -> void:
 	_pass_tiles[0].text = "for every hero"
 	_pass_tiles[1].text = "replay any time"
 	_pass_tiles[2].text = "up to Curse\u00a0Level\u00a0%d" % Curses.max_level()   # (v693: one "level" name)
-	_pass_more.text = "+ all 4 heroes now\n(worth %s coins)" % Hud.thousands(coins_of_heroes)
+	# (v729: the Pass's own fifth hero leads)
+	_pass_more.text = "+ Hollis, the 5th hero\n+ all 4 heroes (%s coins)" % Hud.thousands(coins_of_heroes)
 	# v220 (v219 review): the event perks while an event runs.
 	if not Events.current().is_empty():
-		_pass_more.text = "+ all 4 heroes now\nEvent: %s, +50%% %s" % [Events.word("pass_set"), Events.word("unit")]
+		_pass_more.text = "+ Hollis + all 4 heroes\nEvent: %s, +50%% %s" % [Events.word("pass_set"), Events.word("unit")]
 	_pass_buy.disabled = owned
 	# On a Play install the button waits for Play's price in the player's own currency;
 	# elsewhere (the test build, which can't buy) it shows the US price.

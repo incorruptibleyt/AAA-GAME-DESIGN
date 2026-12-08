@@ -1875,6 +1875,15 @@ func freeze_solid(seconds: float) -> void:
 	Sfx.play("crack", 0.45, 1.4)
 
 
+## The Chain Warden's Iron Grip and Iron Cage (v729): stands dazed, its attack dropped
+## (bosses shrug it off).
+func stagger(seconds: float) -> void:
+	if dead or is_boss:
+		return
+	_flinch_left = maxf(_flinch_left, seconds)
+	_cancel_attacks()
+
+
 ## A hero's frost hit (Frost Shots, the Blizzard's Winter's Heart): it chills, and with
 ## Frostbite every 3rd hit on a skeleton that is already chilled freezes it solid.
 func frost_hit(seconds: float, h: Hero) -> void:

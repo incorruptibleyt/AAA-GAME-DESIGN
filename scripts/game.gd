@@ -1772,7 +1772,7 @@ const LOBBY_BACK := 2.3   # (radians from facing us; PI is their back)
 ## hero faces the camera in a held battle pose, face lit, the King looming behind with the chain
 ## pulled tight"): with the sculpted heroes' faces the title shows them, turned three-quarters to
 ## us (was 1.6-1.9, over the shoulder, so the new faces were never seen on the title).
-const LOBBY_BACK_HERO := {"knight": 0.55, "barbarian": 0.55, "mage": 0.55, "rogue": 0.55}
+const LOBBY_BACK_HERO := {"knight": 0.55, "barbarian": 0.55, "mage": 0.55, "rogue": 0.55, "warden": 0.55}
 
 func _lobby_back() -> float:
 	if OS.has_environment("LOBBY_BACK"):
@@ -1781,7 +1781,7 @@ func _lobby_back() -> float:
 		return float(LOBBY_BACK_HERO.get(hero.hero_id, LOBBY_BACK))
 	return LOBBY_BACK
 ## v557: each hero's guard against the title's King (as on the Heroes screen's stage).
-const LOBBY_GUARD := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "2H_Melee_Idle", "rogue": "1H_Ranged_Aiming"}   # (the Mage's Spellcasting turned their back to us)
+const LOBBY_GUARD := {"knight": "Blocking", "barbarian": "2H_Melee_Idle", "mage": "2H_Melee_Idle", "rogue": "1H_Ranged_Aiming", "warden": "2H_Melee_Idle"}   # (the Mage's Spellcasting turned their back to us)
 const LOBBY_TURN := -0.42   # v410: the title hero turned three-quarters to us, face toward the lamp
 ## Version 367: the lobby lamp's strength (was 5) and how much of the moon is left under it.
 const LOBBY_LAMP := 2.2
@@ -2234,7 +2234,7 @@ func _lobby_chain_update(ks: Skeleton3D) -> void:
 ## at the King, so the King's face is always clear.
 ## Version 701: facing us, the Knight's combat guard held the shield over his face (19-30% seen);
 ## he holds his sword out two-handed toward the King instead, face clear (100%).
-const LOBBY_HERO_POSE := {"knight": ["2H_Melee_Idle", 0.3], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["1H_Melee_Attack_Stab", 0.3], "rogue": ["1H_Ranged_Aiming", 0.5]}
+const LOBBY_HERO_POSE := {"knight": ["2H_Melee_Idle", 0.3], "barbarian": ["2H_Melee_Attack_Chop", 0.3], "mage": ["1H_Melee_Attack_Stab", 0.3], "rogue": ["1H_Ranged_Aiming", 0.5], "warden": ["1H_Melee_Attack_Chop", 0.3]}
 var _lobby_hero_held: CharacterVisual
 
 func _lobby_hero_pose(on: bool) -> void:
@@ -8243,6 +8243,9 @@ func _try_hero(id: String) -> void:
 func _pick_hero(id: String) -> void:
 	var cfg := _load_save()
 	var def := Heroes.get_hero(id)
+	if not Heroes.unlocked(cfg, id) and Heroes.pass_only(id):
+		_open_pass()   # (v729: the Warden comes only with the Crypt Pass)
+		return
 	if not Heroes.unlocked(cfg, id):
 		if def.cost > coins:
 			Sfx.play("hurt")

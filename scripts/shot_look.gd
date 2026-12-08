@@ -34,7 +34,7 @@ static func floor_safe(tint: Color) -> Color:
 	return tint
 
 ## Which hero shot each hero throws.
-const HERO_KIND := {"rogue": "bolt", "knight": "wave", "barbarian": "axe", "mage": "orb"}
+const HERO_KIND := {"rogue": "bolt", "knight": "wave", "barbarian": "axe", "mage": "orb", "warden": "bolt"}
 const K_BOLT := 0
 const K_WAVE := 1
 const K_AXE := 2

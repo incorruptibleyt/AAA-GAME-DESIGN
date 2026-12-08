@@ -53,7 +53,7 @@ const LIST := [
 	# Version 307 (player panel fix 2): six cards that change how a run plays, for every hero
 	# but Bouncing Shots ("heroes": only those heroes are offered it; the Knight's sword and
 	# the Barbarian's axes, which already come back off walls, have no use for it).
-	{"id": "bounce", "heroes": ["rogue", "mage"], "family": "bolt", "rarity": "rare", "title": "Bouncing Shots", "text": "Shots bounce off walls once", "max": 1},
+	{"id": "bounce", "heroes": ["rogue", "mage", "warden"], "family": "bolt", "rarity": "rare", "title": "Bouncing Shots", "text": "Shots bounce off walls once", "max": 1},
 	{"id": "spark", "family": "bolt", "rarity": "rare", "title": "Static Shots", "text": "Hits spark to the nearest foe", "max": 2},
 	{"id": "orbit", "family": "bone", "rarity": "rare", "title": "Spinning Bones", "text": "Two bone blades circle you", "max": 2},
 	{"id": "blaze_dash", "family": "flame", "rarity": "rare", "title": "Blazing Dash", "text": "Your dash leaves a trail of fire", "max": 1},
@@ -75,6 +75,10 @@ const LIST := [
 	{"id": "burning_ground", "hero": "mage", "family": "flame", "rarity": "rare", "title": "Burning Ground", "text": "Charged orbs leave a pool of fire", "max": 1},
 	{"id": "frost_orbit", "hero": "mage", "family": "frost", "rarity": "common", "title": "Frost Orbit", "text": "Ice orbs circle you as you move", "max": 1},
 	{"id": "meteors", "hero": "mage", "family": "flame", "rarity": "epic", "title": "Meteor Storm", "text": "Meteors leave burning craters", "max": 1},
+	# Version 729: the Chain Warden's (hero.gd _lash, _chain_slam).
+	{"id": "iron_grip", "hero": "warden", "family": "bone", "rarity": "rare", "title": "Iron Grip", "text": "Foes your chain drags stand dazed", "max": 1},
+	{"id": "flail", "hero": "warden", "family": "bolt", "rarity": "common", "title": "Flail", "text": "Every 3rd lash swings all round you", "max": 1},
+	{"id": "cage", "hero": "warden", "family": "bone", "rarity": "epic", "title": "Iron Cage", "text": "Chain Slam chains the heap in place", "max": 1},
 	# Event blessings: only offered in that event's runs and hunts ("event" is its id). The
 	# Blood Moon's (version 134):
 	{"id": "bloodpact", "event": "blood_moon", "family": "moon", "rarity": "rare", "title": "Blood Pact", "text": "+{0}% damage, -{1}% max health", "n": [30, 15], "max": 1},

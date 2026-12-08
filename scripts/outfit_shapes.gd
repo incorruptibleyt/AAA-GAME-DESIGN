@@ -101,12 +101,12 @@ static func _root(att: Node3D) -> Node3D:
 ## shoulder shells stood off the sculpts' narrower shoulders (Ivory, Gilded, Sunforged, Sea).
 ## Smaller and lower, the collars sit on the shoulders under the chin and the shells on the
 ## arms.
-const SCULPT_CHEST_SCALE := {"knight": 0.75, "barbarian": 0.75, "mage": 0.75, "rogue": 0.75}
+const SCULPT_CHEST_SCALE := {"knight": 0.75, "barbarian": 0.75, "mage": 0.75, "rogue": 0.75, "warden": 0.75}
 const SCULPT_CHEST := {"knight": Vector3(0, -0.2, -0.04), "barbarian": Vector3(0, -0.2, -0.04),
-	"mage": Vector3(0, -0.18, -0.04), "rogue": Vector3(0, -0.2, -0.04)}
+	"mage": Vector3(0, -0.18, -0.04), "rogue": Vector3(0, -0.2, -0.04), "warden": Vector3(0, -0.2, -0.04)}
 ## The middle of the face on a sculpt, from the head bone (up, forward); KayKit's is FACE_Y, FACE_Z.
 const SCULPT_FACE := {"knight": Vector2(0.26, 0.39), "barbarian": Vector2(0.15, 0.35),
-	"mage": Vector2(0.36, 0.42), "rogue": Vector2(0.33, 0.38)}
+	"mage": Vector2(0.36, 0.42), "rogue": Vector2(0.33, 0.38), "warden": Vector2(0.33, 0.38)}
 
 
 ## Whether the hero being dressed is a sculpt (set by dress(); the shapes' own builders read it).
@@ -1118,6 +1118,10 @@ const CUTS := {
 		"shadow": ["sash", "ragged"], "royal": ["coat", "long"], "ember": ["sash", "ragged"], "frost": ["coat", ""],
 		"rose": ["sash", ""], "sea": ["coat", ""], "gold": ["coat", ""], "bone": ["sash", "ragged"],
 		"diamond": ["coat", "long"], "mythic": ["sash", "ragged"], "legend": ["coat", "train"], "crypt": ["coat", "ragged"]},
+	"warden": {"crimson": ["coat", ""], "forest": ["coat", ""], "midnight": ["coat", "long"], "ivory": ["coat", ""],
+		"shadow": ["sash", "ragged"], "royal": ["coat", "long"], "ember": ["sash", "ragged"], "frost": ["coat", ""],
+		"rose": ["coat", ""], "sea": ["coat", ""], "gold": ["coat", ""], "bone": ["sash", "ragged"],
+		"diamond": ["coat", "long"], "mythic": ["sash", "ragged"], "legend": ["coat", "train"], "crypt": ["coat", "long"]},
 	"barbarian": {"crimson": ["kilt", ""], "forest": ["", ""], "midnight": ["kilt", "long"], "ivory": ["kilt", ""],
 		"shadow": ["kilt", "ragged"], "royal": ["kilt", "train"], "ember": ["kilt", "fur"], "frost": ["", "fur"],
 		"rose": ["kilt", ""], "sea": ["kilt", ""], "gold": ["kilt", ""], "bone": ["kilt", "fur"],

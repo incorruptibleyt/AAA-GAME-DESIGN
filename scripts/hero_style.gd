@@ -21,15 +21,16 @@ const CHANNELS := {
 	"knight": {"a": [0.995, 0.04, 0.45, 1.1, 0.7, 0.85], "b": [0.0, 1.0, 0.0, 0.17, 0.1, 0.55, 0.36]},
 	"barbarian": {"a": [0.07, 0.04, 0.13, 0.3, 0.2, 0.42], "b": [0.57, 0.04, 0.28, 0.55, 0.4, 0.5]},
 	"mage": {"a": [0.68, 0.05, 0.22, 0.7, 0.4, 0.5], "b": [0.92, 0.04, 0.6, 1.1, 0.85, 0.65]},
+	"warden": {"a": [0.60, 0.05, 0.6, 1.1, 1.0, 0.55], "b": [0.045, 0.025, 0.47, 0.72, 0.6, 0.62]},   # (v729: the Rogue's file)
 }
 ## The meshes of each model that take the outfit colours (not the weapons).
 const Painted := preload("res://scripts/painted.gd")
-const PREFIX := {"rogue": "Rogue_", "knight": "Knight_", "barbarian": "Barbarian_", "mage": "Mage_"}
+const PREFIX := {"rogue": "Rogue_", "knight": "Knight_", "barbarian": "Barbarian_", "mage": "Mage_", "warden": "Warden_"}
 ## Each hero's own hat or helmet.
 const OWN_HAT := {"knight": "Knight_Helmet", "barbarian": "Barbarian_Hat", "mage": "Mage_Hat"}
 
 ## The top of each hero's head, in the head bone's space (where a crown sits).
-const HEAD_TOP := {"rogue": 0.74, "knight": 0.86, "barbarian": 0.74, "mage": 0.72}
+const HEAD_TOP := {"rogue": 0.74, "knight": 0.86, "barbarian": 0.74, "mage": 0.72, "warden": 0.74}
 
 # ---------------------------------------------------------------- the looks
 
@@ -59,8 +60,8 @@ const OUTFITS := {
 }
 
 ## Each hero's own colours, for the Classic outfit's swatch on the Style screen.
-const CLASSIC_OUTFIT := {"rogue": Color(0.2, 0.4, 0.85), "knight": Color(0.85, 0.2, 0.25), "barbarian": Color(0.45, 0.36, 0.28), "mage": Color(0.45, 0.4, 0.7)}
-const CLASSIC_TRIM := {"rogue": Color(0.6, 0.38, 0.25), "knight": Color(0.7, 0.72, 0.78), "barbarian": Color(0.4, 0.55, 0.65), "mage": Color(0.7, 0.15, 0.5)}
+const CLASSIC_OUTFIT := {"rogue": Color(0.2, 0.4, 0.85), "knight": Color(0.85, 0.2, 0.25), "barbarian": Color(0.45, 0.36, 0.28), "mage": Color(0.45, 0.4, 0.7), "warden": Color(0.1, 0.45, 0.45)}
+const CLASSIC_TRIM := {"rogue": Color(0.6, 0.38, 0.25), "knight": Color(0.7, 0.72, 0.78), "barbarian": Color(0.4, 0.55, 0.65), "mage": Color(0.7, 0.15, 0.5), "warden": Color(0.85, 0.65, 0.25)}
 
 ## Head looks. hat: keep the hero's own hat or helmet; borrow: wear another hero's;
 ## extras: a crown, horns or a halo.
@@ -110,6 +111,15 @@ const HOLDS := {
 		"frostforged": {"name": "Frostforged staff", "finish": "frost"},
 		"emberforged": {"name": "Emberforged wand and tome", "hide": ["2H_Staff"], "show": ["1H_Wand", "Spellbook_open"], "finish": "ember"},
 	},
+	# v729: the Warden's chain ends (WardenArms builds them; "chain" is the kind).
+	"warden": {
+		"heavy": {"name": "Iron ball", "chain": "ball"},
+		"hook": {"name": "Grapple hook", "chain": "hook"},
+		"keys": {"name": "Ring of keys", "chain": "keys"},
+		"twin": {"name": "Twin chains", "chain": "twin"},
+		"frostforged": {"name": "Frostforged chain", "chain": "ball", "finish": "frost"},
+		"emberforged": {"name": "Emberforged hook", "chain": "hook", "finish": "ember"},
+	},
 }
 
 ## A weapon finish any hero can carry (EXTRA "hold", version 172): it is worn on the hero's
@@ -119,6 +129,7 @@ const GRAND := {
 	"knight": {"hide": ["1H_Sword", "Round_Shield"], "show": ["2H_Sword"]},
 	"barbarian": {"hide": ["1H_Axe"], "show": ["2H_Axe"]},
 	"mage": {},
+	"warden": {},
 }
 
 ## (Version 175: the red looks were moved off red-pink too. Crimson and Blood Moon are a
@@ -199,9 +210,17 @@ const AURAS := {
 		"voidweave": {"name": "Voidweave", "level": 15, "shell": 0, "ink": Color(0.25, 0.3, 1.0), "ink2": Color(0.85, 0.45, 1.0), "spark": Color(0.6, 0.6, 1.0), "charm": {"form": "eye", "move": "stand", "n": 5, "r": 0.9, "h": 1.3, "s": 0.36, "v": 0.8}},
 		"starsage": {"name": "Starsage", "level": 20, "shell": 2, "ink": Color(0.25, 1.0, 0.6), "ink2": Color(1.0, 0.86, 0.4), "shine": true, "spark": Color(1.0, 0.86, 0.45), "motif": "orrery"},
 	},
+	# v729: the Warden's, keys and links and locks.
+	"warden": {
+		"turnkey": {"name": "Turnkey", "level": 8, "shell": 3, "ink": Color(1.0, 0.74, 0.25), "spark": Color(1.0, 0.85, 0.45), "charm": {"form": "key", "move": "orbit", "n": 4, "r": 0.9, "h": 1.1, "s": 0.4, "v": 0.9, "rock": 0.35}},
+		"shackle": {"name": "Shackle", "level": 9, "shell": 4, "ink": Color(0.3, 0.95, 0.85), "spark": Color(0.6, 1.0, 0.92), "charm": {"form": "link", "move": "rise", "n": 8, "r": 0.7, "h": 1.9, "s": 0.32, "v": 1.1, "spin": 0.4}},
+		"lockdown": {"name": "Lockdown", "level": 10, "shell": 1, "ink": Color(0.55, 0.85, 1.0), "ink2": Color(1.0, 0.78, 0.3), "spark": Color(0.8, 0.92, 1.0), "charm": {"form": "padlock", "move": "stand", "n": 5, "r": 0.95, "h": 0.55, "s": 0.42, "v": 1.0}},
+		"grapple": {"name": "Grapple", "level": 15, "shell": 2, "ink": Color(0.95, 0.45, 1.0), "ink2": Color(0.3, 0.95, 0.85), "spark": Color(1.0, 0.7, 1.0), "charm": {"form": "hook", "move": "fall", "n": 6, "r": 0.8, "h": 2.2, "s": 0.36, "v": 1.2}},
+		"gaoler": {"name": "Gaoler", "level": 20, "shell": 0, "ink": Color(0.2, 1.0, 0.8), "ink2": Color(1.0, 0.86, 0.4), "shine": true, "spark": Color(0.6, 1.0, 0.9), "motif": "gaol"},
+	},
 }
 ## Each hero's own trail of light for their auras (Fx.motif).
-const MOTIFS := {"rogue": "wisps", "knight": "motes", "barbarian": "embers", "mage": "stars"}
+const MOTIFS := {"rogue": "wisps", "knight": "motes", "barbarian": "embers", "mage": "stars", "warden": "rust"}
 
 ## The Crypt King set: five looks every hero gets with the Crypt Pass, one for each of the
 ## outfit, head, glow and aura slots, the grandest in the game. Free players can try them on
@@ -214,7 +233,7 @@ const MOTIFS := {"rogue": "wisps", "knight": "motes", "barbarian": "embers", "ma
 const PASS_KEY := "crypt"
 const PASS_OUTFIT := {"name": "Crypt Gold", "pass": true,
 	"gold": Color(1.0, 0.77, 0.26), "obsidian": Color(0.1, 0.075, 0.14),
-	"gold_on": {"rogue": "b", "knight": "none", "barbarian": "none", "mage": "b"}}
+	"gold_on": {"rogue": "b", "knight": "none", "barbarian": "none", "mage": "b", "warden": "b"}}
 const PASS_HEAD := {"name": "Crypt Crown", "hat": false, "extras": ["crypt_crown"], "pass": true}
 const PASS_GLOW := {"name": "Crypt Gold", "fx": "crown", "ring": Color(1.0, 0.84, 0.38), "bolt": Color(1.0, 0.92, 0.6), "pass": true}
 ## The set's weapon (version 198): the hero's grandest weapon in obsidian, edged in gold,
@@ -342,7 +361,7 @@ const EXTRA := {
 	},
 }
 ## Each hero's own head (hidden under a Skull Helm).
-const HEAD_MESH := {"rogue": "Rogue_Head_Hooded", "knight": "Knight_Head", "barbarian": "Barbarian_Head", "mage": "Mage_Head"}
+const HEAD_MESH := {"rogue": "Rogue_Head_Hooded", "knight": "Knight_Head", "barbarian": "Barbarian_Head", "mage": "Mage_Head", "warden": "Warden_Head_Hooded"}
 
 
 static func extra(slot: String, key: String) -> Dictionary:
@@ -388,6 +407,15 @@ const ORDER := {
 		["outfit", "rose"], ["head", "horns"], ["head", "bear"],
 		["outfit", "ember"], ["outfit", "frost"], ["glow", "lime"],
 		["outfit", "gold"], ["head", "halo"], ["head", "crown"]],
+	"warden": [["outfit", "midnight"], ["glow", "frost"], ["hold", "heavy"],
+		["outfit", "forest"], ["head", "horns"], ["glow", "ember"],
+		["outfit", "crimson"], ["hold", "keys"], ["glow", "violet"],
+		["outfit", "shadow"], ["head", "helm"], ["glow", "emerald"],
+		["outfit", "ivory"], ["hold", "hook"], ["glow", "lime"],
+		["outfit", "sea"], ["head", "bear"], ["glow", "silver"],
+		["outfit", "rose"], ["hold", "twin"], ["outfit", "bone"],
+		["outfit", "royal"], ["head", "wizard"], ["head", "halo"],
+		["glow", "gold"], ["outfit", "gold"], ["head", "crown"]],
 }
 const PER_LEVEL := 3
 ## The Legend road (version 132): one look at each of these Mastery levels for every hero,
@@ -510,9 +538,9 @@ static func level_items(id: String, lv: int) -> Array:
 ## v496 (review of 489, fix 7): the weapon looks were named "... arms", which read as
 ## limbs. Each is named by the weapon it is on that hero (a Gilded hammer, a Voidsteel scythe).
 const ARMS_WORD := {
-	"gold": {"rogue": "crossbow", "knight": "hammer", "barbarian": "mace", "mage": "staff"},
-	"void": {"rogue": "crossbow", "knight": "blade", "barbarian": "axe", "mage": "scythe"},
-	"crypt": {"rogue": "bow", "knight": "blade", "barbarian": "axe", "mage": "staff"},
+	"gold": {"rogue": "crossbow", "knight": "hammer", "barbarian": "mace", "mage": "staff", "warden": "chain"},
+	"void": {"rogue": "crossbow", "knight": "blade", "barbarian": "axe", "mage": "scythe", "warden": "chain"},
+	"crypt": {"rogue": "bow", "knight": "blade", "barbarian": "axe", "mage": "staff", "warden": "chain"},
 }
 
 static func item_name(id: String, slot: String, key: String) -> String:
@@ -753,7 +781,7 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 		var b = outfit.get("b")
 		if id == "knight":
 			b = outfit.get("armor")
-		elif id == "rogue":
+		elif id == "rogue" or id == "warden":
 			b = outfit.get("leather")
 		elif id == "barbarian":
 			b = _tunic(outfit.get("armor", outfit.a.lightened(0.2)), outfit.b)
@@ -795,6 +823,7 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 	# along it (version 172: a Glow was only a ring and a faint edge light).
 	style.finish = str(hold.get("finish", ""))
 	style.arms = str(hold.get("arms", ""))   # v587: a plain hold's own weapon shape (ForgedArms)
+	style.chain = str(hold.get("chain", "ball"))   # v729: the end of the Warden's chain (WardenArms)
 	# A pale outfit (ivory, bone, ghost white, polished gold) is close to white already: the
 	# glow's line is softer on it, or the two add up to a white blob (version 175).
 	if style.has("outfit"):
@@ -842,7 +871,7 @@ const WEAPON_SIZE := 1.25
 ## the skeletons and arrows coming at him. Found in real run pictures; the Style screen and
 ## the grey test stage use the smaller pedestal size, so they never showed it. Now 2x like
 ## the Mage: it shows ahead of the Rogue when he shoots and tucks in at rest.)
-const WEAPON_SIZE_RUN := {"rogue": 2.0, "knight": 1.5, "barbarian": 1.6, "mage": 2.0}
+const WEAPON_SIZE_RUN := {"rogue": 2.0, "knight": 1.5, "barbarian": 1.6, "mage": 2.0, "warden": 1.6}
 ## Version 181: in a run some weapons need more again (the crossbows sit tight against the
 ## Rogue and the wand under the Mage's hat brim) and the long knives less. (Version 204: the
 ## crossbows no longer get more; see WEAPON_SIZE_RUN.)
@@ -889,6 +918,8 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 	# be seen at all.)
 	var cover = outfit.get("a") if outfit.get("a") is Color else CLASSIC_OUTFIT.get(id, Color(0.3, 0.22, 0.55))
 	_arm(skel, str(style.get("finish", "")), style.get("enchant"), cover, float(style.get("weapon_size", WEAPON_SIZE)), str(style.get("arms", "")))
+	if id == "warden":
+		WardenArms.dress(skel, str(style.get("chain", "ball")), str(style.get("finish", "")), style.get("enchant"), float(style.get("weapon_size", WEAPON_SIZE)))
 	for extra: String in style.get("extras", []):
 		_extra(skel, id, extra, bool(style.get("hat", false)), float(style.get("hat_h", 0.45)), style)
 	HeroTops.dress(skel, id, style)   # version 369: each hero's own top, seen from the run camera

@@ -984,7 +984,7 @@ func _gallery_step(delta: float) -> void:
 			if a is Enemy:
 				a.queue_free()
 		if hero_lineup:
-			var ids := ["rogue", "knight", "barbarian", "mage"]
+			var ids := ["rogue", "knight", "barbarian", "mage", "warden"]
 			for i in ids.size():
 				var h := Hero.spawn(Room.current, Vector3(-4.5 + i * 3.0, 0, 3.0), ids[i])
 				h.rotation.y = PI
@@ -1251,6 +1251,15 @@ func _drive(delta: float) -> void:
 		# Drift back towards the middle when idle so the hero doesn't get cornered.
 		if move.length() > 0.05:
 			move += (Vector3(0, 0, 4) - hero.global_position) * 0.08
+	# v729: the Chain Warden walks in to his chain's reach, as a player would (his hook past
+	# it is weak on purpose).
+	if not room.door_open and hero.chain_reach > 0.0:
+		var ct := hero._pick_target()
+		if ct != null:
+			var to: Vector3 = ct.global_position - hero.global_position
+			to.y = 0
+			if to.length() > hero.chain_reach - 0.5:
+				move += to.normalized() * 2.0
 	# v271: walk out of a Hush Keeper's circle of letters, which silences the weapon (even in
 	# god mode, or the robot would stand there unable to shoot).
 	if not room.door_open:

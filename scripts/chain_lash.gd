@@ -6,7 +6,7 @@ extends RefCounted
 ## end and a soft streak of her colour along the floor under it (the camera looks down, so
 ## the streak is what reads in a crowd). Links are one MultiMesh, so a lash costs one draw.
 
-const LINK_GAP := 0.26   # metres from one link to the next
+const LINK_GAP := 0.36   # metres from one link to the next
 const OUT := 0.07        # seconds to shoot out
 const HOLD := 0.05
 const BACK := 0.16       # seconds to reel in
@@ -22,14 +22,14 @@ static func _meshes() -> void:
 	if _link:
 		return
 	var t := TorusMesh.new()
-	t.inner_radius = 0.055
-	t.outer_radius = 0.13
+	t.inner_radius = 0.085
+	t.outer_radius = 0.2
 	t.rings = 10
 	t.ring_segments = 5
 	_link = t
 	var w := SphereMesh.new()
-	w.radius = 0.19
-	w.height = 0.38
+	w.radius = 0.28
+	w.height = 0.56
 	w.radial_segments = 8
 	w.rings = 4
 	_weight = w
@@ -75,7 +75,7 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 	mat.vertex_color_use_as_albedo = true
 	mat.emission_enabled = true
 	mat.emission = glow
-	mat.emission_energy_multiplier = 0.55
+	mat.emission_energy_multiplier = 0.9
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mmi)
@@ -96,7 +96,7 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	smat.albedo_color = Color(glow.r, glow.g, glow.b, 0.55)
+	smat.albedo_color = Color(glow.r, glow.g, glow.b, 0.75)
 	smat.no_depth_test = false
 	streak.material_override = smat
 	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -114,7 +114,7 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 		weight.position = Vector3(0, -drop, -len)
 		weight.visible = k > 0.05
 		streak.position = Vector3(0, 0.03 - from_up, -len * 0.5)
-		streak.scale = Vector3(0.45 * thick, 1.0, maxf(len, 0.01))
+		streak.scale = Vector3(0.95 * thick, 1.0, maxf(len, 0.01))
 	pose.call(0.0)
 	var tw := root.create_tween()
 	tw.tween_method(pose, 0.0, 1.0, OUT).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)

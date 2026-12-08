@@ -117,6 +117,22 @@ func _draw_move(id: String, c: Vector2, r: float, ink: Color) -> void:
 				draw_colored_polygon(head, ink)
 				head.append(head[0])
 				draw_polyline(head, edge, 2.5, true)
+		"warden":
+			# v729, Chain Slam: three chain links drawn in to one fist-sized weight.
+			for i in 3:
+				var a := -PI / 2.0 + (i - 1) * 0.9
+				var d := Vector2(cos(a), sin(a))
+				for k in 2:
+					var at := c + d * r * (0.36 + 0.26 * k)
+					var rot := d.angle()
+					var pts := PackedVector2Array()
+					for j in 17:
+						var t := TAU * j / 16.0
+						pts.append(at + Vector2(cos(t) * r * 0.13, sin(t) * r * 0.07).rotated(rot))
+					draw_polyline(pts, edge, 6.0, true)
+					draw_polyline(pts, ink, 3.0, true)
+			draw_circle(c + Vector2(0, r * 0.18), r * 0.2, edge)
+			draw_circle(c + Vector2(0, r * 0.18), r * 0.15, ink)
 		"mage":
 			# A big rock falling down-left with three tapering flame tails behind it.
 			var rock := c + Vector2(-r * 0.2, r * 0.2)

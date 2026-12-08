@@ -189,7 +189,7 @@ var lashes := 0   # this run
 const LASH_WIDTH := 1.0   # the line the chain sweeps is this wide (plus each body)
 const LASH_MULT := 1.15   # a lash hits a little harder than a hook, and hits the whole line
 const PULL := 1.8         # metres a lash drags a skeleton toward her (never into her)
-const HOOK_SHARE := 0.6   # a hook thrown past the chain, of a lash's damage
+const HOOK_SHARE := 0.75   # a hook thrown past the chain, of a lash's damage
 const GRIP_TIME := 0.6    # Iron Grip: a pulled skeleton stands dazed this long
 const FLAIL_EVERY := 3    # Flail: every third lash swings the chain all the way round her
 ## Her special, Chain Slam: chains hook every skeleton within SLAM_GRAB, drag them into one
@@ -832,6 +832,11 @@ func _windup_pose() -> void:
 			# (v638, review of 633: this tween had nothing to do for the Mage, and every cast
 			# logged "Tween started with no Tweeners"; it holds the staff up for the wind-up)
 			tw.tween_interval(WINDUP)
+		"warden":
+			# (v729: the chain whirled overhead, arm raised, before the hooks fly)
+			if not visual.snap_pose("1H_Melee_Attack_Chop", 0.25):
+				visual.play_named("2H_Melee_Idle")
+			tw.tween_property(visual, "scale", _wind_scale * Vector3(1.05, 1.08, 1.05), WINDUP)
 		_:
 			# (v683: her arm drawn back to throw and held; the knives fan out round her, below)
 			if not visual.snap_pose("Throw", VOLLEY_POSE_AT):
@@ -858,6 +863,9 @@ func _windup_pose() -> void:
 		"mage":
 			Fx.impact(global_position + Vector3.UP * 2.3 + fwd * 0.35, ARCANE_HOT, 1.7, 0.1)
 			Fx.magic(global_position + Vector3.UP * 2.2, ARCANE, 16)
+		"warden":
+			Fx.floor_swirl(global_position, hero_col, 1.4, 0.45)
+			Fx.impact(global_position + Vector3.UP * 2.1, hero_col.lerp(Color.WHITE, 0.3), 1.5, 0.08)
 		_:
 			Fx.dust_ring(global_position, Color(0.12, 0.08, 0.16, 0.7), 1.2, 14, 0.35)
 			_fan_out()
@@ -896,6 +904,7 @@ func _cast_special() -> void:
 		"knight": lasts = 0.45 + (AFTERSHOCK_DELAY if perks.has("aftershock") else 0.0)
 		"barbarian": lasts = _spin_time_now()
 		"mage": lasts = BIG_WARN + BIG_FALL + 0.05 + SHARD_GAP * maxf(0.0, meteor_count - 2) + SHARD_FLY + 0.1   # (v640)
+		"warden": lasts = SLAM_DRAG + 0.5
 		_: lasts = 0.22 * maxf(0.0, volley_rings - 1) + 0.8
 	_payoff_begin(lasts)
 	match hero_id:
@@ -913,6 +922,7 @@ func _cast_special() -> void:
 			_whirl_fling()   # v640: the spin opens by throwing the ring round him out (v525 dragged them in)
 			# (v406: the white flash of _payoff_begin)
 		"mage": _meteors()
+		"warden": _chain_slam()
 		_: _shadow_volley()
 	if perks.has("cold_snap"):
 		_cold_snap()
@@ -1426,6 +1436,68 @@ func _shield_slam() -> void:
 			Sfx.play("boom", 0.55, 0.8)
 			_slam(slam_reach * AFTERSHOCK_REACH, 2.0, 9.0, 0.6)
 			Game._teach("aftershock", "AFTERSHOCK: Shield Slam hits a second time!"))
+
+
+## The Chain Warden's special, Chain Slam (v729): a chain hooks every skeleton within
+## SLAM_GRAB (the nearest SLAM_MAX), all are dragged into one heap in front of her in
+## SLAM_DRAG seconds, and the chain comes down on the heap. Bosses are hooked and hit but
+## not dragged. Iron Cage: the ones left standing stay chained in place.
+func _chain_slam() -> void:
+	var fwd := -global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length_squared() > 0.001 else Vector3.FORWARD
+	var spot := global_position + fwd * 2.0
+	if Room.current and not Room.current.clear_shot(global_position, spot):
+		spot = global_position + fwd * 0.9
+	var near: Array = []
+	for a: Actor in Actor.all:
+		if a.team == Team.UNDEAD and a.can_be_hit():
+			var dd := a.global_position.distance_to(global_position)
+			if dd < SLAM_GRAB + a.body_r():
+				near.append([dd, a])
+	near.sort_custom(func(x, y): return x[0] < y[0])
+	near = near.slice(0, SLAM_MAX)
+	_invulnerable = maxf(_invulnerable, SLAM_DRAG + 0.5)
+	Sfx.play("dash", 0.8, 0.7)
+	var i := 0
+	for n in near:
+		var a: Actor = n[1]
+		ChainLash.hook(self, a, hero_col, SLAM_DRAG)
+		if a is Enemy and not (a as Enemy).is_boss:
+			(a as Enemy).stagger(SLAM_DRAG + 0.2)
+			# into a small ring round the spot, so the heap is a heap and not one point
+			var to := spot + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (0.5 + 0.18 * i)
+			var tw := a.create_tween()
+			tw.tween_property(a, "global_position", Vector3(to.x, a.global_position.y, to.z), SLAM_DRAG).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).set_delay(0.06)
+			i += 1
+	get_tree().create_timer(SLAM_DRAG + 0.08, false).timeout.connect(func():
+		if dead or Game.state != Game.State.PLAYING:
+			return
+		if visual:
+			visual.play_named("1H_Melee_Attack_Chop")
+		ChainLash.lash(self, fwd, 2.0, hero_col, 1.6, 1.4)
+		Game.shake(0.35)
+		Sfx.play("boom", 0.7, 0.9)
+		Fx.shockwave(spot, Color(1.0, 0.97, 0.88), SLAM_HIT_R * 1.05, 0.32)
+		Fx.shockwave(spot, hero_col, SLAM_HIT_R * 0.8, 0.45)
+		Fx.dust_ring(spot, Color(0.78, 0.72, 0.66, 0.75), SLAM_HIT_R * 0.9)
+		Fx.floor_cracks(spot, hero_col, SLAM_HIT_R * 0.65, 4.0)
+		Fx.impact(spot + Vector3.UP * 0.8, hero_col.lerp(Color.WHITE, 0.35), 2.2)
+		_debris(spot, false)
+		for a: Actor in Actor.all.duplicate():
+			if a.team != Team.UNDEAD or not a.can_be_hit():
+				continue
+			var hooked := false
+			for n in near:
+				if n[1] == a:
+					hooked = true
+			if hooked or a.global_position.distance_to(spot) < SLAM_HIT_R + a.body_r():
+				_special_hit(a, damage * 3.0, spot, 12.0, 1.0)
+				if perks.has("cage") and not a.dead and a is Enemy:
+					(a as Enemy).stagger(CAGE_TIME)
+					Fx.magic(a.center(), hero_col, 8)
+		if perks.has("cage"):
+			Game._teach("cage", "IRON CAGE: the heap stays chained!"))
 
 
 ## Version 406 (fix 6): a great shield, the Knight's own, comes down from the sky and drives
@@ -2776,6 +2848,11 @@ func _auto_attack(delta: float) -> void:
 	to.y = 0.0
 	if melee_reach > 0.0 and to.length() < melee_reach + target.body_r():
 		_swing(to.normalized())
+	elif chain_reach > 0.0:
+		if to.length() < chain_reach + target.body_r():
+			_lash(to.normalized())
+		else:
+			_hook(to.normalized())
 	else:
 		_shoot(to.normalized())
 
@@ -2955,6 +3032,87 @@ func _swing(fwd: Vector3) -> void:
 		_cutting_wind(fwd, col, cut)
 	_bone_storm(fwd, global_position + Vector3.UP * 1.1 + fwd * 0.6)
 	Game._teach("knight_swing", "SWORD: up close, one swing cuts them all!")
+
+
+## The Chain Warden's lash (v729): the chain shoots out straight at the target and hits
+## every skeleton along its line at once, yanking each toward her. Blessings count as on a
+## swing: each Twin Shots adds its damage and half a metre of chain, each Fan of Shots a
+## second chain out at an angle either side, Eyes in the Back one behind her; Flail swings
+## it all the way round her every third lash; Iron Grip leaves the pulled ones dazed.
+func _lash(fwd: Vector3) -> void:
+	visual.attack()
+	lashes += 1
+	Sfx.play("swing", 0.75, randf_range(0.72, 0.84))
+	var reach := chain_reach + 0.5 * (front_bolts - 1)
+	var col := Color(1.0, 0.55, 0.2) if burn_dps > 0.0 else bolt_color
+	var dirs: Array[Vector3] = [fwd]
+	for i in diagonal_bolts:
+		var ang := deg_to_rad(24.0 + 12.0 * i)
+		dirs.append(fwd.rotated(Vector3.UP, ang))
+		dirs.append(fwd.rotated(Vector3.UP, -ang))
+	if rear_bolts > 0:
+		dirs.append(-fwd)
+	var flail := perks.has("flail") and lashes % FLAIL_EVERY == 0
+	if flail:
+		for i in 7:
+			dirs.append(fwd.rotated(Vector3.UP, TAU * (i + 1) / 8.0))
+	if _finish_col != null and Time.get_ticks_msec() - _finish_ms > 250:
+		_finish_ms = Time.get_ticks_msec()
+		Fx.sparks(global_position + Vector3.UP * 1.0 + fwd * 0.8, _finish_col)
+	var dmg := damage * LASH_MULT * pow(twin_gain(), front_bolts - 1) * Game.chain_damage()
+	var hit := {}
+	var origin := global_position
+	for d: Vector3 in dirs:
+		ChainLash.lash(self, d, reach * (0.75 if flail and d != fwd else 1.0), col, 1.0, 1.0 if d == fwd else 0.8)
+		for a: Actor in Actor.all.duplicate():
+			if hit.has(a) or a.team != Team.UNDEAD or not a.can_be_hit():
+				continue
+			if not Enemy.in_strip(a.global_position, origin, d, reach * (0.75 if flail and d != fwd else 1.0), LASH_WIDTH, a.body_r()):
+				continue
+			hit[a] = true
+			var to := a.global_position - origin
+			to.y = 0.0
+			var dist := to.length()
+			var dn := to / maxf(dist, 0.001)
+			if a is Enemy and (a as Enemy).blocks_shot(dn):
+				(a as Enemy).on_block(a.center() - dn * a.radius)
+				continue
+			var crit := randf() < crit_chance
+			Fx.impact(a.center(), Color.WHITE.lerp(col, 0.5) if crit else col, 1.5 if crit else 1.05)
+			# the pull: as far as PULL, never into her (a blow's knockback, Enemy.SHOVE)
+			var gap := maxf(0.0, dist - (radius + a.body_r() + 0.5))
+			var pull := minf(PULL, gap)
+			var push := sqrt(80.0 * pull) / Enemy.SHOVE if pull > 0.05 else 0.0
+			var boss := a is Enemy and (a as Enemy).is_boss
+			a.take_damage(dmg * crit_mult if crit else dmg, -dn, 0.0 if boss else push, crit)
+			if burn_dps > 0.0 and not a.dead:
+				Burning.apply(a, burn_dps, 2.5)
+			elif crit and perks.has("flashfire") and not a.dead:
+				Burning.apply(a, 8.0, 2.5)
+			if (frost or Blizzard.heart_chill()) and not a.dead and a is Enemy:
+				(a as Enemy).frost_hit(frost_time, self)
+			if perks.has("iron_grip") and not a.dead and a is Enemy and not boss:
+				(a as Enemy).stagger(GRIP_TIME)
+	if not hit.is_empty():
+		spark_from(hit.keys()[0])
+		Sfx.play("hit", 0.7, 0.85)
+		Game.shake(0.05 + 0.03 * mini(hit.size(), 4))
+	_bone_storm(fwd, global_position + Vector3.UP * 1.0 + fwd * 0.6)
+	Game._teach("warden_lash", "CHAIN: it hits the whole line and drags them in!")
+
+
+## Past the chain's reach she throws a hook: one weaker shot (blessings count as on bolts).
+func _hook(fwd: Vector3) -> void:
+	visual.attack()
+	Sfx.play("swing", 0.45, 1.3)
+	var col := Color(1.0, 0.55, 0.2) if burn_dps > 0.0 else bolt_color
+	var origin := global_position + Vector3.UP * 1.0 + fwd * 0.6
+	var share := pow(twin_gain(), front_bolts - 1) * HOOK_SHARE
+	_fire(origin, fwd, col, share)
+	for i in diagonal_bolts:
+		var angle := deg_to_rad(30.0 + i * 15.0)
+		_fire(origin, fwd.rotated(Vector3.UP, angle), col, HOOK_SHARE)
+		_fire(origin, fwd.rotated(Vector3.UP, -angle), col, HOOK_SHARE)
 
 
 ## Cutting Wind: the swing's arc flies on as a wide sword wave through every skeleton behind

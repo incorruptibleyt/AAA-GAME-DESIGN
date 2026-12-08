@@ -570,13 +570,13 @@ func _row() -> Dictionary:
 	return _rows[_index]
 
 
-const PLACE := {"knight": "hero_knight", "barbarian": "hero_barbarian", "mage": "hero_mage", "rogue": "hero_rogue"}
-const PEDESTAL := {"knight": "gold", "barbarian": "dais", "mage": "sky", "rogue": ""}
+const PLACE := {"knight": "hero_knight", "barbarian": "hero_barbarian", "mage": "hero_mage", "rogue": "hero_rogue", "warden": "hero_warden"}
+const PEDESTAL := {"knight": "gold", "barbarian": "dais", "mage": "sky", "rogue": "", "warden": ""}
 ## Version 659 (12-critic review of 633, fix 6: "the Keep, Forge and Den share one stone arch
 ## and the same two wall lamps in the same spots"): only the Knight's keep has the arch and
 ## its torches; the Barbarian's cave, the Mage's library and the Rogue's hideout are open
 ## walls lit by their own fire, starlight and lantern.
-const ARCH := {"knight": 0.6, "barbarian": 0.0, "mage": 0.0, "rogue": 0.0}
+const ARCH := {"knight": 0.6, "barbarian": 0.0, "mage": 0.0, "rogue": 0.0, "warden": 0.0}
 
 func _refresh() -> void:
 	if _rows.is_empty():
@@ -627,7 +627,9 @@ func _refresh() -> void:
 		bits.append("Curse title: " + r.badge)
 	if r.mastery > 0:
 		bits.append("Best Curse Level beaten: %d" % r.mastery)
-	if not r.unlocked:
+	if not r.unlocked and Heroes.pass_only(str(r.id)):
+		bits.append("Only with the Crypt Pass" + (" · TRY FREE once" if r.trial else ""))
+	elif not r.unlocked:
 		bits.append("Locked · or get every hero with the Crypt Pass")
 	_badge.label_settings.font_color = Hud.GOLD
 	_badge.text = "  ·  ".join(bits)
@@ -724,8 +726,9 @@ func _share(key: String, value: float) -> float:
 
 
 func _fill_action(r: Dictionary, ring: Color) -> void:
+	var pass_only := Heroes.pass_only(str(r.id))
 	var afford: bool = r.unlocked or r.cost <= _coins
-	_action_cost.get_parent().visible = not r.unlocked and not r.trying
+	_action_cost.get_parent().visible = not r.unlocked and not r.trying and not pass_only
 	_action_cost.text = Hud.thousands(int(r.cost))
 	_action_cost.label_settings.font_color = Hud.GOLD if afford else DIM
 	_try.visible = r.trial and not r.trying
@@ -740,6 +743,9 @@ func _fill_action(r: Dictionary, ring: Color) -> void:
 	elif r.unlocked:
 		_action_text.text = "PLAY AS " + Heroes.hero_name(def_for(r)).to_upper()
 		role = "green"
+	elif pass_only:
+		_action_text.text = "CRYPT PASS"
+		role = "gold"
 	else:
 		_action_text.text = "UNLOCK"
 		role = "gold" if afford else "slate"
@@ -752,7 +758,7 @@ func _on_action() -> void:
 	var r := _row()
 	if r.selected or r.trying:
 		return
-	if not r.unlocked and r.cost > _coins:
+	if not r.unlocked and r.cost > _coins and not Heroes.pass_only(str(r.id)):
 		_need_coins(r)
 	pick.emit(r.id)
 

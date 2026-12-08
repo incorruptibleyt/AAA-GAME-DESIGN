@@ -14,13 +14,14 @@ extends RefCounted
 ## Starting the game with `kaykitheroes` shows the old heroes, for side-by-side pictures.
 
 const DIR := "res://art/original/heroes/hero_%s.glb"
-const ID := {"Knight": "knight", "Barbarian": "barbarian", "Mage": "mage", "Rogue_Hooded": "rogue"}
+const ID := {"Knight": "knight", "Barbarian": "barbarian", "Mage": "mage", "Rogue_Hooded": "rogue", "Warden": "warden"}
 ## The sculpt parts, by the KayKit part they go into.
 const PARTS := {
 	"knight": ["Knight_Body", "Knight_Head", "Knight_Helmet"],
 	"barbarian": ["Barbarian_Body", "Barbarian_Head", "Barbarian_Hat"],
 	"mage": ["Mage_Body", "Mage_Head", "Mage_Hat"],
 	"rogue": ["Rogue_Body", "Rogue_Head_Hooded"],
+	"warden": ["Warden_Body", "Warden_Head_Hooded"],
 }
 const HIDE := ["ArmLeft", "ArmRight", "LegLeft", "LegRight"]
 ## Fix 2 part c of the 12-critic review of Version 708 ("the heroes' weapons are still KayKit
@@ -130,6 +131,26 @@ static func dressed(key: String, scene: PackedScene) -> PackedScene:
 		return scene
 	root.free()
 	_packed[key] = out
+	return out
+
+
+## Version 729: the Chain Warden has no KayKit file of his own. He is built on the Rogue's
+## (same skeleton and animations) with every Rogue_ part renamed Warden_, so his looks and
+## sculpt find their own parts, and the Rogue's never change with his.
+static var _warden: PackedScene
+
+static func as_warden(scene: PackedScene) -> PackedScene:
+	if _warden:
+		return _warden
+	var root := scene.instantiate()
+	for n: Node in root.find_children("Rogue_*", "", true, false):
+		n.name = "Warden_" + str(n.name).trim_prefix("Rogue_")
+	var out := PackedScene.new()
+	if out.pack(root) != OK:
+		root.free()
+		return scene
+	root.free()
+	_warden = out
 	return out
 
 
