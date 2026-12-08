@@ -1258,8 +1258,10 @@ func _drive(delta: float) -> void:
 		if ct != null:
 			var to: Vector3 = ct.global_position - hero.global_position
 			to.y = 0
-			if to.length() > hero.chain_reach - 0.5:
-				move += to.normalized() * 2.0
+			# (v730: only when nothing is being dodged; walking in on top of a dodge stood
+			# him in fire and under telegraphs, so his robot runs died in the first rooms)
+			if to.length() > hero.chain_reach - 0.5 and move.length() < 0.6:
+				move += to.normalized() * 1.2
 	# v271: walk out of a Hush Keeper's circle of letters, which silences the weapon (even in
 	# god mode, or the robot would stand there unable to shoot).
 	if not room.door_open:
