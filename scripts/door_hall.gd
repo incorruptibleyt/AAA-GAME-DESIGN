@@ -87,13 +87,14 @@ static func open(room: Room, colors: Array, kinds: Array = [], boss := "") -> Do
 	h.position = Vector3(0, 0, -Room.HALF_L - FAR)
 	h._kinds = kinds
 	h._boss = boss
+	h._out = HERO_OUT + HERO_OUT_TALL * h._tall_k()
 	h._build(colors)
 	if boss != "":
 		var info: Array = BOSS_INFO.get(boss, ["", "roar"])
 		Sfx.play(str(info[1]), 0.6, 0.9)
 	current = h
 	if Game.hero and is_instance_valid(Game.hero):
-		Game.hero.place_at(h.to_global(Vector3(0, 0, WALL_Z + HERO_OUT)))
+		Game.hero.place_at(h.to_global(Vector3(0, 0, WALL_Z + h._out)))
 	return h
 
 
@@ -153,7 +154,68 @@ func _build(colors: Array) -> void:
 	fl.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(fl)
 	_dress_wall(look, trim, iron)
+	_dress_floor(look, trim)
 	_passage(look, trim, iron)
+
+
+## Version 722 (12-critic review of 708, fix 3d, critic K: "the tall door hall still leaves
+## a band of bare hex floor under the hero"; "on tall phones the extra height goes to the hero
+## and the scene rather than to empty floor"): the hero stands in a seal set in the floor, on
+## a runner of this place's trim that comes from the room behind and goes on to the doors,
+## with candles on the floor either side; on a tall phone the hero stands nearer (_out).
+func _dress_floor(look: Dictionary, trim: Material) -> void:
+	var z := WALL_Z + _out
+	var torch: Color = look.torch
+	var cloth := U.mat((look.trim as Color).darkened(0.45), 0.9)
+	var edge := U.mat((look.trim as Color).darkened(0.1), 0.7)
+	# the runner: from under the camera to the seal, and on from the seal to the doors' stone
+	var near_len := 6.0
+	for seg: Array in [[z + 1.2 + near_len * 0.5, near_len], [(WALL_Z + 0.35 + z - 1.2) * 0.5, z - 1.2 - (WALL_Z + 0.35)]]:
+		var mid: float = seg[0]
+		var ln: float = seg[1]
+		if ln <= 0.1:
+			continue
+		U.box(self, Vector3(1.3, 0.03, ln), cloth, Vector3(0, 0.015, mid))
+		for side: float in [-1.0, 1.0]:
+			U.box(self, Vector3(0.1, 0.045, ln), edge, Vector3(side * 0.62, 0.022, mid))
+	# the seal round the hero's feet: a dark round, a trim ring, a faint ring of the place's light
+	var disc := U.cylinder(self, 1.28, 0.04, U.mat((look.floor as Color).darkened(0.55), 0.85), Vector3(0, 0.0, z))
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ring: Array in [[1.12, 1.32, trim], [0.86, 0.92, U.mat(torch, 0.5, 0.8)]]:
+		var m := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = ring[0]
+		tm.outer_radius = ring[1]
+		tm.rings = 40
+		tm.ring_segments = 6
+		m.mesh = tm
+		m.material_override = ring[2]
+		m.scale = Vector3(1.0, 0.3, 1.0)
+		m.position = Vector3(0, 0.05, z)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+	for k in 8:
+		var a := TAU * (k + 0.5) / 8.0
+		U.box(self, Vector3(0.16, 0.07, 0.16), trim, Vector3(cos(a) * 1.22, 0.04, z + sin(a) * 1.22))
+	# candles on the floor either side of the runner, nearer the camera than the hero
+	var wax := U.mat(Color(0.93, 0.88, 0.76), 0.6)
+	for side: float in [-1.0, 1.0]:
+		var base := Vector3(side * CANDLE_X, 0.0, z + CANDLE_Z)
+		for c: Array in [[Vector3(0, 0, 0), 0.5], [Vector3(side * 0.24, 0, 0.16), 0.32], [Vector3(-side * 0.16, 0, 0.22), 0.22]]:
+			var at: Vector3 = base + (c[0] as Vector3)
+			var ht: float = c[1]
+			U.cylinder(self, 0.07, ht, wax, at)
+			Fx.flame(self, Vector2(0.13, 0.24), at + Vector3(0, ht + 0.1, 0), false, false)
+		U.cylinder(self, 0.36, 0.03, U.mat(Color(0.93, 0.88, 0.76), 0.7), base)   # (the wax pooled under them)
+
+
+## How tall the phone is past 16:9 (0 a 16:9 phone or wider, 1 at 20:9 and taller).
+func _tall_k() -> float:
+	if not is_inside_tree():
+		return 0.0
+	var size := get_viewport().get_visible_rect().size
+	var aspect := size.x / maxf(size.y, 1.0)
+	return clampf((0.5625 - aspect) / (0.5625 - 0.45), 0.0, 1.0)
 
 
 ## Version 616 (review of 609, fix 2: "on the tall phone the door hall is a bare wall for the
@@ -648,7 +710,7 @@ func _process(delta: float) -> void:
 		var h := Game.hero
 		if h != null and is_instance_valid(h):
 			var x := (-1.0 if _walk_door == 0 else 1.0) * ARCH_X
-			var from := Vector3(0, 0, WALL_Z + HERO_OUT)
+			var from := Vector3(0, 0, WALL_Z + _out)
 			var to := Vector3(x, 0, WALL_Z - 1.6)
 			var k := _walk * _walk * (3.0 - 2.0 * _walk)
 			h.global_position = to_global(from.lerp(to, k))
@@ -714,11 +776,12 @@ func pose(cam: Camera3D, settled := false) -> void:
 	# so the camera comes in, the doors grow and the hero stands lower, over that floor.
 	var tall := clampf((0.5625 - aspect) / (0.5625 - 0.45), 0.0, 1.0)
 	var dist := lerpf(VIEW_W, VIEW_W_TALL, tall) * 0.5 / tan(half_h)
+	# (v722: on a tall phone the hero stands nearer and lower, feet further down the screen)
+	dist = maxf(dist, _dist_for_feet(cam.fov, _out, lerpf(FEET_LOW, FEET_LOW_TALL, tall)))
 	# Version 526 (Jesse's Fold recordings): on a near-square screen (a Fold opened, a
 	# tablet) fitting the wall across the width brought the camera so close that the hero,
 	# standing 3.3 m out from the wall, was cut off at the bottom (only the quiver showed).
 	# Step back until the hero's feet sit no lower than FEET_LOW of the way down the screen.
-	dist = maxf(dist, _dist_for_feet(cam.fov))
 	var ease_in := 1.0 if settled else 1.0 - pow(1.0 - clampf(_age / 0.8, 0.0, 1.0), 3.0)
 	dist *= lerpf(1.05, 1.0, ease_in)
 	var eye := to_global(Vector3(0, LOOK_Y + 0.5, WALL_Z + dist))
@@ -739,13 +802,19 @@ func pose(cam: Camera3D, settled := false) -> void:
 ## FEET_LOW of the way down the screen (0.5 = the middle, 1 = the bottom edge).
 const FEET_LOW := 0.84
 const HERO_OUT := 3.3
+const HERO_OUT_TALL := 2.3     # (v722) how much nearer the camera the hero stands on a 20:9 phone
+const FEET_LOW_TALL := 0.92     # (v722) ... and how far down the screen the feet may come there
+const CANDLE_X := 1.55         # (v722) the floor candles, either side of the runner
+const CANDLE_Z := 1.6          # (v722) ... this far nearer the camera than the hero
+## (v722) How far out from the wall the hero stands in this hall.
+var _out := HERO_OUT
 
-static func _dist_for_feet(fov_deg: float) -> float:
-	var limit := atan((FEET_LOW - 0.5) * 2.0 * tan(deg_to_rad(fov_deg) * 0.5))
+static func _dist_for_feet(fov_deg: float, out := HERO_OUT, feet_low := FEET_LOW) -> float:
+	var limit := atan((feet_low - 0.5) * 2.0 * tan(deg_to_rad(fov_deg) * 0.5))
 	var eye_y := LOOK_Y + 0.5
-	var d := HERO_OUT + 1.0
+	var d := out + 1.0
 	while d < 40.0:
-		var below := atan(eye_y / (d - HERO_OUT)) - atan(0.5 / d)
+		var below := atan(eye_y / (d - out)) - atan(0.5 / d)
 		if below <= limit:
 			break
 		d += 0.25
