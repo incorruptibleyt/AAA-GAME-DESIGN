@@ -23,7 +23,12 @@ const MOTIF_THINGS := {
 	"bubbles": {"form": "bubble", "move": "rise", "n": 8, "r": 0.66, "h": 2.2, "s": 0.32, "v": 0.9},
 	"fireflies": {"form": "firefly", "move": "wander", "n": 7, "r": 0.9, "h": 1.1, "s": 0.3, "v": 0.7},
 }
-const MOVES := ["orbit", "fall", "rise", "stand", "wander"]
+const MOVES := ["orbit", "fall", "rise", "stand", "wander", "halo"]
+## (40-critic review of 759, fix 3: "Sunguard = Sunflare, Archmage = Arcane"): a "halo" stands
+## its things in an upright ring behind the head, turned to the camera and turning slowly (one
+## thing alone sits at the ring's middle): the Knight's sun behind his head, the Mage's wheel
+## of runes. HALO_BACK: how far behind the hero the ring stands.
+const HALO_BACK := 0.34
 ## A charm's size counted its flat sticker edge to edge; a thing is built about two units
 ## across, so this brings it back to about the charm's own size.
 const SIZE_K := 0.75
@@ -191,12 +196,18 @@ func _place(_delta: float) -> void:
 				var a := _t * v * 0.6 + ph + 0.5 * sin(_t * 0.9 + ph * 2.0)
 				var rr := r * (0.85 + 0.2 * sin(_t * 1.3 + ph * 3.0))
 				at = Vector3(cos(a) * rr, h + 0.45 * sin(_t * 1.1 + ph * 4.0), sin(a) * rr)
+			5:   # halo: an upright ring behind the head, facing us
+				var tc := Vector3(to_cam.x, 0.0, to_cam.y)
+				var right := Vector3.UP.cross(tc)
+				var a := _t * v * 0.25 + ph
+				at = Vector3(0.0, h, 0.0) - tc * HALO_BACK + (right * cos(a) + Vector3.UP * sin(a)) * r
+				k = 1.0 + 0.06 * sin(_t * 2.0 + ph * 3.0)
 			_:   # orbit
 				var a := _t * v + ph
 				at = Vector3(cos(a) * r, h + 0.1 * sin(_t * 1.9 + ph * 3.0), sin(a) * r)
 		# in front of the face? under it, or away (see FACE_Y)
 		var front := smoothstep(0.0, 0.7, Vector2(at.x, at.z).normalized().dot(to_cam))
-		if front > 0.0:
+		if front > 0.0 and _move != 5:
 			if _move == 1 or _move == 2:
 				k *= 1.0 - 0.85 * front * (1.0 - smoothstep(0.3, 0.55, absf(at.y - FACE_Y)))
 			else:   # (down to the belt, whatever its own bob: a firefly sat on Quill's mouth)

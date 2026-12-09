@@ -480,8 +480,10 @@ func set_place(id: String) -> void:
 	match id:
 		"knight":
 			_set_keep(_place_bits, ring)
-		"rogue", "warden":
+		"rogue":
 			_set_den(_place_bits, ring)
+		"warden":
+			_set_gaol(_place_bits, ring)
 		"barbarian":
 			_set_forge(_place_bits, ring)
 		"mage":
@@ -1044,6 +1046,112 @@ func _set_den(root: Node3D, ring: Color) -> void:
 		var ring_c := Color(0.75, 0.16, 0.12) if k % 2 == 0 else Color(0.92, 0.85, 0.7)
 		U.cylinder(face, 0.27 - 0.085 * k, 0.012, U.mat(ring_c, 0.8), Vector3(0, 0.04 + 0.002 * k, 0))
 	_target = face
+
+
+## 40-critic review of 759, fix 3 ("Hollis has no room of his own: he stands in the Rogue's
+## den, crates and her target"): the Warden's gaol. A barred cell door in a stone jamb with
+## his great ring of keys swinging from its lock, a rack of chains and manacles that sway,
+## and a jailer's lamp burning his teal over them.
+func _set_gaol(root: Node3D, ring: Color) -> void:
+	var iron := U.mat(Color(0.2, 0.21, 0.25), 0.45)
+	var steel := U.mat(Color(0.62, 0.65, 0.72), 0.3)
+	var stone := U.mat(Color(0.33, 0.31, 0.35), 0.95)
+	var wood := U.mat(Color(0.38, 0.25, 0.15), 0.85)
+	var brass := U.mat(Color(0.95, 0.72, 0.3), 0.35, 0.25)
+	var flame := Color(ring.r * 0.4 + 0.3, 1.0, ring.b * 0.5 + 0.5)
+	# the cell door, left: stone jambs and lintel, six iron bars and two bands, a lock plate
+	var door := Node3D.new()
+	door.position = Vector3(-SET_X, SET_FLOOR, SET_Z)
+	door.rotation.y = 0.3
+	root.add_child(door)
+	for k in [-1.0, 1.0]:
+		U.box(door, Vector3(0.24, 2.7, 0.32), stone, Vector3(k * 0.7, 1.35, 0))
+		for y in [0.5, 1.25, 2.0]:   # (the jamb's blocks)
+			U.box(door, Vector3(0.26, 0.04, 0.34), U.mat(Color(0.22, 0.21, 0.24), 0.95), Vector3(k * 0.7, y + (0.2 if k > 0 else 0.0), 0))
+	U.box(door, Vector3(1.66, 0.28, 0.34), stone, Vector3(0, 2.78, 0))
+	for i in 6:
+		U.cylinder(door, 0.035, 2.62, iron, Vector3(-0.47 + 0.188 * i, 0.0, 0.03))
+	for y in [0.45, 1.75]:
+		U.box(door, Vector3(1.18, 0.09, 0.07), iron, Vector3(0, y, 0.03))
+	U.box(door, Vector3(0.22, 0.3, 0.09), iron, Vector3(0.44, 1.12, 0.08))
+	U.sphere(door, 0.03, U.unlit(Color(0.02, 0.02, 0.03)), Vector3(0.44, 1.14, 0.13))
+	# his ring of keys, hanging from the lock and swinging
+	var keys := Node3D.new()
+	keys.position = Vector3(0.44, 1.02, 0.13)
+	keys.scale = Vector3.ONE * 0.78
+	door.add_child(keys)
+	var kr := MeshInstance3D.new()
+	var kt := TorusMesh.new()
+	kt.inner_radius = 0.12
+	kt.outer_radius = 0.15
+	kr.mesh = kt
+	kr.material_override = brass
+	kr.rotation.x = PI * 0.5
+	kr.position = Vector3(0, -0.14, 0)
+	keys.add_child(kr)
+	for k in 3:
+		var a := -0.5 + 0.5 * k
+		var key := Node3D.new()
+		key.position = Vector3(sin(a) * 0.14, -0.14 - cos(a) * 0.14, 0.01)
+		key.rotation.z = a
+		keys.add_child(key)
+		U.box(key, Vector3(0.035, 0.3, 0.03), brass, Vector3(0, -0.17, 0))
+		U.box(key, Vector3(0.1, 0.045, 0.03), brass, Vector3(0.04, -0.29, 0))
+		U.box(key, Vector3(0.07, 0.04, 0.03), brass, Vector3(0.03, -0.22, 0))
+	_set_anim(keys, "swing", 1.3)
+	# the chain rack, right: a beam on two posts, three chains with manacles, swaying
+	var rack := Node3D.new()
+	rack.position = Vector3(SET_X, SET_FLOOR, SET_Z)
+	rack.rotation.y = -0.3
+	root.add_child(rack)
+	for k in [-1.0, 1.0]:
+		U.box(rack, Vector3(0.14, 2.5, 0.14), wood, Vector3(k * 0.62, 1.25, 0))
+	U.box(rack, Vector3(1.5, 0.16, 0.18), wood, Vector3(0, 2.42, 0))
+	var link := TorusMesh.new()
+	link.inner_radius = 0.03
+	link.outer_radius = 0.065
+	for i in 3:
+		var hang := Node3D.new()
+		hang.position = Vector3(-0.4 + 0.4 * i, 2.32, 0.04)
+		rack.add_child(hang)
+		var n := 7 + 3 * (i % 2)
+		for j in n:
+			var l := MeshInstance3D.new()
+			l.mesh = link
+			l.material_override = steel
+			l.position = Vector3(0, -0.1 * j, 0)
+			l.rotation = Vector3(0, PI * 0.5 * (j % 2), PI * 0.5)
+			l.scale = Vector3(1, 1, 1.5)
+			hang.add_child(l)
+		var end := Vector3(0, -0.1 * n - 0.1, 0)
+		if i == 1:   # (an iron ball on the middle one)
+			U.sphere(hang, 0.15, iron, end + Vector3(0, -0.06, 0))
+		else:   # (a manacle)
+			var cuff := MeshInstance3D.new()
+			var ct := TorusMesh.new()
+			ct.inner_radius = 0.09
+			ct.outer_radius = 0.13
+			cuff.mesh = ct
+			cuff.material_override = iron
+			cuff.rotation = Vector3(PI * 0.5, 0.5, 0)
+			cuff.position = end + Vector3(0, -0.05, 0)
+			hang.add_child(cuff)
+		_set_anim(hang, "swing", 0.8 + 1.7 * i)
+	# the jailer's lamp on the rack's post, burning his colour
+	var lamp := Node3D.new()
+	lamp.position = Vector3(SET_X - 0.62, SET_FLOOR + 2.15, SET_Z + 0.2)
+	root.add_child(lamp)
+	U.box(lamp, Vector3(0.24, 0.04, 0.24), iron, Vector3(0, 0.17, 0))
+	U.box(lamp, Vector3(0.24, 0.04, 0.24), iron, Vector3(0, -0.17, 0))
+	for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		U.box(lamp, Vector3(0.03, 0.34, 0.03), iron, Vector3(k.x * 0.1, 0, k.y * 0.1))
+	var fl := U.sphere(lamp, 0.08, U.unlit(flame), Vector3(0, -0.02, 0))
+	fl.scale = Vector3(1, 1.4, 1)
+	U.sphere(lamp, 0.18, U.unlit(Color(flame, 0.22)), Vector3(0, -0.02, 0))
+	_glow_light(lamp, flame, 1.5, 3.2, Vector3(0, 0, 0.15))
+	# a bucket and a stool by the door, so the cell is lived in
+	U.cylinder(root, 0.2, 0.32, wood, Vector3(-SET_X + 0.95, SET_FLOOR, SET_Z - 0.35))
+	U.cylinder(root, 0.215, 0.05, iron, Vector3(-SET_X + 0.95, SET_FLOOR + 0.22, SET_Z - 0.35))
 
 
 ## The Barbarian's forge: a fire in a stone hearth spitting embers, an anvil with his hammer

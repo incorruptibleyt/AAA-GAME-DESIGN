@@ -53,6 +53,8 @@ var _stage_box: Control
 var _note: Label
 var _tabs := {}
 var _grid: GridContainer
+var _list: VBoxContainer
+var _dye_panel: Control
 var _scroll: ScrollContainer
 var _down_at := 0   # where the list was when a card was touched
 ## Version 676 (12-critic review of 662, fix 3; critic K: "wide Style: stage and tabs take the
@@ -153,7 +155,13 @@ func _init() -> void:
 	var pad := MarginContainer.new()
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_theme_constant_override("margin_top", 12)
-	pad.add_child(_grid)
+	# (40-critic review of 759, fix 3: the cards, then the outfit tab's dye panel under them)
+	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.mouse_filter = Control.MOUSE_FILTER_PASS
+	_list.add_theme_constant_override("separation", 14)
+	_list.add_child(_grid)
+	pad.add_child(_list)
 	_scroll.add_child(pad)
 	# Version 608 (review of 598, fix 10: "the wide phone gets the tall layout squeezed"): four
 	# cards a row when the window is wide enough for four of the usual size.
@@ -469,6 +477,10 @@ func _show_tab(slot: String, to_top := false) -> void:
 	for c in _grid.get_children():
 		_grid.remove_child(c)
 		c.queue_free()
+	if _dye_panel != null:
+		_list.remove_child(_dye_panel)
+		_dye_panel.queue_free()
+		_dye_panel = null
 	# Version 121: the looks you own first (worn among them, so wearing one never moves the
 	# cards), then the Crypt King set, then Feat and Bone Drop looks to try on, then the
 	# Mastery looks still locked. Before, eight locked cards sat above an owned one.
@@ -497,9 +509,19 @@ func _show_tab(slot: String, to_top := false) -> void:
 		elif HeroStyle.is_special(it):
 			rank = 2
 		order[it.key] = rank * 1000 + i
+	# (40-critic review of 759, fix 3: "~30 of 35 outfits per hero are recolours of one body,
+	# each shown as a full card"): on the OUTFIT tab only the outfits with a shape of their own
+	# are cards; the recolours of the hero's own garb fold into the dye panel under them.
+	var dyes: Array = []
+	if slot == "outfit":
+		dyes = list.filter(func(it: Dictionary) -> bool: return not _is_sculpt(it))
+		list = list.filter(_is_sculpt)
 	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return order[x.key] < order[y.key])
 	for it: Dictionary in list:
 		_grid.add_child(_card(it))
+	if not dyes.is_empty():
+		_dye_panel = _dyes(dyes)
+		_list.add_child(_dye_panel)
 	_scroll.scroll_vertical = 0 if to_top else keep
 	if not to_top and keep > 0:
 		_keep_scroll(keep)
@@ -572,6 +594,37 @@ func _card(it: Dictionary) -> Button:
 		b.add_child(tag)
 		if not worn and not trying:
 			(b.get_theme_stylebox("normal") as StyleBoxFlat).border_color = Hud.GOLD
+	# (40-critic review of 759, fix 3: "rarity frames so the sculpts stand out"): an outfit
+	# with a shape of its own glows in a thick violet frame (gold for the Pass's) with a
+	# SCULPTED ribbon on its top edge.
+	if _is_sculpt(it):
+		var edge_c: Color = Hud.GOLD if paid else SCULPT_EDGE
+		var nsb := b.get_theme_stylebox("normal") as StyleBoxFlat
+		if not worn and not trying and not fresh:
+			nsb.border_color = edge_c
+		nsb.set_border_width_all(4)
+		nsb.shadow_color = Color(edge_c, 0.42)
+		nsb.shadow_size = 6
+		var rib := Hud.label("SCULPTED", 13, Hud.INK)
+		var rsb := StyleBoxFlat.new()
+		rsb.bg_color = edge_c
+		rsb.set_corner_radius_all(8)
+		rsb.content_margin_left = 8
+		rsb.content_margin_right = 8
+		rsb.content_margin_top = 1
+		rsb.content_margin_bottom = 1
+		rib.add_theme_stylebox_override("normal", rsb)
+		rib.label_settings.outline_size = 0
+		rib.autowrap_mode = TextServer.AUTOWRAP_OFF
+		rib.anchor_left = 1.0
+		rib.anchor_right = 1.0
+		rib.offset_left = -6.0
+		rib.offset_right = -6.0
+		rib.offset_top = -11.0
+		rib.offset_bottom = -11.0
+		rib.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		rib.z_index = 1
+		b.add_child(rib)
 	var sw := Swatch.new()
 	sw.custom_minimum_size = Vector2(0, PIC_H + (22.0 if it.slot == "hold" else (PIC_BODY if it.slot in BODY_SLOTS else 0.0)))   # (v468, fix 9: a weapon card's picture bigger; it is cut down to the weapon, LookShots._fill_crop)
 	sw.fill = it.slot in BODY_SLOTS   # (v660: the hero fills the picture)
@@ -651,6 +704,187 @@ func _card(it: Dictionary) -> Button:
 		if absi(_scroll.scroll_vertical - _down_at) <= 6:
 			_tap(it))
 	return b
+
+
+## Fix 3 of the 40-critic review of 759 ("~30 of 35 outfits are recolours, and the sculpts
+## don't stand out"): an outfit with a shape of its own (a sculpt, HeroSculpt) is a card in a
+## rarity frame with a SCULPTED ribbon; the hero's own garb in its colours is the dye panel.
+const SCULPT_EDGE := Color(0.86, 0.56, 1.0)
+const DYE_GROUPS := [["level", "MASTERY"], ["feat", "FEATS"], ["drop", "BONE DROP"], ["event", "EVENTS"],
+		["bazaar", "BONE BAZAAR"], ["race", "CRYPT RACE"], ["road", "BONE ROAD"]]
+const DOT := 60.0
+
+
+func _is_sculpt(it: Dictionary) -> bool:
+	return str(it.slot) == "outfit" and str(it.key) != "" and HeroSculpt.has_outfit(_id, str(it.key))
+
+
+func _dye_group(it: Dictionary) -> String:
+	for g: String in ["feat", "drop", "event", "bazaar", "race", "road"]:
+		if it.has(g):
+			return g
+	return "level"
+
+
+## Where look `it` comes from, in a few words, and their colour ("" for a Mastery look owned).
+func _source(it: Dictionary) -> Array:
+	var got := _got(it)
+	if it.get("pass", false):
+		return ["CRYPT PASS", Hud.GOLD]
+	if it.has("event"):
+		if HeroStyle.extra(it.slot, it.key).get("passroad", false):
+			return ["PASS · EVENT", Color(0.8, 0.88, 1.0)]
+		var ev := Events.by_id(str(it.event))
+		return [str(ev.name).to_upper(), (ev.color as Color).lerp(Color.WHITE, 0.2)]
+	if it.has("feat"):
+		var f := Feats.get_feat(str(it.feat))
+		return ["FEAT" if got or f.is_empty() else "FEAT: %s" % str(f.get("short", f.get("name", ""))), Color(0.5, 0.95, 1.0)]
+	if it.has("drop"):
+		return ["BONE DROP", Drops.TIERS[int(it.drop)].color.lightened(0.2)]
+	if it.has("bazaar"):
+		return ["BONE BAZAAR" if got else "BONE BAZAAR · %s COINS" % Hud.thousands(int(it.bazaar)), BAZAAR]
+	if it.has("race"):
+		return ["CRYPT RACE", RACE]
+	if it.has("road"):
+		return ["BONE ROAD", ROAD]
+	return ["" if got else "MASTERY LEVEL %d" % int(it.level), DIM]
+
+
+## The dye panel: the hero's own garb in every colour it comes in, as round swatches grouped
+## by where they come from. A tap tries a colour on (or wears it, once it is yours), as a
+## card's tap did; the line under the title names the colour and how to get it.
+func _dyes(items: Array) -> Control:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.08, 0.14, 0.97)
+	sb.border_color = Color(1, 0.8, 0.45, 0.4)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 12
+	panel.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_PASS
+	v.add_theme_constant_override("separation", 4)
+	panel.add_child(v)
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(head)
+	var t := Hud.label("DYES", 22, Color(1, 0.85, 0.55), HORIZONTAL_ALIGNMENT_LEFT)
+	t.autowrap_mode = TextServer.AUTOWRAP_OFF
+	head.add_child(t)
+	var sub := Hud.label("  %s'S OWN GARB" % str(_base.get("name", _base.get("title", ""))).to_upper(), 14, DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(sub)
+	var n_got := items.filter(_got).size()
+	var cnt := Hud.label("%d / %d" % [n_got, items.size()], 16, Color(0.45, 0.85, 0.5) if n_got == items.size() else TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	cnt.autowrap_mode = TextServer.AUTOWRAP_OFF
+	head.add_child(cnt)
+	# the colour picked: the one tried on, or the one worn
+	var shown := str(_preview.get("outfit", _picks.get("outfit", "")))
+	var info_it: Dictionary = {}
+	for it: Dictionary in items:
+		if str(it.key) == shown:
+			info_it = it
+	var info := Hud.label("", 16, TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	info.max_lines_visible = 2
+	if info_it.is_empty():
+		info.text = "Tap a colour to try it on"
+		info.label_settings.font_color = DIM
+	else:
+		var src: Array = _source(info_it)
+		var worn: bool = _picks.get("outfit", "") == str(info_it.key)
+		var bits: Array = [str(info_it.name)]
+		if worn:
+			bits.append("WEARING")
+		elif _got(info_it):
+			bits.append("YOURS")
+		if str(src[0]) != "":
+			bits.append(str(src[0]))
+		info.text = "  ·  ".join(bits)
+		info.label_settings.font_color = Hud.GOLD if worn else Color(1.0, 0.9, 0.7)
+	v.add_child(info)
+	for g: Array in DYE_GROUPS:
+		var those := items.filter(func(it: Dictionary) -> bool: return _dye_group(it) == str(g[0]))
+		if those.is_empty():
+			continue
+		var col: Color = DIM
+		if str(g[0]) != "level":
+			col = (_source(those[0])[1] as Color)
+		var gl := Hud.label(str(g[1]), 14, col, HORIZONTAL_ALIGNMENT_LEFT)
+		gl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.add_child(gl)
+		var flow := HFlowContainer.new()
+		flow.mouse_filter = Control.MOUSE_FILTER_PASS
+		flow.add_theme_constant_override("h_separation", 6)
+		flow.add_theme_constant_override("v_separation", 6)
+		v.add_child(flow)
+		for it: Dictionary in those:
+			flow.add_child(_dot(it))
+	return panel
+
+
+func _dot(it: Dictionary) -> Control:
+	var got := _got(it)
+	var worn: bool = _picks.get("outfit", "") == str(it.key)
+	var trying: bool = not worn and _preview.get("outfit", "") == str(it.key)
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.flat = true
+	b.custom_minimum_size = Vector2(DOT, DOT)
+	b.tooltip_text = str(it.name)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var sw := Swatch.new()
+	sw.symbol_only = true
+	Hud.full(sw)
+	sw.offset_left = 3
+	sw.offset_top = 3
+	sw.offset_right = -3
+	sw.offset_bottom = -3
+	sw.setup(_id, "outfit", str(it.key), _base)
+	if not got:
+		sw.set_locked(true, 0.62)
+	b.add_child(sw)
+	var ring := DotRing.new()
+	ring.worn = worn
+	ring.trying = trying
+	ring.fresh = _is_new(it)
+	Hud.full(ring)
+	b.add_child(ring)
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.button_down.connect(func(): _down_at = _scroll.scroll_vertical)
+	b.pressed.connect(func():
+		if absi(_scroll.scroll_vertical - _down_at) <= 6:
+			_tap(it))
+	return b
+
+
+## A dye swatch's ring: gold round the colour worn, warm round the one tried on, and a gold
+## dot for a colour new since the screen was last open.
+class DotRing extends Control:
+	var worn := false
+	var trying := false
+	var fresh := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5 - 2.0
+		if worn or trying:
+			draw_arc(c, r, 0.0, TAU, 40, Hud.INK, 6.0, true)
+			draw_arc(c, r, 0.0, TAU, 40, Hud.GOLD if worn else Color(1.0, 0.72, 0.45), 3.5, true)
+		if fresh:
+			var d := c + Vector2(r * 0.72, -r * 0.72)
+			draw_circle(d, 6.5, Hud.INK)
+			draw_circle(d, 5.0, Hud.GOLD)
 
 
 func _tap(it: Dictionary) -> void:
@@ -863,17 +1097,21 @@ class Swatch extends Control:
 						shape = str({"ember": "magma_maul", "gold": "ram_mace", "void": "moon_axe", "crypt": "king_axe"}.get(finish, shape))
 					elif shape == "heavy" and finish == "crypt":
 						shape = "king_bow"   # (v253: the Crypt King's arms are whole weapons, CryptArms)
-				if id == "warden":   # (v729: the end of his chain, WardenArms; no forged shapes)
-					shape = "chain_" + str(h.get("chain", "ball"))
+				if id == "warden":   # (v729: the end of his chain, WardenArms; 759 review fix 3: its own shape per finish)
 					forged = false
+					shape = "chain_" + WardenArms.end_shape(str(h.get("chain", "cuff" if k == "" else "ball")), finish)
 		queue_redraw()
-		_ask_picture(id)
+		if not symbol_only:
+			_ask_picture(id)
 
 	## Version 340-341 (visual review fix 5): a real 3D picture of the look (LookShots) over
 	## the drawn symbol, wherever a look is shown: Style cards, the event road, Feats, the
 	## Bone Bazaar. The symbol shows until the picture is ready, or if it can't be taken.
 	## `pic_grow`: extra room the picture may use above (x) and below (y) the swatch.
 	var pic_grow := Vector2.ZERO
+	## (fix 3 of the 40-critic review of 759) only the drawn colours, never the 3D picture: a
+	## dye's round swatch on the outfit tab's dye panel.
+	var symbol_only := false
 	## Version 660 (review of 633, fix 6): the picture cut down to what is drawn in it (a
 	## square round the hero and their look, a little margin), so the hero fills the card.
 	var fill := false
@@ -917,7 +1155,7 @@ class Swatch extends Control:
 
 	func _draw() -> void:
 		var c := size * 0.5
-		var r := minf(size.x, size.y) * 0.42
+		var r := minf(size.x, size.y) * (0.48 if symbol_only else 0.42)
 		var waiting := not picture and _asked != "" and _wait_t < WAIT_MAX and LookShots.working()
 		if picture or waiting:
 			# Under the picture: a soft round spot of light in the look's own colour.
@@ -1764,7 +2002,7 @@ class Swatch extends Control:
 				parts = ["crossbow", "knife"]
 			"twin_knives":
 				parts = ["knife2", "knife"]
-			"chain_ball", "chain_hook", "chain_keys", "chain_twin":
+			_ when shape.begins_with("chain_"):
 				parts = [shape]
 		for p: String in parts:
 			match p:
@@ -1887,7 +2125,7 @@ class Swatch extends Control:
 					draw_line(c + Vector2(0, r * 0.8), c + Vector2(0, -r * 0.6), wood, r * 0.14)
 					if not (p == "heavy" and finish in ["gold", "void"]):   # (v231: wings or a portal for limbs)
 						draw_arc(c + Vector2(0, -r * 0.1), w, PI * 1.15, PI * 1.85, 16, steel, r * 0.12, true)
-				"chain_ball", "chain_hook", "chain_keys", "chain_twin":
+				_ when p.begins_with("chain_"):
 					# v729: a hanging chain of links and its end
 					for side: float in ([-1.0, 1.0] if p == "chain_twin" else [0.0]):
 						var top := c + Vector2(side * r * 0.42, -r * 0.9)

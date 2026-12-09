@@ -390,6 +390,9 @@ func _take(job: Array) -> void:
 		if OS.has_environment("LS_HTURN"):   # (lab only)
 			_pivot.rotation.y = HeroStage.FRONT + float(OS.get_environment("LS_HTURN"))
 		v.force_update_transform()
+		for h in v.find_children("WardenChain", "", true, false):   # (759 review fix 3: Hollis's chain hangs down first)
+			if h.has_method("hang_now"):
+				h.hang_now()
 		# Version 407 (re-review of v400, fix 7: "weapon cards are tiny full-body pictures"):
 		# the camera finds what is held in the hands and fills the card with it.
 		var box := _held_box(v)
@@ -899,6 +902,10 @@ func _held_box(v: CharacterVisual) -> AABB:
 	for p in pts:
 		box = box.expand(p)
 	box = box.grow(grow)
+	# (759 review fix 3: Hollis's card is his chain and its end, not the room between his hands)
+	var chains := v.find_children("WardenChain", "", true, false)
+	if not chains.is_empty():
+		box = AABB((chains[0] as Node3D).global_position, Vector3.ZERO)
 	# (the great made weapons hang off the hand bones as plain meshes: their own boxes are
 	# true, so a long blade or a big axe head is taken in whole)
 	for mi in v.find_children("*", "MeshInstance3D", true, false):

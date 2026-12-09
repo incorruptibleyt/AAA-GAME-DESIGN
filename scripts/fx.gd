@@ -2094,7 +2094,7 @@ void fragment() {
 ## flames, falling bolts, spinning axes and rising whirls; the Mage's stars, ice shards,
 ## runes and watching eyes. One MultiMesh each, one shader for all of them.
 const CHARM_FORMS := ["drop", "crescent", "spike", "feather", "sun", "star4", "sword", "shield", "flame", "bolt", "axe", "swirl", "star5", "shard", "rune", "eye", "link", "key", "padlock", "hook"]
-const CHARM_MOVES := ["orbit", "fall", "rise", "stand"]
+const CHARM_MOVES := ["orbit", "fall", "rise", "stand", "halo"]   # (759 review fix 3: halo, AuraThings)
 static var _charm_shader: Shader
 
 
@@ -2114,6 +2114,9 @@ static func charm(c: Dictionary, ink: Color, ink2: Color, scale := 1.0) -> Multi
 	m.set_shader_parameter("spin", float(c.get("spin", 0.0)))
 	m.set_shader_parameter("tilt", float(c.get("tilt", 0.0)))
 	m.set_shader_parameter("rock", float(c.get("rock", 0.0)))
+	# (759 review fix 3: a halo seen from the fight camera, far above, sits behind the head and
+	# was hidden by it: in a run it stands higher and further back, "run_lift")
+	m.set_shader_parameter("halo_lift", float(c.get("run_lift", 0.0)) if scale > 1.0 else 0.0)
 	var tex := AuraThings.pic(c)
 	if tex != null:
 		m.set_shader_parameter("pic", tex)
@@ -2179,6 +2182,7 @@ uniform int move = 0;
 uniform float spin = 0.0;
 uniform float tilt = 0.0;
 uniform float rock = 0.0;
+uniform float halo_lift = 0.0;
 uniform sampler2D pic : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool use_pic = false;
 uniform float pic_k = 1.0;
@@ -2210,6 +2214,15 @@ void vertex() {
 		// stand: a ring round the hero, breathing
 		at = vec3(cos(ph) * c.y, c.z + 0.06 * sin(TIME * 2.0 + ph * 3.0), sin(ph) * c.y);
 		k = 1.0 + 0.12 * sin(TIME * abs(c.w) * 3.0 + ph * 5.0);
+	} else if (move == 4) {
+		// halo: an upright ring behind the head, facing the camera (AuraThings.HALO_BACK)
+		vec3 tc = CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz;
+		tc.y = 0.0;
+		tc = length(tc) > 0.001 ? normalize(tc) : vec3(0.0, 0.0, 1.0);
+		vec3 right = cross(vec3(0.0, 1.0, 0.0), tc);
+		float a = TIME * c.w * 0.25 + ph;
+		at = vec3(0.0, c.z + halo_lift, 0.0) - tc * (0.34 + halo_lift * 0.6) + (right * cos(a) + vec3(0.0, 1.0, 0.0) * sin(a)) * c.y;
+		k = 1.0 + 0.06 * sin(TIME * 2.0 + ph * 3.0);
 	} else {
 		// orbit
 		float a = TIME * c.w + ph;

@@ -118,7 +118,7 @@ const HOLDS := {
 		"keys": {"name": "Ring of keys", "chain": "keys"},
 		"twin": {"name": "Twin chains", "chain": "twin"},
 		"frostforged": {"name": "Frostforged chain", "chain": "ball", "finish": "frost"},
-		"emberforged": {"name": "Emberforged hook", "chain": "hook", "finish": "ember"},
+		"emberforged": {"name": "Emberforged lantern", "chain": "lantern", "finish": "ember"},   # (40-critic review of 759 fix 3: was a second grapple hook)
 	},
 }
 
@@ -190,7 +190,9 @@ const AURAS := {
 		"nightlord": {"name": "Nightlord", "level": 20, "shell": 0, "ink": Color(0.6, 0.3, 1.0), "ink2": Color(0.9, 0.93, 1.0), "shine": true, "spark": Color(0.86, 0.84, 1.0), "motif": "blades"},
 	},
 	"knight": {
-		"sunguard": {"name": "Sunguard", "level": 8, "shell": 0, "ink": Color(1.0, 0.64, 0.16), "spark": Color(1.0, 0.8, 0.4), "charm": {"form": "sun", "move": "orbit", "n": 4, "r": 0.9, "h": 1.1, "s": 0.38, "v": 0.9, "spin": 0.15}},
+		# (40-critic review of 759, fix 3: "Sunguard = Sunflare", both four little suns going
+		# round: his is one great sun rising behind his helmet, turning slowly, a halo)
+		"sunguard": {"name": "Sunguard", "level": 8, "shell": 0, "ink": Color(1.0, 0.64, 0.16), "spark": Color(1.0, 0.8, 0.4), "charm": {"form": "sun", "move": "halo", "n": 1, "r": 0.0, "h": 1.85, "s": 0.92, "v": 1.0, "spin": 0.05, "run_lift": 0.5}},
 		"stormplate": {"name": "Stormplate", "level": 9, "shell": 3, "ink": Color(0.3, 0.64, 1.0), "spark": Color(0.72, 0.88, 1.0), "charm": {"form": "star4", "move": "rise", "n": 9, "r": 0.65, "h": 2.0, "s": 0.3, "v": 1.3, "spin": 0.3}},
 		"paladin": {"name": "Paladin", "level": 10, "shell": 4, "ink": Color(1.0, 0.97, 0.86), "ink2": Color(1.0, 0.72, 0.2), "spark": Color(1.0, 0.86, 0.45), "charm": {"form": "sword", "move": "stand", "n": 6, "r": 0.95, "h": 0.6, "s": 0.5, "v": 1.0, "tilt": 3.14159}},
 		"dawnshield": {"name": "Dawnshield", "level": 15, "shell": 2, "ink": Color(0.85, 0.97, 1.0), "ink2": Color(0.4, 0.75, 1.0), "spark": Color(0.85, 0.95, 1.0), "charm": {"form": "shield", "move": "orbit", "n": 4, "r": 0.9, "h": 0.9, "s": 0.4, "v": -0.8, "rock": 0.25}},
@@ -206,7 +208,9 @@ const AURAS := {
 	"mage": {
 		"starfire": {"name": "Starfire", "level": 8, "shell": 3, "ink": Color(1.0, 0.6, 0.25), "spark": Color(1.0, 0.8, 0.45), "charm": {"form": "star5", "move": "orbit", "n": 5, "r": 0.9, "h": 1.2, "s": 0.34, "v": 1.0, "spin": 0.25}},
 		"arcane_frost": {"name": "Arcane Frost", "level": 9, "shell": 4, "ink": Color(0.4, 0.95, 1.0), "spark": Color(0.82, 1.0, 1.0), "charm": {"form": "shard", "move": "orbit", "n": 6, "r": 0.8, "h": 0.8, "s": 0.34, "v": -0.7, "rock": 0.3}},
-		"archmage": {"name": "Archmage", "level": 10, "shell": 1, "ink": Color(0.58, 0.46, 1.0), "cycle": true, "spark": Color(0.76, 0.7, 1.0), "charm": {"form": "rune", "move": "orbit", "n": 3, "r": 0.95, "h": 1.4, "s": 0.42, "v": 0.6, "spin": 0.2}},
+		# (759 review fix 3: "Archmage = Arcane", both three rune stones going round: hers is a
+		# spell wheel, six runes standing in a ring behind her and turning)
+		"archmage": {"name": "Archmage", "level": 10, "shell": 1, "ink": Color(0.58, 0.46, 1.0), "cycle": true, "spark": Color(0.76, 0.7, 1.0), "charm": {"form": "rune", "move": "halo", "n": 6, "r": 0.62, "h": 1.35, "s": 0.3, "v": 0.9}},
 		"voidweave": {"name": "Voidweave", "level": 15, "shell": 0, "ink": Color(0.25, 0.3, 1.0), "ink2": Color(0.85, 0.45, 1.0), "spark": Color(0.6, 0.6, 1.0), "charm": {"form": "eye", "move": "stand", "n": 5, "r": 0.9, "h": 1.3, "s": 0.36, "v": 0.8}},
 		"starsage": {"name": "Starsage", "level": 20, "shell": 2, "ink": Color(0.25, 1.0, 0.6), "ink2": Color(1.0, 0.86, 0.4), "shine": true, "spark": Color(1.0, 0.86, 0.45), "motif": "orrery"},
 	},
@@ -832,7 +836,9 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 	# along it (version 172: a Glow was only a ring and a faint edge light).
 	style.finish = str(hold.get("finish", ""))
 	style.arms = str(hold.get("arms", ""))   # v587: a plain hold's own weapon shape (ForgedArms)
-	style.chain = str(hold.get("chain", "ball"))   # v729: the end of the Warden's chain (WardenArms)
+	# v729: the end of the Warden's chain (WardenArms); (40-critic review of 759 fix 3: his
+	# Classic chain ends in a jailer's manacle, no longer the Iron ball's spiked ball)
+	style.chain = str(hold.get("chain", "cuff" if str(p.get("hold", "")) == "" else "ball"))
 	# A pale outfit (ivory, bone, ghost white, polished gold) is close to white already: the
 	# glow's line is softer on it, or the two add up to a white blob (version 175).
 	if style.has("outfit"):
