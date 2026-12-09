@@ -415,7 +415,7 @@ func wear_now(def: Dictionary, slot: String) -> void:
 			if n.name.begins_with("GlowRing"):
 				_rings.erase(n)
 				n.queue_free()
-		var ring := LookFx.ring(def.ring, def.get("ring2"), str(def.get("ring_fx", "flow")), 1.15, 0.48, 0.5 if def.has("aura") else 1.0, int(def.get("ring_tier", 0)))
+		var ring := LookFx.ring(def.ring, def.get("ring2"), str(def.get("ring_fx", "flow")), GLOW_RING_R, 0.48, 0.5 if def.has("aura") else 1.0, int(def.get("ring_tier", 0)))
 		ring.name = "GlowRing"
 		ring.position = Vector3(0, 0.04, 0)
 		add_child(ring)
@@ -3821,6 +3821,8 @@ func _build_aura() -> void:
 	_aura = m
 
 
+const GLOW_RING_R := 1.7
+
 ## A dark disc with a ring in the hero's own colour at their feet, so you can always find
 ## your hero from above, even in a crowd of skeletons on a bright floor.
 func _build_feet_marker(col: Color, col2: Variant = null, fx := "flow", tier := 0, power := 1.0) -> void:
@@ -3828,7 +3830,9 @@ func _build_feet_marker(col: Color, col2: Variant = null, fx := "flow", tier := 
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rings.append(disc)
 	# Version 172: a ring of light with its Glow's own shape (LookFx.ring), not a flat hoop.
-	var ring := LookFx.ring(col, col2, fx, 1.15, 0.48, power, tier)
+	# (Dec 9 cosmetic look-over fix 2: at 1.15 the ring sat under the hero's own body, so
+	# in a fight a Glow was a thin line round the boots and its shape never showed)
+	var ring := LookFx.ring(col, col2, fx, GLOW_RING_R, 0.48, power, tier)
 	ring.name = "GlowRing"   # (v710: a look put on in a run swaps it, wear_now)
 	ring.position = Vector3(0, 0.04, 0)
 	add_child(ring)

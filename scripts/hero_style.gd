@@ -293,7 +293,7 @@ const EXTRA := {
 	},
 	"glow": {
 		"mirage": {"name": "Mirage", "fx": "storm", "shape": "pentagon", "ring": Color(0.35, 1.0, 0.95), "ring2": Color(1.0, 0.8, 0.45), "bolt": Color(1.0, 1.0, 1.0), "feat": "dodger"},
-		"inferno": {"name": "Inferno", "fx": "flame", "shape": "drop", "ring": Color(0.6, 0.22, 1.0), "ring2": Color(1.0, 0.55, 0.15), "bolt": Color(0.85, 0.6, 1.0), "feat": "linked"},
+		"inferno": {"name": "Witchfire", "fx": "flame", "shape": "drop", "ring": Color(0.6, 0.22, 1.0), "ring2": Color(1.0, 0.55, 0.15), "bolt": Color(0.85, 0.6, 1.0), "feat": "linked"},
 		"glacier": {"name": "Glacier", "fx": "rays", "shape": "crystal", "ring": Color(0.72, 0.88, 1.0), "ring2": Color(0.15, 0.3, 0.95), "bolt": Color(0.4, 0.75, 1.0), "feat": "untouched"},
 		"aurora": {"name": "Aurora", "fx": "wave", "shape": "flower", "ring": Color(0.35, 1.0, 0.6), "ring2": Color(0.55, 0.45, 1.0), "bolt": Color(0.75, 0.5, 1.0), "feat": "blessed"},
 		"eclipse": {"name": "Eclipse", "fx": "eclipse", "ring": Color(0.42, 0.28, 1.0), "ring2": Color(0.3, 0.92, 1.0), "bolt": Color(1.0, 0.82, 0.3), "drop": 2},
@@ -604,11 +604,15 @@ static func item_level(id: String, slot: String, key: String) -> int:
 ## save) is worn as Classic.
 ## The test robot's `outfit=KEY` (autoplay.gd, version 353): every hero wears it.
 static var robot_outfit := ""
+## (Dec 9 cosmetic look-over: `look=glow:mirage,aura:comet`, any slot, every hero.)
+static var robot_looks := {}
 
 
 static func worn(cfg: ConfigFile, id: String, slot: String) -> String:
 	if slot == "outfit" and robot_outfit != "":
 		return robot_outfit
+	if robot_looks.has(slot):
+		return str(robot_looks[slot])
 	var key := str(cfg.get_value(SECTION, "%s_%s" % [id, slot], ""))
 	if not has_look(cfg, id, slot, key):
 		return ""   # (a Crypt King look after a refund, too)
