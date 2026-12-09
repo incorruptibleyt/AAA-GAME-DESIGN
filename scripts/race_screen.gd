@@ -55,6 +55,8 @@ var _match: Race.Match
 var _vs_me: Control
 var _vs_them: Control
 var _vs_kit: Label
+var _vs_word: Label
+var _vs_tw: Tween
 var _vs_count: Label
 var _vs_t := -1.0
 # result
@@ -394,6 +396,7 @@ func _build_vs() -> void:
 	var vs := Hud.label("VS", 44, Color.WHITE)
 	vs.custom_minimum_size = Vector2(70, 0)
 	row.add_child(vs)
+	_vs_word = vs
 	_vs_them = Control.new()
 	_vs_them.custom_minimum_size = Vector2(212, 330)
 	_vs_them.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -461,6 +464,49 @@ func _show_vs() -> void:
 	_vs_kit.text = Race.kit_text(m.kit)
 	_vs_t = 0.0
 	_vs_count.text = "GET READY!"
+	_vs_reveal()
+
+
+## 40-critic review of 759, fix 4 ("the race rival needs a VS reveal"): the two cards slide in
+## from the sides, the VS slams down between them, and the rival's BOT tag pops last.
+func _vs_reveal() -> void:
+	if _vs_tw and _vs_tw.is_valid():
+		_vs_tw.kill()
+	var cards: Array[Control] = []
+	for holder: Control in [_vs_me, _vs_them]:
+		if holder.get_child_count() > 0:
+			cards.append(holder.get_child(holder.get_child_count() - 1) as Control)
+	_vs_word.pivot_offset = _vs_word.size * 0.5
+	_vs_word.scale = Vector2(2.6, 2.6)
+	_vs_word.modulate.a = 0.0
+	_vs_tw = create_tween()
+	for i in cards.size():
+		var c := cards[i]
+		var from := -280.0 if i == 0 else 280.0
+		c.position.x = from
+		c.modulate.a = 0.0
+		_vs_tw.parallel().tween_property(c, "position:x", 0.0, 0.32).set_delay(0.12 * i).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_vs_tw.parallel().tween_property(c, "modulate:a", 1.0, 0.18).set_delay(0.12 * i)
+	_vs_tw.tween_callback(func(): Sfx.play("slam", 0.7))
+	_vs_tw.parallel().tween_property(_vs_word, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_vs_tw.parallel().tween_property(_vs_word, "modulate:a", 1.0, 0.1)
+	_vs_tw.tween_property(_vs_word, "scale", Vector2(1.18, 1.18), 0.06)
+	_vs_tw.tween_property(_vs_word, "scale", Vector2.ONE, 0.1)
+	if cards.size() > 1:
+		var bot := _bot_pill(cards[1])
+		if bot:
+			bot.pivot_offset = bot.size * 0.5
+			bot.scale = Vector2.ZERO
+			_vs_tw.tween_property(bot, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The BOT pill on a racer card (the last row of its column).
+func _bot_pill(card: Control) -> Control:
+	var v := card.get_child(0) as Control if card.get_child_count() > 0 else null
+	if v == null or v.get_child_count() == 0:
+		return null
+	var last := v.get_child(v.get_child_count() - 1) as Control
+	return last.get_child(0) as Control if last and last.get_child_count() > 0 else last
 
 
 # ---------------------------------------------------------------- result
@@ -1113,10 +1159,15 @@ class Bar extends Control:
 	func setup(my_hero: String, rival_hero: String, rival_name: String) -> void:
 		_me_tex = _tex(my_hero)
 		_them_tex = _tex(rival_hero)
-		_name.text = "vs " + rival_name
+		_name.text = "vs %s  BOT" % rival_name   # (759 review fix 4: "the race screen promises each rival is marked BOT")
 		# The pill is as wide as the name needs (at least the track's width).
-		var font := Hud.UI_FONT
-		var nw := font.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x if font else 120.0
+		# (measured in the label's own font: a long name with its BOT tag shrinks to fit the pill)
+		var font: Font = _name.label_settings.font if _name.label_settings.font else _name.get_theme_font("font")
+		_name.label_settings.font_size = 16
+		var nw := font.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 8.0 if font else 120.0
+		while font and nw + 22.0 > 200.0 and _name.label_settings.font_size > 12:
+			_name.label_settings.font_size -= 1
+			nw = font.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _name.label_settings.font_size).x + 8.0
 		_pill_w = clampf(nw + 22.0, W - 8.0, 200.0)
 		_gap.size.x = _pill_w
 		_name.size.x = _pill_w

@@ -437,6 +437,7 @@ var _modes_box: Control
 var _records_box: Control
 var _records_grid: GridContainer
 var _records_note: Label
+var _records_heroes: VBoxContainer   # (759 review fix 4) a row per hero: Mastery, best score, deepest floor
 var _title_records: Control
 var _leaders: LeaderScreen   # version 137: Daily Crypt and best-run leaderboards
 var _rw_leaders: Control
@@ -3348,6 +3349,9 @@ func show_modes(v: bool) -> void:
 
 
 ## RECORDS on the title: lifetime bests and totals (rows of [name, value] from game.gd).
+## 40-critic review of 759, fix 4 ("Records promises best runs but shows three numbers"):
+## the totals panel, then YOUR HEROES: each hero's face, Mastery level, best score and
+## deepest floor, in a scrolling window like the Armory's.
 func _build_records() -> void:
 	_records_box = overlay(Color(0.03, 0.02, 0.05, 0.95), "library")
 	add_child(_records_box)
@@ -3359,29 +3363,31 @@ func _build_records() -> void:
 	col.offset_top = 24
 	col.offset_bottom = -24
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 16)
+	col.add_theme_constant_override("separation", 12)
 	_records_box.add_child(col)
 	col.add_child(label("RECORDS", 46, Color(1, 0.85, 0.55)))
-	col.add_child(label("Everything you've done in the crypt.", 18, Color(0.8, 0.8, 0.85)))
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.1, 0.08, 0.13, 0.95)
-	sb.border_color = Color(GOLD, 0.45)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(14)
-	sb.content_margin_left = 22
-	sb.content_margin_right = 22
-	sb.content_margin_top = 16
-	sb.content_margin_bottom = 16
-	panel.add_theme_stylebox_override("panel", sb)
-	col.add_child(panel)
+	col.add_child(label("Your best runs, your heroes and your totals.", 18, Color(0.8, 0.8, 0.85)))
+	var scroll := ScrollContainer.new()
+	col.add_child(scroll_window(scroll))
+	var inner := VBoxContainer.new()
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_theme_constant_override("separation", 12)
+	scroll.add_child(inner)
+	var panel := _records_panel()
+	inner.add_child(panel)
 	_records_grid = GridContainer.new()
 	_records_grid.columns = 2
 	_records_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_records_grid.add_theme_constant_override("h_separation", 12)
 	_records_grid.add_theme_constant_override("v_separation", 10)
 	panel.add_child(_records_grid)
+	var hp := _records_panel()
+	inner.add_child(hp)
+	_records_heroes = VBoxContainer.new()
+	_records_heroes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_records_heroes.add_theme_constant_override("separation", 8)
+	hp.add_child(_records_heroes)
 	_records_note = label("", 15, Color(0.65, 0.63, 0.7))
 	col.add_child(_records_note)
 	var back := button("BACK", 26)
@@ -3389,7 +3395,24 @@ func _build_records() -> void:
 	_frame(_records_box, col, back)
 
 
-func show_records(v: bool, rows := [], note := "") -> void:
+func _records_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.08, 0.13, 0.95)
+	sb.border_color = Color(GOLD, 0.45)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 20
+	sb.content_margin_right = 20
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	panel.add_theme_stylebox_override("panel", sb)
+	return panel
+
+
+## `heroes`: [{id, name, title, mastery, score, floor, locked}] (game.gd _open_records).
+func show_records(v: bool, rows := [], note := "", heroes := []) -> void:
 	_records_box.visible = v   # (_process hides the title's buttons behind it)
 	if not v:
 		return
@@ -3403,6 +3426,49 @@ func show_records(v: bool, rows := [], note := "") -> void:
 		var value := label(str(r[1]), 22, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 		value.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_records_grid.add_child(value)
+	for c in _records_heroes.get_children():
+		c.free()
+	_records_heroes.get_parent().visible = not heroes.is_empty()
+	if not heroes.is_empty():
+		var head := HBoxContainer.new()
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ht := label("YOUR HEROES", 22, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+		chunky(ht.label_settings)
+		ht.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(ht)
+		for cap: String in ["BEST", "FLOOR"]:
+			var c := label(cap, 14, Color(0.75, 0.72, 0.8))
+			c.custom_minimum_size.x = 92.0 if cap == "BEST" else 62.0
+			head.add_child(c)
+		_records_heroes.add_child(head)
+	for h: Dictionary in heroes:
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 10)
+		row.modulate.a = 0.6 if h.get("locked", false) else 1.0
+		var face := HeroBadge.new()
+		face.fixed_id = str(h.id)
+		face.custom_minimum_size = Vector2(52, 52)
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(face)
+		var words := VBoxContainer.new()
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.add_theme_constant_override("separation", -2)
+		var nm := label(str(h.name), 21, Color(1.0, 0.94, 0.84), HORIZONTAL_ALIGNMENT_LEFT)
+		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+		words.add_child(nm)
+		var sub := label(str(h.get("sub", "")), 15, Color(0.75, 0.72, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
+		sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+		words.add_child(sub)
+		row.add_child(words)
+		for k: String in ["score", "floor"]:
+			var val := label(str(h.get(k, "-")), 21, GOLD if str(h.get(k, "-")) != "-" else Color(0.55, 0.53, 0.6))
+			val.custom_minimum_size.x = 92.0 if k == "score" else 62.0
+			val.autowrap_mode = TextServer.AUTOWRAP_OFF
+			row.add_child(val)
+		_records_heroes.add_child(row)
 	_records_note.text = note
 	_records_note.visible = note != ""
 
@@ -5226,7 +5292,7 @@ func _build_daily() -> void:
 	_daily_rules.add_theme_constant_override("separation", 10)
 	col.add_child(_daily_rules)
 	_daily_tip = label("", 17, Color(0.86, 0.84, 0.9))
-	_daily_tip.custom_minimum_size = Vector2(0, 48)
+	_daily_tip.custom_minimum_size = Vector2(0, 40)
 	col.add_child(_daily_tip)
 	col.add_child(_daily_gaps[1])
 	var prize_row := HBoxContainer.new()
@@ -5316,10 +5382,17 @@ func show_daily(v: bool, info := {}) -> void:
 	_daily_sky_icon.show_icon("w_" + str(sky.get("id", "clear")), "bolt", Color(1.0, 0.8, 0.4))
 	for c in _daily_rules.get_children():
 		c.queue_free()
+	# (759 fix 4) on a short phone with a gift on its plinth, the medals drop their names: the
+	# rules in words under them say them, and the run button keeps clear of BACK
+	var named := not (int(info.get("gift", 0)) > 0 and get_viewport().get_visible_rect().size.y < 1000.0 and not is_wide(_daily_box))
 	for r: Dictionary in info.rules:
-		_daily_rules.add_child(_rule_medal(r, DAILY_MEDAL_WIDE if is_wide(_daily_box) else 150.0))
-	_daily_tip.text = "Tap a rule to read it"
-	_daily_tip.label_settings.font_color = Color(0.62, 0.6, 0.68)
+		_daily_rules.add_child(_rule_medal(r, DAILY_MEDAL_WIDE if is_wide(_daily_box) else 150.0, named))
+	# (40-critic review of 759, fix 4: "the Daily's rules are three icons: say them in words")
+	# every rule of the day in words under the medals; a tap still lights one up
+	_daily_tip.text = _daily_rule_words(info.rules)
+	_daily_tip.label_settings.font_color = Color(0.86, 0.84, 0.9)
+	_daily_tip.label_settings.font_size = 15
+	_daily_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_daily_tip_t = 0.0
 	_daily_status.text = info.status
 	var gift := int(info.get("gift", 0))
@@ -5330,9 +5403,62 @@ func show_daily(v: bool, info := {}) -> void:
 		_daily_prize.prize_figure(HaulShelf.coins_kind(gift))
 	_daily_go.text = ("PLAY PRACTICE" if info.practice else "START OFFICIAL RUN") if info.open else "GET THE CRYPT PASS"
 	_daily_go.add_theme_font_size_override("font_size", 26)
-	_daily_next.text = info.next
+	_daily_rank = str(info.get("rank", ""))
+	_daily_next_text = str(info.next)
+	_daily_status_text = str(info.status)
+	_show_daily_rank()
+	# (759 review fix 4: "your rank among friends") signed in to Play Games: today's rank on
+	# the friends board, when it comes back
+	if Leaders.available() and Leaders.instance:
+		if not Leaders.instance.scores.is_connected(_on_daily_friends):
+			Leaders.instance.scores.connect(_on_daily_friends)
+		Leaders.instance.load_scores("daily_friends", "daily", Leaders.SPAN_DAILY, Leaders.FRIENDS)
 	_daily_board.visible = Leaders.available()
 	_fit_daily.call_deferred()
+
+
+var _daily_rank := ""
+var _daily_next_text := ""
+
+
+## "Loaded Dice: ...", one line a rule.
+static func _daily_rule_words(rules: Array) -> String:
+	var out := []
+	for r: Dictionary in rules:
+		out.append("%s: %s" % [str(r.title), str(r.text)])
+	return "\n".join(out)
+
+
+func _on_daily_friends(tag: String, list: Array, error: String) -> void:
+	if tag != "daily_friends" or not _daily_box.visible or error != "" or list.is_empty():
+		return
+	var mine := Curses.daily_best(Game._load_save())
+	var me_in := false
+	var place := 1
+	for e in list:
+		if e is Dictionary and bool(e.get("me", false)):
+			me_in = true
+		elif e is Dictionary and int(e.get("score", 0)) > mine:
+			place += 1
+	var n := list.size() + (0 if me_in or mine <= 0 else 1)
+	if mine > 0:
+		_daily_rank = "Among your friends today: #%d of %d" % [place, n]
+	else:
+		var top: Dictionary = list[0] if list[0] is Dictionary else {}
+		_daily_rank = "%d friend%s played today: top %s by %s" % [list.size(), "" if list.size() == 1 else "s",
+			thousands(int(top.get("score", 0))), str(top.get("name", "?"))]
+	_show_daily_rank()
+
+
+var _daily_status_text := ""
+
+
+## The rank line: beside the gift on its plinth when there is one (a 16:9 phone has no room
+## for one more line under the run button then), else over the next Daily's time.
+func _show_daily_rank() -> void:
+	var beside := _daily_prize.visible and _daily_rank != ""
+	_daily_status.text = _daily_status_text + ("\n\n" + _daily_rank if beside else "")
+	_daily_next.text = (_daily_rank + "\n" if _daily_rank != "" and not beside else "") + _daily_next_text
 
 
 ## The Daily's hero, floors and score line (v693: "x1.3" alone said nothing; v719: single
@@ -5368,7 +5494,7 @@ func _fit_daily() -> void:
 	# lines"): on a wide phone the day's hero stands larger in its gate, and the words under it
 	# take the column's width (two lines, not four); the medals beside are a little narrower.
 	_daily_words.custom_minimum_size.x = DAILY_WORDS_WIDE if wide else 290.0
-	var hs := DAILY_HERO_WIDE if wide else 176.0
+	var hs := DAILY_HERO_WIDE if wide else (150.0 if _daily_prize.visible and _daily_box.size.y < 1000.0 else 176.0)   # (759 fix 4: room for the rules in words)
 	if not is_equal_approx(_daily_hero_box.custom_minimum_size.x, hs):
 		_daily_hero_box.custom_minimum_size = Vector2(hs, hs)
 		_daily_hero.custom_minimum_size = Vector2(hs, hs)
@@ -5451,8 +5577,7 @@ func show_omens(v: bool, choices := [], next_loop := 2, have := "") -> void:
 		_coins_box.visible = false
 	if not v:
 		return
-	_omen_info.text = "Loop %d. Omens stack, and each adds +%d%% score.\nIn between loops: full health and +%d rerolls." % [next_loop,
-		roundi(Loops.OMEN_SCORE * 100.0), Loops.LOOP_REROLLS]
+	_omen_info.text = "Loop %d. Omens stack: the harder the Omen,\nthe bigger its reward. Full health and +%d rerolls." % [next_loop, Loops.LOOP_REROLLS]
 	for c in _omen_rows.get_children():
 		c.queue_free()
 	for o: Dictionary in choices:
@@ -5461,17 +5586,33 @@ func show_omens(v: bool, choices := [], next_loop := 2, have := "") -> void:
 		# (Version 730, production lookover polish: a card with its own sigil, the name in
 		# big letters and the rule under it; the three plain text buttons sat in the top
 		# half of an empty screen)
-		var b := button("", 22, Color(0.16, 0.06, 0.09, 0.98), Color(0.95, 0.4, 0.42, 0.8))
-		b.custom_minimum_size = Vector2(0, 128)
+		# 40-critic review of 759, fix 4 ("the three Omen cards read as one"): a framed card
+		# in its danger's colour (amber, ember, blood-violet), the danger in skulls, and its
+		# own reward big on the right: more score for the harder ones, coins for Gold.
+		var danger := int(o.get("danger", 2))
+		var edge: Color = [Color(1.0, 0.72, 0.3), Color(1.0, 0.45, 0.25), Color(0.9, 0.3, 0.75)][clampi(danger, 1, 3) - 1]
+		var b := button("", 22, Color(0.16, 0.06, 0.09, 0.98), Color(edge, 0.9))
+		b.custom_minimum_size = Vector2(0, 136)
+		for st: String in ["normal", "hover", "pressed"]:
+			var sb := b.get_theme_stylebox(st) as StyleBoxFlat
+			if sb:
+				sb = sb.duplicate() as StyleBoxFlat
+				sb.set_border_width_all(3)
+				sb.border_width_bottom = 6
+				sb.border_color = edge if st != "pressed" else edge.lightened(0.3)
+				sb.bg_color = Color(0.16, 0.06, 0.09, 0.98).lerp(Color(edge.darkened(0.7), 0.98), 0.25) if st == "normal" else sb.bg_color
+				sb.shadow_color = Color(edge, 0.25)
+				sb.shadow_size = 6
+				b.add_theme_stylebox_override(st, sb)
 		b.pressed.connect(func(): omen_picked.emit(o.id))
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_theme_constant_override("separation", 14)
+		row.add_theme_constant_override("separation", 12)
 		full(row)
-		row.offset_left = 14
-		row.offset_right = -14
+		row.offset_left = 12
+		row.offset_right = -12
 		row.offset_top = 10
-		row.offset_bottom = -10
+		row.offset_bottom = -12
 		b.add_child(row)
 		var sigil := OmenSigil.new()
 		sigil.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -5483,20 +5624,82 @@ func show_omens(v: bool, choices := [], next_loop := 2, have := "") -> void:
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.add_theme_constant_override("separation", 2)
 		row.add_child(words)
-		var title_l := label(str(o.title).to_upper(), 24, Color(1.0, 0.86, 0.7))
+		var title_l := label(str(o.title).trim_prefix("Omen of ").trim_prefix("the ").to_upper(), 24, Color(1.0, 0.88, 0.74))
 		title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		title_l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		chunky(title_l.label_settings)
 		words.add_child(title_l)
-		var tag := label("+%d%% score" % roundi(Loops.OMEN_SCORE * 100.0), 17, Color(1.0, 0.6, 0.35))
-		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		words.add_child(tag)
-		var rule := label(Loops.words(o), 19, Color(0.95, 0.9, 0.86))
+		words.add_child(_danger_row(danger, edge))
+		var rule := label(Loops.words(o), 18, Color(0.95, 0.9, 0.86))
 		rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		rule.custom_minimum_size.x = 120
 		words.add_child(rule)
+		row.add_child(_omen_reward(o, edge))
 		_omen_rows.add_child(b)
 	_omen_have.text = "Your Omens: " + have if have != "" else "No Omens yet"
+
+
+## "DANGER" and three little skulls, `n` of them lit in `col`.
+func _danger_row(n: int, col: Color) -> Control:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	var w := label("DANGER", 14, Color(col, 0.95), HORIZONTAL_ALIGNMENT_LEFT)
+	w.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(w)
+	var pips := Control.new()
+	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pips.custom_minimum_size = Vector2(66, 20)
+	pips.draw.connect(func():
+		for k in 3:
+			var c := Vector2(10.0 + k * 22.0, 9.0)
+			var lit := k < n
+			var bone := col.lightened(0.35) if lit else Color(0.4, 0.34, 0.38, 0.6)
+			pips.draw_circle(c, 8.0, bone)
+			pips.draw_rect(Rect2(c + Vector2(-4.5, 4.0), Vector2(9.0, 5.5)), bone)
+			var ink := Color(0.12, 0.04, 0.06)
+			pips.draw_circle(c + Vector2(-3.2, -0.5), 2.4, ink)
+			pips.draw_circle(c + Vector2(3.2, -0.5), 2.4, ink)
+			pips.draw_line(c + Vector2(-1.5, 6.0), c + Vector2(-1.5, 9.5), ink, 1.2)
+			pips.draw_line(c + Vector2(1.5, 6.0), c + Vector2(1.5, 9.5), ink, 1.2))
+	row.add_child(pips)
+	return row
+
+
+## An Omen card's reward: "+40%" big over SCORE, or Gold's "+50%" over COINS (its score under).
+func _omen_reward(o: Dictionary, edge: Color) -> Control:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.03, 0.05, 0.92)
+	sb.border_color = Color(edge, 0.8)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(96, 0)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", -4)
+	p.add_child(v)
+	var coins := str(o.id) == "gold"
+	var big := label("+%d%%" % roundi((Loops.pct("gold") if coins else Loops.score_of(str(o.id))) * 100.0), 30, GOLD if coins else Color(1.0, 0.82, 0.5))
+	chunky(big.label_settings)
+	big.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.add_child(big)
+	var what := label("COINS" if coins else "SCORE", 15, Color(1.0, 0.86, 0.6))
+	what.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.add_child(what)
+	if coins:
+		var also := label("+%d%% score" % roundi(Loops.score_of("gold") * 100.0), 13, Color(0.85, 0.78, 0.72))
+		also.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.add_child(also)
+	return p
 
 
 func omens_visible() -> bool:
@@ -5657,7 +5860,7 @@ func reports_ask_visible() -> bool:
 ## A daily rule: green helps, red is a curse, gold is a trade-off.
 ## Version 657: a rule of the day as a medallion: its picture in a ring of its kind's colour,
 ## its name under it. A tap writes what it does under the three (_daily_tip).
-func _rule_medal(r: Dictionary, w := 150.0) -> Button:   # (v676: w 132 on a wide phone, the rules beside the hero)
+func _rule_medal(r: Dictionary, w := 150.0, named := true) -> Button:   # (v676: w 132 on a wide phone, the rules beside the hero)
 	var kinds := {"help": ["HELPS", Color(0.5, 0.95, 0.55)], "harm": ["CURSE", Color(0.95, 0.4, 0.42)], "trade": ["TRADE", GOLD]}
 	var k: Array = kinds.get(r.kind, kinds.harm)
 	var col: Color = k[1]
@@ -5666,7 +5869,7 @@ func _rule_medal(r: Dictionary, w := 150.0) -> Button:   # (v676: w 132 on a wid
 	b.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-	b.custom_minimum_size = Vector2(w, 156)
+	b.custom_minimum_size = Vector2(w, 156 if named else 126)
 	var ring := Control.new()
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ring.position = Vector2((w - 112.0) * 0.5, 0)
@@ -5704,6 +5907,7 @@ func _rule_medal(r: Dictionary, w := 150.0) -> Button:   # (v676: w 132 on a wid
 	var font: Font = t.label_settings.font if t.label_settings.font else ThemeDB.fallback_font
 	while t.label_settings.font_size > 13 and font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.label_settings.font_size).x > w - 6.0:
 		t.label_settings.font_size -= 1
+	t.visible = named
 	b.add_child(t)
 	var title := str(r.title)
 	var text := str(r.text)
@@ -10860,7 +11064,8 @@ func _start_tally(stats: String, after_score: bool) -> void:
 		if cut > 0 and END_TILES.has(line.substr(0, cut)) and line.substr(0, cut) != "Time":
 			var first := line.substr(cut).strip_edges().split(" ", false)
 			var num := str(first[0]).trim_prefix("+").replace(",", "") if first.size() > 0 else ""
-			if num.is_valid_int() and int(num) == 0:
+			# (759 review fix 4: COINS KEPT 0 still shows when bonus lines under it bring coins home)
+			if num.is_valid_int() and int(num) == 0 and not (line.begins_with("Coins kept") and _bonus_coins(stats)):
 				continue
 		_tally.append(line)
 	_tally_wait = after_score
@@ -11048,28 +11253,69 @@ static func _tally_number(line: String) -> RegExMatch:
 	if cut < 0 or line.substr(cut).contains(":"):
 		return null
 	var re := RegEx.create_from_string("\\d[\\d,]*")
-	return re.search(line, cut)
+	var m := re.search(line, cut)
+	if m and line.substr(m.get_end(), 1) == ".":
+		return null   # (fix 4 of the 759 review: "x2.4 / x3" just appears; it can't count up)
+	return m
 
 
 ## The stats with lines before `upto` in full, line `upto` counted `k` (0..1) of the way,
-## and the rest at 0. Version 221 (v219 review): the lines still to come showed blank, a
+## and the rest still to come. Version 221 (v219 review): the lines still to come showed blank, a
 ## big empty hole in the middle of the win screen for the first few seconds; now every line
 ## is there at once and only the numbers count up, in turn (nothing below jumps either).
+## 40-critic review of 759, fix 4: a line still to come under the tiles read "First run today
+## +0 coins", "Brave try +0 coins" (a bonus of nothing, like a bug): it now keeps its place
+## empty (HOLD) until its turn, then counts up. Tiles still start at 0. And the bonus lines
+## under COINS KEPT add into it as they count, so the tile ends on everything you take home.
+const HOLD := "\u00a0"   # (a no-break space: strip_edges keeps it, so the line keeps its room)
+
+
 func _tally_text(upto: int, k: float) -> String:
 	var out := []
+	var done := upto >= _tally.size()
+	var kept := -1
+	var add := 0
+	for i in _tally.size():
+		if _tally[i].begins_with("Coins kept") and _tile_of.has(i):
+			kept = i
+		elif kept >= 0 and _adds_coins(i) and (done or i <= upto):
+			var b := _tally_number(_tally[i])
+			var bf := int(b.get_string().replace(",", ""))
+			add += bf if (done or i < upto) else roundi(bf * ease(k, 0.5))
 	for i in _tally.size():
 		var line: String = _tally[i]
-		if i < upto or upto >= _tally.size():
+		var m := _tally_number(line)
+		if m == null:
 			out.append(line)
-		else:
-			var m := _tally_number(line)
-			if m == null or not _counts_line(i):
-				out.append(line)
+			continue
+		var full := int(m.get_string().replace(",", ""))
+		var n := full
+		if not done and i >= upto and _counts_line(i):
+			if i == upto:
+				n = roundi(full * ease(k, 0.5))
+			elif _tile_of.has(i):
+				n = 0
 			else:
-				var full := int(m.get_string().replace(",", ""))
-				var n := roundi(full * ease(k, 0.5)) if i == upto else 0
-				out.append(line.substr(0, m.get_start()) + (thousands(n) if m.get_string().contains(",") else str(n)) + line.substr(m.get_end()))
+				out.append(HOLD)
+				continue
+		if i == kept:
+			n += add
+		out.append(line if n == full else line.substr(0, m.get_start()) + (thousands(n) if m.get_string().contains(",") or n >= 1000 else str(n)) + line.substr(m.get_end()))
 	return "\n".join(out)
+
+
+## The stats have a line that brings coins home besides the run's own ("First run today  +15 coins").
+static func _bonus_coins(stats: String) -> bool:
+	for line: String in stats.split("\n"):
+		if line.contains("  +") and line.ends_with(" coins") and not line.begins_with("Coins"):
+			return true
+	return false
+
+
+## A line under COINS KEPT that brings more coins home: "Brave try  +30 coins".
+func _adds_coins(i: int) -> bool:
+	var line: String = _tally[i]
+	return line.contains("  +") and line.ends_with(" coins") and not _tile_of.has(i) and _tally_number(line) != null
 
 
 var _pay_wait := -1.0
@@ -11129,7 +11375,7 @@ func _update_tally(delta: float) -> void:
 	while _tally_i < _tally.size() and _tally[_tally_i].strip_edges() == "":
 		_tally_i += 1   # blank lines take no time
 	if _tally_i >= _tally.size():
-		_show_tally("\n".join(_tally))
+		_show_tally(_tally_text(_tally.size(), 0.0))   # (759 fix 4: with the bonus coins in COINS KEPT)
 		_tally_i = -1
 		_fit_end.call_deferred()   # a long line that wraps once shown can make it taller
 		return

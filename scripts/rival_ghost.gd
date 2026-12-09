@@ -79,7 +79,7 @@ func _build() -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ring)
 	_name = Label3D.new()
-	_name.text = rival.name
+	_name.text = rival.name + "  · BOT"   # (759 review fix 4: marked BOT over its head too)
 	_name.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_name.no_depth_test = true
 	_name.fixed_size = true

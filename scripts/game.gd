@@ -94,6 +94,8 @@ var _best_chain4 := 1.0   # the best chain on floor 4 or deeper (Chain Lord)
 ## game leaves the screen), so a kill never waits on a save file.
 var _feats_unsaved: Array[String] = []
 var _feats_run: Array[String] = []   # won this run, for the reveal after it
+var _feat_start := {}   # Feat stat -> its best when the run started (fix 4 of the 759 review)
+var _today_start := {}   # today's goal id -> its count when the run started
 var _room_hits := 0    # ...and before this room began (Untouched, Clean Kill)
 ## Bone Road bones (bone_road.gd): not yet in the save, and earned since the last end
 ## screen (which shows them). They're saved with the coins (_save_coins, after every room),
@@ -110,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-09s"
+const BUILD := "2026-12-09t"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3920,12 +3922,12 @@ func _pick_curses() -> void:
 
 ## Curses (or the day's rules) and Omens both raise the score.
 func _update_score_mult() -> void:
-	_score_mult = Curses.score_mult(curses) + Loops.OMEN_SCORE * Loops.total(omens)
+	_score_mult = Curses.score_mult(curses) + Loops.score_total(omens)   # (759 fix 4: each Omen its own share)
 
 
 func _mode_banner() -> void:
 	if race:
-		hud.tip("CRYPT RACE  ·  vs %s\nRace Kit: %s" % [_race.rival.name, Race.kit_text(_race.kit)], 4.0, 0.3)
+		hud.tip("CRYPT RACE  ·  vs %s (BOT)\nRace Kit: %s" % [_race.rival.name, Race.kit_text(_race.kit)], 4.0, 0.3)
 	elif event == "run":
 		if Floors.frostfall():
 			hud.tip("FROSTFALL  ·  %s\nKill in a Blizzard for bonus snowflakes!" % str(Events.chapter_info().name), 5.5, 1.8)
@@ -4120,6 +4122,15 @@ func _reset_run_stats() -> void:
 	for f: Dictionary in Feats.LIST:
 		if Feats.done(fcfg, f.id):
 			_feats_got[f.id] = true
+	# (40-critic review of 759, fix 4) where the counted Feats and today's goals stood, so the
+	# end screen can say how much closer this run got (_progress_lines)
+	_feat_start = {}
+	for f: Dictionary in Feats.LIST:
+		if f.has("stat"):
+			_feat_start[str(f.stat)] = Feats.best(fcfg, str(f.stat))
+	_today_start = {}
+	for g: Dictionary in Today.goals(fcfg):
+		_today_start[str(g.id)] = Today.have(fcfg, str(g.id))
 	_floor_hits = 0
 	_continued_floor = -1
 	_room_special = 0
@@ -4721,6 +4732,32 @@ func _bank_today(cfg: ConfigFile) -> void:
 			line += "\nAll 3 done: the Today Chest is waiting in REWARDS"
 		hud.banner(line, Color(0.55, 1.0, 0.6))
 		Sfx.play("coin", 1.2)
+
+
+## 40-critic review of 759, fix 4 ("the end screen should pay off: Today goals and Feat
+## ticks"): up to `most` lines for what this run moved on but did not finish, closest to done
+## first: "Today: Clear 12 rooms  7 / 12", "Centurion Feat  46 / 150". Their first number
+## counts up on the end screen like the coins.
+func _progress_lines(most := 2) -> String:
+	if first_run or _side_run() or bench:
+		return ""
+	var cfg := _load_save()
+	var rows := []
+	for g: Dictionary in Today.goals(cfg):
+		var now := Today.have(cfg, str(g.id))
+		if now > int(_today_start.get(str(g.id), now)) and not Today.done(cfg, g):
+			rows.append([float(now) / maxf(1.0, float(g.need)), "Today: %s  %s" % [str(g.text), Today.progress_text(cfg, g)]])
+	for f: Dictionary in Feats.LIST:
+		if not f.has("stat") or Feats.done(cfg, str(f.id)) or str(f.stat) in ["streak", "heroes", "mastery"]:
+			continue
+		var b := Feats.best(cfg, str(f.stat))
+		if b > int(_feat_start.get(str(f.stat), b)):
+			rows.append([float(b) / maxf(1.0, float(f.goal)), "%s Feat  %s" % [str(f.name), Feats.progress(cfg, f).trim_prefix("best ")]])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+	var out := ""
+	for r: Array in rows.slice(0, most):
+		out += "\n" + str(r[1])
+	return out
 
 
 ## The end screen's lines for the goals finished this time, then cleared.
@@ -6691,6 +6728,7 @@ func on_hero_died() -> void:
 	if shards > 0:
 		coin_line += "\n%s  +%d" % [Events.word("shards"), shards]
 	coin_line += _today_lines()
+	coin_line += _progress_lines()
 	if tutorial_again:
 		coin_line = "You keep the %s coins for the Armory,\nwhich opens after the tutorial.\nYou start again in this room." % Hud.thousands(run_coins)
 	# Free players who got deep hear about the Pass once a session, never mid-run.
@@ -6873,6 +6911,8 @@ func _open_records() -> void:
 		["Skeletons destroyed", Hud.thousands(roundi(record(cfg, "kills")))],
 		["Time in the crypt", _long_time(record(cfg, "time"))],
 		["Best combo", "x%d" % combo if combo > 0 else "-"],
+		# (759 review fix 4) the longest Bone Chain, kept for the Feats since version 160
+		["Best Bone Chain", "x%.1f" % (Feats.best(cfg, "chain") / 10.0) if Feats.best(cfg, "chain") > 10 else "-"],
 		["Perfect dodges", Hud.thousands(perfect)],
 		["Coins found", Hud.thousands(roundi(record(cfg, "coins")))],
 		["Daily Crypts played", str(dailies)],
@@ -6894,7 +6934,23 @@ func _open_records() -> void:
 		var m := clampi(since.substr(5, 2).to_int(), 1, 12)
 		note = "Counted since %s %d, %s." % [   # (v562: it promised five stats over the three shown)
 			MONTHS[m - 1], since.substr(8, 2).to_int(), since.substr(0, 4)]
-	hud.show_records(true, rows, note)
+	# (759 review fix 4) a row per hero: Mastery, best score and deepest floor with them,
+	# kept from this version on (_save_best); a hero never taken down says so
+	var heroes := []
+	for h: Dictionary in Heroes.LIST:
+		var id := str(h.id)
+		var lvl := HeroMastery.level(cfg, id)
+		var best_score := int(cfg.get_value(RECORDS, "score_" + id, 0))
+		var deepest := int(cfg.get_value(RECORDS, "floor_" + id, 0))
+		var locked := not Heroes.unlocked(cfg, id)
+		var sub := "%s · Mastery %d" % [str(h.title), lvl]
+		if bool(cfg.get_value(Feats.SECTION, "won_" + id, false)):
+			sub += " · boss beaten"
+		if locked:
+			sub = str(h.title) + (" · Crypt Pass hero" if Heroes.pass_only(id) else " · not hired yet")
+		heroes.append({"id": id, "name": Heroes.hero_name(h), "sub": sub, "locked": locked,
+			"score": Hud.thousands(best_score) if best_score > 0 else "-", "floor": str(deepest) if deepest > 0 else "-"})
+	hud.show_records(true, rows, note, heroes)
 
 
 static func _blank_record(v: String) -> bool:
@@ -8877,7 +8933,27 @@ func _show_daily() -> void:
 		"weather": Curses.weather(), "mult": _mult_text(Curses.score_mult(Curses.daily_rules())),
 		"rules": rules, "status": status, "open": Curses.can_play(owned, cfg), "practice": used,
 		"gift": shown_gift, "day": Curses.streak(cfg) + 1,
-		"next": "Next Daily Crypt in %dh %02dm" % [left / 3600, (left % 3600) / 60]})
+		"next": "Next Daily Crypt in %dh %02dm" % [left / 3600, (left % 3600) / 60], "rank": _daily_rank(cfg)})
+
+
+## (40-critic review of 759, fix 4: "the Daily shows no rank") where today's Official run
+## stands among all your Dailies, or your best one before today's run; the friends board
+## takes over when Play Games has it (Hud._on_daily_friends).
+static func _daily_rank(cfg: ConfigFile) -> String:
+	var scores := []
+	if cfg.has_section("daily"):
+		for k: String in cfg.get_section_keys("daily"):
+			if k.length() == 10 and k.count("-") == 2 and int(cfg.get_value("daily", k, 0)) > 0:
+				scores.append(int(cfg.get_value("daily", k, 0)))
+	if scores.is_empty():
+		return ""
+	var today_s := Curses.daily_best(cfg)
+	if today_s > 0 and scores.size() > 1:
+		var place := 1 + scores.filter(func(v: int) -> bool: return v > today_s).size()
+		return "Today's run: your #%d Daily of\u00a0%d" % [place, scores.size()]
+	if today_s > 0:
+		return "Your first Daily scored: the next ones rank against it"
+	return "Your best Daily: %s\n%d Dailies played" % [Hud.thousands(scores.max()), scores.size()]
 
 
 ## The result to paste anywhere: the result first, then one square per room (coloured by
@@ -9316,6 +9392,11 @@ func _save_best(cfg: ConfigFile, room_reached: int) -> void:
 		return
 	if floor_num > int(cfg.get_value("stats", "best_floor", 1)):
 		cfg.set_value("stats", "best_floor", floor_num)
+	# (759 review fix 4) each hero's own bests, for RECORDS > YOUR HEROES
+	if hero and not first_run and event == "" and not daily:
+		var id := hero.hero_id
+		cfg.set_value(RECORDS, "floor_" + id, maxi(int(cfg.get_value(RECORDS, "floor_" + id, 0)), floor_num))
+		cfg.set_value(RECORDS, "score_" + id, maxi(int(cfg.get_value(RECORDS, "score_" + id, 0)), score))
 	if room_reached > int(cfg.get_value("stats", "best_room", 0)):
 		cfg.set_value("stats", "best_room", room_reached)
 	write_save(cfg)

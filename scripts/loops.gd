@@ -20,15 +20,31 @@ const LOOP_REROLLS := 2
 ## Graves (a fallen skeleton's grave bursts with spikes a moment later), the Stalker (a
 ## shade you can't hurt comes for you while you stand still, stalker.gd) and Night (the crypt goes
 ## dark and only the hero's lantern lights it). Haste and Ash are gone; Night keeps its id.
+## 40-critic review of 759, fix 4 ("all three Omen cards say +25% score: they read as one"):
+## each Omen now has its own danger (1-3 skulls) and its own reward: the harder ones pay more
+## score, and Gold pays in coins instead. "score" is its score share (+0.40 = +40%).
 const OMENS := [
-	{"id": "graves", "title": "Omen of Graves", "text": "Fallen skeletons burst into bone spikes", "short": "Graves burst"},
-	{"id": "stalker", "title": "Omen of the Stalker", "text": "A shade you can't hurt creeps up while you stand still", "short": "A shade hunts you"},
-	{"id": "night", "title": "Omen of Night", "text": "The crypt goes dark: only your lantern lights it", "short": "The crypt goes dark"},
-	{"id": "bones", "title": "Omen of Bones", "text": "Skeletons have {0}% more health", "n": [25], "short": "Foes +{0}% health"},
-	{"id": "blades", "title": "Omen of Blades", "text": "Skeletons hit {0}% harder", "n": [25], "short": "Foes hit {0}% harder"},
-	{"id": "horde", "title": "Omen of the Horde", "text": "One more skeleton every wave", "short": "One more foe each wave"},
-	{"id": "gold", "title": "Omen of Gold", "text": "Twice the elites, +{0}% coins", "n": [50]},
+	{"id": "graves", "title": "Omen of Graves", "text": "Fallen skeletons burst into bone spikes", "short": "Graves burst", "danger": 2, "score": 0.3},
+	{"id": "stalker", "title": "Omen of the Stalker", "text": "A shade you can't hurt creeps up while you stand still", "short": "A shade hunts you", "danger": 3, "score": 0.4},
+	{"id": "night", "title": "Omen of Night", "text": "The crypt goes dark: only your lantern lights it", "short": "The crypt goes dark", "danger": 3, "score": 0.4},
+	{"id": "bones", "title": "Omen of Bones", "text": "Skeletons have {0}% more health", "n": [25], "short": "Foes +{0}% health", "danger": 1, "score": 0.2},
+	{"id": "blades", "title": "Omen of Blades", "text": "Skeletons hit {0}% harder", "n": [25], "short": "Foes hit {0}% harder", "danger": 2, "score": 0.3},
+	{"id": "horde", "title": "Omen of the Horde", "text": "One more skeleton every wave", "short": "One more foe each wave", "danger": 1, "score": 0.2},
+	{"id": "gold", "title": "Omen of Gold", "text": "Twice the elites", "n": [50], "danger": 2, "score": 0.1},
 ]
+
+
+## An Omen's own score share (+0.4 for +40%).
+static func score_of(id: String) -> float:
+	return float(get_omen(id).get("score", OMEN_SCORE))
+
+
+## The score all the Omens in play add, each as many times as it was picked.
+static func score_total(omens: Dictionary) -> float:
+	var t := 0.0
+	for id in omens:
+		t += score_of(str(id)) * int(omens[id])
+	return t
 
 
 ## Loop 1 is floors 1-5, loop 2 is floors 6-10, and so on.
