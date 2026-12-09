@@ -141,10 +141,28 @@ const READY := ["crimson", "forest", "midnight", "ivory", "shadow", "royal", "em
 	"rose", "sea", "gold", "bone", "diamond", "mythic", "legend", "crypt"]
 
 
+## Dec 8 2026 (Jesse, before production: "the game has terrible outfits... both how they fit
+## and are designed"): the shapes were built for KayKit's square heroes and stuck onto the
+## sculpted ones (spikes over Hollis's face, the Crypt King set a pile of balls). On a sculpt
+## an outfit is its colours and pattern only, until each look gets its own sculpt.
+const SCULPT_SHAPES := false
+
+
+## Takes every outfit shape (chest, cut, cloak, mask, hat, crest) off a hero.
+static func strip(skel: Skeleton3D) -> void:
+	for n in skel.find_children("Outfit*", "Node3D", true, false):
+		if is_instance_valid(n) and str(n.name).begins_with("Outfit"):
+			n.get_parent().remove_child(n)
+			n.queue_free()
+
+
 ## Puts outfit `key`'s shapes on a hero's skeleton. `wings`: the hero wears Legend wings
 ## (nothing hangs down the back then: it would go through them).
 static func dress(skel: Skeleton3D, key: String, wings := false, id := "", no_cloak := false) -> void:
 	_sc = sculpt_of(skel) != ""
+	if _sc and not SCULPT_SHAPES:
+		strip(skel)
+		return
 	_cut(skel, id, key, wings or no_cloak)
 	_face(skel, key)
 	if key in MORE:

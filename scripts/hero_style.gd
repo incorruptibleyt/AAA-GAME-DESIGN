@@ -898,7 +898,17 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 		_borrow(skel, str(part[0]), str(part[1]), id, style)
 	var outfit: Dictionary = style.get("outfit", {})
 	if not outfit.is_empty():
-		_recolour(skel, id, outfit)
+		# (Dec 9: under an outfit sculpt the hat or helmet takes the outfit's plain colours;
+		# the woven patterns were loud swirls next to the painted sculpt)
+		var okey := str(outfit.get("key", "crypt" if str(outfit.get("cut", "")) == "crypt" else ""))
+		var dye := outfit
+		if HeroSculpt.has_outfit(id, okey):
+			dye = outfit.duplicate()
+			for k: String in ["pat", "own", "own_a", "own_b", "gold"]:
+				dye.erase(k)
+			if SCULPT_DYE.has(okey):
+				dye.merge(SCULPT_DYE[okey], true)
+		_recolour(skel, id, dye)
 	var legend: Dictionary = style.get("legend", {})
 	var wings := str(legend.get("wings", "")) != ""
 	var winged := wings or str(legend.get("grand", "")) != ""   # (a grand set has its own mantle)
@@ -906,11 +916,20 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 		OutfitShapes.dress(skel, str(outfit.key), wings, id, winged)
 	elif str(outfit.get("cut", "")) == "crypt":   # (v634: the Crypt King's regalia, cut and shapes)
 		OutfitShapes.dress(skel, "crypt", wings, id, winged)
+	elif OutfitShapes.sculpt_of(skel) != "" and not OutfitShapes.SCULPT_SHAPES:
+		OutfitShapes.strip(skel)
 	else:   # (v397: the Crypt King set's cut for this hero, or none)
 		OutfitShapes._cut(skel, id, str(outfit.get("cut", "")), winged)
 	# Version 679 (review of 662, fix 4): the outfit's own outline on the Knight's helmet or
 	# the Rogue's hood (none under a Legend grand set, which brings its own crown).
 	var head_key := str(outfit.get("key", "crypt" if str(outfit.get("cut", "")) == "crypt" else ""))
+	# (Dec 9: the outfits with a sculpt of their own swap the hero's body for it, undyed)
+	for part in HeroSculpt.wear(skel, id, head_key):
+		var worn := skel.find_child(part, true, false) as MeshInstance3D
+		if worn:
+			worn.material_override = null
+	if OutfitShapes.sculpt_of(skel) != "" and not OutfitShapes.SCULPT_SHAPES:
+		head_key = ""   # (Dec 8: no stuck-on helmet/hood/hat pieces on the sculpts either)
 	OutfitHeads.dress(skel, "" if str(legend.get("grand", "")) != "" else head_key, id)
 	OutfitHeads.dress_hat(skel, "" if str(legend.get("grand", "")) != "" else head_key, id)   # (v680)
 	# (Version 175: every weapon, with or without a finish or Glow. The weapon material gives
@@ -1152,6 +1171,16 @@ static func _attachment(skel: Skeleton3D, bone: String) -> BoneAttachment3D:
 	skel.add_child(att)
 	att.bone_name = bone
 	return att
+
+
+## (Dec 9) Under an outfit sculpt the hat, hood or helmet takes the sculpt's own main colours,
+## picked off the painted sculpts (Blood Moon's are crimson, Tidecaller's sea teal).
+const SCULPT_DYE := {
+	"blood_moon": {"a": Color(0.4, 0.07, 0.1), "b": Color(1.0, 0.76, 0.38)},
+	"tidecaller": {"a": Color(0.07, 0.42, 0.45), "b": Color(0.95, 0.75, 0.4)},
+	"polar_night": {"a": Color(0.08, 0.16, 0.36), "b": Color(0.92, 0.95, 1.0)},
+	"crypt": {"a": Color(0.16, 0.1, 0.22), "b": Color(1.0, 0.78, 0.3)},
+}
 
 
 static func _recolour(n: Node, id: String, outfit: Dictionary) -> void:

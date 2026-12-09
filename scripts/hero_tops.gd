@@ -66,7 +66,9 @@ static func dress(skel: Skeleton3D, id: String, style: Dictionary) -> void:
 		# Its mesh is kept on the hat, to put back for the classic look.)
 		if not bear.has_meta("hood_mesh"):
 			bear.set_meta("hood_mesh", bear.mesh)
-		if BARB_HELM.has(str(outfit.get("key", ""))):
+		# (Dec 9: the code-built helms were stuck-on shapes on the sculpt; he keeps his
+		# sculpted bear hood, in the outfit's colours)
+		if BARB_HELM.has(str(outfit.get("key", ""))) and (OutfitShapes.SCULPT_SHAPES or not HeroSculpt.on("barbarian")):
 			bear.mesh = null
 			_outfit_helm(bear, str(outfit.key))
 		else:

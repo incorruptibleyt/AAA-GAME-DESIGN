@@ -70,6 +70,56 @@ const HEAD_TOP := {"knight": 0.667, "barbarian": 0.544, "mage": 0.739, "rogue": 
 ## the old head: a crown on the bare head shrinks by this much.
 const HEAD_FIT := {"knight": 0.9, "barbarian": 0.82, "mage": 1.0, "rogue": 0.96, "warden": 0.96}
 
+## Dec 9 2026 (Jesse: "terrible outfits ... both how they fit and are designed"; "weave with
+## 4 looks/outfits each"): four outfits per hero are whole sculpts of their own (Nano Banana
+## design sheets -> Rodin -> rig_hero.py on the same skeleton). Wearing one swaps the body
+## part's mesh and skin for the outfit's (the Rogue's hooded head too: the hood is the
+## outfit's); the hero's own head, hair and hat stay. Files outfit_<hero>_<file key>.glb.
+const OUTFIT_DIR := "res://art/original/heroes/outfit_%s_%s.glb"
+const OUTFIT_FILES := {"crypt": "crypt", "polar_night": "polar", "blood_moon": "bloodmoon", "tidecaller": "tide"}
+const OUTFIT_PARTS := {
+	"knight": ["Knight_Body"], "barbarian": ["Barbarian_Body"], "mage": ["Mage_Body"],
+	"rogue": ["Rogue_Body", "Rogue_Head_Hooded"], "warden": ["Warden_Body"],
+}
+static var _outfit_src := {}
+
+
+## Whether hero `id` has its own sculpt of outfit `key` ("polar_night").
+static func has_outfit(id: String, key: String) -> bool:
+	return on(id) and OUTFIT_FILES.has(key) and ResourceLoader.exists(OUTFIT_DIR % [id, OUTFIT_FILES[key]])
+
+
+## Puts outfit `key`'s sculpt on the hero under `skel`, or the hero's own body back when it
+## has none. Returns the parts now wearing an outfit sculpt (they take no dye).
+static func wear(skel: Node, id: String, key: String) -> Array:
+	var worn := []
+	if not OUTFIT_PARTS.has(id) or skel == null:
+		return worn
+	var src: Node = null
+	if has_outfit(id, key):
+		var path := OUTFIT_DIR % [id, OUTFIT_FILES[key]]
+		if not _outfit_src.has(path):
+			_outfit_src[path] = (load(path) as PackedScene).instantiate()
+		src = _outfit_src[path]
+	for part: String in OUTFIT_PARTS[id]:
+		var dst := skel.find_child(part, true, false) as MeshInstance3D
+		if dst == null:
+			continue
+		if not dst.has_meta("base_mesh"):
+			dst.set_meta("base_mesh", dst.mesh)
+			dst.set_meta("base_skin", dst.skin)
+		var from := src.find_child(part, true, false) as MeshInstance3D if src else null
+		if from and from.mesh:
+			dst.mesh = from.mesh
+			if from.skin:
+				dst.skin = from.skin
+			worn.append(part)
+		else:
+			dst.mesh = dst.get_meta("base_mesh")
+			dst.skin = dst.get_meta("base_skin")
+	return worn
+
+
 static var _packed := {}
 static var _tex := {}   # sculpt colour texture -> the part it paints ("Knight_Body", ...)
 static var _arms_tex := {}   # the sculpted weapons' colour textures (LookFx.weapon "painted")
