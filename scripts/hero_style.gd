@@ -875,7 +875,7 @@ const WEAPON_SIZE_RUN := {"rogue": 2.0, "knight": 1.5, "barbarian": 1.6, "mage":
 ## Version 181: in a run some weapons need more again (the crossbows sit tight against the
 ## Rogue and the wand under the Mage's hat brim) and the long knives less. (Version 204: the
 ## crossbows no longer get more; see WEAPON_SIZE_RUN.)
-const WEAPON_RUN_PART := {"1H_Crossbow": 1.0, "2H_Crossbow": 1.0, "1H_Wand": 1.5, "Knife": 0.8, "Knife_Offhand": 0.8}
+const WEAPON_RUN_PART := {"1H_Crossbow": 1.0, "2H_Crossbow": 1.0, "1H_Wand": 2.0, "Knife": 0.8, "Knife_Offhand": 0.8}
 
 static var _shaders := {}
 static var _mats := {}

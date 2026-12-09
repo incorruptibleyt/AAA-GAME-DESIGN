@@ -35,6 +35,13 @@ const SHAPES := {
 ## Shapes added onto the weapon they are built on; every other shape is a whole weapon of its
 ## own, and the weapon it replaces is hidden (v231: all of them but the wand's flame).
 const ADD_ONS := ["fire_wand"]
+## Dec 9 cosmetic look-over, fix 1: the sculpted heroes are smaller than the KayKit bodies
+## these were sized for, so the big forged weapons drew bigger than the hero on the Style
+## stage (the Knight's Gilded hammer, Bjorn's Great axe cut off by the frame, Wren's crossbows
+## over her face). Each shape is drawn this much of its old size, about the grip.
+const SHAPE_SCALE := {"sun_hammer": 0.72, "magma_cleaver": 0.82, "rift_blade": 0.82, "king_blade": 0.82,
+	"headsman": 0.78, "magma_maul": 0.8, "ram_mace": 0.78, "moon_axe": 0.8, "king_axe": 0.8,
+	"wing_bow": 0.82, "ring_bow": 0.85, "king_bow": 0.8, "cleaver": 0.85, "hatchet": 0.85, "sun_staff": 0.85}
 
 
 ## Puts the shape for `finish` on weapon `mi`, or takes an old one off.
@@ -57,6 +64,7 @@ static func dress(mi: MeshInstance3D, finish: String) -> void:
 	var root := Node3D.new()
 	root.name = "ForgedArms"
 	root.set_meta("shape", want)
+	root.scale = Vector3.ONE * float(SHAPE_SCALE.get(want, 1.0))
 	mi.add_child(root)
 	match want:
 		"ice_staff":
@@ -486,6 +494,13 @@ static func _sun_hammer(root: Node3D) -> void:
 		var c := _part(still, cap, gold, Vector3(sd * 0.42, 1.58, 0))
 		c.rotation = Vector3(0, 0, PI / 2)
 	_cone(still, Vector3(0, 1.77, 0), Vector3.UP, 0.1, 0.38, gold)
+	# (Dec 9 look-over fix 1: the turning gold halo with four white crystals read as an
+	# editor's rotate tool round the hammer; a crown of short gold rays on the head instead)
+	for sd: float in [-1.0, 1.0]:
+		for j in 6:
+			var a := j / 6.0 * TAU
+			var o := Vector3(0, cos(a), sin(a))
+			_cone(still, Vector3(sd * 0.47, 1.58, 0) + o * 0.17, (o + Vector3(sd * 0.7, 0, 0)).normalized(), 0.04, 0.16, gold)
 	FeatHeads.bake(still, "forged sun_hammer")
 	for sd: float in [-1.0, 1.0]:
 		var gem := SphereMesh.new()
@@ -494,20 +509,6 @@ static func _sun_hammer(root: Node3D) -> void:
 		gem.radial_segments = 10
 		gem.rings = 5
 		_part(root, gem, _mat("sun core"), Vector3(0, 1.58, sd * 0.21))
-	var halo := Spin.new()
-	halo.speed = 1.1
-	halo.position = Vector3(0, 1.6, 0)
-	halo.rotation = Vector3(0.25, 0, 0.15)
-	root.add_child(halo)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.54
-	ring.outer_radius = 0.62
-	ring.rings = 32
-	ring.ring_segments = 6
-	_part(halo, ring, gold, Vector3.ZERO)
-	for i in 4:
-		var a := i / 4.0 * TAU
-		_crystal(halo, Vector3(sin(a), 0, cos(a)) * 0.58 - Vector3(0, 0.08, 0), Vector3.UP, 0.06, 0.2, _mat("sun core"))
 	_glow(root, Vector3(0, 1.6, 0), 0.65, Color(1.0, 0.75, 0.25, 0.2))
 
 
@@ -602,15 +603,15 @@ static func _wing_bow(root: Node3D) -> void:
 	for sd: float in [-1.0, 1.0]:
 		for k in 5:
 			var ang := deg_to_rad(6.0 + k * 19.0)
-			_feather(still, Vector3(sd * 0.06, 0.1, 0.86), Vector3(sd * cos(ang), sin(ang), -0.3), 0.78 - k * 0.09, 0.17, gold)
+			_feather(still, Vector3(sd * 0.06, 0.1, 0.86), Vector3(sd * cos(ang), sin(ang) * 0.6, -0.3), 0.5 - k * 0.06, 0.12, gold)   # (Dec 9: a fan of wings covered her body)
 	FeatHeads.bake(still, "forged sunwing_bow")
 	for sd: float in [-1.0, 1.0]:
 		_rod(root, Vector3(sd * 0.68, 0.16, 0.66), Vector3(0, 0.12, 0.36), 0.012, 0.012, _mat("sun core"))
 	_rod(root, Vector3(0, 0.15, 0.3), Vector3(0, 0.15, 1.15), 0.025, 0.025, gold)
 	_cone(root, Vector3(0, 0.15, 1.15), Vector3(0, 0, 1), 0.06, 0.2, gold)
 	var gem := SphereMesh.new()
-	gem.radius = 0.11
-	gem.height = 0.22
+	gem.radius = 0.07   # (Dec 9: a white ball beside her chin)
+	gem.height = 0.14
 	gem.radial_segments = 10
 	gem.rings = 5
 	_part(root, gem, _mat("sun core"), Vector3(0, 0.06, 1.06))
@@ -632,6 +633,7 @@ static func _ring_bow(root: Node3D) -> void:
 	gate.axis = Vector3(0, 0, 1)
 	gate.speed = 1.5
 	gate.position = Vector3(0, 0.12, 0.86)
+	gate.scale = Vector3.ONE * 0.55   # (Dec 9: the portal hid Wren's face on the Style stage)
 	root.add_child(gate)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.34
@@ -886,6 +888,9 @@ static func _hatchet(root: Node3D) -> void:
 	_slab_part(still, "hatchet blade", PackedVector2Array([Vector2(0.08, 0.98), Vector2(-0.1, 0.96), Vector2(-0.3, 1.02),
 		Vector2(-0.48, 1.12), Vector2(-0.55, 0.95), Vector2(-0.55, 0.6), Vector2(-0.49, 0.4), Vector2(-0.38, 0.5),
 		Vector2(-0.26, 0.66), Vector2(-0.1, 0.74), Vector2(0.08, 0.72)]), 0.04, _mat("steel"))
+	_inset(still, "hatchet blade inset", PackedVector2Array([Vector2(0.08, 0.98), Vector2(-0.1, 0.96), Vector2(-0.3, 1.02),
+		Vector2(-0.48, 1.12), Vector2(-0.55, 0.95), Vector2(-0.55, 0.6), Vector2(-0.49, 0.4), Vector2(-0.38, 0.5),
+		Vector2(-0.26, 0.66), Vector2(-0.1, 0.74), Vector2(0.08, 0.72)]), 0.04)
 	_slab_part(still, "hatchet edge", PackedVector2Array([Vector2(-0.47, 1.12), Vector2(-0.52, 1.16), Vector2(-0.6, 0.95),
 		Vector2(-0.6, 0.6), Vector2(-0.52, 0.36), Vector2(-0.47, 0.42), Vector2(-0.53, 0.6), Vector2(-0.53, 0.95)]), 0.05, _mat("steel edge"))
 	_cone(still, Vector3(0.06, 0.85, 0), Vector3.RIGHT, 0.06, 0.24, _mat("steel"))
@@ -904,6 +909,9 @@ static func _headsman(root: Node3D) -> void:
 	_slab_part(still, "headsman blade", PackedVector2Array([Vector2(0.06, 1.3), Vector2(-0.2, 1.28), Vector2(-0.52, 1.5),
 		Vector2(-0.8, 1.46), Vector2(-0.9, 1.1), Vector2(-0.85, 0.7), Vector2(-0.62, 0.48), Vector2(-0.42, 0.62),
 		Vector2(-0.2, 0.86), Vector2(0.06, 0.86)]), 0.045, _mat("steel"))
+	_inset(still, "headsman blade inset", PackedVector2Array([Vector2(0.06, 1.3), Vector2(-0.2, 1.28), Vector2(-0.52, 1.5),
+		Vector2(-0.8, 1.46), Vector2(-0.9, 1.1), Vector2(-0.85, 0.7), Vector2(-0.62, 0.48), Vector2(-0.42, 0.62),
+		Vector2(-0.2, 0.86), Vector2(0.06, 0.86)]), 0.04)
 	_slab_part(still, "headsman edge", PackedVector2Array([Vector2(-0.52, 1.56), Vector2(-0.82, 1.53), Vector2(-0.97, 1.1),
 		Vector2(-0.91, 0.66), Vector2(-0.63, 0.41), Vector2(-0.6, 0.5), Vector2(-0.84, 0.7), Vector2(-0.89, 1.1),
 		Vector2(-0.79, 1.45), Vector2(-0.52, 1.5)]), 0.055, _mat("steel edge"))
@@ -936,6 +944,8 @@ static func _cleaver(root: Node3D) -> void:
 	_rod(still, Vector3(0, -0.24, 0), Vector3(0, -0.14, 0), 0.075, 0.075, _mat("bronze"))
 	_slab_part(still, "cleaver blade", PackedVector2Array([Vector2(0.07, 1.0), Vector2(-0.5, 1.03), Vector2(-0.56, 0.97),
 		Vector2(-0.56, 0.5), Vector2(-0.12, 0.5), Vector2(0.07, 0.58)]), 0.04, _mat("steel"))
+	_inset(still, "cleaver blade inset", PackedVector2Array([Vector2(0.07, 1.0), Vector2(-0.5, 1.03), Vector2(-0.56, 0.97),
+		Vector2(-0.56, 0.5), Vector2(-0.12, 0.5), Vector2(0.07, 0.58)]), 0.04)
 	_slab_part(still, "cleaver edge", PackedVector2Array([Vector2(-0.52, 1.03), Vector2(-0.61, 1.02), Vector2(-0.61, 0.47),
 		Vector2(-0.52, 0.47)]), 0.05, _mat("steel edge"))
 	var ring := TorusMesh.new()
@@ -953,6 +963,20 @@ static func _cleaver(root: Node3D) -> void:
 ## (v230: hard cones read as yellow spikes in a still picture.)
 static func _flame(root: Node3D, at: Vector3, r: float, h: float) -> void:
 	Fx.flame(root, Vector2(r * 3.4, h * 1.4), at)
+
+
+## Dec 9 look-over fix 1 (plain axes read as flat grey cut-outs): a darker forged panel
+## inside the blade's outline, standing a hair proud of both faces, so the bright rim reads
+## as a ground bevel round a hammered middle.
+static func _inset(root: Node3D, key: String, pts: PackedVector2Array, half: float) -> void:
+	var c := Vector2.ZERO
+	for q in pts:
+		c += q
+	c /= float(pts.size())
+	var inner := PackedVector2Array()
+	for q in pts:
+		inner.append(c + (q - c) * 0.72)
+	_slab_part(root, key, inner, half + 0.008, _mat("steel dark"))
 
 
 ## A haft from `y0` to `y1` up the weapon's own axis.
@@ -1199,6 +1223,25 @@ static func _crescent(key: String, c: Vector2, r: float, a0: float, a1: float, w
 	return am
 
 
+## A soft noise laid over a material (triplanar, so it needs no UVs), dark `low` to white.
+static func _grain(m: StandardMaterial3D, freq: float, uv: Vector3, low: Color) -> void:
+	var n := FastNoiseLite.new()
+	n.frequency = freq
+	n.fractal_octaves = 3
+	var t := NoiseTexture2D.new()
+	t.width = 128
+	t.height = 128
+	t.seamless = true
+	t.noise = n
+	var g := Gradient.new()
+	g.set_color(0, low)
+	g.set_color(1, Color.WHITE)
+	t.color_ramp = g
+	m.albedo_texture = t
+	m.uv1_triplanar = true
+	m.uv1_scale = uv
+
+
 static func _mat(kind: String) -> Material:
 	if _mats.has(kind):
 		return _mats[kind]
@@ -1244,12 +1287,19 @@ static func _mat(kind: String) -> Material:
 			m.metallic = 0.75
 			m.roughness = 0.35
 		"wood":
-			m.albedo_color = Color(0.36, 0.22, 0.13)
+			m.albedo_color = Color(0.42, 0.26, 0.15)
 			m.roughness = 0.7
+			_grain(m, 0.06, Vector3(5.0, 0.5, 5.0), Color(0.55, 0.5, 0.48))   # (Dec 9: streaks along the haft)
 		"steel":
-			m.albedo_color = Color(0.6, 0.63, 0.68)
-			m.metallic = 0.55
-			m.roughness = 0.35
+			m.albedo_color = Color(0.66, 0.69, 0.74)
+			m.metallic = 0.7
+			m.roughness = 0.32
+			_grain(m, 0.09, Vector3(2.0, 2.0, 2.0), Color(0.72, 0.72, 0.74))   # (Dec 9: hammered, not flat grey)
+		"steel dark":
+			m.albedo_color = Color(0.34, 0.36, 0.4)
+			m.metallic = 0.75
+			m.roughness = 0.42
+			_grain(m, 0.09, Vector3(2.0, 2.0, 2.0), Color(0.6, 0.6, 0.62))
 		"steel edge":
 			m.albedo_color = Color(0.92, 0.94, 0.97)
 			m.metallic = 0.4

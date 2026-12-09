@@ -253,7 +253,11 @@ func _framing_far() -> Array:
 		return [Vector3(0, 3.6, 5.5), Vector3(0, 0.78, 0.8)]   # (the Barbarian's horns kept in)
 	if _wide:
 		var y := 0.15 if _tall else 0.0
-		return [Vector3(-0.45, 1.5 + y, 6.4 + y * 4.0), Vector3(-0.45, 0.92 + y, 0)]
+		# (Dec 9 look-over fix 1: the sculpted Bjorn holds his great axe out on the other
+		# side from the Knight; the camera stepped the wrong way and cut the axe head off)
+		# (the forged weapons are drawn smaller now, so the camera stands nearer too)
+		var x := 0.3 if str(_def.get("id", "")) == "barbarian" else -0.25
+		return [Vector3(x, 1.5 + y, 5.9 + y * 4.0), Vector3(x, 0.92 + y, 0)]
 	if fit_weapon:
 		return [Vector3(-0.45, 1.65, 6.7), Vector3(-0.45, 1.0, 0)]
 	if _seated:
@@ -287,7 +291,8 @@ func _zoomed(slot: String) -> Array:
 			if _wide:
 				# (v470, review of 469 fix 1: from 5 m the wide Style stage showed head to waist and
 				# the weapon at the hip fell under the frame; now the whole hero, a little lower)
-				return [Vector3(-0.45, 1.35, 6.6), Vector3(-0.45, 0.78, 0)]
+				var wx := 0.4 if str(_def.get("id", "")) == "barbarian" else -0.45
+				return [Vector3(wx, 1.35, 6.6), Vector3(wx, 0.78, 0)]
 			# (v439, 12-critic review fix 9: from 3.9 m a weapon swinging round in the spin
 			# filled the screen, a giant flat crossbow at the camera; now the hero and the
 			# weapon in their hand both stay inside the arch)
