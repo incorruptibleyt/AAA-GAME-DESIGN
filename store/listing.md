@@ -35,11 +35,12 @@ Bone Chain is a fast, one-thumb dungeon roguelite. Drag to move, lift your thumb
 • Pair the right blessings to unlock synergies like Shatter and Bone Storm.
 • Pick your door after every room: treasure, a healing spring, a champion fight, or a path to the blessings you want.
 
-★ FOUR HEROES, FOUR WAYS TO FIGHT
-• Knight: a sword swing and a shield that blocks shots.
-• Barbarian: axes that fly back to the hand, and a healing Whirlwind.
-• Mage: a charged orb and a rain of Meteors.
-• Rogue: knives thrown on the run and the Shadow Volley.
+★ FIVE HEROES, FIVE WAYS TO FIGHT
+• Sir Bram the Knight: a sword and a shield that blocks shots.
+• Bjorn the Barbarian: axes that fly back, and a healing Whirlwind.
+• Quill the Mage: a charged orb and a rain of Meteors.
+• Wren the Rogue: knives on the run and the Shadow Volley.
+• Hollis the Chain Warden (Crypt Pass): a chain that drags a whole line in.
 
 ★ MASTER YOUR HEROES
 • Every room and boss gives your hero Mastery that is never lost.
@@ -62,7 +63,6 @@ Bone Chain is a fast, one-thumb dungeon roguelite. Drag to move, lift your thumb
 • One Daily Crypt run a day: the same three floors for every player. Share how deep you went.
 
 ★ EVENTS
-• Blood Moon (Nov 20 - Dec 3): a red crypt, the Blood Moon Queen to hunt on five tiers, and Moon Shards to win the Blood Moon set and Moon Crown.
 • Frostfall (Dec 11 - 24): a frozen hall where Blizzards sweep through, Krampus to hunt, and Snowflakes to win the Frostfall set.
 
 ★ FREE TO TRY, ONE OPTIONAL PASS
@@ -72,7 +72,7 @@ The first five floors are free, with no ads. The one-time Crypt Pass opens the r
 • Endless loops: after every fifth boss, bank your coins and leave, or pick an Omen and go deeper for a bigger score.
 • Daily Crypt practice: replay the day's floors as often as you like.
 • All 11 Curses (two are free) that stack into a Curse Level for bigger scores, with hero rewards to earn.
-• Every hero, ready to play.
+• Hollis the Chain Warden, the fifth hero, and every other hero unlocked.
 
 ★ MADE FOR PHONES
 • One thumb, portrait mode.
@@ -86,7 +86,7 @@ How deep can you go?
 
 - Product ID: `crypt_pass` (must be exactly this; the game asks Google Play for it)
 - Name: Crypt Pass
-- Description: Five more places (floors 6-10), endless floors, the Crypt King set, Daily Crypt practice, all 11 Curses and every hero. One-time purchase.
+- Description: Hollis the fifth hero, five more places (floors 6-10), endless floors, the Crypt King set, Daily Crypt practice, all 11 Curses and every hero. One-time purchase.
 - Price: $4.99 (US), let Play convert it for other countries
 
 ## Category and tags
@@ -104,14 +104,21 @@ This link is pinned to one saved version of the policy, so it keeps working even
 
 - App icon, 512 x 512: [icon-512.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-j5ioix/store/icon-512.png)
 - Feature graphic, 1024 x 500 (version 731, Dec 8 2026: painted cover of the 5 heroes and the Crypt King): [feature-1024x500.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/feature-1024x500.png)
-- Phone screenshots, 1080 x 1920, all 8 in this order (version 731, Dec 8 2026, the sculpted heroes):
+- Phone screenshots, 1080 x 1920, all 8 in this order (version 731, Dec 8 2026, the sculpted heroes; 3, 4, 7 and 8 filmed again Dec 9 2026 with a live chain and the 5-hero Pass page):
     1. [screenshot-1.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-1.png): Lash the horde (Hollis the Warden's Chain Slam)
     2. [screenshot-2.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-2.png): Five heroes (Sir Bram, Bjorn, Quill, Wren, Hollis)
-    3. [screenshot-3.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-3.png): Fight giant bosses (Bjorn's Whirlwind on the Star Eater)
-    4. [screenshot-4.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-4.png): Chain your kills (a 532 hit at x2.7)
+    3. [screenshot-3.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-3.png): Fight giant bosses (Bjorn against the Star Eater, its falling stars marked on the floor)
+    4. [screenshot-4.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-4.png): Chain your kills (Wren at a full x3.0 chain, a 606 hit)
     5. [screenshot-5.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-5.png): Ten deadly places (Wren in the Amethyst Mine)
     6. [screenshot-6.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-6.png): Dash and strike back (Sir Bram against the Tidecaller)
-    7. [screenshot-7.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-7.png): Huge specials (Quill's Meteor)
-    8. [screenshot-8.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-8.png): The Crypt Pass (the Pass page)
+    7. [screenshot-7.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-7.png): Huge specials (Quill's Meteor, a 1,559 hit at x2.8)
+    8. [screenshot-8.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-8.png): The Crypt Pass (the Pass page, with Hollis as the 5th hero)
 
 The icon is made by tools/store/render_art.gd; the screenshots by tools/store/compose.py (shots from the autoplay robot at 1080x1920 with `bigshots shotgap=`, the heroes panel by tools/store/heroes5.py); the feature graphic by tools/store/feature_ai.py from store/src/cover_ai.jpg (Nano Banana 2.1 painting).
+
+## Frostfall event card (Grow users > Promotional content, Dec 9 2026)
+
+- Type: Time-limited event, Dec 11 2026 to Dec 24 2026 (Google can take up to 4 days to approve it)
+- Image, 1920 x 1080, no words on it as Google asks: [promo-frostfall-1920x1080.jpg](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/promo-frostfall-1920x1080.jpg) (Wren in the Frostfall hall)
+- Tagline (48 characters max for Spotlight): Frostfall is here: hunt Krampus
+- Description: Frostfall runs Dec 11 to 24. Fight through a frozen hall where Blizzards sweep the room, hunt Krampus on five tiers, open Frost Gifts and collect Snowflakes for the Frostfall set of looks. From tier III, Krampus learns new tricks. Free to play, no ads.

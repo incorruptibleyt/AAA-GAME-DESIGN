@@ -147,13 +147,15 @@ def main():
     src, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
     picks = dict(arg.split("=", 1) for arg in sys.argv[3:])
-    shots = {k: os.path.join(src, picks[k]) for k, _, _ in SHOTS}
+    # Keys left out keep their screenshot as it is (Dec 9 2026: only 3, 4, 7 and 8 re-shot).
+    shots = {k: os.path.join(src, picks[k]) for k, _, _ in SHOTS if k in picks}
     # The icon and banner need the 3D renders; without them only the screenshots are made.
     if os.path.exists(os.path.join(src, "icon3d.png")):
         icon(src, out)
         banner(src, shots, out)
     for i, (k, cap, sub) in enumerate(SHOTS, 1):
-        screenshot(shots[k], cap, sub, os.path.join(out, "screenshot-%d.png" % i))
+        if k in shots:
+            screenshot(shots[k], cap, sub, os.path.join(out, "screenshot-%d.png" % i))
 
 
 if __name__ == "__main__":
