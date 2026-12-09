@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-09h"
+const BUILD := "2026-12-09i"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8013,6 +8013,11 @@ func _set_graphics(level: int, save := true, by_watch := false) -> void:
 	var vp := get_viewport()
 	vp.msaa_3d = Viewport.MSAA_2X if level == 3 and msaa_ok() else Viewport.MSAA_DISABLED
 	vp.scaling_3d_scale = _scale_3d(level)
+	# (Dec 9, Jesse's friends at 9 FPS: the Nokia G310's speed test on Low went from 28 FPS
+	# and 218k triangles (Nov 28) to 15 FPS and 760k since the sculpted skeletons, 12k
+	# triangles each. The sculpts carry simpler versions of themselves (import LODs); the
+	# lower the setting, the sooner a body far enough away is drawn with one)
+	vp.mesh_lod_threshold = [8.0, 4.0, 2.0, 1.0][level]
 	_env.glow_enabled = high
 	_env.adjustment_enabled = high   # an extra full-screen pass; Low skips it
 	LowGlow.set_high(get_tree(), high)   # (v633: Low's halo cards stand in for the glow pass)

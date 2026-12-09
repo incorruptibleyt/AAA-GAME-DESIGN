@@ -1393,7 +1393,7 @@ func _set_flash(on: bool) -> void:
 	var mat: Material = hit_mat if on else (_blink_material() if _blink_off else _tint_mat)
 	if team_line and not on and not _dead and mat != null:
 		mat = _with_you_rim(mat)
-	elif foe and not soft_flash and not on and not _dead and not _blink_off:
+	elif foe and not soft_flash and not on and not _dead and not _blink_off and Game.graphics_level >= 2:   # (an extra pass per body: High only)
 		# (745 review fix 2, "small dark skeletons disappear into the lava and forge floors;
 		# you find them by their health bars"): a plain skeleton's edge catches a thin cool bone
 		# light, so its shape reads on any floor, the dark ones most of all
