@@ -372,6 +372,24 @@ class RoadBar extends Button:
 	func _draw_prize(c: Vector2, kind: String) -> void:
 		var ink := Color(0.03, 0.0, 0.02)
 		match kind:
+			"casket" when Events.frost():
+				# (Dec 9, 40-critic review of build 759: Frostfall's next prize was the Blood Moon
+				# casket with its crescent lock. The Frost Gift: an ice-blue present, a white lid,
+				# a gold ribbon both ways and a bow on top, in a cold glow.)
+				draw_circle(c, 26.0, Color(0.55, 0.85, 1.0, 0.22))
+				draw_rect(Rect2(c + Vector2(-19, -6), Vector2(38, 25)), ink)
+				draw_rect(Rect2(c + Vector2(-16, -4), Vector2(32, 21)), Color(0.25, 0.55, 0.9))
+				draw_rect(Rect2(c + Vector2(-16, 11), Vector2(32, 6)), Color(0.16, 0.38, 0.7))
+				draw_rect(Rect2(c + Vector2(-21, -14), Vector2(42, 11)), ink)
+				draw_rect(Rect2(c + Vector2(-19, -12), Vector2(38, 7)), Color(0.82, 0.93, 1.0))
+				draw_rect(Rect2(c + Vector2(-3, -14), Vector2(6, 33)), Hud.GOLD)
+				draw_rect(Rect2(c + Vector2(-16, 4), Vector2(32, 5)), Hud.GOLD)
+				for sx in [-1.0, 1.0]:
+					var bow := PackedVector2Array([c + Vector2(0, -14), c + Vector2(sx * 11.0, -22), c + Vector2(sx * 9.0, -12)])
+					draw_colored_polygon(bow, ink)
+					var bow2 := PackedVector2Array([c + Vector2(0, -14), c + Vector2(sx * 9.0, -20), c + Vector2(sx * 7.5, -13)])
+					draw_colored_polygon(bow2, Hud.GOLD)
+				draw_circle(c + Vector2(0, -14), 3.5, Color(1.0, 0.9, 0.55))
 			"casket":
 				# (v485: a real little chest: a glow, a dark red body with a domed lid, two gold
 				# bands and a shining crescent-moon lock)

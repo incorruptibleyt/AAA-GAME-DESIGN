@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-09o"
+const BUILD := "2026-12-09p"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1843,6 +1843,19 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 			var want_feet := space.end.y - space.size.y * 0.07
 			if feet.position != Vector2.ZERO and feet.position.y < want_feet:
 				pos -= b.y * ((feet.position.y - want_feet) / vp.y * 2.0 * d * tan_half)
+			# (Dec 9, 40-critic review of build 759: "Hollis is cut off at the left edge of the
+			# title". The box above only ever moved the camera up and down, so a hero whose body
+			# reached past the screen's side, Hollis with his ball and chain held out, stood half
+			# off it. Now the camera also slides sideways until the whole hero is a step inside.)
+			var side := _lobby_extent(box, pos, b, vp, tan_half)
+			var edge := vp.x * 0.04
+			var dx := 0.0
+			if side.size.x > 0.0 and side.position.x < edge:
+				dx = side.position.x - edge
+			elif side.size.x > 0.0 and side.end.x > vp.x - edge:
+				dx = side.end.x - (vp.x - edge)
+			if dx != 0.0:
+				pos += b.x * (dx / vp.y * 2.0 * d * tan_half)
 			break
 	return pos
 

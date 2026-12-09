@@ -60,7 +60,7 @@ static func dress(room: Room, kind: String, rng: RandomNumberGenerator) -> void:
 			_lay(room, rng, _open_book(), 0.9, 0.0)
 		"foundry":
 			_track(room, rng, _flatcar(), Color(1.0, 0.62, 0.25))
-			_decal(room, _spot(room, rng, Vector2(2.6, 2.0)), Vector2(2.6, 2.0), "oil", rng, Color(0.03, 0.03, 0.035))
+			_decal(room, _spot(room, rng, Vector2(2.6, 2.0)), Vector2(2.6, 2.0), "oil", rng, Color(0.12, 0.09, 0.06))   # (Dec 9: was near-black 0.03, read as a hole)
 		"abyss":
 			_decal(room, _spot(room, rng, Vector2(4.0, 3.2)), Vector2(4.0, 3.2), "stars", rng, Color(0.7, 0.75, 1.0))
 			for k in 3:
@@ -243,13 +243,18 @@ void fragment() {
 		// (v709, 12-critic review of 708, critic E: the rainbow sheen went below black in places
 		// and read as a broken red, green and blue texture under the hero. Now it is a dark
 		// pool, deeper in its middle, with a faint cold gleam drifting over it.)
+		// (Dec 9, 40-critic review of build 759: "pitch-black void puddles read as holes in the
+		// floor". Now it is see-through brown oil: the plates show through it, its edge catches
+		// the light as a wet rim, and a warm gleam slides over its middle.)
 		float s = fbm(w * 1.8 + TIME * 0.03);
 		float deep = smoothstep(0.2, 0.75, a);
-		c = col.rgb * (0.75 + 0.5 * s) * (1.0 - 0.35 * deep);
-		c += vec3(0.05, 0.06, 0.075) * smoothstep(0.58, 0.78, s) * deep;
-		rough = 0.06;
+		float rim = smoothstep(0.02, 0.12, a) * (1.0 - smoothstep(0.14, 0.3, a));
+		c = col.rgb * (0.8 + 0.45 * s) * (1.0 - 0.25 * deep);
+		c += vec3(0.2, 0.17, 0.12) * rim;
+		c += vec3(0.16, 0.14, 0.1) * smoothstep(0.6, 0.8, s) * deep;
+		rough = 0.08;
 		spec = 0.9;
-		a *= 0.92;
+		a *= 0.62 + 0.18 * deep;
 	} else {                  // stars: the floor cracked open on the starry void
 		float k = cracks(w * 0.9);
 		float v = 1.0 - smoothstep(0.02, 0.08, k);
