@@ -40,6 +40,7 @@ func _setup() -> void:
 	move_speed = 1.5
 	contact_damage = 16.0
 	radius = 1.15
+	frame_half = 2.2   # (745 review: its horns and arms are drawn far wider than its body)
 	center_height = 1.8
 	knockback_scale = 0.06
 	var look := bones(Art.SKELETON_ROGUE, 4.1, Color(0.45, 1.0, 0.9))
@@ -336,9 +337,12 @@ float h(float x) {
 }
 void fragment() {
 	float lane = floor(wp.x * 6.0);
-	float s = fract(wp.y * 1.2 - TIME * (2.5 + h(lane)) + h(lane + 5.0));
+	float s = fract(wp.y * 1.2 + wp.z * 0.8 - TIME * (2.5 + h(lane)) + h(lane + 5.0));
 	float top = smoothstep(0.6, 1.3, wp.y);
-	ALBEDO = col.rgb * (0.35 + 0.45 * smoothstep(0.2, 0.9, s) + 0.6 * top);
+	// (745 review fix 5: "flat white slabs": seen from above the top face added up to white;
+	// it is streaked water now, a little brighter than the sides, never paper white)
+	float ripple = 0.75 + 0.25 * sin(wp.x * 9.0 + wp.z * 4.0 + TIME * 5.0);
+	ALBEDO = col.rgb * (0.28 + 0.4 * smoothstep(0.2, 0.9, s) + 0.22 * top) * ripple;
 }
 """
 	_foam = ShaderMaterial.new()

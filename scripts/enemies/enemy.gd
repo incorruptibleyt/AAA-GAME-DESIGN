@@ -3,6 +3,9 @@ extends Actor
 ## Shared skeleton behaviour: rising out of the floor, pushing apart from each other,
 ## contact damage, health bar and death. Each type overrides _setup() and _think().
 
+## 745 review fix 5: half the width a boss's body is drawn, for the fight camera, where its
+## drawing is much wider than its body for hits (0: worked out from its radius).
+var frame_half := 0.0
 var move_speed := 2.5
 var contact_damage := 10.0
 var knockback_scale := 1.0

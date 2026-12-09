@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-09f"
+const BUILD := "2026-12-09g"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2980,7 +2980,7 @@ func _room_focus() -> Vector3:
 		# at the far wall half off the screen); the pull solver then steps back until both fit.
 		var hx := hero.global_position.x
 		var bx := near_boss.global_position.x
-		var rb := maxf(0.9, near_boss.radius * 1.1)
+		var rb := maxf(maxf(0.9, near_boss.radius * 1.1), near_boss.frame_half)
 		var mid := (minf(hx - 1.0, bx - rb) + maxf(hx + 1.0, bx + rb)) * 0.5
 		x = lerpf(x, mid, k)
 		# (the hero never nearer than about 40% of the way to the screen's edge)
@@ -3070,7 +3070,7 @@ func _solve_pull() -> float:
 			# Version 509 (review of 499, fix 10): the whole head on the screen, both sides of it
 			# (only its middle was asked for: the phase-2 Colossus by a side wall showed a
 			# sliver of its eye stripe while the probe said its face was clear).
-			var half := maxf(0.6, e.radius * 0.75)
+			var half := maxf(maxf(0.6, e.radius * 0.75), e.frame_half * 0.8)
 			var lx := _screen_at(f, e.global_position + Vector3(-half, e.head_top() * 0.8, 0))
 			var rx := _screen_at(f, e.global_position + Vector3(half, e.head_top() * 0.8, 0))
 			if lx.x < 0.03 or rx.x > 0.97:
@@ -3078,7 +3078,7 @@ func _solve_pull() -> float:
 				break
 			# Version 620 (fix 3): the whole body, not only the head: both sides of it at the
 			# waist and at the feet, and the feet on the screen.
-			var body := maxf(0.7, e.radius * 0.95)
+			var body := maxf(maxf(0.7, e.radius * 0.95), e.frame_half)
 			var waist := e.head_top() * 0.45
 			var ok_body := true
 			for at: Vector3 in [Vector3(-body, waist, 0), Vector3(body, waist, 0), Vector3(-body, 0, 0), Vector3(body, 0, 0)]:
