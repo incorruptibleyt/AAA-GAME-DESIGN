@@ -29,7 +29,7 @@ const BLOOD_MOON := {
 	"gold": Color(1.0, 0.78, 0.4),
 	"story": "Once in a hundred years the moon bleeds, and the Blood Moon Queen wakes.",   # (v608: two lines at most)
 	"chapters": [
-		{"name": "MOONRISE", "day": 1, "text": "The Blood Moon run opens, and the Queen Hunt's Crescent and Half Moon.", "tiers": 2},
+		{"name": "MOONRISE", "day": 1, "text": "The Blood Moon run opens, with the Queen Hunt's first two tiers: Crescent and Half Moon.", "tiers": 2},
 		{"name": "THE HUNT", "day": 6, "text": "Full Moon and Red Moon open. Double shards on the weekend!", "tiers": 4},
 		{"name": "ECLIPSE", "day": 11, "text": "The moon goes black. The Queen at full power.", "tiers": 5},
 	],

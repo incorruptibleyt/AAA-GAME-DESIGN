@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-09t"
+const BUILD := "2026-12-09u"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -577,7 +577,7 @@ const MEET_LINES := {
 	"Sporeling": "SPORELING: bursts into spores. Step back!",
 	"Rootbinder": "ROOTBINDER: roots crawl after you. Step aside!",
 	"VoidWalker": "VOID WALKER: steps out of a rift by you. Get away!",
-	"ClockworkSkeleton": "CLOCKWORK SKELETON: charges, then runs down. Hit it then!",
+	"ClockworkSkeleton": "CLOCKWORK SKELETON: charges, then stops to wind up. Hit it then!",
 	"HushKeeper": "HUSH KEEPER: its circle silences you. Step out!",
 	"GeodeGuard": "GEODE GUARD: blocks front shots. Hit its back!",
 	"TombMummy": "TOMB MUMMY: its bandage reels you in. DASH free!",
@@ -734,8 +734,11 @@ func dash_unlocked() -> bool:
 	return ftue_room() >= 2
 
 
+## 40-critic review of 759, fix 5 ("the game is named after the chain, yet the tutorial only
+## turns it on in the boss room"): the chain runs from the very first kill, and the tutorial
+## stages its first x1.5 (_chain_moment). (It waited for the boss room from version 169.)
 func chain_unlocked() -> bool:
-	return ftue_room() >= 3   # the tutorial's boss room (version 169)
+	return true
 
 
 func special_unlocked() -> bool:
@@ -3479,7 +3482,7 @@ func _update_dash_lesson(real_delta: float) -> void:
 			# Version 217 (review 3 fix #9): the how-to line in the tip slot at the top. The
 			# bottom hint box (moved up in v216) sat on the hero mid-room, over the very dodge
 			# it teaches.
-			hud.tip("Flick your thumb or tap DASH!", 2.5)
+			hud.tip("Flick to dash, or tap DASH!", 2.5)
 			return
 
 
@@ -4118,6 +4121,7 @@ func _reset_run_stats() -> void:
 	_feats_got.clear()
 	_feats_unsaved.clear()
 	_feats_run.clear()
+	_chain_shown = false
 	var fcfg := _load_save()
 	for f: Dictionary in Feats.LIST:
 		if Feats.done(fcfg, f.id):
@@ -4207,7 +4211,7 @@ func _apply_armory() -> void:
 			var u: Dictionary = g[0]
 			_taken[u.id] = _taken.get(u.id, 0) + 1
 			Upgrades.apply(u.id, hero)
-			names.append(str(u.title))
+			names.append(Upgrades.title_of(u))
 		if not names.is_empty():
 			var line := "Blessed: " + ", ".join(names)
 			get_tree().create_timer(1.4, false).timeout.connect(func(): hud.banner(line, Color(1.0, 0.55, 0.45)))
@@ -4628,12 +4632,14 @@ func _catch_up() -> void:
 		var u: Dictionary = g[0]
 		_taken[u.id] = _taken.get(u.id, 0) + 1
 		Upgrades.apply(u.id, hero)
-		names.append(str(u.title))
+		names.append(Upgrades.title_of(u))
 	if not curses.has("narrow"):
 		rerolls += skipped
 	hero.heal(hero.max_health)
 	print("[run] start on floor %d: %s" % [floor_num, ", ".join(names)])
-	var line := "Floor %d start: %d blessings for the road" % [floor_num, names.size()]
+	# (759 review fix 5: "24 blessings" beside a row of 18: the row shows each blessing once,
+	# a stacked one with its count, so the line counts them the same way)
+	var line := "Floor %d start: %d blessings for the road" % [floor_num, _taken.size()]
 	get_tree().create_timer(2.4, false).timeout.connect(func(): hud.banner(line, Color(1.0, 0.82, 0.3)))
 
 
@@ -4805,7 +4811,7 @@ func _tutorial_gifts() -> void:
 	for u: Dictionary in Upgrades.roll_gifts(_taken, TUTORIAL_GIFTS):
 		_taken[u.id] = _taken.get(u.id, 0) + 1
 		Upgrades.apply(u.id, hero)
-		names.append(str(u.title))
+		names.append(Upgrades.title_of(u))
 	hero.heal(hero.max_health)   # and a full heal: the old tutorial's 5 rooms dropped more hearts
 	_gift_names = names.duplicate()
 	if not names.is_empty():
@@ -5104,11 +5110,12 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	if Doors.room_tip(_door) != "":
 		hud.tip(Doors.room_tip(_door), 3.5, 1.4)
 	if first_run:
-		hud.show_hint("Drag to move. Lift to shoot." if index == 0 else "")
+		hud.show_hint(("Drag to move. Lift to %s." % Heroes.verb(hero.hero_id)) if index == 0 else "")
 		_ftue_room_intro()
 	else:
 		# Version 148: only in a player's first few runs (it showed on every floor 1 forever).
-		hud.show_hint("Drag: move. Lift: shoot. Flick: dash!" if floor_num == 1 and index == 0 and _newcomer else "")
+		# (759 review fix 5: one wording for the controls everywhere, "Drag to move. Lift to X.")
+		hud.show_hint(("Drag to move. Lift to %s. Flick to dash." % Heroes.verb(hero.hero_id)) if floor_num == 1 and index == 0 and _newcomer else "")
 	var boss_track := Events.word("music") if event != "" and boss_kind() == str(Events.ev().get("boss", "Q")) else "boss"
 	Music.play((boss_track if Music.TRACKS.has(boss_track) else "boss") if _in_boss_room() else "dungeon")
 	if race and _race and not _race.over and _in_boss_room():
@@ -5116,11 +5123,11 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	if not _start_blessing.is_empty():
 		var u := _start_blessing
 		_start_blessing = {}
-		get_tree().create_timer(1.6, false).timeout.connect(func(): hud.banner("Blessed: " + u.title, Upgrades.color(u)))
+		get_tree().create_timer(1.6, false).timeout.connect(func(): hud.banner("Blessed: " + Upgrades.title_of(u), Upgrades.color(u)))
 	if not _lucky_blessing.is_empty():
 		var u := _lucky_blessing
 		_lucky_blessing = {}
-		get_tree().create_timer(3.4, false).timeout.connect(func(): hud.banner("Lucky Start: " + u.title, Upgrades.color(u)))
+		get_tree().create_timer(3.4, false).timeout.connect(func(): hud.banner("Lucky Start: " + Upgrades.title_of(u), Upgrades.color(u)))
 	_wave_kinds.clear()
 	_wave_elites = 0
 	_room_tips = 0
@@ -5467,12 +5474,28 @@ func _ftue_room_intro() -> void:
 		# button itself pulses. Room 2 is the dash room: slow arrows, the slow-motion lesson,
 		# and the hero can't fall anywhere in the tutorial.
 		2:
-			hud.tip("NEW: DASH! Flick or tap DASH.", 4.0, 1.8, false, "hero")
+			hud.tip("NEW: Flick to dash, or tap DASH.", 4.0, 1.8, false, "hero")
 			_nudge_left = TUTORIAL_DASH_PULSE
 		3:
 			hero.special_charge = 1.0
 			hud.tip("Star button = special move!", 4.0, 3.5, false, "hero")
 		_: hud.tip("", 0.0)
+
+
+var _chain_shown := false
+
+
+## 759 review fix 5: the tutorial's chain moment. The first time the chain reaches x1.5 the
+## fight slows for a beat, the chain number pops over the hero and the plate in the top bar
+## pulses while a tip says what it does.
+func _chain_moment() -> void:
+	_chain_shown = true
+	Engine.time_scale = 0.45
+	_hit_stop_left = maxf(_hit_stop_left, 0.45)
+	hud.callout_at_hero("CHAIN x%.1f!" % chain)
+	hud.chain_lesson()
+	hud.tip("CHAIN: kill fast and every hit grows stronger. Stop and it breaks.", 4.5, 0.25, false, "hero")
+	Sfx.play("vo_combo", 0.6)
 
 
 ## The camera swings to the boss, which roars, and its name slams onto the screen.
@@ -5788,7 +5811,8 @@ func on_enemy_died(e: Enemy) -> void:
 	var before := chain
 	# Grave Pact: only kills right after a dash grow the chain (others still keep it alive).
 	if chain_unlocked() and (not curses.has("gravepact") or (hero and hero.dashed_recently())):
-		chain = minf(chain_max(), chain + (0.3 if e.elite else 0.1))
+		# (759 fix 5: the tutorial's first rooms grow it faster, so a new player sees it climb)
+		chain = minf(chain_max(), chain + (0.3 if e.elite else (0.25 if ftue_room() <= TUTORIAL_ROOMS else 0.1)))
 	score += roundi(_kill_points(e) * chain * _score_mult)
 	_feat_check()
 	# Ossuary: hitting Chain x2 recharges a Bone Ward.
@@ -5809,6 +5833,8 @@ func on_enemy_died(e: Enemy) -> void:
 		hero.add_charge(0.3 if e.elite else 0.1)
 	if chain >= 1.5 and chain_unlocked():
 		_teach("chain", "CHAIN: kill fast to hit harder!")
+		if first_run and not _chain_shown:
+			_chain_moment()
 	if hero and special_unlocked() and hero.special_ready():
 		_teach("special", "SPECIAL: star button ready. Tap it!")
 	if before < chain_max() and chain >= chain_max():
@@ -8928,7 +8954,7 @@ func _show_daily() -> void:
 		status = "Official run done%s.\nPlay again for practice." % best_text
 	var left := Curses.seconds_left()
 	var t := Curses.theme()
-	hud.show_daily(true, {"title": "DAILY CRYPT #%d" % Curses.day_number(), "theme": t.name, "theme_text": t.text,
+	hud.show_daily(true, {"title": "DAILY CRYPT #%d" % Curses.day_number(), "theme": t.name, "theme_text": Heroes.shot_words(str(t.text), Curses.daily_hero()),
 		"hero": Heroes.get_hero(Curses.daily_hero()).title, "hero_def": HeroStyle.styled(cfg, Heroes.get_hero(Curses.daily_hero())),
 		"weather": Curses.weather(), "mult": _mult_text(Curses.score_mult(Curses.daily_rules())),
 		"rules": rules, "status": status, "open": Curses.can_play(owned, cfg), "practice": used,

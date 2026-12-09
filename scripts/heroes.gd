@@ -153,6 +153,34 @@ static func line(def: Dictionary, kind: String) -> String:
 
 
 ## The name a hero goes by, and the name with the class ("Wren the Rogue").
+## 40-critic review of 759, fix 5 ("melee heroes are told to shoot"): each hero's own word
+## for the attack (the tutorial and the title say "Lift to swing" for Sir Bram) and the thing
+## the blessing cards call a shot (Twin Shots is Twin Waves for him, Twin Axes for Bjorn).
+const VERB := {"rogue": "shoot", "knight": "swing", "barbarian": "throw", "mage": "cast", "warden": "lash"}
+const SHOT := {"knight": ["wave", "waves"], "barbarian": ["axe", "axes"], "mage": ["orb", "orbs"], "warden": ["lash", "lashes"]}
+
+
+static func verb(id: String) -> String:
+	return str(VERB.get(id, "shoot"))
+
+
+## `text` with "shot"/"Shots" said the way hero `id` attacks ("Fan of Shots" -> "Fan of Axes").
+static func shot_words(text: String, id: String) -> String:
+	var w: Array = SHOT.get(id, [])
+	if w.is_empty() or not text.containsn("shot"):
+		return text
+	var re := RegEx.create_from_string("\\b([Ss])hot(s?)\\b")
+	var out := ""
+	var at := 0
+	for m in re.search_all(text):
+		var word: String = str(w[1]) if m.get_string(2) == "s" else str(w[0])
+		if m.get_string(1) == "S":
+			word = word.capitalize()
+		out += text.substr(at, m.get_start() - at) + word
+		at = m.get_end()
+	return out + text.substr(at)
+
+
 static func hero_name(def: Dictionary) -> String:
 	return str(get_hero(str(def.get("id", "rogue"))).get("name", def.get("title", "")))
 

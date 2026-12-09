@@ -3015,7 +3015,7 @@ func _build_title() -> void:
 	_title_event.visible = false
 	_title_event.pressed.connect(func(): event_pressed.emit())
 	holder.add_child(_title_event)
-	_title_hint = label("Drag to move. Lift to shoot.", 20, Color(0.85, 0.85, 0.9))
+	_title_hint = label("Drag to move. Lift to shoot.", 20, Color(0.85, 0.85, 0.9))   # (the hero's own verb: refresh_title)
 	top.add_child(_title_hint)
 	# Said up front, so nobody is surprised when the free floors end.
 	_title_free = label("Free to try: floors 1-%d. The Crypt Pass opens the rest." % Store.FREE_FLOORS, 17, Color(0.95, 0.78, 0.45))
@@ -5089,7 +5089,7 @@ func show_pass(v: bool, owned := false, price := "", status := "") -> void:
 	_pass_tiles[1].text = "replay any time"
 	_pass_tiles[2].text = "up to Curse\u00a0Level\u00a0%d" % Curses.max_level()   # (v693: one "level" name)
 	# (v729: the Pass's own fifth hero leads)
-	_pass_more.text = "+ Hollis, the 5th hero\n+ all 4 heroes (%s coins)" % Hud.thousands(coins_of_heroes)
+	_pass_more.text = "+ Hollis, the 5th hero\n+ every other hero unlocked (saves %s coins)" % Hud.thousands(coins_of_heroes)
 	# v220 (v219 review): the event perks while an event runs.
 	if not Events.current().is_empty():
 		_pass_more.text = "+ Hollis + all 4 heroes\nEvent: %s, +50%% %s" % [Events.word("pass_set"), Events.word("unit")]
@@ -6950,6 +6950,14 @@ func show_chain(mult: float) -> void:
 	_chain_label.label_settings.font_color = col
 
 
+## (759 review fix 5) the tutorial's chain moment: the number punches up and glows gold.
+func chain_lesson() -> void:
+	_chain_pop = 1.4
+	_chain_label.modulate = Color(1.7, 1.45, 0.7)
+	var tw := _chain_label.create_tween()
+	tw.tween_property(_chain_label, "modulate", Color.WHITE, 1.4)
+
+
 ## The chain ran out: the spine shatters and the number it reached flashes in red.
 func chain_broken(was: float) -> void:
 	_spine.shatter()
@@ -8012,12 +8020,12 @@ func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = n
 		var u: Dictionary = choices[i]
 		var rar: Dictionary = Upgrades.RARITIES[u.rarity]
 		var title := b.get_node("Words/Title") as Label
-		title.text = u.title
+		title.text = Upgrades.title_of(u)
 		title.label_settings.font_color = Upgrades.color(u)
 		(b.get_node("Words/Desc") as Label).text = Upgrades.card_text(u)
 		_fit_card_words(b)
 		(b.get_node("Icon") as BlessingIcon).show_for(u)
-		var kind: String = Heroes.get_hero(u.hero).title.to_upper() if u.has("hero") else Upgrades.FAMILIES[u.family].name.to_upper()
+		var kind: String = Heroes.get_hero(u.hero).title.to_upper() if u.has("hero") else Heroes.shot_words(str(Upgrades.FAMILIES[u.family].name), Upgrades._hero_id()).to_upper()
 		var kind_l := b.get_node("Kind") as Label
 		kind_l.text = kind
 		# (v480, review of 479 fix 1: the rarity gem in the corner covered the end of a long
@@ -8054,9 +8062,10 @@ func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = n
 		combo.visible = not syn.is_empty()
 		if combo.visible:
 			# hung over the card's top edge, above the band; two lines if one is too wide
-			combo.text = "★ UNLOCKS %s" % str(syn.title).to_upper()
+			# (759 review fix 5: "UNLOCKS OSSUARY" was jargon: it opens a combo card)
+			combo.text = "★ OPENS COMBO: %s" % Upgrades.title_of(syn).to_upper()
 			if combo.get_minimum_size().x > CARD_SIZE.x + 6:
-				combo.text = "★ UNLOCKS\n%s" % str(syn.title).to_upper()
+				combo.text = "★ OPENS COMBO\n%s" % Upgrades.title_of(syn).to_upper()
 			combo.size = combo.get_minimum_size()
 			combo.position = Vector2((CARD_SIZE.x - combo.size.x) * 0.5, 8 - combo.size.y)
 			combo.pivot_offset = combo.size * 0.5
@@ -8936,6 +8945,7 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	# Version 463 (review of 456, fix 4): not on a wide screen, where it ran across the King's
 	# crown (the first room says it again as the run starts).
 	_title_hint.visible = locked and not tight and view.x < view.y * 0.68   # the lobby keeps words few once the tutorial is done
+	_title_hint.text = "Drag to move. Lift to %s." % Heroes.verb((Upgrades._hero_id() if Upgrades._hero_id() != "" else Heroes.selected(Game._load_save())) if _title_hint.visible else "rogue")
 	# Version 342: the records line is in REWARDS > Records; the lobby keeps it off the hero.
 	_title_best.visible = not tight and locked and best != ""
 	# Version 342: with the event's strip above the logo, the gap only clears the top bar.
@@ -9606,7 +9616,7 @@ func _badge_grid(have: Array) -> Control:
 		# Version 693 (12-critic review of 686, fix 2: "add a one-line effect to every curse and
 		# Armory blessing tile; today they show names only"): what it does, under its name.
 		if not blessing.is_empty():
-			var fx := label(no_widow(Upgrades.words(blessing)), 16, Color(0.84, 0.82, 0.9))
+			var fx := label(no_widow(Heroes.shot_words(Upgrades.words(blessing), Upgrades._hero_id())), 16, Color(0.84, 0.82, 0.9))
 			fx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			fx.label_settings.line_spacing = -3
 			v.add_child(fx)

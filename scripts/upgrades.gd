@@ -193,7 +193,17 @@ static func card_text(u: Dictionary) -> String:
 	if u.id == "vitality":
 		var v := int(vitality_amount())
 		return "+%d max health and heal %d" % [v, v]
-	return words(u)
+	return Heroes.shot_words(words(u), _hero_id())
+
+
+## A blessing's name as the hero playing says it (759 review fix 5: "Twin Shots" is "Twin
+## Waves" for the Knight's sword waves, "Twin Axes" for the Barbarian).
+static func title_of(u: Dictionary) -> String:
+	return Heroes.shot_words(str(u.get("title", "")), _hero_id())
+
+
+static func _hero_id() -> String:
+	return str(Game.hero.hero_id) if is_instance_valid(Game.hero) else ""
 
 
 ## Version 675 (12-critic review of 662, fix 3: "every number read from the item's own
