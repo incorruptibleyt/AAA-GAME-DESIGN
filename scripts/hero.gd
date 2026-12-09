@@ -769,6 +769,12 @@ func add_charge(amount: float) -> void:
 
 
 ## Each hero has one big move, used from the button on the right.
+## (745 review fix 1) How long after the wind-up the hero's edge burns hot (_star_left, _star_k).
+const STAR_HOLD := 1.4
+var _star_left := 0.0
+var _star_k := 0.0
+
+
 func use_special() -> void:
 	if dead or down_left > 0.0 or not special_ready() or Game.state != Game.State.PLAYING or not Game.special_unlocked():
 		return
@@ -796,6 +802,7 @@ func use_special() -> void:
 		# (not by _invulnerable, whose blink would fade her out for most of the cast)
 		_safe_left = maxf(_safe_left, WINDUP + BIG_WARN + BIG_FALL + 0.2)
 	_winding = true
+	_star_left = WINDUP + STAR_HOLD   # (745 review fix 1: the hero's edge burns through the blast)
 	Game.slow_beat(WINDUP_SCALE, WINDUP)
 	_windup_pose()
 	Sfx.play("shimmer", 0.7, 0.8)
@@ -3891,7 +3898,9 @@ func _update_find_ring(delta: float) -> void:
 					crowd += 2 if (a as Enemy).is_boss else 1
 	_find_k = move_toward(_find_k, 1.0 if crowd >= 2 else 0.0, delta * 3.0)
 	if visual != null:
-		visual.you_rim_k(_find_k)   # (v501: the white-gold edge burns brighter in a crowd)
+		_star_k = move_toward(_star_k, 1.0 if _star_left > 0.0 else 0.0, delta * (8.0 if _star_left > 0.0 else 2.5))
+		_star_left = maxf(_star_left - delta, 0.0)
+		visual.you_rim_k(_find_k, _star_k)   # (v501: the white-gold edge burns brighter in a crowd)
 	if _you_disc != null:
 		_you_disc.visible = Game.state == Game.State.PLAYING and Game._lobby < 0.5 and not dead
 		(_you_disc.material_override as StandardMaterial3D).albedo_color.a = lerpf(0.55, 0.8, _find_k)

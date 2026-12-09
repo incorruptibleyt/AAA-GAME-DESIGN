@@ -205,12 +205,18 @@ const YOU_RIM := Color(1.0, 0.9, 0.62)
 ## in a crowd (was 0.8 and 1.25, power 1.7).
 const YOU_RIM_K := Vector2(0.95, 1.35)
 const YOU_RIM_POWER := 1.55
+## (745 review fix 1) The edge during the hero's own special: strength, power (lower = wider).
+const STAR_RIM := Vector2(1.9, 1.3)
 var _you_rim: ShaderMaterial
 var _you_rimmed := {}
 
 func _with_you_rim(inner: Material) -> Material:
 	if _you_rim == null:
 		_you_rim = rim_material(Color(YOU_RIM, YOU_RIM_K.x), YOU_RIM_POWER)
+		# (745 review fix 1: drawn after the sparks, glows and shot trails, so the hero's
+		# edge reads through their own special's effects; still hidden by solid things,
+		# where the see-through ghost takes over)
+		_you_rim.render_priority = 20
 	if not _you_rimmed.has(inner):
 		var m: Material = inner.duplicate()
 		var last := m
@@ -223,9 +229,13 @@ func _with_you_rim(inner: Material) -> Material:
 
 
 ## How strong the white-gold edge burns (0..1).
-func you_rim_k(k: float) -> void:
+func you_rim_k(k: float, star := 0.0) -> void:
 	if _you_rim != null:
-		_you_rim.set_shader_parameter("rim", Color(YOU_RIM, lerpf(YOU_RIM_K.x, YOU_RIM_K.y, clampf(k, 0.0, 1.0))))
+		# (745 review fix 1: `star` 0..1 while the hero's own special plays: a wider, hotter
+		# edge, so the hero stays the brightest thing inside their own blast)
+		var a := lerpf(YOU_RIM_K.x, YOU_RIM_K.y, clampf(k, 0.0, 1.0))
+		_you_rim.set_shader_parameter("rim", Color(YOU_RIM, lerpf(a, STAR_RIM.x, clampf(star, 0.0, 1.0))))
+		_you_rim.set_shader_parameter("power", lerpf(YOU_RIM_POWER, STAR_RIM.y, clampf(star, 0.0, 1.0)))
 
 
 ## Version 382: the hero's run marks on or off: the bright "this is you" line (off = the dark
