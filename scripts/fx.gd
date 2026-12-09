@@ -579,7 +579,9 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.95
 			p.emission_ring_inner_radius = 0.8
 			p.position = Vector3(0, 0.5, 0)
-			var ch := bone_chain(0.92 * size, 0.6, 0.52 * size, 12)
+			# (Dec 9 look-over fix 3: on the Style stage the links were as big as the hero's
+			# hands, a row of white crosses over his legs; smaller, more of them, lower there)
+			var ch := bone_chain(0.92 * size, 0.6 if run else 0.42, (0.52 if run else 0.34) * size, 12 if run else 16)
 			ch.position = Vector3(0, -0.5, 0)
 			ch.material_override.set_shader_parameter("demo", 0.0 if run else 1.0)
 			p.add_child(ch)
@@ -1954,8 +1956,10 @@ static func gaol(ink: Color, radius: float, power := 1.0) -> Node3D:
 		var m := ShaderMaterial.new()
 		m.shader = _gaol_shader
 		m.set_shader_parameter("ink", ink)
-		m.set_shader_parameter("radius", radius * (1.0 if k == 0 else 0.78))
-		m.set_shader_parameter("height", 0.7 if k == 0 else 1.35)
+		# (Dec 9 cosmetic look-over fix 3: the upper ring ran at 1.35, right across the
+		# Warden's face on the Style stage; now a waist ring and a wider one at the knees)
+		m.set_shader_parameter("radius", radius * (1.0 if k == 0 else 1.12))
+		m.set_shader_parameter("height", 0.75 if k == 0 else 0.32)
 		m.set_shader_parameter("count", float(count))
 		m.set_shader_parameter("speed", 0.7 if k == 0 else -0.95)
 		m.set_shader_parameter("power", power)
@@ -2156,7 +2160,9 @@ static func aura_motif(aura: Dictionary, size := 1.0, things := false) -> CPUPar
 		p.amount = maxi(4, p.amount / 2)
 	elif aura.has("charm"):
 		var ink: Color = aura.get("ink", Color.WHITE)
-		var ch := charm(aura.charm, ink, aura.get("ink2", aura.get("spark", ink)), 1.1 if size > 1.2 else 1.0)
+		# (Dec 9 look-over fix 3: 1.1 in a run, a few pixels from the fight camera; the
+		# critics found every aura "the same faint haze" in fights)
+		var ch := charm(aura.charm, ink, aura.get("ink2", aura.get("spark", ink)), 1.5 if size > 1.2 else 1.0)
 		ch.position = -p.position   # (the motif's emitter stands a little off the floor; the charm counts from the feet)
 		p.add_child(ch)
 	return p
@@ -2482,7 +2488,7 @@ void fragment() {
 const CHAIN_CODE := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-uniform vec4 bone : source_color = vec4(0.95, 0.9, 0.78, 1.0);
+uniform vec4 bone : source_color = vec4(0.9, 0.82, 0.66, 1.0);
 uniform vec4 hot : source_color = vec4(1.0, 0.8, 0.3, 1.0);
 uniform vec4 fire : source_color = vec4(1.0, 0.45, 0.1, 1.0);
 uniform float radius = 0.92;
@@ -2512,9 +2518,9 @@ float box(vec2 q, vec2 b, float r) {
 }
 // A vertebra lying along +x: a rounded body, wings across it, knobs joining the next links.
 float vert(vec2 q) {
-	float body = box(q, vec2(0.26, 0.13), 0.08);
-	float y = clamp(q.y, -0.46, 0.46);
-	float wing = length(q - vec2(-0.06 * abs(y), y)) - mix(0.11, 0.05, abs(y) / 0.46);
+	float body = box(q, vec2(0.3, 0.14), 0.08);
+	float y = clamp(q.y, -0.3, 0.3);   // (Dec 9: shorter wings; long ones read as a white cross)
+	float wing = length(q - vec2(-0.1 * abs(y), y)) - mix(0.1, 0.05, abs(y) / 0.3);
 	float knob = length(vec2(abs(q.x) - 0.47, q.y)) - 0.08;
 	return min(min(body, wing), knob);
 }
@@ -2529,6 +2535,12 @@ void fragment() {
 	c = mix(c, vec3(0.1, 0.07, 0.05), (1.0 - smoothstep(0.05, 0.08, length(q))) * 0.8);   // the hole the spine runs through
 	vec3 dark = vec3(0.1, 0.07, 0.05);
 	float solid = clamp(inside + rim, 0.0, 1.0);
+	// (Dec 9 look-over fix 3: flat white cut-outs read as placeholder art; now each
+	// vertebra is shaded round, darker at its edges, with a lit top and a crack line)
+	float depth = clamp(-d / 0.11, 0.0, 1.0);
+	c *= 0.5 + 0.5 * depth;
+	c += vec3(0.16, 0.13, 0.08) * pow(depth, 3.0) * (0.6 + 0.4 * q.y / 0.3);
+	c = mix(c, vec3(0.25, 0.18, 0.12), (1.0 - smoothstep(0.0, 0.018, abs(q.x - 0.1 * q.y))) * step(0.06, abs(q.y)) * 0.6 * (1.0 - k));
 	vec3 sc = mix(dark, c, inside / max(solid, 0.001));
 	float glow = k * exp(-max(d, 0.0) * 9.0) * 0.6 * (1.0 - solid);
 	ALBEDO = mix(burn * 1.4, sc, solid);
