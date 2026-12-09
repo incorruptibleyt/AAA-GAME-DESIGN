@@ -2388,6 +2388,61 @@ func flare(col: Color, seconds := 1.2) -> void:
 		tw.tween_property(f, "light_color", was, seconds)
 
 
+## 745 review fix 6 ("the room's exit gate looks like greybox"): the door frame gets a
+## stone arch of cut blocks under its lintel, plinths and caps on its posts, a keystone
+## with the crypt's skull, and two iron brackets with flames (no lights: those cost).
+func _dress_gate(door: Node3D, trim: Material, dark: Material) -> void:
+	var stone := trim
+	var fz := 0.28   # (the face of the frame, toward the room)
+	for side: float in [-1.0, 1.0]:
+		var px := side * (DOOR_HALF + 0.2)
+		U.box(door, Vector3(0.74, 0.34, 1.5), stone, Vector3(px, 0.17, -0.4))
+		U.box(door, Vector3(0.7, 0.2, 1.46), stone, Vector3(px, 2.86, -0.4))
+		U.box(door, Vector3(0.6, 0.05, 0.05), dark, Vector3(px, 1.1, fz + 0.03))
+		U.box(door, Vector3(0.6, 0.05, 0.05), dark, Vector3(px, 2.0, fz + 0.03))
+		# an iron bracket and its flame
+		var brk := U.box(door, Vector3(0.08, 0.08, 0.34), dark, Vector3(px + side * 0.12, 2.2, fz + 0.16))
+		brk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cup := CylinderMesh.new()
+		cup.top_radius = 0.12
+		cup.bottom_radius = 0.06
+		cup.height = 0.14
+		cup.radial_segments = 10
+		var cm := MeshInstance3D.new()
+		cm.mesh = cup
+		cm.material_override = dark
+		cm.position = Vector3(px + side * 0.12, 2.3, fz + 0.33)
+		door.add_child(cm)
+		var fl := CylinderMesh.new()
+		fl.top_radius = 0.0
+		fl.bottom_radius = 0.1
+		fl.height = 0.32
+		fl.radial_segments = 8
+		var fm := MeshInstance3D.new()
+		fm.mesh = fl
+		fm.material_override = U.mat(Color(1.0, 0.62, 0.2), 0.0, 3.0)
+		fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fm.position = Vector3(px + side * 0.12, 2.52, fz + 0.33)
+		door.add_child(fm)
+	# the arch: nine cut blocks round a half circle springing from the post caps
+	var r := DOOR_HALF + 0.05
+	var cy := 2.95
+	for i in 11:
+		var a := PI * (i + 0.5) / 11.0
+		var at := Vector3(cos(a) * r, cy + sin(a) * r * 0.42, fz + 0.06)
+		var tang := Vector2(-sin(a) * r, cos(a) * r * 0.42)
+		var blk := U.box(door, Vector3(0.3, 0.38, 0.3), stone, at)
+		blk.rotation.z = atan2(tang.y, tang.x) - PI * 0.5 + PI * 0.5
+		if i == 5:
+			blk.scale = Vector3(1.2, 1.3, 1.1)
+	# the keystone's skull
+	var bone := U.mat(Color(0.9, 0.86, 0.76), 0.5)
+	U.sphere(door, 0.16, bone, Vector3(0, cy + r * 0.42 + 0.02, fz + 0.24))
+	U.box(door, Vector3(0.16, 0.1, 0.1), bone, Vector3(0, cy + r * 0.42 - 0.13, fz + 0.24))
+	for ex: float in [-0.06, 0.06]:
+		U.sphere(door, 0.045, U.mat(Color(0.05, 0.03, 0.04), 0.9), Vector3(ex, cy + r * 0.42 + 0.0, fz + 0.38))
+
+
 func _build_door(trim: Material, dark: Material) -> void:
 	var door := Node3D.new()
 	door.position = Vector3(0, 0, -HALF_L)
@@ -2395,6 +2450,7 @@ func _build_door(trim: Material, dark: Material) -> void:
 	U.box(door, Vector3(0.5, 3.2, 1.3), trim, Vector3(-DOOR_HALF - 0.2, 1.6, -0.4))
 	U.box(door, Vector3(0.5, 3.2, 1.3), trim, Vector3(DOOR_HALF + 0.2, 1.6, -0.4))
 	U.box(door, Vector3(DOOR_HALF * 2 + 0.9, 0.5, 1.3), trim, Vector3(0, 3.2, -0.4))
+	_dress_gate(door, trim, dark)
 	U.box(door, Vector3(DOOR_HALF * 2, 2.8, 0.2), dark, Vector3(0, 1.4, -2.2))
 	_exit_glow = U.box(door, Vector3(DOOR_HALF * 2, 2.8, 0.05), U.mat(Color(0.25, 0.45, 1.0), 1.0, 2.0), Vector3(0, 1.4, -2.0))
 	_exit_glow.visible = false
@@ -2402,12 +2458,39 @@ func _build_door(trim: Material, dark: Material) -> void:
 	_portcullis = Node3D.new()
 	_portcullis.position = Vector3(0, 0, -0.1)
 	door.add_child(_portcullis)
-	var iron := U.mat(Color(0.17, 0.17, 0.2), 0.4)
+	# (745 review fix 6, "an untextured grey box gate every player walks through"): forged
+	# iron with rivets and spiked feet, not flat sticks
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.2, 0.2, 0.23)
+	iron.metallic = 0.75
+	iron.roughness = 0.38
+	var spike := CylinderMesh.new()
+	spike.top_radius = 0.0
+	spike.bottom_radius = 0.07
+	spike.height = 0.22
+	spike.radial_segments = 6
 	for i in 6:
 		var x := lerpf(-DOOR_HALF + 0.15, DOOR_HALF - 0.15, i / 5.0)
-		U.box(_portcullis, Vector3(0.1, 2.9, 0.1), iron, Vector3(x, 1.45, 0))
-	U.box(_portcullis, Vector3(DOOR_HALF * 2, 0.1, 0.12), iron, Vector3(0, 1.0, 0))
-	U.box(_portcullis, Vector3(DOOR_HALF * 2, 0.1, 0.12), iron, Vector3(0, 2.1, 0))
+		var bar := CylinderMesh.new()
+		bar.top_radius = 0.05
+		bar.bottom_radius = 0.05
+		bar.height = 2.7
+		bar.radial_segments = 8
+		var bm := MeshInstance3D.new()
+		bm.mesh = bar
+		bm.material_override = iron
+		bm.position = Vector3(x, 1.57, 0)
+		_portcullis.add_child(bm)
+		var sm := MeshInstance3D.new()
+		sm.mesh = spike
+		sm.material_override = iron
+		sm.position = Vector3(x, 0.13, 0)
+		sm.rotation.x = PI
+		_portcullis.add_child(sm)
+	for y: float in [1.0, 2.1]:
+		U.box(_portcullis, Vector3(DOOR_HALF * 2, 0.12, 0.14), iron, Vector3(0, y, 0))
+		for i in 6:
+			U.sphere(_portcullis, 0.045, iron, Vector3(lerpf(-DOOR_HALF + 0.15, DOOR_HALF - 0.15, i / 5.0), y, 0.08))
 
 	_exit_light = OmniLight3D.new()
 	_exit_light.light_color = Color(0.4, 0.6, 1.0)
