@@ -59,7 +59,7 @@ var _solid_white := false
 const HIT_SOLID := 0.07   # (v724, review of 708 fix 4: about two frames; 0.04 was one at 30 fps, missed in most stills)
 const RIM_TIME := 0.17
 const SPECIAL_RIM_TIME := 0.3
-const RIM_WHITE := Color(1.0, 0.97, 0.88)
+const RIM_WHITE := Color(1.0, 0.86, 0.58)   # (745 review fix 2: warm, not paper white)
 var _rim_hit := false   # a plain skeleton's (or an elite's) hit: solid frame, then the rim
 var _rim_col := RIM_WHITE
 var _flash_len := 0.3
@@ -226,6 +226,27 @@ func _with_you_rim(inner: Material) -> Material:
 		last.next_pass = _you_rim
 		_you_rimmed[inner] = m
 	return _you_rimmed[inner]
+
+
+static var _foe_rim: ShaderMaterial
+static var _foe_rimmed := {}
+const FOE_RIM := Color(0.78, 0.86, 1.0, 0.55)
+const FOE_RIM_POWER := 2.6
+
+func _with_foe_rim(inner: Material) -> Material:
+	if _foe_rim == null:
+		_foe_rim = rim_material(FOE_RIM, FOE_RIM_POWER)
+	if inner == null:
+		return _foe_rim
+	if not _foe_rimmed.has(inner):
+		var m: Material = inner.duplicate()
+		var last := m
+		while last.next_pass != null:
+			last.next_pass = last.next_pass.duplicate()
+			last = last.next_pass
+		last.next_pass = _foe_rim
+		_foe_rimmed[inner] = m
+	return _foe_rimmed[inner]
 
 
 ## How strong the white-gold edge burns (0..1).
@@ -643,6 +664,13 @@ func hit() -> void:
 	_rim_col = RIM_WHITE
 	if _special_hot and Game.hero != null and is_instance_valid(Game.hero):
 		_rim_col = ShotLook.hero_sat(Game.hero.shot_tint).lightened(0.2)
+	if _solid_white and _solid_mat != null:
+		# (745 review fix 2, "flat white knockout bodies": the struck frame is lit in the
+		# hero's own shot colour over warm bone, not paper white)
+		var tc := Color(1.0, 0.72, 0.3)
+		if Game.hero != null and is_instance_valid(Game.hero):
+			tc = ShotLook.hero_sat(Game.hero.shot_tint)
+		_solid_mat.set_shader_parameter("tint", Vector3(tc.r, tc.g, tc.b))
 	# Version 639 (12-critic review of 633, fix 1: "a boss hit is a white star and a number;
 	# the edge flash is invisible"; "a two-frame white-hot fill flash"): a boss's plates flash
 	# white-hot for two frames, at most about twice a second (more often whited the face out,
@@ -1313,9 +1341,10 @@ func _set_flash(on: bool) -> void:
 		# it so its shape still reads against a pale floor)
 		var ssh := Shader.new()
 		ssh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
+			+ "uniform vec3 tint = vec3(1.0, 0.8, 0.4);\n" \
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
 			+ "\tfloat lit = clamp(dot(normalize(NORMAL), normalize(vec3(-0.35, 0.75, 0.55))), 0.0, 1.0);\n" \
-			+ "\tvec3 body = vec3(1.0, 0.98, 0.94) * (0.58 + 0.42 * lit);\n" \
+			+ "\tvec3 body = mix(vec3(1.0, 0.96, 0.88), tint, 0.42) * (0.55 + 0.45 * lit);\n" \
 			+ "\tALBEDO = mix(body, vec3(0.16, 0.05, 0.02), smoothstep(0.8, 0.98, rim));\n" \
 			+ "\tALPHA = 1.0;\n}\n"   # (v724, review of 708 fix 4: "a shaded hit flash": lit from the top left, so a struck skeleton is a white figure with its own form, not a flat paper cut-out)
 		_solid_mat = ShaderMaterial.new()
@@ -1364,6 +1393,11 @@ func _set_flash(on: bool) -> void:
 	var mat: Material = hit_mat if on else (_blink_material() if _blink_off else _tint_mat)
 	if team_line and not on and not _dead and mat != null:
 		mat = _with_you_rim(mat)
+	elif foe and not soft_flash and not on and not _dead and not _blink_off:
+		# (745 review fix 2, "small dark skeletons disappear into the lava and forge floors;
+		# you find them by their health bars"): a plain skeleton's edge catches a thin cool bone
+		# light, so its shape reads on any floor, the dark ones most of all
+		mat = _with_foe_rim(mat)
 	var lined: Material = _with_outline(mat) if outline_me and (outlines or team_line) and not _dead else mat
 	if _outline_set.is_empty():
 		_pick_outline_meshes()
