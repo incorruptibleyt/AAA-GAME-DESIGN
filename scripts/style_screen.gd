@@ -593,6 +593,7 @@ func _card(it: Dictionary) -> Button:
 	v.add_child(sw)
 	var name_l := Hud.label(Hud.no_widow(it.name), 16, Color(1.0, 0.9, 0.6) if paid else TEXT)   # (v676: "Bone King / Comet" on a narrow card)
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.max_lines_visible = 2   # (745 review fix 3: a third line ran off the grid's bottom)
 	v.add_child(name_l)
 	if _slot == "new":
 		for t: Array in TABS:

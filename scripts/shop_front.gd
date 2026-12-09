@@ -97,6 +97,7 @@ func _init() -> void:
 	_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	Hud.chunky(_name.label_settings)
 	texts.add_child(_name)
+	Hud.shrink_fit(_name)   # (745 review fix 3: "Phantom Hor...": the name shrinks, never cut)
 	_kind = Hud.label("", 15, Color(0.88, 0.8, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
 	_kind.autowrap_mode = TextServer.AUTOWRAP_OFF
 	texts.add_child(_kind)
@@ -176,6 +177,7 @@ func _words(r: Dictionary, coins: int) -> void:
 	_tag.add_theme_stylebox_override("normal", tsb)
 	_name.text = str(r.get("title", ""))
 	_name.label_settings.font_color = _col.lightened(0.4)
+	Hud.refit.call_deferred(_name)
 	_kind.text = str(Legends.SLOT_NAMES.get(str(r.slot), "")) if legend else str(r.get("text", ""))
 	if trying():   # (v712: the stall's words are narrower; the hero in it shows whose it can be)
 		_kind.text = Bazaar.slot_name(str(r.look[0]))   # (v645: "every hero" once, under the Vault's title)

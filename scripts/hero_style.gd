@@ -93,7 +93,7 @@ const HOLDS := {
 		"tower": {"name": "Tower shield", "hide": ["Round_Shield"], "show": ["Rectangle_Shield"]},
 		"greatsword": {"name": "Greatsword", "hide": ["1H_Sword", "Round_Shield"], "show": ["2H_Sword"]},
 		"twin_swords": {"name": "Twin swords", "hide": ["Round_Shield"], "show": ["1H_Sword_Offhand"]},
-		"frostforged": {"name": "Frostforged sword and shield", "hide": ["Round_Shield"], "show": ["Badge_Shield"], "finish": "frost"},
+		"frostforged": {"name": "Frostforged blade", "hide": ["Round_Shield"], "show": ["Badge_Shield"], "finish": "frost"},
 		"emberforged": {"name": "Emberforged greatsword", "hide": ["1H_Sword", "Round_Shield"], "show": ["2H_Sword"], "finish": "ember"},
 	},
 	"barbarian": {
@@ -109,7 +109,7 @@ const HOLDS := {
 		"tome": {"name": "Wand and tome", "hide": ["2H_Staff"], "show": ["1H_Wand", "Spellbook"]},
 		"open_tome": {"name": "Open spellbook", "hide": ["2H_Staff"], "show": ["1H_Wand", "Spellbook_open"]},
 		"frostforged": {"name": "Frostforged staff", "finish": "frost"},
-		"emberforged": {"name": "Emberforged wand and tome", "hide": ["2H_Staff"], "show": ["1H_Wand", "Spellbook_open"], "finish": "ember"},
+		"emberforged": {"name": "Emberforged tome", "hide": ["2H_Staff"], "show": ["1H_Wand", "Spellbook_open"], "finish": "ember"},
 	},
 	# v729: the Warden's chain ends (WardenArms builds them; "chain" is the kind).
 	"warden": {

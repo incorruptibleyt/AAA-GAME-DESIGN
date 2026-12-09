@@ -820,6 +820,28 @@ static func _even_now(l: Label) -> void:
 		l.text = out
 
 
+## 745 review fix 3 ("Phantom Hor..." on the Bazaar's offer, the item you pay for): a
+## one-line name shrinks to fit its box (down to MIN_TEXT) instead of being cut, on every
+## phone shape, whenever the box changes size.
+static func shrink_fit(l: Label) -> void:
+	if not l.has_meta("fit_top"):
+		l.set_meta("fit_top", l.label_settings.font_size)
+		l.resized.connect(refit.bind(l))
+	refit.call_deferred(l)
+
+
+## Shrinks `l` (set up by shrink_fit) to its box again: call after changing its text.
+static func refit(l: Label) -> void:
+	if not is_instance_valid(l) or l.size.x < 20.0 or not l.has_meta("fit_top"):
+		return
+	var f: Font = l.label_settings.font if l.label_settings.font else ThemeDB.fallback_font
+	var fs := int(l.get_meta("fit_top"))
+	while fs > MIN_TEXT and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + l.label_settings.outline_size > l.size.x:
+		fs -= 1
+	if l.label_settings.font_size != fs:
+		l.label_settings.font_size = fs
+
+
 static func label(text: String, size: int, col := Color.WHITE, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	size = maxi(size, MIN_TEXT)
 	var l := Label.new()
@@ -8757,8 +8779,11 @@ func _place_title_chip() -> void:
 	for c in (_title_coins.get_parent() as Control).get_children():
 		if c is Control and (c as Control).visible and (c as Control).size.x > 0.0:
 			right = minf(right, (c as Control).global_position.x - 12.0)
-	_title_event.position = Vector2(x, 20 + top)
-	_title_event.size = Vector2(maxf(150.0, right - x), 66)
+	# (745 review fix 3: on a wide phone the chip ran the whole top bar, its words small in an
+	# empty pill with SOON far off at the end; it stops at 340 wide, centred in its room)
+	var w := clampf(right - x, 150.0, 340.0)
+	_title_event.position = Vector2(x + maxf(0.0, (right - x - w) * 0.5), 20 + top)
+	_title_event.size = Vector2(w, 66)
 
 
 ## v597: the dark band over the title's NEXT and name lines, as tall as they are and a fade
@@ -9823,6 +9848,7 @@ func _bazaar_row(r: Dictionary, coins: int) -> Button:
 	for w in texts.get_children():
 		(w as Label).clip_text = true
 		(w as Label).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	shrink_fit(t)
 	texts.add_child(label("Tap to try it on" if not owned else "Tap to wear it", 15, Color(0.62, 0.6, 0.66), HORIZONTAL_ALIGNMENT_LEFT))
 	if owned:
 		var tag := label("OWNED", 22, Color(0.6, 1, 0.6))
