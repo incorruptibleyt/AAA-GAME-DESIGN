@@ -711,6 +711,11 @@ void fragment() {
 	_flash.material = fm
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_flash)
+	# (Dec 9, review of 759 fix 2: "Sir Bram's special fogs the HP bar and pause button
+	# pale pink": the flash, strongest at the screen's edges, lights the world under the
+	# fight HUD, never the HUD itself)
+	if _safe != null and _safe.get_parent() == self:
+		move_child(_flash, _safe.get_index())
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 1)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1319,7 +1324,7 @@ func _build_hud() -> void:
 	# Moon Shards earned this run, in an event (events.gd), under the coins.
 	_shard_box = HBoxContainer.new()
 	_shard_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shard_box.position = Vector2(64, 86)   # v358: under the coins (the chain strip sits beside them)
+	_shard_box.position = Vector2(64, BLESS_Y)   # v358: under the coins (the chain strip sits beside them) (Dec 9: under the plate's row)
 	_shard_box.size = Vector2(200, 32)
 	(_shard_box as HBoxContainer).add_theme_constant_override("separation", 6)
 	_shard_box.visible = false
@@ -6240,7 +6245,7 @@ func _process(delta: float) -> void:
 		want = 0.0
 	if _phase_showing():
 		_chain_vis = 0.0
-	_chain_vis = move_toward(_chain_vis, want, delta * (8.0 if want > 0.0 else 3.0))
+	_chain_vis = move_toward(_chain_vis, want, delta * (8.0 if want > 0.0 else 5.0))   # (Dec 9: leaves in 0.2 s, was 0.33)
 	# (v717: the fight's words in the plate; see _slot_lbl)
 	var sa := 0.0
 	var s_age := 9.0
@@ -6311,7 +6316,8 @@ func _process(delta: float) -> void:
 		_score_cap.modulate.a = _score_label.modulate.a
 	else:
 		# (v465: after a break the box fades out empty; a big "x1.0" no longer shows on the way)
-		_chain_label.modulate.a = 1.0 if Game.chain > 1.01 else 0.0
+		# (Dec 9: the number it reached, greyed, leaves with the plate: no empty frame)
+		_chain_label.modulate.a = 1.0 if Game.chain > 1.01 or _chain_vis > 0.01 else 0.0
 		_score_label.modulate.a = 0.0 if CHAIN_ONLY else _chain_label.modulate.a
 		_score_cap.modulate.a = _score_label.modulate.a
 	# Tips, hints and callouts belong to the action: hide them while a menu or the
@@ -6743,8 +6749,10 @@ func show_chain(mult: float) -> void:
 ## The chain ran out: the spine shatters and the number it reached flashes in red.
 func chain_broken(was: float) -> void:
 	_spine.shatter()
-	_chain_label.text = "x1.0"
-	_chain_label.label_settings.font_color = ChainSpine.BONE
+	# (Dec 9, review of 759 fix 2: "when the chain runs out the plate hangs on as an empty
+	# frame": the number it reached stays, greyed, while the plate leaves)
+	_chain_label.text = "x%.1f" % was
+	_chain_label.label_settings.font_color = Color(0.62, 0.6, 0.58)
 	if was >= 2.0:
 		_broken_label.text = "CHAIN BROKEN  x%.1f" % was
 		_broken_time = 1.3
@@ -7071,7 +7079,10 @@ func _ribbon_centre(half: float, top: float, h: float, vw: float) -> float:
 ## last ones first if there are more than fit). A blessing just picked lands there with a pop
 ## when the fight comes back.
 const BLESS_X := 8.0
-const BLESS_Y := 88.0
+## Dec 9 (40-critic review of build 759, fix 2: "one shared slot under the HP bar: the Wave
+## and Chain plate covers the end of the blessings' row and its +N"): the row has its own
+## line under the plate's (the plate hangs 50-100 px down; the row sat at 88).
+const BLESS_Y := CHAIN_TOP + CHAIN_H + 8.0
 const BLESS_SIZE := 24.0
 const BLESS_MAX := 7
 
@@ -7083,7 +7094,7 @@ func _tick_bless_row() -> void:
 	var low := 0.0
 	if _boss_box != null and _boss_box.visible:
 		low = _boss_box.offset_bottom + 14.0
-	_shard_box.position.y = maxf(86.0, low)
+	_shard_box.position.y = maxf(BLESS_Y, low)   # (Dec 9: under the plate's row, was 86)
 	var taken: Dictionary = Game._taken
 	var on := not taken.is_empty() and (Game.state == Game.State.PLAYING or Game.state == Game.State.PAUSED \
 			or Game.state == Game.State.UPGRADE or Game.state == Game.State.TRANSITION)
@@ -7179,6 +7190,10 @@ func hud_boxes(with_notices := false) -> Array[Rect2]:
 	var chip := chip_rect()
 	if chip.size != Vector2.ZERO:
 		out.append(chip)
+	# (Dec 9, review of 759 fix 2: "the red edge arrow sits on the Wave plate": the Chain and
+	# Wave plate is a box of the HUD too)
+	if _chain_box != null and _chain_box.is_visible_in_tree() and _chain_box.modulate.a > 0.05:
+		out.append(_chain_pill.get_global_rect().grow_individual(0.0, 9.0, 0.0, 0.0))
 	# (the notice ribbons, chains and tails too: an arrow never hangs between the chains)
 	if with_notices:
 		for l: Label in [_callout, _banner]:

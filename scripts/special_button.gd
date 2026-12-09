@@ -45,7 +45,10 @@ func _draw() -> void:
 	var c := size / 2.0
 	var r := size.x / 2.0 - 4.0
 	var charged := h.special_ready()
-	var col := h.bolt_color.lerp(Color.WHITE, 0.25)
+	# (Dec 9, 40-critic review of build 759, fix 2: "the charged special is a pale liquid in a
+	# pale disc, next to the saturated blue DASH it always looks greyed out"): the hero's own
+	# colour at full strength (their ring's), not their pale shot colour taken toward white.
+	var col := ShotLook.hero_sat(h.shot_tint)
 	var pulse := 1.0 + (0.06 * sin(Time.get_ticks_msec() * 0.01) if charged else 0.0)
 	# Version 338 (visual review fix 3): the button is the hero's own colour all the time
 	# (it was a dark grey disc with a dim star until full), dark while it charges, with the
@@ -53,7 +56,7 @@ func _draw() -> void:
 	# Version 360 (review of 357, fix 3): it still read as a dark grey disc while charging
 	# (the colour taken 70% to black). Now a deep tone of the hero's colour with the hero's
 	# colour round it as a track the charge runs along, and a glow behind it once full.
-	var dark := col.darkened(0.3)
+	var dark := col.darkened(0.55)   # (Dec 9: deeper while it charges, so full reads as full)
 	if charged:
 		draw_circle(c, r * pulse + 16.0, Color(col, 0.16 + 0.08 * sin(Time.get_ticks_msec() * 0.01)))
 	Hud.draw_round_button(self, c, r * pulse, col.darkened(0.05) if charged else Color(dark, 0.96), true)
