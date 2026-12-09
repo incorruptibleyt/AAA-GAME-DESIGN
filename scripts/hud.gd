@@ -421,7 +421,7 @@ var _end_tile_vals: Array = []   # [value Label, note Label] per tile
 var _end_after: Label   # the lines under the tiles (tips, unlocks)
 var _end_extras: HFlowContainer   # SEE NEW LOOKS, OPEN BONE DROP and SHARE, side by side (v389: wraps)
 var _tile_of := {}   # tally line index -> tile index (this end screen)
-const END_TILES := {"Time": "TIME", "Skeletons destroyed": "SKELETONS", "Coins this run": "COINS", "Bone Road": "BONES"}
+const END_TILES := {"Time": "TIME", "Skeletons destroyed": "SKELETONS", "Coins this run": "COINS", "Coins kept": "COINS KEPT", "Bone Road": "BONES"}
 var _title_heroes: Control
 var _title_armory: Control
 var _title_lock: Label
@@ -10403,16 +10403,19 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 		_end_hero.front_turn = 0.6 if str(end_hero_def.get("id", "")) == "knight" else 0.0
 		_end_hero.show_hero(end_hero_def)
 		_end_hero.emote(end_hero_def.get("emote", ["Cheer"]))
-	_end_tiles.visible = v and victory and not offer
+	# (745 review fix 4, "the death screen is a plain text block: no coin icon, no count-up"):
+	# a death with its buttons gets the number tiles and the coin payout too
+	var paid_end := victory or buttons
+	_end_tiles.visible = v and paid_end and not offer
 	end_hero_def = {}
 	# (v446: after a win the purse shows, top left, the coins you had before this run; the
 	# COINS tile pays this run's into it once it has counted up)
 	if v:
 		_end_box.move_child(_payout, -1)
-		_payout.reset(Game.coins - Game.run_coins if victory and not offer and Game.run_coins > 0 else -1)
+		_payout.reset(Game.coins - Game.run_coins if paid_end and not offer and Game.run_coins > 0 else -1)
 		# (v456, review of 446 fix 10: the coins fly at once, not after the score and three
 		# tiles have counted, 2.5 s in)
-		_pay_wait = PAY_AFTER if victory and not offer and Game.run_coins > 0 else -1.0
+		_pay_wait = PAY_AFTER if paid_end and not offer and Game.run_coins > 0 else -1.0
 		_pay_full = _pay_wait >= 0.0
 	else:
 		_payout.land_all()
@@ -11063,7 +11066,7 @@ var _pay_full := false
 
 
 func _counts_line(i: int) -> bool:
-	if _pay_full and _tally[i].begins_with("Coins this run"):
+	if _pay_full and (_tally[i].begins_with("Coins this run") or _tally[i].begins_with("Coins kept")):
 		return false
 	return _tally_number(_tally[i]) != null
 
@@ -11089,7 +11092,7 @@ func _update_pay(delta: float) -> void:
 					if _end_box.visible:
 						_payout.pay_bones(at, got, BoneRoad.bones(Game._load_save()) - got))
 	for i in _tally.size():
-		if _tally[i].begins_with("Coins this run") and _tile_of.has(i):
+		if (_tally[i].begins_with("Coins this run") or _tally[i].begins_with("Coins kept")) and _tile_of.has(i):
 			var tile := ((_end_tile_vals[int(_tile_of[i])][0] as Label).get_parent().get_parent()) as Control
 			# (v495: from the tile's right edge, into the gutter at the screen's edge; v517: from
 			# its lower edge; v520, review of 519: a real win has a reward line under the tiles

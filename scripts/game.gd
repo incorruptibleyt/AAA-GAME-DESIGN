@@ -110,7 +110,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-09e"
+const BUILD := "2026-12-09f"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -6670,7 +6670,7 @@ func on_hero_died() -> void:
 	# (The brave-try top-up has its own line below, so "Coins kept" is what the run found.)
 	var coin_line := "You earned %s coins.\nSpend them in the Armory!" % Hud.thousands(run_coins) if was_first else "Coins kept  %s%s" % [Hud.thousands(run_coins - brave), _heroic_tag()]
 	if day_bonus > 0:
-		coin_line += "  (+%d first run today)" % day_bonus
+		coin_line += ("  (+%d first run today)" if was_first else "\nFirst run today  +%d coins") % day_bonus
 	if brave > 0:
 		coin_line += "\nBrave try  +%d coins" % brave
 	if bones > 0:
