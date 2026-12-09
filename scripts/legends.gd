@@ -69,9 +69,16 @@ static func owned_count(cfg: ConfigFile) -> int:
 	return n
 
 
+## (Dec 9: the test robot's `legend=emperor,wyrm`, worn whatever the save says.)
+static var robot: Array = []
+
 ## What is worn: {slot: id}, only looks that are owned and built.
 static func worn(cfg: ConfigFile) -> Dictionary:
 	var out := {}
+	for id: String in robot:
+		out[str(def(id).get("slot", ""))] = id
+	if not robot.is_empty():
+		return out
 	for slot: String in SLOTS:
 		var id := str(cfg.get_value(SECTION, "wear_" + slot, ""))
 		if id != "" and owns(cfg, id) and bool(def(id).get("ready", false)):

@@ -56,7 +56,7 @@ const OUTFITS := {
 	# pattern, like Feat outfits ("pat", the outfit shader).
 	"diamond": {"name": "Diamond Garb", "a": Color(0.86, 0.88, 0.94), "b": Color(0.55, 0.62, 0.8), "armor": Color(0.8, 0.83, 0.9), "leather": Color(0.4, 0.44, 0.56), "pat": 11},
 	"mythic": {"name": "Mythic Garb", "a": Color(0.04, 0.18, 0.22), "b": Color(0.4, 0.9, 1.0), "armor": Color(0.06, 0.24, 0.28), "leather": Color(0.08, 0.12, 0.14), "pat": 12},
-	"legend": {"name": "Legend Garb", "a": Color(0.22, 0.08, 0.05), "b": Color(1.0, 0.8, 0.35), "armor": Color(0.3, 0.12, 0.07), "leather": Color(0.3, 0.12, 0.08), "pat": 13},
+	"legend": {"name": "Legend Garb", "a": Color(0.07, 0.06, 0.09), "b": Color(1.0, 0.8, 0.35), "armor": Color(0.12, 0.1, 0.13), "leather": Color(0.14, 0.1, 0.08), "pat": 13},   # (Dec 9 look-over fix 5: black and gold; the brown-red matched Velvet in a fight)
 }
 
 ## Each hero's own colours, for the Classic outfit's swatch on the Style screen.
@@ -251,16 +251,20 @@ const PASS_AURA := {"name": "Crypt King", "pass": true, "ink": Color(1.0, 0.78, 
 ## by the outfit shader over the cloth and trim); heads are built by feat_heads.gd.
 const EXTRA := {
 	"outfit": {
-		"bonecarved": {"name": "Bonecarved", "a": Color(0.88, 0.85, 0.76), "b": Color(0.2, 0.19, 0.22), "pat": 6, "feat": "centurion"},
-		"frostbite": {"name": "Frostbite", "a": Color(0.3, 0.6, 0.95), "b": Color(0.95, 0.98, 1.0), "pat": 4, "feat": "halfway"},
+		"bonecarved": {"name": "Bonecarved", "a": Color(0.62, 0.5, 0.34), "b": Color(0.16, 0.12, 0.1),   # (Dec 9: old yellowed bone; it matched Bone and Ivory)
+			 "pat": 6, "feat": "centurion"},
+		"frostbite": {"name": "Frostbite", "a": Color(0.1, 0.24, 0.52),   # (Dec 9: deep ice; it matched Frost Garb)
+			 "b": Color(0.95, 0.98, 1.0), "pat": 4, "feat": "halfway"},
 		"magma": {"name": "Cinder Ice", "a": Color(0.12, 0.15, 0.22), "b": Color(0.62, 0.84, 1.0), "pat": 2, "feat": "laststand"},
 		"ghostwalk": {"name": "Ghostwalk", "a": Color(0.27, 0.3, 0.33), "b": Color(0.82, 1.0, 0.95), "pat": 1, "feat": "cleankill"},
 		"thunder": {"name": "Thunder Garb", "a": Color(0.32, 0.33, 0.36), "b": Color(1.0, 0.86, 0.3), "pat": 5, "feat": "highscore"},
 		"shadowflame": {"name": "Shadowflame", "a": Color(0.06, 0.07, 0.13), "b": Color(0.25, 0.58, 1.0), "pat": 7, "feat": "faithful"},
 		"starweave": {"name": "Starweave", "a": Color(0.34, 0.38, 0.8), "b": Color(0.95, 0.8, 0.35), "pat": 3, "feat": "flawless"},
 		"toxic": {"name": "Toxic", "a": Color(0.2, 0.22, 0.17), "b": Color(0.36, 0.12, 0.5), "pat": 8, "drop": 3},   # (v485, review of 479 fix 9: a dark rubber hazmat suit splashed with lime, not a lime body wash)
-		"prism": {"name": "Prism", "a": Color(0.92, 0.92, 0.96), "b": Color(0.36, 0.3, 0.62), "pat": 9, "drop": 3},
-		"abyssal": {"name": "Abyssal", "a": Color(0.05, 0.17, 0.32), "b": Color(0.2, 0.86, 0.8), "pat": 10, "drop": 3},
+		"prism": {"name": "Prism", "a": Color(0.13, 0.12, 0.18), "b": Color(0.85, 0.8, 1.0),   # (Dec 9: the prism light on black cloth; on white it matched Lilac)
+			 "pat": 9, "drop": 3},
+		"abyssal": {"name": "Abyssal", "a": Color(0.02, 0.2, 0.16), "b": Color(0.45, 1.0, 0.55),   # (Dec 9: deep-sea green; it matched Crystal Sprint)
+			 "pat": 10, "drop": 3},
 		# The Blood Moon event set (events.gd, version 134): "event" is the event's id.
 		"blood_moon": {"name": "Blood Moon", "a": Color(0.2, 0.12, 0.42), "b": Color(1.0, 0.76, 0.38), "pat": 14, "event": "blood_moon"},
 		# Version 219 (review 4 fix 26): the Silver Moon set, the event road's Crypt Pass row
@@ -277,7 +281,8 @@ const EXTRA := {
 		"plaguebone": {"name": "Plaguebone", "a": Color(0.07, 0.15, 0.09), "b": Color(0.85, 0.95, 0.25), "pat": 35, "own": true, "bazaar": 900},
 		"nightbloom": {"name": "Nightbloom", "a": Color(0.02, 0.36, 0.2), "b": Color(0.72, 0.42, 1.0), "pat": 36, "own": true, "bazaar": 900},
 		# The Crypt Race (race.gd, version 153): "race" is the Race Road step's trophies.
-		"pacesetter": {"name": "Pacesetter", "a": Color(0.1, 0.1, 0.13), "b": Color(1.0, 0.5, 0.1), "pat": 15, "race": 275},
+		"pacesetter": {"name": "Pacesetter", "a": Color(0.1, 0.1, 0.13), "b": Color(0.95, 0.95, 0.97),   # (Dec 9: black and white racing; orange matched Ember Garb)
+			 "pat": 15, "race": 275},
 		"crystal_sprint": {"name": "Crystal Sprint", "a": Color(0.05, 0.12, 0.26), "b": Color(0.45, 0.95, 1.0), "pat": 16, "race": 900},
 	},
 	"head": {
