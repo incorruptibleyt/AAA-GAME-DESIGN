@@ -457,15 +457,13 @@ func _skull_helm(eye: Color) -> void:
 		var t := BoxMesh.new()
 		t.size = Vector3(0.05, 0.09, 0.05)
 		_mi(t, _bone, Vector3(-0.15 + i * 0.06, -0.09, 0.485))
-	# A crest of three bone spikes, and a crack over one eye.
+	# A ridge on top, and a crack over one eye.
+	# (Dec 9 cosmetic look-over fix 4: the v190 crest of thin spikes on a dark ridge read
+	# as a stray black stick poking out of the skull: the hero outline drawn round spikes
+	# that thin is wider than they are. Now a low rounded bone ridge, three knuckles front
+	# to back, and the light at the brow still shows which way the skull faces.)
 	for i in 3:
-		var z := -0.3 + i * 0.22
-		_rod(Vector3(0, 0.74 - absf(z + 0.08) * 0.25, z), Vector3(0, 1.04 - i * 0.05, z - 0.14), 0.1, 0.0, _dark)
-	# Version 190: the crest is dark iron on a dark ridge with a light at its front. From the
-	# camera above the helm was a plain white ball: no crest to see and no way to tell its front.
-	var ridge := BoxMesh.new()
-	ridge.size = Vector3(0.1, 0.06, 0.95)
-	_mi(ridge, _dark, Vector3(0, 0.79, -0.08))
+		_sphere(0.13 - i * 0.015, _bone, Vector3(0, 0.8 - i * 0.03, 0.18 - i * 0.24), Vector3(0.7, 0.6, 1.3))
 	_sphere(0.05, _glow_mat(eye.lightened(0.3) * 1.7), Vector3(0, 0.74, 0.42))
 	var crack := BoxMesh.new()
 	crack.size = Vector3(0.025, 0.2, 0.02)
