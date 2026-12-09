@@ -37,6 +37,13 @@ var _col := Color.WHITE
 var _mark_col := Color.WHITE
 ## The Barbarian's axe turns on this.
 var spin: Node3D
+## (Dec 9, 40-critic review of build 759, fix 1: "Wren's and Quill's trails are full length
+## the moment they leave, straight through the hero"): a hero shot's streaks behind it, as
+## [mesh, full length, full offset]; they grow out of the weapon tip as the shot flies, so
+## the tail never reaches back past where it left.
+var _tails: Array = []
+var _tail_back := 0.0   # how far behind the shot the longest streak reaches at full length
+var _flown := 0.0
 ## Version 234: the Barbarian's axes fly out this far (or until they run out of cuts or hit
 ## a wall), then turn and fly back to his hand, cutting again on the way. 0 = a normal shot.
 var boomerang := 0.0
@@ -168,6 +175,11 @@ static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd
 			tint = Game.hero.shot_tint
 		tint = ShotLook.floor_safe(tint)   # (v725: off the floor's own colour)
 	var key := "h%s|%s|%s|%.3f" % [style, col.to_html(), tint.to_html(), size] if hero_shot else "u%s|%.3f|%.1f" % [style, size, origin.y]
+	if hero_shot and style == "axe" and Game.hero:
+		# (Dec 9: the thrown axe is the one he holds, so a new look's axe is a new shot look)
+		var ha := Game.hero.held_axe()
+		var fa: Node = ha.get_node_or_null("ForgedArms") if ha else null
+		key += "|%d|%s" % [ha.mesh.get_instance_id() if ha else 0, str(fa.get_meta("shape", "")) if fa else ""]
 	var p := _take(key)
 	var fresh := p == null
 	if fresh:
@@ -196,8 +208,16 @@ static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd
 			p._glow = ShotLook.hero(p, style, col, size, origin.y, tint)
 			if p._glow:
 				p._glow_size = p._glow.scale.x
+			for c in p.get_children():
+				if c is MeshInstance3D and c.has_meta("tail"):
+					var mi := c as MeshInstance3D
+					p._tails.append([mi, mi.scale.z, mi.position.z])
+					p._tail_back = maxf(p._tail_back, mi.position.z + mi.scale.z * 0.5)
 		else:
 			p._look = ShotLook.danger(p, maxf(size, 0.2) * 1.3, origin.y, style)
+	if not p._tails.is_empty():
+		p._flown = 0.0
+		p._grow_tails(0.0)
 	if p._glow:
 		p._glow.scale = Vector3(p._glow_size * 3.0, p._glow_size * 3.0, 1.0)   # muzzle flash: starts big, settles (v425: bigger)
 	if p._look:
@@ -249,6 +269,7 @@ func _reset() -> void:
 	_hit.clear()
 	_first_frame = true
 	_age = 0.0
+	_flown = 0.0
 	_spent = false
 	visible = true
 	set_process(true)
@@ -310,6 +331,22 @@ func shatter() -> void:
 	finish()
 
 
+## The streaks behind a new hero shot reach back only as far as it has flown (and a hand's
+## width more, to the weapon tip), until they are full length.
+const TAIL_FROM_TIP := 0.2
+
+func _grow_tails(delta: float) -> void:
+	_flown += speed * delta
+	for t: Array in _tails:
+		var mi: MeshInstance3D = t[0]
+		var full_len: float = t[1]
+		var full_z: float = t[2]
+		var back := full_z + full_len * 0.5
+		var k := clampf((_flown + TAIL_FROM_TIP) / maxf(back, 0.01), 0.06, 1.0)
+		mi.scale.z = full_len * k
+		mi.position.z = full_z * k
+
+
 ## Squared distance on the floor from `p` to the line from `a` to `b`.
 static func _flat_dist_sq(p: Vector3, a: Vector3, b: Vector3) -> float:
 	var ab := Vector2(b.x - a.x, b.z - a.z)
@@ -333,6 +370,8 @@ func _process(delta: float) -> void:
 			_glow.scale = Vector3(g, g, 1.0)
 	if spin:
 		spin.rotation.y -= delta * 22.0
+	if _flown < _tail_back:
+		_grow_tails(delta)
 	if _hang_left > 0.0:
 		_grind(delta)
 		return

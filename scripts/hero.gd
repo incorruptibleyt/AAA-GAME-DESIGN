@@ -2118,6 +2118,15 @@ const WHIRL_AXE_LEN := 1.75   # metres, handle to head
 var _axes: Node3D
 
 
+var _held_axe: MeshInstance3D
+
+## The axe in the Barbarian's hand now (kept, and looked for again when the look changed).
+func held_axe() -> MeshInstance3D:
+	if not (is_instance_valid(_held_axe) and _held_axe.is_inside_tree() and _held_axe.is_visible_in_tree() and _held_axe.mesh != null):
+		_held_axe = _axe_source()
+	return _held_axe
+
+
 func _axe_source() -> MeshInstance3D:
 	if visual == null:
 		return null
@@ -2170,12 +2179,9 @@ func _axes_show(on: bool) -> bool:
 			var arm := Node3D.new()
 			_axes.add_child(arm)
 			arm.rotation.y = TAU * i / WHIRL_AXES
-			var mi := MeshInstance3D.new()
-			mi.mesh = src.mesh
-			for j in src.mesh.get_surface_count():
-				mi.set_surface_override_material(j, src.get_active_material(j))
-			mi.material_overlay = ShotLook.axe_glow(hero_col)   # (v641: his colour, glowing edges, never skeleton grey)
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# (Dec 9, review of 759 fix 1: his painted steel, or the forged axe he holds, never a
+			# hit flash caught mid-blink; his colour only on the edges)
+			var mi := ShotLook.held_copy(src, ShotLook.axe_glow(hero_col))   # (v641: his colour, glowing edges, never skeleton grey)
 			var flip := Basis(Vector3.UP, PI) if head_out < 0.0 else Basis.IDENTITY
 			var bb := flip * b
 			# the grip sits at WHIRL_AXE_R - half the axe, so the axe spans out to the edge

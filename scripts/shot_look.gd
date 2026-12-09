@@ -792,6 +792,13 @@ static func floor_mat(col: Color) -> StandardMaterial3D:
 	return m
 
 
+## (Dec 9, review of 759 fix 1) a streak behind a hero shot, grown out of the weapon tip
+## by the shot (Projectile._grow_tails), so it never trails back through the hero.
+static func _tail(mi: MeshInstance3D) -> MeshInstance3D:
+	mi.set_meta("tail", true)
+	return mi
+
+
 static func _put(parent: Node3D, mesh: Mesh, mat: Material, size: Vector3, pos := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -864,16 +871,18 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 		"wave":
 			# (The Knight's own bolt colour is the gold of the wave: a mastery color shows as is.)
 			glow_col = Color(sat.r, sat.g, sat.b, 0.45)
-			_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.45)), Vector3(size * 5.0, 1.0, size * 6.0), Vector3(0, 0, size * 4.2))   # (v425: its wake)
+			_tail(_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.45)), Vector3(size * 5.0, 1.0, size * 6.0), Vector3(0, 0, size * 4.2)))   # (v425: its wake)
 			_put(p, _flat, base_mat(K_WAVE, tint), Vector3(size * 8.4, 1.0, size * 4.2), Vector3(0, 0, size * 0.5))
 			_put(p, _flat, hero_mat(K_WAVE, Color(sat.r, sat.g, sat.b, 0.5)), Vector3(size * 7.0, 1.0, size * 3.4), Vector3(0, 0, size * 0.9))   # (v698: was the pale gold at 0.8, yellow-white like a Wall of Fire)
 			glow = 2.6
 		"axe":
 			# (v493, fix 4: no solid disc under the axe; it read as a blue pickup)
 			_axe(p, size * 4.0, tint)
-			_put(p, _flat, hero_mat(K_AXE, Color(sat.r, sat.g, sat.b, 0.6)), Vector3(size * 4.0, 1.0, size * 4.0))
+			_put(p, _flat, hero_mat(K_AXE, Color(sat.r, sat.g, sat.b, 0.5)), Vector3(size * 4.0, 1.0, size * 4.0))
 			# (v613, review of 609 fix 1: "Barbarian axes fly with no trail": a long bright wake)
-			_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.8)), Vector3(size * 3.4, 1.0, size * 10.0), Vector3(0, 0, size * 5.6))
+			# (Dec 9, review of 759 fix 1: "a flat neon-green axe": the axe is his real steel
+			# now, and his colour is a short wake and a glint on its edges, not the whole axe)
+			_tail(_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.65)), Vector3(size * 3.0, 1.0, size * 5.5), Vector3(0, 0, size * 3.4)))
 			glow = 2.0
 		"orb":
 			# (v434: no solid ball with a ring, which read as a poker chip from above; a small
@@ -884,22 +893,22 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			# bigger, with a wider tail)
 			_put(p, _card, base_mat(K_ORB, tint, true), Vector3(size * 5.5, size * 5.5, 1.0))
 			_put(p, _card, hero_mat(K_ORB, Color(sat.r, sat.g, sat.b, 0.5), true), Vector3(size * 5.5, size * 5.5, 1.0))
-			_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.95)), Vector3(size * 4.0, 1.0, size * 14.0), Vector3(0, 0, size * 7.4))
+			_tail(_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.95)), Vector3(size * 4.0, 1.0, size * 14.0), Vector3(0, 0, size * 7.4)))
 			# (v698: a small glow, hidden under the orb in flight, so the orb leaves the staff
 			# with a muzzle flash like the other heroes' shots: it starts three times as big)
 			glow = 1.6
 		"shard":
 			# (The Rogue's knives: a thin white streak before version 402.)
-			_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.55)), Vector3(size * 2.6, 1.0, size * 9.0), Vector3(0, 0, size * 7.5))
-			_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 5.6, 1.0, size * 9.6), Vector3(0, 0, size * 9.6 * 0.4))
-			_put(p, _flat, hero_mat(K_BOLT, Color(sat.r, sat.g, sat.b, 0.8)), Vector3(size * 2.2, 1.0, size * 7.2), Vector3(0, 0, size * 7.2 * 0.41))
+			_tail(_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.55)), Vector3(size * 2.6, 1.0, size * 9.0), Vector3(0, 0, size * 7.5)))
+			_tail(_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 5.6, 1.0, size * 9.6), Vector3(0, 0, size * 9.6 * 0.4)))
+			_tail(_put(p, _flat, hero_mat(K_BOLT, Color(sat.r, sat.g, sat.b, 0.8)), Vector3(size * 2.2, 1.0, size * 7.2), Vector3(0, 0, size * 7.2 * 0.41)))
 			glow = 2.8   # (v477, review of 469 fix 8: the Rogue's knives barely showed)
 		"volley":
 			# Version 386 (visual review of v383, fix 5): Shadow Volley's knives were all white
 			# light. Now each is a dark purple blade with a bright violet edge, flying inside
 			# the glow of the Rogue's colour, so a ring of them reads as knives, not sparks.
 			glow_col = Color(col.r, col.g, col.b, 0.75)
-			_put(p, _flat, hero_mat(K_BOLT, col), Vector3(size * 3.0, 1.0, size * 9.0), Vector3(0, 0, size * 9.0 * 0.41))
+			_tail(_put(p, _flat, hero_mat(K_BOLT, col), Vector3(size * 3.0, 1.0, size * 9.0), Vector3(0, 0, size * 9.0 * 0.41)))
 			_put(p, _flat, _volley_mat(col), Vector3(size * 1.9, 1.0, size * 4.6))
 			glow = 2.4
 		_:
@@ -907,9 +916,9 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 			# a thin sliver was lost among the sparks)
 			# (v434, re-review of v428 fix 5: slim and stretched the way it flies; the solid
 			# bolt with fins read as a flying crossbow)
-			_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.95)), Vector3(size * 2.4, 1.0, size * 16.0), Vector3(0, 0, size * 12.0))
-			_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 3.2, 1.0, size * 14.0), Vector3(0, 0, size * 14.0 * 0.4))
-			_put(p, _flat, hero_mat(K_BOLT, Color(sat.r, sat.g, sat.b, 0.85)), Vector3(size * 2.1, 1.0, size * 11.0), Vector3(0, 0, size * 11.0 * 0.41))   # (v477: brighter) (v698: the saturated colour, not the pale one)
+			_tail(_put(p, _flat, hero_mat(K_TAIL, Color(sat.r, sat.g, sat.b, 0.95)), Vector3(size * 2.4, 1.0, size * 16.0), Vector3(0, 0, size * 12.0)))
+			_tail(_put(p, _flat, base_mat(K_BOLT, tint), Vector3(size * 3.2, 1.0, size * 14.0), Vector3(0, 0, size * 14.0 * 0.4)))
+			_tail(_put(p, _flat, hero_mat(K_BOLT, Color(sat.r, sat.g, sat.b, 0.85)), Vector3(size * 2.1, 1.0, size * 11.0), Vector3(0, 0, size * 11.0 * 0.41)))   # (v477: brighter) (v698: the saturated colour, not the pale one)
 	# (No pool of light on the floor under hero shots: a Mage with Twin Shots and Fan of Shots
 	# has dozens in the air, and each pool was one more thing to draw. Undead shots keep theirs.)
 	if glow <= 0.0:
@@ -921,13 +930,17 @@ static var _axe_scene: PackedScene
 static var _axe_checked := false
 ## One axe built (and sized to 1 m) the first time, then copied for every throw. Making a
 ## fresh model from the scene each shot was the Barbarian's slowest per-shot cost.
+## (Only when the Barbarian's own axe can't be found: see `_axe`.)
 static var _axe_proto: Node3D
 static var _axe_holder: Node3D
 
 ## Version 641 (12-critic review of 633, fix 1: "the Barbarian's axes, in flight and in the
 ## ring round him, look like skeleton weapons and debris"; "glowing edge, never grey like
-## skeleton weapons"): his axe burns in his own colour: the steel is washed in it and its
-## edges glow white-hot, so a thrown axe reads as his shot, not a skeleton's dropped weapon.
+## skeleton weapons"): his axe burned in his own colour.
+## Dec 9 (40-critic review of build 759, fix 1: "Bjorn's thrown axe is a flat neon-green
+## cut-out, unshaded"): the axe he really holds flies now, in its own painted steel and wood,
+## lit by the room; his colour is only a thin glint along its edges (added light, so the
+## steel stays steel), the short wake behind it and the swoosh round it.
 static var _axe_glows := {}
 
 static func axe_glow(col: Color) -> ShaderMaterial:
@@ -937,30 +950,91 @@ static func axe_glow(col: Color) -> ShaderMaterial:
 		if sh == null:
 			sh = Shader.new()
 			sh.code = """shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
 uniform vec4 col : source_color = vec4(0.35, 1.0, 0.5, 1.0);
 void fragment() {
 	float rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float e = smoothstep(0.35, 0.85, rim);
-	// (the colour at full strength, so a pale steel axe reads as his colour, not grey)
-	// (v698, 12-critic review of 686 fix 3: "the Barbarian's axes are pale, flat mint
-	// splats": a saturated body, a lighter band inside, then a dark ink rim at the edge)
+	// (only the edges: the faces show the painted steel; a light line just inside the edge)
+	float e = smoothstep(0.45, 0.85, rim);
 	vec3 c = col.rgb / max(max(col.r, max(col.g, col.b)), 0.01);
-	vec3 a = mix(c * 0.9, mix(c, vec3(1.0), 0.3), smoothstep(0.45, 0.7, rim));
-	ALBEDO = mix(a, vec3(0.03, 0.06, 0.03), smoothstep(0.78, 0.94, rim));
-	ALPHA = 0.82 + 0.18 * e;
+	ALBEDO = mix(c, vec3(1.0), 0.3) * e * 1.1;
 }
 """
 			_axe_glows["_sh"] = sh
 		var m := ShaderMaterial.new()
 		m.shader = sh
-		m.set_shader_parameter("col", hero_sat(col))   # (v698: full strength)
+		m.set_shader_parameter("col", hero_sat(col))
 		_axe_glows[key] = m
 	return _axe_glows[key]
 
 
+## The way to lay a held axe flat (`length` m long, handle along +X from the grip at the
+## origin, head out, blade face up), from its mesh's bounds: its longest side is the handle,
+## its thinnest side faces up. Shared by the thrown axe and the Whirlwind's ring of axes.
+static func axe_lay(mesh: Mesh, length: float) -> Basis:
+	var ab := mesh.get_aabb()
+	var sz := ab.size
+	var ax := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+	var lens := [sz.x, sz.y, sz.z]
+	var order := [0, 1, 2]
+	order.sort_custom(func(a: int, b: int): return lens[a] > lens[b])
+	var long_v: Vector3 = ax[order[0]]
+	var wide_v: Vector3 = ax[order[1]]
+	var thin_v: Vector3 = ax[order[2]]
+	# a basis that takes the mesh's long axis to +X, its wide axis to -Z, its thin axis to +Y
+	var to_mesh := Basis(long_v, thin_v, -wide_v)   # columns: where X, Y, Z of the axe come from
+	if to_mesh.determinant() < 0.0:   # (a turn, never a mirror)
+		to_mesh = Basis(long_v, thin_v, wide_v)
+	var b := to_mesh.inverse().scaled(Vector3.ONE * (length / maxf(lens[order[0]], 0.01)))
+	# the head is the end farther from the grip (the mesh's origin)
+	if ab.get_center().dot(long_v) < 0.0:
+		b = Basis(Vector3.UP, PI) * b
+	return b
+
+
+## The painted materials of a held weapon (not a hit flash or a look's override on top).
+static func held_mats(src: MeshInstance3D, mi: MeshInstance3D) -> void:
+	for j in src.mesh.get_surface_count():
+		var m := src.get_surface_override_material(j)
+		if m == null:
+			m = src.mesh.surface_get_material(j)
+		mi.set_surface_override_material(j, m)
+
+
+## A copy of a held weapon as it looks in the hand: its painted mesh, or the forged weapon
+## built in its place (ForgedArms hides the mesh it replaces), with `overlay` over every part.
+static func held_copy(src: MeshInstance3D, overlay: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = src.mesh
+	held_mats(src, mi)
+	mi.layers = src.layers
+	mi.material_overlay = overlay
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fa := src.get_node_or_null("ForgedArms") as Node3D
+	if fa != null:
+		var fc := fa.duplicate() as Node3D
+		mi.add_child(fc)
+		fc.transform = fa.transform
+		for g in fc.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).material_overlay = overlay
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
 ## The Barbarian's real axe, laid flat and spinning (the shot turns `p.spin`).
 static func _axe(p: Projectile, length: float, col := Color(0.35, 1.0, 0.5)) -> void:
+	var glow := axe_glow(Game.hero.hero_col if is_instance_valid(Game.hero) else col)
+	var spin := Node3D.new()
+	p.add_child(spin)
+	p.spin = spin
+	var src: MeshInstance3D = Game.hero.held_axe() if is_instance_valid(Game.hero) and Game.hero.hero_id == "barbarian" else null
+	if src != null:
+		# (the axe in his hand: whatever look he wears, the one he throws is the one he holds)
+		var mi := held_copy(src, glow)
+		# turns round a point near the head, like a real throw
+		mi.transform = Transform3D(axe_lay(src.mesh, length), Vector3(-length * 0.6, 0, 0))
+		spin.add_child(mi)
+		return
 	if not _axe_checked:
 		_axe_checked = true
 		_axe_scene = Art.get_model("Skeleton_Axe")
@@ -974,8 +1048,6 @@ static func _axe(p: Projectile, length: float, col := Color(0.35, 1.0, 0.5)) -> 
 				(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _axe_proto == null:
 		return
-	var spin := Node3D.new()
-	p.add_child(spin)
 	var lay := Node3D.new()
 	lay.rotation.x = -PI / 2.0   # handle along the floor
 	spin.add_child(lay)
@@ -984,9 +1056,7 @@ static func _axe(p: Projectile, length: float, col := Color(0.35, 1.0, 0.5)) -> 
 	axe.scale = _axe_proto.scale * length
 	axe.position = _axe_proto.position * length
 	axe.position.y -= length * 0.6   # turn around a point near the head, like a real throw
-	var glow := axe_glow(Game.hero.hero_col if is_instance_valid(Game.hero) else col)   # (v641: his colour, white-hot at the edges; his ring's colour, as the shot's tint can be pale)
 	for m in axe.find_children("*", "GeometryInstance3D", true, false):
 		(m as GeometryInstance3D).material_overlay = glow
 	if axe is GeometryInstance3D:
 		(axe as GeometryInstance3D).material_overlay = glow
-	p.spin = spin

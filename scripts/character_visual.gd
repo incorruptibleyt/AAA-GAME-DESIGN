@@ -667,6 +667,9 @@ func hit() -> void:
 	if _solid_white and _solid_mat != null:
 		# (745 review fix 2, "flat white knockout bodies": the struck frame is lit in the
 		# hero's own shot colour over warm bone, not paper white)
+		# (Dec 9, review of 759 fix 1: "a mint blob over the whole pack": half as much of the
+		# hero's colour, 0.2 not 0.42, and a little more light and shade, so each struck
+		# skeleton is a warm white figure with a hint of the hero's colour)
 		var tc := Color(1.0, 0.72, 0.3)
 		if Game.hero != null and is_instance_valid(Game.hero):
 			tc = ShotLook.hero_sat(Game.hero.shot_tint)
@@ -1344,7 +1347,8 @@ func _set_flash(on: bool) -> void:
 			+ "uniform vec3 tint = vec3(1.0, 0.8, 0.4);\n" \
 			+ "void fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
 			+ "\tfloat lit = clamp(dot(normalize(NORMAL), normalize(vec3(-0.35, 0.75, 0.55))), 0.0, 1.0);\n" \
-			+ "\tvec3 body = mix(vec3(1.0, 0.96, 0.88), tint, 0.42) * (0.55 + 0.45 * lit);\n" \
+			+ "\tvec3 body = mix(vec3(1.0, 0.96, 0.88), tint, 0.2) * (0.38 + 0.62 * lit);\n" \
+			+ "\tbody *= mix(1.0, 0.68, smoothstep(0.35, 0.8, rim));\n" \
 			+ "\tALBEDO = mix(body, vec3(0.16, 0.05, 0.02), smoothstep(0.8, 0.98, rim));\n" \
 			+ "\tALPHA = 1.0;\n}\n"   # (v724, review of 708 fix 4: "a shaded hit flash": lit from the top left, so a struck skeleton is a white figure with its own form, not a flat paper cut-out)
 		_solid_mat = ShaderMaterial.new()
