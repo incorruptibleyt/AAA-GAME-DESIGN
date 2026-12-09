@@ -1189,6 +1189,7 @@ const SCULPT_DYE := {
 	"tidecaller": {"a": Color(0.07, 0.42, 0.45), "b": Color(0.95, 0.75, 0.4)},
 	"polar_night": {"a": Color(0.08, 0.16, 0.36), "b": Color(0.92, 0.95, 1.0)},
 	"crypt": {"a": Color(0.16, 0.1, 0.22), "b": Color(1.0, 0.78, 0.3)},
+	"legend": {"a": Color(0.9, 0.84, 0.7), "b": Color(1.0, 0.76, 0.28)},   # (Quill's Sunfire sculpt: ivory hat, gold band)
 }
 
 

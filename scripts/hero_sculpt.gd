@@ -76,7 +76,9 @@ const HEAD_FIT := {"knight": 0.9, "barbarian": 0.82, "mage": 1.0, "rogue": 0.96,
 ## part's mesh and skin for the outfit's (the Rogue's hooded head too: the hood is the
 ## outfit's); the hero's own head, hair and hat stay. Files outfit_<hero>_<file key>.glb.
 const OUTFIT_DIR := "res://art/original/heroes/outfit_%s_%s.glb"
-const OUTFIT_FILES := {"crypt": "crypt", "polar_night": "polar", "blood_moon": "bloodmoon", "tidecaller": "tide"}
+# (Dec 9 pm: Quill's Legend Garb has a sculpt of its own, "Sunfire" ivory and gold; the other
+# heroes have no outfit_<id>_legend file, so has_outfit() keeps theirs a dye)
+const OUTFIT_FILES := {"crypt": "crypt", "polar_night": "polar", "blood_moon": "bloodmoon", "tidecaller": "tide", "legend": "legend"}
 const OUTFIT_PARTS := {
 	"knight": ["Knight_Body"], "barbarian": ["Barbarian_Body"], "mage": ["Mage_Body"],
 	"rogue": ["Rogue_Body", "Rogue_Head_Hooded"], "warden": ["Warden_Body"],

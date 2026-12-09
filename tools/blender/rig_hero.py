@@ -122,6 +122,11 @@ tris=sum(len(p.vertices)-2 for p in me.polygons)
 d=ai.modifiers.new("dec",'DECIMATE'); d.ratio=min(1.0,TRIS/tris)
 bpy.context.view_layer.objects.active=ai; ai.select_set(True); bpy.ops.object.modifier_apply(modifier="dec")
 print("TRIS", sum(len(p.vertices)-2 for p in ai.data.polygons))
+if C.get("solidify"):   # (Dec 9) open one-sided sheets (Trellis robes): give them a back side,
+    # or the screen-space outline hull drew the whole sheet in ink when seen from behind
+    so=ai.modifiers.new("sol",'SOLIDIFY'); so.thickness=C["solidify"]; so.offset=-1.0; so.use_even_offset=False; so.use_quality_normals=True; so.thickness_clamp=C.get("solid_clamp",0.0); so.use_rim=True
+    bpy.context.view_layer.objects.active=ai; ai.select_set(True); bpy.ops.object.modifier_apply(modifier="sol")
+    print("SOLID", sum(len(p.vertices)-2 for p in ai.data.polygons))
 sculpt_tex.clean(ai.data.materials[0],C,ai.name)
 # arms to the sculpt's hands
 bpy.ops.object.select_all(action='DESELECT')
@@ -198,6 +203,8 @@ if HP:
     head=[o for o in bpy.data.objects if o.type=='MESH' and o!=ai][0]
     head.name=HP; head.data.name=HP
     ai.name=C["body_part"]; ai.data.name=C["body_part"]
+    if C.get("drop_head"):   # (an outfit file: only the body is worn, the hero keeps their own head)
+        bpy.data.objects.remove(head)
 for o in list(bpy.data.objects):
     if o.type not in ('MESH','ARMATURE'): bpy.data.objects.remove(o)
 if C.get("save_blend"):   # kept for hat_fit.py, which adds the hat on the head bone
