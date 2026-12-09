@@ -2110,6 +2110,13 @@ static func charm(c: Dictionary, ink: Color, ink2: Color, scale := 1.0) -> Multi
 	m.set_shader_parameter("spin", float(c.get("spin", 0.0)))
 	m.set_shader_parameter("tilt", float(c.get("tilt", 0.0)))
 	m.set_shader_parameter("rock", float(c.get("rock", 0.0)))
+	var tex := AuraThings.pic(c)
+	if tex != null:
+		m.set_shader_parameter("pic", tex)
+		m.set_shader_parameter("use_pic", true)
+		var pk := tex.resource_path.get_file().get_basename()
+		m.set_shader_parameter("pic_k", minf(float(AuraThings.PIC_K.get(pk, 1.0)) * 1.15, 1.0))
+		m.set_shader_parameter("pic_roll", float(AuraThings.PIC_ROLL.get(pk, 0.0)))
 	var n := int(c.get("n", 5))
 	var radius := float(c.get("r", 0.85)) * sqrt(scale)
 	var height := float(c.get("h", 1.0))
@@ -2166,6 +2173,10 @@ uniform int move = 0;
 uniform float spin = 0.0;
 uniform float tilt = 0.0;
 uniform float rock = 0.0;
+uniform sampler2D pic : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool use_pic = false;
+uniform float pic_k = 1.0;
+uniform float pic_roll = 0.0;
 varying float fade;
 varying float turn;
 void vertex() {
@@ -2299,6 +2310,15 @@ void fragment() {
 	float cs = cos(turn);
 	float sn = sin(turn);
 	p = vec2(cs * p.x + sn * p.y, -sn * p.x + cs * p.y);
+	if (use_pic) {   // (Dec 9: the painted charm, AuraThings.PICS)
+		vec2 r = vec2(cos(pic_roll) * p.x + sin(pic_roll) * p.y, -sin(pic_roll) * p.x + cos(pic_roll) * p.y) / (2.24 * pic_k);
+		vec4 t = texture(pic, vec2(r.x + 0.5, 0.5 - r.y));
+		if (t.a < 0.02) {
+			discard;
+		}
+		ALBEDO = t.rgb;
+		ALPHA = t.a * fade;
+	} else {
 	float d = shape(p);
 	float aa = max(fwidth(d), 0.01);
 	float body = 1.0 - smoothstep(-aa, aa, d);
@@ -2318,6 +2338,7 @@ void fragment() {
 	vec3 c = mix(dark, col, body);
 	ALBEDO = mix(ink.rgb, c, rim);
 	ALPHA = max(rim, halo) * fade;
+	}
 }
 """
 

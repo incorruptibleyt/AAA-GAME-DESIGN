@@ -68,14 +68,19 @@ static func _materials() -> void:
 	_velvet = StandardMaterial3D.new()
 	# Version 198: the cap is a pool of teal soul light. From the run camera the purple was a
 	# dull dot under a white flame; now the crown is a gold ring full of teal fire.
-	_velvet.albedo_color = Color(0.04, 0.5, 0.42)
-	_velvet.roughness = 0.6
-	_velvet.emission_enabled = true
-	_velvet.emission = Color(0.05, 0.85, 0.66)
-	_velvet.emission_energy_multiplier = 0.55
+	# (Dec 9: the glowing teal cap made the crown a green dome. Deep plum velvet, like a
+	# real crown's cap, so the gold reads.)
+	_velvet.albedo_color = Color(0.22, 0.06, 0.2)
+	_velvet.roughness = 0.75
 	_gem = StandardMaterial3D.new()
-	_gem.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_gem.albedo_color = Color(0.25, 1.0, 0.8) * 1.15
+	# (Dec 9, Jesse "looks like crap": unlit neon gems read as cyan blocks. Now cut stone:
+	# lit, glossy, a soft glow of their own.)
+	_gem.albedo_color = Color(0.05, 0.55, 0.45)
+	_gem.metallic = 0.2
+	_gem.roughness = 0.08
+	_gem.emission_enabled = true
+	_gem.emission = Color(0.1, 0.9, 0.7)
+	_gem.emission_energy_multiplier = 0.6
 	_glow = U.unlit(Color(1.0, 0.82, 0.35, 0.55)).duplicate()
 	_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 
@@ -107,16 +112,16 @@ func _build(r: float) -> void:
 		point.top_radius = 0.0
 		point.bottom_radius = 0.11 if tall else 0.09
 		point.height = h
-		point.radial_segments = 6
+		point.radial_segments = 12
 		var pm := _mesh(point, _gold, Vector3(0, 0.22 + h * 0.5, 0) + dir * r * 1.12)
 		pm.rotation = Vector3(0.18 * dir.z, 0, -0.18 * dir.x)   # leaning out
 		if tall:
 			var tip := Vector3(0, 0.22 + h + 0.02, 0) + dir * r * 1.2
 			var gem := SphereMesh.new()
-			gem.radius = 0.075
-			gem.height = 0.17
-			gem.radial_segments = 8
-			gem.rings = 4
+			gem.radius = 0.06
+			gem.height = 0.12
+			gem.radial_segments = 16
+			gem.rings = 8
 			_mesh(gem, _gem, tip)
 		var b := a + TAU / 12.0
 		var stud := SphereMesh.new()
@@ -150,19 +155,27 @@ func _build(r: float) -> void:
 	for q in 4:
 		var qa := q / 4.0 * TAU + TAU / 12.0
 		var qd := Vector3(sin(qa), 0, cos(qa))
-		for j in 7:
-			var u := (j + 0.5) / 7.0 * PI * 0.5
-			var bead := SphereMesh.new()
-			bead.radius = 0.05 - 0.012 * (j / 6.0)
-			bead.height = bead.radius * 2.0
-			bead.radial_segments = 6
-			bead.rings = 3
-			_mesh(bead, _gold, qd * (r * 1.1 * cos(u)) + Vector3(0, 0.22 + (apex - 0.22) * sin(u), 0))
+		# (Dec 9: seven loose beads per arch read as gold balls on sticks; one smooth band.)
+		var n := 10
+		for j in n:
+			var u0 := float(j) / n * PI * 0.5
+			var u1 := float(j + 1) / n * PI * 0.5
+			var p0 := qd * (r * 1.1 * cos(u0)) + Vector3(0, 0.22 + (apex - 0.22) * sin(u0), 0)
+			var p1 := qd * (r * 1.1 * cos(u1)) + Vector3(0, 0.22 + (apex - 0.22) * sin(u1), 0)
+			var seg := CylinderMesh.new()
+			var w := 0.04 - 0.012 * (float(j) / n)
+			seg.top_radius = w
+			seg.bottom_radius = w
+			seg.height = p0.distance_to(p1) + w
+			seg.radial_segments = 8
+			seg.rings = 1
+			var sm := _mesh(seg, _gold, (p0 + p1) * 0.5)
+			sm.basis = Basis(Quaternion(Vector3.UP, (p1 - p0).normalized()))
 	var great := SphereMesh.new()
-	great.radius = 0.13
-	great.height = 0.3
-	great.radial_segments = 10
-	great.rings = 5
+	great.radius = 0.11
+	great.height = 0.22
+	great.radial_segments = 18
+	great.rings = 9
 	var late: Array[MeshInstance3D] = [_mesh(great, _gem, Vector3(0, apex + 0.1, 0))]   # kept out of the bake (see below)
 	var aura := SphereMesh.new()
 	aura.radius = 0.24
@@ -188,28 +201,12 @@ func _build(r: float) -> void:
 	# (Version 200: from the side this glow was a brim, and the crown a peaked cap. Gone.)
 	remove_child(rm)
 	rm.free()
-	FeatHeads.bake(self, "crypt_crown6 %.2f" % r)
+	FeatHeads.bake(self, "crypt_crown7 %.2f" % r)
 	# (Version 189: the great gem, its soul light and the flames are kept out of the bake and marked "fx", so the hero's rim
 	# light and gold aura are not drawn over them. On a thin cone the rim covered all of it
 	# and the teal flame went white in the full set.)
-	var fl := CylinderMesh.new()
-	fl.top_radius = 0.0
-	fl.bottom_radius = 0.17
-	fl.height = 0.38
-	fl.radial_segments = 8
-	fl.rings = 4
-	fl.cap_bottom = false   # (an extra see-through disc from the camera above)
-	var f1 := _mesh(fl, FeatHeads._flame_mat(Color(0.1, 0.95, 0.72), Color(0.45, 1.0, 0.85)), Vector3(0, apex + 0.16 + 0.19, 0))
-	var fl2 := CylinderMesh.new()
-	fl2.top_radius = 0.0
-	fl2.bottom_radius = 0.2
-	fl2.height = 0.26
-	fl2.radial_segments = 8
-	fl2.rings = 4
-	fl2.cap_bottom = false
-	var f2 := _mesh(fl2, FeatHeads._flame_mat(Color(0.04, 0.6, 0.55), Color(0.15, 0.95, 0.75)), Vector3(0, apex + 0.1 + 0.13, 0))
-	late.append(f1)
-	late.append(f2)
+	# (Dec 9: the two teal flame cones over the gem are gone; Jesse called the crown a mess.
+	# The great gem and its soft soul light stay.)
 	for mi in late:
 		if mi.get_parent() == null:
 			add_child(mi)
@@ -263,17 +260,10 @@ func _own(id: String, r: float) -> void:
 			var drop := OutfitShapes._ray(_still, 0.07, 0.2, _gem, Vector3(0, 0.02, r * 1.12), Vector3.DOWN)   # a gem hanging over the brow
 			drop.scale = Vector3(1.0, 1.0, 0.6)
 		"warden":
-			for k in 5:   # a fan of jailer's keys behind the crown, bits up
-				var x := (k - 2) * 0.24
-				var tall := 0.8 - 0.1 * absf(k - 2.0)
-				var from := Vector3(x, 0.12, -r * 0.9)
-				var dir := Vector3(x * 1.4, 1.0, -0.3).normalized()
-				OutfitShapes._ray(_still, 0.05, tall, _dark, from, dir)
-				var top := from + dir * tall
-				U.sphere(_still, 0.1, _gold, top).scale = Vector3(1.0, 1.0, 0.45)
-				U.box(_still, Vector3(0.12, 0.05, 0.04), _gold, from + dir * tall * 0.55 + Vector3(0.06, 0, 0))
-			var lock := U.box(_still, Vector3(0.16, 0.14, 0.08), _gem, Vector3(0, -0.02, r * 1.1))   # a padlock gem over the brow
-			lock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# (Dec 9, Jesse: "looks like crap": the fan of keys read as gold balls on black
+			# sticks round his head, and the padlock gem sat on his brow. He wears the plain
+			# crown: his chain is his mark.)
+			pass
 		"mage":
 			_rings = Node3D.new()
 			add_child(_rings)

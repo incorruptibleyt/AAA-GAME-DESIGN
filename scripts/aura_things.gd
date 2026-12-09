@@ -32,6 +32,54 @@ const SIZE_K := 0.75
 ## rising or falling), and comes back up at the sides and behind.
 const FACE_Y := 1.15   # (Quill's face is lower than Sir Bram's: between the two)
 const BELT_Y := 0.5
+## Dec 9 (Jesse: "every single aura looks like crap"): the charms are painted (two Nano
+## Banana sheets, cut out: art/ui/charms) and stand as pictures turned to the camera, here
+## and in a run (Fx.charm). A charm's "pic" picks another picture than its form's.
+const PICS := ["crescent", "drop", "spike", "feather", "sun", "star4", "sword", "shield",
+		"flame", "bolt", "axe", "swirl", "star5", "shard", "rune", "eye", "key", "link",
+		"padlock", "hook", "moon_bat", "comet", "comet_star", "firefly"]
+## Each picture fills its square, where a built thing left room round it: sizes evened out
+## by eye (Dec 9 lab), and the slanted ones stood up.
+const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield": 0.85, "eye": 0.85,
+		"rune": 0.85, "star4": 1.15, "feather": 1.1, "drop": 1.0, "spike": 0.8, "bolt": 0.9, "swirl": 0.9}
+const PIC_ROLL := {"spike": -0.75, "feather": -0.6}
+static var _pics := {}
+static var _pic_mats := {}
+
+
+## The painted picture for charm `c`, or null.
+static func pic(c: Dictionary) -> Texture2D:
+	var key := str(c.get("pic", c.get("form", "")))
+	if not key in PICS:
+		return null
+	if not _pics.has(key):
+		_pics[key] = load("res://art/ui/charms/%s.png" % key)
+	return _pics[key]
+
+
+static func _pic_thing(tex: Texture2D) -> Node3D:
+	var root := Node3D.new()
+	var m: StandardMaterial3D = _pic_mats.get(tex)
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_texture = tex
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_pic_mats[tex] = m
+	var q := QuadMesh.new()
+	var key := tex.resource_path.get_file().get_basename()
+	q.size = Vector2.ONE * 2.0 * float(PIC_K.get(key, 1.0))
+	var mi := MeshInstance3D.new()
+	mi.rotation.z = float(PIC_ROLL.get(key, 0.0))
+	mi.mesh = q
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	return root
+
+
 ## Thin things (a sword is a line with a cross) drawn bigger to weigh the same as the rest.
 const FORM_K := {"sword": 1.4, "feather": 1.15, "bubble": 1.2, "rune": 1.3, "firefly": 1.2}
 
@@ -40,6 +88,7 @@ var _move := 0
 var _spin := 0.0
 var _tilt := 0.0
 var _rock := 0.0
+var _sway := 0.38   # (a painted charm sways less: edge-on it is a sliver)
 var _t := 0.0
 var _flap: Array = []   # [wing, side] (fireflies' wings)
 var _blink: Array = []  # [tail, phase] (fireflies' tails)
@@ -81,11 +130,14 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float) -> void:
 	var height := float(c.get("h", 1.0))
 	var speed := float(c.get("v", 1.0))
 	var size := float(c.get("s", 0.3)) * scale * SIZE_K
+	if pic(c) != null:
+		_sway = 0.12
 	for i in n:
 		var holder := Node3D.new()
 		add_child(holder)
-		var thing := _thing(form, ink, ink2)
-		thing.scale = Vector3.ONE * size * float(FORM_K.get(form, 1.0))
+		var tex := pic(c)
+		var thing := _pic_thing(tex) if tex != null else _thing(form, ink, ink2)
+		thing.scale = Vector3.ONE * size * (1.0 if tex != null else float(FORM_K.get(form, 1.0)))
 		holder.add_child(thing)
 		var jitter := fmod(i * 0.618, 1.0)
 		_items.append([holder, float(i) / n, radius * (0.92 + 0.16 * jitter),
@@ -159,7 +211,7 @@ func _place(_delta: float) -> void:
 			if to.length() > 0.01:
 				yaw = atan2(to.x, to.z) - global_rotation.y
 		var roll := _tilt + _t * _spin * TAU * signf(v) + _rock * sin(_t * 2.0 + ph)
-		nd.basis = Basis(Vector3.UP, yaw + 0.38 * sin(_t * 1.3 + ph)) * Basis(Vector3.BACK, roll) * Basis.from_scale(Vector3.ONE * maxf(k, 0.001))
+		nd.basis = Basis(Vector3.UP, yaw + _sway * sin(_t * 1.3 + ph)) * Basis(Vector3.BACK, roll) * Basis.from_scale(Vector3.ONE * maxf(k, 0.001))
 	for w in _flap:
 		(w[0] as Node3D).rotation.x = float(w[1]) * (0.5 + 0.55 * sin(_t * 38.0))
 	for b in _blink:
