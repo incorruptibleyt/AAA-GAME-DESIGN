@@ -24,6 +24,14 @@ const PARTS := {
 	"warden": ["Warden_Body", "Warden_Head_Hooded"],
 }
 const HIDE := ["ArmLeft", "ArmRight", "LegLeft", "LegRight"]
+## Dec 10 (Jesse's recording of the Heroes screen: "Helmet needs resized"): Sir Bram's
+## sculpted helmet came out as wide as his shoulders and, from the side, a deep bucket far
+## past his head. It is drawn smaller everywhere (borrowed helms too): [width, height and
+## depth], shrunk about a point HAT_PIVOT [down, back] of its middle (in its own size), so
+## the back of the shell stays round the back of his head and the rim stays on his brow.
+## (Shrunk about its middle, his hair came through the back and sides of the shell.)
+const HAT_SCALE := {"Knight_Helmet": Vector2(0.93, 0.86)}
+const HAT_PIVOT := Vector2(0.15, 0.38)
 ## Fix 2 part c of the 12-critic review of Version 708 ("the heroes' weapons are still KayKit
 ## plastic in sculpted hands"): each hero's own weapon sculpted from new design art (Sir
 ## Bram's winged sword, Bjorn's bearded axe with its bone charm, Quill's green orb staff,
@@ -155,6 +163,12 @@ static func dressed(key: String, scene: PackedScene) -> PackedScene:
 			dst.skin = from.skin
 		else:
 			dst.transform = from.transform   # (a hat: its place on the head bone)
+			if HAT_SCALE.has(part):
+				var hs: Vector2 = HAT_SCALE[part]
+				var bx := dst.transform * from.mesh.get_aabb()
+				var piv := bx.get_center() - Vector3(0, bx.size.y * HAT_PIVOT.x, bx.size.z * HAT_PIVOT.y)
+				var sc := Basis.from_scale(Vector3(hs.x, hs.y, hs.y))
+				dst.transform = Transform3D(sc, piv - sc * piv) * dst.transform
 		var m := from.mesh.surface_get_material(0) as BaseMaterial3D
 		if m and m.albedo_texture and not _tex.has(m.albedo_texture):
 			_tex[m.albedo_texture] = part
