@@ -67,6 +67,22 @@ static func words(u: Dictionary) -> String:
 	return str(u.get("text", "")).format(u.get("n", []))
 
 
+## (766 review fix 3) What upgrade `u` adds up to at its top level ("+50 max health").
+static func total_words(u: Dictionary) -> String:
+	var n: Array = u.get("n", [])
+	if n.is_empty():
+		return str(u.get("text", ""))
+	return str(u.get("text", "")).format(n.map(func(x) -> Variant: return x * int(u.get("max", 1))))
+
+
+## Upgrade `id`'s entry in LIST, or {}.
+static func def(id: String) -> Dictionary:
+	for u: Dictionary in LIST:
+		if u.id == id:
+			return u
+	return {}
+
+
 ## What a Vault blessing costs (0 if `id` isn't one).
 static func vault_cost(id: String) -> int:
 	for v: Dictionary in VAULT:

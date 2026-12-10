@@ -29,16 +29,19 @@ GOLD = (255, 205, 110)
 EMBER = (255, 120, 40)
 NIGHT = (24, 16, 38)
 
-# (screenshot, caption, sub-caption). Version 731 (Dec 8 2026): new shots of the sculpted heroes.
+# (screenshot, caption, sub-caption, Crypt Pass ribbon). Version 731 (Dec 8 2026): new shots of
+# the sculpted heroes. Dec 10 2026 (766 review fix 3, "store shot 1 is a Pass hero; new players
+# start as Wren"): free things first (Wren on floor 3, the heroes, floor 3's boss), and every
+# shot of a Pass hero or a Pass place wears a small CRYPT PASS ribbon.
 SHOTS = [
-    ("chain", "LASH THE HORDE", "Hollis the Warden whips a whole pack"),
-    ("heroes", "FIVE HEROES", "Each one fights in their own way"),
-    ("boss", "FIGHT GIANT BOSSES", "Every place ends with its own boss"),
-    ("combo", "CHAIN YOUR KILLS", "Keep the chain alive and hit harder"),
-    ("places", "TEN DEADLY PLACES", "Crystal mines, lava halls, sunken vaults"),
-    ("dodge", "DASH AND STRIKE BACK", "Read the warnings, dodge, hit hard"),
-    ("special", "HUGE SPECIALS", "Meteor, Whirlwind, Chain Slam and more"),
-    ("pass", "THE CRYPT PASS", "Five more places, five more bosses"),
+    ("combo", "CHAIN YOUR KILLS", "Keep the chain alive and hit harder", False),
+    ("heroes", "FIVE HEROES", "Four free, Hollis with the Crypt Pass", False),
+    ("boss", "FIGHT GIANT BOSSES", "Every place ends with its own boss", False),
+    ("special", "HUGE SPECIALS", "Meteor, Whirlwind, Shield Slam and more", True),
+    ("places", "TEN DEADLY PLACES", "Five free, five more with the Crypt Pass", True),
+    ("dodge", "DASH AND STRIKE BACK", "Read the warnings, dodge, hit hard", True),
+    ("chain", "LASH THE HORDE", "Hollis the Warden whips a whole pack", True),
+    ("pass", "THE CRYPT PASS", "Five more places, five more bosses", False),
 ]
 
 
@@ -123,7 +126,22 @@ def banner(src, shots, out):
     img.convert("RGB").resize((1024, 500), Image.LANCZOS).save(os.path.join(out, "feature-1024x500.png"))
 
 
-def screenshot(path, caption, subcap, out):
+def pass_ribbon(img, right, top):
+    """A small CRYPT PASS ribbon for a shot of a Pass hero or a Pass place (Dec 10 2026)."""
+    f = ImageFont.truetype(FONT, 40)
+    text = "CRYPT PASS"
+    tw = int(ImageDraw.Draw(img).textlength(text, font=f))
+    w, h = tw + 44, 62
+    x0, y0 = right - w, top
+    shade = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shade).rounded_rectangle((x0 + 4, y0 + 8, x0 + w + 4, y0 + h + 8), 22, fill=(0, 0, 0, 150))
+    img.alpha_composite(shade.filter(ImageFilter.GaussianBlur(6)))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((x0, y0, x0 + w, y0 + h), 22, fill=(104, 46, 168, 255), outline=GOLD + (255,), width=4)
+    d.text((x0 + w // 2, y0 + h // 2 + 2), text, font=f, fill=GOLD, anchor="mm", stroke_width=2, stroke_fill=(40, 14, 60))
+
+
+def screenshot(path, caption, subcap, out, ribbon=False):
     w, h = 1080, 1920
     img = radial((w, h), (88, 40, 60), NIGHT, center=(0.5, 0.0), radius=1.0).convert("RGBA")
     shot = Image.open(path).convert("RGBA")
@@ -140,6 +158,10 @@ def screenshot(path, caption, subcap, out):
     sub = ImageFont.truetype(FONT_BOLD, 44)
     glow_text(img, (w // 2, 160), caption, cap, GOLD, glow=(110, 30, 10), glow_radius=14, anchor="mm", stroke=3)
     glow_text(img, (w // 2, 255), subcap, sub, (235, 230, 245), glow_radius=6, anchor="mm")
+    if ribbon:
+        # (on the shot's lower right, over the special button's empty side: clear of the HUD's
+        # top bar and of the hero)
+        pass_ribbon(img, (w + sw) // 2 - 24, top + shot.height - 300)
     img.convert("RGB").save(out)
 
 
@@ -148,14 +170,15 @@ def main():
     os.makedirs(out, exist_ok=True)
     picks = dict(arg.split("=", 1) for arg in sys.argv[3:])
     # Keys left out keep their screenshot as it is (Dec 9 2026: only 3, 4, 7 and 8 re-shot).
-    shots = {k: os.path.join(src, picks[k]) for k, _, _ in SHOTS if k in picks}
+    # (Dec 10 2026: the order changed, so every key was given again)
+    shots = {k: os.path.join(src, picks[k]) for k, _, _, _ in SHOTS if k in picks}
     # The icon and banner need the 3D renders; without them only the screenshots are made.
     if os.path.exists(os.path.join(src, "icon3d.png")):
         icon(src, out)
         banner(src, shots, out)
-    for i, (k, cap, sub) in enumerate(SHOTS, 1):
+    for i, (k, cap, sub, ribbon) in enumerate(SHOTS, 1):
         if k in shots:
-            screenshot(shots[k], cap, sub, os.path.join(out, "screenshot-%d.png" % i))
+            screenshot(shots[k], cap, sub, os.path.join(out, "screenshot-%d.png" % i), ribbon)
 
 
 if __name__ == "__main__":

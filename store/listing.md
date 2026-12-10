@@ -104,14 +104,14 @@ This link is pinned to one saved version of the policy, so it keeps working even
 
 - App icon, 512 x 512: [icon-512.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-j5ioix/store/icon-512.png)
 - Feature graphic, 1024 x 500 (version 731, Dec 8 2026: painted cover of the 5 heroes and the Crypt King): [feature-1024x500.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/feature-1024x500.png)
-- Phone screenshots, 1080 x 1920, all 8 in this order (version 731, Dec 8 2026, the sculpted heroes; 3, 4, 7 and 8 filmed again Dec 9 2026 with a live chain and the 5-hero Pass page):
-    1. [screenshot-1.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-1.png): Lash the horde (Hollis the Warden's Chain Slam)
-    2. [screenshot-2.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-2.png): Five heroes (Sir Bram, Bjorn, Quill, Wren, Hollis)
-    3. [screenshot-3.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-3.png): Fight giant bosses (Bjorn against the Star Eater, its falling stars marked on the floor)
-    4. [screenshot-4.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-4.png): Chain your kills (Wren at a full x3.0 chain, a 606 hit)
-    5. [screenshot-5.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-5.png): Ten deadly places (Wren in the Amethyst Mine)
-    6. [screenshot-6.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-6.png): Dash and strike back (Sir Bram against the Tidecaller)
-    7. [screenshot-7.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-7.png): Huge specials (Quill's Meteor, a 1,559 hit at x2.8)
+- Phone screenshots, 1080 x 1920, all 8 in this order (Dec 10 2026, version 770: free things first, and every shot of a Pass hero or a Pass place has a small CRYPT PASS ribbon. Upload all 8 again, in this order, in place of the old ones):
+    1. [screenshot-1.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-1.png): Chain your kills (Wren, the hero every new player starts with, at a full x3.0 chain on floor 3, a 606 hit)
+    2. [screenshot-2.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-2.png): Five heroes (Sir Bram, Bjorn, Quill, Wren; Hollis with the Crypt Pass)
+    3. [screenshot-3.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-3.png): Fight giant bosses (Bjorn against the Cinder Colossus, the boss of floor 3, free)
+    4. [screenshot-4.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-4.png): Huge specials (Quill's Meteor, a 1,559 hit at x2.8; CRYPT PASS ribbon: the Amethyst Mine is a Pass place)
+    5. [screenshot-5.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-5.png): Ten deadly places (Wren in the Amethyst Mine; CRYPT PASS ribbon)
+    6. [screenshot-6.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-6.png): Dash and strike back (Sir Bram against the Tidecaller; CRYPT PASS ribbon)
+    7. [screenshot-7.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-7.png): Lash the horde (Hollis the Warden's Chain Slam; CRYPT PASS ribbon)
     8. [screenshot-8.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-8.png): The Crypt Pass (the Pass page, with Hollis as the 5th hero)
 
 The icon is made by tools/store/render_art.gd; the screenshots by tools/store/compose.py (shots from the autoplay robot at 1080x1920 with `bigshots shotgap=`, the heroes panel by tools/store/heroes5.py); the feature graphic by tools/store/feature_ai.py from store/src/cover_ai.jpg (Nano Banana 2.1 painting).

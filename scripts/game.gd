@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10c"
+const BUILD := "2026-12-10d"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -9214,7 +9214,8 @@ func _armory_rows() -> Array:
 			"text": "%s  ·  every hero" % Bazaar.slot_name(bslot), "level": 0, "max": 1,
 			"cost": Deals.bazaar_price(cfg, bslot, bkey), "full": Bazaar.price(bslot, bkey), "deal": true,
 			"hero": on_id, "base": Heroes.get_hero(on_id), "preview": _bazaar_def(cfg, on_id, bslot, bkey),
-			"from": "Not on today's Bazaar shelf", "from_color": Color(1.0, 0.75, 0.45)})
+			"try": _bazaar_def(cfg, on_id, bslot, bkey),   # (766 review fix 3: on the Bazaar's shelf and in its stall now)
+			"from": "Today's Bazaar deal, %d%% off" % roundi(Deals.BACK_ROOM_OFF * 100.0), "from_color": Color(1.0, 0.75, 0.45)})
 	return rows
 
 

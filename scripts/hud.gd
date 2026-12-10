@@ -9363,7 +9363,7 @@ func _fill_shop(rows: Array, coins: int) -> void:
 	_shop_title.text = "LEGEND VAULT" if legends else ("BONE BAZAAR" if bazaar else "ARMORY")
 	_shop_title.label_settings.font_color = Legends.GOLD if legends else (BAZAAR_AMBER if bazaar else Color(1, 0.85, 0.55))
 	_shop_sub.text = "Legendary looks. Bought once, worn by every hero." if legends else \
-			(("Three new looks a day  ·  %s" % Bazaar.refresh_text()) if bazaar \
+			(("%s  ·  %s" % ["Three looks and a deal a day" if _has_back_room(rows) else "Three new looks a day", Bazaar.refresh_text()]) if bazaar \
 			else ("New blessings for your runs. Buy each one once." if vault else "Upgrades bought here last forever."))
 	if bazaar:
 		var cfg := Game._load_save()
@@ -9376,7 +9376,9 @@ func _fill_shop(rows: Array, coins: int) -> void:
 	if bazaar:
 		# Version 712 (12-critic review of 708, fix 1): the Bazaar's window is its stall, the
 		# player's own hero in it trying the day's looks on, the dearest first.
-		_shop_front.try_on(rows.filter(func(r: Dictionary) -> bool: return r.has("try") and not r.get("back_room", false)),
+		# (766 review fix 3: "a Bazaar deal sold outside the Bazaar": the day's back-room deal
+		# stands on the Bazaar's own shelf now, and the hero in the stall tries it on too)
+		_shop_front.try_on(rows.filter(func(r: Dictionary) -> bool: return r.has("try")),
 				coins, _shop_feat.get("look", []))
 	else:
 		_shop_front.show_look(_shop_feat, coins)
@@ -9400,10 +9402,16 @@ func _fill_shop(rows: Array, coins: int) -> void:
 		# Version 655 (review of 633, fix 5: "each tab a stall, 3-4 items standing as 3D figures
 		# on priced plinths, no rows"): the day's looks stand on plinths on one shelf (Stall).
 		var day := []
+		var deal := []
 		for r: Dictionary in rows:
 			if r.has("look") and not r.get("back_room", false):
 				day.append(r)
 				shown += 1
+			elif r.get("back_room", false) and r.has("look") and int(r.cost) >= 0:
+				deal.append(r)
+		# (766 review fix 3: the BAZAAR DEAL the shop window names is on this shelf, last, under
+		# its "20% OFF" ribbon; before, it was sold only on the Upgrades tab)
+		day.append_array(deal)
 		if shown > 0:
 			_armory_rows.add_child(_stall(day, coins, BAZAAR_AMBER, true))
 			_mark_tried(_shop_front.current().get("look", []))
@@ -9463,28 +9471,18 @@ func _fill_shop(rows: Array, coins: int) -> void:
 		# look"; "a maxed player's UPGRADES tab is mostly empty panel"): the day's deal shelf,
 		# with things no other tab shows: a Legend look a quarter off and a Bazaar look from
 		# off today's shelf, a fifth off (Deals). New ones come with the daily reset.
-		var vault_deal := {}
-		var back_room := {}
-		for r: Dictionary in rows:
-			if r.get("deal", false) and r.has("legend") and int(r.cost) >= 0:
-				vault_deal = r
-			if r.get("back_room", false) and int(r.cost) >= 0:
-				back_room = r
-		# (v655, fix 5 of the review of 633: the two deals stand on plinths on one shelf, and the
-		# Back Room's look is this tab's own look in the shop window, staged big there)
-		var deals := []
-		for r: Dictionary in [vault_deal, back_room]:
-			if not r.is_empty():
-				deals.append(r)
-		if not deals.is_empty():
-			_armory_rows.add_child(_shop_head("TODAY'S DEALS", Bazaar.refresh_text().replace("New looks", "New deals")))
-			_armory_rows.add_child(_stall(deals, coins, BAZAAR_AMBER))
+		# (766 review fix 3: "a Bazaar deal sold outside the Bazaar", "the same deal twice on one
+		# screen", "seven unnamed icons all stamped MAX": the day's two cosmetic deals stand on
+		# their own tabs' shelves only (the Vault's on Legends, the back room's in the Bazaar), and
+		# what a veteran built shows by name and by what it adds up to)
 		if not spare.is_empty():
 			_armory_rows.add_child(_shop_head("SPARE COINS", "Every upgrade is maxed"))
 			for r: Dictionary in spare:
 				_armory_rows.add_child(_shop_card(r, coins))
 		_armory_rows.add_child(_shop_head("MAXED", "%d / %d" % [have.size(), all]))
-		_armory_rows.add_child(_trophy_strip(have))
+		var tg := _badge_grid(have)
+		_armory_rows.add_child(tg)
+		_fit_badges.call_deferred(tg)
 		return
 	if not have.is_empty():
 		_armory_rows.add_child(_shop_head("IN YOUR RUNS" if vault else "MAXED", "%d / %d" % [have.size(), all]))
@@ -9585,6 +9583,12 @@ func _badge_grid(have: Array) -> Control:
 	for r: Dictionary in have:
 		var blessing: Dictionary = r.get("vault", {})
 		var col: Color = Upgrades.color(blessing) if not blessing.is_empty() else GOLD
+		# (766 review fix 3: a maxed upgrade is a badge too, its own icon in its colour, its name
+		# and all it adds up to ("+50 max health"), not one of seven icons stamped MAX)
+		var up: Dictionary = Armory.def(str(r.id)) if blessing.is_empty() else {}
+		var pic: Array = ARMORY_ICONS.get(str(r.id), ["", GOLD])
+		if not up.is_empty():
+			col = pic[1]
 		var badge := PanelContainer.new()
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -9609,6 +9613,8 @@ func _badge_grid(have: Array) -> Control:
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if not blessing.is_empty():
 			icon.show_for(blessing)
+		elif not up.is_empty():
+			icon.show_icon(str(pic[0]), "bone", col)
 		v.add_child(icon)
 		var t := label(str(r.title), 16, col.lightened(0.45))
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -9620,6 +9626,12 @@ func _badge_grid(have: Array) -> Control:
 			fx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			fx.label_settings.line_spacing = -3
 			v.add_child(fx)
+		elif not up.is_empty():
+			var fx := label(no_widow(Armory.total_words(up)), 16, Color(0.84, 0.82, 0.9))
+			fx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			fx.label_settings.line_spacing = -3
+			v.add_child(fx)
+			v.add_child(label("MAX", 14, GOLD))
 		grid.add_child(badge)
 	return grid
 
@@ -9868,12 +9880,23 @@ func _featured(rows: Array) -> Dictionary:
 			order = [star, room, deal]
 		"legends":
 			order = [deal, next]
-		"upgrades":
-			order = [room, deal, star]
+		"upgrades", "vault":
+			# (766 review fix 3: "the banner sells a look the tab has no shelf for": a shop window
+			# shows only its own tab's things, and Upgrades and Blessings have no look to show:
+			# no window there, and their own lists get the room)
+			order = []
 	for f: Dictionary in order:
 		if not f.is_empty():
 			return f
 	return {}
+
+
+## (766 review fix 3) Today's back-room deal is still for sale (it stands on the Bazaar's shelf).
+func _has_back_room(rows: Array) -> bool:
+	for r: Dictionary in rows:
+		if r.get("back_room", false) and r.has("look") and int(r.cost) >= 0:
+			return true
+	return false
 
 
 ## (v712) The plinth whose look the hero has on in the Bazaar's stall shines.
