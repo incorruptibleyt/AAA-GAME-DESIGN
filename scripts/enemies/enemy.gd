@@ -75,6 +75,11 @@ var _tag_tick: Sprite3D   # (a thin line up to its owner when the pill had to st
 var _tag_shift := 0.0
 var _tag_y := 0.0
 var _tag_over := 0.0   # (v439: how high the name sits over its feet: just over its tallest piece)
+## (766 review fix 1, "elite identity is text only: the name shows once, then it is a plain
+## skeleton again"): once it is up, an elite always wears a small mark over its head, its
+## kind's picture beside a gold-framed health bar (WorldMarks draws it).
+var elite_up := false
+var elite_icon: Texture2D
 const TAG_LIFE := 5.0   # (v497: seconds an elite's name tag stays up)
 var _tag_age := 0.0
 var _tag_a := 1.0   # the tag's own fade (under the top bar), before the fade by the hero
@@ -470,7 +475,7 @@ func kind_name() -> String:
 ## from the room's dice, so the Daily Crypt's elites are the same for everyone.
 ## How much bigger a sculpted elite is drawn than its skeleton (the code-built elites' own
 ## builds are in ELITE_BODY).
-const ELITE_SCULPT_SCALE := 1.3
+const ELITE_SCULPT_SCALE := 1.42   # (766 review fix 1: was 1.3; "the Warded is the same size as its neighbours")
 
 ## Puts the elite kind's sculpted body (art/original/foes/elite_<move>.glb) on this
 ## skeleton's bones; false when there is none (or the game runs with `kaykitfoes`).
@@ -582,6 +587,7 @@ func make_elite(pick := "") -> void:
 	_tag_pill.texture = _pill_texture(int(tw) + 64, info.col)
 	_tag_icon = Sprite3D.new()
 	var icon := Hud.tip_picture("elite_" + elite_move)
+	elite_icon = icon
 	_tag_icon.texture = icon
 	for sp: Sprite3D in [_tag_pill, _tag_icon]:
 		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -890,6 +896,7 @@ func _mend_wanted() -> bool:
 
 ## Each frame once it is up and the fight is on: the move's own timers.
 func _elite_tick(delta: float) -> void:
+	elite_up = true
 	if _tell_kind != "":
 		_tell_tick(delta)
 	elif _held_keg != null or _crack != null:
@@ -971,6 +978,13 @@ func _in_view() -> bool:
 ## they walk down the room.
 ## The tag's place: on the floor just in front of its feet (toward the camera), whichever
 ## way the elite faces.
+## Where an elite's name and its mark sit: just over its tallest piece (or its halo).
+func elite_mark_at() -> Vector3:
+	var over := (float((_parts.halo as Node3D).get_meta("base_y", 0.0)) + 1.3) if _parts.has("halo") and is_instance_valid(_parts.halo) \
+		else (_tag_over if _tag_over > 0.0 else center_height * 2.0 + 0.8)
+	return global_position + Vector3(0, over, 0)
+
+
 func _place_tag() -> void:
 	# Version 424 (re-review of v420, fix 5): over its head (over its crown), where the eye looks
 	# for a name; on the floor at its feet it slid under the hero and the thumb buttons.

@@ -49,6 +49,7 @@ static func build(parent: Node, layout: Array, label: String) -> Room:
 	parent.add_child(room)
 	current = room
 	room._build_shell()
+	CharacterVisual.foe_rim_place(str(Floors.THEMES[Floors.index(Game.floor_num)].get("name", "")))   # (766 review fix 1)
 	room._read_layout(layout)
 	Props.dress(room, layout)
 	NearDress.dress(room, layout)   # (v632: the near half's own things and light, and the frame along the bottom edge)

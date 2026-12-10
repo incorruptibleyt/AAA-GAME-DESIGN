@@ -57,7 +57,7 @@ static func hide_3d(n: Node) -> void:
 
 
 class Mark:
-	var kind := ""        # "hero", "boss", "tag", "num", "bar"
+	var kind := ""        # "hero", "boss", "tag", "elite", "num", "bar"
 	var at := Vector2.ZERO
 	var size := Vector2.ZERO
 	var rect := Rect2()
@@ -83,10 +83,11 @@ func _draw_marks() -> void:
 	var marks: Array = []
 	_gather_numbers(cam, marks)
 	_gather_tags(cam, marks)
+	_gather_elites(cam, marks)
 	_gather_bars(cam, marks)
 	if marks.is_empty():
 		return
-	var order := {"hero": 0, "boss": 1, "tag": 2, "num": 3, "bar": 4}
+	var order := {"hero": 0, "boss": 1, "tag": 2, "elite": 3, "num": 4, "bar": 5}
 	marks.sort_custom(func(a: Mark, b: Mark) -> bool: return order[a.kind] < order[b.kind])
 	# keep-out zones
 	var top := Game.hud.fight_top() + 2.0   # (the top bar, or the boss bar; not top_band, which is the old, deeper lane for numbers)
@@ -104,7 +105,7 @@ func _draw_marks() -> void:
 			continue   # its owner is off the screen or up under the top bar (the edge arrows point to it)
 		var spot: Variant = _find_spot(m, keep_out, placed, vs)
 		if spot == null:
-			if m.kind == "bar":
+			if m.kind == "bar" or m.kind == "elite":
 				continue   # a bar with nowhere to go waits for the next frame
 			forced += 1
 			if OS.has_environment("FRAMEPROBE") and _why_n < 12:
@@ -220,6 +221,36 @@ func _gather_tags(cam: Camera3D, out: Array) -> void:
 		_named.clear()
 
 
+## (766 review fix 1, "elite identity is text only: once the name has gone it reads as a
+## plain skeleton"): every elite that is up wears a small mark over its head for its whole
+## life: its kind's picture in a ring of the kind's colour, beside a gold-framed health bar
+## a little wider than a skeleton's. The name pill (first meeting only) still comes first.
+const ELITE_BAR_W := 60.0
+const ELITE_H := 24.0
+
+func _gather_elites(cam: Camera3D, out: Array) -> void:
+	for a in Actor.all:
+		var en := a as Enemy
+		if en == null or en.dead or not en.elite or not en.elite_up or en.is_boss or en.get_viewport() != get_viewport():
+			continue
+		if not en.can_be_hit():
+			continue   # (under the water, in the void, or not yet out of the floor: no body to mark)
+		if en._tag != null and en._tag.visible:
+			continue   # (its name pill is up, with its health along it)
+		var at := en.elite_mark_at()
+		if cam.is_position_behind(at):
+			continue
+		var m := Mark.new()
+		m.kind = "elite"
+		m.at = cam.unproject_position(at)
+		m.fill = clampf(en.health / en.max_health, 0.0, 1.0)
+		m.col = Color(Enemy.ELITE_MOVES[en.elite_move].col, 1.0) if Enemy.ELITE_MOVES.has(en.elite_move) else Color(0.78, 0.38, 1.0)
+		m.icon = en.elite_icon
+		m.alpha = 1.0 - 0.6 * HealthBar.near_hero(en.global_position)
+		m.size = Vector2(ELITE_H + 4.0 + ELITE_BAR_W, ELITE_H)
+		out.append(m)
+
+
 func _gather_bars(cam: Camera3D, out: Array) -> void:
 	for a in Actor.all:
 		var en := a as Enemy
@@ -227,6 +258,8 @@ func _gather_bars(cam: Camera3D, out: Array) -> void:
 			continue
 		if en._tag != null and en._tag.visible:
 			continue   # (an elite with its name up shows its health along the name pill)
+		if en.elite and en.elite_up:
+			continue   # (766 review fix 1: an elite's own mark carries its health)
 		var b: HealthBar = en._bar
 		if cam.is_position_behind(b.global_position):
 			continue
@@ -244,6 +277,22 @@ func _gather_bars(cam: Camera3D, out: Array) -> void:
 func _paint(m: Mark) -> void:
 	var r := m.rect
 	match m.kind:
+		"elite":
+			# the kind's picture in a disc ringed with its colour
+			var c := Vector2(r.position.x + ELITE_H * 0.5, r.get_center().y)
+			_canvas.draw_circle(c, ELITE_H * 0.5 + 1.0, Color(Hud.INK, 0.9 * m.alpha))
+			_canvas.draw_circle(c, ELITE_H * 0.5 - 1.0, Color(m.col, 0.95 * m.alpha))
+			_canvas.draw_circle(c, ELITE_H * 0.5 - 3.0, Color(0.06, 0.03, 0.09, 0.95 * m.alpha))
+			if m.icon != null:
+				var s := ELITE_H - 6.0
+				_canvas.draw_texture_rect(m.icon, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(1, 1, 1, m.alpha))
+			# a gold-framed bar, a little taller than a skeleton's
+			var b := Rect2(r.position.x + ELITE_H + 3.0, r.get_center().y - 6.5, r.size.x - ELITE_H - 3.0, 13.0)
+			_canvas.draw_rect(b.grow(1.0), Color(Hud.INK, 0.9 * m.alpha))
+			_canvas.draw_rect(b, Color(1.0, 0.8, 0.32, m.alpha))
+			var inner := b.grow(-2.0)
+			_canvas.draw_rect(inner, Color(0.08, 0.03, 0.06, m.alpha))
+			_canvas.draw_rect(Rect2(inner.position, Vector2(inner.size.x * m.fill, inner.size.y)), Color(1.0, 0.25, 0.22, m.alpha))
 		"bar":
 			var ink := Color(Hud.INK, 0.85 * m.alpha)
 			_canvas.draw_rect(r, ink)

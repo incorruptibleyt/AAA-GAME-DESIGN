@@ -233,9 +233,23 @@ static var _foe_rimmed := {}
 const FOE_RIM := Color(0.78, 0.86, 1.0, 0.55)
 const FOE_RIM_POWER := 2.6
 
+## (766 review fix 1, "enemy contrast on floors 6, 8, 9, 10 and 12 is below a polished
+## game": the bone light on a skeleton's edge is stronger and a little wider in the dark
+## places (the Ember/Furnace catacomb, Drowned Vault, Library, Foundry, Abyss).
+const DARK_PLACES := ["Ember Catacomb", "Drowned Vault", "Whispering Library", "Clockwork Foundry", "Starfall Abyss"]
+static var _foe_rim_dark := false
+
+static func foe_rim_place(place: String) -> void:
+	_foe_rim_dark = place in DARK_PLACES
+	if _foe_rim != null:
+		_foe_rim.set_shader_parameter("rim", Color(FOE_RIM, 0.85 if _foe_rim_dark else FOE_RIM.a))
+		_foe_rim.set_shader_parameter("power", 2.2 if _foe_rim_dark else FOE_RIM_POWER)
+
+
 func _with_foe_rim(inner: Material) -> Material:
 	if _foe_rim == null:
 		_foe_rim = rim_material(FOE_RIM, FOE_RIM_POWER)
+		foe_rim_place("Starfall Abyss" if _foe_rim_dark else "")
 	if inner == null:
 		return _foe_rim
 	if not _foe_rimmed.has(inner):
