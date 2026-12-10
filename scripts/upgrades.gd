@@ -63,7 +63,7 @@ const LIST := [
 	# 8): two of each hero's three were plain number bumps (Nimble, Backstab, Bulwark, Broad
 	# Swing, Bloodlust, Heavy Axes, Volatile Orbs, Arcane Flow). Now each one changes how that
 	# hero's own attack works (see hero.gd and projectile.gd).
-	{"id": "shadowstep", "hero": "rogue", "family": "bone", "rarity": "rare", "title": "Shadow Step", "text": "Your dash leaves a shadow that throws knives", "max": 1},
+	{"id": "shadowstep", "hero": "rogue", "family": "bone", "rarity": "rare", "title": "Shadow Step", "text": "Dash leaves a knife-throwing shadow", "max": 1},
 	{"id": "ricochet", "hero": "rogue", "family": "bolt", "rarity": "rare", "title": "Ricochet", "text": "Your shots hop on to {0} more foe", "n": [1], "max": 2},
 	{"id": "quiver", "hero": "rogue", "family": "bolt", "rarity": "epic", "title": "Shadow Quiver", "text": "Volley knives fly back and cut", "max": 1},
 	{"id": "riposte", "hero": "knight", "family": "bone", "rarity": "rare", "title": "Riposte", "text": "Blocking throws a sword wave", "max": 1},
