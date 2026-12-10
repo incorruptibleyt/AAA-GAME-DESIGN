@@ -241,7 +241,9 @@ func open_hero(cfg: ConfigFile, id: String) -> void:
 	if not again:
 		_slot = "new" if not _new.is_empty() else "outfit"
 	_new_tab.visible = not _new.is_empty()
-	_new_tab.text = "NEW\n%d" % _new.size()
+	# (766 review fix 5: the count is the cards on the NEW tab, the new dyes one card of them)
+	var news := HeroStyle.items(id).filter(_is_new)
+	_new_tab.text = "NEW\n%d" % HeroStyle.new_cards(news, id)
 	# Six tabs fit the row at a smaller size; a slot with new looks has a gold name.
 	for k: String in _tabs:
 		var n := 0
@@ -452,13 +454,19 @@ func _show_preview() -> void:
 			_note.text = "Trying on: %s  ·  Mastery level %d to wear it" % [HeroStyle.item_label(_id, slot, key), lv]
 			_note.label_settings.font_color = Color(1.0, 0.72, 0.45)
 			return
+	_rest_note()
+
+
+## The line under the hero while nothing is being tried on.
+func _rest_note() -> void:
 	var mastery := HeroStyle.items(_id).filter(func(it: Dictionary) -> bool: return HeroStyle.is_mastery(it))
 	var got := mastery.filter(func(it: Dictionary) -> bool: return it.level <= _level).size()
 	var all := mastery.size()
 	# ("Mastery looks": Feat, Bone Drop, Bazaar and Pass looks are not in this count, and
 	# "40 of 40 looks unlocked" stood over locked cards.)
 	_note.text = "Mastery level %d  ·  %d of %d Mastery looks" % [_level, got, all]
-	if not _new.is_empty():
+	# (40-critic review of 766, fix 5: "'New looks waiting!' sits on every tab"): on the NEW tab only.
+	if not _new.is_empty() and _slot == "new":
 		_note.text = "New looks waiting!  Tap one to wear it"   # (v439: the count is on the NEW tab)
 	_note.label_settings.font_color = Hud.GOLD
 
@@ -500,7 +508,9 @@ func _show_tab(slot: String, to_top := false) -> void:
 	for i in list.size():
 		var it: Dictionary = list[i]
 		var rank := 3
-		if _is_new(it):
+		if HeroStyle.is_blank(it):
+			rank = -2   # (766 review fix 5: "No aura" sat fourth in its grid) taking a look off comes first
+		elif _is_new(it):
 			rank = -1   # new looks first on their own slot's tab too
 		elif _got(it):
 			rank = 0
@@ -516,12 +526,23 @@ func _show_tab(slot: String, to_top := false) -> void:
 	if slot == "outfit":
 		dyes = list.filter(func(it: Dictionary) -> bool: return not _is_sculpt(it))
 		list = list.filter(_is_sculpt)
+	# (40-critic review of 766, fix 5: "the NEW tab calls Velvet, Forest and Midnight OUTFIT,
+	# three cards of one body"): on the NEW tab the new dyes fold into one card that opens
+	# the dye panel.
+	var new_dyes: Array = []
+	if slot == "new":
+		new_dyes = list.filter(func(it: Dictionary) -> bool: return HeroStyle.is_dye(_id, str(it.slot), str(it.key)))
+		list = list.filter(func(it: Dictionary) -> bool: return not HeroStyle.is_dye(_id, str(it.slot), str(it.key)))
 	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return order[x.key] < order[y.key])
 	for it: Dictionary in list:
 		_grid.add_child(_card(it))
+	if not new_dyes.is_empty():
+		_grid.add_child(_dye_card(new_dyes))
 	if not dyes.is_empty():
 		_dye_panel = _dyes(dyes)
 		_list.add_child(_dye_panel)
+	if _preview == _picks:
+		_rest_note()
 	_scroll.scroll_vertical = 0 if to_top else keep
 	if not to_top and keep > 0:
 		_keep_scroll(keep)
@@ -827,6 +848,70 @@ func _dyes(items: Array) -> Control:
 		for it: Dictionary in those:
 			flow.add_child(_dot(it))
 	return panel
+
+
+## (40-critic review of 766, fix 5): the NEW tab's one card for all the hero's new dyes:
+## their colours as round swatches, "3 NEW DYES", and a tap that opens the dye panel.
+func _dye_card(items: Array) -> Button:
+	var b := Hud.button("", 16, Color(0.13, 0.1, 0.17, 0.97), Hud.GOLD)
+	b.custom_minimum_size = Vector2(0, 180)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	(b.get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(2)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Hud.full(v)
+	v.offset_top = 8
+	v.offset_bottom = -6
+	v.offset_left = 6
+	v.offset_right = -6
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 2)
+	b.add_child(v)
+	var flow := HFlowContainer.new()
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 4)
+	v.add_child(flow)
+	var side := 44.0 if items.size() <= 3 else 36.0
+	for it: Dictionary in items.slice(0, 6):
+		var sw := Swatch.new()
+		sw.symbol_only = true
+		sw.custom_minimum_size = Vector2(side, side)
+		sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sw.setup(_id, "outfit", str(it.key), _base)
+		flow.add_child(sw)
+	var n := items.size()
+	var name_l := Hud.label("1 NEW DYE" if n == 1 else "%d NEW DYES" % n, 16, TEXT)
+	name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.add_child(name_l)
+	var names := Hud.label(", ".join(items.slice(0, 3).map(func(it: Dictionary) -> String: return str(it.name).trim_suffix(" Garb"))) + (" ..." if n > 3 else ""), 13, DIM)
+	names.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	names.max_lines_visible = 2
+	v.add_child(names)
+	v.add_child(Hud.label("DYE", 13, Color(1, 0.85, 0.55)))
+	var wb: WeakRef = weakref(b)
+	var wv: WeakRef = weakref(v)
+	(func():
+		var cb: Button = wb.get_ref()
+		var cv: Control = wv.get_ref()
+		if cb != null and cv != null:
+			cb.custom_minimum_size.y = maxf(180.0, cv.get_combined_minimum_size().y + 16.0)).call_deferred()
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.button_down.connect(func(): _down_at = _scroll.scroll_vertical)
+	b.pressed.connect(func():
+		if absi(_scroll.scroll_vertical - _down_at) <= 6:
+			_show_tab("outfit", true)
+			_scroll_to_dyes())
+	return b
+
+
+## Down to the dye panel once the outfit tab is laid out.
+func _scroll_to_dyes() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(_scroll) and _dye_panel != null and is_instance_valid(_dye_panel):
+		_scroll.scroll_vertical = maxi(0, int(_dye_panel.position.y) - 6)
 
 
 func _dot(it: Dictionary) -> Control:

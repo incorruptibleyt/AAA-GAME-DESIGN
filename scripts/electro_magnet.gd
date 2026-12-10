@@ -141,7 +141,7 @@ func _process(delta: float) -> void:
 				Sfx.play("beam", 0.3, 0.6)
 				if not _said:
 					_said = true
-					Game.danger_warn("magnet", "MAGNET!", "MAGNET: it pulls you in and bends your shots!", BLUE)
+					Game.danger_warn("magnet", "MAGNET!", "MAGNET: it pulls you in and bends your %s!" % Heroes.flying(Upgrades._hero_id(), true), BLUE)
 		if _t >= OFF:
 			_t = 0.0
 			_on = true

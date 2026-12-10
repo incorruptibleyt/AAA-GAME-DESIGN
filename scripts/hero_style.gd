@@ -586,6 +586,10 @@ static func item_label(id: String, slot: String, key: String) -> String:
 	var n := item_name(id, slot, key)
 	match slot:
 		"outfit":
+			# (40-critic review of 766, fix 5: a recolour of the hero's own garb is a dye,
+			# in the unlock pop-ups too, not an "outfit")
+			if is_dye(id, slot, key):
+				return n.trim_suffix(" Garb") + " dye"
 			# (v536, review of 519 fix 8: outfits that share a glow's or aura's name are
 			# "... Garb", so a Style row never shows two tiles both called "Legend")
 			return n if n.ends_with(" Garb") else n + " outfit"
@@ -679,14 +683,46 @@ static func migrate_seen(cfg: ConfigFile) -> bool:
 	return true
 
 
+## (40-critic review of 766, fix 5: ""Bare head" and "No aura" are counted as new looks"): a
+## look that takes something off rather than putting something on. It is never new.
+static func is_blank(it: Dictionary) -> bool:
+	return str(it.key) == "" or (str(it.slot) == "head" and str(it.key) == "bare")
+
+
+## (40-critic review of 766, fix 5: "the NEW tab still calls recolours OUTFIT"): an outfit
+## that is the hero's own garb in another colour, with no sculpt of its own, is a dye. With no
+## hero (`id` ""), a dye on every hero.
+static func is_dye(id: String, slot: String, key: String) -> bool:
+	if slot != "outfit" or key == "":
+		return false
+	if id != "":
+		return not HeroSculpt.has_outfit(id, key)
+	for h: Dictionary in Heroes.LIST:
+		if HeroSculpt.has_outfit(str(h.id), key):
+			return false
+	return true
+
+
 ## The looks hero `id` owns and hasn't been shown on the Style screen yet.
 static func new_looks(cfg: ConfigFile, id: String) -> Array:
 	var seen := _seen(cfg)
 	var out := []
 	for it: Dictionary in items(id):
-		if it.key != "" and not seen.has(_seen_id(id, it)) and has_look(cfg, id, it.slot, it.key):
+		if not is_blank(it) and not seen.has(_seen_id(id, it)) and has_look(cfg, id, it.slot, it.key):
 			out.append(it)
 	return out
+
+
+## How many cards hero `id`'s new looks make on the NEW tab: new dyes fold into one card.
+static func new_cards(looks: Array, id: String) -> int:
+	var n := 0
+	var dye := false
+	for it: Dictionary in looks:
+		if is_dye(id, str(it.slot), str(it.key)):
+			dye = true
+		else:
+			n += 1
+	return n + (1 if dye else 0)
 
 
 ## How many different new looks the unlocked heroes have between them. A look every hero
@@ -699,14 +735,15 @@ static func new_count_all(cfg: ConfigFile) -> int:
 			continue
 		for it: Dictionary in items(h.id):
 			var k := _seen_id(h.id, it)
-			if it.key != "" and not seen.has(k) and not fresh.has(k) and has_look(cfg, h.id, it.slot, it.key):
-				fresh[k] = true
+			if not is_blank(it) and not seen.has(k) and has_look(cfg, h.id, it.slot, it.key):
+				# (766 review fix 5: a hero's new dyes are one card on the NEW tab, so one look here)
+				fresh["%s/dyes" % h.id if is_dye(h.id, it.slot, it.key) else k] = true
 	return fresh.size()
 
 
 ## How many new looks hero `id` has (the STYLE button, the NEW LOOKS tags).
 static func unseen(cfg: ConfigFile, id: String) -> int:
-	return new_looks(cfg, id).size()
+	return new_cards(new_looks(cfg, id), id)
 
 
 ## Hero `id`'s Style screen has shown its new looks: they are new no longer.

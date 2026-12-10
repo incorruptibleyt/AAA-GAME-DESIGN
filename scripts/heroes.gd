@@ -160,6 +160,18 @@ const VERB := {"rogue": "shoot", "knight": "swing", "barbarian": "throw", "mage"
 const SHOT := {"knight": ["wave", "waves"], "barbarian": ["axe", "axes"], "mage": ["orb", "orbs"], "warden": ["lash", "lashes"]}
 
 
+## (40-critic review of 766, fix 5: "enemy tips still talk about shots to heroes who don't
+## shoot": Sir Bram read "MINE GAS: any shot blows it up"): the part of hero `id`'s attack that
+## flies, the part that lights mine gas and that a magnet bends ("any shot", "shots").
+const FLYING := {"rogue": ["any shot", "shots"], "knight": ["a sword wave", "sword waves"],
+	"barbarian": ["a thrown axe", "thrown axes"], "mage": ["any orb", "orbs"],
+	"warden": ["a long chain throw", "long chain throws"]}
+
+
+static func flying(id: String, many := false) -> String:
+	return str(FLYING.get(id, FLYING.rogue)[1 if many else 0])
+
+
 static func verb(id: String) -> String:
 	return str(VERB.get(id, "shoot"))
 

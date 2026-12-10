@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10e"
+const BUILD := "2026-12-10f"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -579,7 +579,7 @@ const MEET_LINES := {
 	"VoidWalker": "VOID WALKER: steps out of a rift by you. Get away!",
 	"ClockworkSkeleton": "CLOCKWORK SKELETON: charges, then stops to wind up. Hit it then!",
 	"HushKeeper": "HUSH KEEPER: its circle silences you. Step out!",
-	"GeodeGuard": "GEODE GUARD: blocks front shots. Hit its back!",
+	"GeodeGuard": "GEODE GUARD: blocks hits from the front. Hit its back!",   # (766 review fix 5: "hits", it blocks a sword or a chain too)
 	"TombMummy": "TOMB MUMMY: its bandage reels you in. DASH free!",
 	"InkDouble": "INK DOUBLE: mirrors your steps. Break it!",
 	"Bloodbat": "BLOODBATS: swoop along a strip. Dash through!",
@@ -650,7 +650,7 @@ func death_tip() -> String:
 	elif "Rolling shelves" in name:
 		tip = "When a bookcase's books rattle, it rolls along its rails. Keep off the rails, or hide behind it."
 	elif "Mine gas" in name:
-		tip = "Mine gas blows up when a shot flies through it. Step out the moment it flashes bright and swells."
+		tip = "Mine gas blows up when %s flies through it. Step out the moment it flashes bright and swells." % Heroes.flying(Upgrades._hero_id())
 	elif "Quicksand" in name:
 		tip = "Quicksand drags you in: walk or dash out, and lead skeletons across it."
 	elif "Archivist" in name:
@@ -668,7 +668,7 @@ func death_tip() -> String:
 	elif "Star Eater" in name:
 		tip = "Stand inside the constellation, not on its lines. Dash out of the star's pull."
 	elif "Geode" in name:
-		tip = "Its geode blocks shots from the front. Walk round it and hit its side or back."
+		tip = "Its geode blocks hits from the front. Walk round it and hit its side or back."
 	elif "Hush" in name:
 		tip = "You can't attack inside its circle of letters. Step out first, then fight."
 	elif "Clockwork" in name:

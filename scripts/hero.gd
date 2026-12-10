@@ -3666,7 +3666,7 @@ func storm_bounce(at: Vector3) -> void:
 		var push_dir := Vector3(to.x - from.x, 0.0, to.z - from.z)
 		b.take_damage(dmg, push_dir.normalized() if push_dir.length_squared() > 0.01 else Vector3.FORWARD, 2.0)
 	Sfx.play("zap", 0.45, 0.85)
-	Game._teach("storm_bounce", "STORM BOUNCE: bounced shots throw lightning!")
+	Game._teach("storm_bounce", Heroes.shot_words("STORM BOUNCE: bounced shots throw lightning!", hero_id))
 
 
 ## Spinning Bones (version 307): bone blades circling the hero in every fight, each cutting a
