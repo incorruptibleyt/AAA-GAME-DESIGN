@@ -423,7 +423,7 @@ var _end_tile_vals: Array = []   # [value Label, note Label] per tile
 var _end_after: Label   # the lines under the tiles (tips, unlocks)
 var _end_extras: HFlowContainer   # SEE NEW LOOKS, OPEN BONE DROP and SHARE, side by side (v389: wraps)
 var _tile_of := {}   # tally line index -> tile index (this end screen)
-const END_TILES := {"Time": "TIME", "Skeletons destroyed": "SKELETONS", "Coins this run": "COINS", "Coins kept": "COINS KEPT", "Bone Road": "BONES"}
+const END_TILES := {"Time": "TIME", "Skeletons destroyed": "SKELETONS", "Coins this run": "COINS", "Coins kept": "COINS KEPT", "Bone Road": "BONES", "Best chain": "BEST CHAIN"}
 var _title_heroes: Control
 var _title_armory: Control
 var _title_lock: Label
@@ -4198,26 +4198,56 @@ func _fill_pause_run() -> void:
 		_pause_bless.remove_child(c)
 		c.queue_free()
 	var taken: Dictionary = Game._taken
+	# Round-2 review fix 5 ("a build list you can see"): each blessing with its name (and how
+	# many), two to a row, so the build reads as words and not a row of small badges. Past
+	# PAUSE_NAMED kinds the rest are badges only, so a long endless run still fits.
+	var named := taken.size() <= PAUSE_NAMED
+	var half := PAUSE_ENTRY_W
 	for id in taken:
 		var u := Upgrades.get_def(str(id))
 		if u.is_empty():
 			continue
-		var holder := Control.new()
+		var holder := HBoxContainer.new()
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.custom_minimum_size = Vector2(40, 40)
+		holder.add_theme_constant_override("separation", 4)
+		var pic := Control.new()
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.custom_minimum_size = Vector2(31, 31) if named else Vector2(40, 40)
 		var ic := BlessingIcon.new()
 		ic.show_for(u)
-		ic.scale = Vector2(0.62, 0.62)
-		holder.add_child(ic)
-		if int(taken[id]) > 1:
+		ic.scale = Vector2(0.48, 0.48) if named else Vector2(0.62, 0.62)
+		pic.add_child(ic)
+		holder.add_child(pic)
+		var many := int(taken[id]) > 1
+		if named:
+			holder.custom_minimum_size.x = half
+			var nm := label(Upgrades.title_of(u) + (" x%d" % int(taken[id]) if many else ""), 16, Color(0.95, 0.92, 0.84), HORIZONTAL_ALIGNMENT_LEFT)
+			nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+			nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nm.clip_text = true
+			holder.add_child(nm)
+		elif many:
 			var n := label("x%d" % int(taken[id]), 13, Color.WHITE)
 			n.position = Vector2(20, 22)
 			n.size = Vector2(24, 18)
-			holder.add_child(n)
+			pic.add_child(n)
 		_pause_bless.add_child(holder)
 	var any := _pause_bless.get_child_count() > 0
 	_pause_bless.visible = any
-	_pause_bless_head.text = "YOUR BLESSINGS" if any else "No blessings yet: clear a room to choose one."
+	_pause_bless_head.text = ("YOUR BUILD  ·  %d BLESSINGS" % _count_taken(taken)) if any else "No blessings yet: clear a room to choose one."
+
+
+## Round-2 fix 5: up to this many kinds of blessing show with their names on the pause card.
+const PAUSE_NAMED := 10
+const PAUSE_ENTRY_W := 198.0   # two to a row on the run card
+
+
+static func _count_taken(taken: Dictionary) -> int:
+	var n := 0
+	for id in taken:
+		n += int(taken[id])
+	return n
 
 
 ## SEND FEEDBACK (pause menu and settings): testers type a note that goes to the

@@ -59,6 +59,10 @@ const LIST := [
 	{"id": "blaze_dash", "family": "flame", "rarity": "rare", "title": "Blazing Dash", "text": "Your dash leaves a trail of fire", "max": 1},
 	{"id": "phantom", "family": "bone", "rarity": "rare", "title": "Phantom Dash", "text": "Dash through foes to cut them", "max": 1},
 	{"id": "cold_snap", "family": "frost", "rarity": "rare", "title": "Cold Snap", "text": "Your special freezes foes nearby", "max": 1},
+	# Round-2 review fix 5 ("blessings that feed the chain and the dash"): the dash feeds the
+	# Chain, and the Chain feeds the dash (Game.perfect_dodge, Game.on_enemy_killed).
+	{"id": "chain_step", "family": "bone", "rarity": "rare", "title": "Chain Step", "text": "Perfect dashes give +{0} more Chain", "n": [0.5], "max": 2},
+	{"id": "hot_links", "family": "bolt", "rarity": "rare", "title": "Hot Links", "text": "Kills at Chain x{0}+ cut dash wait {1}%", "n": [2, 40], "max": 1},
 	# Hero blessings: only the named hero is offered these. Version 239 (whole-game review fix
 	# 8): two of each hero's three were plain number bumps (Nimble, Backstab, Bulwark, Broad
 	# Swing, Bloodlust, Heavy Axes, Volatile Orbs, Arcane Flow). Now each one changes how that
@@ -187,7 +191,7 @@ static func unlocked(u: Dictionary) -> bool:
 
 
 ## The cards that only do something when the hero dashes.
-const DASH_CARDS := ["blaze_dash", "phantom", "shadowstep", "moonstep"]
+const DASH_CARDS := ["blaze_dash", "phantom", "shadowstep", "moonstep", "chain_step", "hot_links"]
 
 
 ## What Vitality gives on this floor (see Game.heal_scale): 30 on floor 1, 54 on floor 5,

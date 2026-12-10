@@ -68,6 +68,7 @@ class Mark:
 	var fill := 1.0
 	var icon: Texture2D
 	var short := false
+	var edge := Color(0, 0, 0, 0)   # (round-2 fix 5: a hot line inside a number's ink edge)
 
 
 func _draw_marks() -> void:
@@ -193,6 +194,8 @@ func _gather_numbers(cam: Camera3D, out: Array) -> void:
 		m.kind = "hero" if mine else ("boss" if dn._boss else "num")
 		m.text = dn.text
 		m.col = Color(dn.modulate, 1.0)
+		if dn._hot > 0 and not dn._crit:
+			m.edge = DamageNumber.CHAIN_EDGE[dn._hot - 1]
 		# solid until the last quarter of its life, then a quick fade (never a grey ghost)
 		m.alpha = clampf(dn.modulate.a * 1.6, 0.0, 1.0)
 		m.px = clampf(NUM_PX * dn.scale.x, 14.0, 60.0 if dn._crit else 46.0)   # (v485: a crit may be bigger)
@@ -338,4 +341,7 @@ func _paint(m: Mark) -> void:
 			var drop := maxf(2.0, m.px * 0.09)
 			_canvas.draw_string_outline(_font, base + Vector2(drop * 0.5, drop), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE + 2, Color(0, 0, 0, 0.55 * m.alpha))
 			_canvas.draw_string_outline(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE, Color(Hud.INK, m.alpha))
+			if m.edge.a > 0.0:
+				# (round-2 fix 5: a hit made on a hot chain has a hot line between ink and white)
+				_canvas.draw_string_outline(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE - 2, Color(m.edge, m.alpha))
 			_canvas.draw_string(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), Color(m.col, m.alpha))

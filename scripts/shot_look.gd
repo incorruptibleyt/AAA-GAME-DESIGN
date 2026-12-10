@@ -857,7 +857,7 @@ static func danger(p: Projectile, r: float, height: float, style := "") -> Node3
 
 ## Builds a hero shot on `p`. `kind` is "bolt", "wave", "axe", "orb" or "shard".
 ## Returns the glow that flashes big as the shot leaves (a muzzle flash) and settles.
-static func hero(p: Projectile, kind: String, col: Color, size: float, _height: float, tint := Color(0, 0, 0, 0)) -> Node3D:
+static func hero(p: Projectile, kind: String, col: Color, size: float, _height: float, tint := Color(0, 0, 0, 0), hot := 0) -> Node3D:
 	_shaders()
 	# Version 402 (re-review of v400, fix 2): every hero shot is a chunky solid shape in the
 	# hero's own colour (`tint`, the colour of their ring) with a dark rim, about twice the
@@ -872,6 +872,14 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 	var sat := hero_sat(tint)
 	var glow_col := Color(sat.r, sat.g, sat.b, 0.5)
 	var glow := 3.2
+	if hot > 0 and HOT_WAKE.has(kind):
+		# Round-2 review fix 5 ("show the power"): from Chain x2 the shot drags a burning wake,
+		# wider than its own trail so ember edges show round the hero's colour; at a full chain
+		# it is longer and red-hot. Drawn first, under the shot's own trail.
+		var wk: Vector3 = HOT_WAKE[kind]
+		var wc := ChainSpine.wake_col(hot)
+		var lng := 1.0 if hot == 1 else 1.3
+		_tail(_put(p, _flat, hero_mat(K_TAIL, Color(wc.r, wc.g, wc.b, 0.8 if hot == 1 else 0.95)), Vector3(size * wk.x * (1.0 + 0.2 * hot), 1.0, size * wk.y * lng), Vector3(0, -0.01, size * wk.z * lng)))
 	match kind:
 		"wave":
 			# (The Knight's own bolt colour is the gold of the wave: a mastery color shows as is.)
@@ -929,6 +937,12 @@ static func hero(p: Projectile, kind: String, col: Color, size: float, _height: 
 	if glow <= 0.0:
 		return null
 	return _put(p, _card, hero_mat(K_GLOW, glow_col, true), Vector3(size * glow, size * glow, 1.0))
+
+
+## Round-2 fix 5: the burning wake per shot kind: width, length and how far back it sits
+## (in the shot's size, like its own trail).
+const HOT_WAKE := {"bolt": Vector3(4.4, 17.0, 12.0), "shard": Vector3(4.6, 11.0, 8.0), "orb": Vector3(6.0, 14.0, 7.6),
+		"wave": Vector3(7.5, 6.5, 4.4), "axe": Vector3(2.6, 4.6, 3.2)}
 
 
 static var _axe_scene: PackedScene

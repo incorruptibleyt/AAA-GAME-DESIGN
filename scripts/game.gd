@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10n"
+const BUILD := "2026-12-10o"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3435,7 +3435,8 @@ func perfect_dodge(pos: Vector3, big := true) -> void:
 	# A perfect dodge feeds the chain and resets its timer.
 	if chain_unlocked():
 		var before := chain
-		chain = minf(chain_max(), chain + (0.5 if big else 0.25))
+		var step := (0.5 if big else 0.25) + (Upgrades.num("chain_step") * int(hero.perks.get("chain_step", 0)) if hero else 0.0)   # Chain Step (round-2 fix 5)
+		chain = minf(chain_max(), chain + step)
 		_combo_left = chain_time()
 		hud.show_chain(chain)
 		if before < chain_max() and chain >= chain_max():
@@ -4825,6 +4826,24 @@ func _progress_lines(most := 2) -> String:
 	return out
 
 
+## Round-2 review fix 5: the run's skill on the end screen, "Best chain  x2.4  ·  Perfect
+## dashes  3" (the chain always with its decimal, so the tally shows it at once and never
+## counts "x0" up to "x3").
+func _skill_line() -> String:
+	if _rep.is_empty():
+		return ""
+	var best := float(_rep.get("best_chain", 1.0))
+	var perfect := int(_rep.get("perfect", 0)) if dash_unlocked() else 0
+	if best < 1.05 and perfect <= 0:
+		return ""   # (no chain and no perfect dash: an x1.0 tile says nothing)
+	# A BEST CHAIN tile beside TIME and SKELETONS where there is room (Hud.END_TILES), its
+	# perfect dashes the small note under it; a plain line under the tiles where there isn't.
+	var out := "\nBest chain  x%.1f" % best
+	if perfect > 0:
+		out += "  (%d perfect dash%s)" % [perfect, "" if perfect == 1 else "es"]
+	return out
+
+
 ## The end screen's lines for the goals finished this time, then cleared.
 func _today_lines() -> String:
 	if _today_done.is_empty():
@@ -5873,6 +5892,8 @@ func on_enemy_died(e: Enemy) -> void:
 		# (759 fix 5: the tutorial's first rooms grow it faster, so a new player sees it climb)
 		chain = minf(chain_max(), chain + (0.3 if e.elite else (0.25 if ftue_room() <= TUTORIAL_ROOMS else 0.1)))
 	score += roundi(_kill_points(e) * chain * _score_mult)
+	if hero and not hero.dead and hero.perks.has("hot_links") and chain >= Upgrades.num("hot_links") - 0.01:
+		hero.hasten_dash(Upgrades.pct("hot_links", 1))   # Hot Links (round-2 fix 5): the Chain feeds the dash
 	_feat_check()
 	# Ossuary: hitting Chain x2 recharges a Bone Ward.
 	if hero and hero.perks.has("ossuary") and before < Upgrades.num("ossuary") and chain >= Upgrades.num("ossuary") and hero.ward < hero.ward_max:
@@ -6710,7 +6731,7 @@ func _win() -> void:
 		hud.end_hero_def = HeroStyle.styled(_load_save(), Heroes.get_hero(hero.hero_id))   # v388: the hero cheers on the win screen
 		if str(drop.get("kind", "")) == "look" and str(drop.get("hero", "")) == hero.hero_id:
 			hud.end_hero_def = drop.preview   # (v688: in the look the chest just gave)
-	hud.show_end(true, true, "%s\n\nTime  %s\nSkeletons destroyed  %d\nCoins this run  %s%s\nBone Road  +%d bones%s" % [fallen, _format_time(_run_time), _kills, Hud.thousands(run_coins), _heroic_tag(), bones, extra],
+	hud.show_end(true, true, "%s\n\nTime  %s\nSkeletons destroyed  %d\nCoins this run  %s%s\nBone Road  +%d bones%s%s" % [fallen, _format_time(_run_time), _kills, Hud.thousands(run_coins), _heroic_tag(), bones, _skill_line(), extra],
 		tap, false, score, best, offer)
 	if _dive_done:
 		hud.set_offer_back("BACK TO TITLE")   # (nothing of the dive is saved)
@@ -6839,7 +6860,7 @@ func on_hero_died() -> void:
 		why = "\n\n" + _dive_text(false) + why
 		again = dive_ready()   # TRY AGAIN only while the Free Dive is still there
 	hud.end_hide_best = _side_run()
-	hud.show_end(true, false, "You fell in %s.%s\n\nTime  %s\nSkeletons destroyed  %d\n%s" % [where, why, _format_time(_run_time), _kills, coin_line],
+	hud.show_end(true, false, "You fell in %s.%s\n\nTime  %s\nSkeletons destroyed  %d%s\n%s" % [where, why, _format_time(_run_time), _kills, _skill_line(), coin_line],
 		"Tap to try again" if again or not dive else "Tap to return to the title", again, score, best)
 	hud.show_mastery(mastery)
 	hud.set_retry_floor(_retry_floor() if again else 1)

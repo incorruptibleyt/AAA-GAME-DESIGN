@@ -174,7 +174,9 @@ static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd
 		if col.s < 0.25 or minf(dh, 1.0 - dh) < 0.09:
 			tint = Game.hero.shot_tint
 		tint = ShotLook.floor_safe(tint)   # (v725: off the floor's own colour)
-	var key := "h%s|%s|%s|%.3f" % [style, col.to_html(), tint.to_html(), size] if hero_shot else "u%s|%.3f|%.1f" % [style, size, origin.y]
+	# (Round-2 review fix 5: from Chain x2 a hero's shot flies with a burning wake)
+	var hot := ChainSpine.tier(Game.chain) if hero_shot and style != "volley" else 0
+	var key := "h%s|%s|%s|%.3f|%d" % [style, col.to_html(), tint.to_html(), size, hot] if hero_shot else "u%s|%.3f|%.1f" % [style, size, origin.y]
 	if hero_shot and style == "axe" and Game.hero:
 		# (Dec 9: the thrown axe is the one he holds, so a new look's axe is a new shot look)
 		var ha := Game.hero.held_axe()
@@ -205,7 +207,7 @@ static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd
 	p._mark_col = ShotLook.hero_sat(tint) if hero_shot else DANGER
 	if fresh:
 		if hero_shot:
-			p._glow = ShotLook.hero(p, style, col, size, origin.y, tint)
+			p._glow = ShotLook.hero(p, style, col, size, origin.y, tint, hot)
 			if p._glow:
 				p._glow_size = p._glow.scale.x
 			for c in p.get_children():

@@ -646,6 +646,12 @@ func dash_ready() -> bool:
 	return _dash_cooldown <= 0.0
 
 
+## Hot Links (round-2 fix 5): a kill takes `share` of the whole wait off the dash's wait.
+func hasten_dash(share: float) -> void:
+	if _dash_cooldown > 0.0:
+		_dash_cooldown = maxf(0.0, _dash_cooldown - dash_cooldown_time * share)
+
+
 ## Start a dash along `dir` (on the floor). Does nothing while it's recharging.
 func dash(dir: Vector3) -> void:
 	dir.y = 0.0
@@ -3213,7 +3219,7 @@ func _hook(fwd: Vector3) -> void:
 func _cutting_wind(fwd: Vector3, col: Color, cut: Array[Actor]) -> void:
 	var origin := global_position + Vector3.UP * 1.1 + fwd * 0.9
 	var w := Projectile.fire(Team.HERO, origin, fwd, damage * WIND_SHARE * pow(twin_gain(), front_bolts - 1) * Game.chain_damage(),
-		bolt_speed * 1.15, col.lerp(Color.WHITE, 0.25), bolt_size * 1.7)
+		bolt_speed * 1.15, col.lerp(Color.WHITE, 0.25), ChainSpine.shot_size(bolt_size * 1.7, ChainSpine.tier(Game.chain)))
 	w.radius = bolt_size * 3.2   # it hits as wide as it looks (a plain wave is a narrow one)
 	w.pierce = 99
 	w.life = WIND_LIFE
@@ -3437,7 +3443,12 @@ func front_share() -> float:
 
 
 func _fire(origin: Vector3, d: Vector3, col: Color, share := 1.0, boost := 0.0) -> void:
-	var p := Projectile.fire(Team.HERO, origin, d, damage * share * (1.0 + 1.2 * boost) * Game.chain_damage(), bolt_speed * (1.0 - 0.25 * boost), col, bolt_size * (1.0 + 0.9 * boost))
+	# (Round-2 review fix 5: the shot shows the chain, a size up and warmer from x2, bigger and
+	# ember at a full chain. It hits as wide as before: only the look grows.)
+	var t := ChainSpine.tier(Game.chain)
+	var reach := bolt_size * (1.0 + 0.9 * boost)
+	var p := Projectile.fire(Team.HERO, origin, d, damage * share * (1.0 + 1.2 * boost) * Game.chain_damage(), bolt_speed * (1.0 - 0.25 * boost), col, ChainSpine.shot_size(reach, t))
+	p.radius = reach
 	p.pierce = pierce
 	p.push = bolt_push * (1.0 + boost)
 	p.splash = splash * (1.0 + 0.7 * boost)
@@ -3976,6 +3987,13 @@ void fragment() { ALBEDO = col.rgb; ALPHA = texture(tex, UV).a * k; }
 	_rings.append(_find_ring)
 
 
+## Round-2 fix 5: how far the hero's edge has warmed for the chain (0 below x2, 0.5 from x2,
+## 1 at a full chain), and the embers that rise off the hero at a full chain.
+var _chain_k := 0.0
+var _ember_t := 0.0
+const CHAIN_EMBER_EVERY := 0.16
+
+
 func _update_find_ring(delta: float) -> void:
 	if _find_ring == null:
 		return
@@ -3992,7 +4010,14 @@ func _update_find_ring(delta: float) -> void:
 	if visual != null:
 		_star_k = move_toward(_star_k, 1.0 if _star_left > 0.0 else 0.0, delta * (8.0 if _star_left > 0.0 else 2.5))
 		_star_left = maxf(_star_left - delta, 0.0)
-		visual.you_rim_k(_find_k, _star_k)   # (v501: the white-gold edge burns brighter in a crowd)
+		# (Round-2 review fix 5: the edge warms toward ember from Chain x2 and burns at a full chain)
+		_chain_k = move_toward(_chain_k, ChainSpine.tier(Game.chain) * 0.5 if Game.state == Game.State.PLAYING else 0.0, delta * 3.0)
+		visual.you_rim_k(_find_k, _star_k, _chain_k)   # (v501: the white-gold edge burns brighter in a crowd)
+		if _chain_k > 0.9 and not dead:
+			_ember_t -= delta
+			if _ember_t <= 0.0:
+				_ember_t = CHAIN_EMBER_EVERY
+				Fx.magic(global_position + Vector3(randf_range(-0.35, 0.35), randf_range(0.5, 1.6), randf_range(-0.35, 0.35)), ChainSpine.EMBER, 2)
 	if _you_disc != null:
 		_you_disc.visible = Game.state == Game.State.PLAYING and Game._lobby < 0.5 and not dead
 		(_you_disc.material_override as StandardMaterial3D).albedo_color.a = lerpf(0.55, 0.8, _find_k)

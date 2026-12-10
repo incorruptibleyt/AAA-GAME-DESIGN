@@ -211,6 +211,9 @@ const YOU_RIM_K := Vector2(0.7, 0.95)
 const YOU_RIM_POWER := 2.4
 ## (745 review fix 1) The edge during the hero's own special: strength, power (lower = wider).
 const STAR_RIM := Vector2(1.05, 2.1)
+## Round-2 fix 5: the edge's colour and width at a full chain (ChainSpine.EMBER).
+const CHAIN_RIM := Color(1.0, 0.56, 0.22)
+const CHAIN_RIM_POWER := 1.9
 var _you_rim: ShaderMaterial
 var _you_rimmed := {}
 
@@ -309,13 +312,17 @@ func _with_foe_rim(inner: Material) -> Material:
 
 
 ## How strong the white-gold edge burns (0..1).
-func you_rim_k(k: float, star := 0.0) -> void:
+func you_rim_k(k: float, star := 0.0, chain := 0.0) -> void:
 	if _you_rim != null:
 		# (745 review fix 1: `star` 0..1 while the hero's own special plays: a wider, hotter
 		# edge, so the hero stays the brightest thing inside their own blast)
-		var a := lerpf(YOU_RIM_K.x, YOU_RIM_K.y, clampf(k, 0.0, 1.0))
-		_you_rim.set_shader_parameter("rim", Color(YOU_RIM, lerpf(a, STAR_RIM.x, clampf(star, 0.0, 1.0))))
-		_you_rim.set_shader_parameter("power", lerpf(YOU_RIM_POWER, STAR_RIM.y, clampf(star, 0.0, 1.0)))
+		# (Round-2 review fix 5: `chain` 0..1, the Bone Chain from x2 to full: the edge warms to
+		# ember and burns a little stronger and wider, so a hot streak shows on the hero. Ember,
+		# not red: a red edge is a hurt.)
+		var c := clampf(chain, 0.0, 1.0)
+		var a := lerpf(YOU_RIM_K.x, YOU_RIM_K.y, clampf(k, 0.0, 1.0)) + 0.22 * c
+		_you_rim.set_shader_parameter("rim", Color(YOU_RIM.lerp(CHAIN_RIM, 0.75 * c), lerpf(a, STAR_RIM.x, clampf(star, 0.0, 1.0))))
+		_you_rim.set_shader_parameter("power", lerpf(lerpf(YOU_RIM_POWER, CHAIN_RIM_POWER, c), STAR_RIM.y, clampf(star, 0.0, 1.0)))
 
 
 ## Version 382: the hero's run marks on or off: the bright "this is you" line (off = the dark

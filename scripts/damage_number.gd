@@ -28,6 +28,7 @@ const MERGE_SPAN := 1.2
 var _age := 0.0
 var _shown := 0.0   # seconds since it first showed (never reset by a merge)
 var _size := 1.0
+var _hot := 0   # (round-2 fix 5: the chain's tier when it was hit: 1 = x2, 2 = full)
 var _total := 0.0
 var _prefix := ""
 var _rise := 0.0
@@ -161,6 +162,7 @@ static func _add(who: Actor, kind: String, amount: float, col: Color, prefix: St
 		n._off = HERO_OFFSET if who.team == Actor.Team.HERO else (BOSS_OFFSET if n._boss else OFFSET)
 		n._up = 0.0
 		n._crit = false
+		n._hot = 0
 		if n._boss:
 			n._size = BOSS_SIZE
 			# A boss on the right half of the screen gets its number on its left side.
@@ -175,11 +177,25 @@ static func _add(who: Actor, kind: String, amount: float, col: Color, prefix: St
 		n._keep_below_hud()   # (v434: placed under the HUD from its first frame, not the next)
 		n._key = key
 		_live[key] = n
+	if foe:
+		# Round-2 review fix 5 ("show the power"): from Chain x2 a hit's number is a size up on
+		# an ember edge, at a full chain bigger again on a red-hot edge, so the chain shows in
+		# the hits themselves. The number stays white (gold is a critical hit).
+		var t := ChainSpine.tier(Game.chain)
+		if t > 0:
+			n._hot = t
+			n._size = maxf(n._size, CHAIN_SIZE[t - 1] * (BOSS_SIZE if n._boss else 1.0))
 	if crit:
 		n.modulate = Color(1, 0.8, 0.12)
 		n._crit = true
 		n._size = maxf(n._size, 1.75 * (BOSS_SIZE if n._boss else 1.0))   # (v485: was 1.4, a crit hardly stood out)
 	n.text = n._prefix + str(maxi(1, roundi(n._total)))
+
+
+## Round-2 fix 5: a skeleton's hit number at Chain x2 and at a full chain: the hot line
+## inside its ink edge (drawn by WorldMarks) and its size.
+const CHAIN_EDGE := [ChainSpine.EMBER, Color(1.0, 0.36, 0.14)]
+const CHAIN_SIZE := [1.15, 1.3]
 
 
 ## A skeleton-damage number still adding up near `at` (the closest), or null.

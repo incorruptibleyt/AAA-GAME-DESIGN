@@ -37,6 +37,27 @@ var _halves: Array = []   # {p, v, rot, spin, col, life, side, rx, ry}
 ## reads as treasure"): bone-white, then ember orange, then red-hot. Never gold: gold is coins.
 const EMBER := Color(1.0, 0.56, 0.22)
 
+## Round-2 review fix 5 ("x2.4 looks like x1.0 on the hero"): the chain shows on the fight
+## itself in two steps: 1 from x2 (shots a size up and warm, the hero's edge warm, hit numbers
+## bigger), 2 from a full chain (shots bigger again and ember, embers off the hero).
+static func tier(m: float) -> int:
+	if m >= Game.CHAIN_FULL - 0.01:
+		return 2
+	return 1 if m >= 2.0 - 0.01 else 0
+
+
+## A hero shot's colour and size at chain tier `t` (see tier).
+## The burning wake behind a hero's shot at Chain x2 and, deeper, at a full chain. The shot
+## itself keeps the hero's own colour (a whole ember shot read as gold, and gold is coins),
+## and the wake stays orange, never the red-pink that marks danger.
+static func wake_col(t: int) -> Color:
+	return EMBER if t <= 1 else Color(1.0, 0.45, 0.16)
+
+
+static func shot_size(size: float, t: int) -> float:
+	return size * (1.0 if t <= 0 else (1.2 if t == 1 else 1.4))
+
+
 static func color_for(m: float) -> Color:
 	if m <= 1.5:
 		return BONE

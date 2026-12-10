@@ -110,6 +110,8 @@ func _draw() -> void:
 		"harvest": _scythe()
 		"ward": _shield()
 		"links": _chain()
+		"chain_step": _chain_step()
+		"hot_links": _hot_links()
 		"marrow": _spine()
 		"bounce": _bounce()
 		"spark": _spark()
@@ -474,6 +476,23 @@ func _chain() -> void:
 	_oval(Vector2(-10, 10), 7.5, 4.5, -PI / 4.0, 3.5)
 	_oval(Vector2(0, 0), 7.5, 2.5, PI / 4.0, 3.5)
 	_oval(Vector2(10, -10), 7.5, 4.5, -PI / 4.0, 3.5)
+
+
+func _chain_step() -> void:
+	# Chain Step (round-2 fix 5): a dash streak ending in two chain links.
+	for k in 3:
+		var y := -2.0 + k * 7.0
+		_ln(Vector2(-19, y + 6), Vector2(-5, y - 2), 2.5, Color(1, 1, 1, 0.75 - 0.2 * k))
+	_oval(Vector2(2, -2), 7.0, 4.0, -PI / 4.0, 3.5)
+	_oval(Vector2(11, -11), 7.0, 2.5, PI / 4.0, 3.5)
+
+
+func _hot_links() -> void:
+	# Hot Links (round-2 fix 5): an ember chain link and the dash arrow coming round again.
+	_oval(Vector2(-6, 6), 8.0, 4.5, -PI / 4.0, 3.5, ChainSpine.EMBER)
+	_arc(Vector2(4, -4), 12.0, -PI * 0.95, PI * 0.35, 3.5, Color.WHITE)
+	var tip := Vector2(4, -4) + Vector2(cos(PI * 0.35), sin(PI * 0.35)) * 12.0
+	_poly([tip + Vector2(5, -3), tip + Vector2(-4, -5), tip + Vector2(-1, 5)], Color.WHITE)
 
 
 func _spine() -> void:
