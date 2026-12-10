@@ -33,16 +33,23 @@ NIGHT = (24, 16, 38)
 # the sculpted heroes. Dec 10 2026 (766 review fix 3, "store shot 1 is a Pass hero; new players
 # start as Wren"): free things first (Wren on floor 3, the heroes, floor 3's boss), and every
 # shot of a Pass hero or a Pass place wears a small CRYPT PASS ribbon.
+# Dec 10 2026 (Archero 2 review fix 1, "the store hides the hook: 'No ads, pay once' is small text
+# on the last shot, 4 of 8 shots carry a CRYPT PASS stamp"): shot 1 says the fairness in big
+# words over a plain floor-1 fight; every fight is on a free floor with a free hero, so no shot
+# needs a stamp and the Pass has one shot of its own, the last; Frostfall's hall is shot 5 while
+# the event runs (Dec 11-24). No "free" in any picture (Google Play's rule for store images).
 SHOTS = [
+    ("fair", "NO ADS. NO ENERGY.", "No gacha. Plays offline.", False),
     ("combo", "CHAIN YOUR KILLS", "Keep the chain alive and hit harder", False),
-    ("heroes", "FIVE HEROES", "Four free, Hollis with the Crypt Pass", False),
+    ("heroes", "FIVE HEROES", "Earn them in play. Hollis comes with the Pass", False),
     ("boss", "FIGHT GIANT BOSSES", "Every place ends with its own boss", False),
-    ("special", "HUGE SPECIALS", "Meteor, Whirlwind, Shield Slam and more", True),
-    ("places", "TEN DEADLY PLACES", "Five free, five more with the Crypt Pass", True),
-    ("dodge", "DASH AND STRIKE BACK", "Read the warnings, dodge, hit hard", True),
-    ("chain", "LASH THE HORDE", "Hollis the Warden whips a whole pack", True),
+    ("frost", "FROSTFALL EVENT", "Hunt Krampus in the frozen hall", False),
+    ("special", "HUGE SPECIALS", "Meteor, Whirlwind, Shield Slam and more", False),
+    ("whirl", "SPIN THROUGH THE HORDE", "Bjorn's Whirlwind heals as it hits", False),
     ("pass", "THE CRYPT PASS", "Five more places, five more bosses", False),
 ]
+## After Frostfall (from Dec 25): shot 5 goes back to a free place (key "places").
+AFTER_EVENT = ("places", "DEADLY PLACES", "Every floor has its own traps and boss", False)
 
 
 def radial(size, inner, outer, center=(0.5, 0.5), radius=0.75):
@@ -141,6 +148,15 @@ def pass_ribbon(img, right, top):
     d.text((x0 + w // 2, y0 + h // 2 + 2), text, font=f, fill=GOLD, anchor="mm", stroke_width=2, stroke_fill=(40, 14, 60))
 
 
+def fit_font(path, text, size, width):
+    """The font at `size`, smaller until `text` fits in `width` pixels."""
+    f = ImageFont.truetype(path, size)
+    while size > 24 and ImageDraw.Draw(Image.new("RGB", (8, 8))).textlength(text, font=f) > width:
+        size -= 2
+        f = ImageFont.truetype(path, size)
+    return f
+
+
 def screenshot(path, caption, subcap, out, ribbon=False):
     w, h = 1080, 1920
     img = radial((w, h), (88, 40, 60), NIGHT, center=(0.5, 0.0), radius=1.0).convert("RGBA")
@@ -154,8 +170,8 @@ def screenshot(path, caption, subcap, out, ribbon=False):
     ImageDraw.Draw(frame).rounded_rectangle((0, 0, frame.width - 1, frame.height - 1), 52, fill=GOLD + (255,))
     img.alpha_composite(frame, ((w - frame.width) // 2, top - 8))
     img.paste(shot, ((w - sw) // 2, top), mask)
-    cap = ImageFont.truetype(FONT, 84 if len(caption) <= 18 else 72)
-    sub = ImageFont.truetype(FONT_BOLD, 44)
+    cap = fit_font(FONT, caption, 84 if len(caption) <= 18 else 72, w - 80)
+    sub = fit_font(FONT_BOLD, subcap, 44, w - 80)
     glow_text(img, (w // 2, 160), caption, cap, GOLD, glow=(110, 30, 10), glow_radius=14, anchor="mm", stroke=3)
     glow_text(img, (w // 2, 255), subcap, sub, (235, 230, 245), glow_radius=6, anchor="mm")
     if ribbon:
@@ -179,6 +195,9 @@ def main():
     for i, (k, cap, sub, ribbon) in enumerate(SHOTS, 1):
         if k in shots:
             screenshot(shots[k], cap, sub, os.path.join(out, "screenshot-%d.png" % i), ribbon)
+    k, cap, sub, ribbon = AFTER_EVENT
+    if k in picks:
+        screenshot(os.path.join(src, picks[k]), cap, sub, os.path.join(out, "screenshot-5-after-frostfall.png"), ribbon)
 
 
 if __name__ == "__main__":

@@ -6,11 +6,11 @@ Bone Chain: Dungeon Roguelite
 
 ## Short description (80 characters max)
 
-Dash through bullets and chain kills in a fast, one-thumb dungeon roguelite.
+Dash and chain kills in a one-thumb roguelite. No ads, no energy, plays offline.
 
 ## Full description (4000 characters max)
 
-Dash through danger. Chain your kills. Break the crypt.
+Dash through danger. Chain your kills. Break the crypt. No ads, no energy timers, no gacha.
 
 Bone Chain is a fast, one-thumb dungeon roguelite. Drag to move, lift your thumb to fire, and fight down through a crypt full of skeletons one room at a time. Every run is different, and every floor is harder than the last.
 
@@ -19,7 +19,6 @@ Bone Chain is a fast, one-thumb dungeon roguelite. Drag to move, lift your thumb
 • A new build every run from dozens of blessings
 • Perfect dodges that slow time and fire back for you
 • Progress you never lose: gold, upgrades, Mastery and 60+ looks
-• No ads, no energy timers, plays fully offline
 
 ★ GRAVE DASH
 • Flick your thumb to dash.
@@ -55,12 +54,12 @@ Bone Chain is a fast, one-thumb dungeon roguelite. Drag to move, lift your thumb
 
 ★ A CRYPT THAT FIGHTS BACK
 • Skeleton warriors, archers, mages, bombers, spitters, bone spiders and elites with their own moves.
-• Ten giant bosses that change at half health, from the Skeleton King to the Sand Pharaoh, the Archivist, the Forgemaster and the Star Eater.
-• Five free places to descend: the Bone Crypt, the Frozen Ossuary, the Ember Catacomb, the Glowcap Grotto and the Sandfall Tomb, each with its own ground, light, music and cover.
-• Skeletons with their own tricks, like Frost Wraiths that fire ice beams and Cinder Skeletons that leave fire behind them.
+• Ten giant bosses that change at half health, from the Skeleton King to the Star Eater.
+• Five free places: the Bone Crypt, Frozen Ossuary, Ember Catacomb, Glowcap Grotto and Sandfall Tomb, each with its own ground, light, music and cover.
 
 ★ A NEW CRYPT EVERY DAY
 • One Daily Crypt run a day: the same three floors for every player. Share how deep you went.
+• Play the Daily on any 5 days of a week to open the Week Chest.
 
 ★ EVENTS
 • Frostfall (Dec 11 - 24): a frozen hall where Blizzards sweep through, Krampus to hunt, and Snowflakes to win the Frostfall set.
@@ -77,8 +76,10 @@ The first five floors are free, with no ads. The one-time Crypt Pass opens the r
 ★ MADE FOR PHONES
 • One thumb, portrait mode.
 • Close any time and CONTINUE where the room started.
-• No account needed.
 • High, Medium and Low graphics settings for older phones.
+
+★ FOR PARENTS
+• One optional $4.99 purchase. No ads, no chat, no account needed, and it plays offline.
 
 How deep can you go?
 
@@ -104,17 +105,19 @@ This link is pinned to one saved version of the policy, so it keeps working even
 
 - App icon, 512 x 512: [icon-512.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-j5ioix/store/icon-512.png)
 - Feature graphic, 1024 x 500 (version 731, Dec 8 2026: painted cover of the 5 heroes and the Crypt King): [feature-1024x500.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/feature-1024x500.png)
-- Phone screenshots, 1080 x 1920, all 8 in this order (Dec 10 2026, version 770: free things first, and every shot of a Pass hero or a Pass place has a small CRYPT PASS ribbon. Upload all 8 again, in this order, in place of the old ones):
-    1. [screenshot-1.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-1.png): Chain your kills (Wren, the hero every new player starts with, at a full x3.0 chain on floor 3, a 606 hit)
-    2. [screenshot-2.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-2.png): Five heroes (Sir Bram, Bjorn, Quill, Wren; Hollis with the Crypt Pass)
-    3. [screenshot-3.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-3.png): Fight giant bosses (Bjorn against the Cinder Colossus, the boss of floor 3, free)
-    4. [screenshot-4.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-4.png): Huge specials (Quill's Meteor, a 1,559 hit at x2.8; CRYPT PASS ribbon: the Amethyst Mine is a Pass place)
-    5. [screenshot-5.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-5.png): Ten deadly places (Wren in the Amethyst Mine; CRYPT PASS ribbon)
-    6. [screenshot-6.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-6.png): Dash and strike back (Sir Bram against the Tidecaller; CRYPT PASS ribbon)
-    7. [screenshot-7.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-7.png): Lash the horde (Hollis the Warden's Chain Slam; CRYPT PASS ribbon)
-    8. [screenshot-8.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/screenshot-8.png): The Crypt Pass (the Pass page, with Hollis as the 5th hero)
+- Phone screenshots, 1080 x 1920, all 8 in this order (Dec 10 2026, Archero 2 review fix 1: the fair deal comes first in big words, every fight is a free hero on a free floor, and the Crypt Pass has one shot of its own, the last. Upload all 8 again, in this order, in place of the old ones):
+    1. [screenshot-1.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-1.png): No ads. No energy. (No gacha. Plays offline.) Wren on floor 1
+    2. [screenshot-2.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-2.png): Chain your kills (Wren at a full x3.0 chain on floor 3, a 606 hit)
+    3. [screenshot-3.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-3.png): Five heroes (earn them in play; Hollis comes with the Pass)
+    4. [screenshot-4.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-4.png): Fight giant bosses (Bjorn against the Cinder Colossus, the boss of floor 3)
+    5. [screenshot-5.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-5.png): Frostfall event (Wren in the frozen hall; Dec 11 to 24 only)
+    6. [screenshot-6.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-6.png): Huge specials (Quill's Meteor on floor 5)
+    7. [screenshot-7.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-7.png): Spin through the horde (Bjorn's Whirlwind on floor 4)
+    8. [screenshot-8.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-8.png): The Crypt Pass (the Pass page)
+- After Frostfall (from Dec 25): replace screenshot 5 with [screenshot-5-after-frostfall.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-5-after-frostfall.png): Deadly places (Quill on floor 4). Keep the other 7.
+- Preview video (Dec 10 2026), 20 seconds, 1080 x 1920, real game: [preview-video.mp4](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/preview-video.mp4). Google Play takes a YouTube link, not a file: upload it on the YouTube app (Public or Unlisted, not Private; no ads on it), copy its link, and paste it in Play Console: Grow users > Store presence > Store listings, open the main listing, Graphics, the Video box. Only the first 30 seconds play by themselves.
 
-The icon is made by tools/store/render_art.gd; the screenshots by tools/store/compose.py (shots from the autoplay robot at 1080x1920 with `bigshots shotgap=`, the heroes panel by tools/store/heroes5.py); the feature graphic by tools/store/feature_ai.py from store/src/cover_ai.jpg (Nano Banana 2.1 painting).
+The icon is made by tools/store/render_art.gd; the screenshots by tools/store/compose.py (shots from the autoplay robot at 1080x1920 with `bigshots shotgap=`, the heroes panel by tools/store/heroes5.py); the preview video by tools/store/make_video.py (robot runs filmed with Godot's Movie Maker); the feature graphic by tools/store/feature_ai.py from store/src/cover_ai.jpg (Nano Banana 2.1 painting).
 
 ## Frostfall event card (Grow users > Promotional content, Dec 9 2026)
 
