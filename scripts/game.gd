@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10k"
+const BUILD := "2026-12-10l"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -6984,7 +6984,7 @@ func _open_records() -> void:
 		["Best combo", "x%d" % combo if combo > 0 else "-"],
 		# (759 review fix 4) the longest Bone Chain, kept for the Feats since version 160
 		["Best Bone Chain", "x%.1f" % (Feats.best(cfg, "chain") / 10.0) if Feats.best(cfg, "chain") > 10 else "-"],
-		["Perfect dodges", Hud.thousands(perfect)],
+		["Perfect dashes", Hud.thousands(perfect)],
 		["Coins found", Hud.thousands(roundi(record(cfg, "coins")))],
 		["Daily Crypts played", str(dailies)],
 		["Bone Drops opened", Hud.thousands(int(cfg.get_value(Drops.SECTION, "opened", 0)))],
@@ -9273,7 +9273,7 @@ func _armory_rows() -> Array:
 			"cost": Deals.bazaar_price(cfg, bslot, bkey), "full": Bazaar.price(bslot, bkey), "deal": true,
 			"hero": on_id, "base": Heroes.get_hero(on_id), "preview": _bazaar_def(cfg, on_id, bslot, bkey),
 			"try": _bazaar_def(cfg, on_id, bslot, bkey),   # (766 review fix 3: on the Bazaar's shelf and in its stall now)
-			"from": "This week's Bazaar deal, %d%% off" % roundi(Deals.BACK_ROOM_OFF * 100.0), "from_color": Color(1.0, 0.75, 0.45)})
+			"from": "This week's back-room pick", "from_color": Color(1.0, 0.75, 0.45)})
 	return rows
 
 

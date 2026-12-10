@@ -38,11 +38,15 @@ NIGHT = (24, 16, 38)
 # words over a plain floor-1 fight; every fight is on a free floor with a free hero, so no shot
 # needs a stamp and the Pass has one shot of its own, the last; Frostfall's hall is shot 5 while
 # the event runs (Dec 11-24). No "free" in any picture (Google Play's rule for store images).
+# Round-2 Archero 2 review (Dec 10 2026): shot 1 was the calmest scene (x1.0, three
+# skeletons): the fair deal now sits on the x3.0 chain; lava showed twice, so the boss is the
+# Lich in the Frozen Ossuary; the Daily Crypt and its Week Chest get a shot ("the page never
+# shows the best come-back-tomorrow hook"); the Pass shot is a clean poster with no buttons.
 SHOTS = [
     ("fair", "NO ADS. NO ENERGY.", "No gacha. Plays offline.", False),
-    ("combo", "CHAIN YOUR KILLS", "Keep the chain alive and hit harder", False),
     ("heroes", "FIVE HEROES", "Earn them in play. Hollis comes with the Pass", False),
-    ("boss", "FIGHT GIANT BOSSES", "Every place ends with its own boss", False),
+    ("boss", "BRING DOWN THE BOSS", "Every place ends with its own boss", False),
+    ("daily", "A NEW CRYPT EVERY DAY", "Play 5 days a week to open the Week Chest", False),
     ("frost", "FROSTFALL EVENT", "Hunt Krampus in the frozen hall", False),
     ("special", "HUGE SPECIALS", "Meteor, Whirlwind, Shield Slam and more", False),
     ("whirl", "SPIN THROUGH THE HORDE", "Bjorn's Whirlwind heals as it hits", False),
@@ -50,6 +54,10 @@ SHOTS = [
 ]
 ## After Frostfall (from Dec 25): shot 5 goes back to a free place (key "places").
 AFTER_EVENT = ("places", "DEADLY PLACES", "Every floor has its own traps and boss", False)
+## The Pass shot as a poster (round-2 review: "a raw paywall capture with NOT NOW, Restore
+## purchase and Privacy policy inside an ad"): the Pass screen down to its heroes line, no
+## buttons, and the deal in words under it.
+POSTER = {"pass": (1050, ["One purchase.", "Yours forever."])}
 
 
 def radial(size, inner, outer, center=(0.5, 0.5), radius=0.75):
@@ -157,10 +165,14 @@ def fit_font(path, text, size, width):
     return f
 
 
-def screenshot(path, caption, subcap, out, ribbon=False):
+def screenshot(path, caption, subcap, out, ribbon=False, poster=None):
     w, h = 1080, 1920
     img = radial((w, h), (88, 40, 60), NIGHT, center=(0.5, 0.0), radius=1.0).convert("RGBA")
     shot = Image.open(path).convert("RGBA")
+    if poster:
+        # the raw shot's top `poster[0]` pixels (at its own 860 width), then big words under it
+        cut = int(poster[0] * shot.width / 860)
+        shot = shot.crop((0, 0, shot.width, cut))
     sw = 860
     shot = shot.resize((sw, int(shot.height * sw / shot.width)), Image.LANCZOS)
     mask = Image.new("L", shot.size, 0)
@@ -174,6 +186,12 @@ def screenshot(path, caption, subcap, out, ribbon=False):
     sub = fit_font(FONT_BOLD, subcap, 44, w - 80)
     glow_text(img, (w // 2, 160), caption, cap, GOLD, glow=(110, 30, 10), glow_radius=14, anchor="mm", stroke=3)
     glow_text(img, (w // 2, 255), subcap, sub, (235, 230, 245), glow_radius=6, anchor="mm")
+    if poster:
+        y = top + shot.height + 150
+        for line in poster[1]:
+            f = fit_font(FONT, line, 96, w - 120)
+            glow_text(img, (w // 2, y), line, f, GOLD, glow=(110, 30, 10), glow_radius=14, anchor="mm", stroke=3)
+            y += 118
     if ribbon:
         # (on the shot's lower right, over the special button's empty side: clear of the HUD's
         # top bar and of the hero)
@@ -194,7 +212,7 @@ def main():
         banner(src, shots, out)
     for i, (k, cap, sub, ribbon) in enumerate(SHOTS, 1):
         if k in shots:
-            screenshot(shots[k], cap, sub, os.path.join(out, "screenshot-%d.png" % i), ribbon)
+            screenshot(shots[k], cap, sub, os.path.join(out, "screenshot-%d.png" % i), ribbon, POSTER.get(k))
     k, cap, sub, ribbon = AFTER_EVENT
     if k in picks:
         screenshot(os.path.join(src, picks[k]), cap, sub, os.path.join(out, "screenshot-5-after-frostfall.png"), ribbon)

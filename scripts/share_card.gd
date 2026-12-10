@@ -20,6 +20,10 @@ var rows: Array = []
 ## Bigger squares for the share picture.
 var zoom := 1.0
 var caption := ""
+## Round-2 Archero 2 review (Dec 10 2026: "the grid with one red X looks like a broken
+## streak"): a small heading over the squares on the end screen says what they are.
+var heading := ""
+const HEAD_H := 24.0
 var _box := StyleBoxFlat.new()
 
 
@@ -50,7 +54,7 @@ static func emoji(card_rows: Array) -> String:
 func show_rows(card_rows: Array, text: String) -> void:
 	rows = card_rows
 	caption = text
-	custom_minimum_size = Vector2(0, rows.size() * (CELL + GAP) * zoom + (26.0 * zoom if caption != "" else 0.0))
+	custom_minimum_size = Vector2(0, rows.size() * (CELL + GAP) * zoom + (26.0 * zoom if caption != "" else 0.0) + (HEAD_H * zoom if heading != "" else 0.0))
 	queue_redraw()
 
 
@@ -58,6 +62,9 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * zoom)
 	var w := size.x / zoom
 	var y := 0.0
+	if heading != "":
+		draw_string(get_theme_default_font(), Vector2(0, 15), heading, HORIZONTAL_ALIGNMENT_CENTER, w, 15, Color(0.8, 0.76, 0.86))
+		y = HEAD_H
 	for row: Array in rows:
 		var x := (w - (row.size() * (CELL + GAP) - GAP)) / 2.0
 		for code: int in row:

@@ -154,13 +154,9 @@ func _words(r: Dictionary, coins: int) -> void:
 	var legend := r.has("legend")
 	var tag := "TODAY'S FEATURED LOOK"
 	if r.get("deal", false):
-		# (Version 663, review of 662: the Bazaar's back-room deal is a fifth off, not the
-		# Vault's quarter; the tag said "25% OFF" over 720 from 900. It names its own shelf and
-		# reads the cut from the row's own two prices.)
-		var off := Deals.BACK_ROOM_OFF if r.get("back_room", false) else Deals.VAULT_OFF
-		if int(r.get("full", 0)) > 0 and int(r.get("cost", -1)) >= 0:
-			off = 1.0 - float(r.cost) / float(r.full)
-		tag = "%s  ·  %d%% OFF" % ["BAZAAR DEAL" if r.get("back_room", false) else "VAULT DEAL", roundi(off * 100.0)]   # ("BACK ROOM DEAL" ran past the card on a 1080x1920 phone)
+		# (Version 663: it names its own shelf.) (round-2 Archero 2 review: "25% OFF over a crossed-out price reads as a sale to a kid")
+		# the shelf's pick says what it is; the price is just the price
+		tag = "BACK-ROOM PICK" if r.get("back_room", false) else "LOOK OF THE WEEK"
 	elif r.has("tag"):
 		tag = str(r.tag)
 	if trying():
@@ -197,8 +193,6 @@ func _words(r: Dictionary, coins: int) -> void:
 		cost.text = Hud.thousands(int(r.cost))
 		if not afford:
 			cost.label_settings.font_color = Color(0.68, 0.6, 0.52)
-		if r.has("full") and int(r.full) > int(r.cost):
-			_price.add_child(_struck(int(r.full), 18))
 		if trying():
 			_try.text = "Tap to buy it"
 	_place()

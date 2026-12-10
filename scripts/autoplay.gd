@@ -124,6 +124,7 @@ var _event_menu := false
 ## Version 218 (review 4): `days=N` moves the game's clock N days on (to test the
 ## once-a-day prizes on the next day), and `fastboss` drops a boss to 1 health 3 s in.
 var _fast_boss := false
+var _boss_hp := 0.0   # `bosshp=0.15` starts the boss at 15% health (the store video's boss going down)
 var _event_lobby := false
 ## The Crypt Race (race.gd): `race` races (with `runs=N`, N races in a row), `trophies=N` sets
 ## the trophies first, `racemenu` takes pictures of the lobby, search, VS card, the race,
@@ -295,6 +296,8 @@ func _ready() -> void:
 		elif a.begins_with("days="):
 			TrustClock.offset += int(a.substr(5)) * 86400
 			print("[autoplay] clock moved %s days: today is %s" % [a.substr(5), Curses.today()])
+		elif a.begins_with("bosshp="):
+			_boss_hp = float(a.substr(7))
 		elif a == "fastboss":
 			_fast_boss = true
 		elif a.begins_with("eid="):
@@ -896,6 +899,9 @@ func _process(delta: float) -> void:
 		Game.State.PLAYING when Game.race and _race_lose:
 			pass   # stands still: the rival wins
 		Game.State.PLAYING:
+			if _boss_hp > 0.0 and is_instance_valid(Game.boss) and not Game.boss.dead and Game._state_time > 0.3:
+				Game.boss.health = minf(Game.boss.health, Game.boss.max_health * _boss_hp)
+				_boss_hp = 0.0
 			if _fast_boss and is_instance_valid(Game.boss) and not Game.boss.dead and Game._state_time > 3.0 \
 					and Game.boss.health > 1.0:
 				Game.boss.health = 1.0

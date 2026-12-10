@@ -14,10 +14,12 @@ Dash through danger. Chain your kills. Break the crypt. No ads, no energy timers
 
 Bone Chain is a fast, one-thumb dungeon roguelite. Drag to move, lift your thumb to fire, and fight down through a crypt full of skeletons one room at a time. Every run is different, and every floor is harder than the last.
 
+Made by one developer, with one optional purchase that is yours forever.
+
 ★ WHY YOU'LL KEEP PLAYING
 • Short floors that fit any break
 • A new build every run from dozens of blessings
-• Perfect dodges that slow time and fire back for you
+• Perfect dashes that slow time and fire back for you
 • Progress you never lose: gold, upgrades, Mastery and 60+ looks
 
 ★ GRAVE DASH
@@ -105,17 +107,17 @@ This link is pinned to one saved version of the policy, so it keeps working even
 
 - App icon, 512 x 512: [icon-512.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-j5ioix/store/icon-512.png)
 - Feature graphic, 1024 x 500 (version 731, Dec 8 2026: painted cover of the 5 heroes and the Crypt King): [feature-1024x500.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-26maey/store/feature-1024x500.png)
-- Phone screenshots, 1080 x 1920, all 8 in this order (Dec 10 2026, Archero 2 review fix 1: the fair deal comes first in big words, every fight is a free hero on a free floor, and the Crypt Pass has one shot of its own, the last. Upload all 8 again, in this order, in place of the old ones):
-    1. [screenshot-1.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-1.png): No ads. No energy. (No gacha. Plays offline.) Wren on floor 1
-    2. [screenshot-2.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-2.png): Chain your kills (Wren at a full x3.0 chain on floor 3, a 606 hit)
-    3. [screenshot-3.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-3.png): Five heroes (earn them in play; Hollis comes with the Pass)
-    4. [screenshot-4.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-4.png): Fight giant bosses (Bjorn against the Cinder Colossus, the boss of floor 3)
+- Phone screenshots, 1080 x 1920, all 8 in this order (Dec 10 2026, round 2 of the Archero 2 review: the fair deal now sits on the most exciting fight, the boss is the Lich instead of a second lava floor, the Daily Crypt gets a shot, and the Pass shot is a clean poster. Upload all 8 again, in this order, in place of the old ones):
+    1. [screenshot-1.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-1.png): No ads. No energy. (No gacha. Plays offline.) Wren at a full x3.0 chain on floor 3, a 606 hit
+    2. [screenshot-2.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-2.png): Five heroes (earn them in play; Hollis comes with the Pass)
+    3. [screenshot-3.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-3.png): Bring down the boss (Bram dodges the Lich's ring of shots on floor 2)
+    4. [screenshot-4.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-4.png): A new crypt every day (the Daily Crypt and its Week Chest: play 5 days a week to open it)
     5. [screenshot-5.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-5.png): Frostfall event (Wren in the frozen hall; Dec 11 to 24 only)
     6. [screenshot-6.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-6.png): Huge specials (Quill's Meteor on floor 5)
     7. [screenshot-7.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-7.png): Spin through the horde (Bjorn's Whirlwind on floor 4)
-    8. [screenshot-8.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-8.png): The Crypt Pass (the Pass page)
+    8. [screenshot-8.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-8.png): The Crypt Pass (the Pass page as a poster, no buttons: One purchase. Yours forever.)
 - After Frostfall (from Dec 25): replace screenshot 5 with [screenshot-5-after-frostfall.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-5-after-frostfall.png): Deadly places (Quill on floor 4). Keep the other 7.
-- Preview video (Dec 10 2026), 20 seconds, 1080 x 1920, real game: [preview-video.mp4](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/preview-video.mp4). Google Play takes a YouTube link, not a file: upload it on the YouTube app (Public or Unlisted, not Private; no ads on it), copy its link, and paste it in Play Console: Grow users > Store presence > Store listings, open the main listing, Graphics, the Video box. Only the first 30 seconds play by themselves.
+- Preview video (Dec 10 2026, re-cut in round 2), 15 seconds, 1080 x 1920, real game (the fair deal over a x3.0 chain, all five heroes' specials with whole callouts, the Lich going down, a sharp end card): [preview-video.mp4](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/preview-video.mp4). Google Play takes a YouTube link, not a file: upload it on the YouTube app (Public or Unlisted, not Private; no ads on it), copy its link, and paste it in Play Console: Grow users > Store presence > Store listings, open the main listing, Graphics, the Video box. Only the first 30 seconds play by themselves.
 
 The icon is made by tools/store/render_art.gd; the screenshots by tools/store/compose.py (shots from the autoplay robot at 1080x1920 with `bigshots shotgap=`, the heroes panel by tools/store/heroes5.py); the preview video by tools/store/make_video.py (robot runs filmed with Godot's Movie Maker); the feature graphic by tools/store/feature_ai.py from store/src/cover_ai.jpg (Nano Banana 2.1 painting).
 

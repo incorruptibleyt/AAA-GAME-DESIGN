@@ -493,7 +493,8 @@ func show_offer(o: Dictionary) -> void:
 	MenuBackdrop.of(self).set_look(offer_place(o, full, slot))
 	_look.set_pedestal(("sky" if slot == "wings" else ("dais" if full >= THRONE_PRICE else ("gold" if full >= TREASURY_PRICE else ""))) if legend else "")
 	if full > int(o.price) and not o.get("owned", false):
-		_count.text = "%s  ·  %d%% off today" % [str(o.kind), roundi(100.0 * (1.0 - float(o.price) / float(full)))]
+		# (round-2 review: no "% off" on coin looks; the shelf's pick says what it is)
+		_count.text = "%s  ·  %s" % [str(o.kind), "look of the week" if o.get("legend", false) else "back-room pick"]
 	_show_look(true)
 	_clip.show_look(str(o.look[1]) if legend and o.look.size() >= 2 else "")
 	_wear.visible = true

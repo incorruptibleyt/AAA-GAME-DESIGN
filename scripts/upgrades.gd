@@ -91,8 +91,8 @@ const LIST := [
 	{"id": "gifthunter", "event": "frostfall", "family": "yule", "rarity": "rare", "title": "Gift Hunter", "text": "Gift thieves never get away", "max": 1},
 	{"id": "winters_heart", "event": "frostfall", "family": "yule", "rarity": "epic", "title": "Winter's Heart", "text": "Never cold; Blizzards chill foes", "max": 1},
 	# Vault blessings: bought once with coins in the Armory, then they can turn up in runs.
-	{"id": "siphon", "vault": true, "family": "bone", "rarity": "rare", "title": "Soul Siphon", "text": "Perfect dodges heal {0}", "n": [10], "max": 2},
-	{"id": "frozen_ground", "vault": true, "family": "frost", "rarity": "rare", "title": "Frozen Ground", "text": "Perfect dodges chill foes nearby", "max": 1},
+	{"id": "siphon", "vault": true, "family": "bone", "rarity": "rare", "title": "Soul Siphon", "text": "Perfect dashes heal {0}", "n": [10], "max": 2},
+	{"id": "frozen_ground", "vault": true, "family": "frost", "rarity": "rare", "title": "Frozen Ground", "text": "Perfect dashes chill foes nearby", "max": 1},
 	{"id": "executioner", "vault": true, "family": "bolt", "rarity": "rare", "title": "Executioner", "text": "Foes under {1}% health take +{0}%", "n": [50, 30], "max": 1},
 	{"id": "flashfire", "vault": true, "family": "flame", "rarity": "rare", "title": "Flashfire", "text": "Critical hits set foes on fire", "max": 1},
 	{"id": "splinters", "vault": true, "family": "bone", "rarity": "epic", "title": "Bone Splinters", "text": "Kills burst into {0} bone shards", "n": [3], "max": 1},

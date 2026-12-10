@@ -10,7 +10,7 @@ class_name Feats
 const SECTION := "feats"
 
 const LIST := [
-	{"id": "dodger", "name": "Quick Feet", "text": "Reach floor 3 with 15 perfect dodges", "short": "15 perfect dodges by floor 3", "look": ["glow", "mirage"], "goal": 15, "stat": "perfect3"},
+	{"id": "dodger", "name": "Quick Feet", "text": "Reach floor 3 with 15 perfect dashes", "short": "15 perfect dashes by floor 3", "look": ["glow", "mirage"], "goal": 15, "stat": "perfect3"},
 	{"id": "linked", "name": "Iron Chain", "text": "Hold the chain at x3 for 30 seconds", "short": "Hold a x3 chain for 30 s", "look": ["glow", "inferno"], "goal": 30, "stat": "chain_hold"},
 	{"id": "untouched", "name": "Untouched", "text": "Take no hits in a room on floor 2 or deeper", "short": "A room with no hits", "look": ["glow", "glacier"]},
 	{"id": "rusher", "name": "Room Rusher", "text": "Clear a room on floor 2 or deeper in 10 seconds", "short": "Clear a room in 10 s", "look": ["aura", "quickstep"]},
@@ -22,7 +22,7 @@ const LIST := [
 	{"id": "specialist", "name": "Specialist", "text": "Use 4 specials in one boss fight", "short": "4 specials in one boss fight", "look": ["aura", "arcane"], "goal": 4, "stat": "boss_special"},
 	{"id": "bossbreaker", "name": "Boss Breaker", "text": "Beat a boss on floor 3 or deeper in 30 seconds", "short": "Beat a boss in 30 s", "look": ["head", "storm_halo"]},
 	{"id": "chainlord", "name": "Chain Lord", "text": "Reach a x3 chain on floor 4 or deeper", "short": "A x3 chain on floor 4", "look": ["aura", "stormcaller"], "goal": 30, "stat": "chain4"},
-	{"id": "perfectionist", "name": "Perfectionist", "text": "Make 40 perfect dodges in one run", "short": "40 perfect dodges in a run", "look": ["aura", "phantom"], "goal": 40, "stat": "perfect"},
+	{"id": "perfectionist", "name": "Perfectionist", "text": "Make 40 perfect dashes in one run", "short": "40 perfect dashes in a run", "look": ["aura", "phantom"], "goal": 40, "stat": "perfect"},
 	{"id": "highscore", "name": "High Scorer", "text": "Score 20,000 in one run", "short": "Score 20,000 in a run", "look": ["outfit", "thunder"], "goal": 20000, "stat": "score"},
 	{"id": "dailywin", "name": "Daily Victor", "text": "Win the Daily Crypt's official run", "short": "Win the Daily Crypt", "look": ["aura", "sunflare"]},
 	{"id": "faithful", "name": "Faithful", "text": "A 7-day Daily Crypt streak", "short": "A 7-day Daily streak", "look": ["outfit", "shadowflame"], "goal": 7, "stat": "streak"},

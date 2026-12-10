@@ -197,7 +197,7 @@ const THEMES := [
 	{"name": "Marrow Monday", "text": "Start with Marrow: the Chain climbs higher", "hero": "rogue", "perk": "marrow"},
 	{"name": "Tough Tuesday", "text": "Two curses, no help", "hero": "knight", "slots": ["harm", "harm", "trade"]},
 	{"name": "Wild Wednesday", "text": "Two trade-offs", "hero": "barbarian", "slots": ["help", "trade", "trade"]},
-	{"name": "Thunder Thursday", "text": "Start with Twin Shots", "hero": "mage", "perk": "multishot"},
+	{"name": "Twin Thursday", "text": "Start with Twin Shots", "hero": "mage", "perk": "multishot"},
 	{"name": "Frenzy Friday", "text": "The dead are restless tonight", "hero": "rogue", "force": "frenzy"},
 	{"name": "Swarm Saturday", "text": "The crypt is packed", "hero": "knight", "force": "swarm"},
 ]

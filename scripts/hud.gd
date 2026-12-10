@@ -521,6 +521,7 @@ var _end_deal: PanelContainer   # v279: the deal over the end-of-free-game offer
 var _shop_curses := false
 var _title_free: Label
 var _title_play: Button
+var _title_play_floor: Label   # (round-2 review) "FLOOR 3" under PLAY's word
 var _title_start: Button   # version 309
 var _title_quick: Button   # version 310
 var _title_small_row: Control   # version 310: START ON FLOOR and QUICK PLAY side by side (v623: PLAY's row, they on its sides)
@@ -543,6 +544,7 @@ var _timer_label: Label
 var _share_button: Button
 var _share_card: ShareCard
 var _end_pass: Control
+var _end_pass_btn: Button   # (round-2 review) its words carry the price
 var _pass_card: Control
 var _pass_card_line: Label
 var _end_spacer: Control
@@ -3105,6 +3107,18 @@ func _build_title() -> void:
 	# were a row of their own under it).
 	var start := button("START\nFLOOR 1 >", 16, Color(0.1, 0.09, 0.12, 0.95), Color(0.55, 0.5, 0.45))   # (slate: a quiet choice)
 	start.custom_minimum_size = Vector2(104, 92)
+	# Round-2 Archero 2 review (Dec 10 2026: "START FLOOR 3 > looks like a label; does PLAY
+	# start floor 1? Two start buttons"): PLAY names the floor it starts on, and this is a
+	# real (slate) button that changes it.
+	paint(start, "slate")
+	_title_play_floor = label("", 20, Color(1.0, 0.95, 0.8))
+	chunky(_title_play_floor.label_settings)   # (the button's own inked look, readable on green)
+	_title_play_floor.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_title_play_floor.offset_top = -38
+	_title_play_floor.offset_bottom = -12
+	_title_play_floor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_play_floor.visible = false
+	play.add_child(_title_play_floor)
 	start.pressed.connect(func(): start_floor_pressed.emit())
 	start.visible = false
 	_title_start = start
@@ -3336,7 +3350,9 @@ func show_modes(v: bool) -> void:
 	var theme := Curses.theme()
 	# (v709: Marrow Monday's long line wrapped to two, which pushed the third line out under
 	# the card's edge; a day line too long for one line now stands alone)
-	var day_line := "%s: %s." % [theme.name, theme.text]
+	# (round-2 Archero 2 review: Modes said "Start with Twin Shots" while the Daily said "Twin
+	# Orbs": the day's hero names its own shot here too)
+	var day_line := "%s: %s." % [theme.name, Heroes.shot_words(str(theme.text), Curses.daily_hero())]
 	# (Archero 2 review fix 3) free, the same for everyone, and the Week Chest's days
 	_mode_daily_text.text = day_line if day_line.length() > 48 else day_line + "\nFree, once a day · " + WeekChest.short_line(cfg)
 	_mode_daily_tag.text = "PLAYED" if Curses.official_used(cfg) else "READY"
@@ -3783,6 +3799,7 @@ func _build_end() -> void:
 	_end_extras.add_child(_end_drop)
 	# Daily Crypt: the result card (above its SHARE button), and the same as text to paste anywhere.
 	_share_card = ShareCard.new()
+	_share_card.heading = "YOUR RUN, ROOM BY ROOM"   # (round-2 review: it read as a broken streak)
 	_share_card.visible = false
 	col.add_child(_share_card)
 	col.add_child(_end_extras)
@@ -3829,6 +3846,7 @@ func _build_end() -> void:
 	armory.add_child(_end_armory_badge)
 	buttons.add_child(_pair(heroes, armory))
 	var end_pass := button("CRYPT PASS", 24, Color(0.3, 0.2, 0.06, 0.97), GOLD)
+	_end_pass_btn = end_pass
 	end_pass.pressed.connect(func(): pass_pressed.emit())
 	_end_pass_badge = _deal_pill()
 	end_pass.add_child(_end_pass_badge)
@@ -5440,7 +5458,9 @@ func show_daily(v: bool, info := {}) -> void:
 	if gift > 0:
 		_daily_prize.setup("DAY %d GIFT" % int(info.get("day", 1)), gift, "buy")
 		_daily_prize.prize_figure(HaulShelf.coins_kind(gift))
-	_daily_go.text = ("PLAY PRACTICE" if info.practice else "START OFFICIAL RUN") if info.open else "GET THE CRYPT PASS"
+	# (round-2 Archero 2 review: "GET THE CRYPT PASS shows no price") the price on the button
+	var pp := pass_price()
+	_daily_go.text = ("PLAY PRACTICE" if info.practice else "START OFFICIAL RUN") if info.open else ("CRYPT PASS  " + pp if pp != "" else "GET THE CRYPT PASS")
 	_daily_go.add_theme_font_size_override("font_size", 26)
 	_daily_rank = str(info.get("rank", ""))
 	_daily_next_text = str(info.next)
@@ -6126,7 +6146,10 @@ func _show_build_line(note := "") -> void:
 		return
 	var cfg := Game._load_save()
 	var dev := bool(cfg.get_value("telemetry", "dev", false))
-	_pause_build.text = "Build %s  ·  Install %s%s%s" % [Game.BUILD, Telemetry.install_id(cfg), "  ·  TEST PHONE" if dev else "", "  ·  " + note if note != "" else ""]
+	# (round-2 Archero 2 review: "the pause screen shows Install 115a10d0 to players") the
+	# install code, for crash reports, shows once the build line is tapped, or on a test phone
+	var code := dev or note != "" or _build_taps > 0
+	_pause_build.text = "Build %s%s%s%s" % [Game.BUILD, ("  ·  Install " + Telemetry.install_id(cfg)) if code else "", "  ·  TEST PHONE" if dev else "", "  ·  " + note if note != "" else ""]
 
 
 ## 7 taps on the build line, each within 1.5 s of the last, switch the test-phone mark.
@@ -9102,8 +9125,10 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	# room for it (the hero would be hidden), so NEW RUN names the floor instead.
 	var start_line := Game.start_text() if v and not locked else ""
 	var show_start := start_line != "" and not _title_continue.visible
-	_title_start.text = "START\n" + start_line.replace("START ON ", "").strip_edges()
+	_title_start.text = "CHANGE\nFLOOR"
 	_title_start.visible = show_start
+	_title_play_floor.text = "FLOOR %d" % Game.chosen_start(tcfg) if show_start else ""
+	_title_play_floor.visible = show_start
 	# Version 310: QUICK PLAY from the second run, also beside a saved run's CONTINUE.
 	_title_quick.visible = v and not locked and Game.quick_open(tcfg)
 	# (v623: on PLAY's two sides; an empty place keeps PLAY in the middle)
@@ -9118,7 +9143,12 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	_title_play_badge.text = "HEROIC" if heroic else "+%d%% COINS" % roundi(Game.DAY_BONUS * 100)
 	_tb(_title_play_badge, heroic or day_tag)
 	_trim_title_badges()
-	_title_play.add_theme_font_size_override("font_size", (26 if _title_play.text.length() > 8 else 32) if _title_continue.visible else 38)
+	_title_play.add_theme_font_size_override("font_size", (26 if _title_play.text.length() > 8 else 32) if _title_continue.visible else (32 if show_start else 38))
+	# (round-2 review) with the floor under it, PLAY's word sits a little higher
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var sb := _title_play.get_theme_stylebox(st) as StyleBoxFlat
+		if sb:
+			sb.content_margin_bottom = 22.0 if show_start else -1.0
 	_title_play.remove_meta("armed")
 
 
@@ -9913,7 +9943,9 @@ func _legend_row(r: Dictionary, coins: int) -> Button:
 	texts.add_theme_constant_override("separation", 1)
 	h.add_child(texts)
 	if r.get("deal", false) and not owned:
-		texts.add_child(_deal_tag("VAULT DEAL  ·  %d%% OFF" % roundi(Deals.VAULT_OFF * 100.0), gold))
+		# (round-2 Archero 2 review: "a crossed-out 60,000 and 25% OFF read as a cash sale to a
+		# kid") the week's look says what it is; the price is just the price
+		texts.add_child(_deal_tag("LOOK OF THE WEEK", gold))
 	var t := label(r.title, 24, gold.lightened(0.3) if ready else Color(0.62, 0.6, 0.66), HORIZONTAL_ALIGNMENT_LEFT)
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
 	texts.add_child(t)
@@ -9935,8 +9967,6 @@ func _legend_row(r: Dictionary, coins: int) -> Button:
 		cost_label.text = thousands(int(r.cost))
 		if not afford:
 			cost_label.label_settings.font_color = Color(0.62, 0.56, 0.48) if ready else Color(0.45, 0.42, 0.48)
-		if r.has("full") and int(r.full) > int(r.cost):
-			price.add_child(_struck_price(int(r.full), 18))
 		if not ready:
 			var soon := label("   COMING SOON", 15, Color(0.6, 0.56, 0.66), HORIZONTAL_ALIGNMENT_LEFT)
 			soon.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -9989,6 +10019,18 @@ func _deal_tag(text: String, col: Color) -> Label:
 	return tag
 
 
+## Round-2 Archero 2 review (Dec 10 2026: "the in-game Pass buttons show no price"): the
+## Crypt Pass's price as Play gives it in the player's currency (the Early Access Deal's while
+## it runs; the US price on the test build, which can't buy; "" while Play hasn't answered).
+static func pass_price() -> String:
+	if Store.instance == null:
+		return ""
+	var d := Store.deal_now()
+	if not d.is_empty() and str(d.get("price", "")) != "":
+		return str(d.price)
+	return Store.instance.price if Store.instance.price != "" else ("" if Store.can_buy() else Store.FALLBACK_PRICE)
+
+
 ## Version 606: the price before the deal, struck through.
 func _struck_price(n: int, fs: int) -> Control:
 	var l := label("  " + thousands(n), fs, Color(0.7, 0.62, 0.56), HORIZONTAL_ALIGNMENT_LEFT)
@@ -10034,7 +10076,7 @@ func _featured(rows: Array) -> Dictionary:
 			star = r
 	if not room.is_empty():
 		room = room.duplicate()
-		room.tag = "BACK ROOM  ·  %d%% OFF" % roundi(Deals.BACK_ROOM_OFF * 100.0)
+		room.tag = "BACK-ROOM PICK"   # (round-2 review: a price, not a sale)
 	if not next.is_empty():
 		next = next.duplicate()
 		next.tag = "NEXT IN THE VAULT"
@@ -10092,10 +10134,9 @@ func _plinth(r: Dictionary, coins: int, tint: Color, try := false) -> Stall.Plin
 	p.tint = tint
 	var st := "soon" if not ready else ("worn" if r.get("worn", false) else ("owned" if owned else ("buy" if int(r.cost) <= coins else "poor")))
 	var ribbon := ""
-	if not owned and r.get("deal", false) and legend:
-		ribbon = "%d%% OFF" % roundi(Deals.VAULT_OFF * 100.0)
-	elif not owned and r.get("back_room", false):
-		ribbon = "%d%% OFF" % roundi(Deals.BACK_ROOM_OFF * 100.0)
+	# (round-2 Archero 2 review: no "% OFF" on coin looks; the pick says what it is)
+	if not owned and (r.get("deal", false) and legend or r.get("back_room", false)):
+		ribbon = "TOP PICK"
 	p.setup(str(r.title), int(r.cost), st, ribbon)
 	if legend:
 		var id: String = r.legend
@@ -10211,8 +10252,6 @@ func _bazaar_feature(r: Dictionary, coins: int) -> Button:
 	cost_label.text = thousands(int(r.cost))
 	if not afford:
 		cost_label.label_settings.font_color = Color(0.6, 0.55, 0.5)
-	if r.has("full") and int(r.full) > int(r.cost):
-		price.add_child(_struck_price(int(r.full), 20))
 	texts.add_child(label("Tap to try it on", 15, Color(0.7, 0.66, 0.7), HORIZONTAL_ALIGNMENT_LEFT))
 	return b
 
@@ -11622,6 +11661,7 @@ func set_offer_back(text: String) -> void:
 ## A CRYPT PASS button among the death-screen buttons (after a deep death, once a session).
 func show_end_pass(v: bool) -> void:
 	_end_pass.visible = v
+	_end_pass_btn.text = ("CRYPT PASS  " + pass_price()).strip_edges()
 	_fill_deal_pill(_end_pass_badge)
 	_fit_end_soon()
 

@@ -4,16 +4,21 @@
 
 The clip folder holds the robot's recordings (Godot Movie Maker, 1080 x 1920 at 30 fps):
 
-    godot --resolution 1080x1920 --write-movie A.avi --fixed-fps 30 --quit-after 420 \
-        -- autoplay hero=rogue floor=3 room=4 special
+    godot --resolution 1080x1920 --write-movie W.avi --fixed-fps 30 --quit-after 330 \
+        -- autoplay notut god hero=rogue floor=1 room=3 special
 
 (the project needs window/size/window_width_override=1080 and window_height_override=1920,
-or the movie comes out at the 540 x 960 base size). CUTS below names each clip, where to start,
-how long to keep it and the words over it; the video ends on a card with the logo and the fair
-deal. Archero 2 review fix 1 (Dec 10 2026): the first words anyone sees are the fair deal.
+or the movie comes out at the 540 x 960 base size). The clips: D = Bjorn's x3.0 PERFECT dash
+(hero=barbarian floor=3 room=5), W = Wren's Shadow Volley (above), B = Bjorn's Whirlwind
+(hero=barbarian floor=4 room=3 special), E = Quill's Meteor (hero=mage floor=5 room=2 special),
+K2 = Bram's Shield Slam (hero=knight floor=2 speclab), H = Hollis's Chain Slam (pass
+hero=warden floor=2 room=4 special), L3 = Wren felling the Lich (hero=rogue floor=2 room=6
+bosshp=0.035). PARTS below names each clip, where to start, how long to keep it and the words
+under it; the video ends on a card with the logo, the heroes and the icon. Archero 2 review
+fix 1 (Dec 10 2026): the first words anyone sees are the fair deal.
 
 Google Play: the video goes on YouTube (public or unlisted, ads off) and its link into the
-store listing; only the first 30 seconds play by themselves, so this one is 20.
+store listing; only the first 30 seconds play by themselves, so this one is under 20.
 """
 import os
 import subprocess
@@ -35,20 +40,35 @@ W, H, FPS = 1080, 1920, 30
 GOLD = (255, 205, 110)
 BONE = (240, 226, 196)
 NIGHT = (24, 16, 38)
-FADE = 0.3          # crossfade between cuts, seconds
-CAPTION_Y = 250     # top of the words band (under the health bar and room plate)
+FADE = 0.3          # crossfade between parts, seconds
+# Round-2 Archero 2 review (Dec 10 2026: "the caption bar sits on the game's own pop-up words:
+# SHADOW VOLLEY!, METEOR!, PERFECT! peek out half cut"): the words band sits at the bottom,
+# over the DASH and special buttons, so the game's callouts under the chain meter stay whole.
+CAPTION_Y = 1694    # top of the words band
 
-# (clip file, start second, seconds kept, caption, sub-caption). No "free" in the pictures.
-CUTS = [
-    ("A.avi", 2.4, 4.4, "NO ADS. NO ENERGY.", "No gacha. Plays offline."),
-    ("B.avi", 4.0, 3.8, "SPIN THROUGH THE HORDE", "Five heroes, five ways to fight"),
-    ("E.avi", 7.0, 3.6, "HUGE SPECIALS", "Call down a Meteor"),
-    ("D.avi", 12.0, 3.0, "CHAIN YOUR KILLS", "Dodge, chain and hit harder"),
-    ("F.avi", 7.6, 4.4, "FIGHT GIANT BOSSES", "Every place ends with its own boss"),
+# Parts, crossfaded one into the next. A part is a big caption over one or more clips cut
+# hard one after another, each (clip file, start second, seconds kept, sub-caption).
+# Round-2 review: open on the x3.0 PERFECT dash with the fair deal; all five heroes really
+# fight ("Five heroes" played over Bjorn alone); the boss goes down (it never fell); one lava
+# scene, not three. No "free" in the pictures.
+PARTS = [
+    ("NO ADS. NO ENERGY.", [("D.avi", 11.9, 3.0, "No gacha. Plays offline.")]),
+    ("FIVE HEROES", [
+        ("W.avi", 4.3, 1.5, "Wren  ·  Shadow Volley"),
+        ("B.avi", 4.45, 1.4, "Bjorn  ·  Whirlwind"),
+        ("E.avi", 7.9, 1.5, "Quill  ·  Meteor"),
+        ("K2.avi", 3.6, 1.4, "Bram  ·  Shield Slam"),
+        ("H.avi", 4.3, 1.4, "Hollis  ·  Chain Slam  (Crypt Pass)"),
+    ]),
+    ("BRING DOWN THE BOSS", [("L3.avi", 8.4, 3.4, "Every place ends with its own boss")]),
 ]
-END_SECONDS = 3.4
-END_LINES = ["No ads  ·  No energy", "No gacha  ·  Plays offline"]
-END_SUB = "One optional purchase. Yours forever."
+# The end card: the logo, the heroes and the King from the feature graphic's painting, the
+# icon. Sharp and short (round-2 review: "3 seconds of blurred text, repeating the start").
+END_SECONDS = 2.2
+END_LINE = "Ten places  ·  Ten bosses  ·  One thumb"
+COVER = os.path.join(ROOT, "store", "src", "cover_ai.jpg")
+COVER_CROP = (1375, 0, 3052, 1344)   # the heroes and the King, right of the feature graphic's logo
+ICON = os.path.join(ROOT, "store", "icon-512.png")
 
 
 def fit(path, text, size, width):
@@ -84,24 +104,42 @@ def caption_png(path, caption, sub):
     img.save(path)
 
 
-def end_png(path, first_frame):
-    """The last card: the game blurred and darkened, the logo, and the fair deal."""
-    base = Image.open(first_frame).convert("RGB").resize((W, H))
-    base = base.filter(ImageFilter.GaussianBlur(18))
-    dark = Image.new("RGB", (W, H), NIGHT)
-    img = Image.blend(base, dark, 0.62).convert("RGBA")
+def end_png(path):
+    """The last card: the logo, the painted heroes and King, the icon and one line."""
+    img = Image.new("RGBA", (W, H), NIGHT + (255,))
+    # a warm glow behind the heroes
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse((-200, 520, W + 200, 1500), fill=(120, 60, 150, 150))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(120)))
+    art = Image.open(COVER).convert("RGBA").crop(COVER_CROP)
+    art = art.resize((W, int(art.height * W / art.width)), Image.LANCZOS)
+    # fade its top and bottom edges into the night
+    fade = Image.new("L", art.size, 255)
+    fd = ImageDraw.Draw(fade)
+    edge = 150
+    for y in range(edge):
+        a = int(255 * (y / edge) ** 1.4)
+        fd.line([(0, y), (art.width, y)], fill=a)
+        fd.line([(0, art.height - 1 - y), (art.width, art.height - 1 - y)], fill=a)
+    art.putalpha(fade)
+    top = 520
+    img.alpha_composite(art, (0, top))
     logo = Image.open(LOGO).convert("RGBA")
-    lw = 940
+    lw = 960
     logo = logo.resize((lw, int(logo.height * lw / logo.width)), Image.LANCZOS)
-    img.alpha_composite(logo, ((W - lw) // 2, 560))
+    img.alpha_composite(logo, ((W - lw) // 2, 220))
+    icon = Image.open(ICON).convert("RGBA").resize((236, 236), Image.LANCZOS)
+    mask = Image.new("L", icon.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, 235, 235), 52, fill=255)
+    icon.putalpha(mask)
+    shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    iy = top + art.height + 20
+    ImageDraw.Draw(shade).rounded_rectangle(((W - 236) // 2 + 6, iy + 12, (W + 236) // 2 + 6, iy + 248), 52, fill=(0, 0, 0, 170))
+    img.alpha_composite(shade.filter(ImageFilter.GaussianBlur(10)))
+    img.alpha_composite(icon, ((W - 236) // 2, iy))
     d = ImageDraw.Draw(img)
-    y = 980
-    for line in END_LINES:
-        font = fit(FONT, line, 92, W - 140)
-        outlined(d, (W // 2, y), line, font, GOLD, width=7)
-        y += 120
-    font = fit(FONT_BOLD, END_SUB, 50, W - 160)
-    outlined(d, (W // 2, y + 40), END_SUB, font, BONE, width=4)
+    font = fit(FONT, END_LINE, 64, W - 120)
+    outlined(d, (W // 2, iy + 330), END_LINE, font, GOLD, width=6)
     img.convert("RGB").save(path)
 
 
@@ -110,36 +148,48 @@ def main():
     tmp = tempfile.mkdtemp(prefix="bc_video_")
     inputs, filters = [], []
     n = 0
-    for i, (clip, start, keep, cap, sub) in enumerate(CUTS):
-        cap_png = os.path.join(tmp, "cap_%d.png" % i)
-        caption_png(cap_png, cap, sub)
-        inputs += ["-ss", str(start), "-t", str(keep), "-i", os.path.join(clips, clip)]
-        inputs += ["-loop", "1", "-t", str(keep), "-i", cap_png]
-        v, c = n, n + 1
-        n += 2
-        out_at = keep - 0.35
-        filters.append(
-            "[%d:v]scale=%d:%d,fps=%d,setsar=1,format=yuv420p,setpts=PTS-STARTPTS[g%d];"
-            "[%d:v]format=rgba,fade=in:st=0.2:d=0.25:alpha=1,fade=out:st=%.2f:d=0.25:alpha=1[c%d];"
-            "[g%d][c%d]overlay=0:0:format=auto,format=yuv420p[v%d];"
-            "[%d:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS[a%d]"
-            % (v, W, H, FPS, i, c, out_at, i, i, i, i, v, i))
-    # The end card: a still from the last clip, behind the logo and the fair deal.
-    still = os.path.join(tmp, "still.png")
-    last = CUTS[-1]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(last[1] + last[2] - 0.5), "-i",
-                    os.path.join(clips, last[0]), "-frames:v", "1", still], check=True)
+    lengths = []
+    for p, (cap, cuts) in enumerate(PARTS):
+        names = []
+        for j, (clip, start, keep, sub) in enumerate(cuts):
+            cap_png = os.path.join(tmp, "cap_%d_%d.png" % (p, j))
+            caption_png(cap_png, cap, sub)
+            inputs += ["-ss", str(start), "-t", str(keep), "-i", os.path.join(clips, clip)]
+            inputs += ["-loop", "1", "-t", str(keep), "-i", cap_png]
+            v, c = n, n + 1
+            n += 2
+            # the band fades in at the part's start and out at its end, and stays between cuts
+            fades = []
+            if j == 0:
+                fades.append("fade=in:st=0.15:d=0.2:alpha=1")
+            if j == len(cuts) - 1:
+                fades.append("fade=out:st=%.2f:d=0.2:alpha=1" % (keep - 0.3))
+            tag = "%d_%d" % (p, j)
+            filters.append(
+                "[%d:v]scale=%d:%d,fps=%d,setsar=1,format=yuv420p,setpts=PTS-STARTPTS[g%s];"
+                "[%d:v]format=rgba%s[c%s];"
+                "[g%s][c%s]overlay=0:0:format=auto,format=yuv420p[v%s];"
+                "[%d:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS[a%s]"
+                % (v, W, H, FPS, tag, c, ("," + ",".join(fades)) if fades else "", tag, tag, tag, tag, v, tag))
+            names.append(tag)
+        if len(names) == 1:
+            filters.append("[v%s]settb=1/%d[v%d];[a%s]anull[a%d]" % (names[0], FPS, p, names[0], p))
+        else:
+            # (concat hands out a microsecond time base; xfade wants both sides alike)
+            ins = "".join("[v%s][a%s]" % (t, t) for t in names)
+            filters.append("%sconcat=n=%d:v=1:a=1[vc%d][a%d];[vc%d]fps=%d,settb=1/%d[v%d]" % (ins, len(names), p, p, p, FPS, FPS, p))
+        lengths.append(sum(c[2] for c in cuts))
     end = os.path.join(tmp, "end.png")
-    end_png(end, still)
-    k = len(CUTS)
+    end_png(end)
+    k = len(PARTS)
     inputs += ["-loop", "1", "-t", str(END_SECONDS), "-i", end]
     inputs += ["-f", "lavfi", "-t", str(END_SECONDS), "-i", "anullsrc=r=48000:cl=stereo"]
     filters.append("[%d:v]scale=%d:%d,fps=%d,setsar=1,format=yuv420p,"
-                   "zoompan=z='1+0.0006*on':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=%dx%d:fps=%d[v%d]"
-                   % (n, W, H, FPS, W, H, FPS, k))
+                   "zoompan=z='1+0.0008*on':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=%dx%d:fps=%d,settb=1/%d[v%d]"
+                   % (n, W, H, FPS, W, H, FPS, FPS, k))
     filters.append("[%d:a]asetpts=PTS-STARTPTS[a%d]" % (n + 1, k))
-    # Crossfade the cuts one after another.
-    lengths = [c[2] for c in CUTS] + [END_SECONDS]
+    lengths.append(END_SECONDS)
+    # Crossfade the parts one after another.
     vprev, aprev, t = "v0", "a0", lengths[0]
     for i in range(1, k + 1):
         offset = t - FADE
