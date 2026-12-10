@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10j"
+const BUILD := "2026-12-10k"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3914,13 +3914,24 @@ func _begin_daily() -> void:
 		# Streak rewards: coins on day 3 and every 7th day, paid as the day's run starts.
 		var day := Curses.streak(cfg)
 		var gift := Curses.streak_reward(day)
+		var wait := 2.6
 		if gift > 0 and not bool(cfg.get_value("daily", _daily_date + "_streak_paid", false)):
 			cfg.set_value("daily", _daily_date + "_streak_paid", true)
 			coins += gift
 			cfg.set_value("stats", "coins", coins)
 			var line := "Daily streak day %d: +%d coins!" % [day, gift]
-			get_tree().create_timer(2.6, false).timeout.connect(func():
+			get_tree().create_timer(wait, false).timeout.connect(func():
 				hud.banner(line, Color(1.0, 0.82, 0.3))
+				Sfx.play("coin", 0.9))
+			wait += 2.8
+		# (Archero 2 review fix 3) the fifth Daily of the week opens the Week Chest, paid as the
+		# day's run starts like the streak gift, so a closed app loses nothing
+		if WeekChest.claim(cfg, _daily_date):
+			coins += WeekChest.COINS
+			cfg.set_value("stats", "coins", coins)
+			print("[week] chest opened: %d days in the week of %s" % [WeekChest.count(cfg, _daily_date), WeekChest.monday(_daily_date)])
+			get_tree().create_timer(wait, false).timeout.connect(func():
+				hud.banner("WEEK CHEST! A Bone Drop and +%d coins" % WeekChest.COINS, Color(1.0, 0.82, 0.3))
 				Sfx.play("coin", 0.9))
 		write_save(cfg)
 	_run_hero_id = Curses.daily_hero(_daily_date)
@@ -6706,6 +6717,7 @@ func _win() -> void:
 	hud.show_end_title(not _daily_done and not _free_end and not _event_done and not _dive_done, "TITLE" if quick else "SAVE AND QUIT")   # (v436 copy pass: was "TITLE  (RUN SAVED)")
 	hud.show_end_loop(_loop_choice, _bank_bonus(), Loops.loop_of(floor_num) + 1)
 	if _daily_done:
+		_ask_end_friends()
 		hud.set_end_goal(_daily_goal())
 	elif event != "":
 		hud.set_end_goal(_event_goal())
@@ -6809,6 +6821,7 @@ func on_hero_died() -> void:
 	if again and _retry_floor() > 1:
 		_save_start_floor(_retry_floor())   # the title starts there next time too (its button can change it)
 	hud.show_end_title(true)
+	_ask_end_friends()
 	hud.set_end_goal(_daily_goal() if daily else (_event_goal() if event != "" else next_goal()))
 	hud.set_drops(Drops.waiting(_load_save()))
 	_show_share_card()
@@ -9040,8 +9053,12 @@ func _share_text() -> String:
 	var days := Curses.streak(_load_save())
 	if days >= 2:
 		about.append("🔥 %d-day streak" % days)
-	return "%s\n%s points · best chain x%.1f\n%s\n%s\nPlay: %s" % [head, Hud.thousands(score), _rep.get("best_chain", 1.0),
-		ShareCard.emoji(_share_rows()), " · ".join(about.filter(func(s): return s != "")), PLAY_URL]
+	# (Archero 2 review fix 3: a share that asks a friend in) everyone gets the same crypt today
+	var dare := "Same crypt for everyone today. Can you beat me?"
+	if _friends_brag():
+		dare = _end_friends.trim_suffix("!") + "! " + dare
+	return "%s\n%s points · best chain x%.1f\n%s\n%s\n%s\nPlay: %s" % [head, Hud.thousands(score), _rep.get("best_chain", 1.0),
+		ShareCard.emoji(_share_rows()), " · ".join(about.filter(func(s): return s != "")), dare, PLAY_URL]
 
 
 ## The hero's name for a share, with their Hero Mastery title ("Master Knight").
@@ -9132,6 +9149,8 @@ func _show_share_card() -> void:
 
 
 func _share_caption() -> String:
+	if daily and _friends_brag():
+		return _end_friends
 	var days := Curses.streak(_load_save())
 	if days >= 2:
 		return "%d-day Daily streak!" % days
@@ -9615,10 +9634,14 @@ func title_goal() -> String:
 		lines.append(fresh)
 	var days := Curses.streak(cfg)
 	var played := Curses.official_used(cfg)
+	# (Archero 2 review fix 3) the Week Chest's days too, once the Daily is open (MODES)
+	var week := unlock_stage(cfg) >= 3 and not played and not WeekChest.opened(cfg) and WeekChest.reachable(cfg)
 	if days >= 1 and not played:
 		var gift := Curses.streak_reward(days + 1)
 		lines.append(("Daily streak %d · play today's Daily for +%d coins" % [days, gift]) if gift > 0 \
-			else "Daily streak %d · play today's Daily to keep it" % days)
+			else ("Daily streak %d · %s" % [days, WeekChest.short_line(cfg)] if week else "Daily streak %d · play today's Daily to keep it" % days))
+	elif week:
+		lines.append("Today's Daily Crypt is ready · %s" % WeekChest.short_line(cfg))
 	elif days >= 2:
 		lines.append("Daily streak: %d days" % days)
 	if day_bonus_ready():
@@ -9633,12 +9656,49 @@ func title_goal() -> String:
 
 
 ## After the Daily Crypt: the streak and when the next one opens.
+## (Archero 2 review fix 3) with the Week Chest's days, and how many friends today's best beat
+## when Play Games has the friends board (then the time to the next Daily makes way).
 func _daily_goal() -> String:
 	var left := Curses.seconds_left()
-	var days := Curses.streak(_load_save())
+	var cfg := _load_save()
+	var days := Curses.streak(cfg)
 	var streak_text := "Daily streak: %d day%s" % [days, "" if days == 1 else "s"] if days >= 1 else ""
 	var next_text := "Next Daily Crypt in %dh %02dm" % [left / 3600, (left % 3600) / 60]
-	return streak_text + ("  ·  " if streak_text != "" else "") + next_text
+	var first := streak_text + ("  ·  " if streak_text != "" else "") + WeekChest.short_line(cfg, _daily_date if daily else "")
+	if _end_friends != "" and not _friends_brag():
+		return _end_friends + "\n" + first
+	return first + "\n" + next_text
+
+
+## "You beat 2 of 5 friends today": said on the share card (and in the shared words) rather than
+## twice on the end screen. Who leads, before beating anyone, stays in the end screen's lines.
+func _friends_brag() -> bool:
+	return _end_friends.begins_with("You beat")
+
+
+## (Archero 2 review fix 3: "You beat 2 of 5 friends today") after an Official Daily, signed in
+## to Play Games: today's friends board, then how many of them today's best beat (end screen
+## and share card). Empty when there is no board or no friend on it.
+var _end_friends := ""
+
+
+func _ask_end_friends() -> void:
+	_end_friends = ""
+	if not daily or _daily_practice or not Leaders.available() or Leaders.instance == null:
+		return
+	if not Leaders.instance.scores.is_connected(_on_end_friends):
+		Leaders.instance.scores.connect(_on_end_friends)
+	Leaders.instance.load_scores("end_friends", "daily", Leaders.SPAN_DAILY, Leaders.FRIENDS)
+
+
+func _on_end_friends(tag: String, list: Array, error: String) -> void:
+	if tag != "end_friends" or error != "" or not daily or not hud.end_visible():
+		return
+	_end_friends = Hud.friends_line(list, Curses.daily_best(_load_save(), _daily_date))
+	print("[week] end friends: '%s'" % _end_friends)
+	if _end_friends != "":
+		hud.set_end_goal(_daily_goal())
+		_show_share_card()
 
 
 func _best_text() -> String:

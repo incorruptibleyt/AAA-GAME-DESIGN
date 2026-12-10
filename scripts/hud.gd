@@ -558,6 +558,7 @@ var _daily_sky_icon: BlessingIcon
 var _daily_rules: HBoxContainer   # (v657: three rule medallions in a row; was a list of rows)
 var _daily_tip: Label   # (v657: the rule tapped last, in words)
 var _daily_tip_t := 0.0
+var _daily_week: WeekChest.Strip   # (Archero 2 review fix 3: the Week Chest's days)
 var _daily_prize: Stall.Plinth   # (v657: today's streak gift on a plinth)
 var _daily_status: Label
 var _daily_go: Button
@@ -3336,7 +3337,8 @@ func show_modes(v: bool) -> void:
 	# (v709: Marrow Monday's long line wrapped to two, which pushed the third line out under
 	# the card's edge; a day line too long for one line now stands alone)
 	var day_line := "%s: %s." % [theme.name, theme.text]
-	_mode_daily_text.text = day_line if day_line.length() > 48 else day_line + "\nThe same crypt for everyone, once a day."
+	# (Archero 2 review fix 3) free, the same for everyone, and the Week Chest's days
+	_mode_daily_text.text = day_line if day_line.length() > 48 else day_line + "\nFree, once a day · " + WeekChest.short_line(cfg)
 	_mode_daily_tag.text = "PLAYED" if Curses.official_used(cfg) else "READY"
 	var level := Curses.level_of(Curses.chosen(cfg, owned))
 	_mode_curses_tag.text = "NEW" if Game.heroic_new() else ("LEVEL %d" % level if level > 0 else "OFF")
@@ -5278,6 +5280,18 @@ func _build_daily() -> void:
 	_daily_sky = label("", 18, Color(1.0, 0.85, 0.5), HORIZONTAL_ALIGNMENT_LEFT)
 	_daily_sky.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sky.add_child(_daily_sky)
+	# (Archero 2 review fix 3: "a weekly chest for playing any 5 of 7 days") the week under the
+	# day's words: a disc a day, gold once played, then the chest; a tap says what it is
+	_daily_week = WeekChest.Strip.new()
+	_daily_week.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_daily_tip.text = WeekChest.tip(Game._load_save())
+		_daily_tip.label_settings.font_color = GOLD.lightened(0.2)
+		_daily_tip_t = 0.0
+		var tw := _daily_tip.create_tween()
+		_daily_tip.modulate.a = 0.0
+		tw.tween_property(_daily_tip, "modulate:a", 1.0, 0.15))
+	words.add_child(_daily_week)
 	# Version 618 (12-critic review of 609, fix 2, phone shapes: "Daily leaves the lower third
 	# as bare floor"): what height the screen has spare, short of room for the shrine, goes
 	# between the hero, the rules and the run, a third each, not all under the button.
@@ -5398,6 +5412,7 @@ func show_daily(v: bool, info := {}) -> void:
 	_daily_fit()
 	if not def.is_empty():
 		_daily_hero.show_hero(def)
+	_daily_week.show_week(Game._load_save())
 	var sky: Dictionary = info.get("weather", {})
 	_daily_sky.text = str(sky.get("name", ""))
 	_daily_sky_icon.show_icon("w_" + str(sky.get("id", "clear")), "bolt", Color(1.0, 0.8, 0.4))
@@ -5459,22 +5474,36 @@ static func _daily_rule_words(rules: Array) -> String:
 func _on_daily_friends(tag: String, list: Array, error: String) -> void:
 	if tag != "daily_friends" or not _daily_box.visible or error != "" or list.is_empty():
 		return
-	var mine := Curses.daily_best(Game._load_save())
-	var me_in := false
-	var place := 1
-	for e in list:
-		if e is Dictionary and bool(e.get("me", false)):
-			me_in = true
-		elif e is Dictionary and int(e.get("score", 0)) > mine:
-			place += 1
-	var n := list.size() + (0 if me_in or mine <= 0 else 1)
-	if mine > 0:
-		_daily_rank = "Among your friends today: #%d of %d" % [place, n]
-	else:
-		var top: Dictionary = list[0] if list[0] is Dictionary else {}
-		_daily_rank = "%d friend%s played today: top\u00a0%s\u00a0by\u00a0%s" % [list.size(), "" if list.size() == 1 else "s",
-			thousands(int(top.get("score", 0))), str(top.get("name", "?"))]
+	var line := friends_line(list, Curses.daily_best(Game._load_save()))
+	if line == "":
+		return
+	_daily_rank = line
 	_show_daily_rank()
+
+
+## (Archero 2 review fix 3: "You beat 2 of 5 friends today") today's Daily against the friends
+## on the Play Games board `list` (the player's own row left out): how many today's best `mine`
+## beat, or who leads before the player has played. Empty with no friend on the board.
+static func friends_line(list: Array, mine: int) -> String:
+	var others := list.filter(func(e) -> bool: return e is Dictionary and not bool(e.get("me", false)))
+	if others.is_empty():
+		return ""
+	var n := others.size()
+	var top: Dictionary = others[0]
+	for e: Dictionary in others:
+		if int(e.get("score", 0)) > int(top.get("score", 0)):
+			top = e
+	var who := str(top.get("name", "?"))
+	var best := thousands(int(top.get("score", 0)))
+	# (kept short: on a wide phone the line shares the right-hand column)
+	if mine <= 0:
+		return ("%s played today: %s" % [who, best]) if n == 1 else "%s leads %d friends today: %s" % [who, n, best]
+	var beat := others.filter(func(e: Dictionary) -> bool: return int(e.get("score", 0)) < mine).size()
+	if beat == n:
+		return "You beat your friend today!" if n == 1 else "You beat all %d friends today!" % n
+	if beat == 0:
+		return "Top friend today: %s, %s" % [who, best]
+	return "You beat %d of %d friends today" % [beat, n]
 
 
 var _daily_status_text := ""
@@ -8511,6 +8540,11 @@ func _trim_title_badges() -> void:
 	if deal:
 		order.append(_title_pass_badge)
 	order.append(_rewards_badge)
+	# (Archero 2 review fix 3: the free Daily is the day's habit) today's Daily outranks the
+	# Pass's one-time free floor-6 try (a Pass deal with an end still comes first)
+	var daily_ready := _title_modes_badge.text == "DAILY READY"
+	if daily_ready:
+		order.append(_title_modes_badge)
 	# (Version 400: the one-time free floor-6 try outranks the daily coin tag.)
 	if not deal:
 		order.append(_title_pass_badge)
@@ -8518,7 +8552,8 @@ func _trim_title_badges() -> void:
 		order.append(_title_armory_badge)
 	if not heroic:
 		order.append(_title_play_badge)
-	order.append(_title_modes_badge)
+	if not daily_ready:
+		order.append(_title_modes_badge)
 	order.append(_title_heroes_badge)
 	if not up:
 		order.append(_title_armory_badge)
@@ -9007,8 +9042,11 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 				BoneRoad.progress(cfg), BoneRoad.ready_count(cfg))
 	var heroic_new := Curses.unlocked("heroic", tcfg) and not bool(tcfg.get_value(Curses.SAVE_SECTION, "heroic_seen", false))
 	var race_new := Race.unlocked(tcfg) and Race.stat(tcfg, "races") == 0
-	_title_modes_badge.text = "HEROIC!" if heroic_new else ("NEW: RACE" if race_new else "DAILY READY")
-	_tb(_title_modes_badge, heroic_new or race_new or not Curses.official_used(tcfg))
+	# (Archero 2 review fix 3: the free Daily is the day's habit) today's Daily first; the one-time
+	# news of Heroic and the Race shows once it is played
+	var daily_left := not Curses.official_used(tcfg)
+	_title_modes_badge.text = "DAILY READY" if daily_left else ("HEROIC!" if heroic_new else ("NEW: RACE" if race_new else "DAILY READY"))
+	_tb(_title_modes_badge, heroic_new or race_new or daily_left)
 	refresh_looks_badge()
 	_title_lock.visible = locked
 	if not v:

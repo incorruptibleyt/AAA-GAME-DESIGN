@@ -123,7 +123,14 @@ static func build(cfg: ConfigFile, now: int) -> Array:
 			var at := _awake(start + (int(n[0]) - 1) * 86400)
 			if at > now + 600 and at < now + EVENT_AHEAD * 86400:
 				by_day[_local_day(at)] = {"at": at, "title": n[1], "text": n[2]}
-	# 2. A Daily streak that ends tonight.
+	# 2. (Archero 2 review fix 3) one Daily short of the Week Chest, while today's can still open it.
+	if not Curses.official_used(cfg) and not WeekChest.opened(cfg) and WeekChest.count(cfg) == WeekChest.NEED - 1:
+		var wat := _local_at(now, 0, STREAK_HOUR)
+		var wend := Curses._unix(Curses.today()) + (24 + Curses.DAY_START_HOURS) * 3600
+		if wat > now + 600 and wat < wend - 1800 and not by_day.has(_local_day(wat)):
+			by_day[_local_day(wat)] = {"at": wat, "title": "One more Daily opens your Week Chest",
+				"text": "Play today's Daily Crypt for a Bone Drop and %d coins." % WeekChest.COINS}
+	# A Daily streak that ends tonight.
 	var streak := Curses.streak(cfg)
 	if streak >= 2 and not Curses.official_used(cfg):
 		var at := _local_at(now, 0, STREAK_HOUR)
