@@ -119,6 +119,24 @@ static func end_shape(kind: String, finish: String) -> String:
 	return kind
 
 
+## 40-critic review of 766, fix 4 ("Hollis's lash reads as a flat cyan beam"): the end his
+## look gives his chain (`kind`, `finish` as in dress), alone, for the tip of a lash. Built
+## the same as the one in his fist, then the links taken off; its joint to the chain is the
+## node's origin and the shape hangs along its -y.
+static func end_piece(kind: String, finish: String, glow: Variant) -> Node3D:
+	_meshes()
+	var root := Node3D.new()
+	var inner := Node3D.new()
+	root.add_child(inner)
+	_build(inner, "ball" if kind == "twin" else kind, finish, glow)
+	for c in inner.get_children():
+		if str(c.name).begins_with("Link"):
+			inner.remove_child(c)
+			c.free()
+	inner.position = Vector3(0, 0.05 + GAP * LINKS + 0.03, -0.02)   # (the end's joint at the origin)
+	return root
+
+
 ## The links: bright steel (or the finish's metal), so the chain reads against his teal coat.
 static func _steel(finish: String, glow: Variant) -> StandardMaterial3D:
 	var m := _iron(finish, glow)

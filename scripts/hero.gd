@@ -40,6 +40,7 @@ var shot_tint := Color(0.3, 0.6, 1.0)
 ## shot colour and read as a white smear.
 var hero_col := Color(0.35, 1.0, 0.5)
 var _finish_col = null   # a weapon finish's sparks when it fires (version 174)
+var chain_end: Array = []   # (766 review fix 4) the Warden's chain end [kind, finish, glow] (WardenArms)
 var _finish_ms := 0
 var bolt_push := 4.0
 var splash := 0.0
@@ -304,6 +305,10 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 	h.charges = def.get("charge", false)
 	h.run_fire = def.get("run_fire", 0.0)
 	h.chain_reach = def.get("chain", 0.0)
+	if h.chain_reach > 0.0:
+		# (766 review fix 4: a lash ends in the end piece his look gives his chain, as in his fist)
+		var st: Dictionary = def.get("style", {})
+		h.chain_end = [str(st.get("chain", "ball")), str(st.get("finish", "")), st.get("enchant")]
 	parent.add_child(h)
 	h.global_position = pos
 	# Version 401: hidden in a crowd, the hero is a solid figure in their own colour. (The
@@ -1432,6 +1437,9 @@ func _shield_slam() -> void:
 	Game.camera_wide(0.9, 0.32)
 	_invulnerable = maxf(_invulnerable, 1.2)
 	_slam(slam_reach, 3.0, 14.0)
+	# (766 review fix 4: the impact frame: his own shields stand up round the whole reach at
+	# once, so a still shows where the blow landed; the rings above race out from small)
+	SlamStamp.shields(global_position, slam_reach, _held_shield(), hero_col)
 	if perks.has("aftershock"):
 		# Aftershock (version 308): the floor answers a second later with a bigger slam,
 		# reaching the skeletons the first one threw back.
@@ -1483,11 +1491,12 @@ func _chain_slam() -> void:
 			return
 		if visual:
 			visual.play_named("1H_Melee_Attack_Chop")
-		ChainLash.lash(self, fwd, 2.0, hero_col, 1.6, 1.4)
+		ChainLash.lash(self, fwd, 2.0, hero_col, 1.6, 1.4, chain_end)
 		Game.shake(0.35)
 		Sfx.play("boom", 0.7, 0.9)
 		Fx.shockwave(spot, Color(1.0, 0.97, 0.88), SLAM_HIT_R * 1.05, 0.32)
 		Fx.shockwave(spot, hero_col, SLAM_HIT_R * 0.8, 0.45)
+		SlamStamp.chain(spot, SLAM_HIT_R, hero_col)   # (766 review fix 4: the impact frame, a ring of chain at the true reach)
 		Fx.dust_ring(spot, Color(0.78, 0.72, 0.66, 0.75), SLAM_HIT_R * 0.9)
 		Fx.floor_cracks(spot, hero_col, SLAM_HIT_R * 0.65, 4.0)
 		Fx.impact(spot + Vector3.UP * 0.8, hero_col.lerp(Color.WHITE, 0.35), 2.2)
@@ -1508,6 +1517,16 @@ func _chain_slam() -> void:
 			Game._teach("cage", "IRON CAGE: the heap stays chained!"))
 
 
+## The shield the Knight carries (any look's), or null.
+func _held_shield() -> MeshInstance3D:
+	if visual == null:
+		return null
+	for n in visual.find_children("*Shield*", "MeshInstance3D", true, false):
+		if (n as MeshInstance3D).is_visible_in_tree() and (n as MeshInstance3D).mesh != null:
+			return n
+	return null
+
+
 ## Version 406 (fix 6): a great shield, the Knight's own, comes down from the sky and drives
 ## its point into the floor behind the Knight, then sinks.
 ## Version 411: the re-review called the v406 shield (flat unlit plates) a road sign covering a
@@ -1516,11 +1535,7 @@ func _chain_slam() -> void:
 func _shield_ghost() -> void:
 	if Room.current == null or visual == null:
 		return
-	var src: MeshInstance3D = null
-	for n in visual.find_children("*Shield*", "MeshInstance3D", true, false):
-		if (n as MeshInstance3D).is_visible_in_tree() and (n as MeshInstance3D).mesh != null:
-			src = n
-			break
+	var src := _held_shield()
 	if src == null:
 		return
 	var root := Node3D.new()
@@ -2894,6 +2909,8 @@ func _shoot(fwd: Vector3) -> void:
 	Sfx.play(shot if Sfx.has(shot) else "shoot", 0.5)
 	var right := fwd.cross(Vector3.UP).normalized()
 	var origin := global_position + Vector3.UP * 1.1 + fwd * 0.6
+	if hero_id == "mage" or hero_id == "knight":
+		origin = _tip_origin(fwd)   # (766 review fix 4: from the staff's or the sword's tip)
 	# Version 174: a Frostforged, Emberforged, Gilded or Voidsteel weapon throws sparks of its
 	# own colour as it fires (at most four times a second).
 	if _finish_col != null and Time.get_ticks_msec() - _finish_ms > 250:
@@ -2929,6 +2946,65 @@ func _shoot(fwd: Vector3) -> void:
 	for i in rear_bolts:
 		_fire(global_position + Vector3.UP * 1.1 - fwd * 0.6, -fwd, col)
 	_bone_storm(fwd, origin)
+
+
+## 40-critic review of 766, fix 4 ("Quill's star appears over her hat, Bram's wave out of his
+## chest"): a shot leaves from the tip of the weapon in the right hand: the far end of its
+## box from the grip, along its longest side. Kept between knee and chest high and a step in
+## front, so from the camera above it never starts on the hat or inside the body.
+var _held_tool: MeshInstance3D
+
+func weapon_tip() -> Vector3:
+	if visual == null:
+		return Vector3.INF
+	if not (is_instance_valid(_held_tool) and _held_tool.is_visible_in_tree() and _held_tool.mesh != null):
+		_held_tool = null
+		var best := 0.0
+		for b in visual.find_children("*", "BoneAttachment3D", true, false):
+			if str((b as BoneAttachment3D).bone_name) != "handslot.r":
+				continue
+			for n in b.find_children("*", "MeshInstance3D", true, false):
+				var mi := n as MeshInstance3D
+				if mi.is_visible_in_tree() and mi.mesh != null:
+					var sz := mi.mesh.get_aabb().size.length() * mi.global_basis.get_scale().x
+					if sz > best:
+						best = sz
+						_held_tool = mi
+	if _held_tool == null:
+		return Vector3.INF
+	var ab := _held_tool.mesh.get_aabb()
+	var axis := Vector3.ZERO
+	var s := ab.size
+	if s.x >= s.y and s.x >= s.z:
+		axis = Vector3(s.x * 0.5, 0, 0)
+	elif s.y >= s.z:
+		axis = Vector3(0, s.y * 0.5, 0)
+	else:
+		axis = Vector3(0, 0, s.z * 0.5)
+	var c := ab.get_center()
+	var xf := _held_tool.global_transform
+	var grip := (_held_tool.get_parent() as Node3D).global_position if _held_tool.get_parent() is Node3D else xf.origin
+	var a := xf * (c + axis)
+	var b := xf * (c - axis)
+	return a if a.distance_squared_to(grip) > b.distance_squared_to(grip) else b
+
+
+func _tip_origin(fwd: Vector3) -> Vector3:
+	var base := global_position + Vector3.UP * 0.85 + fwd * 1.1
+	var tip := weapon_tip()
+	if tip == Vector3.INF:
+		return base
+	var o := tip
+	o.y = global_position.y + clampf(tip.y - global_position.y, 0.7, 0.9)
+	var rel := o - global_position
+	rel.y = 0.0
+	var ahead := rel.dot(fwd)
+	var side := rel - fwd * ahead
+	if side.length() > 0.4:
+		side = side.normalized() * 0.4
+	# (1.1 m ahead: walking up the screen, a wave born nearer crossed the big helmet; the
+	# camera looks down from the south, so a step ahead is a head's height up the picture)
+	return Vector3(global_position.x, o.y, global_position.z) + fwd * maxf(ahead, 1.1) + side
 
 
 ## The Rogue's knives on the run: one at the nearest skeleton in sight whenever the knife
@@ -3077,7 +3153,7 @@ func _lash(fwd: Vector3) -> void:
 	var hit := {}
 	var origin := global_position
 	for d: Vector3 in dirs:
-		ChainLash.lash(self, d, reach * (0.75 if flail and d != fwd else 1.0), col, 1.0, 1.0 if d == fwd else 0.8)
+		ChainLash.lash(self, d, reach * (0.75 if flail and d != fwd else 1.0), col, 1.0, 1.0 if d == fwd else 0.8, chain_end)
 		for a: Actor in Actor.all.duplicate():
 			if hit.has(a) or a.team != Team.UNDEAD or not a.can_be_hit():
 				continue

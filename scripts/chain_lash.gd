@@ -11,6 +11,7 @@ const OUT := 0.07        # seconds to shoot out
 const HOLD := 0.05
 const BACK := 0.16       # seconds to reel in
 const IRON := Color(0.34, 0.36, 0.4)
+const END_SCALE := 2.3   # (766 review fix 4) his end piece at a lash's tip, of its size in his fist
 
 static var _link: Mesh
 static var _weight: Mesh
@@ -46,7 +47,9 @@ static func _meshes() -> void:
 
 ## A chain from `from` (her hand) along `dir` for `reach` metres, glowing `col`. Follows
 ## `owner` (the hero) while it is out, so it stays in her hand as she runs.
-static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up := 1.0, thick := 1.0) -> void:
+## `end`: (766 review fix 4) [kind, finish, glow] of the end piece his look gives his chain
+## (WardenArms), worn at the tip in place of the plain iron weight.
+static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up := 1.0, thick := 1.0, end: Array = []) -> void:
 	var world := Game.world
 	if world == null or owner == null:
 		return
@@ -68,26 +71,41 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 		# every other link turned a quarter round its line, like a real chain
 		var b := Basis(Vector3.FORWARD, PI * 0.5 * float(i % 2)) * Basis.from_scale(Vector3(thick, thick, thick * 1.45))
 		mm.set_instance_transform(i, Transform3D(b, Vector3(0, 0, -LINK_GAP * (i + 0.5))))
-		mm.set_instance_color(i, IRON.lerp(glow, 0.25 + 0.5 * float(i) / n))
+		# (766 review fix 4: "a flat cyan beam": iron that reads as links, only warmed by her
+		# colour toward the tip; the glow was half the colour of every link)
+		mm.set_instance_color(i, IRON.lerp(glow, 0.08 + 0.3 * float(i) / n))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	var mat := _iron_mat.duplicate() as StandardMaterial3D
 	mat.vertex_color_use_as_albedo = true
 	mat.emission_enabled = true
 	mat.emission = glow
-	mat.emission_energy_multiplier = 0.9
+	mat.emission_energy_multiplier = 0.35
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mmi)
-	var weight := MeshInstance3D.new()
-	weight.mesh = _weight
-	var wmat := _iron_mat.duplicate() as StandardMaterial3D
-	wmat.emission_enabled = true
-	wmat.emission = glow
-	wmat.emission_energy_multiplier = 1.4
-	weight.material_override = wmat
-	weight.scale = Vector3.ONE * thick
-	weight.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var weight: Node3D
+	if end.size() >= 2:
+		# his own end piece (a manacle, a crowned skull, ice, a bell...), turned to lie along
+		# the chain with its face up to the camera, big enough to read in a fight
+		weight = Node3D.new()
+		var piece := WardenArms.end_piece(str(end[0]), str(end[1]), end[2] if end.size() > 2 else null)
+		piece.basis = Basis(Vector3.FORWARD, PI) * Basis(Vector3.RIGHT, PI * 0.5)
+		piece.scale = Vector3.ONE * END_SCALE * thick
+		weight.add_child(piece)
+		for g in piece.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		var ball := MeshInstance3D.new()
+		ball.mesh = _weight
+		var wmat := _iron_mat.duplicate() as StandardMaterial3D
+		wmat.emission_enabled = true
+		wmat.emission = glow
+		wmat.emission_energy_multiplier = 1.4
+		ball.material_override = wmat
+		ball.scale = Vector3.ONE * thick
+		ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		weight = ball
 	root.add_child(weight)
 	# the streak on the floor under the chain, in her colour
 	var streak := MeshInstance3D.new()
@@ -96,7 +114,7 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	smat.albedo_color = Color(glow.r, glow.g, glow.b, 0.75)
+	smat.albedo_color = Color(glow.r, glow.g, glow.b, 0.32)   # (766 review fix 4: a faint trace, so the links read; was 0.75 and a metre wide)
 	smat.no_depth_test = false
 	streak.material_override = smat
 	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -114,7 +132,7 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 		weight.position = Vector3(0, -drop, -len)
 		weight.visible = k > 0.05
 		streak.position = Vector3(0, 0.03 - from_up, -len * 0.5)
-		streak.scale = Vector3(0.95 * thick, 1.0, maxf(len, 0.01))
+		streak.scale = Vector3(0.42 * thick, 1.0, maxf(len, 0.01))
 	pose.call(0.0)
 	var tw := root.create_tween()
 	tw.tween_method(pose, 0.0, 1.0, OUT).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
