@@ -124,6 +124,7 @@ static func _put(root: Node3D, mesh: Mesh, at: Vector3, yaw := 0.0, s := 1.0) ->
 	mi.position = at
 	mi.rotation.y = yaw
 	mi.scale = Vector3.ONE * s
+	P.dull_all(mi)   # (Archero 2 review fix 2: dressing darker and duller, props.gd dull)
 	root.add_child(mi)
 	return mi
 

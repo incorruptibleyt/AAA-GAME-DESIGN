@@ -80,6 +80,8 @@ const SKELETON_SHAPE := {"arrow": "arrow", "dart": "arrow", "bone": "ice", "ice"
 const FLAMING := ["fire", "magma"]
 ## v437: boss shots whose own middle read as a pickup; they fly as the shared hot comet.
 const BOSS_COMET := ["magma"]
+## How much of the place's colour an enemy shot's trail keeps (Archero 2 review fix 2).
+const TAIL_HINT := 0.2
 const PLACE_SHOT := ["bone", "ice", "fire", "water", "spore", "moon", "snow", "sand", "crystal", "ink", "gear", "star"]
 
 
@@ -824,7 +826,10 @@ static func danger(p: Projectile, r: float, height: float, style := "") -> Node3
 	var look := Node3D.new()
 	p.add_child(look)
 	var d := r * 1.35 / 0.70 * 2.0   # the dark edge sits a little outside what it hits
-	var tail: Color = SHOT_TAIL.get(style, DANGER)
+	# Archero 2 review, fix 2 ("one hot colour for every enemy shot and warning"): the trail
+	# is the danger pink too, with only a hint of the place's (or the boss's) colour. A green
+	# spore trail on the green grotto, or a teal one in the Drowned Vault, hid the shot.
+	var tail: Color = DANGER.lerp(SHOT_TAIL.get(style, DANGER), TAIL_HINT)
 	# Version 425 (re-review of v420, fix 6): a skeleton's shot is a small solid thing now, lit
 	# like the room and in the place's own colour, inside a dark shell: an arrow, a shard (bone,
 	# ice, crystal, sand), or a glowing ember. The flat picture with the same pink rim on every
@@ -837,7 +842,7 @@ static func danger(p: Projectile, r: float, height: float, style := "") -> Node3
 		# Version 379: fire flies as a streak of flame, a long bright trail and a glow round
 		# its head that lights what it passes, instead of a little picture.
 		_put(p, _flat, hero_mat(K_TAIL, Color(tail.r, tail.g, tail.b, 1.0)), Vector3(r * 2.4, 1.0, r * 10.0), Vector3(0, 0, r * 4.6))
-		_put(p, _flat, hero_mat(K_TAIL, Color(1.0, 0.85, 0.4, 0.8)), Vector3(r * 1.0, 1.0, r * 6.0), Vector3(0, 0, r * 2.6))
+		_put(p, _flat, hero_mat(K_TAIL, Color(1.0, 0.72, 0.8, 0.8)), Vector3(r * 1.0, 1.0, r * 6.0), Vector3(0, 0, r * 2.6))   # (fix 2: white-hot pink, was yellow)
 		# (v477, review of 469 fix 8: a boss's fireball glows the danger pink round its head;
 		# an orange glow on the Ember floor's lava turned the whole ball yellow)
 		var hg := Color(DANGER.r, DANGER.g, DANGER.b, 0.55) if style in BOSS_COMET else Color(tail.r, tail.g * 0.8, tail.b, 0.7)

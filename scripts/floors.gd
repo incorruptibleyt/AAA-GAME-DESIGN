@@ -57,7 +57,9 @@ const THEMES := [
 		"floor_style": 3, "props": "ember", "light": [1.35, 1.6, 0.4, 0.3]},
 	# Flooded halls: dark green-grey stone under shallow water that pools in the low places
 	# and fills the gaps, rippling and catching the light. Pale sea-green lamps.
-	{"name": "Drowned Vault", "wisp": Color(0.35, 1.0, 0.9), "floor": Color(0.76, 0.9, 0.88), "water": Color(0.07, 0.25, 0.27, 1.0),
+	# (Archero 2 review fix 2, "teal foes melt into the teal floor 6": the stone is a cooler,
+	# greyer blue now, so the green-grey drowned dead stand out from it.)
+	{"name": "Drowned Vault", "wisp": Color(0.35, 1.0, 0.9), "floor": Color(0.74, 0.8, 0.88), "water": Color(0.07, 0.25, 0.27, 1.0),
 		# Algae in patches and along the walls; the pools themselves are the second patch.
 		"grout": Color(0.02, 0.05, 0.05), "grime": Color(0.13, 0.22, 0.15), "grime_amount": 0.6,
 		"patch_tint": Color(0.8, 0.92, 0.92), "patch_rough": 0.05,
@@ -75,7 +77,9 @@ const THEMES := [
 	# green light, with blue and lime fungus glowing in the moss ("spores", room.gd), so it
 	# looks like none of the other four. (Version 296: the fungus was hot pink, the colour of
 	# skeleton shots and of the bounce caps, so a shot got lost in it; now blue.)
-	{"name": "Glowcap Grotto", "wisp": Color(0.72, 0.9, 1.0), "floor": Color(0.68, 0.78, 0.62), "spores": Color(0.42, 0.62, 1.0, 1.0),
+	# (Archero 2 review fix 2, "calmer floor 4": the fungus in the moss glows about half as
+	# much; spores' alpha scales every glow of it in the floor shader, room.gd.)
+	{"name": "Glowcap Grotto", "wisp": Color(0.72, 0.9, 1.0), "floor": Color(0.68, 0.78, 0.62), "spores": Color(0.42, 0.62, 1.0, 0.5),
 		"spores2": Color(0.72, 1.0, 0.3),
 		# Mossy green stone, dark moss in patches and along the walls, and the glow of
 		# the fungus on top: green and pink sit opposite each other, so the glow pops.

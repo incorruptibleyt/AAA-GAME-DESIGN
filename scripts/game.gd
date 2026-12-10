@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10i"
+const BUILD := "2026-12-10j"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3562,12 +3562,18 @@ func shake(amount: float) -> void:
 const SUN_WARM := Color(1.0, 0.86, 0.68)
 
 
+const DIM_PLACES := ["Drowned Vault", "Whispering Library", "Clockwork Foundry", "Starfall Abyss"]
+const DIM_LIFT := 1.2
+
+
 func _light_room(look: Dictionary) -> void:
 	var light: Array = look.get("light", [1.0, 0.5, 0.0, 0.0])
 	var amb: Color = look.ambient
 	var lum := amb.get_luminance()
 	_env.ambient_light_color = amb.lerp(Color(lum * 1.15, lum, lum * 0.85), light[3])
-	_env.ambient_light_energy = light[0]
+	# Archero 2 review, fix 2 ("brighter dark floors"): the four darkest places get a fifth
+	# more soft light, so the skeletons' new dark edges and the floor between them read.
+	_env.ambient_light_energy = light[0] * (DIM_LIFT if str(look.get("name", "")) in DIM_PLACES else 1.0)
 	_env.fog_light_color = look.fog
 	_env.background_color = look.background
 	_moon.light_color = (look.moon as Color).lerp(SUN_WARM, light[2])

@@ -250,9 +250,50 @@ static func foe_rim_place(place: String) -> void:
 		_foe_rim.set_shader_parameter("power", 2.2 if _foe_rim_dark else FOE_RIM_POWER)
 
 
+## Archero 2 review, fix 2 ("a dark edge on every foe", "teal foes melt into the teal
+## floor 6"): the same one pass now draws a dark ink edge round the skeleton's shape, with the
+## thin bone light just inside it, so a foe is cut out of any floor, light or dark, like the
+## hero and the bosses with their outlines. (No extra draw: it replaces the light-only rim.)
+static var _foe_edge_shader: Shader
+const FOE_INK := Color(0.035, 0.02, 0.05, 0.9)
+## Where the ink starts and is full, in 1 - (facing the camera): the outer edge of the shape.
+const FOE_INK_FROM := 0.6
+const FOE_INK_TO := 0.84
+
+
+static func foe_edge_material() -> ShaderMaterial:
+	if _foe_edge_shader == null:
+		_foe_edge_shader = Shader.new()
+		_foe_edge_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;
+uniform vec4 rim : source_color = vec4(0.78, 0.86, 1.0, 0.55);
+uniform float power = 2.6;
+uniform vec4 ink : source_color = vec4(0.035, 0.02, 0.05, 0.9);
+uniform float ink_from = 0.6;
+uniform float ink_to = 0.84;
+void fragment() {
+	float e = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float dark = smoothstep(ink_from, ink_to, e) * ink.a;
+	float lit = pow(e, power) * rim.a * (1.0 - smoothstep(ink_from - 0.12, ink_from + 0.06, e));
+	float a = clamp(dark + lit * (1.0 - dark), 0.0, 1.0);
+	ALBEDO = mix(rim.rgb, ink.rgb, dark / max(a, 0.001));
+	ALPHA = a;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = _foe_edge_shader
+	m.set_shader_parameter("rim", FOE_RIM)
+	m.set_shader_parameter("power", FOE_RIM_POWER)
+	m.set_shader_parameter("ink", FOE_INK)
+	m.set_shader_parameter("ink_from", FOE_INK_FROM)
+	m.set_shader_parameter("ink_to", FOE_INK_TO)
+	return m
+
+
 func _with_foe_rim(inner: Material) -> Material:
 	if _foe_rim == null:
-		_foe_rim = rim_material(FOE_RIM, FOE_RIM_POWER)
+		_foe_rim = foe_edge_material()
 		foe_rim_place("Starfall Abyss" if _foe_rim_dark else "")
 	if inner == null:
 		return _foe_rim

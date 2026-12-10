@@ -3060,10 +3060,12 @@ const PIT_LOOKS := {
 	"bone": {"deep": Color(0.2, 0.17, 0.14), "glow": Color(0.95, 0.85, 0.6), "k": 0.35, "flow": 0.0, "bones": 1.0},
 	"ice": {"deep": Color(0.02, 0.09, 0.16), "glow": Color(0.4, 0.8, 1.0), "k": 0.7, "flow": 0.3},
 	"ember": {"deep": Color(0.35, 0.04, 0.0), "glow": Color(1.0, 0.5, 0.1), "k": 1.1, "flow": 1.0},
-	"water": {"deep": Color(0.0, 0.08, 0.1), "glow": Color(0.25, 0.8, 0.75), "k": 0.7, "flow": 0.5},
-	"fungus": {"deep": Color(0.02, 0.07, 0.03), "glow": Color(0.45, 1.0, 0.5), "k": 0.8, "flow": 0.3},
+	# (Archero 2 review fix 2, "calmer floors 4 and 6": the grotto's and the vault's pits glow
+	# about half as high up their walls, in a softer colour; the mine's a little less)
+	"water": {"deep": Color(0.0, 0.08, 0.1), "glow": Color(0.2, 0.55, 0.6), "k": 0.4, "flow": 0.5},
+	"fungus": {"deep": Color(0.02, 0.07, 0.03), "glow": Color(0.35, 0.7, 0.42), "k": 0.42, "flow": 0.3},
 	"sand": {"deep": Color(0.42, 0.3, 0.15), "glow": Color(0.95, 0.75, 0.4), "k": 0.3, "flow": 0.6},
-	"mine": {"deep": Color(0.07, 0.02, 0.12), "glow": Color(0.8, 0.4, 1.0), "k": 0.9, "flow": 0.1},
+	"mine": {"deep": Color(0.07, 0.02, 0.12), "glow": Color(0.8, 0.4, 1.0), "k": 0.6, "flow": 0.1},
 	"library": {"deep": Color(0.03, 0.03, 0.1), "glow": Color(0.5, 0.55, 1.0), "k": 0.6, "flow": 0.2},
 	"foundry": {"deep": Color(0.01, 0.07, 0.13), "glow": Color(0.3, 0.85, 1.0), "k": 1.0, "flow": 0.6},   # (v575: blue coolant; floors 3, 9 and 12 were all orange)
 	"abyss": {"deep": Color(0.03, 0.01, 0.08), "glow": Color(0.55, 0.55, 1.0), "k": 0.5, "flow": 0.1, "stars": 1.0, "depth": 7.0},
@@ -3316,10 +3318,11 @@ const PIT_RIMS := {
 	"ice": {"col": Color(0.82, 0.93, 1.0), "round": 1.3, "jag": 0.1, "band": 0.4, "glow": 0.5, "glow_col": Color(0.5, 0.85, 1.0)},
 	"ember": {"col": Color(0.1, 0.06, 0.05), "round": 0.7, "jag": 0.32, "band": 0.45, "glow": 1.2, "glow_col": Color(1.0, 0.45, 0.1)},
 	"furnace": {"col": Color(0.08, 0.05, 0.05), "round": 0.45, "jag": 0.22, "band": 0.4, "glow": 1.4, "glow_col": Color(1.0, 0.35, 0.08)},
-	"water": {"col": Color(0.78, 0.95, 1.0), "round": 1.1, "jag": 0.12, "band": 0.32, "glow": 0.3, "glow_col": Color(0.4, 0.9, 1.0)},
-	"fungus": {"col": Color(0.17, 0.3, 0.2), "round": 0.9, "jag": 0.22, "band": 0.4, "glow": 0.6, "glow_col": Color(0.4, 0.75, 1.0)},
+	# (Archero 2 review fix 2: the vault's white foam lip was the brightest thing in the room)
+	"water": {"col": Color(0.4, 0.52, 0.54), "round": 1.1, "jag": 0.12, "band": 0.32, "glow": 0.15, "glow_col": Color(0.4, 0.9, 1.0)},
+	"fungus": {"col": Color(0.17, 0.3, 0.2), "round": 0.9, "jag": 0.22, "band": 0.4, "glow": 0.3, "glow_col": Color(0.4, 0.75, 1.0)},
 	"sand": {"col": Color(0.6, 0.47, 0.3), "round": 0.0, "jag": 0.0, "band": 0.35, "runes": 1.0, "glow": 0.0, "glow_col": Color(0.1, 0.44, 0.41)},
-	"mine": {"col": Color(0.2, 0.18, 0.23), "round": 0.8, "jag": 0.38, "band": 0.45, "glow": 0.5, "glow_col": Color(0.7, 0.35, 1.0)},
+	"mine": {"col": Color(0.2, 0.18, 0.23), "round": 0.8, "jag": 0.38, "band": 0.45, "glow": 0.3, "glow_col": Color(0.7, 0.35, 1.0)},
 	"library": {"col": Color(0.62, 0.46, 0.2), "round": 0.05, "jag": 0.0, "band": 0.2, "runes": 1.0, "glow_col": Color(0.25, 0.12, 0.06)},
 	"foundry": {"col": Color(0.22, 0.22, 0.25), "round": 0.1, "jag": 0.0, "band": 0.3, "glow": 0.8, "glow_col": Color(1.0, 0.5, 0.15)},
 	"abyss": {"col": Color(0.16, 0.13, 0.26), "round": 1.4, "jag": 0.0, "band": 0.42, "runes": 1.0, "glow": 0.9, "glow_col": Color(1.0, 0.8, 0.45)},

@@ -5,8 +5,9 @@ extends Node3D
 ## Version 135: one glowing shape drawn by a shader (it used to be three flat red quads): a
 ## dark outline so it reads on any floor, a bright rim, faint stripes moving the way the
 ## attack goes, and a fill that grows from the caster (or the middle) with a bright edge, so
-## you can see exactly when it lands; it brightens just before. On the red Ember floor its
-## middle burns yellow-white. Dashing out of one as it lands is a perfect dodge (dodged()).
+## you can see exactly when it lands; it brightens just before. (Since the Archero 2 review
+## it is the danger pink on every floor, see _core.) Dashing out of one as it lands is a
+## perfect dodge (dodged()).
 
 ## How long after a line warning lands it still counts for a perfect dodge (charges and
 ## lunges hit just after their strip fills). A circle has already hit once it lands, so
@@ -42,34 +43,38 @@ static func _parent() -> Node:
 ## Version 305 (Supercell review fix 3): red warnings also melted into the Library's red
 ## carpet, the Foundry's hot iron and the endless loops' reddened rooms (floor 11+). Those
 ## floors now get the Blood Moon's ice white and cyan too.
+## Archero 2 review, fix 2 ("one hot colour for every enemy shot and warning"): four warning
+## colours (red, amber, ice white, cyan) taught four things. Every warning is the enemy
+## shots' danger pink now, on every floor, with its dark outline and a white-hot rim that
+## swells as it lands; the floors were calmed instead (props.gd dull, room.gd PIT_LOOKS).
+## Only the Blood Moon's red marble keeps ice white, and Colour-blind keeps its own colours.
 static func _ice() -> bool:
-	if Floors.blood_moon():
-		return true
-	if Game.event != "" or Floors.hot():
-		return false
-	var i := Floors.index(Game.floor_num)
-	return i == Floors.LIBRARY or i == Floors.FOUNDRY or Loops.loop_of(Game.floor_num) >= 3
+	return Floors.blood_moon()
+
+
+## The danger pink, a little lighter, for a warning's filling middle.
+const CORE := Color(1.0, 0.3, 0.52)
 
 
 static func _core(alpha: float) -> Color:
-	if Game.colorblind and not _ice() and not Floors.hot():
+	if Game.colorblind and not _ice():
 		return Color(_cb_color(), alpha)
 	if _ice():
 		return Color(0.85, 0.97, 1.0, alpha)
-	return Color(1, 0.86, 0.5, alpha) if Floors.hot() else Color(1, 0.2, 0.1, alpha)
+	return Color(CORE, alpha)
 
 
-## The faint area a warning covers before its middle fills in. TC-6: on the Ember floor it
-## is amber, not red, and each endless loop (darker, redder rooms) makes it a bit stronger,
-## so a deep Ember warning reads as clearly as one on floor 3.
+## The faint area a warning covers before its middle fills in. TC-6: each endless loop
+## (darker, redder rooms) makes it a bit stronger, so a deep warning reads as clearly as one
+## on floor 3. (Fix 2: the danger pink everywhere; it was amber on the Ember floor.)
 static func _area(alpha: float) -> Color:
 	var deeper := 1.0 + 0.25 * clampi(Loops.loop_of(Game.floor_num) - 1, 0, 3)
 	var a := minf(alpha * deeper, 0.9)
-	if Game.colorblind and not _ice() and not Floors.hot():
+	if Game.colorblind and not _ice():
 		return Color(_cb_color(), minf(a * 1.4, 0.9))
 	if _ice():
 		return Color(0.45, 0.85, 1.0, minf(a * 1.4, 0.9))   # ice cyan
-	return Color(1, 0.62, 0.22, minf(a * 1.4, 0.9)) if Floors.hot() else Color(1, 0.15, 0.1, a)
+	return Color(ShotLook.DANGER, minf(a * 1.25, 0.9))
 
 
 ## Version 148 (accessibility review item 1): with Colour-blind on, warnings are bright blue

@@ -794,8 +794,59 @@ static func _place(room: Room, p: Vector3, turn := true) -> Node3D:
 static func _mesh(parent: Node3D, mesh: ArrayMesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
+	dull_all(mi)
 	parent.add_child(mi)
 	return mi
+
+
+## Archero 2 review, fix 2 ("fights you can read at a glance: decoration dark and dull, foes
+## in the middle, danger brightest"; "glowing decoration looks like danger"): every piece of
+## a room's dressing is drawn a little darker and greyer than it was made, and its glow is
+## less than half as strong, so the eye goes to the foes and the danger pink first. Done on
+## the copy each piece draws with (surface overrides: no extra draws), so the same parts
+## keep their full colour where they are not dressing (a Sporeling's own cap, a hazard).
+const DULL_GREY := 0.22    # how far colours go towards grey
+const DULL_DARK := 0.88    # how much light they keep
+const DULL_GLOW := 0.35    # how much of their glow they keep
+const DULL_LIT := 0.75     # and how much more light a glowing piece's colour gives up
+const DULL_POOL := 0.55    # how strong the glow they throw on the floor is (_glow_pool)
+static var _dulled := {}
+
+
+static func dull_all(mi: MeshInstance3D) -> void:
+	var mesh := mi.mesh
+	if mesh == null:
+		return
+	for i in mesh.get_surface_count():
+		var m := mesh.surface_get_material(i)
+		var d := dull(m)
+		if d != m:
+			mi.set_surface_override_material(i, d)
+
+
+static func dull(m: Material) -> Material:
+	if not (m is BaseMaterial3D):
+		return m   # (shaders: falling water and sand, the clear ice, kept as made)
+	if _dulled.has(m):
+		return _dulled[m]
+	var b := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+	var c := b.albedo_color
+	if b.blend_mode == BaseMaterial3D.BLEND_MODE_ADD or b.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		# a glow card or a flame: the same colour, fainter
+		b.albedo_color = Color(c.r * DULL_DARK, c.g * DULL_DARK, c.b * DULL_DARK, c.a * 0.75)
+	else:
+		var grey := c.get_luminance()
+		var g := Color(grey, grey, grey, c.a)
+		var d := c.lerp(g, DULL_GREY)
+		b.albedo_color = Color(d.r * DULL_DARK, d.g * DULL_DARK, d.b * DULL_DARK, c.a)
+	if b.emission_enabled:
+		# a glowing piece (glowcaps, crystals, runes) is what looked like danger: its colour
+		# goes darker as well as its glow
+		b.emission_energy_multiplier *= DULL_GLOW
+		var e := b.albedo_color
+		b.albedo_color = Color(e.r * DULL_LIT, e.g * DULL_LIT, e.b * DULL_LIT, e.a)
+	_dulled[m] = b
+	return b
 
 
 ## Several simple shapes baked into one mesh, one surface per material.
@@ -1129,6 +1180,7 @@ static func _shelf_fungus() -> ArrayMesh:
 ## The soft blue light a clump of glowcaps throws on the floor around it (no real light:
 ## lights cost a lot on phones). (Pink before version 296.)
 static func _glow_pool(n: Node3D, size: float, color := Color(0.4, 0.6, 1.0, 0.32)) -> void:
+	color.a *= DULL_POOL   # (Archero 2 review fix 2: dressing glows less, see dull)
 	var key := "glow_pool " + color.to_html()
 	if not _baked.has(key):
 		var m := U.unlit(color, U.soft_circle()).duplicate()
