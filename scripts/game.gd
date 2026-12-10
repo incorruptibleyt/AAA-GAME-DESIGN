@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10o"
+const BUILD := "2026-12-10p"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3213,6 +3213,34 @@ var _foe_k := 0.0
 
 
 ## Where the head of the farthest living skeleton ahead of the hero is (INF: none).
+## Round-2 review fix 6: the camera's step back in a run (RUN_PULL, about 8% more room on
+## every side), and up to CROWD_PULL more while CROWD_FROM to CROWD_FULL skeletons stand
+## within CROWD_NEAR m of the hero. Out over about a second, back in over about three.
+const RUN_PULL := 1.08
+const CROWD_PULL := 0.1
+const CROWD_NEAR := 6.0
+const CROWD_FROM := 2
+const CROWD_FULL := 6
+const CROWD_OUT := 1.0
+const CROWD_IN := 0.35
+const CROWD_WIDE_CUT := 0.4
+var _crowd_k := 0.0
+
+## 0..1: how much of a pack is round the hero now.
+func _crowd_goal() -> float:
+	if state != State.PLAYING or hero == null:
+		return _crowd_k if state == State.PAUSED or state == State.UPGRADE else 0.0
+	var n := 0
+	var hp := hero.global_position
+	for a in Actor.all:
+		var e := a as Enemy
+		if e == null or e.dead or e.is_boss or not e.is_visible_in_tree():
+			continue
+		if Vector2(e.global_position.x - hp.x, e.global_position.z - hp.z).length_squared() < CROWD_NEAR * CROWD_NEAR:
+			n += 1
+	return clampf(float(n - CROWD_FROM) / float(CROWD_FULL - CROWD_FROM), 0.0, 1.0)
+
+
 func _far_foe_z() -> float:
 	var far := INF
 	for a in Actor.all:
@@ -3265,6 +3293,19 @@ func _update_camera(real_delta: float) -> void:
 		pull_goal = _boss_pull_goal
 	else:
 		_boss_pull_goal = BOSS_PULL
+		if state != State.TITLE:
+			# Round-2 review fix 6 ("the camera sits close; a pack round you fills the
+			# screen"): in a run the camera stands a little further back, and steps back more
+			# while a pack closes round the hero, slowly, so it never pumps.
+			var cg := _crowd_goal()
+			_crowd_k = move_toward(_crowd_k, cg, real_delta * (CROWD_OUT if cg > _crowd_k else CROWD_IN))
+			# (on a wide screen, a tablet or an open Fold, the hero is already smaller in a
+			# bigger view: there it steps back a little less)
+			var vs := get_viewport().get_visible_rect().size
+			var wide := clampf((vs.x / maxf(vs.y, 1.0) - WIDEST) / (0.75 - WIDEST), 0.0, 1.0)
+			pull_goal = 1.0 + (RUN_PULL - 1.0 + CROWD_PULL * _crowd_k) * (1.0 - CROWD_WIDE_CUT * wide)
+		else:
+			_crowd_k = 0.0
 	# (out quickly, so a face never waits under the bar; back in slowly, so it doesn't pump)
 	_boss_pull = lerpf(_boss_pull, pull_goal, 1.0 - exp(-(7.0 if pull_goal > _boss_pull else 1.2) * real_delta))
 	if _snap_pull:
