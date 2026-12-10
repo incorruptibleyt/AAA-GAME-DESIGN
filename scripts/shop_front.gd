@@ -46,7 +46,7 @@ var _coins := 0
 signal tried(look: Array)   # (v712) the hero in the stall has look [slot, key] on now
 
 
-## (v676) The deal's tag on two lines in the tall window ("VAULT DEAL" over "25% OFF TODAY").
+## (v676) The deal's tag on two lines in the tall window ("VAULT DEAL" over "25% OFF").
 func _tag_text() -> String:
 	return _tag_full.replace("  ·  ", "
 ") if stacked else _tag_full
@@ -160,7 +160,7 @@ func _words(r: Dictionary, coins: int) -> void:
 		var off := Deals.BACK_ROOM_OFF if r.get("back_room", false) else Deals.VAULT_OFF
 		if int(r.get("full", 0)) > 0 and int(r.get("cost", -1)) >= 0:
 			off = 1.0 - float(r.cost) / float(r.full)
-		tag = "%s  ·  %d%% OFF TODAY" % ["BAZAAR DEAL" if r.get("back_room", false) else "VAULT DEAL", roundi(off * 100.0)]   # ("BACK ROOM DEAL" ran past the card on a 1080x1920 phone)
+		tag = "%s  ·  %d%% OFF" % ["BAZAAR DEAL" if r.get("back_room", false) else "VAULT DEAL", roundi(off * 100.0)]   # ("BACK ROOM DEAL" ran past the card on a 1080x1920 phone)
 	elif r.has("tag"):
 		tag = str(r.tag)
 	if trying():

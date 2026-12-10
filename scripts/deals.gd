@@ -11,16 +11,20 @@ class_name Deals
 ##
 ## Both are picked once a day and kept in the save, so buying one doesn't swap in another
 ## until the next day.
+##
+## Archero 2 review repairs (Dec 10): "VAULT DEAL · 25% OFF TODAY" was the same hurry-up trick
+## players hate in Archero 2's shop, coins or not. The deals now last a week (from Monday) and
+## no tag says "today".
 
 const SECTION := "deals"
 const VAULT_OFF := 0.25
 const BACK_ROOM_OFF := 0.2
 
 
-## Today's deals: {"vault": legend id or "", "back": [slot, key] or []}.
+## This week's deals: {"vault": legend id or "", "back": [slot, key] or []}.
 static func today(cfg: ConfigFile, day := "") -> Dictionary:
-	if day == "":
-		day = Curses.today()
+	var real := day if day != "" else Curses.today()
+	day = week(real)
 	if str(cfg.get_value(SECTION, "day", "")) == day:
 		return {"vault": str(cfg.get_value(SECTION, "vault", "")), "back": cfg.get_value(SECTION, "back", [])}
 	var rng := RandomNumberGenerator.new()
@@ -32,7 +36,7 @@ static func today(cfg: ConfigFile, day := "") -> Dictionary:
 	if not left.is_empty():
 		vault = str(left[rng.randi() % mini(3, left.size())].id)
 	# The back room: a Bazaar look you don't have that today's shelf doesn't show.
-	var shelf := Bazaar.today(cfg, day)
+	var shelf := Bazaar.today(cfg, real)   # (the real day: Bazaar.today saves its key)
 	var back_left := Bazaar.pool().filter(func(l: Array) -> bool:
 		return not Bazaar.has(cfg, l[0], l[1]) and not shelf.has(l))
 	var back: Array = []
@@ -63,3 +67,12 @@ static func bazaar_price(cfg: ConfigFile, slot: String, key: String) -> int:
 ## True when look [slot, key] can be bought today: on the Bazaar's shelf or in its back room.
 static func bazaar_on_sale(cfg: ConfigFile, slot: String, key: String) -> bool:
 	return Bazaar.today(cfg).has([slot, key]) or today(cfg).back == [slot, key]
+
+
+## The Monday that starts the week of `day` (today when ""), as "2026-12-07": the deals' key.
+static func week(day := "") -> String:
+	if day == "":
+		day = Curses.today()
+	var t := Time.get_unix_time_from_datetime_string(day)
+	var wd := int(Time.get_datetime_dict_from_unix_time(t).weekday)   # 0 = Sunday
+	return Time.get_date_string_from_unix_time(t - ((wd + 6) % 7) * 86400)

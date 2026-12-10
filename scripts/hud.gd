@@ -3553,7 +3553,7 @@ func refresh_today() -> void:
 	var opened := Today.chest_open(cfg)
 	_today_chest.disabled = not ready
 	_today_chest.text = "CHEST OPENED" if opened else "OPEN THE TODAY CHEST"
-	_today_chest_note.text = "Come back tomorrow for three new goals." if opened else \
+	_today_chest_note.text = "All done for today! Three new goals come tomorrow." if opened else \
 		("Inside: %d coins and a Bone Drop" % Today.CHEST_COINS if ready else \
 		"Finish all 3 to open it: %d coins and a Bone Drop" % Today.CHEST_COINS)
 	_today_clock.text = "New goals in %s" % _clock_text(Curses.seconds_left())
@@ -8946,7 +8946,9 @@ func refresh_rewards() -> void:
 	_rw_feats_sub.text = ("NEW look won!" if fnew else (no_widow("Next: " + str(next_feat.get("short", next_feat.get("name", "")))) if not next_feat.is_empty() else "All done"))
 	var tdone := Today.done_count(cfg)
 	var chest := Today.chest_ready(cfg)
-	_rw_tiles.today.t.text = "OPEN CHEST!" if chest else "TODAY %d/%d" % [tdone, Today.COUNT]
+	# (Archero 2 review repairs: once the chest is open the tile says so plainly, so nobody
+	# feels they must keep playing for the day.)
+	_rw_tiles.today.t.text = "OPEN CHEST!" if chest else ("DONE TODAY" if Today.chest_open(cfg) else "TODAY %d/%d" % [tdone, Today.COUNT])
 	_rw_today_sub.text = ("%d coins and a Bone Drop" % Today.CHEST_COINS) if chest else \
 		("New goals in %s" % _clock_text(Curses.seconds_left()) if Today.chest_open(cfg) else \
 		"+%d coins each goal" % Today.GOAL_COINS)
@@ -9800,7 +9802,29 @@ func _fill_legends(rows: Array, coins: int) -> void:
 	if not soon.is_empty():
 		_armory_rows.add_child(_shop_head("COMING SOON", "%d" % soon.size()))
 		_armory_rows.add_child(_stall(soon, coins, Legends.GOLD))
-	_armory_rows.add_child(_shop_note("Save your coins: these are the dearest looks in the crypt."))
+	_armory_rows.add_child(_shop_note("Save your coins: these are the priciest looks in the crypt."))
+	# (Archero 2 review repairs, Dec 10: "some looks cost 1,000,000 coins, and I can't tell how
+	# many runs that is") how far away the next look is, in runs, from this player's own runs.
+	var goal := buy.filter(func(r: Dictionary) -> bool: return int(r.cost) > coins)
+	if not goal.is_empty():
+		var away := _runs_away(int(goal[0].cost) - coins)
+		if away != "":
+			_armory_rows.add_child(_shop_note("%s: %s" % [str(goal[0].title), away]))
+
+
+## "about 12 runs away (640 coins a run)", from the player's own records (coins found over runs); ""
+## with fewer than 3 runs played or nothing left to save.
+func _runs_away(short: int) -> String:
+	if short <= 0:
+		return ""
+	var cfg := Game._load_save()
+	var runs := roundi(Game.record(cfg, "runs"))
+	var found := Game.record(cfg, "coins")
+	if runs < 3 or found < 1.0:
+		return ""
+	var per := maxf(1.0, found / float(runs))
+	var n := maxi(1, ceili(float(short) / per))
+	return "about %s run%s away (%s coins a run)" % [thousands(n), "" if n == 1 else "s", thousands(roundi(per))]
 
 
 ## A Legend Vault card: its moving picture, name and kind, words, and its huge price (or
@@ -9851,7 +9875,7 @@ func _legend_row(r: Dictionary, coins: int) -> Button:
 	texts.add_theme_constant_override("separation", 1)
 	h.add_child(texts)
 	if r.get("deal", false) and not owned:
-		texts.add_child(_deal_tag("VAULT DEAL  ·  %d%% OFF TODAY" % roundi(Deals.VAULT_OFF * 100.0), gold))
+		texts.add_child(_deal_tag("VAULT DEAL  ·  %d%% OFF" % roundi(Deals.VAULT_OFF * 100.0), gold))
 	var t := label(r.title, 24, gold.lightened(0.3) if ready else Color(0.62, 0.6, 0.66), HORIZONTAL_ALIGNMENT_LEFT)
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
 	texts.add_child(t)

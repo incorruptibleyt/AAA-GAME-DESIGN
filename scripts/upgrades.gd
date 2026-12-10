@@ -63,7 +63,7 @@ const LIST := [
 	# 8): two of each hero's three were plain number bumps (Nimble, Backstab, Bulwark, Broad
 	# Swing, Bloodlust, Heavy Axes, Volatile Orbs, Arcane Flow). Now each one changes how that
 	# hero's own attack works (see hero.gd and projectile.gd).
-	{"id": "shadowstep", "hero": "rogue", "family": "bone", "rarity": "rare", "title": "Shadow Step", "text": "A shadow at your dash throws knives", "max": 1},
+	{"id": "shadowstep", "hero": "rogue", "family": "bone", "rarity": "rare", "title": "Shadow Step", "text": "Your dash leaves a shadow that throws knives", "max": 1},
 	{"id": "ricochet", "hero": "rogue", "family": "bolt", "rarity": "rare", "title": "Ricochet", "text": "Your shots hop on to {0} more foe", "n": [1], "max": 2},
 	{"id": "quiver", "hero": "rogue", "family": "bolt", "rarity": "epic", "title": "Shadow Quiver", "text": "Volley knives fly back and cut", "max": 1},
 	{"id": "riposte", "hero": "knight", "family": "bone", "rarity": "rare", "title": "Riposte", "text": "Blocking throws a sword wave", "max": 1},
@@ -175,11 +175,19 @@ static func fits_hero(u: Dictionary) -> bool:
 
 
 ## Vault blessings only turn up once they're bought; an event's own only in its runs.
+## (Archero 2 review repairs, Dec 10: a dash card only once the dash is there. The first pick
+## of the tutorial offered Shadow Step a room before the DASH button appeared.)
 static func unlocked(u: Dictionary) -> bool:
 	var ev := str(u.get("event", ""))
 	if ev != "" and (Game.event == "" or str(Events.ev().get("id", "")) != ev):
 		return false
+	if DASH_CARDS.has(str(u.get("id", ""))) and not Game.dash_unlocked():
+		return false
 	return not u.get("vault", false) or Game.vault.has(u.id)
+
+
+## The cards that only do something when the hero dashes.
+const DASH_CARDS := ["blaze_dash", "phantom", "shadowstep", "moonstep"]
 
 
 ## What Vitality gives on this floor (see Game.heal_scale): 30 on floor 1, 54 on floor 5,
@@ -430,7 +438,7 @@ const GIFT_RULES := ["multishot", "fire", "frost", "pierce", "rear", "ward", "di
 static func roll_gifts(taken: Dictionary, n := 3) -> Array:
 	var can := func(id: String) -> bool: return not taken.has(id)
 	var out := []
-	var own := LIST.filter(func(u): return u.has("hero") and u.rarity != "epic" and fits_hero(u) and can.call(u.id))
+	var own := LIST.filter(func(u): return u.has("hero") and u.rarity != "epic" and fits_hero(u) and unlocked(u) and can.call(u.id))
 	own.shuffle()
 	if not own.is_empty():
 		out.append(own[0])
@@ -454,7 +462,7 @@ static func roll_first(taken: Dictionary) -> Array:
 	shots.shuffle()
 	if not shots.is_empty():
 		out.append(get_def(shots[0]))
-	var own := LIST.filter(func(u): return u.has("hero") and u.rarity != "epic" and fits_hero(u) and can.call(u.id))
+	var own := LIST.filter(func(u): return u.has("hero") and u.rarity != "epic" and fits_hero(u) and unlocked(u) and can.call(u.id))
 	own.shuffle()
 	if not own.is_empty():
 		out.append(own[0])

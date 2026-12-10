@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10h"
+const BUILD := "2026-12-10i"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -338,6 +338,8 @@ var _race_kills_room := 0
 var _race_goal := 1
 var _race_room_t := 0.0
 var _race_note := ""
+## The title's WELCOME BACK line (set at launch by _welcome_back, kept while the drop waits).
+var _welcome_note := ""
 var _race_ghost: RivalGhost   # the rival, seen, while it's in your room (rival_ghost.gd)
 var _race_lead := 0        # who leads on the track: 1 you, -1 the rival, 0 not yet said
 var _race_lead_t := 0.0    # race time of the last lead callout
@@ -725,6 +727,28 @@ func unlock_note(cfg: ConfigFile) -> String:
 	return ""
 
 
+## Archero 2 review repairs (Dec 10): a player who comes back after three days or more finds a
+## free Bone Drop waiting, at most once a week (Archero 2 greets a returning player with a
+## gift; here a break cost nothing but there was no hello). The days come from the clock's
+## latest day in the save, which every save writes (TrustClock.note).
+const WELCOME_DAYS := 3
+const WELCOME_EVERY_DAYS := 7
+
+
+func _welcome_back(cfg: ConfigFile) -> void:
+	var seen := int(cfg.get_value(TrustClock.SECTION, "latest_day", 0))
+	if seen <= 0 or not bool(cfg.get_value("stats", "first_run_done", false)):
+		return
+	var now := TrustClock.guard_day(Curses.day_start_now())
+	var last_gift := int(cfg.get_value(Drops.SECTION, "welcome_day", 0))
+	if now - seen < WELCOME_DAYS * 86400 or now - last_gift < WELCOME_EVERY_DAYS * 86400:
+		return
+	Drops.add(cfg)
+	cfg.set_value(Drops.SECTION, "welcome_day", now)
+	_welcome_note = "WELCOME BACK! Here's a free Bone Drop"
+	print("[welcome] back after %d days: free Bone Drop" % ((now - seen) / 86400))
+
+
 ## Which room of the first run this is (1-6), or 99 outside the first run.
 func ftue_room() -> int:
 	return _room_index + 1 if first_run and floor_num == 1 else 99
@@ -1002,6 +1026,7 @@ func _setup() -> void:
 		cfg.set_value(Drops.SECTION, "gift", true)
 		if bool(cfg.get_value("stats", "first_run_done", false)):
 			Drops.add(cfg)
+	_welcome_back(cfg)
 	# Hero Mastery levels reached in a run the app was closed during (points are saved after
 	# every room, rewards at the end screen) are given now.
 	for h: Dictionary in Heroes.LIST:
@@ -6964,6 +6989,7 @@ func _open_records() -> void:
 	# (759 review fix 4) a row per hero: Mastery, best score and deepest floor with them,
 	# kept from this version on (_save_best); a hero never taken down says so
 	var heroes := []
+	var blank := 0
 	for h: Dictionary in Heroes.LIST:
 		var id := str(h.id)
 		var lvl := HeroMastery.level(cfg, id)
@@ -6973,10 +6999,16 @@ func _open_records() -> void:
 		var sub := "%s · Mastery %d" % [str(h.title), lvl]
 		if bool(cfg.get_value(Feats.SECTION, "won_" + id, false)):
 			sub += " · boss beaten"
+		if best_score <= 0 and deepest <= 0 and not locked:
+			blank += 1
 		if locked:
 			sub = str(h.title) + (" · Crypt Pass hero" if Heroes.pass_only(id) else " · not hired yet")
 		heroes.append({"id": id, "name": Heroes.hero_name(h), "sub": sub, "locked": locked,
 			"score": Hud.thousands(best_score) if best_score > 0 else "-", "floor": str(deepest) if deepest > 0 else "-"})
+	# (Archero 2 review repairs, Dec 10: rows of dashes read as broken. Each hero's bests are
+	# kept since version 764, so a hero not played since then shows "-" until their next run.)
+	if blank > 0:
+		note = "A hero's BEST and FLOOR fill in from their next run." + ("\n" + note if note != "" else "")
 	hud.show_records(true, rows, note, heroes)
 
 
@@ -9193,7 +9225,7 @@ func _armory_rows() -> Array:
 			rows[-1].from_color = Color(1.0, 0.75, 0.45)
 	# Version 606 (review of 598, fix 8): today's deals (Deals), kept in the save from the
 	# first look at them, so buying one doesn't swap in another until tomorrow.
-	var had_deals := str(cfg.get_value(Deals.SECTION, "day", "")) == Curses.today()
+	var had_deals := str(cfg.get_value(Deals.SECTION, "day", "")) == Deals.week()
 	var deals := Deals.today(cfg)
 	if not had_deals:
 		write_save(cfg)
@@ -9216,7 +9248,7 @@ func _armory_rows() -> Array:
 			"cost": Deals.bazaar_price(cfg, bslot, bkey), "full": Bazaar.price(bslot, bkey), "deal": true,
 			"hero": on_id, "base": Heroes.get_hero(on_id), "preview": _bazaar_def(cfg, on_id, bslot, bkey),
 			"try": _bazaar_def(cfg, on_id, bslot, bkey),   # (766 review fix 3: on the Bazaar's shelf and in its stall now)
-			"from": "Today's Bazaar deal, %d%% off" % roundi(Deals.BACK_ROOM_OFF * 100.0), "from_color": Color(1.0, 0.75, 0.45)})
+			"from": "This week's Bazaar deal, %d%% off" % roundi(Deals.BACK_ROOM_OFF * 100.0), "from_color": Color(1.0, 0.75, 0.45)})
 	return rows
 
 
@@ -9568,6 +9600,10 @@ func title_goal() -> String:
 		return ""
 	var cfg := _load_save()
 	var lines := []
+	if _welcome_note != "" and Drops.waiting(cfg) > 0:
+		lines.append(_welcome_note)
+	else:
+		_welcome_note = ""
 	var fresh := unlock_note(cfg)
 	if fresh != "":
 		lines.append(fresh)
@@ -9585,6 +9621,8 @@ func title_goal() -> String:
 		var goal := next_goal()
 		if goal != "":
 			lines.append(goal)
+	if _welcome_note != "" and lines.size() > 2:
+		lines = lines.slice(0, 2)   # (the welcome line never pushes the title to three lines)
 	return "\n".join(lines)
 
 
