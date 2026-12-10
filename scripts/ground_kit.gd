@@ -42,11 +42,11 @@ static func dress(room: Room, kind: String, rng: RandomNumberGenerator) -> void:
 			_decal(room, _spot(room, rng, Vector2(3.0, 2.4)), Vector2(3.0, 2.4), "veins", rng, Color(1.0, 0.5, 0.12))
 			_lay(room, rng, _slag(), 1.0, 0.0)
 		"fungus":
-			_decal(room, _spot(room, rng, Vector2(4.0, 3.0)), Vector2(4.0, 3.0), "moss", rng, Color(0.2, 0.42, 0.2))
+			_decal(room, _spot(room, rng, Vector2(4.0, 3.0)), Vector2(4.0, 3.0), "moss", rng, Color(0.08, 0.17, 0.09))   # (round-2 fix 4: darker, as the floor got more light; the lime carpet was the brightest thing on the floor)
 			_lay(room, rng, _roots(), 2.2, 0.0)
 			_lay(room, rng, _roots(), 2.2, 0.0)
 		"sand":
-			_decal(room, _spot(room, rng, Vector2(4.2, 3.0)), Vector2(4.2, 3.0), "drift", rng, Color(0.6, 0.48, 0.3, 0.85))   # (v703 check: brighter sand read as a pool of light)
+			_decal(room, _spot(room, rng, Vector2(4.2, 3.0)), Vector2(4.2, 3.0), "drift", rng, Color(0.6, 0.48, 0.3, 0.5))   # (v703 check: brighter sand read as a pool of light; round-2 fix 4: fainter, it read as a dust cloud over the fight)
 			_lay(room, rng, _statue_face(), 1.6, 0.0, 1.35)   # (v703 check: too small to read)
 			_lay(room, rng, _drums(), 1.9, 0.0, 1.25)
 		"water":
@@ -54,7 +54,7 @@ static func dress(room: Room, kind: String, rng: RandomNumberGenerator) -> void:
 			_decal(room, _spot(room, rng, Vector2(2.4, 1.8)), Vector2(2.4, 1.8), "puddle", rng, Color(0.05, 0.16, 0.17))
 			_lay(room, rng, _anchor(), 1.3, 0.0)
 		"mine":
-			_track(room, rng, _ore_wagon(), Color(0.75, 0.45, 1.0))
+			_track(room, rng, _ore_wagon(), Color(0.56, 0.5, 1.0))
 		"library":
 			_decal(room, _spot(room, rng, Vector2(4.0, 3.0)), Vector2(4.0, 3.0), "pages", rng, Color(0.86, 0.8, 0.66))
 			_lay(room, rng, _open_book(), 0.9, 0.0)
@@ -213,7 +213,7 @@ void fragment() {
 		vec2 g = fract(w * 1.7) - 0.5;
 		float dotm = (1.0 - smoothstep(0.05, 0.09, length(g))) * step(0.72, hash(floor(w * 1.7)));
 		c = mix(c, vec3(0.6, 1.0, 0.85), dotm);
-		em = vec3(0.4, 1.0, 0.8) * dotm * 1.6;
+		em = vec3(0.4, 1.0, 0.8) * dotm * 1.0;
 		a *= 0.95;
 	} else if (mode == 4) {   // puddle: dark water with rings running over it
 		vec2 cc = vec2(hash(vec2(floor(TIME * 0.5), seed)), hash(vec2(seed, floor(TIME * 0.5)))) - 0.5;

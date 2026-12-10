@@ -82,15 +82,16 @@ const THEMES := [
 	{"name": "Glowcap Grotto", "wisp": Color(0.72, 0.9, 1.0), "floor": Color(0.68, 0.78, 0.62), "spores": Color(0.42, 0.62, 1.0, 0.5),
 		"spores2": Color(0.72, 1.0, 0.3),
 		# Mossy green stone, dark moss in patches and along the walls, and the glow of
-		# the fungus on top: green and pink sit opposite each other, so the glow pops.
+		# the fungus on top. (Round-2 review fix 4: its torches, spores and banners were pink,
+		# the danger colour; now cool blue, so pink in this cave is only ever a warning.)
 		"grout": Color(0.03, 0.045, 0.03), "grime": Color(0.08, 0.14, 0.07), "grime_amount": 0.75,
 		"patch_tint": Color(0.8, 0.92, 0.82), "patch_rough": 0.3,
 		"wall": Color(0.1, 0.13, 0.11), "trim": Color(0.21, 0.27, 0.22),
 		"ambient": Color(0.2, 0.24, 0.22), "fog": Color(0.03, 0.05, 0.04), "background": Color(0.015, 0.025, 0.02),
-		"moon": Color(0.74, 0.86, 0.8), "torch": Color(1.0, 0.6, 0.85), "torch_energy": 1.5,
+		"moon": Color(0.74, 0.86, 0.8), "torch": Color(0.62, 0.84, 1.0), "torch_energy": 1.5,
 		# Spores drifting up: small and pale, so they never look like shots or coins.
-		"motes": [Color(1.0, 0.6, 0.9, 0.45), Color(0.8, 1.0, 0.5, 0.25)], "motes_fall": false, "motes_size": 0.45,
-		"banner": Color(1.0, 0.6, 0.9),
+		"motes": [Color(0.7, 0.86, 1.0, 0.4), Color(0.8, 1.0, 0.5, 0.25)], "motes_fall": false, "motes_size": 0.45,
+		"banner": Color(0.6, 0.85, 1.0),
 		# Version 258: its own cover (props.gd add_cover): fallen hollow trunks, mossy and
 		# sprouting glowcaps, for crates; hollow stumps with glowing shelf fungus for barrels.
 		"cover": "grotto",
@@ -138,7 +139,7 @@ const THEMES := [
 		"ambient": Color(0.2, 0.21, 0.27), "fog": Color(0.07, 0.045, 0.03), "background": Color(0.035, 0.022, 0.014),
 		"moon": Color(0.92, 0.86, 0.76), "torch": Color(1.0, 0.62, 0.32), "torch_energy": 1.3, "pool": 0.55,
 		# Grains of sand drifting in the light: small and pale, never the shape of a shot.
-		"motes": [Color(1.0, 0.86, 0.6, 0.6), Color(0.92, 0.72, 0.48, 0.28)], "motes_fall": false, "motes_size": 0.4,
+		"motes": [Color(1.0, 0.86, 0.6, 0.4), Color(0.92, 0.72, 0.48, 0.2)], "motes_fall": false, "motes_size": 0.4,
 		"pebble": Color(0.9, 0.68, 0.45),   # the colour of loose stones on the floor (props.gd)
 		"banner": Color(1.0, 0.8, 0.42),
 		# v273: its own Tomb Mummies, and Frost Wraiths for the tomb's spirits (were "fe", one a room).
@@ -160,16 +161,16 @@ const THEMES := [
 	# violet things stand out against sandy rock)
 	{"name": "Amethyst Mine", "wisp": Color(0.72, 0.9, 1.0), "floor": Color(1.08, 1.0, 0.9),
 		"grout": Color(0.04, 0.035, 0.05), "grime": Color(0.3, 0.29, 0.29), "grime_amount": 0.7,
-		"patch_tint": Color(0.98, 0.92, 0.84), "patch_rough": 0.8, "spores": Color(0.72, 0.32, 1.0, 1.0),   # (the amethyst glow, room.gd)
+		"patch_tint": Color(0.98, 0.92, 0.84), "patch_rough": 0.8, "spores": Color(0.5, 0.42, 1.0, 1.0),   # (the amethyst glow, room.gd; round-2 fix 4: bluer, away from danger pink)
 		"wall": Color(0.16, 0.14, 0.18), "trim": Color(0.26, 0.17, 0.1),
 		"ambient": Color(0.2, 0.21, 0.27), "fog": Color(0.04, 0.035, 0.06), "background": Color(0.016, 0.012, 0.03),
 		"moon": Color(0.82, 0.84, 1.0), "torch": Color(1.0, 0.64, 0.34), "torch_energy": 1.5, "pool": 0.6,
 		# Dust sifting down from the roof, and a few violet glints.
-		"motes": [Color(0.85, 0.8, 0.9, 0.45), Color(0.8, 0.55, 1.0, 0.35)], "motes_fall": true, "motes_size": 0.4,
+		"motes": [Color(0.85, 0.8, 0.9, 0.45), Color(0.62, 0.58, 1.0, 0.35)], "motes_fall": true, "motes_size": 0.4,
 		"pebble": Color(0.62, 0.58, 0.66), "guests": "zd",   # v272: its own Geode Guards (were "dr")
 		# v275: its own boss, the Crystal Tyrant (until then the Skeleton King from floor 1).
 		"boss": "M",
-		"banner": Color(0.82, 0.6, 1.0),
+		"banner": Color(0.66, 0.64, 1.0),
 		# Version 261: its own cover (props.gd add_cover): great geodes split open, amethyst
 		# glowing inside, for crates; heaps of ore with a pickaxe and a lantern for barrels.
 		"cover": "mine",

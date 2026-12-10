@@ -20,7 +20,8 @@ func _setup() -> void:
 	drop_chance = 0.07
 	radius = 0.45
 	center_height = 0.8
-	var look := bones(Art.SKELETON_MINION, 1.55, Color(1.0, 0.55, 0.9))
+	# (Round-2 review fix 4: violet eyes and glints; pink is kept for the spores it bursts into)
+	var look := bones(Art.SKELETON_MINION, 1.55, FungalLook.VIOLET)
 	look.overlay = FungalLook.overlay(0.0)
 	look.accent = Color(0.3, 0.22, 0.34)
 	# No cloak: bare mossy bones (and the toadstool for a hat) keep it apart from the
@@ -63,7 +64,7 @@ func _think(hero: Hero, delta: float) -> void:
 		# The cap bobs as it walks.
 		_cap.scale = Vector3.ONE * (1.0 + 0.05 * sin(_wobble * 9.0))
 	if randf() < delta * 2.0:
-		Fx.magic(center() + Vector3.UP * 0.5, PINK, 1)
+		Fx.magic(center() + Vector3.UP * 0.5, FungalLook.VIOLET, 1)
 
 
 func _on_death() -> void:

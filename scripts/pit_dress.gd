@@ -67,7 +67,7 @@ static func dress(room: Node3D, rect: Rect2, kind: String, seed_n: int) -> void:
 ## The pits' glow on Low, by place (its alpha is its strength).
 const GLOW := {
 	"ember": Color(1.0, 0.45, 0.1, 0.34), "furnace": Color(1.0, 0.4, 0.08, 0.36),
-	"mine": Color(0.72, 0.38, 1.0, 0.3), "abyss": Color(1.0, 0.82, 0.48, 0.22),
+	"mine": Color(0.54, 0.46, 1.0, 0.3), "abyss": Color(1.0, 0.82, 0.48, 0.22),
 	"fungus": Color(0.4, 0.78, 1.0, 0.22),
 }
 

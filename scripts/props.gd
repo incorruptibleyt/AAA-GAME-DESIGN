@@ -235,7 +235,7 @@ static func _corner(room: Room, n: Node3D, p: Vector3, kind: String) -> void:
 			n.rotation.y = atan2(-signf(p.x), -signf(p.z)) - PI / 4
 			if p.z < 0.0:
 				_mesh(n, _crystal_cluster())
-				_glow_pool(n, 2.8, Color(0.7, 0.35, 1.0, 0.24))
+				_glow_pool(n, 2.8, Color(0.52, 0.45, 1.0, 0.24))
 			else:
 				_mesh(n, _mine_cart())
 		"library":
@@ -374,7 +374,7 @@ static func dress_gallery(room: Room, kind: String) -> void:
 	var bits := "bone" if kind == "moon" else kind
 	var parts := []
 	# Dimmer than the bones in the room, so nothing out here looks like something to pick up.
-	var bone := U.mat(Color(0.5, 0.47, 0.4), 0.9)
+	var bone := U.mat(Color(0.4, 0.38, 0.32), 0.9)
 	var dark := U.mat(Color(0.06, 0.05, 0.05), 1.0)
 	for i in GALLERY_BITS:
 		var p := Vector3(rng.randf_range(-6.6, 6.6), 0, z0 + rng.randf_range(0.25, 2.8))
@@ -543,7 +543,7 @@ static func _middle_piece(room: Room, p: Vector3, kind: String, rng: RandomNumbe
 		"mine":
 			mesh = _ore_pile()
 			k = 1.0
-			pool = Color(0.7, 0.35, 1.0, 0.16)
+			pool = Color(0.52, 0.45, 1.0, 0.16)
 		"library":
 			mesh = _book_pile()
 			k = 0.6
@@ -594,7 +594,10 @@ static func _scatter(room: Room, layout: Array, kind: String) -> void:
 	var pebble: Color = look.get("pebble", look.floor)
 	var stone := U.mat(pebble * Color(0.42, 0.4, 0.46), 0.95)
 	var chip := U.mat(pebble * Color(0.62, 0.6, 0.66), 0.9)
-	var bone := U.mat(Color(0.82, 0.78, 0.66), 0.85)
+	# (Round-2 review fix 4: "kill bones stay on the floor and look like noise". A kill's bones
+	# are gone in under a second; what stayed was this old bone litter, as pale as a fresh kill.
+	# It is darker now, old and dusty, so pale bone on the floor always means a kill just now.)
+	var bone := U.mat(Color(0.5, 0.47, 0.4), 0.9)
 	var dark := U.mat(Color(0.06, 0.05, 0.05), 1.0)
 	var parts := []
 	# Spots: the feet of pillars and other obstacles, the walls, and the open floor.
@@ -3927,8 +3930,9 @@ static func _crypt_bones() -> ArrayMesh:
 	if _baked.has("crypt_bones"):
 		return _baked["crypt_bones"]
 	var parts := []
-	var bone := U.mat(Color(0.84, 0.8, 0.68), 0.85)
-	var old := U.mat(Color(0.7, 0.64, 0.52), 0.9)
+	# (round-2 fix 4: old dusty bone, darker than a fresh kill's, see _scatter)
+	var bone := U.mat(Color(0.56, 0.52, 0.44), 0.9)
+	var old := U.mat(Color(0.45, 0.41, 0.33), 0.9)
 	var dark := U.mat(Color(0.07, 0.05, 0.06), 1.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 277

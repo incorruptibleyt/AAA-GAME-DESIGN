@@ -243,7 +243,7 @@ static func _extras(n: Node3D, kind: String) -> void:
 				var tw := ring.create_tween().set_loops()
 				tw.tween_property(ring, "rotation:y", ring.rotation.y + TAU, 24.0).from(ring.rotation.y)
 		"mine":
-			P._glow_pool(n, 2.6, Color(0.7, 0.35, 1.0, 0.2))
+			P._glow_pool(n, 2.6, Color(0.52, 0.45, 1.0, 0.2))
 		"library":
 			P._glow_pool(n, 2.4, Color(1.0, 0.85, 0.5, 0.2))
 		"water":

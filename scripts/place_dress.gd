@@ -326,7 +326,7 @@ static func _m(key: String) -> Material:
 			"helm": _mats[key] = U.mat(Color(0.85, 0.62, 0.15), 0.45, 0.1)
 			"helm_dark": _mats[key] = U.mat(Color(0.3, 0.24, 0.16), 0.7)
 			"lamp": _mats[key] = U.mat(Color(1.0, 0.9, 0.55), 0.3, 3.0)
-			"amethyst": _mats[key] = U.mat(Color(0.7, 0.35, 1.0), 0.2, 0.9)
+			"amethyst": _mats[key] = U.mat(Color(0.52, 0.45, 1.0), 0.2, 0.9)
 			"book": _mats[key] = U.mat(Color(0.45, 0.12, 0.12), 0.8)
 			"page": _mats[key] = U.mat(Color(0.95, 0.9, 0.76), 0.9)
 			"quill": _mats[key] = U.mat(Color(0.95, 0.95, 0.92), 0.8)

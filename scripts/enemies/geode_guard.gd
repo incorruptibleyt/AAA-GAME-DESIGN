@@ -15,7 +15,7 @@ extends Enemy
 
 enum Mode { APPROACH, WINDUP, STUCK }
 
-const AMETHYST := Color(0.72, 0.42, 1.0)
+const AMETHYST := Color(0.55, 0.48, 1.0)
 const LAMP := Color(1.0, 0.8, 0.45)
 ## How slowly it turns (Actor.face sharpness): circling it gets you to its side.
 const TURN := 1.2
@@ -104,8 +104,8 @@ static func _mat(key: String) -> Material:
 			"shell": _meshes[k] = U.mat(Color(0.3, 0.28, 0.32), 0.95)
 			"shell_dark": _meshes[k] = U.mat(Color(0.17, 0.15, 0.19), 0.95)
 			"band": _meshes[k] = U.mat(Color(0.82, 0.8, 0.86), 0.7)
-			"crystal": _meshes[k] = U.mat(Color(0.62, 0.3, 0.98), 0.2, 1.35)
-			"crystal_pale": _meshes[k] = U.mat(Color(0.85, 0.66, 1.0), 0.2, 0.9)
+			"crystal": _meshes[k] = U.mat(Color(0.48, 0.42, 1.0), 0.2, 1.35)
+			"crystal_pale": _meshes[k] = U.mat(Color(0.74, 0.74, 1.0), 0.2, 0.9)
 			"helmet": _meshes[k] = U.mat(Color(0.5, 0.38, 0.17), 0.45)
 			"lamp": _meshes[k] = U.mat(LAMP, 0.4, 3.0)
 			"wood": _meshes[k] = U.mat(Color(0.3, 0.19, 0.1), 0.85)

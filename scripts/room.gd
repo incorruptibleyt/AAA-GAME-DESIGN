@@ -725,7 +725,7 @@ void fragment() {
 	float pulse = 0.6 + 0.4 * sin(TIME * (1.1 + spr) + spr * 31.0);
 	vec3 col = mix(spores.rgb, spores2.rgb, step(0.9, spr));
 	c = mix(c, col * 0.5, cap);
-	em += col * (cap * 1.3 + halo) * pulse * spores.a;
+	em += col * (cap * 1.0 + halo * 0.7) * pulse * spores.a;   // (round-2 fix 4: calmer)
 #elif STYLE == 5
 	// The Blood Moon crypt (the event, version 134): polished black marble laid in great
 	// diamonds with gold inlay between them, pale veins through the stone, thin veins of
@@ -3322,7 +3322,7 @@ const PIT_RIMS := {
 	"water": {"col": Color(0.4, 0.52, 0.54), "round": 1.1, "jag": 0.12, "band": 0.32, "glow": 0.15, "glow_col": Color(0.4, 0.9, 1.0)},
 	"fungus": {"col": Color(0.17, 0.3, 0.2), "round": 0.9, "jag": 0.22, "band": 0.4, "glow": 0.3, "glow_col": Color(0.4, 0.75, 1.0)},
 	"sand": {"col": Color(0.6, 0.47, 0.3), "round": 0.0, "jag": 0.0, "band": 0.35, "runes": 1.0, "glow": 0.0, "glow_col": Color(0.1, 0.44, 0.41)},
-	"mine": {"col": Color(0.2, 0.18, 0.23), "round": 0.8, "jag": 0.38, "band": 0.45, "glow": 0.3, "glow_col": Color(0.7, 0.35, 1.0)},
+	"mine": {"col": Color(0.2, 0.18, 0.23), "round": 0.8, "jag": 0.38, "band": 0.45, "glow": 0.3, "glow_col": Color(0.52, 0.45, 1.0)},
 	"library": {"col": Color(0.62, 0.46, 0.2), "round": 0.05, "jag": 0.0, "band": 0.2, "runes": 1.0, "glow_col": Color(0.25, 0.12, 0.06)},
 	"foundry": {"col": Color(0.22, 0.22, 0.25), "round": 0.1, "jag": 0.0, "band": 0.3, "glow": 0.8, "glow_col": Color(1.0, 0.5, 0.15)},
 	"abyss": {"col": Color(0.16, 0.13, 0.26), "round": 1.4, "jag": 0.0, "band": 0.42, "runes": 1.0, "glow": 0.9, "glow_col": Color(1.0, 0.8, 0.45)},

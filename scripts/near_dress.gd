@@ -71,7 +71,7 @@ static func _near_half(room: Room, kind: String, look: Dictionary, rng: RandomNu
 			_grate(room, Vector3(side * 2.9, 0, 6.8), look)
 			_patch(room, Vector3(-side * 2.9, 0, 7.8), Vector2(2.8, 2.6), "cinders", rng)
 		"fungus":
-			_piece(room, Vector3(side * 2.9, 0, 7.2), P._mushroom_clump(), 0.45, Color(0.4, 0.9, 1.0, 0.26))
+			_piece(room, Vector3(side * 2.9, 0, 7.2), P._mushroom_clump(), 0.45, Color(0.4, 0.9, 1.0, 0.15))
 			_patch(room, Vector3(-side * 2.9, 0, 8.2), Vector2(2.2, 2.0), "spores", rng)
 		"sand":
 			_piece(room, Vector3(side * 2.9, 0, 7.4), P._jars(), 0.75, Color(0, 0, 0, 0))
@@ -82,7 +82,7 @@ static func _near_half(room: Room, kind: String, look: Dictionary, rng: RandomNu
 			_candles(room, Vector3(-side * 2.9, 0, 8.2), look)
 			_patch(room, Vector3(-side * 2.9, 0, 5.8), Vector2(2.6, 2.4), "weed", rng)
 		"mine":
-			_piece(room, Vector3(side * 2.9, 0, 7.6), P._ore_pile(), 0.6, Color(0.75, 0.45, 1.0, 0.24))
+			_piece(room, Vector3(side * 2.9, 0, 7.6), P._ore_pile(), 0.6, Color(0.56, 0.5, 1.0, 0.24))
 			_patch(room, Vector3(side * 2.9, 0, 6.6), Vector2(2.4, 2.2), "ore", rng)
 			_candles(room, Vector3(-side * 2.9, 0, 8.0), look)
 		"library":
@@ -256,7 +256,7 @@ static func _patch(room: Room, c: Vector3, size: Vector2, what: String, rng: Ran
 		_:   # "ore": crushed rock and chips of the Mine's crystal
 			a = Color(0.2, 0.17, 0.2, 0.9)
 			b = Color(0.3, 0.26, 0.28)
-			d = Color(0.75, 0.45, 1.0, 1.0)
+			d = Color(0.56, 0.5, 1.0, 1.0)
 			glow = 2.2
 	m.set_shader_parameter("col_a", a)
 	m.set_shader_parameter("col_b", b)

@@ -7159,15 +7159,20 @@ func chain_broken(was: float) -> void:
 ## a tip is ONE line, sized to fit the phone, with a small picture of what it is about.
 ## `pic`: "foe_<class>", "elite_<move>", "danger_<key>" (art/ui/tips/<pic>.png) or "hero"
 ## (the hero in play); "" for none.
-const TIP_PIC := Vector2(68, 76)   # the picture on screen (the files are twice that)
-const TIP_FONT := 23
+const TIP_PIC := Vector2(60, 67)   # the picture on screen (the files are twice that; round-2 fix 4: was 68 x 76)
+const TIP_FONT := 21   # (round-2 review fix 4, "smaller tip boxes": was 23)
 const TIP_FONT_SMALL := 18
 var _tip_small := false
 const TIP_FONT_MIN := 18
-const TIP_WIDE := 508.0
+const TIP_WIDE := 508.0   # (round-2 fix 4: kept; a narrower card wrapped the longer lines onto two)
 const TIP_OUT := 0.2   # v695: how long a tip takes to leave
 
 func tip(text: String, seconds := 5.0, delay := 0.0, foe := false, pic := "") -> void:
+	# Round-2 review fix 4 ("smaller tip boxes that leave"): during a fight a tip stays only as
+	# long as its line takes to read (about 4 s for ten words), not a flat 5 s over the fight.
+	# Not in the first run, where a new player reads every word.
+	if text != "" and seconds > 0.0 and Game.state == Game.State.PLAYING and not Game.first_run:
+		seconds = minf(seconds, Hud.tip_read_time(text))
 	# Version 505 (review of 499, fix 6, "quiet fights"): no words over a boss fight at all.
 	# (A floor's danger is shown by its picture pulsing over the hero instead: danger_pulse.)
 	if text != "" and Game.state == Game.State.PLAYING and Game.boss_fight_on():
@@ -7202,6 +7207,12 @@ func tip(text: String, seconds := 5.0, delay := 0.0, foe := false, pic := "") ->
 	_tip_time = seconds if text != "" else 0.0
 	if _tip.visible and not was:
 		_pop_tip()
+
+
+## How long a fight tip stays: long enough to read its line, never long enough to linger.
+static func tip_read_time(text: String) -> float:
+	var words := text.replace("\n", " ").split(" ", false).size()
+	return clampf(1.8 + 0.22 * words, 2.6, 4.5)
 
 
 ## A tip's name tag and its one line. "BOMBER: runs in..." or "Dark Room: lantern..." puts
@@ -7241,7 +7252,7 @@ static func tip_picture(pic: String) -> Texture2D:
 func _fit_tip() -> void:
 	var has_pic := _tip_pic.visible
 	_tip_pic.size = TIP_PIC * (0.78 if _tip_small else 1.0)
-	var left := (50.0 if _tip_small else 60.0) if has_pic else 18.0
+	var left := (_tip_pic.size.x * 0.74 if _tip_small else _tip_pic.size.x * 0.88) if has_pic else 18.0   # (50 / 60 beside a 68-wide picture)
 	_tip_sb.content_margin_left = left
 	# (a centred Label centres on its whole width, margins or not: beside a picture the line
 	# starts at the margin instead)
@@ -7272,7 +7283,7 @@ func _fit_tip() -> void:
 	# The picture's ring (64 across, its middle 44 down the picture) sits on the card's
 	# middle line, standing out above, below and to the left of the card.
 	var card_h := font.get_height(fs) * (2.0 if wrap else 1.0) + _tip_sb.content_margin_top + _tip_sb.content_margin_bottom
-	_tip_pic.position = Vector2(-16.0 * _tip_pic.size.x / TIP_PIC.x, card_h * 0.5 - 44.0 * _tip_pic.size.y / TIP_PIC.y)
+	_tip_pic.position = Vector2(-16.0 * _tip_pic.size.x / 68.0, card_h * 0.5 - 44.0 * _tip_pic.size.y / 76.0)   # (the numbers are for a 68 x 76 picture)
 
 
 ## The tip card springs up into place when it appears.

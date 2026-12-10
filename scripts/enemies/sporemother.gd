@@ -46,7 +46,7 @@ func _setup() -> void:
 	radius = 1.15
 	center_height = 1.8
 	knockback_scale = 0.06
-	var look := bones(Art.SKELETON_MAGE, 3.9, PINK)
+	var look := bones(Art.SKELETON_MAGE, 3.9, FungalLook.VIOLET)   # (round-2 fix 4: violet eyes; its moves stay pink, as they are danger)
 	look.overlay = FungalLook.overlay(0.22)
 	look.accent = Color(0.3, 0.16, 0.34)
 	look.weapon = "Skeleton_Staff"

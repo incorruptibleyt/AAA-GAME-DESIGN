@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10m"
+const BUILD := "2026-12-10n"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3564,8 +3564,13 @@ func shake(amount: float) -> void:
 const SUN_WARM := Color(1.0, 0.86, 0.68)
 
 
-const DIM_PLACES := ["Drowned Vault", "Whispering Library", "Clockwork Foundry", "Starfall Abyss"]
-const DIM_LIFT := 1.2
+## Archero 2 review fix 2 ("brighter dark floors"): the darkest places get more soft light,
+## so the skeletons' dark edges and the floor between them read. Round-2 review fix 4: the
+## critics still found floors 4, 7 and 10 dark, so those three get more again, and a brighter
+## key light too. Place: [soft light x, key light x].
+const PLACE_LIFT := {"Drowned Vault": [1.2, 1.0], "Whispering Library": [1.2, 1.0],
+	"Clockwork Foundry": [1.2, 1.0], "Starfall Abyss": [1.7, 1.3],
+	"Glowcap Grotto": [1.5, 1.2], "Amethyst Mine": [1.45, 1.15]}
 
 
 func _light_room(look: Dictionary) -> void:
@@ -3573,14 +3578,13 @@ func _light_room(look: Dictionary) -> void:
 	var amb: Color = look.ambient
 	var lum := amb.get_luminance()
 	_env.ambient_light_color = amb.lerp(Color(lum * 1.15, lum, lum * 0.85), light[3])
-	# Archero 2 review, fix 2 ("brighter dark floors"): the four darkest places get a fifth
-	# more soft light, so the skeletons' new dark edges and the floor between them read.
-	_env.ambient_light_energy = light[0] * (DIM_LIFT if str(look.get("name", "")) in DIM_PLACES else 1.0)
+	var lift: Array = PLACE_LIFT.get(str(look.get("name", "")), [1.0, 1.0])
+	_env.ambient_light_energy = light[0] * float(lift[0])
 	_env.fog_light_color = look.fog
 	_env.background_color = look.background
 	_moon.light_color = (look.moon as Color).lerp(SUN_WARM, light[2])
-	_moon.light_energy = light[1]
-	_moon_energy = light[1]
+	_moon.light_energy = light[1] * float(lift[1])
+	_moon_energy = light[1] * float(lift[1])
 	if _eclipse_tw:
 		_eclipse_tw.kill()   # v218: a half-done Eclipse never re-dims the new room
 	_eclipse_k = 0.0

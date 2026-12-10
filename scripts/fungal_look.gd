@@ -1,6 +1,6 @@
 class_name FungalLook
 ## The Glowcap Grotto's skeletons (the Sporeling, the Rootbinder and the Sporemother): bones
-## grown over with dusky moss, dotted with little glowing fungus spots that pulse pink and
+## grown over with dusky moss, dotted with little glowing fungus spots that pulse violet and
 ## lime, drawn over a model as its overlay. Kept apart from the skeletons (like WetLook) so
 ## the store art tool can use it without the running game.
 
@@ -8,10 +8,15 @@ class_name FungalLook
 static var _mats := {}
 
 
+## (Round-2 Archero 2 review fix 4, "pink is for danger only": the spots and the rim were
+## pink, the warnings' colour; violet now, as the Sporemother's and the Sporelings' paint.)
+const VIOLET := Color(0.56, 0.5, 1.0)
+
+
 ## Moss patches darken the bones a little; then glowing spots (in the moss) and a soft rim,
-## pink unless `rim` says otherwise (the Rootbinder's is lime). `glow` lifts the whole body
+## violet unless `rim` says otherwise (the Rootbinder's is lime). `glow` lifts the whole body
 ## towards the rim colour (the Sporemother is big and needs to stand out on the floor).
-static func overlay(glow := 0.0, rim := Color(1.0, 0.36, 0.78)) -> ShaderMaterial:
+static func overlay(glow := 0.0, rim := VIOLET) -> ShaderMaterial:
 	var key := "%.2f/%s" % [glow, rim.to_html()]
 	if _mats.has(key):
 		return _mats[key]
@@ -43,9 +48,9 @@ void fragment() {
 	spots.code = """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_back;
-uniform vec4 pink : source_color = vec4(1.0, 0.36, 0.78, 1.0);
+uniform vec4 pink : source_color = vec4(0.56, 0.5, 1.0, 1.0);
 uniform vec4 lime : source_color = vec4(0.72, 1.0, 0.3, 1.0);
-uniform vec4 rim_col : source_color = vec4(1.0, 0.36, 0.78, 1.0);
+uniform vec4 rim_col : source_color = vec4(0.56, 0.5, 1.0, 1.0);
 uniform float glow = 0.0;
 varying vec3 p;
 void vertex() {

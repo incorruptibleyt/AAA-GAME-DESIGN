@@ -31,7 +31,7 @@ static func _m(key: String) -> Material:
 			"leather": _mats[key] = U.mat(Color(0.42, 0.26, 0.14), 0.85)
 			"fletch": _mats[key] = U.mat(Color(1.0, 0.82, 0.2), 0.6, 0.6)
 			"linen": _mats[key] = U.mat(Color(0.78, 0.7, 0.55), 0.95)   # (v367: aged wraps, not white)
-			"amethyst": _mats[key] = U.mat(Color(0.72, 0.42, 1.0), 0.25, 0.8)
+			"amethyst": _mats[key] = U.mat(Color(0.55, 0.48, 1.0), 0.25, 0.8)
 			"amethyst_pale": _mats[key] = U.mat(Color(0.9, 0.75, 1.0), 0.2, 0.6)
 			"brass": _mats[key] = U.mat(Color(1.0, 0.72, 0.3), 0.3, 0.25)
 			"steel": _mats[key] = U.mat(Color(0.4, 0.4, 0.45), 0.35)
@@ -66,7 +66,7 @@ static func _m(key: String) -> Material:
 			"robe_hem": _mats[key] = U.mat(Color(0.85, 0.3, 0.5), 0.6, 0.5)
 			"orb": _mats[key] = U.unlit(Color(0.85, 0.6, 1.0))
 			"orb_glow":
-				var g := U.unlit(Color(0.7, 0.35, 1.0, 0.5), U.soft_circle(), true).duplicate()
+				var g := U.unlit(Color(0.52, 0.45, 1.0, 0.5), U.soft_circle(), true).duplicate()
 				g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				_mats[key] = g
 	return _mats[key]

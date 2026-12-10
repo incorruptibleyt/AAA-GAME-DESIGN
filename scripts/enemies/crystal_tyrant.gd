@@ -27,9 +27,9 @@ extends Enemy
 ## it attacks harder: more spires, a second wave of carts, a second ring.
 
 const DISPLAY_NAME := "The Crystal Tyrant"
-const AMETHYST := Color(0.72, 0.42, 1.0)
-const PALE := Color(0.88, 0.7, 1.0)
-const DEEP := Color(0.42, 0.16, 0.8)
+const AMETHYST := Color(0.55, 0.48, 1.0)
+const PALE := Color(0.8, 0.78, 1.0)
+const DEEP := Color(0.32, 0.22, 0.82)
 
 ## Crystal Garden: each spire's warning circle, how long it takes to burst up, how long it stands.
 const GARDEN_R := 0.85
@@ -193,14 +193,14 @@ static func _mat(key: String) -> Material:
 	var k := "mat_" + key
 	if not _meshes.has(k):
 		match key:
-			"crystal": _meshes[k] = U.mat(Color(0.6, 0.27, 0.98), 0.15, 1.2)
-			"pale": _meshes[k] = U.mat(Color(0.78, 0.56, 1.0), 0.15, 0.8)
+			"crystal": _meshes[k] = U.mat(Color(0.48, 0.4, 1.0), 0.15, 1.2)
+			"pale": _meshes[k] = U.mat(Color(0.7, 0.68, 1.0), 0.15, 0.8)
 			"deep": _meshes[k] = U.mat(Color(0.3, 0.1, 0.58), 0.2, 0.6)
 			"rock": _meshes[k] = U.mat(Color(0.2, 0.18, 0.22), 0.95)
-			"eye": _meshes[k] = U.unlit(Color(1.0, 0.2, 0.75))   # (v405: hot magenta in a dark socket on the pale face)
+			"eye": _meshes[k] = U.unlit(Color(0.62, 0.5, 1.0))   # (v405: a hot eye in a dark socket on the pale face; round-2 fix 4: violet, not magenta, as pink means danger)
 			"geode": _meshes[k] = U.mat(Color(0.93, 0.88, 1.0), 0.2, 0.15)   # (pale, against its purple body)
 			"socket": _meshes[k] = U.mat(Color(0.06, 0.02, 0.1), 0.6)
-			"eye_hot": _meshes[k] = U.unlit(Color(1.0, 0.86, 0.97))   # (v435: the white-hot heart of each eye)
+			"eye_hot": _meshes[k] = U.unlit(Color(0.9, 0.9, 1.0))   # (v435: the white-hot heart of each eye)
 			"skull": _meshes[k] = U.mat(Color(0.58, 0.34, 0.96), 0.1, 0.45)   # v424: lilac crystal, lit from inside
 			"pool":
 				var p := StandardMaterial3D.new()
