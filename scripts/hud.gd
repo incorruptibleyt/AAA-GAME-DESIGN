@@ -522,6 +522,8 @@ var _shop_curses := false
 var _title_free: Label
 var _title_play: Button
 var _title_play_floor: Label   # (round-2 review) "FLOOR 3" under PLAY's word
+var _title_daily: DailyTile   # (round-2 review fix 3) today's Daily, one tap from the lobby
+var _title_daily_tag: Label
 var _title_start: Button   # version 309
 var _title_quick: Button   # version 310
 var _title_small_row: Control   # version 310: START ON FLOOR and QUICK PLAY side by side (v623: PLAY's row, they on its sides)
@@ -3023,6 +3025,20 @@ func _build_title() -> void:
 	_title_event.visible = false
 	_title_event.pressed.connect(func(): event_pressed.emit())
 	holder.add_child(_title_event)
+	# (Round-2 Archero 2 review fix 3: "the free Daily is the best come-back hook and it is two
+	# taps deep, under MODES") today's Daily on the lobby's left, under the logo, with the
+	# week's days; a tap opens it (placed each frame, _place_title_daily).
+	_title_daily = DailyTile.new()
+	_title_daily.visible = false
+	_title_daily.pressed.connect(func(): daily_pressed.emit())
+	_title_daily_tag = _badge_pill("PLAY")
+	_title_daily_tag.label_settings.font_size = 16
+	_title_daily_tag.offset_left = -70
+	_title_daily_tag.offset_right = 8
+	_title_daily_tag.offset_top = -12
+	_title_daily_tag.offset_bottom = 12
+	_title_daily.add_child(_title_daily_tag)
+	holder.add_child(_title_daily)
 	_title_hint = label("Drag to move. Lift to shoot.", 20, Color(0.85, 0.85, 0.9))   # (the hero's own verb: refresh_title)
 	top.add_child(_title_hint)
 	# Said up front, so nobody is surprised when the free floors end.
@@ -3355,7 +3371,7 @@ func show_modes(v: bool) -> void:
 	var day_line := "%s: %s." % [theme.name, Heroes.shot_words(str(theme.text), Curses.daily_hero())]
 	# (Archero 2 review fix 3) free, the same for everyone, and the Week Chest's days
 	_mode_daily_text.text = day_line if day_line.length() > 48 else day_line + "\nFree, once a day · " + WeekChest.short_line(cfg)
-	_mode_daily_tag.text = "PLAYED" if Curses.official_used(cfg) else "READY"
+	_mode_daily_tag.text = "READY" if Curses.official_open(cfg) else "PLAYED"
 	var level := Curses.level_of(Curses.chosen(cfg, owned))
 	_mode_curses_tag.text = "NEW" if Game.heroic_new() else ("LEVEL %d" % level if level > 0 else "OFF")
 	if Race.unlocked(cfg):
@@ -5483,6 +5499,18 @@ var _daily_rank := ""
 var _daily_next_text := ""
 
 
+## (round-2 Archero 2 review fix 3) a full Week Chest opens over the Daily screen; its button
+## opens the Bone Drop it held (`on_drop`).
+func open_week_chest(coins: int, on_drop: Callable) -> void:
+	var o := WeekChestOpen.new(coins, Game._load_save())
+	o.open_drop.connect(func() -> void:
+		show_daily(false)
+		on_drop.call())
+	add_child(o)
+	if _title_daily:
+		refresh_title_daily()
+
+
 ## "Loaded Dice: ...", one line a rule.
 static func _daily_rule_words(rules: Array) -> String:
 	var out := []
@@ -6472,6 +6500,7 @@ func _process(delta: float) -> void:
 			_title_pass_row.z_index = 0 if covers_world() or race_screen.visible else 1
 	_place_title_band()
 	_place_title_chip()
+	_place_title_daily()
 	# The OPEN BONE DROP buttons glow gently, so a drop waiting isn't missed.
 	if _title_drops.is_visible_in_tree() or _end_drop.is_visible_in_tree():
 		var glow := 1.0 + 0.16 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 3.2))
@@ -9067,7 +9096,9 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	var race_new := Race.unlocked(tcfg) and Race.stat(tcfg, "races") == 0
 	# (Archero 2 review fix 3: the free Daily is the day's habit) today's Daily first; the one-time
 	# news of Heroic and the Race shows once it is played
-	var daily_left := not Curses.official_used(tcfg)
+	# (round-2 review fix 3) the Daily has its own tile on the lobby now, so MODES only tells news
+	refresh_title_daily()
+	var daily_left := Curses.official_open(tcfg) and not _title_daily.visible
 	_title_modes_badge.text = "DAILY READY" if daily_left else ("HEROIC!" if heroic_new else ("NEW: RACE" if race_new else "DAILY READY"))
 	_tb(_title_modes_badge, heroic_new or race_new or daily_left)
 	refresh_looks_badge()
@@ -9164,6 +9195,12 @@ func set_retry_floor(f: int) -> void:
 	_end_retry.add_theme_font_size_override("font_size", 32 if f <= 1 else 27)
 
 
+## (round-2 Archero 2 review fix 3) the retry button's own words (SECOND TRY).
+func set_retry_text(t: String) -> void:
+	if _end_retry:
+		_end_retry.text = t
+
+
 ## Version 279: true while another screen (or the splash) covers the title.
 func title_covered() -> bool:
 	return not _title_box.get_child(0).visible
@@ -9185,6 +9222,33 @@ func _place_title_chip() -> void:
 	var w := clampf(right - x, 150.0, 340.0)
 	_title_event.position = Vector2(x + maxf(0.0, (right - x - w) * 0.5), 20 + top)
 	_title_event.size = Vector2(w, 66)
+
+
+## (round-2 review fix 3) the Daily tile: at the screen's left edge, under the words at the top.
+func _place_title_daily() -> void:
+	if _title_daily == null or not _title_daily.visible or not _title_box.visible:
+		return
+	var left := float(_safe.get_theme_constant("margin_left"))
+	var parent_y := (_title_daily.get_parent() as Control).get_global_rect().position.y
+	_title_daily.position = Vector2(16.0 + left, _title_top.get_global_rect().end.y + 6.0 - parent_y)
+
+
+## The Daily tile's day, week and tag: PLAY while today's Official run waits (or its second
+## try), OPEN! while a full Week Chest waits, DONE after. Shown once the Daily is open (MODES).
+func refresh_title_daily() -> void:
+	if _title_daily == null:
+		return
+	var cfg := Game._load_save()
+	var on := not Game.first_run_pending() and (Game.unlock_stage(cfg) >= 3 or Store.owned())
+	_title_daily.visible = on
+	if not on:
+		return
+	var state := "chest" if WeekChest.reveal_waiting(cfg) else ("ready" if Curses.official_open(cfg) else "done")
+	_title_daily.show_day(str(Curses.theme().name), WeekChest.days(cfg), WeekChest.today_index(), WeekChest.count(cfg),
+		WeekChest.opened(cfg), state)
+	_title_daily_tag.text = {"chest": "OPEN!", "ready": "PLAY", "done": "DONE"}[state]
+	var pill := _title_daily_tag.get_theme_stylebox("normal") as StyleBoxFlat
+	pill.bg_color = Color(0.55, 0.52, 0.6) if state == "done" else GOLD
 
 
 ## v597: the dark band over the title's NEXT and name lines, as tall as they are and a fade

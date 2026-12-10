@@ -272,7 +272,7 @@ static func theme(date := "") -> Dictionary:
 
 ## Everyone gets the day's Official run; Practice runs after it come with the Crypt Pass.
 static func can_play(owned: bool, cfg: ConfigFile) -> bool:
-	return owned or not official_used(cfg)
+	return owned or official_open(cfg)
 
 
 static func daily_hero(date := "") -> String:
@@ -407,3 +407,29 @@ static func streak_reward(day: int) -> int:
 
 static func use_official(cfg: ConfigFile, date: String) -> void:
 	cfg.set_value("daily", date + "_official", true)
+
+
+## Round-2 Archero 2 review fix 3 ("the Official run can end in 9 seconds, with no retry"): a
+## fall in the Daily's first room gives the Official run back, once a day. The day stays played
+## (the streak and the Week Chest keep it); the second try's score counts if it is better.
+## The save's "<date>_retry": 0 = not given, 1 = given and waiting, 2 = taken.
+static func retry_waiting(cfg: ConfigFile, date := "") -> bool:
+	return int(cfg.get_value("daily", (date if date != "" else today()) + "_retry", 0)) == 1
+
+
+## Whether a fall in floor `floor_num`'s room `room` (0 = the first) gives the Official run back.
+static func retry_ok(cfg: ConfigFile, date: String, floor_num: int, room: int) -> bool:
+	return floor_num == 1 and room == 0 and official_used(cfg, date) and int(cfg.get_value("daily", date + "_retry", 0)) == 0
+
+
+static func give_retry(cfg: ConfigFile, date: String) -> void:
+	cfg.set_value("daily", date + "_retry", 1)
+
+
+static func take_retry(cfg: ConfigFile, date: String) -> void:
+	cfg.set_value("daily", date + "_retry", 2)
+
+
+## Today's Official run is still to play: not played yet, or given back by a first-room fall.
+static func official_open(cfg: ConfigFile, date := "") -> bool:
+	return not official_used(cfg, date) or retry_waiting(cfg, date)

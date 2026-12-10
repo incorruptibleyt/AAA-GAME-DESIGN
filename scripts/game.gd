@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10l"
+const BUILD := "2026-12-10m"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -267,6 +267,8 @@ const TRIAL_SECTION := "trials"
 var _daily_date := ""
 var _daily_practice := false
 var _daily_done := false
+## (round-2 Archero 2 review fix 3) this Official run is the second try a first-room fall gave
+var _daily_second := false
 ## Events (events.gd, version 134). `event` is "run" in the Blood Moon run (three floors of
 ## the event crypt, the Blood Moon Queen at the end), "hunt" in the Queen Hunt (her throne
 ## room only, on tier `event_tier`, 1-5), "" otherwise. Moon Shards earned this run wait
@@ -3908,8 +3910,15 @@ func _start_run() -> void:
 func _begin_daily() -> void:
 	_daily_date = Curses.today()
 	var cfg := _load_save()
-	_daily_practice = Curses.official_used(cfg, _daily_date)
-	if not _daily_practice:
+	_daily_practice = not Curses.official_open(cfg, _daily_date)
+	_daily_second = false
+	if not _daily_practice and Curses.retry_waiting(cfg, _daily_date):
+		# (round-2 Archero 2 review fix 3) the second try a first-room fall gave back: the day is
+		# already played, its gifts already paid
+		Curses.take_retry(cfg, _daily_date)
+		_daily_second = true
+		write_save(cfg)
+	elif not _daily_practice:
 		Curses.use_official(cfg, _daily_date)
 		# Streak rewards: coins on day 3 and every 7th day, paid as the day's run starts.
 		var day := Curses.streak(cfg)
@@ -3924,14 +3933,16 @@ func _begin_daily() -> void:
 				hud.banner(line, Color(1.0, 0.82, 0.3))
 				Sfx.play("coin", 0.9))
 			wait += 2.8
-		# (Archero 2 review fix 3) the fifth Daily of the week opens the Week Chest, paid as the
-		# day's run starts like the streak gift, so a closed app loses nothing
+		# (Archero 2 review fix 3) the fifth Daily of the week fills the Week Chest, paid as the
+		# day's run starts like the streak gift, so a closed app loses nothing. (Round-2 review:
+		# "the chest's payoff is a thin banner") it is opened for real on the Daily screen after
+		# the run (WeekChest.reveal_waiting); in the run, one line says it is full.
 		if WeekChest.claim(cfg, _daily_date):
 			coins += WeekChest.COINS
 			cfg.set_value("stats", "coins", coins)
-			print("[week] chest opened: %d days in the week of %s" % [WeekChest.count(cfg, _daily_date), WeekChest.monday(_daily_date)])
+			print("[week] chest filled: %d days in the week of %s" % [WeekChest.count(cfg, _daily_date), WeekChest.monday(_daily_date)])
 			get_tree().create_timer(wait, false).timeout.connect(func():
-				hud.banner("WEEK CHEST! A Bone Drop and +%d coins" % WeekChest.COINS, Color(1.0, 0.82, 0.3))
+				hud.banner("WEEK CHEST FULL! Open it after the run", Color(1.0, 0.82, 0.3))
 				Sfx.play("coin", 0.9))
 		write_save(cfg)
 	_run_hero_id = Curses.daily_hero(_daily_date)
@@ -4094,7 +4105,7 @@ func run_report(result: String, was_first := false) -> String:
 		lines.append("Mode: Crypt Race vs %s (bot, %s) | trophies %d | kit %s | t %.1f s | rival at %.2f | surges sent %d got %d | falls %d (rival %d)" % [
 			_race.rival.name, _race.rival.skill, _race.trophies, Race.kit_text(_race.kit), _race.t, _race.them(), _race.sent, _race.got, _race.falls, _race.rival.falls])
 	if daily or not curses.is_empty():
-		lines.append("Mode: %s | %s: %s (Curse Level %d, score x%s)" % ["Daily Crypt #%d %s%s" % [Curses.day_number(_daily_date), _daily_date, " practice" if _daily_practice else ""] if daily else "Normal",
+		lines.append("Mode: %s | %s: %s (Curse Level %d, score x%s)" % ["Daily Crypt #%d %s%s" % [Curses.day_number(_daily_date), _daily_date, " practice" if _daily_practice else (" second try" if _daily_second else "")] if daily else "Normal",
 			"Rules" if daily else "Curses", Curses.names(curses) if curses else "none", Curses.level_of(curses), _mult_text(_score_mult)])
 	if floor_num > Loops.FLOORS or not omens.is_empty():
 		lines.append("Loop %d | Omens: %s" % [Loops.loop_of(floor_num), Loops.names(omens) if omens else "none"])
@@ -4331,6 +4342,8 @@ func _restart() -> void:
 			_begin_daily()
 		else:
 			_run_hero_id = ""
+	elif daily and Curses.retry_waiting(_load_save(), _daily_date):
+		_begin_daily()   # (round-2 review fix 3) SECOND TRY: the Official run a first-room fall gave back
 	elif daily and not Store.owned():
 		# Practice runs come with the Crypt Pass, so TRY AGAIN starts a normal run.
 		daily = false
@@ -6768,6 +6781,12 @@ func on_hero_died() -> void:
 	var bones := _bank_bones(cfg)
 	var shards := _bank_shards(cfg)
 	var mastery := _bank_mastery(cfg)
+	# (round-2 Archero 2 review fix 3: "the Official run can end in 9 seconds, no retry") a fall
+	# in the Daily's first room gives the Official run back, once a day
+	var second := daily and not _daily_practice and not _daily_second and _daily_date == Curses.today() \
+			and Curses.retry_ok(cfg, _daily_date, floor_num, _room_index)
+	if second:
+		Curses.give_retry(cfg, _daily_date)
 	var best := _save_score(cfg)
 	_note_floor_one(cfg, false)
 	_save_best(cfg, _room_index + 1)
@@ -6810,6 +6829,8 @@ func on_hero_died() -> void:
 	if why != "":
 		why = "\n\n" + why
 	var again := not tutorial_again
+	if second:
+		why = "\n\nA fall in the first room is free.\nYour Official run is back, once a day." + why
 	if dive:
 		why = "\n\n" + _dive_text(false) + why
 		again = dive_ready()   # TRY AGAIN only while the Free Dive is still there
@@ -6818,6 +6839,8 @@ func on_hero_died() -> void:
 		"Tap to try again" if again or not dive else "Tap to return to the title", again, score, best)
 	hud.show_mastery(mastery)
 	hud.set_retry_floor(_retry_floor() if again else 1)
+	if second:
+		hud.set_retry_text("SECOND TRY")
 	if again and _retry_floor() > 1:
 		_save_start_floor(_retry_floor())   # the title starts there next time too (its button can change it)
 	hud.show_end_title(true)
@@ -8993,25 +9016,53 @@ func _show_daily() -> void:
 	for id in Curses.daily_rules():
 		var r := Curses.get_curse(id)
 		rules.append({"id": id, "title": r.title, "text": Curses.words(r), "kind": r.get("kind", "harm")})
-	var used := Curses.official_used(cfg)
+	var used := not Curses.official_open(cfg)
 	var best := Curses.daily_best(cfg)
 	var status := "Your Official run is ready.\nOnly that one counts!"
 	var gift := Curses.streak_reward(Curses.streak(cfg) + 1)
 	# (v657, review of 633 fix 5: the streak gift stands on a plinth beside these words now)
-	var shown_gift := gift if not used and gift > 0 else 0
+	var shown_gift := gift if not Curses.official_used(cfg) and gift > 0 else 0
 	var best_text := "  ·  best\u00a0" + Hud.thousands(best) if best > 0 else ""
-	if used and not owned:
-		status = "Official run done%s.\nCome back tomorrow, or get the Crypt Pass\nfor practice runs." % best_text
+	# (round-2 Archero 2 review fix 3: "the done screen should say what tomorrow brings") the
+	# next day's theme and hero, and the next event's countdown under the timer
+	var tomorrow := Curses.today(1)
+	var soon := "Tomorrow: %s with %s." % [Curses.theme(tomorrow).name, Heroes.hero_name(Heroes.get_hero(Curses.daily_hero(tomorrow)))]
+	if Curses.retry_waiting(cfg):
+		status = "Your second try is ready.\nThe first room was a free fall."
+	elif used and not owned:
+		status = "Official run done%s.\n%s\nPractice runs come with the Crypt Pass." % [best_text, soon]
 	elif used:
-		status = "Official run done%s.\nPlay again for practice." % best_text
+		status = "Official run done%s.\n%s\nPlay again for practice." % [best_text, soon]
 	var left := Curses.seconds_left()
+	var next := "Next Daily Crypt in %dh %02dm" % [left / 3600, (left % 3600) / 60]
+	if used:
+		next += _event_tease()
 	var t := Curses.theme()
 	hud.show_daily(true, {"title": "DAILY CRYPT #%d" % Curses.day_number(), "theme": t.name, "theme_text": Heroes.shot_words(str(t.text), Curses.daily_hero()),
 		"hero": Heroes.get_hero(Curses.daily_hero()).title, "hero_def": HeroStyle.styled(cfg, Heroes.get_hero(Curses.daily_hero())),
 		"weather": Curses.weather(), "mult": _mult_text(Curses.score_mult(Curses.daily_rules())),
 		"rules": rules, "status": status, "open": Curses.can_play(owned, cfg), "practice": used,
 		"gift": shown_gift, "day": Curses.streak(cfg) + 1,
-		"next": "Next Daily Crypt in %dh %02dm" % [left / 3600, (left % 3600) / 60], "rank": _daily_rank(cfg)})
+		"next": next, "rank": _daily_rank(cfg)})
+	# (round-2 Archero 2 review fix 3: "the Week Chest's payoff is a thin banner") a full chest
+	# opens here, for real
+	if WeekChest.reveal_waiting(cfg):
+		WeekChest.reveal_done(cfg)
+		write_save(cfg)
+		hud.open_week_chest(WeekChest.COINS, func() -> void: _open_drops())
+
+
+## "\nFrostfall begins in 10h 17m" / "\nFrostfall: 6d 4h left" (once events show on the title).
+func _event_tease() -> String:
+	if unlock_stage() < CALM_RUNS:
+		return ""
+	var e := Events.current()
+	if not e.is_empty():
+		return "\n%s: %s left" % [str(e.name).capitalize(), Events.time_text(Events.seconds_left(e))]
+	e = Events.coming()
+	if not e.is_empty():
+		return "\n%s begins in %s" % [str(e.name).capitalize(), Events.time_text(Events.seconds_left(e))]
+	return ""
 
 
 ## (40-critic review of 759, fix 4: "the Daily shows no rank") where today's Official run
@@ -9634,14 +9685,12 @@ func title_goal() -> String:
 		lines.append(fresh)
 	var days := Curses.streak(cfg)
 	var played := Curses.official_used(cfg)
-	# (Archero 2 review fix 3) the Week Chest's days too, once the Daily is open (MODES)
-	var week := unlock_stage(cfg) >= 3 and not played and not WeekChest.opened(cfg) and WeekChest.reachable(cfg)
+	# (Round-2 Archero 2 review fix 3) the Daily has its own tile on the lobby, with the Week
+	# Chest's days: these lines keep to the streak and its gift.
 	if days >= 1 and not played:
 		var gift := Curses.streak_reward(days + 1)
 		lines.append(("Daily streak %d · play today's Daily for +%d coins" % [days, gift]) if gift > 0 \
-			else ("Daily streak %d · %s" % [days, WeekChest.short_line(cfg)] if week else "Daily streak %d · play today's Daily to keep it" % days))
-	elif week:
-		lines.append("Today's Daily Crypt is ready · %s" % WeekChest.short_line(cfg))
+			else "Daily streak %d · play today's Daily to keep it" % days)
 	elif days >= 2:
 		lines.append("Daily streak: %d days" % days)
 	if day_bonus_ready():

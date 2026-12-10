@@ -69,16 +69,33 @@ static func claim(cfg: ConfigFile, date: String) -> bool:
 	if opened(cfg, date) or count(cfg, date) < NEED:
 		return false
 	cfg.set_value(SECTION, monday(date), true)
+	cfg.set_value(SECTION, REVEAL, monday(date))   # (round 2: opened for real on the Daily screen)
 	Drops.add(cfg)
 	var oldest := _unix(monday(date)) - KEEP_WEEKS * 7 * 86400
 	for k: String in cfg.get_section_keys(SECTION):
-		if k.length() == 10 and _unix(k) < oldest:
+		if k != REVEAL and k.length() == 10 and _unix(k) < oldest:
 			cfg.erase_section_key(SECTION, k)
 	return true
 
 
+## Round-2 Archero 2 review fix 3 ("the chest's payoff is a thin banner"): a chest filled by a
+## run waits, saved, to be opened on the Daily screen (Hud.open_week_chest), once.
+const REVEAL := "reveal"
+
+
+static func reveal_waiting(cfg: ConfigFile) -> bool:
+	return str(cfg.get_value(SECTION, REVEAL, "")) != ""
+
+
+static func reveal_done(cfg: ConfigFile) -> void:
+	if cfg.has_section_key(SECTION, REVEAL):
+		cfg.erase_section_key(SECTION, REVEAL)
+
+
 ## The line for the title, the end screen and MODES: "Week Chest 3/5 days".
 static func short_line(cfg: ConfigFile, date := "") -> String:
+	if reveal_waiting(cfg):
+		return "Week Chest full: open it on the Daily!"
 	if opened(cfg, date):
 		return "Week Chest opened"
 	return "Week Chest %d/%d days" % [count(cfg, date), NEED]
