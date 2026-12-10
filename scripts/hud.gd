@@ -355,6 +355,7 @@ const CHAIN_W := 216.0
 ## the coins and the wave) waits for the end screen.
 const CHAIN_ONLY := true
 const CHAIN_PILL_W := 96.0
+const CHAIN_REST := Color(0.62, 0.6, 0.58)   # (766 review fix 6) the chain's number when no chain runs
 const CHAIN_NUM_W := 84.0   # v615: the number's part of the plate; the links grow right of it
 ## Coins, the wave and full health show only when they change, then fade (seconds).
 const QUIET_AFTER := 3.0
@@ -384,6 +385,7 @@ var _slot_col := Color.WHITE
 var _slot_a := 0.0          # how much of the plate the words have now
 var _slot_w := 0.0          # the plate's width for those words
 var _chain_vis := 0.0       # the chain's own share of the plate (it was the plate's alpha)
+const SLOT_WORDS := false   # (766 review fix 6: fight words no longer take the chain plate, see _slot_ok)
 const SLOT_LEFT := 60.0     # (the plate may slide left to here for long words: the portrait ends at 56)
 const SLOT_RIGHT := 88.0    # (and never reaches under the pause button)
 var _broken_time := 0.0
@@ -6419,7 +6421,11 @@ func _process(delta: float) -> void:
 	# room plate shows at the room's start, then steps out of the fight.
 	if Game.state == Game.State.PLAYING:
 		_room_age += delta
-	var room_want := 1.0 if _room_age < ROOM_TAG_TIME or Game.state != Game.State.PLAYING else 0.0
+	# (40-critic review of 766, fix 6: "mid-fight you lose your place: the room pill shows for a
+	# second, then goes"): outside a boss fight the floor, room and wave line stays up.
+	var room_want := 1.0 if _room_age < ROOM_TAG_TIME or Game.state != Game.State.PLAYING or not _room_boss else 0.0
+	if not _room_settled and _room_age >= ROOM_TAG_TIME:
+		_room_line()
 	_room_label.modulate.a = move_toward(_room_label.modulate.a, room_want, delta * (4.0 if room_want > 0.0 else 1.5))
 	# Hidden behind the pause menu, where it would cross "Paused".
 	var meter := Game.chain_unlocked() and Game.state in [Game.State.PLAYING, Game.State.UPGRADE]
@@ -6427,13 +6433,11 @@ func _process(delta: float) -> void:
 	# Version 213: never fainter than 0.7, so the score can be read (0.35 was too faint).
 	# Version 465 (review of 456, fix 6): hidden while no chain runs (a big "x1.0" and
 	# "SCORE 0" were the loudest words on the fight screen); it rises with the first chain.
-	var want := (1.0 if Game.chain > 1.01 or _broken_time > 0.0 else 0.0) if meter else 0.0
-	# Version 709 (12-critic review of 708, critics E and F: "after a break the Chain plate
-	# hangs on as an empty box of broken links"): with the chain gone the plate leaves with
-	# CHAIN BROKEN, in one move, instead of fading on its own after the words had gone.
-	if meter and Game.chain <= 1.01 and _broken_time > 0.0:
-		want = clampf(_broken_time / 0.4, 0.0, 1.0)
-		_chain_vis = minf(_chain_vis, maxf(want, 0.0))
+	# (40-critic review of 766, fix 6: "the game's title mechanic is missing from most fight
+	# frames: at x1.0 the chain has no plate at all"): the plate has a home of its own and is
+	# always there in a fight, a greyed x1.0 at rest (it rose with the first chain, v465, and
+	# left after a break, v709).
+	var want := 1.0 if meter else 0.0
 	# Version 219 (review 4 fix 19): a boss at the top of the room (the Queen's throne end)
 	# stood under the chain and score. Then they go see-through so she can be read.
 	if want > 0.0 and _boss_near_top():
@@ -6443,10 +6447,8 @@ func _process(delta: float) -> void:
 	# chain still counts; a break still flashes CHAIN BROKEN under the boss bar).
 	if Game.boss_fight_on():
 		want = 0.0   # (v695: a break is told on the notice ribbon instead, chain_broken)
-	# Version 471 (review of 469, fix 2): not before there is a score ("x1.5  SCORE 0"), and
-	# gone at once under the PHASE banner (they overlapped on the King's half-health).
-	if Game.score <= 0 and _broken_time <= 0.0:
-		want = 0.0
+	# Version 471 (review of 469, fix 2): gone at once under the PHASE banner (they overlapped
+	# on the King's half-health). (766 review fix 6: no longer hidden before the first score.)
 	if _phase_showing():
 		_chain_vis = 0.0
 	_chain_vis = move_toward(_chain_vis, want, delta * (8.0 if want > 0.0 else 5.0))   # (Dec 9: leaves in 0.2 s, was 0.33)
@@ -6762,7 +6764,43 @@ func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 	_room_label.label_settings.font_color = Color(1.0, 0.86, 0.5) if heroic else Color(1, 0.95, 0.85)
 	if floor_num >= 1:   # (v594, review of 582 fix 6: floor 1 and the Daily said "Room 1/5" with no floor tag; every floor says it now)
 		_room_label.text = "F%d · %s" % [floor_num, _room_label.text]
+	_room_floor = floor_num
+	_room_boss = boss
+	_wave_total = 0   # (the room's waves come with set_wave)
+	_room_line()
 	_boss_box.visible = boss
+
+
+var _room_floor := 1
+var _room_boss := false
+var _room_settled := false   # (the room line has its fighting words: room and wave)
+const ROOM_LEFT := 280.0   # (766 review fix 6) the room line keeps right of the health bar's end
+
+## (40-critic review of 766, fix 6: "move the wave and room count into a separate small line
+## that stays up, such as Wave 2/3 · Room 2/5"): the room plate beside the pause button says
+## the floor, the room and the wave, sized down (then without the floor) to fit beside the
+## health bar.
+func _room_line() -> void:
+	var base := "Boss" if _room_boss else "Room %d/%d" % [_room_at.x, _room_at.y]
+	var wave := "" if _room_boss or _wave_total <= 1 else " · Wave %d/%d" % [clampi(_wave_now, 1, _wave_total), _wave_total]
+	var floor_tag := "F%d · " % _room_floor if _room_floor >= 1 else ""
+	var vw := get_viewport().get_visible_rect().size.x
+	var room := vw - 84.0 - ROOM_LEFT
+	var f: Font = _room_label.label_settings.font if _room_label.label_settings.font else ThemeDB.fallback_font
+	var extra := 28.0 + float(_room_label.label_settings.outline_size) * 2.0
+	# All of it when it fits; else at a room's start the floor and room (the room's caption
+	# says the wave), and from then on the room and the wave.
+	_room_settled = _room_age >= ROOM_TAG_TIME
+	var tries: Array = [[floor_tag + base + wave, 20]]
+	tries.append([base + wave, 16] if _room_settled else [floor_tag + base, 17])
+	for t: Array in tries:
+		for fs in range(24, int(t[1]) - 1, -1):
+			if f.get_string_size(str(t[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + extra <= room:
+				_room_label.text = str(t[0])
+				_room_label.label_settings.font_size = fs
+				return
+	_room_label.text = str(tries[-1][0])
+	_room_label.label_settings.font_size = int(tries[-1][1])
 
 
 func set_boss_name(n: String) -> void:
@@ -6827,11 +6865,23 @@ func set_wave(wave: int, total: int) -> void:
 		_wave_pips.pivot_offset = Vector2(_wave_pips.size.x, 10)
 		_wave_pips.scale = Vector2(1.25, 1.25)
 		tw.tween_property(_wave_pips, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	var punch := wave != _wave_now and wave > 1
 	if wave != _wave_now or total != _wave_total:
 		_wave_quiet = 0.0   # (v527: the wave word shows when the wave changes, then fades)
 		_wave_pips.modulate.a = 1.0
 	_wave_now = wave
 	_wave_total = total
+	_room_line()
+	# (766 review fix 6: a new wave is told on the room line, with a punch and a warm flash,
+	# not in the chain's plate)
+	if punch:
+		_room_label.modulate.a = 1.0
+		_room_label.pivot_offset = Vector2(_room_label.size.x, _room_label.size.y * 0.5)
+		_room_label.scale = Vector2(1.22, 1.22)
+		_room_label.self_modulate = Color(1.0, 0.62, 0.42)
+		var rt := _room_label.create_tween().set_parallel(true)
+		rt.tween_property(_room_label, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK)
+		rt.tween_property(_room_label, "self_modulate", Color.WHITE, 0.9)
 	_wave_pips.queue_redraw()
 
 
@@ -6942,7 +6992,7 @@ func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
 func show_chain(mult: float) -> void:
 	if Game.score == 0:
 		_shown_score = 0.0   # a new run starts from zero instead of counting down
-	var col := ChainSpine.color_for(mult)
+	var col := ChainSpine.color_for(mult) if mult > 1.01 else CHAIN_REST   # (766 review fix 6: a greyed x1.0 at rest)
 	if mult > _spine.mult + 0.01:
 		_chain_pop = 0.35 if mult < Game.chain_max() else 0.6
 	_spine.set_chain(mult)
@@ -6964,7 +7014,7 @@ func chain_broken(was: float) -> void:
 	# (Dec 9, review of 759 fix 2: "when the chain runs out the plate hangs on as an empty
 	# frame": the number it reached stays, greyed, while the plate leaves)
 	_chain_label.text = "x%.1f" % was
-	_chain_label.label_settings.font_color = Color(0.62, 0.6, 0.58)
+	_chain_label.label_settings.font_color = CHAIN_REST
 	if was >= 2.0:
 		_broken_label.text = "CHAIN BROKEN  x%.1f" % was
 		_broken_time = 1.3
@@ -7181,6 +7231,11 @@ func _show_callout(text: String, col: Color, fight := false) -> void:
 ## (v717) True when a fight word goes in the chain plate: in play, outside a boss fight and
 ## the Crypt Race (see _slot_lbl).
 func _slot_ok(any_state := false) -> bool:
+	# (40-critic review of 766, fix 6: "the wave pill and the chain plate share one slot: the
+	# chain is gone whenever a wave is called"): the plate is the chain's alone now. Fight words
+	# go on the notice ribbon under it, and the room and wave stay on their own line.
+	if not SLOT_WORDS:
+		return false
 	if (Game.state != Game.State.PLAYING and not any_state) or _chain_box == null or OS.has_environment("NOSLOT"):
 		return false
 	if Game.boss_fight_on() or (_boss_box != null and _boss_box.visible):

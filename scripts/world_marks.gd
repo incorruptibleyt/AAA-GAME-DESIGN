@@ -95,6 +95,11 @@ func _draw_marks() -> void:
 	var br: Rect2 = Game.hud.button_rect()
 	if br.size != Vector2.ZERO:
 		zones.append(br.grow(4.0))
+	# (40-critic review of 766, fix 6: "keep the race widgets in a reserved lane"): no name tag
+	# or number over the Crypt Race's column of clock, track and faces.
+	var rb: Control = Game.hud.race_bar
+	if rb != null and rb.is_visible_in_tree():
+		zones.append(rb.get_global_rect().grow(4.0))
 	var hero_box := _hero_box(cam)
 	var placed: Array = []
 	for m: Mark in marks:

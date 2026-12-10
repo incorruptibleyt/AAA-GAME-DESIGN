@@ -239,7 +239,9 @@ func _fire(at: Vector3) -> void:
 ## sits under the pause button") The name is centred over the ghost's head, so near a wall
 ## it spilled off the screen. Each frame it slides sideways (and down) just enough to stay
 ## clear of the race bar on the left, the screen edge on the right and the top bar.
-const NAME_LEFT := 0.15    # of the screen width: clear of the race bar and its faces
+## (40-critic review of 766, fix 6: "keep the race widgets in a reserved lane"; at 0.15 the
+## tag still slid under the BEHIND box, "s Gus · BOT"): clear of the whole race column.
+const NAME_LEFT := 0.29    # of the screen width: clear of the race bar, its faces and the BEHIND box
 const NAME_RIGHT := 0.03
 const NAME_TOP := 0.12     # of the screen height: under the top bar and the race box
 

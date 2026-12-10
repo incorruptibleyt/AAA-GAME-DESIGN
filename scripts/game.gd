@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10f"
+const BUILD := "2026-12-10g"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5960,8 +5960,9 @@ func _next_wave() -> void:
 	var wave := _wave_total - _waves_left + 1
 	# Version 544 (review of 539, fix 2: "Wave 2" was stamped mid-screen over the Tide's danger
 	# strip and an elite): the wave is called in the slim strip at the top, clear of the fight.
-	hud.callout("Wave %d/%d" % [wave, _wave_total], Color(1, 0.55, 0.4), true)   # (v558: the same words as the room's caption)
-	hud.set_wave(wave, _wave_total)   # the counter agrees with the banner at once
+	# (40-critic review of 766, fix 6: the wave is told on the room line, which stays up, with
+	# a punch; its call took the chain's plate, then the notice strip)
+	hud.set_wave(wave, _wave_total)
 	Sfx.play("warn")
 	_wave_elites = 0
 	var kinds := _wave_kinds.duplicate()
