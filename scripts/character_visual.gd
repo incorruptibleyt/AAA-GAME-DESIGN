@@ -203,10 +203,14 @@ var _aura_width := -1.0
 const YOU_RIM := Color(1.0, 0.9, 0.62)
 ## v715: with the lime line gone it is the hero's mark, so it is a little wider and stronger, alone and
 ## in a crowd (was 0.8 and 1.25, power 1.7).
-const YOU_RIM_K := Vector2(0.95, 1.35)
-const YOU_RIM_POWER := 1.55
+## (766 review fix 2, "the hero turns pale white or pink in specials and crowds": at 1.35 and
+## power 1.55 in a crowd, 1.9 and 1.3 in a special, the added light covered half the body and
+## every thin blade, and Sir Bram's helm and Bjorn's axe went white): a thinner, softer line now,
+## still the brightest edge on the screen, the hero's own colours inside it.
+const YOU_RIM_K := Vector2(0.7, 0.95)
+const YOU_RIM_POWER := 2.4
 ## (745 review fix 1) The edge during the hero's own special: strength, power (lower = wider).
-const STAR_RIM := Vector2(1.9, 1.3)
+const STAR_RIM := Vector2(1.05, 2.1)
 var _you_rim: ShaderMaterial
 var _you_rimmed := {}
 
@@ -706,7 +710,7 @@ func hit() -> void:
 		# hurt hero flashes a white edge on every floor (the red screen edge and the health bar
 		# say it hurt); red belongs to the skeletons.
 		_hero_flash_mat.set_shader_parameter("white", 1.0 if (Floors.hot() or Floors.blood_moon()) else 0.0)
-		_hero_flash_mat.set_shader_parameter("fill", 0.5)
+		_hero_flash_mat.set_shader_parameter("fill", 0.2)   # (766 review fix 2: was 0.5, "the hurt hero turns pale pink in a pile"; the edge carries the hurt)
 
 
 ## Version 339 (visual review fix 4, "kills that pop"): a hit squashes the body for a blink

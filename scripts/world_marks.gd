@@ -99,11 +99,11 @@ func _draw_marks() -> void:
 	var placed: Array = []
 	for m: Mark in marks:
 		var keep_out: Array = zones.duplicate()
-		if m.kind != "hero" and hero_box.size != Vector2.ZERO:
-			keep_out.append(hero_box)
+		if hero_box.size != Vector2.ZERO:
+			keep_out.append(hero_box)   # (766 review fix 2: the hero's own number too, "-56 sits on his face")
 		if m.at.y < top - 4.0 or m.at.y > vs.y or m.at.x < -20.0 or m.at.x > vs.x + 20.0:
 			continue   # its owner is off the screen or up under the top bar (the edge arrows point to it)
-		var spot: Variant = _find_spot(m, keep_out, placed, vs)
+		var spot: Variant = _find_spot(m, keep_out, placed, vs, hero_box)
 		if spot == null:
 			if m.kind == "bar" or m.kind == "elite":
 				continue   # a bar with nowhere to go waits for the next frame
@@ -126,7 +126,7 @@ func _draw_marks() -> void:
 
 ## The first free spot for a mark: where it wants to be, else a step up, two up, a step
 ## down, a step left or right. Null when every one is taken.
-func _find_spot(m: Mark, keep_out: Array, placed: Array, vs: Vector2) -> Variant:
+func _find_spot(m: Mark, keep_out: Array, placed: Array, vs: Vector2, hero_box := Rect2()) -> Variant:
 	var h := m.size.y + PAD * 2.0
 	var w := m.size.x * 0.6 + PAD * 2.0
 	var tries: Array = [Vector2.ZERO, Vector2(0, -h), Vector2(0, -h * 2.0), Vector2(0, h), Vector2(-w, 0), Vector2(w, 0), Vector2(0, -h * 3.0),
@@ -136,6 +136,14 @@ func _find_spot(m: Mark, keep_out: Array, placed: Array, vs: Vector2) -> Variant
 		Vector2(-w, -h), Vector2(w, -h), Vector2(-w * 2.0, 0), Vector2(w * 2.0, 0), Vector2(-w * 2.0, -h), Vector2(w * 2.0, -h), Vector2(0, h * 2.0), Vector2(-w, h), Vector2(w, h)]
 	if m.kind == "hero":
 		tries = [Vector2.ZERO, Vector2(0, -h), Vector2(-w, 0), Vector2(w, 0)]
+		if hero_box.size != Vector2.ZERO:
+			# (766 review fix 2) beside the hero's head, right then left, else just over the
+			# 'you' arrow: never on the hero's face
+			var side_y := hero_box.position.y + hero_box.size.y * 0.25 - m.at.y
+			var right := hero_box.end.x + 4.0 + m.size.x * 0.5 - m.at.x
+			var left := hero_box.position.x - 4.0 - m.size.x * 0.5 - m.at.x
+			var over := hero_box.position.y - 4.0 - m.size.y * 0.5 - m.at.y
+			tries = [Vector2(right, side_y), Vector2(left, side_y), Vector2(hero_box.get_center().x - m.at.x, over), Vector2(right, side_y - h), Vector2(left, side_y - h)]
 	for t: Vector2 in tries:
 		var r := Rect2(m.at + t - m.size * 0.5, m.size)
 		# inside the screen, with a margin

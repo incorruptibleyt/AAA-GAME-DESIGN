@@ -3858,6 +3858,12 @@ const FIND_NEAR := 2.6
 const FIND_BOSS := 4.5
 const FIND_SIZE := 1.9
 
+## (766 review fix 2) The colour of the hero's rings in a fight: their own ring colour, lifted
+## toward white so it reads on dark floors (the see-through figure keeps the lime).
+func ring_ink() -> Color:
+	return Color(xray_tint).lerp(Color.WHITE, 0.3)
+
+
 func _build_find_ring() -> void:
 	if _find_tex == null:
 		var n := 128
@@ -3886,7 +3892,7 @@ void fragment() { ALBEDO = col.rgb; ALPHA = texture(tex, UV).a * k; }
 """
 	var m := ShaderMaterial.new()
 	m.shader = _find_sh
-	m.set_shader_parameter("col", CharacterVisual.hero_ink(xray_tint))
+	m.set_shader_parameter("col", ring_ink())   # (766 review fix 2: "every hero's ring turns the same lime in a crowd": the hero's own colour, lifted)
 	m.set_shader_parameter("tex", _find_tex)
 	m.render_priority = 20
 	_find_ring = U.floor_quad(self, Vector2(FIND_SIZE, FIND_SIZE), m, Vector3(0, 0.08, 0))
@@ -3943,7 +3949,7 @@ func _build_you_disc() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = _you_disc_tex
-	m.albedo_color = Color(CharacterVisual.YOU, 0.42)   # (v715: the "you" colour lives at the feet now, a soft lime ring, not a line round the body)
+	m.albedo_color = Color(ring_ink(), 0.42)   # (766 review fix 2: the hero's own colour, not the shared lime)   # (v715: the "you" colour lives at the feet now, a soft lime ring, not a line round the body)
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_you_disc = U.floor_quad(self, Vector2(1.7, 1.7), m, Vector3(0, 0.035, 0))
 	_you_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
