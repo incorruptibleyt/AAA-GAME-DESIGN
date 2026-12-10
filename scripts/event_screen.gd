@@ -1695,7 +1695,9 @@ func _check_wide() -> void:
 func _fit_title() -> void:
 	var ls := _title.label_settings
 	var f: Font = ls.font if ls.font else ThemeDB.fallback_font
-	var room := _head_box.size.x - 8.0 - ls.outline_size * 2.0
+	# (773 bug sweep: on a wide phone "FROSTFALL" ran over both banners) the title fits
+	# between the two banners hanging at the head's sides (see _draw_banners)
+	var room := _head_box.size.x - 2.0 * (8.0 + 46.0 + 8.0) - ls.outline_size * 2.0
 	var fs := 54
 	while fs > 30 and f.get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 		fs -= 2

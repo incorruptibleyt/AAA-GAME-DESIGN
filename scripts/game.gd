@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-10g"
+const BUILD := "2026-12-10h"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8948,7 +8948,7 @@ func _show_daily() -> void:
 	var gift := Curses.streak_reward(Curses.streak(cfg) + 1)
 	# (v657, review of 633 fix 5: the streak gift stands on a plinth beside these words now)
 	var shown_gift := gift if not used and gift > 0 else 0
-	var best_text := "  ·  best " + Hud.thousands(best) if best > 0 else ""
+	var best_text := "  ·  best\u00a0" + Hud.thousands(best) if best > 0 else ""
 	if used and not owned:
 		status = "Official run done%s.\nCome back tomorrow, or get the Crypt Pass\nfor practice runs." % best_text
 	elif used:

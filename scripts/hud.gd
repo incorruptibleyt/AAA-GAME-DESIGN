@@ -444,6 +444,9 @@ var _title_records: Control
 var _leaders: LeaderScreen   # version 137: Daily Crypt and best-run leaderboards
 var _rw_leaders: Control
 var _daily_board: Button
+## (773 bug sweep) on a short phone the leaderboard button sits by BACK, not under it
+var _daily_board_corner: Button
+var _daily_board_on := false
 var _title_settings: Control
 var _title_drops: Button
 var _end_drop: Button
@@ -5330,6 +5333,22 @@ func _build_daily() -> void:
 		show_leaders("daily"))
 	_daily_board.visible = false
 	col.add_child(_centered(_daily_board))
+	# (773 bug sweep: on a 16:9 phone signed in to Play Games, with a gift on its plinth or a
+	# best and a rank to say, the column ran past the bottom and TODAY'S LEADERBOARD slid
+	# under BACK) when the column will not fit, the board's button stands in the bottom-right
+	# corner, on BACK's row, and the column's gaps close up a little.
+	_daily_board_corner = button("LEADERBOARD", 22, Color(0.05, 0.2, 0.1, 0.97), Color(0.5, 1.0, 0.65))
+	_daily_board_corner.custom_minimum_size = Vector2(250, 72)
+	_daily_board_corner.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_daily_board_corner.offset_left = -274
+	_daily_board_corner.offset_right = -24
+	_daily_board_corner.offset_top = -96
+	_daily_board_corner.offset_bottom = -24
+	_daily_board_corner.pressed.connect(func():
+		Sfx.play("click")
+		show_leaders("daily"))
+	_daily_board_corner.visible = false
+	_daily_box.add_child(_daily_board_corner)
 	# Version 676 (12-critic review of 662, fix 3: "on wide the Daily loses its seal altar
 	# entirely and the timer sits on the sundial rim"; "wide: seal altar beside the rules"): on
 	# a wide phone the day's hero and its words stand on the left, and the rules, the gift and
@@ -5400,6 +5419,9 @@ func show_daily(v: bool, info := {}) -> void:
 	var gift := int(info.get("gift", 0))
 	_daily_prize.visible = gift > 0
 	_daily_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if gift > 0 else HORIZONTAL_ALIGNMENT_CENTER
+	# (773 bug sweep: "Official run done · best / 4,180." broke after "best") with no gift
+	# beside it the words take the column's width
+	_daily_status.custom_minimum_size.x = 250.0 if gift > 0 else 440.0
 	if gift > 0:
 		_daily_prize.setup("DAY %d GIFT" % int(info.get("day", 1)), gift, "buy")
 		_daily_prize.prize_figure(HaulShelf.coins_kind(gift))
@@ -5415,7 +5437,10 @@ func show_daily(v: bool, info := {}) -> void:
 		if not Leaders.instance.scores.is_connected(_on_daily_friends):
 			Leaders.instance.scores.connect(_on_daily_friends)
 		Leaders.instance.load_scores("daily_friends", "daily", Leaders.SPAN_DAILY, Leaders.FRIENDS)
-	_daily_board.visible = Leaders.available()
+	_daily_board_on = Leaders.available()
+	_daily_board.visible = true
+	(_daily_board.get_parent() as Control).visible = _daily_board_on
+	_daily_board_corner.visible = false
 	_fit_daily.call_deferred()
 
 
@@ -5447,7 +5472,7 @@ func _on_daily_friends(tag: String, list: Array, error: String) -> void:
 		_daily_rank = "Among your friends today: #%d of %d" % [place, n]
 	else:
 		var top: Dictionary = list[0] if list[0] is Dictionary else {}
-		_daily_rank = "%d friend%s played today: top %s by %s" % [list.size(), "" if list.size() == 1 else "s",
+		_daily_rank = "%d friend%s played today: top\u00a0%s\u00a0by\u00a0%s" % [list.size(), "" if list.size() == 1 else "s",
 			thousands(int(top.get("score", 0))), str(top.get("name", "?"))]
 	_show_daily_rank()
 
@@ -5503,11 +5528,33 @@ func _fit_daily() -> void:
 		_daily_hero.size = Vector2(hs, hs)
 		_daily_hero.fit_to(Vector2(hs, hs))
 		_daily_hero_box.queue_redraw()
+	_daily_col.add_theme_constant_override("separation", 12)
 	await get_tree().process_frame
 	if not _daily_box.visible:
 		return
 	var col := _daily_gaps[0].get_parent() as Control
 	var spare := col.size.y - col.get_combined_minimum_size().y
+	# (773 bug sweep) the column's room is the screen less the frame's top and BACK's row; a
+	# column taller than that grows down under BACK, so look at what it needs, not its size
+	var room := _daily_box.size.y - _daily_col.offset_top + _daily_col.offset_bottom
+	var wrap := _daily_board.get_parent() as Control
+	var sep := 12.0
+	var board_h := wrap.get_combined_minimum_size().y + sep
+	var need := _daily_col.get_combined_minimum_size().y + (0.0 if wrap.visible else board_h)
+	var corner := _daily_board_on and not wide and need > room + 1.0
+	wrap.visible = _daily_board_on and not corner
+	_daily_board_corner.visible = corner
+	if corner:
+		need -= board_h
+	if not wide and need > room + 1.0:
+		var gaps := -1
+		for c in _daily_col.get_children():
+			if c is Control and (c as Control).visible:
+				gaps += 1
+		var cut := ceilf((need - room) / float(maxi(gaps, 1)))
+		_daily_col.add_theme_constant_override("separation", int(maxf(sep - cut, 2.0)))
+	if not wide:
+		spare = room - need
 	if spare > 40.0 and spare < 300.0 and not wide:   # (from 300 the backdrop's shrine fills the floor; v676: on a wide phone the floor is the shrine's, from 240)
 		for g in _daily_gaps:
 			g.custom_minimum_size.y = spare / 3.0

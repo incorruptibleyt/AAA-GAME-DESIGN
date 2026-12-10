@@ -725,6 +725,10 @@ func _unlocked(legend: bool, gated := false) -> void:
 ## and only then the hero, UNLOCKED! and the name. The dearer the look, the longer it holds.
 var _seal: _VaultSeal
 var _seal_tw: Tween
+## (773 bug sweep: BACK during a Vault unlock, then a look you can't afford: the unlock's
+## WEAR IT step still ran, and the grey locked price button turned live green) the vault
+## moment's own steps, ended with the seal's when another look opens or the screen closes
+var _moment_tw: Tween
 
 func _seal_moment(coins_left: int) -> void:
 	var from := _purse_shown
@@ -839,6 +843,9 @@ func _end_seal() -> void:
 	if _seal_tw != null and _seal_tw.is_valid():
 		_seal_tw.kill()
 	_seal_tw = null
+	if _moment_tw != null and _moment_tw.is_valid():
+		_moment_tw.kill()
+	_moment_tw = null
 	if _seal != null and is_instance_valid(_seal):
 		_seal.queue_free()
 	_seal = null
@@ -869,6 +876,7 @@ func _vault_moment(show := 0.0, rings := true) -> void:   # (v629: `show`, how l
 		tw.tween_property(ring, "t", 1.0, 1.7).set_ease(Tween.EASE_OUT)   # (v629 lab: stretched over the show, its rays hid the rise)
 		tw.tween_callback(ring.queue_free)
 	var later := create_tween()
+	_moment_tw = later
 	later.tween_interval(maxf(0.9, show - 1.0))
 	later.tween_callback(func() -> void:
 		Sfx.play("upgrade", 0.9)
