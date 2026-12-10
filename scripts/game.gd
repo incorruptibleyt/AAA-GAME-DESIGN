@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-09u"
+const BUILD := "2026-12-10a"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -650,7 +650,7 @@ func death_tip() -> String:
 	elif "Rolling shelves" in name:
 		tip = "When a bookcase's books rattle, it rolls along its rails. Keep off the rails, or hide behind it."
 	elif "Mine gas" in name:
-		tip = "Mine gas blows up when a shot flies through it. Step out when it flares orange."
+		tip = "Mine gas blows up when a shot flies through it. Step out the moment it flashes bright and swells."
 	elif "Quicksand" in name:
 		tip = "Quicksand drags you in: walk or dash out, and lead skeletons across it."
 	elif "Archivist" in name:

@@ -136,6 +136,7 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.1)
 	_alpha = move_toward(_alpha, 0.0 if (_leaving and position.z < -Room.HALF_L + 0.5) else 1.0, dt * 2.5)
 	_apply_alpha()
+	_keep_name_on_screen()
 	if _leaving and _alpha <= 0.0:
 		queue_free()
 		return
@@ -232,3 +233,42 @@ func _nearest_foe() -> Enemy:
 func _fire(at: Vector3) -> void:
 	visual.attack()
 	Fx.magic(at + Vector3.UP * 0.9, RaceScreen.RIVAL, 4)
+
+
+## (766 review repairs: "the BOT tag runs off the left edge and under the race bar", "it
+## sits under the pause button") The name is centred over the ghost's head, so near a wall
+## it spilled off the screen. Each frame it slides sideways (and down) just enough to stay
+## clear of the race bar on the left, the screen edge on the right and the top bar.
+const NAME_LEFT := 0.15    # of the screen width: clear of the race bar and its faces
+const NAME_RIGHT := 0.03
+const NAME_TOP := 0.12     # of the screen height: under the top bar and the race box
+
+func _keep_name_on_screen() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _name == null:
+		return
+	var head := _name.global_position
+	if cam.is_position_behind(head):
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var sp := cam.unproject_position(head)
+	# A fixed-size label's screen size: font pixels x pixel_size x (P[1][1] for a perspective
+	# camera, 1 for an orthogonal one) x half the screen height (BaseMaterial3D fixed size).
+	var k := absf(cam.get_camera_projection().y.y) if cam.projection == Camera3D.PROJECTION_PERSPECTIVE else 1.0
+	var px := _name.pixel_size * k * vs.y * 0.5   # screen pixels per label pixel
+	if px <= 0.0:
+		return
+	var font: Font = _name.font if _name.font != null else ThemeDB.fallback_font
+	var tw := (font.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _name.font_size).x + _name.outline_size * 2.0) * px
+	var th := (_name.font_size + _name.outline_size * 2.0) * px
+	var shift := Vector2.ZERO
+	var lo := vs.x * NAME_LEFT + tw * 0.5
+	var hi := vs.x * (1.0 - NAME_RIGHT) - tw * 0.5
+	if sp.x < lo:
+		shift.x = lo - sp.x
+	elif sp.x > hi:
+		shift.x = hi - sp.x
+	var top_y := vs.y * NAME_TOP + th * 0.5
+	if sp.y < top_y:
+		shift.y = top_y - sp.y   # screen y grows downwards; the label's offset y grows upwards
+	_name.offset = Vector2(shift.x, -shift.y) / px

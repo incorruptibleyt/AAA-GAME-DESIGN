@@ -3,7 +3,7 @@ extends Node3D
 ## Version 285 (hard review fix 5, the Amethyst Mine's own danger): firedamp. Cracks at the
 ## foot of the mine's walls breathe out clouds of pale green gas that drift slowly into the
 ## room. The gas does nothing on its own, but any shot that flies through it lights it: the
-## cloud flares orange for a moment, then blows up, hurting everyone in it, hero and
+## cloud flares white-hot for a moment, then blows up, hurting everyone in it, hero and
 ## skeleton alike, and lighting any cloud next to it. So shoot the gas when skeletons crowd
 ## into it, keep out of it when skeleton archers are shooting your way, and step out of a
 ## cloud the moment it flares.
@@ -13,7 +13,9 @@ extends Node3D
 ## Version 464 (review of 456, fix 5): a murky ochre, not the lime-yellow of the hero's own
 ## colour (its rim throbs the danger pink, v448).
 const GAS := Color(0.86, 0.68, 0.36)
-const FLARE := Color(1.0, 0.55, 0.15)
+## (766 review repairs: "the tip says it flares orange, on a floor that is orange too"): the
+## flare runs to a white-hot yellow that shows on the Furnace's orange and the mine's dark alike.
+const FLARE := Color(1.0, 0.93, 0.62)
 const EVERY := 7.5          # seconds between a vent's breaths
 const FIRST := 2.5          # the first breath, once the skeletons have climbed out
 const PER_VENT := 2         # clouds of one vent alive at once
@@ -173,7 +175,7 @@ func _process(delta: float) -> void:
 				Sfx.play("splash", 0.25, 0.5)   # a low hiss
 				if not _said:
 					_said = true
-					Game.danger_warn("gas", "GAS!", "MINE GAS: any shot blows it up. Out when orange!", GAS)
+					Game.danger_warn("gas", "GAS!", "MINE GAS: any shot blows it up. Out when it flashes!", GAS)
 	for c in all.duplicate():
 		if not is_instance_valid(c.node) or (c.node as Node).get_parent() != self:
 			continue
