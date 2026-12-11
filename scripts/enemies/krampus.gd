@@ -72,6 +72,14 @@ func display_name() -> String:
 	return DISPLAY_NAME
 
 
+## Weave plan wave 2 (Dec 11): his new sculpt carries the sack of stolen gifts on his back.
+## It is rigged at 1.56 m, where its shoulders meet the KayKit arms (at full height the bone
+## heat failed and the arms hung from the chest), and FoeSculpt.SIZE grows it back to the
+## old size, 1.2 x 2.11 m; the birch switch in his hand is shrunk by the same step.
+const SCULPT_SACK := true
+const SWITCH_ON_SCULPT := 1.2 / 1.63
+
+
 # ---------------------------------------------------------------- the look
 
 func _dress() -> void:
@@ -95,7 +103,7 @@ func _dress() -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = _body_mesh()
 		chest.add_child(m)
-	if skel.find_bone("chest") >= 0 and sculpted:
+	if skel.find_bone("chest") >= 0 and sculpted and not SCULPT_SACK:
 		# Critic review (Dec 1): the sculpt lost his sack of stolen gifts, half of who he is.
 		var back := BoneAttachment3D.new()
 		skel.add_child(back)
@@ -118,6 +126,8 @@ func _dress() -> void:
 		hand.bone_name = "handslot.r"
 		var m := MeshInstance3D.new()
 		m.mesh = _switch_mesh()
+		if sculpted:   # (his sculpt is rigged small and grown back by FoeSculpt.SIZE: the switch keeps its size)
+			m.scale = Vector3.ONE * SWITCH_ON_SCULPT
 		hand.add_child(m)
 	# The whirling chain, hidden until he spins it (in the hall, not the model, so it keeps
 	# its real length whatever his size).

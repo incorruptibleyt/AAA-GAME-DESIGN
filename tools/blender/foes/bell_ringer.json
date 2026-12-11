@@ -1,1 +1,31 @@
-{"src": "SCRATCH/ai/foes/bell_ringer.glb", "out": "SCRATCH/rig/out/bell_ringer.glb", "name": "bell_ringer", "kaykit": "Skeleton_Mage", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}
+{
+ "src": "SCRATCH/ai/foes/bell_ringer.glb",
+ "out": "SCRATCH/rig/out/bell_ringer.glb",
+ "name": "bell_ringer",
+ "kaykit": "Skeleton_Mage",
+ "zmin": -0.9366,
+ "scale": 1.0668,
+ "dy": 0.0,
+ "hand_l": [
+  0.602,
+  0.032,
+  0.755
+ ],
+ "hand_r": [
+  -0.604,
+  0.031,
+  0.75
+ ],
+ "rules": [
+  [
+   "z>1.28 and abs(x)<0.32",
+   {
+    "head": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.45,
+  "zmax": 1.0
+ }
+}

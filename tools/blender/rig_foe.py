@@ -151,6 +151,22 @@ print("HEAT unweighted",sum(1 for v in ai.data.vertices if not v.groups))
 def setw(v,wd):
     for g in list(v.groups): ai.vertex_groups[g.group].remove([v.index])
     for n,w in wd.items(): (ai.vertex_groups.get(n) or ai.vertex_groups.new(name=n)).add([v.index],w,'REPLACE')
+# "fallback": "nearest" (the vertices bone heat left unweighted) or "nearest_all" (every vertex):
+# weights from the two nearest deforming bones (Weave wave 2: bone heat failed on most of
+# Krampus's fur shells, and the rest fell to the chest, so his legs and arms never moved).
+FB=C.get("fallback")
+if FB in ("nearest","nearest_all"):
+    M=armB.matrix_world
+    segs=[(b.name,np.array((M@b.head_local)[:]),np.array((M@b.tail_local)[:])) for b in armB.data.bones if b.use_deform]
+    P=np.array([v.co[:] for v in me.vertices]); D=np.zeros((len(P),len(segs)))
+    for k,(n,a,b) in enumerate(segs):
+        ab=b-a; t=np.clip(((P-a)@ab)/max(ab@ab,1e-9),0,1); D[:,k]=np.linalg.norm(P-(a+t[:,None]*ab),axis=1)
+    pw=C.get("nearest_power",4); fixed=0
+    for i,v in enumerate(me.vertices):
+        if v.groups and FB=="nearest": continue
+        o=np.argsort(D[i])[:2]; w=1/(D[i][o]+0.03)**pw; w/=w.sum()
+        setw(v,{segs[o[j]][0]:float(w[j]) for j in range(2)}); fixed+=1
+    print("NEAREST",fixed,"of",len(P))
 # rules: [[python condition on x,y,z,  {bone: weight}], ...]; first match wins
 rules=C.get("rules",[])+[["True",None]]
 for v in me.vertices:

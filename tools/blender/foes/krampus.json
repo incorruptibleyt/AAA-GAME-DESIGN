@@ -1,1 +1,44 @@
-{"src": "SCRATCH/ai/foes/krampus.glb", "kaykit": "Skeleton_Warrior", "out": "SCRATCH/rig/out/krampus.glb", "name": "krampus", "scale": 1.24, "dy": 0.58, "rules": [["z>1.35", {"head": 1.0}], ["z<0.55", {"hips": 1.0}]], "delete": "z<0.25 and (abs(x)>0.4 or y<-0.4 or y>0.45)"}
+{
+ "src": "SCRATCH/ai/foes/krampus.glb",
+ "out": "SCRATCH/rig/out/krampus.glb",
+ "name": "krampus",
+ "kaykit": "Skeleton_Warrior",
+ "zmin": -0.8568,
+ "scale": 0.9113,
+ "dy": -0.12,
+ "hand_l": [
+  0.489,
+  0.02,
+  0.399
+ ],
+ "hand_r": [
+  -0.492,
+  0.02,
+  0.4
+ ],
+ "rules": [
+  [
+   "y>0.32 and z>0.5",
+   {
+    "chest": 1.0
+   }
+  ],
+  [
+   "y<-0.30 and z>0.98 and abs(x)<0.25",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.28",
+   {
+    "head": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.36,
+  "zmax": 0.9
+ },
+ "fallback": "nearest_all"
+}

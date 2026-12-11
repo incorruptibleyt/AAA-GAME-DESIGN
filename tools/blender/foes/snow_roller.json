@@ -1,1 +1,37 @@
-{"src": "SCRATCH/ai/foes/snow_roller.glb", "out": "SCRATCH/rig/out/snow_roller.glb", "name": "snow_roller", "kaykit": "Skeleton_Warrior", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}
+{
+ "src": "SCRATCH/ai/foes/snow_roller.glb",
+ "out": "SCRATCH/rig/out/snow_roller.glb",
+ "name": "snow_roller",
+ "kaykit": "Skeleton_Warrior",
+ "zmin": -0.8716,
+ "scale": 1.1384,
+ "dy": 0.0,
+ "hand_l": [
+  0.798,
+  0.039,
+  0.57
+ ],
+ "hand_r": [
+  -0.795,
+  0.036,
+  0.574
+ ],
+ "rules": [
+  [
+   "z>1.52 and abs(x)<0.4",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.15 and abs(x)>0.3",
+   {
+    "chest": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.55,
+  "zmax": 0.9
+ }
+}
