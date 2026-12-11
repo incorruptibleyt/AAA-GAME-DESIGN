@@ -1233,6 +1233,7 @@ const SCULPT_DYE := {
 	"polar_night": {"a": Color(0.08, 0.16, 0.36), "b": Color(0.92, 0.95, 1.0)},
 	"crypt": {"a": Color(0.16, 0.1, 0.22), "b": Color(1.0, 0.78, 0.3)},
 	"legend": {"a": Color(0.9, 0.84, 0.7), "b": Color(1.0, 0.76, 0.28)},   # (Quill's Sunfire sculpt: ivory hat, gold band)
+	"yule_knit": {"a": Color(0.06, 0.32, 0.18), "b": Color(0.92, 0.95, 1.0), "plain_hat": ["barbarian"]},   # (Dec 11 Yule Knit sculpts: pine green, frost-white steel; Bjorn keeps his brown bear, as in the design)
 }
 
 
@@ -1253,6 +1254,8 @@ static func _recolour(n: Node, id: String, outfit: Dictionary) -> void:
 						o[k] = outfit[k]
 			if str(mi.name).contains("Head") and id == "barbarian":
 				o = {}
+			if str(mi.name) == OWN_HAT.get(id, "") and id in outfit.get("plain_hat", []):
+				o = {}   # (Dec 11: the sculpt's design keeps the hero's own hat colours)
 			# (v700: a sculpted bare head is skin, hair and eyes: no dye; the Rogue's hood
 			# keeps its cloth colour above.)
 			if str(mi.name).contains("Head") and id in ["knight", "mage"] and not HeroSculpt.channels(src.albedo_texture).is_empty():
