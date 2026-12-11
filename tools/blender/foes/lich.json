@@ -1,3 +1,39 @@
-{"src":"SCRATCH/ai/foes/lich.glb","kaykit":"Skeleton_Mage","out":"SCRATCH/rig/out/lich.glb","name":"lich",
- "scale":1.1,"hand_l":[0.42,-0.05,0.86],"hand_r":[-0.42,-0.05,0.86],"pole_l":[0.9,0.3,0.4],"pole_r":[-0.9,0.3,0.4],
- "rules":[["z>1.25",{"head":1.0}],["z<0.62",{"hips":0.6,"spine":0.4}]]}
+{
+ "src": "SCRATCH/ai/foes/lich.glb",
+ "out": "SCRATCH/rig/out/lich.glb",
+ "name": "lich",
+ "kaykit": "Skeleton_Mage",
+ "zmin": -0.9234,
+ "scale": 1.0298,
+ "dy": -0.09,
+ "hand_l": [
+  0.591,
+  -0.208,
+  0.751
+ ],
+ "hand_r": [
+  -0.589,
+  -0.21,
+  0.758
+ ],
+ "rules": [
+  [
+   "z>1.45 and abs(x)<0.3",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z<0.68 and abs(x)<0.45",
+   {
+    "hips": 0.7,
+    "spine": 0.3
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.45,
+  "zmax": 1.0
+ },
+ "fallback": "nearest"
+}

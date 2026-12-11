@@ -36,7 +36,10 @@ func _setup() -> void:
 	make_visual(look)
 	# Version 405 (re-review of v400, fix 5): a light rim round its dark bark, which was a black
 	# blob on the dark floors (its face and arms didn't read).
-	visual.set_rim(Color(1.5, 1.25, 0.6, 1.0), 1.15)
+	# (Weave plan wave 3, Dec 11: the new sculpt's moss-green robe and pale skull read on their
+	# own, and this warm rim washed them yellow; only the old body keeps it.)
+	if not FoeSculpt.has("rootbinder"):
+		visual.set_rim(Color(1.5, 1.25, 0.6, 1.0), 1.15)
 	_dress()
 
 

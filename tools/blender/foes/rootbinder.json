@@ -1,1 +1,32 @@
-{"src": "SCRATCH/ai/foes/rootbinder.glb", "out": "SCRATCH/rig/out/rootbinder.glb", "name": "rootbinder", "kaykit": "Skeleton_Mage", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}
+{
+ "src": "SCRATCH/ai/foes/rootbinder.glb",
+ "out": "SCRATCH/rig/out/rootbinder.glb",
+ "name": "rootbinder",
+ "kaykit": "Skeleton_Mage",
+ "zmin": -0.8601,
+ "scale": 1.1579,
+ "dy": 0.06,
+ "hand_l": [
+  0.602,
+  -0.174,
+  0.648
+ ],
+ "hand_r": [
+  -0.587,
+  -0.175,
+  0.648
+ ],
+ "rules": [
+  [
+   "z>1.38 and abs(x)<0.6",
+   {
+    "head": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.45,
+  "zmax": 0.9
+ },
+ "fallback": "nearest"
+}

@@ -35,8 +35,9 @@ const SHAPE := {"forgemaster": {"scale": {"upperleg.l": Vector3(1.35, 1.0, 1.35)
 	"crystal_tyrant": {"scale": {"head": HEAD_TYRANT}}}
 const HEAD_PHARAOH := 1.3
 const HEAD_TYRANT := 1.35
-## Code-built extras a sculpt keeps (character_visual.gd drops the rest).
-const KEEP := {"cinder_skeleton": ["parts"], "moon_howler": ["weapon"], "tidecaller": ["weapon"], "skeleton_minion": ["weapon"], "skeleton_warrior": ["weapon"], "skeleton_archer": ["weapon"], "skeleton_mage": ["weapon"],
+## Code-built extras a sculpt keeps (character_visual.gd drops the rest). (Weave plan wave 3,
+## Dec 11: the Cinder Skeleton's new sculpt has its own flaming shoulders: its code embers went.)
+const KEEP := {"moon_howler": ["weapon"], "tidecaller": ["weapon"], "skeleton_minion": ["weapon"], "skeleton_warrior": ["weapon"], "skeleton_archer": ["weapon"], "skeleton_mage": ["weapon"],
 	"shackled_dead": ["weapon"], "tomb_shambler": ["weapon"], "boiler_walker": ["weapon"], "void_wisp": ["weapon"]}
 
 

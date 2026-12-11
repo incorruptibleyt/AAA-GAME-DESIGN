@@ -1,1 +1,38 @@
-{"src": "SCRATCH/ai/foes/sporemother.glb", "kaykit": "Skeleton_Mage", "out": "SCRATCH/rig/out/sporemother.glb", "name": "sporemother", "scale": 1.88, "delete": "(y<-0.2 and x<0 and 0.95<z<1.3) or (y<-0.2 and abs(x)>0.55 and 0.8<z<1.35)", "rules": [["z>1.3 and abs(x)<0.45", {"head": 1.0}], ["z<0.95", {"hips": 1.0}]], "damp_arms": 0.55}
+{
+ "src": "SCRATCH/ai/foes/sporemother.glb",
+ "out": "SCRATCH/rig/out/sporemother.glb",
+ "name": "sporemother",
+ "kaykit": "Skeleton_Mage",
+ "zmin": -0.8618,
+ "scale": 1.4011,
+ "dy": 0.0,
+ "hand_l": [
+  0.811,
+  -0.328,
+  0.791
+ ],
+ "hand_r": [
+  -0.81,
+  -0.33,
+  0.789
+ ],
+ "rules": [
+  [
+   "z>1.62 and abs(x)<0.8",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z<0.95 and abs(x)<0.42",
+   {
+    "hips": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.6,
+  "zmax": 1.05
+ },
+ "fallback": "nearest_all"
+}

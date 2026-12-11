@@ -1,1 +1,32 @@
-{"src": "SCRATCH/ai/foes/sand_pharaoh.glb", "kaykit": "Skeleton_Warrior", "out": "SCRATCH/rig/out/sand_pharaoh.glb", "name": "sand_pharaoh", "scale": 1.68, "rules": [["z>1.2 and abs(x)<0.5", {"head": 1.0}], ["z>0.32", {"spine": 0.6, "hips": 0.4}], ["0.12<z<=0.32", {"hips": 1.0}]], "shift_islands": [["y<-0.6", 0, 0.52, 0], ["y>0.6", 0, -0.5, 0]]}
+{
+ "src": "SCRATCH/ai/foes/sand_pharaoh.glb",
+ "out": "SCRATCH/rig/out/sand_pharaoh.glb",
+ "name": "sand_pharaoh",
+ "kaykit": "Skeleton_Warrior",
+ "zmin": -0.8922,
+ "scale": 1.2224,
+ "dy": -0.07,
+ "hand_l": [
+  0.722,
+  0.056,
+  0.725
+ ],
+ "hand_r": [
+  -0.723,
+  0.053,
+  0.726
+ ],
+ "rules": [
+  [
+   "z>1.45 and abs(x)<0.5",
+   {
+    "head": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.55,
+  "zmax": 1.0
+ },
+ "fallback": "nearest_all"
+}

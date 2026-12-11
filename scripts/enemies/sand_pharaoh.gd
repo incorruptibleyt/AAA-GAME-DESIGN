@@ -24,6 +24,8 @@ extends Enemy
 ## faster: more bandages, more sand, more spokes.
 
 const DISPLAY_NAME := "The Sand Pharaoh"
+## Weave plan wave 3 (Dec 11): its sculpt carries its own face and eyes (no code mask on it).
+const SCULPT_FACE := true
 const GOLD := Color(1.0, 0.76, 0.3)
 const SUN := Color(1.0, 0.7, 0.25)
 const TURQUOISE := Color(0.3, 0.95, 0.85)
@@ -532,8 +534,9 @@ func _dress() -> void:
 		_sun.add_child(_sun_glow)
 		# Version 599 (12-critic review of 598, fix 1: "the Pharaoh's face under its headdress
 		# is a pale smudge with two faint dots"): two burning eyes in the shadow of the cloth.
-		_mask(top)
-		for sx in [-1.0, 1.0]:
+		# (Weave plan wave 3, Dec 11: the new sculpt has its own dark face with burning
+		# turquoise eyes; the gold mask and these eyes would cover it.)
+		for sx in ([] if SCULPT_FACE else [-1.0, 1.0]):
 			var eye := MeshInstance3D.new()
 			eye.mesh = Props._sphere()
 			eye.material_override = _mat("eye")
