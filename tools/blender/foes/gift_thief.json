@@ -1,1 +1,56 @@
-{"src": "SCRATCH/ai/foes/gift_thief.glb", "out": "SCRATCH/rig/out/gift_thief.glb", "name": "gift_thief", "kaykit": "Skeleton_Minion", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}
+{
+ "src": "SCRATCH/ai/foes/gift_thief.glb",
+ "out": "SCRATCH/rig/out/gift_thief.glb",
+ "name": "gift_thief",
+ "kaykit": "Skeleton_Minion",
+ "zmin": -0.8634,
+ "scale": 1.1722,
+ "dy": -0.384,
+ "hand_l": [
+  0.673,
+  0.043,
+  0.576
+ ],
+ "hand_r": [
+  -0.678,
+  0.041,
+  0.567
+ ],
+ "rules": [
+  [
+   "z>1.79",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "y>=0.3 and z>0.55",
+   {
+    "chest": 1.0
+   }
+  ],
+  [
+   "y>0.14 and abs(x)>0.3 and z>0.62 and z<1.48",
+   {
+    "chest": 1.0
+   }
+  ],
+  [
+   "z>1.32 and z<1.46 and y>=0.15",
+   {
+    "chest": 1.0
+   }
+  ],
+  [
+   "z>1.32",
+   {
+    "head": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.45,
+  "zmax": 1.0
+ },
+ "fallback": "nearest"
+}

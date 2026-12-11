@@ -48,14 +48,14 @@ func _dress() -> void:
 	var skel := Art._find_skeleton(visual)
 	if skel == null:
 		return
-	if skel.find_bone("chest") >= 0:
+	# (Weave plan wave 2, Dec 11: the sculpt carries its own sack of gifts on its back, so the
+	# code-built one is only for the plain body.)
+	if skel.find_bone("chest") >= 0 and not FoeSculpt.has("gift_thief"):
 		var att := BoneAttachment3D.new()
 		skel.add_child(att)
 		att.bone_name = "chest"
 		var m := MeshInstance3D.new()
 		m.mesh = _sack()
-		if FoeSculpt.has("gift_thief"):
-			m.rotation.y = PI   # (art overhaul: the sculpt's chest faces the other way; the sack goes on its back)
 		att.add_child(m)
 	if skel.find_bone("head") >= 0 and not FoeSculpt.has("gift_thief"):   # (art overhaul: its own cap)
 		var head := BoneAttachment3D.new()
