@@ -8,14 +8,16 @@ The clip folder holds the robot's recordings (Godot Movie Maker, 1080 x 1920 at 
         -- autoplay notut god hero=rogue floor=1 room=3 special
 
 (the project needs window/size/window_width_override=1080 and window_height_override=1920,
-or the movie comes out at the 540 x 960 base size). The clips: D = Bjorn's x3.0 PERFECT dash
-(hero=barbarian floor=3 room=5), W = Wren's Shadow Volley (above), B = Bjorn's Whirlwind
-(hero=barbarian floor=4 room=3 special), E = Quill's Meteor (hero=mage floor=5 room=2 special),
-K2 = Bram's Shield Slam (hero=knight floor=2 speclab), H = Hollis's Chain Slam (pass
-hero=warden floor=2 room=4 special), L3 = Wren felling the Lich (hero=rogue floor=2 room=6
-bosshp=0.035). PARTS below names each clip, where to start, how long to keep it and the words
-under it; the video ends on a card with the logo, the heroes and the icon. Archero 2 review
-fix 1 (Dec 10 2026): the first words anyone sees are the fair deal.
+or the movie comes out at the 540 x 960 base size). Round-3 clips (Dec 11 2026), all with
+`notut god notips`: D3 = Bjorn's chain climbing to x2.1 with a PERFECT (hero=barbarian floor=3
+room=5), W3 = Wren's Shadow Volley (hero=rogue floor=1 room=3 special chainlab=2.6), B3 = Bjorn's
+Whirlwind (hero=barbarian floor=4 room=3 special chainlab=2.6), E3 = Quill's Meteor (hero=mage
+floor=5 room=2 special chainlab=2.6), K3 = Bram's Shield Slam (hero=knight floor=2 speclab
+chainlab=2.6), H3 = Hollis's Chain Slam (pass hero=warden floor=2 room=4 special chainlab=2.6),
+L4 = Wren felling the re-made Lich (hero=rogue floor=2 room=6 bosshp=0.035 chainlab=2.4).
+`chainlab` and `notips` are lab-only switches (they hold the chain meter and hide tip cards).
+PARTS below names each clip, where to start, how long to keep it and the words under it; the
+video ends on a card with the logo, the heroes and the icon.
 
 Google Play: the video goes on YouTube (public or unlisted, ads off) and its link into the
 store listing; only the first 30 seconds play by themselves, so this one is under 20.
@@ -40,7 +42,7 @@ W, H, FPS = 1080, 1920, 30
 GOLD = (255, 205, 110)
 BONE = (240, 226, 196)
 NIGHT = (24, 16, 38)
-FADE = 0.3          # crossfade between parts, seconds
+FADE = 0.1          # between parts, seconds (round 3: a quick cut, was a 0.3 s crossfade)
 # Round-2 Archero 2 review (Dec 10 2026: "the caption bar sits on the game's own pop-up words:
 # SHADOW VOLLEY!, METEOR!, PERFECT! peek out half cut"): the words band sits at the bottom,
 # over the DASH and special buttons, so the game's callouts under the chain meter stay whole.
@@ -51,21 +53,29 @@ CAPTION_Y = 1694    # top of the words band
 # Round-2 review: open on the x3.0 PERFECT dash with the fair deal; all five heroes really
 # fight ("Five heroes" played over Bjorn alone); the boss goes down (it never fell); one lava
 # scene, not three. No "free" in the pictures.
+# Round-3 Archero 2 review (Dec 11 2026, 40 critics: "the video shows the old enemies", "the
+# first seconds never show what the chain is", "soft crossfades and tip cards slow it down"):
+# every clip re-recorded with the re-made enemies, no tip cards (lab arg notips) and the
+# violet Quill; it opens on the chain climbing with the words that say what to do; parts are
+# cut, not faded; the end line says what the Pass adds, with no price.
 PARTS = [
-    ("NO ADS. NO ENERGY.", [("D.avi", 11.9, 3.0, "No gacha. Plays offline.")]),
+    ("KILL FAST. GROW THE CHAIN.", [("D3.avi", 7.6, 3.2, "No ads. No energy. No gacha.")]),
     ("FIVE HEROES", [
-        ("W.avi", 4.3, 1.5, "Wren  ·  Shadow Volley"),
-        ("B.avi", 4.45, 1.4, "Bjorn  ·  Whirlwind"),
-        ("E.avi", 7.9, 1.5, "Quill  ·  Meteor"),
-        ("K2.avi", 3.6, 1.4, "Bram  ·  Shield Slam"),
-        ("H.avi", 4.3, 1.4, "Hollis  ·  Chain Slam  (Crypt Pass)"),
+        ("W3.avi", 4.4, 1.5, "Wren  ·  Shadow Volley"),
+        ("B3.avi", 5.6, 1.4, "Bjorn  ·  Whirlwind"),
+        ("E3.avi", 8.5, 1.5, "Quill  ·  Meteor"),
+        ("K3.avi", 3.9, 1.4, "Bram  ·  Shield Slam"),
+        ("H3.avi", 4.4, 1.4, "Hollis  ·  Chain Slam  (Crypt Pass)"),
     ]),
-    ("BRING DOWN THE BOSS", [("L3.avi", 8.4, 3.4, "Every place ends with its own boss")]),
+    ("BRING DOWN THE BOSS", [
+        ("L4.avi", 7.6, 2.8, "Every place ends with its own boss"),
+        ("L4.avi", 12.1, 1.0, "Every place ends with its own boss"),   # the boss chest, not the empty walk to it
+    ]),
 ]
 # The end card: the logo, the heroes and the King from the feature graphic's painting, the
 # icon. Sharp and short (round-2 review: "3 seconds of blurred text, repeating the start").
 END_SECONDS = 2.2
-END_LINE = "Ten places  ·  Ten bosses  ·  One thumb"
+END_LINE = "Five places  ·  Five more with the Crypt Pass"
 COVER = os.path.join(ROOT, "store", "src", "cover_ai.jpg")
 COVER_CROP = (1375, 0, 3052, 1344)   # the heroes and the King, right of the feature graphic's logo
 ICON = os.path.join(ROOT, "store", "icon-512.png")

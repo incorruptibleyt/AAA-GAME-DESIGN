@@ -42,8 +42,13 @@ NIGHT = (24, 16, 38)
 # skeletons): the fair deal now sits on the x3.0 chain; lava showed twice, so the boss is the
 # Lich in the Frozen Ossuary; the Daily Crypt and its Week Chest get a shot ("the page never
 # shows the best come-back-tomorrow hook"); the Pass shot is a clean poster with no buttons.
+# Round-3 Archero 2 review (Dec 11 2026, 40 critics: "the store still shows the old enemies",
+# "shot 1 says what the game is NOT, never what you DO"): every fight re-shot with the re-made
+# enemies, the violet Quill and the chain at x3.0; shot 1 names the verbs over a crowded x3.0
+# fight and keeps the fair deal as its sub-line; the Lich is the re-made one; Krampus is the
+# re-made one. Still no price, "free" or call to action in any picture (Play's rule).
 SHOTS = [
-    ("fair", "NO ADS. NO ENERGY.", "No gacha. Plays offline.", False),
+    ("fair", "DASH. CHAIN. DESCEND.", "No ads. No energy. No gacha.", False),
     ("heroes", "FIVE HEROES", "Earn them in play. Hollis comes with the Pass", False),
     ("boss", "BRING DOWN THE BOSS", "Every place ends with its own boss", False),
     ("daily", "A NEW CRYPT EVERY DAY", "Play 5 days a week to open the Week Chest", False),
