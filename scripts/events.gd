@@ -126,8 +126,9 @@ const SURGE_SHARDS := 1
 const BOSS_SHARDS := 15
 const QUEEN_SHARDS := 40
 const RUN_FLOORS := 3
-## The Crypt Pass earns half as many again.
-const PASS_BONUS := 0.5
+## (40-critic round 3, fix 3: "the Pass gives +50% snowflakes, a small paid edge in a free
+## event") the Pass earns the same as everyone; its event perk is the winter set alone.
+const PASS_BONUS := 0.0
 
 ## The Queen Hunt: straight to the Queen, with blessings to start, on one of five tiers.
 ## hp: the Queen's health; floor: how deep the hunt counts as (skeleton toughness);
@@ -419,7 +420,7 @@ static func double_today(e: Dictionary = {}) -> bool:
 	return e.double.has(day(e))
 
 
-## Shards for `n` earned: doubled on double days, half again with the Crypt Pass.
+## Shards for `n` earned: doubled on double days (the same with or without the Crypt Pass).
 static func boosted(n: int, owned: bool, e: Dictionary = {}) -> int:
 	if e.is_empty():
 		e = ev()

@@ -132,7 +132,7 @@ static func build(cfg: ConfigFile, now: int) -> Array:
 				"text": "Play today's Daily Crypt for a Bone Drop and %d coins." % WeekChest.COINS}
 	# A Daily streak that ends tonight.
 	var streak := Curses.streak(cfg)
-	if streak >= 2 and not Curses.official_used(cfg):
+	if streak >= 2 and not Curses.official_used(cfg) and not Curses.streak_safe(cfg):   # (round 3 fix 3: a day it would forgive isn't the end)
 		var at := _local_at(now, 0, STREAK_HOUR)
 		# The Daily day ends at 07:00 UTC; only while today's can still be played.
 		var day_end := Curses._unix(Curses.today()) + (24 + Curses.DAY_START_HOURS) * 3600

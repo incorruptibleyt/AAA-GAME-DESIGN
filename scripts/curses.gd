@@ -382,7 +382,11 @@ const STREAK_GRACE := 7
 ## today's hasn't been played yet. A forgiven day (see STREAK_GRACE) keeps the streak going
 ## but isn't counted.
 static func streak(cfg: ConfigFile) -> int:
-	var d := 0 if official_used(cfg) else -1
+	return _count_streak(cfg, 0 if official_used(cfg) else -1)
+
+
+## Played days counted back from day offset `d` (0 = today), forgiving as `streak` does.
+static func _count_streak(cfg: ConfigFile, d: int) -> int:
 	var n := 0
 	var forgiven := 1   # the day offset last forgiven; 1 = none yet
 	for i in 3650:
@@ -394,6 +398,14 @@ static func streak(cfg: ConfigFile) -> int:
 			break
 		d -= 1
 	return n
+
+
+## (40-critic round 3, fix 3: "the title says play today's Daily to keep it, while the Week
+## Chest forgives: which one matters?") whether today's Daily can be missed without the streak
+## getting any shorter: tomorrow it would forgive today, as long as no other day in the last
+## week was forgiven.
+static func streak_safe(cfg: ConfigFile) -> bool:
+	return official_used(cfg) or _count_streak(cfg, 0) >= streak(cfg)
 
 
 ## Coins for reaching a Daily streak day: day 3, then every 7th day (7, 14, 21...).

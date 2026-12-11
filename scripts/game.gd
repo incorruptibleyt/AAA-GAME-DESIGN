@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11i"
+const BUILD := "2026-12-11j"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -6909,7 +6909,9 @@ func on_hero_died() -> void:
 		why = "\n\n" + why
 	var again := not tutorial_again
 	if second:
-		why = "\n\nA fall in the first room is free.\nYour Official run is back, once a day." + why
+		# (40-critic round 3, fix 3: "say one thing: Free retry. Go again.") no tip, no streak
+		# line and no result card under it: the run that counts is still to come
+		why = "\n\nFree retry. Go again!\nA fall in the first room doesn't count."
 	if dive:
 		why = "\n\n" + _dive_text(false) + why
 		again = dive_ready()   # TRY AGAIN only while the Free Dive is still there
@@ -6924,9 +6926,12 @@ func on_hero_died() -> void:
 		_save_start_floor(_retry_floor())   # the title starts there next time too (its button can change it)
 	hud.show_end_title(true)
 	_ask_end_friends()
-	hud.set_end_goal(_daily_goal() if daily else (_event_goal() if event != "" else next_goal()))
+	hud.set_end_goal("" if second else (_daily_goal() if daily else (_event_goal() if event != "" else next_goal())))
 	hud.set_drops(Drops.waiting(_load_save()))
-	_show_share_card()
+	if second:
+		hud.show_share(false)
+	else:
+		_show_share_card()
 	if note:
 		hud.show_pass_card(true, pass_hero_def())   # version 122: a card with the hero in the set
 	_state_time = 0.0
@@ -9107,9 +9112,13 @@ func _show_daily() -> void:
 	var tomorrow := Curses.today(1)
 	var soon := "Tomorrow: %s with %s." % [Curses.theme(tomorrow).name, Heroes.hero_name(Heroes.get_hero(Curses.daily_hero(tomorrow)))]
 	if Curses.retry_waiting(cfg):
-		status = "Your second try is ready.\nThe first room was a free fall."
+		status = "Free retry. Go again!\nA fall in the first room doesn't count."
 	elif used and not owned:
-		status = "Official run done%s.\n%s\nPractice runs come with the Crypt Pass." % [best_text, soon]
+		# (40-critic round 3, fix 3: "the Daily ends on a locked door") done: what's left today,
+		# and a run to play; the Pass is a small line under the run button (Hud.show_daily)
+		var goals_left := Today.COUNT - Today.done_count(cfg)
+		var left_today := "\n%d of today's goals left." % goals_left if goals_left > 0 else ""
+		status = "Official run done%s.\n%s%s" % [best_text, soon, left_today]
 	elif used:
 		status = "Official run done%s.\n%s\nPlay again for practice." % [best_text, soon]
 	var left := Curses.seconds_left()
@@ -9284,7 +9293,9 @@ func _share_caption() -> String:
 	var days := Curses.streak(_load_save())
 	if days >= 2:
 		return "%d-day Daily streak!" % days
-	return "Play tomorrow to start a streak" if daily else ""
+	# (40-critic round 3, fix 3: "Daily streak: 1 day" sat over "Play tomorrow to start a
+	# streak") day 1 is said once, in the line under the stats
+	return ""
 
 
 ## The Pass was bought, restored or refunded, or Google Play sent the price.
@@ -9768,8 +9779,11 @@ func title_goal() -> String:
 	# Chest's days: these lines keep to the streak and its gift.
 	if days >= 1 and not played:
 		var gift := Curses.streak_reward(days + 1)
-		lines.append(("Daily streak %d · play today's Daily for +%d coins" % [days, gift]) if gift > 0 \
-			else "Daily streak %d · play today's Daily to keep it" % days)
+		# (40-critic round 3, fix 3) the streak forgives a missed day once a week: the line says
+		# so, and asks for today's run only when a miss would cost the streak
+		var keep := "Daily streak %d · one missed day a week is forgiven" % days if Curses.streak_safe(cfg) \
+			else "Daily streak %d · play today's Daily to keep it" % days
+		lines.append(("Daily streak %d · play today's Daily for +%d coins" % [days, gift]) if gift > 0 else keep)
 	elif days >= 2:
 		lines.append("Daily streak: %d days" % days)
 	if day_bonus_ready():

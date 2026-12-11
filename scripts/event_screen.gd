@@ -211,7 +211,7 @@ func _build_main() -> void:
 	road.add_child(_road_sub)
 	# Version 219 (review 4 fix 26): the Pass's event perk, a button that opens the Pass
 	# (free players only).
-	_pass_btn = Hud.button("CRYPT PASS: +50% SHARDS", 18, Color(0.3, 0.2, 0.06, 0.97), Hud.GOLD)
+	_pass_btn = Hud.button("CRYPT PASS", 18, Color(0.3, 0.2, 0.06, 0.97), Hud.GOLD)
 	_pass_btn.custom_minimum_size = Vector2(320, 56)
 	_pass_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_pass_btn.pressed.connect(func():
@@ -924,7 +924,7 @@ func refresh(cfg: ConfigFile) -> void:
 	_fill_set(cfg)
 	_pass_btn.visible = not Store.owned()   # (v219: was the line "Crypt Pass: +50% shards")
 	# version 213 (hardest review fix #3): the measured full run is ~200, ~300 with the Pass
-	_run_sub.text = (("About 300 %s a full run, with your Crypt Pass" if Store.owned() else "About 200 %s a full run") % Events.word("unit", e)) \
+	_run_sub.text = ("About 200 %s a full run" % Events.word("unit", e)) \
 		+ ("  ·  double today" if live and Events.double_today(e) else "")
 	# v479 (review of 469, fix 10, "copy cut to 2 lines"): the road and DOUBLE say it; the
 	# run's size and the casket rules live under QUEEN HUNT · CHAPTERS.
@@ -935,7 +935,8 @@ func refresh(cfg: ConfigFile) -> void:
 	if _wide:
 		_fit_title()
 	_double.text = "DOUBLE %s TODAY!" % Events.word("shards", e).to_upper()
-	_pass_btn.text = "CRYPT PASS: +50%% %s" % Events.word("unit", e).to_upper()
+	# (40-critic round 3, fix 3) the Pass's event perk is its winter set now, not +50%
+	_pass_btn.text = "CRYPT PASS: %s" % Events.word("pass_set", e).to_upper()
 	_hunt_head.text = Events.word("hunt", e).to_upper()
 	# (v626: Frostfall's fold button said QUEEN HUNT over the Krampus Hunt)
 	_hunt_word = _hunt_head.text

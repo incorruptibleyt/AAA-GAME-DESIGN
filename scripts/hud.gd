@@ -566,6 +566,8 @@ var _daily_week: WeekChest.Strip   # (Archero 2 review fix 3: the Week Chest's d
 var _daily_prize: Stall.Plinth   # (v657: today's streak gift on a plinth)
 var _daily_status: Label
 var _daily_go: Button
+var _daily_go_box: VBoxContainer   # (round 3 fix 3) the run button, and the small Pass line under it
+var _daily_pass: Button
 var _daily_next: Label
 var _daily_open := false
 var _daily_col: VBoxContainer   # (v676: the Daily's own wide layout)
@@ -5163,7 +5165,7 @@ func show_pass(v: bool, owned := false, price := "", status := "") -> void:
 	_pass_more.text = "+ Hollis, the 5th hero\n+ every other hero unlocked (saves %s coins)" % Hud.thousands(coins_of_heroes)
 	# v220 (v219 review): the event perks while an event runs.
 	if not Events.current().is_empty():
-		_pass_more.text = "+ Hollis + all 4 heroes\nEvent: %s, +50%% %s" % [Events.word("pass_set"), Events.word("unit")]
+		_pass_more.text = "+ Hollis + all 4 heroes\nEvent look: the %s" % Events.word("pass_set")
 	_pass_buy.disabled = owned
 	# On a Play install the button waits for Play's price in the player's own currency;
 	# elsewhere (the test build, which can't buy) it shows the US price.
@@ -5394,12 +5396,27 @@ func _build_daily() -> void:
 	prize_row.add_child(_daily_status)
 	_daily_go = button("START", 30, Color(0.45, 0.3, 0.08, 0.98), GOLD)
 	_daily_go.custom_minimum_size = Vector2(340, 86)
+	# (40-critic round 3, fix 3: "a big gold CRYPT PASS $4.99 where START was: the Daily ends on
+	# a locked door") once today's Official run is done without the Pass, the big button plays
+	# a run (or the saved one), and the Pass is a small plain line under it
 	_daily_go.pressed.connect(func():
 		if _daily_open:
 			_guarded(_daily_go, daily_start)
+		elif _title_continue.visible:
+			continue_pressed.emit()
 		else:
-			pass_pressed.emit())
-	col.add_child(_centered(_daily_go))
+			play_pressed.emit())
+	_daily_go_box = VBoxContainer.new()
+	_daily_go_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_daily_go_box.add_theme_constant_override("separation", 8)
+	_daily_go_box.add_child(_centered(_daily_go))
+	_daily_pass = button("", 17, Color(0.09, 0.07, 0.11, 0.9), Color(0.7, 0.62, 0.45, 0.45))
+	_daily_pass.custom_minimum_size = Vector2(300, 46)
+	_daily_pass.add_theme_color_override("font_color", Color(0.86, 0.8, 0.68))
+	_daily_pass.pressed.connect(func() -> void: pass_pressed.emit())
+	_daily_pass.visible = false
+	_daily_go_box.add_child(_centered(_daily_pass))
+	col.add_child(_daily_go_box)
 	_daily_next = label("", 16, Color(0.92, 0.9, 0.96))
 	_daily_next.label_settings.outline_size = 7   # (v646, the phone-shape check: on wide phones the line sits on the bronze sundial; grey on brown was hard to read)
 	_daily_next.label_settings.outline_color = Color(0.04, 0.02, 0.06, 0.95)
@@ -5506,8 +5523,17 @@ func show_daily(v: bool, info := {}) -> void:
 		_daily_prize.prize_figure(HaulShelf.coins_kind(gift))
 	# (round-2 Archero 2 review: "GET THE CRYPT PASS shows no price") the price on the button
 	var pp := pass_price()
-	_daily_go.text = ("PLAY PRACTICE" if info.practice else "START OFFICIAL RUN") if info.open else ("CRYPT PASS  " + pp if pp != "" else "GET THE CRYPT PASS")
+	if info.open:
+		_daily_go.text = "PLAY PRACTICE" if info.practice else "START OFFICIAL RUN"
+	elif _title_continue.visible:
+		_daily_go.text = "CONTINUE YOUR RUN"
+	else:
+		var f := Game.chosen_start(Game._load_save())
+		_daily_go.text = "PLAY FLOOR %d" % f if f > 1 else "PLAY A RUN"
 	_daily_go.add_theme_font_size_override("font_size", 26)
+	# (round 3 fix 3) the Pass in one small line, with its price
+	_daily_pass.visible = not info.open
+	_daily_pass.text = ("Practice runs: Crypt Pass  " + pp) if pp != "" else "Practice runs come with the Crypt Pass"
 	_daily_rank = str(info.get("rank", ""))
 	_daily_next_text = str(info.next)
 	_daily_status_text = str(info.status)
@@ -5606,7 +5632,7 @@ func _fit_daily() -> void:
 		g.custom_minimum_size.y = 0.0
 	# (v676: the wide layout; see _daily_pair)
 	var wide := is_wide(_daily_box)
-	var run: Array[Control] = [_daily_rules, _daily_tip, _daily_prize_row, _daily_go.get_parent() as Control, _daily_next, _daily_board.get_parent() as Control]
+	var run: Array[Control] = [_daily_rules, _daily_tip, _daily_prize_row, _daily_go_box, _daily_next, _daily_board.get_parent() as Control]
 	if wide != _daily_pair.visible:
 		if wide:
 			_daily_top.reparent(_daily_left, false)
