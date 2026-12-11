@@ -4013,11 +4013,14 @@ func _update_find_ring(delta: float) -> void:
 		# (Round-2 review fix 5: the edge warms toward ember from Chain x2 and burns at a full chain)
 		_chain_k = move_toward(_chain_k, ChainSpine.tier(Game.chain) * 0.5 if Game.state == Game.State.PLAYING else 0.0, delta * 3.0)
 		visual.you_rim_k(_find_k, _star_k, _chain_k)   # (v501: the white-gold edge burns brighter in a crowd)
-		if _chain_k > 0.9 and not dead:
+		# (round-3 fix 2, "show the chain on the hero": a few embers already from the first heat
+		# step, x1.5, a slow trickle; the full stream at a full chain)
+		if _chain_k > 0.4 and not dead:
 			_ember_t -= delta
 			if _ember_t <= 0.0:
-				_ember_t = CHAIN_EMBER_EVERY
-				Fx.magic(global_position + Vector3(randf_range(-0.35, 0.35), randf_range(0.5, 1.6), randf_range(-0.35, 0.35)), ChainSpine.EMBER, 2)
+				var full := _chain_k > 0.9
+				_ember_t = CHAIN_EMBER_EVERY if full else CHAIN_EMBER_EVERY * 2.5
+				Fx.magic(global_position + Vector3(randf_range(-0.35, 0.35), randf_range(0.5, 1.6), randf_range(-0.35, 0.35)), ChainSpine.EMBER, 2 if full else 1)
 	if _you_disc != null:
 		_you_disc.visible = Game.state == Game.State.PLAYING and Game._lobby < 0.5 and not dead
 		(_you_disc.material_override as StandardMaterial3D).albedo_color.a = lerpf(0.55, 0.8, _find_k)

@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11h"
+const BUILD := "2026-12-11i"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -793,6 +793,17 @@ func _finish_first_run() -> void:
 	# run does not explain them again.
 	for k in ["special", "meet_SkeletonArcher"]:
 		mark_taught(k)
+
+
+## Round-3 review fix 2 (40 critics on build 791: "the chain dies in boss fights": "CHAIN
+## BROKEN x2.0" a few seconds into the Lich fight; "the store shows x3.0 and play sits at x1.0
+## to x1.6"): a kill adds CHAIN_KILL_STEP (0.12, was 0.1), and a blow on a boss keeps the
+## chain alive without growing it (a boss fight has few kills to feed it).
+const CHAIN_KILL_STEP := 0.12
+
+func boss_hit_keeps_chain() -> void:
+	if state == State.PLAYING and chain > 1.01 and _combo_left > 0.0:
+		_combo_left = maxf(_combo_left, chain_time())
 
 
 ## Ends the chain. The spine shatters on screen if it had got anywhere.
@@ -5933,7 +5944,7 @@ func on_enemy_died(e: Enemy) -> void:
 	# Grave Pact: only kills right after a dash grow the chain (others still keep it alive).
 	if chain_unlocked() and (not curses.has("gravepact") or (hero and hero.dashed_recently())):
 		# (759 fix 5: the tutorial's first rooms grow it faster, so a new player sees it climb)
-		chain = minf(chain_max(), chain + (0.3 if e.elite else (0.25 if ftue_room() <= TUTORIAL_ROOMS else 0.1)))
+		chain = minf(chain_max(), chain + (0.3 if e.elite else (0.25 if ftue_room() <= TUTORIAL_ROOMS else CHAIN_KILL_STEP)))
 	score += roundi(_kill_points(e) * chain * _score_mult)
 	if hero and not hero.dead and hero.perks.has("hot_links") and chain >= Upgrades.num("hot_links") - 0.01:
 		hero.hasten_dash(Upgrades.pct("hot_links", 1))   # Hot Links (round-2 fix 5): the Chain feeds the dash

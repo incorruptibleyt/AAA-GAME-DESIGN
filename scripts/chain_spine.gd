@@ -40,10 +40,14 @@ const EMBER := Color(1.0, 0.56, 0.22)
 ## Round-2 review fix 5 ("x2.4 looks like x1.0 on the hero"): the chain shows on the fight
 ## itself in two steps: 1 from x2 (shots a size up and warm, the hero's edge warm, hit numbers
 ## bigger), 2 from a full chain (shots bigger again and ember, embers off the hero).
+## (Round-3 review fix 2, 40 critics on build 791: "no frame of normal play reaches x2, so the
+## heat never shows": step 1 starts at HOT_FROM, x1.5, was x2.)
+const HOT_FROM := 1.5
+
 static func tier(m: float) -> int:
 	if m >= Game.CHAIN_FULL - 0.01:
 		return 2
-	return 1 if m >= 2.0 - 0.01 else 0
+	return 1 if m >= HOT_FROM - 0.01 else 0
 
 
 ## A hero shot's colour and size at chain tier `t` (see tier).
@@ -266,7 +270,7 @@ func _draw_links() -> void:
 	var col := color_for(mult)
 	var at_cap := mult >= Game.chain_max() - 0.01 and mult > 1.01
 	var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
-	var hot := clampf((mult - 2.0) / 1.0, 0.0, 1.0)   # (the glow grows with the chain)
+	var hot := clampf((mult - HOT_FROM) / (Game.CHAIN_FULL - HOT_FROM), 0.0, 1.0)   # (the glow grows with the chain; round-3: from x1.5)
 	var p := pitch()
 	var n := _count
 	# how many links are still burning: they cool from the far end as the time runs out
