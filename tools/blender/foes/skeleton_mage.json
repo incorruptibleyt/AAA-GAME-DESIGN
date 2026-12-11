@@ -1,1 +1,43 @@
-{"kaykit": "Skeleton_Mage", "scale": 1.15, "rules": [["z>0.93 and abs(y)<0.75", {"head": 1.0}], ["z<0.6 and abs(x)<0.4", {"hips": 1.0}]], "src": "SCRATCH/ai/foes/skeleton_mage.glb", "out": "SCRATCH/rig/out/skeleton_mage.glb", "name": "skeleton_mage"}
+{
+ "src": "SCRATCH/ai/foes/skeleton_mage.glb",
+ "out": "SCRATCH/rig/out/skeleton_mage.glb",
+ "name": "skeleton_mage",
+ "kaykit": "Skeleton_Mage",
+ "zmin": -0.85904,
+ "scale": 1.15916,
+ "dy": 0.02,
+ "hand_l": [
+  0.606,
+  0.05,
+  0.524
+ ],
+ "hand_r": [
+  -0.607,
+  0.054,
+  0.522
+ ],
+ "rules": [
+  [
+   "z>1.36",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.13 and abs(x)<0.3",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.02 and y<-0.12 and abs(x)<0.15",
+   {
+    "head": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.45,
+  "zmax": 1.0
+ }
+}

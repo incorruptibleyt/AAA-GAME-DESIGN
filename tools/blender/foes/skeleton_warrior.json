@@ -1,1 +1,31 @@
-{"kaykit": "Skeleton_Warrior", "scale": 1.1, "rules": [["z>1.1 and abs(x)<0.5", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]], "src": "SCRATCH/ai/foes/skeleton_warrior.glb", "out": "SCRATCH/rig/out/skeleton_warrior.glb", "name": "skeleton_warrior"}
+{
+ "src": "SCRATCH/ai/foes/skeleton_warrior.glb",
+ "out": "SCRATCH/rig/out/skeleton_warrior.glb",
+ "name": "skeleton_warrior",
+ "kaykit": "Skeleton_Warrior",
+ "zmin": -0.86456,
+ "scale": 1.16343,
+ "dy": 0.02,
+ "hand_l": [
+  0.799,
+  0.09,
+  0.688
+ ],
+ "hand_r": [
+  -0.797,
+  0.092,
+  0.689
+ ],
+ "rules": [
+  [
+   "(z>1.2 and abs(x)<0.27) or z>1.62",
+   {
+    "head": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.45,
+  "zmax": 1.0
+ }
+}

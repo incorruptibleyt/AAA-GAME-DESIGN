@@ -20,7 +20,10 @@ func _setup() -> void:
 	center_height = 0.5
 	knockback_scale = 1.2
 	drop_chance = 0.11
-	var look := bones("Bone_Spider", 1.15, Color(0.3, 1.0, 0.55))
+	# Weave plan wave 1 (Dec 11): the sculpted spider (tools/blender/bone_spider_sculpt.py) is
+	# lower than the code one was with its back spines, so it is fitted to 1.0 to keep the
+	# same span of legs on the floor.
+	var look := bones("Bone_Spider", 1.0, Color(0.3, 1.0, 0.55))
 	look.attack_anim = "Attack"
 	make_visual(look)
 

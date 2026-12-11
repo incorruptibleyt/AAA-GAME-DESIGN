@@ -125,7 +125,9 @@ func _dress() -> void:
 	_shards = Node3D.new()
 	_shards.position = Vector3(0, 0.9, 0)
 	visual.add_child(_shards)
-	for i in PAGES:
+	# (Weave plan, Dec 11: round the sculpt the box-built sheets read as floating boxes of
+	# paper; the sculpt has its own paper robe and book, and its gust still throws pages.)
+	for i in (0 if sculpted else PAGES):
 		var a := i / float(PAGES) * TAU
 		var r := 0.85 + 0.18 * (i % 2)
 		var sheet := U.box(_shards, Vector3(0.34, 0.02, 0.44), _paper(), Vector3(cos(a) * r, -0.35 + 0.12 * i, sin(a) * r))

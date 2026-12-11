@@ -1,1 +1,37 @@
-{"src": "SCRATCH/ai/foes/skeleton_bomber.glb", "out": "SCRATCH/rig/out/skeleton_bomber.glb", "name": "skeleton_bomber", "kaykit": "Skeleton_Minion", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}
+{
+ "src": "SCRATCH/ai/foes/skeleton_bomber.glb",
+ "out": "SCRATCH/rig/out/skeleton_bomber.glb",
+ "name": "skeleton_bomber",
+ "kaykit": "Skeleton_Minion",
+ "zmin": -0.89822,
+ "scale": 1.11553,
+ "dy": -0.28,
+ "hand_l": [
+  0.772,
+  0.014,
+  0.553
+ ],
+ "hand_r": [
+  -0.772,
+  0.022,
+  0.56
+ ],
+ "rules": [
+  [
+   "y>0.3 and z>0.45",
+   {
+    "chest": 1.0
+   }
+  ],
+  [
+   "z>1.15 and abs(x)<0.45",
+   {
+    "head": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.45,
+  "zmax": 1.0
+ }
+}

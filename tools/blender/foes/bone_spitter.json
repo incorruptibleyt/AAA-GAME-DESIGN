@@ -1,1 +1,31 @@
-{"src": "SCRATCH/ai/foes/bone_spitter.glb", "out": "SCRATCH/rig/out/bone_spitter.glb", "name": "bone_spitter", "kaykit": "Skeleton_Minion", "scale": 1.16, "rules": [["z>1.15 and abs(x)<0.55", {"head": 1.0}], ["z<0.5 and abs(x)<0.35", {"hips": 1.0}]]}
+{
+ "src": "SCRATCH/ai/foes/bone_spitter.glb",
+ "out": "SCRATCH/rig/out/bone_spitter.glb",
+ "name": "bone_spitter",
+ "kaykit": "Skeleton_Minion",
+ "zmin": -0.92734,
+ "scale": 1.07103,
+ "dy": 0.1,
+ "hand_l": [
+  0.741,
+  0.034,
+  0.393
+ ],
+ "hand_r": [
+  -0.743,
+  0.034,
+  0.387
+ ],
+ "rules": [
+  [
+   "z>0.9 and abs(x)<0.56",
+   {
+    "head": 1.0
+   }
+  ]
+ ],
+ "arm_islands": {
+  "x": 0.45,
+  "zmax": 1.0
+ }
+}

@@ -30,6 +30,11 @@ static func _m(key: String) -> Material:
 				var g := U.unlit(Color(0.62, 0.35, 1.0, 0.5), U.soft_circle(), true).duplicate()
 				g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				_mats[key] = g
+			"soul_calm": _mats[key] = U.unlit(Color(0.66, 0.5, 0.92))
+			"soul_glow_calm":
+				var g := U.unlit(Color(0.5, 0.3, 0.9, 0.3), U.soft_circle(), true).duplicate()
+				g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+				_mats[key] = g
 			"basalt": _mats[key] = U.mat(Color(0.16, 0.12, 0.11), 0.9)
 			"lava": _mats[key] = U.unlit(Color(1.0, 0.5, 0.1))
 			"lava_hot": _mats[key] = U.unlit(Color(1.0, 0.85, 0.35))
@@ -207,14 +212,17 @@ static func _king_sword(skel: Skeleton3D) -> void:
 ## The Lich: no legs, floating on a long tattered robe with a soul-light hem; a mantle of
 ## bone spikes on its shoulders and three souls circling it.
 ## The three green souls circling the Lich (kept on its sculpted body too: FoeSculpt).
-static func _lich_souls(h: Node3D) -> void:
+static func _lich_souls(h: Node3D, calm := false) -> void:
 	var orbit := FoeBodies.Orbit.new()
 	h.add_child(orbit)
+	# (Weave plan, Dec 11: round the sculpted Lich the three souls were big lilac blobs, the
+	# brightest thing on screen: smaller and softer there.)
+	var k := 0.68 if calm else 1.0
 	for i in 3:
 		var ang := TAU * i / 3.0
-		var o := U.sphere(orbit, 0.16, _m("soul"), Vector3(cos(ang) * 1.25, 0.2, sin(ang) * 1.25))
+		var o := U.sphere(orbit, 0.16 * k, _m("soul_calm" if calm else "soul"), Vector3(cos(ang) * 1.25, 0.2, sin(ang) * 1.25))
 		o.name = "Soul%d" % i
-		var halo := U.sphere(o, 0.3, _m("soul_glow"))
+		var halo := U.sphere(o, 0.3 * k, _m("soul_glow_calm" if calm else "soul_glow"))
 		halo.set_meta("fx", true)
 		o.set_meta("fx", true)
 
@@ -225,11 +233,14 @@ static func sculpt_extras(skel: Skeleton3D, id: String) -> void:
 		"lich":
 			var h := FoeBodies._on(skel, "hips")
 			if h:
-				_lich_souls(h)
+				_lich_souls(h, true)
 		"star_eater":
 			_planet(skel, 0.72)   # its turning star ring stays round the sculpt (tighter: the sculpt is wide)
 		"archivist":
-			_scholar_books(skel)   # critic review: its books are who it is
+			# (Weave plan, Dec 11: the four box-built books circling the sculpt read as floating
+			# boxes of paper and crossed its face; the sculpt carries its own books, and its page
+			# wings and loose pages stay.)
+			pass
 
 
 static func _lich(model: Node3D, skel: Skeleton3D) -> void:
