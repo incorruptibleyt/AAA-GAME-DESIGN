@@ -221,6 +221,10 @@ func _ready() -> void:
 			_new_foes = true
 		elif a.begins_with("shotgap="):
 			_shot_gap = float(a.substr(8))
+		elif a == "fastclock":   # (hard-pass fix 1a) no slow-phone slow-down in this run
+			GameClock.on = false
+		elif a.begins_with("maxfps="):   # (hard-pass fix 1a) act like a slow phone: at most N frames a second
+			Engine.max_fps = int(a.substr(7))
 		elif a == "bigshots":
 			_big_shots = true
 			get_viewport().scaling_3d_scale = 0.5

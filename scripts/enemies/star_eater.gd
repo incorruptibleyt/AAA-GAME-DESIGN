@@ -479,7 +479,7 @@ func _think(hero: Hero, delta: float) -> void:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:
@@ -657,7 +657,7 @@ func _gravity_well() -> void:
 		if not _alive():
 			_pulling = false
 			return
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		_pull(here, (2.5 if _enraged else 2.1), 11.0, dt)
 		mote -= dt
 		if mote <= 0.0:
@@ -745,7 +745,7 @@ func _moon_sweep() -> void:
 	while t < rise + dur:
 		if not _alive():
 			break
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		t += dt
 		var r: float
 		var y: float
@@ -863,7 +863,7 @@ func _open_hole(spot: Vector3, seconds: float) -> void:
 	var bite := 0.0
 	var mote := 0.0
 	while t < seconds and is_instance_valid(hole) and _alive():
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		t += dt
 		ring.rotation.y += dt * 2.5
 		hole.scale = Vector3.ONE * minf(1.0, t * 3.0) * clampf((seconds - t) * 2.0, 0.0, 1.0)

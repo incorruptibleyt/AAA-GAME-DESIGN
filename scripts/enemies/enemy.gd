@@ -2238,7 +2238,7 @@ func phase_two(col: Color, move := "", move_name := "") -> void:
 				if is_instance_valid(self) and not dead:
 					Fx.magic(center(), col, 14))
 		Fx.dust_ring(global_position, Color(col, 0.6), 2.4)
-		get_tree().create_timer(0.48, false).timeout.connect(_phase_burst.bind(col, move_name))
+		GameClock.wait(self, 0.48).connect(_phase_burst.bind(col, move_name))   # (hard-pass fix 1a: game time)
 		return
 	_phase_burst(col, move_name)
 
@@ -2943,7 +2943,7 @@ func act_begin(move := "", hold := true) -> void:
 		add_child(_act_light)
 		_act_light.position = Vector3(0, center_height * 0.9, 0.6)
 	_act_glow(0.0)
-	await get_tree().create_timer(ACT_TIME, false).timeout
+	await GameClock.wait(self, ACT_TIME)   # (hard-pass fix 1a: game time)
 	# (v684: `hold` false: the pose is the move's wind-up only; it lets go as the move starts,
 	# the rest of the animation playing as the blow, and the body acts out each blow of the
 	# move after it (the critics: "the Pharaoh holds one pose for all 12 frames"))

@@ -409,7 +409,7 @@ func _think(hero: Hero, delta: float) -> void:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:
@@ -475,7 +475,7 @@ func _whirl() -> void:
 				return
 			_chain.rotation.y = a0 + t / 0.45 * TAU
 			await frame()
-			t += get_process_delta_time()
+			t += GameClock.step(get_process_delta_time())
 		_chain.visible = false
 		Fx.shockwave(global_position, ICE, reach)
 		Game.shake(0.3)
@@ -516,9 +516,9 @@ func _lash() -> void:
 		while t < warn:
 			if not _alive():
 				return
-			face(d, 20.0, get_process_delta_time())
+			face(d, 20.0, GameClock.step(get_process_delta_time()))
 			await frame()
-			t += get_process_delta_time()
+			t += GameClock.step(get_process_delta_time())
 		visual.attack()
 		Sfx.play("crack", 0.8, 0.8)
 		Game.shake(0.25)
@@ -558,9 +558,9 @@ func _sack_throw() -> void:
 			return
 		var k := t / flight
 		sack.global_position = from.lerp(spot, k) + Vector3.UP * sin(k * PI) * 4.0
-		sack.rotation.x += get_process_delta_time() * 6.0
+		sack.rotation.x += GameClock.step(get_process_delta_time()) * 6.0
 		await frame()
-		t += get_process_delta_time()
+		t += GameClock.step(get_process_delta_time())
 	if is_instance_valid(sack):
 		sack.queue_free()
 	await _wait(0.6)

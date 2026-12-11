@@ -56,6 +56,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	delta = GameClock.step(delta)   # (hard-pass fix 1a: steps like the hero, even through a hitch)
 	_t += delta
 	var cycle := REST + WARN + UP
 	var k := fmod(_t, cycle)

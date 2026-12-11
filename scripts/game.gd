@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11n"
+const BUILD := "2026-12-11o"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -937,6 +937,7 @@ func _setup() -> void:
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	add_child(Sfx.new())
+	add_child(GameClock.new())   # hard-pass fix 1a: one clock for everything on a slow phone
 	add_child(Music.new())
 	add_child(Ambience.new())
 	add_child(Blizzard.new())   # version 243: Frostfall's rule
@@ -1336,11 +1337,14 @@ func _process(delta: float) -> void:
 	if get_viewport().disable_3d != cover:
 		get_viewport().disable_3d = cover
 	_update_surge(delta)
+	# (hard-pass fix 1a: the chain, the Hourglass and the rest of the run's rules step like the
+	# hero, so one long frame never runs them ahead of the hero)
+	var gdt := GameClock.step(delta)
 	if state == State.PLAYING:
 		_run_time += delta
 		record_add("time", delta)
 		if curses.has("hourglass") and not _hourglass_out and alive_enemies > 0:
-			_hourglass_left -= delta
+			_hourglass_left -= gdt
 			if _hourglass_left <= 0.0:
 				_hourglass_out = true
 				hud.callout("TIME'S UP!", Color(1, 0.4, 0.35))
@@ -1381,14 +1385,14 @@ func _process(delta: float) -> void:
 				_combo_left = maxf(_combo_left, chain_time())
 			_chain_held = not up
 			if up:
-				_combo_left -= delta
+				_combo_left -= gdt
 				if _combo_left <= 0.0:
 					_break_chain()
 		if chain >= 2.0:
-			_hot_chain_t += delta
+			_hot_chain_t += gdt
 		_room_watchdog(delta)
 		if chain >= 2.999:
-			_top_chain_t += delta
+			_top_chain_t += gdt
 			_best_chain_hold = maxf(_best_chain_hold, _top_chain_t)
 			if _top_chain_t >= 30.0:
 				_feat("linked")
@@ -3513,7 +3517,7 @@ func camera_wide(seconds: float, amount := 0.3) -> void:
 func slow_beat(time_scale: float, seconds: float) -> void:
 	if state != State.PLAYING:
 		return
-	if _hit_stop_left > seconds and Engine.time_scale <= time_scale:
+	if _hit_stop_left > seconds and GameClock.wanted() <= time_scale:
 		return
 	Engine.time_scale = time_scale
 	_hit_stop_left = maxf(_hit_stop_left, seconds)
@@ -3758,7 +3762,7 @@ func hit_stop(seconds: float) -> void:
 		return
 	# A longer slow motion is already running (a PERFECT: 30% speed for 0.4 s). Keep it: a kill
 	# inside it used to drop the rest of it to 5%, a near freeze (audit fix 1).
-	if _hit_stop_left > seconds and Engine.time_scale > 0.05:
+	if _hit_stop_left > seconds and GameClock.wanted() > 0.05:
 		return
 	Engine.time_scale = 0.05
 	_hit_stop_left = maxf(_hit_stop_left, seconds)

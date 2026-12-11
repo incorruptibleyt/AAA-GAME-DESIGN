@@ -131,7 +131,7 @@ func _think(hero: Hero, delta: float) -> void:
 		Sfx.play("roots", 0.5, 1.2)
 		Fx.shockwave(global_position, LIME, 1.3)
 		# The roots set off a moment after the staff hits the floor.
-		get_tree().create_timer(0.45, false).timeout.connect(func():
+		GameClock.wait(self, 0.45).connect(func():   # (hard-pass fix 1a: game time)
 			if not dead and Game.hero and Game.state == Game.State.PLAYING:
 				RootCrawl.spawn(global_position + to.normalized() * 0.6, Game.hero.global_position, kind_name(), 8.0 * elite_mult(), 1.0))
 

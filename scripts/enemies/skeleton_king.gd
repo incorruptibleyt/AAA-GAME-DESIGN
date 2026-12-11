@@ -74,7 +74,7 @@ func _think(hero: Hero, delta: float) -> void:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:
@@ -170,9 +170,9 @@ func _charge(wind_time := -1.0, rest := 0.7, hit := 24.0) -> void:
 	while t < wind:
 		if not _alive():
 			return
-		face(d, 20.0, get_process_delta_time())
+		face(d, 20.0, GameClock.step(get_process_delta_time()))
 		await frame()
-		t += get_process_delta_time()
+		t += GameClock.step(get_process_delta_time())
 	visual.attack()
 	contact_damage = hit   # 24 (was 28): on floor 5 one rush took 45% of a Mage's health
 	t = 0.0
@@ -180,7 +180,7 @@ func _charge(wind_time := -1.0, rest := 0.7, hit := 24.0) -> void:
 		if not _alive():
 			contact_damage = 18.0   # a pause mid-rush must not leave the charge's touch damage on
 			return
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		move_by(d * 17.0 * dt, dt)
 		await frame()
 		t += dt
@@ -246,7 +246,7 @@ func _kings_leap() -> void:
 		if not _alive():
 			_hop = 0.0
 			return
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		var k := clampf((t - (warn - LEAP_AIR)) / LEAP_AIR, 0.0, 1.0)
 		if k > 0.0:
 			contact_damage = 0.0   # in the air: only the landing hurts

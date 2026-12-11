@@ -698,7 +698,7 @@ func _home() -> bool:
 	if h == null or not is_instance_valid(h) or h.dead:
 		finish()
 		return false
-	var delta := get_process_delta_time()
+	var delta := minf(get_process_delta_time(), MAX_STEP)   # (hard-pass fix 1a)
 	var to := h.global_position + Vector3.UP * 1.1 - global_position
 	to.y = 0.0
 	if to.length() < maxf(0.75, speed * delta):

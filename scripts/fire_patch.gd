@@ -64,6 +64,7 @@ static func spawn_hero(pos: Vector3, r: float, seconds: float, dps: float) -> vo
 
 
 func _process(delta: float) -> void:
+	delta = GameClock.step(delta)   # (hard-pass fix 1a: steps like the hero, even through a hitch)
 	_age += delta
 	if _age >= life:
 		queue_free()

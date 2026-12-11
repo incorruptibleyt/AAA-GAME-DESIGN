@@ -20,6 +20,7 @@ static func apply(a: Actor, damage_per_second: float, seconds: float) -> void:
 
 
 func _process(delta: float) -> void:
+	delta = GameClock.step(delta)   # (hard-pass fix 1a: steps like the hero, even through a hitch)
 	var a := get_parent() as Actor
 	remaining -= delta
 	_tick -= delta

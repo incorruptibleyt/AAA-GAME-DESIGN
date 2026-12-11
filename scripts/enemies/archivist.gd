@@ -631,7 +631,7 @@ func _remember(hero: Hero, delta: float) -> void:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:
@@ -769,12 +769,12 @@ func _words() -> void:
 			track(Telegraph.line(a - d * STROKE * 0.5, d, ln + STROKE, STROKE, total - el,
 				_burn_word.bind(strokes, source) if i == 0 else Callable(), 0.55 if i == 0 else 0.0))
 			i += 1
-		scratch -= get_process_delta_time()
+		scratch -= GameClock.step(get_process_delta_time())
 		if scratch <= 0.0:
 			scratch = 0.12
 			Sfx.play("quill", 0.45, randf_range(0.8, 0.95))
 		await frame()
-		el += get_process_delta_time()
+		el += GameClock.step(get_process_delta_time())
 	await _wait(maxf(total - el, 0.0) + 0.4)
 
 
@@ -1052,7 +1052,7 @@ func _bookstorm() -> void:
 		await _wait(BOOK_GAP)
 	var guard := 0.0
 	while _alive() and not _books.is_empty() and guard < 4.0:
-		guard += get_process_delta_time()
+		guard += GameClock.step(get_process_delta_time())
 		await frame()
 	await _wait(0.2)
 

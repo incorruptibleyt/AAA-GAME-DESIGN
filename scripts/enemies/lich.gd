@@ -126,7 +126,7 @@ func _off_frame() -> bool:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:

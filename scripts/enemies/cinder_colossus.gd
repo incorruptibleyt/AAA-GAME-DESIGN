@@ -141,7 +141,7 @@ func _think(hero: Hero, delta: float) -> void:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:
@@ -246,9 +246,9 @@ func _rush() -> void:
 	while t < wind:
 		if not _alive():
 			return
-		face(d, 20.0, get_process_delta_time())
+		face(d, 20.0, GameClock.step(get_process_delta_time()))
 		await frame()
-		t += get_process_delta_time()
+		t += GameClock.step(get_process_delta_time())
 	visual.attack()
 	contact_damage = 22.0
 	t = 0.0
@@ -257,7 +257,7 @@ func _rush() -> void:
 		if not _alive():
 			contact_damage = 18.0   # a pause mid-rush must not leave the rush's touch damage on
 			return
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		move_by(d * 15.0 * dt, dt)
 		drop -= dt
 		if drop <= 0.0:

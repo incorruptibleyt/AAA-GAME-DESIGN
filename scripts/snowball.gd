@@ -84,6 +84,7 @@ func _set_size(r: float) -> void:
 
 
 func _process(delta: float) -> void:
+	delta = GameClock.step(delta)   # (hard-pass fix 1a: steps like the hero, even through a hitch)
 	if Game.state == Game.State.PAUSED:
 		return
 	if Game.state != Game.State.PLAYING:

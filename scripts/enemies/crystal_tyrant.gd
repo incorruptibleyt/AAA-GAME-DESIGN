@@ -675,7 +675,7 @@ func _think(hero: Hero, delta: float) -> void:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:
@@ -880,12 +880,12 @@ func _run_carts() -> void:
 			# The second wave's strips come while the first is rolling.
 			var t := 0.0
 			while t < 0.45 and _alive():
-				t += get_process_delta_time()
-				_roll(get_process_delta_time(), source)
+				t += GameClock.step(get_process_delta_time())
+				_roll(GameClock.step(get_process_delta_time()), source)
 				await frame()
 	var guard := 0.0
 	while _alive() and not _carts.is_empty() and guard < 4.0:
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		guard += dt
 		_roll(dt, source)
 		await frame()
@@ -1192,7 +1192,7 @@ func _ripple() -> void:
 	# The wind-up: the first ring stands round its feet, gaps and all, growing.
 	var t := 0.0
 	while t < RING_AIM and _alive():
-		t += get_process_delta_time()
+		t += GameClock.step(get_process_delta_time())
 		_rings[0].r = RING_START
 		_draw_rings(minf(t / RING_AIM, 1.0))
 		if _fist and randf() < 0.4:
@@ -1216,7 +1216,7 @@ func _ripple() -> void:
 	var since := 0.0
 	var crackle := 0.0
 	while _alive():
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		since += dt
 		if _rings.size() > 1 and not bool(_rings[1].live) and since >= 0.9:
 			_rings[1].live = true

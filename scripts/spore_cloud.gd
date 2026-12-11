@@ -75,6 +75,7 @@ func _build() -> void:
 
 
 func _process(delta: float) -> void:
+	delta = GameClock.step(delta)   # (hard-pass fix 1a: steps like the hero, even through a hitch)
 	_age += delta
 	if _age >= life:
 		queue_free()

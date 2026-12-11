@@ -840,7 +840,7 @@ func _think(hero: Hero, delta: float) -> void:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:
@@ -931,7 +931,7 @@ func _bandages() -> void:
 	while _alive():
 		if not is_instance_valid(hero):
 			hero = null
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		var from := global_position + Vector3.UP * 1.4
 		var any := false
 		for i in n:
@@ -1159,7 +1159,7 @@ func _scarabs() -> void:
 	var skitter := 0.0
 	var source := kind_name()
 	while _alive() and (t < dur or not _bugs.is_empty()):
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		t += dt
 		if t < dur:
 			emit -= dt
@@ -1250,7 +1250,7 @@ func _sunbeam() -> void:
 	track(Telegraph.line(global_position, d, _beam_length(global_position, d), BEAM_WIDTH, 1.2, Callable()))
 	var t := 0.0
 	while t < 1.2 and _alive():
-		t += get_process_delta_time()
+		t += GameClock.step(get_process_delta_time())
 		_charge = t / 1.2
 		await frame()
 	if not _alive():
@@ -1265,7 +1265,7 @@ func _sunbeam() -> void:
 	var hum := 0.0
 	var source := kind_name()
 	while _alive() and gone < BEAM_SWEEP:
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		var step := BEAM_TURN * dt
 		a += way * step
 		gone += step
@@ -1387,7 +1387,7 @@ func _hourglass() -> void:
 		if not _alive():
 			_end_glass()
 			return
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		t += dt
 		mat.set_shader_parameter("fill", t / fill)
 		if randf() < dt * 8.0:

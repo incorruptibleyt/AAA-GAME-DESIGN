@@ -139,7 +139,7 @@ func _update_muffle(delta: float) -> void:
 	# Slow motion is the game's time running at 0.1 to 0.6. The tiny freeze on each kill
 	# runs at 0.05 and is too short to hear, so it doesn't count.
 	var real := delta / maxf(Engine.time_scale, 0.01)
-	var slow_want := 1.0 if Game.state == Game.State.PLAYING and Engine.time_scale >= 0.1 and Engine.time_scale < 0.6 else 0.0
+	var slow_want := 1.0 if Game.state == Game.State.PLAYING and GameClock.wanted() >= 0.1 and GameClock.wanted() < 0.6 else 0.0
 	_slow = move_toward(_slow, slow_want, real * (6.0 if slow_want > _slow else 2.5))
 	if _slow > 0.0 or _slow_on:
 		_slow_on = _slow > 0.0

@@ -90,6 +90,7 @@ func _build() -> void:
 
 
 func _process(delta: float) -> void:
+	delta = GameClock.step(delta)   # (hard-pass fix 1a: steps like the hero, even through a hitch)
 	_t += delta
 	if _t < UP:
 		_spikes.position.y = lerpf(-1.6, 0.0, _t / UP)

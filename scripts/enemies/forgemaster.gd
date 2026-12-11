@@ -685,7 +685,7 @@ func _think(hero: Hero, delta: float) -> void:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:
@@ -903,7 +903,7 @@ func _throw_saws() -> void:
 	# While the strips warn, the blades spin up in front of it.
 	var t := 0.0
 	while t < SAW_AIM and _alive():
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		t += dt
 		for s: Dictionary in _saws:
 			var blade: Node3D = s.blade
@@ -918,7 +918,7 @@ func _throw_saws() -> void:
 	Game.shake(0.15)
 	var guard := 0.0
 	while _alive() and not _saws.is_empty() and guard < 5.0:
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		guard += dt
 		_roll_saws(dt, source)
 		await frame()
@@ -1042,7 +1042,7 @@ func _run_belts() -> void:
 	var t := 0.0
 	var clatter := 0.0
 	while t < BELT_RUN and _alive():
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		t += dt
 		for i in lanes.size():
 			since[i] += dt
@@ -1067,7 +1067,7 @@ func _run_belts() -> void:
 	_belt_nodes.clear()
 	var guard := 0.0
 	while _alive() and not _ingots.is_empty() and guard < 1.0:
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		guard += dt
 		_ride_ingots(dt, source)
 		await frame()
@@ -1190,7 +1190,7 @@ func _pendulum() -> void:
 	var t := 0.0
 	var run := PEND_PERIOD * 0.5 * PEND_SWINGS
 	while t < run and _alive():
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		t += dt
 		for p: Dictionary in _pendulums:
 			_swing(p, t, source)
@@ -1381,7 +1381,7 @@ func _pour_iron(from: Vector3, dir: Vector3, length: float, source: String) -> v
 			a.global_position.z = from.z + (0.7 + a.radius) * (1.0 if d.z >= 0.0 else -1.0)
 	var entry := {"node": wall, "obstacles": obs}
 	_casts.append(entry)
-	get_tree().create_timer(CAST_STAND, false).timeout.connect(_sink_cast.bind(entry))
+	GameClock.wait(self, CAST_STAND).connect(_sink_cast.bind(entry))   # (hard-pass fix 1a: game time)
 
 
 func _sink_cast(entry: Dictionary) -> void:

@@ -130,7 +130,7 @@ func _think(hero: Hero, delta: float) -> void:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:
@@ -297,7 +297,7 @@ func _sweep(lane: float, gap: float) -> void:
 	while z < Room.HALF_L + 0.5:
 		if not _alive():
 			break
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		z += speed * dt
 		wave.global_position = Vector3(0, 0, z)
 		spray -= dt
@@ -370,7 +370,7 @@ func _dive() -> void:
 		if not _alive() or Game.hero == null:
 			_surface()
 			return
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		var to := Game.hero.global_position - global_position
 		to.y = 0.0
 		if to.length() > 0.6:

@@ -153,7 +153,7 @@ func _think(hero: Hero, delta: float) -> void:
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	await GameClock.wait(self, seconds)   # (hard-pass fix 1a: game time, like the hero)
 
 
 func _alive() -> bool:
@@ -211,7 +211,7 @@ func _deep_breath() -> void:
 	while t < BREATH_TIME:
 		if not _alive():
 			return
-		var dt := get_process_delta_time()
+		var dt := GameClock.step(get_process_delta_time())
 		var hero := Game.hero
 		if hero and not hero.dead and not hero.is_dashing():
 			var d := at - hero.global_position

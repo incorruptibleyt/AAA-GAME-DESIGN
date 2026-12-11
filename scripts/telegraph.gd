@@ -157,7 +157,7 @@ static func line(origin: Vector3, direction: Vector3, length: float, width: floa
 
 
 func _process(delta: float) -> void:
-	elapsed += delta
+	elapsed += GameClock.step(delta)   # (hard-pass fix 1a: the hero's clock, so a hitch never ends a warning early)
 	if _fired:
 		if elapsed >= duration + AFTER:
 			queue_free()

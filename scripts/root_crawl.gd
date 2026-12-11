@@ -64,6 +64,7 @@ func _build() -> void:
 
 
 func _process(delta: float) -> void:
+	delta = GameClock.step(delta)   # (hard-pass fix 1a: steps like the hero, even through a hitch)
 	if Game.state != Game.State.PLAYING:
 		if Game.state != Game.State.PAUSED and Game.state != Game.State.UPGRADE:
 			queue_free()
