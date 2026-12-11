@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11k"
+const BUILD := "2026-12-11l"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -182,6 +182,10 @@ func chain_time() -> float:
 		t *= 0.4
 	if hero:
 		t *= pow(1.0 + Upgrades.pct("deep_steady"), int(hero.perks.get("deep_steady", 0)))   # v219: Steady Chain
+	# Round-4 review fix 1 ("CHAIN BROKEN in the Lich fight"): a boss walks off, blinks and
+	# leaps out of reach, so in a boss fight the chain waits twice as long for the next blow.
+	if boss_fight_on():
+		t *= BOSS_CHAIN_TIME
 	return t
 
 
@@ -801,9 +805,83 @@ func _finish_first_run() -> void:
 ## chain alive without growing it (a boss fight has few kills to feed it).
 const CHAIN_KILL_STEP := 0.12
 
-func boss_hit_keeps_chain() -> void:
-	if state == State.PLAYING and chain > 1.01 and _combo_left > 0.0:
+## Round-4 review fix 1 (40 critics on build 795: "the Lich fight still shows CHAIN BROKEN";
+## "normal rooms sit at x1.0 to x1.5, so the chain's heat is never seen"): the chain is about
+## keeping the fight going. Kills grow it, and every blow on a skeleton keeps it alive (it
+## only ran from kill to kill, and a tough skeleton on a deep floor takes longer than 2.5 s to
+## fall). Its clock stops while nothing can be hit (_chain_target_up), and a boss's blows also
+## grow it: one step for each BOSS_CHUNK of its health (a boss fight has few kills to feed it).
+const BOSS_CHUNK := 0.08
+const BOSS_CHAIN_TIME := 2.0
+var _boss_chunk := 0.0   # boss health taken since the last chunk, as a share of its health
+var _chain_held := false   # the clock is stopped: nothing can be hit just now
+var _hot_chain_t := 0.0   # seconds this run at x2 or more (the end screen's BEST CHAIN note)
+
+func hit_keeps_chain(e: Enemy, dealt: float) -> void:
+	if state != State.PLAYING or not chain_unlocked():
+		return
+	if chain > 1.01 and _combo_left > 0.0:
 		_combo_left = maxf(_combo_left, chain_time())
+	if not e.is_boss or e.max_health <= 0.0:
+		return
+	_boss_chunk += dealt / e.max_health
+	if _boss_chunk < BOSS_CHUNK:
+		return
+	_boss_chunk -= BOSS_CHUNK
+	# Grave Pact: only blows right after a dash grow it, as with kills.
+	if curses.has("gravepact") and not (hero and hero.dashed_recently()):
+		return
+	var before := chain
+	if _combo_left <= 0.0:
+		chain = 1.0
+	chain = minf(chain_max(), chain + CHAIN_KILL_STEP)
+	_combo_left = chain_time()
+	hud.show_chain(chain)
+	_chain_grew(before)
+	if not _rep.is_empty():
+		_rep.best_chain = maxf(_rep.best_chain, chain)
+		_rep.room_chain = maxf(_rep.room_chain, chain)
+
+
+## Round-4 fix 1: the chain says when it reaches x2 and x3 (and x4 with Marrow), big, over
+## the hero, in its own colour: in the review's pictures it changed only as a small number
+## in the corner, so nobody saw it climb.
+func _chain_grew(before: float) -> void:
+	var step := floori(chain + 0.001)
+	if step < 2 or floori(before + 0.001) >= step:
+		return
+	# (a step hotter than the plate's own colour, so x2 already reads as fire, not bone)
+	var col := ChainSpine.color_for(chain + 0.8)
+	hud.callout_at_hero("CHAIN x%d!" % step, col, true)
+	print("[chain] up to x%d" % step)
+	hud.flash(col, 0.1 if step < 3 else 0.16)
+	if chain < chain_max():
+		Sfx.play("crack", 0.45)
+
+
+## Is there anything the hero could hit? Not while a wave is still climbing out of the
+## floor, a boss blinks away or hides, or the room is empty (round-4 fix 1).
+func _chain_target_up() -> bool:
+	if alive_enemies <= 0:
+		return false
+	for a: Actor in Actor.all:
+		if a is Enemy and a.can_be_hit():
+			return true
+	return false
+
+
+## A new room starts the chain again from x1.0, quietly: the last room's chain ended with
+## its last kill, not with a slip (it used to run out under the door's light and flash
+## CHAIN BROKEN as the next room opened).
+func _chain_new_room() -> void:
+	_combo = 0
+	_combo_left = 0.0
+	_boss_chunk = 0.0
+	_chain_held = false
+	_top_chain_t = 0.0
+	if chain > 1.01:
+		chain = 1.0
+		hud.show_chain(1.0)
 
 
 ## Ends the chain. The spine shatters on screen if it had got anywhere.
@@ -1297,9 +1375,17 @@ func _process(delta: float) -> void:
 				_watch_frame_rate(f)
 			_hitch_second = false
 		if _combo_left > 0.0:
-			_combo_left -= delta
-			if _combo_left <= 0.0:
-				_break_chain()
+			# (round-4 fix 1: the clock waits while nothing can be hit, and starts again full)
+			var up := _chain_target_up()
+			if up and _chain_held:
+				_combo_left = maxf(_combo_left, chain_time())
+			_chain_held = not up
+			if up:
+				_combo_left -= delta
+				if _combo_left <= 0.0:
+					_break_chain()
+		if chain >= 2.0:
+			_hot_chain_t += delta
 		_room_watchdog(delta)
 		if chain >= 2.999:
 			_top_chain_t += delta
@@ -3493,6 +3579,7 @@ func perfect_dodge(pos: Vector3, big := true) -> void:
 		chain = minf(chain_max(), chain + step)
 		_combo_left = chain_time()
 		hud.show_chain(chain)
+		_chain_grew(before)
 		if before < chain_max() and chain >= chain_max():
 			Sfx.play("vo_combo", 0.8)
 		if not _rep.is_empty():
@@ -4252,6 +4339,7 @@ func _reset_run_stats() -> void:
 	_room_special = 0
 	_top_chain_t = 0.0
 	_best_chain_hold = 0.0
+	_hot_chain_t = 0.0
 	_best_chain4 = 1.0
 	_room_hits = 0
 	_room_dashes = 0
@@ -4893,6 +4981,9 @@ func _skill_line() -> String:
 	# A BEST CHAIN tile beside TIME and SKELETONS where there is room (Hud.END_TILES), its
 	# perfect dashes the small note under it; a plain line under the tiles where there isn't.
 	var out := "\nBest chain  x%.1f" % best
+	# (round-4 fix 1: how long the chain was hot, the end screen's proof that it was used)
+	if _hot_chain_t >= 1.0:
+		out += "  (%d s at x2+)" % roundi(_hot_chain_t)
 	if perfect > 0:
 		out += "  (%d perfect dash%s)" % [perfect, "" if perfect == 1 else "es"]
 	return out
@@ -5138,6 +5229,7 @@ func _chain_wipe(seconds: float) -> void:
 func _load_room(index: int, spawn_enemies: bool) -> void:
 	_room_index = index
 	_room_serial += 1
+	_chain_new_room()
 	if spawn_enemies and hero and hero.perks.has("opening_volley"):
 		hero.special_charge = 1.0   # Opening Volley (a Vault card, v219)
 	if daily or race:
@@ -5626,7 +5718,7 @@ func _chain_moment() -> void:
 	_hit_stop_left = maxf(_hit_stop_left, 0.45)
 	hud.callout_at_hero("CHAIN x%.1f!" % chain)
 	hud.chain_lesson()
-	hud.tip("CHAIN: kill fast and every hit grows stronger. Stop and it breaks.", 4.5, 0.25, false, "hero")
+	hud.tip("CHAIN: kills grow it and you hit harder. Keep hitting or it breaks.", 4.5, 0.25, false, "hero")
 	Sfx.play("vo_combo", 0.6)
 
 
@@ -5955,6 +6047,7 @@ func on_enemy_died(e: Enemy) -> void:
 		Fx.magic(hero.center(), Color(0.8, 0.9, 1.0), 20)
 		hud.callout("WARD!", Color(0.85, 0.92, 1.0), true)
 	hud.show_chain(chain)
+	_chain_grew(before)
 	# Version 574 (review of 567, fix 2): the chain you can see, kill to kill (kill_chain.gd).
 	# (Version 663, re-review of 662: a Shield Slam killing a pack threw a chain between every
 	# two of its kills, all round the Knight, a heap of white links that read as "0000" over
@@ -5965,8 +6058,11 @@ func on_enemy_died(e: Enemy) -> void:
 	_last_kill_at = e.global_position
 	if hero:
 		hero.add_charge(0.3 if e.elite else 0.1)
+	# (round-4 fix 1: the line comes with the first step up, not at x1.5, and says the new
+	# rule; "chain" was its old key, so players who had it see the new line once too)
+	if chain > 1.05 and chain_unlocked():
+		_teach("chain_keep", "CHAIN: kills grow it. Keep hitting or it breaks!")
 	if chain >= 1.5 and chain_unlocked():
-		_teach("chain", "CHAIN: kill fast to hit harder!")
 		if first_run and not _chain_shown:
 			_chain_moment()
 	if hero and special_unlocked() and hero.special_ready():

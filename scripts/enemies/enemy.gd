@@ -3074,8 +3074,10 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	super.take_damage(amount, direction, push * knockback_scale * (1.0 if is_boss else SHOVE), crit)
 	Game.report_event("dealt", maxf(0.0, hp_before - health))   # version 520: damage dealt (match report)
 	Game.note_progress()
-	if is_boss and health < hp_before:
-		Game.boss_hit_keeps_chain()   # (round-3 fix 2: a blow on a boss keeps the chain alive)
+	# (round-3 fix 2: a blow on a boss kept the chain alive; round-4 fix 1: a blow on any
+	# skeleton does, and a boss's blows grow it, see Game.hit_keeps_chain)
+	if health < hp_before:
+		Game.hit_keeps_chain(self, hp_before - health)
 	# v467 (fix 8, "a contact spark"): every hit on a skeleton throws a spark where it lands
 	# (on its side towards the blow, a little in front of it), and a hard shove kicks up dust
 	# at its feet. At most about 11 a second each.

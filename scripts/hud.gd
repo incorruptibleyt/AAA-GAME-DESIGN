@@ -6629,7 +6629,9 @@ func _process(delta: float) -> void:
 	# Version 305 (Supercell review fix 2): in a boss fight the chain, x1.0 and SCORE stood
 	# right over the boss in every boss picture. They step aside until the boss is down (the
 	# chain still counts; a break still flashes CHAIN BROKEN under the boss bar).
-	if Game.boss_fight_on():
+	# (Round-4 review fix 1: a boss's blows grow the chain now, so a running chain shows, under
+	# the boss bar; at rest, x1.0, it still stays aside.)
+	if Game.boss_fight_on() and Game.chain <= 1.01:
 		want = 0.0   # (v695: a break is told on the notice ribbon instead, chain_broken)
 	# Version 471 (review of 469, fix 2): gone at once under the PHASE banner (they overlapped
 	# on the King's half-health). (766 review fix 6: no longer hidden before the first score.)
@@ -11465,8 +11467,10 @@ func _end_tile(caption: String) -> Array:
 	sb.set_corner_radius_all(14)
 	sb.content_margin_top = 6
 	sb.content_margin_bottom = 6
-	sb.content_margin_left = 4
-	sb.content_margin_right = 4
+	# (round-4 fix 1: BEST CHAIN's notes, "41 s at x2+" and "3 perfect dashes", touched the
+	# card's edge at 4 px)
+	sb.content_margin_left = 7
+	sb.content_margin_right = 7
 	p.add_theme_stylebox_override("panel", sb)
 	p.custom_minimum_size = Vector2(114, 96)
 	var v := VBoxContainer.new()
@@ -11480,7 +11484,7 @@ func _end_tile(caption: String) -> Array:
 	var cap := label(caption, 16, Color(1.0, 0.84, 0.5))
 	cap.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(cap)
-	var note := label("", 16, Color(0.95, 0.9, 0.75))
+	var note := label("", 15, Color(0.95, 0.9, 0.75))
 	note.autowrap_mode = TextServer.AUTOWRAP_OFF
 	note.visible = false
 	v.add_child(note)
