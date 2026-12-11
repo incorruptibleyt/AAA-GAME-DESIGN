@@ -12186,6 +12186,12 @@ func refresh_event_banner() -> void:
 		elif Events.double_today(e):
 			badge = "2X " + Events.word("unit", e).to_upper()
 		sub = "Ends in %s" % Events.time_text(Events.seconds_left(e))   # (v623: a chip in the top row now; the chapter is on the event's own screen)
+		# (40-critic round 3, fix 5: "the prize outfits never appear on the title") the set's
+		# next look and how far it is, "Yule Knit 340/525" (the days left are on the event's
+		# screen: both didn't fit the chip); in the event's last day the time left again
+		var nl := Events.next_look(cfg, e)
+		if ready == 0 and int(nl[0]) >= 0 and Events.seconds_left(e) >= 86400:
+			sub = "%s %s/%s" % [Events.next_look_name(cfg, true, e), Hud.thousands(Events.shards(cfg, e)), Hud.thousands(int((nl[1] as Dictionary).at))]
 	else:
 		badge = "SOON"
 		sub = "Begins in %s" % Events.time_text(Events.seconds_left(e))

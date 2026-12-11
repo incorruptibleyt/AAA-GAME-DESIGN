@@ -552,6 +552,30 @@ static func progress(cfg: ConfigFile, e: Dictionary = {}) -> float:
 	return clampf(float(shards(cfg, e) - from) / float(int(r[i].at) - from), 0.0, 1.0)
 
 
+## (40-critic round 3, fix 5: "I can't find the Frostfall prize outfits: the event screen is
+## story text") the next look on the road not reached or found yet: [step index, step], or
+## [-1, {}] once every look is the player's.
+static func next_look(cfg: ConfigFile, e: Dictionary = {}) -> Array:
+	if e.is_empty():
+		e = ev()
+	var r := road(e)
+	var s := shards(cfg, e)
+	for i in r.size():
+		var st: Dictionary = r[i]
+		if str(st.kind) == "look" and s < int(st.at) and not has_look(cfg, st.look[0], st.look[1]):
+			return [i, st]
+	return [-1, {}]
+
+
+## "Yule Knit outfit" for the next look's step (`short`: "Yule Knit"), or "".
+static func next_look_name(cfg: ConfigFile, short := false, e: Dictionary = {}) -> String:
+	var nl := next_look(cfg, e)
+	if int(nl[0]) < 0:
+		return ""
+	var st: Dictionary = nl[1]
+	return HeroStyle.item_name("rogue", st.look[0], st.look[1]) if short else step_text(st, e)
+
+
 static func step_text(s: Dictionary, e: Dictionary = {}) -> String:
 	match str(s.kind):
 		"casket":

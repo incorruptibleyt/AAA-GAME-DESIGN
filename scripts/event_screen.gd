@@ -646,7 +646,10 @@ func _set_live(on: bool) -> void:
 	if on:
 		_set_stage.set_active(false)
 	_set_title.visible = not on
-	_road_sub.visible = not on
+	# (40-critic round 3, fix 5) the line under the road stays over the hall too: it names the
+	# set's next look and how far it is (the page's rows a little closer, so the hall keeps its
+	# height and the page still fits with OPEN FROST GIFTS under the Pass)
+	(_scroll.get_child(0) as VBoxContainer).add_theme_constant_override("separation", 6 if on else 10)
 	_grown = -1.0
 	if not on and is_instance_valid(_launch3d):
 		_launch3d.queue_free()
@@ -913,9 +916,19 @@ func refresh(cfg: ConfigFile) -> void:
 		_road_bar.next_kind = str(Events.road()[ni].kind)
 	var face := "res://art/ui/heroes/%s.png" % who
 	_road_bar.hero_tex = load(face) if ResourceLoader.exists(face) else null
+	var nl := Events.next_look(cfg, e)
+	_road_sub.label_settings.font_color = DIM
+	_road_sub.label_settings.font_size = 16
 	if ready > 0:
 		# (v608, review of 598 fix 10: "CLAIM 18! doesn't show what you'd get": what waits)
 		_road_sub.text = "Ready: " + _ready_words(cfg, e)
+	elif int(nl[0]) >= 0:
+		# (40-critic round 3, fix 5: "show the prize: Krampus outfit 340/800 snowflakes") the
+		# set's next look, in gold, with the snowflakes you have and the ones it needs
+		_road_sub.text = "Earn %s to win the %s:  %s / %s" % [Events.word("unit", e), Events.step_text(nl[1], e),
+			Hud.thousands(s), Hud.thousands(int((nl[1] as Dictionary).at))]
+		_road_sub.label_settings.font_color = GOLD.lightened(0.15)
+		_road_sub.label_settings.font_size = 17
 	elif ni < Events.road().size():
 		_road_sub.text = "Next prize: %s in %s %s" % [Events.step_text(Events.road()[ni]), Hud.thousands(int(Events.road()[ni].at) - s), Events.word("unit")]
 	else:

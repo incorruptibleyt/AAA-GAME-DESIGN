@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11j"
+const BUILD := "2026-12-11k"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -7203,6 +7203,11 @@ func _event_goal() -> String:
 	if i >= Events.road().size():
 		var bl := Events.bonus_line(cfg)   # v218: says "tomorrow" once today's is paid
 		return "Event road complete! " + bl.left(1).to_upper() + bl.substr(1)
+	# (40-critic round 3, fix 5: "I can't find the prize outfits") the set's next look, while
+	# there is one (the small prizes before it are on the road's bar)
+	var nl := Events.next_look(cfg)
+	if int(nl[0]) >= 0:
+		return "Event road: %d more %s to the %s" % [int((nl[1] as Dictionary).at) - Events.shards(cfg), Events.word("unit"), Events.step_text(nl[1])]
 	return "Event road: %d more %s to %s" % [int(Events.road()[i].at) - Events.shards(cfg), Events.word("unit"), Events.step_text(Events.road()[i])]
 
 
