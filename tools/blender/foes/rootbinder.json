@@ -28,5 +28,6 @@
   "x": 0.45,
   "zmax": 0.9
  },
- "fallback": "nearest"
+ "fallback": "nearest",
+ "post": "python3 tools/blender/glb_reweight.py IN OUT \"z<0.3 and abs(x)>=0.35\" hips hand,wrist,arm   (after rigging; movement strips Dec 11)"
 }

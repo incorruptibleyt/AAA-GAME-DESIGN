@@ -45,5 +45,6 @@
   -1.2,
   0.4,
   0.9
- ]
+ ],
+ "post": "python3 tools/blender/glb_reweight.py IN OUT \"abs(x)>=0.55 and z>=1.0\" chest   (after rigging; movement strips Dec 11)"
 }

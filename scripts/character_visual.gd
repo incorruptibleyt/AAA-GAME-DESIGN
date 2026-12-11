@@ -17,6 +17,7 @@ const ANIMS := {
 var _model: Node3D
 var _anim: AnimationPlayer
 var _anim_names := {}
+var _sculpt_body := false   # (body borrows a KayKit player: one sculpted skin)
 var _moving := false
 var _bob := 0.0
 var _punch := 0.0
@@ -160,6 +161,7 @@ func build(look: Dictionary) -> void:
 			_anim = _borrow_anim(str(look.get("key", "")))
 			if _anim:
 				_model.add_child(_anim)
+				_sculpt_body = true
 		_dress_model(look)
 		if _anim:
 			for action in ANIMS:
@@ -167,6 +169,12 @@ func build(look: Dictionary) -> void:
 				if action == "attack" and look.has("attack_anim"):
 					names = [look.attack_anim] + names
 				for n in names:
+					# (Movement strips, Dec 11: KayKit's Death_C_Skeletons throws the left arm and
+					# right leg off the body, which suits a body built of loose bones but tears a
+					# sculpt's one skin: coats ripped into shards, legs pulled into long planks.
+					# A sculpted body falls whole with Death_A.)
+					if _sculpt_body and n == "Death_C_Skeletons":
+						continue
 					if _anim.has_animation(n):
 						_anim_names[action] = n
 						break
@@ -394,6 +402,7 @@ func _dress_model(look: Dictionary) -> void:
 	var sculpted := look.has("sculpt") and FoeSculpt.dress(_model, look.sculpt)
 	var keep: Array = look.get("sculpt_keep", FoeSculpt.KEEP.get(look.get("sculpt", ""), []))
 	if sculpted:
+		_sculpt_body = true   # (one sculpted skin on the KayKit skeleton: no fall-apart death)
 		if look.has("shape") and look.shape.has("lift") and not "shape" in keep:
 			look.shape = {"lift": look.shape.lift}   # (a floating foe still floats; the sculpt is its build)
 			keep = keep + ["shape"]

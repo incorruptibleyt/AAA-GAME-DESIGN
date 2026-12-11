@@ -74,6 +74,12 @@ func _dress() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		hand.add_child(mi)
 		mi.position = Vector3(0, 0.9, 0)
+		# (Movement strips, Dec 11: 0.9 up the hand was the tip of the old body's long branch
+		# arm; the new sculpt's hand is empty, so the bud floated a metre off it, on the floor
+		# or over its head. It glows in the hand now.)
+		if FoeSculpt.has("rootbinder"):
+			q.size = Vector2(0.4, 0.4)
+			mi.position = Vector3(0, 0.08, 0)
 
 
 ## Six twisted roots leaning out round the skull, alternately tall and short, each with a
