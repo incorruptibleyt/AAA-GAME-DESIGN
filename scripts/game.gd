@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11g"
+const BUILD := "2026-12-11h"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3216,7 +3216,9 @@ var _foe_k := 0.0
 ## Round-2 review fix 6: the camera's step back in a run (RUN_PULL, about 8% more room on
 ## every side), and up to CROWD_PULL more while CROWD_FROM to CROWD_FULL skeletons stand
 ## within CROWD_NEAR m of the hero. Out over about a second, back in over about three.
-const RUN_PULL := 1.08
+## (Round-3 review fix 4, 40 critics on build 791: "the camera still sits close; the top of the
+## room hides under the bars": 1.12, was 1.08.)
+const RUN_PULL := 1.12
 const CROWD_PULL := 0.1
 const CROWD_NEAR := 6.0
 const CROWD_FROM := 2

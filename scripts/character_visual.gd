@@ -215,7 +215,9 @@ const YOU_RIM := Color(1.0, 0.9, 0.62)
 ## power 1.55 in a crowd, 1.9 and 1.3 in a special, the added light covered half the body and
 ## every thin blade, and Sir Bram's helm and Bjorn's axe went white): a thinner, softer line now,
 ## still the brightest edge on the screen, the hero's own colours inside it.
-const YOU_RIM_K := Vector2(0.7, 0.95)
+## (Round-3 review fix 4, "the hero is lost when a pack or an elite stands on them": in a crowd
+## 1.1, was 0.95; the 766 washes came at 1.35 and a wider power.)
+const YOU_RIM_K := Vector2(0.7, 1.1)
 const YOU_RIM_POWER := 2.4
 ## (745 review fix 1) The edge during the hero's own special: strength, power (lower = wider).
 const STAR_RIM := Vector2(1.05, 2.1)

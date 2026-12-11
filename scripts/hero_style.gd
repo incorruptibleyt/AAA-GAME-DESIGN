@@ -961,6 +961,13 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 			if SCULPT_DYE.has(okey):
 				dye.merge(SCULPT_DYE[okey], true)
 		_recolour(skel, id, dye)
+	elif HeroSculpt.on(id) and PLAIN_PART_DYE.has(id):
+		# (round-3 fix 4: a KayKit part the sculpt keeps, in the sculpt's own colours)
+		for part: String in PLAIN_PART_DYE[id]:
+			var mi := skel.find_child(part, true, false) as MeshInstance3D
+			var src := mi.mesh.surface_get_material(0) as BaseMaterial3D if mi and mi.mesh else null
+			if src and src.albedo_texture:
+				mi.material_override = _material(id, PLAIN_PART_DYE[id][part], src)
 	var legend: Dictionary = style.get("legend", {})
 	var wings := str(legend.get("wings", "")) != ""
 	var winged := wings or str(legend.get("grand", "")) != ""   # (a grand set has its own mantle)
@@ -1235,6 +1242,18 @@ const SCULPT_DYE := {
 	"legend": {"a": Color(0.9, 0.84, 0.7), "b": Color(1.0, 0.76, 0.28)},   # (Quill's Sunfire sculpt: ivory hat, gold band)
 	"yule_knit": {"a": Color(0.06, 0.32, 0.18), "b": Color(0.92, 0.95, 1.0), "plain_hat": ["barbarian"]},   # (Dec 11 Yule Knit sculpts: pine green, frost-white steel; Bjorn keeps his brown bear, as in the design)
 }
+
+
+## Round-3 review fix 4 (40 critics, build 791: "Quill's back is still hot pink, the same pink
+## as the danger lines"): with no outfit on, the KayKit cape the sculpted Mage keeps showed its
+## magenta lining, and from the run camera her back is mostly cape. In her own look it takes the
+## deep violet of her sculpted robe (the trim channel; its purple stays as painted), and the
+## robe's and hat's magenta trim turns periwinkle. Pink is only danger.
+const PLAIN_PART_DYE := {"mage": {
+	"Mage_Cape": {"b": Color(0.25, 0.2, 0.6)},   # (it renders warmer under the run lights)
+	"Mage_Body": {"b": Color(0.6, 0.62, 1.0)},
+	"Mage_Hat": {"b": Color(0.6, 0.62, 1.0)},
+}}
 
 
 static func _recolour(n: Node, id: String, outfit: Dictionary) -> void:
