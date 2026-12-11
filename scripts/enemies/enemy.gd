@@ -3099,7 +3099,7 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		# chips of bone off where it lands, at most about five times a second each
 		if Time.get_ticks_msec() - _chip_ms > 200:
 			_chip_ms = Time.get_ticks_msec()
-			Fx.bone_chunks(hit_at, 3 if crit else 2, chunk_col())   # (the same bone its kill throws)
+			Fx.bone_chunks(hit_at, 2 if crit else 1, chunk_col())   # (the same bone its kill throws) (round-4 fix 5: 3 / 2)
 		_recoil_from(direction, 1.3 if crit else 1.0)   # (v604: the body snaps back and squashes)
 		# v485 (review of 479, fix 6): every shove kicks up a puff at its feet (only hard
 		# shoves did), so the push-back shows as a skid, not just a slide.
@@ -3169,7 +3169,7 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 			at2 += (cam2.global_position - at2).normalized() * radius
 		Fx.impact(at2, Color(1.0, 0.92, 0.6), 1.9, 0.05)   # (v443: a bright burst, not a star sticker)
 		Game.hit_stop(0.05)   # (and a pause, so a critical hit is felt; v485: 0.03 was a blink nobody felt)
-	elif not dead and not is_boss and amount < Actor.KILL and Game.hero and Time.get_ticks_msec() - _pause_ms > 220 \
+	elif not dead and not is_boss and amount < Actor.KILL and Game.hero and Time.get_ticks_msec() - _pause_ms > 180 \
 			and global_position.distance_squared_to(Game.hero.global_position) < 3.0 * 3.0:
 		# v453 (review of 446, fix 7, "every hit is felt"): a hit up close (a swing, a point-
 		# blank shot) stops time for a blink too, at most about 6 times a second.
@@ -3186,7 +3186,7 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		# scaled to the blow, at most about five times a second across all skeletons.
 		_any_pause_ms = Time.get_ticks_msec()
 		_pause_ms = _any_pause_ms
-		Game.hit_stop(clampf(0.035 + 0.08 * amount / maxf(max_health, 1.0), 0.035, 0.07))
+		Game.hit_stop(clampf(0.042 + 0.08 * amount / maxf(max_health, 1.0), 0.042, 0.075))   # (round-4 fix 5: from 0.035, "tiny freeze on every hit")
 	if not dead and is_boss and amount >= max_health * 0.08 and Time.get_ticks_msec() - _big_hit_at > 400:
 		_big_hit_at = Time.get_ticks_msec()
 		_punch_scale(1.08, 0.06, 0.18)
@@ -3224,7 +3224,7 @@ func _hit_spark_col() -> Color:
 static var _deaths_frame := -1
 ## v697: the last pause any skeleton's hit gave (ms), and the least gap between far pauses.
 static var _any_pause_ms := -100000
-const FAR_PAUSE_GAP := 190
+const FAR_PAUSE_GAP := 160   # (round-4 fix 5: 190)
 
 
 func _on_screen() -> bool:
@@ -3286,7 +3286,7 @@ func _on_death() -> void:
 	var ring := ChainSpine.color_for(Game.chain)
 	var ring_r := 1.6 if radius < 0.8 else 2.4
 	var chunks := chunk_col()
-	var n_bones := int((12 if radius < 0.8 else 17) * bones_k)
+	var n_bones := int((7 if radius < 0.8 else 10) * bones_k)   # (round-4 fix 5: 12 / 17, "bones bury the coins")
 	var flung := false
 	if is_boss:
 		visual.die()
@@ -3311,7 +3311,7 @@ func _on_death() -> void:
 	# in the chain's colour (bone, then gold, then red-hot), so a streak shows in every kill.
 	# Version 576 (review of 567, fix 4: round white puffs, "popcorn"): splinters and one sharp
 	# star flash in the chain's colour (Fx.kill_burst), never a round pop on the hero.
-	Fx.kill_burst(global_position, ChainSpine.color_for(Game.chain).lerp(Color.WHITE, 0.15), int(10 * bones_k), radius >= 0.8, chunks)
+	Fx.kill_burst(global_position, ChainSpine.color_for(Game.chain).lerp(Color.WHITE, 0.15), int(6 * bones_k), radius >= 0.8, chunks)   # (round-4 fix 5: 10 splinters)
 	if not flung:
 		Fx.bone_chunks(global_position, n_bones, chunks)
 	# The crunch climbs as the chain grows (x3 is about two semitones up), so a good streak

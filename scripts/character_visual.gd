@@ -256,11 +256,26 @@ const FOE_RIM_POWER := 2.6
 const DARK_PLACES := ["Ember Catacomb", "Drowned Vault", "Whispering Library", "Clockwork Foundry", "Starfall Abyss"]
 static var _foe_rim_dark := false
 
+## Round-4 fix 5 (40 critics on build 795: "tan on tan in Sandfall, green on green in the
+## Grotto", "a thin dark outline on all enemies"): on the floors whose skeletons share the
+## floor's colours the ink edge is wider and solid.
+const BUSY_PLACES := ["Sandfall Tomb", "Glowcap Grotto", "Amethyst Mine", "Bone Crypt", "Frozen Ossuary"]
+static var _foe_rim_busy := false
+
 static func foe_rim_place(place: String) -> void:
 	_foe_rim_dark = place in DARK_PLACES
+	_foe_rim_busy = place in BUSY_PLACES
+	_foe_rim_apply()
+
+
+static func _foe_rim_apply() -> void:
 	if _foe_rim != null:
 		_foe_rim.set_shader_parameter("rim", Color(FOE_RIM, 0.85 if _foe_rim_dark else FOE_RIM.a))
 		_foe_rim.set_shader_parameter("power", 2.2 if _foe_rim_dark else FOE_RIM_POWER)
+		var ink := FOE_INK_BUSY if _foe_rim_busy else FOE_INK_EDGE
+		_foe_rim.set_shader_parameter("ink", Color(FOE_INK, ink.z))
+		_foe_rim.set_shader_parameter("ink_from", ink.x)
+		_foe_rim.set_shader_parameter("ink_to", ink.y)
 
 
 ## Archero 2 review, fix 2 ("a dark edge on every foe", "teal foes melt into the teal
@@ -272,6 +287,10 @@ const FOE_INK := Color(0.035, 0.02, 0.05, 0.9)
 ## Where the ink starts and is full, in 1 - (facing the camera): the outer edge of the shape.
 const FOE_INK_FROM := 0.6
 const FOE_INK_TO := 0.84
+## (round-4 fix 5) where the ink starts, is full, and how dark: a little wider on every floor
+## (critics still found foes melting into the floor), wider and solid on the busy ones
+const FOE_INK_EDGE := Vector3(0.54, 0.78, 0.92)
+const FOE_INK_BUSY := Vector3(0.46, 0.7, 1.0)
 
 
 static func foe_edge_material() -> ShaderMaterial:
@@ -307,7 +326,7 @@ void fragment() {
 func _with_foe_rim(inner: Material) -> Material:
 	if _foe_rim == null:
 		_foe_rim = foe_edge_material()
-		foe_rim_place("Starfall Abyss" if _foe_rim_dark else "")
+		_foe_rim_apply()
 	if inner == null:
 		return _foe_rim
 	if not _foe_rimmed.has(inner):

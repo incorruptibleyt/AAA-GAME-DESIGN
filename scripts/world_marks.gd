@@ -14,8 +14,10 @@ extends CanvasLayer
 ##  - an elite's name pill (shown only the first time its kind is met) always reads.
 
 const LAYER := 5   # above the world, below the HUD (10)
-const NUM_PX := 30.0      # a number's size at scale 1 (screen points; the screen is 540 wide)
-const NUM_EDGE := 7       # its ink edge
+## (round-4 fix 5, 40 critics on build 795: "normal hits are small white numbers, 11 and 13,
+## that vanish on the sand floor") a quarter bigger on a thicker ink edge and a darker drop
+const NUM_PX := 37.0      # a number's size at scale 1 (screen points; the screen is 540 wide) (was 30)
+const NUM_EDGE := 9       # its ink edge (was 7)
 const BAR_H := 7.0
 const PAD := 3.0
 
@@ -198,7 +200,7 @@ func _gather_numbers(cam: Camera3D, out: Array) -> void:
 			m.edge = DamageNumber.CHAIN_EDGE[dn._hot - 1]
 		# solid until the last quarter of its life, then a quick fade (never a grey ghost)
 		m.alpha = clampf(dn.modulate.a * 1.6, 0.0, 1.0)
-		m.px = clampf(NUM_PX * dn.scale.x, 14.0, 60.0 if dn._crit else 46.0)   # (v485: a crit may be bigger)
+		m.px = clampf(NUM_PX * dn.scale.x, 16.0, 66.0 if dn._crit else 54.0)   # (v485: a crit may be bigger) (round-4 fix 5: 60/46)
 		m.at = cam.unproject_position(dn.global_position)
 		var tw := _font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px)).x
 		m.size = Vector2(tw + NUM_EDGE, m.px * 1.05)
@@ -339,7 +341,7 @@ func _paint(m: Mark) -> void:
 			# v485 (review of 479, fix 6): a solid drop under the ink edge, so a number reads as
 			# a thick sticker on bright or metal floors, not a thin see-through outline.
 			var drop := maxf(2.0, m.px * 0.09)
-			_canvas.draw_string_outline(_font, base + Vector2(drop * 0.5, drop), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE + 2, Color(0, 0, 0, 0.55 * m.alpha))
+			_canvas.draw_string_outline(_font, base + Vector2(drop * 0.5, drop), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE + 3, Color(0, 0, 0, 0.8 * m.alpha))   # (round-4 fix 5: 0.55, +2)
 			_canvas.draw_string_outline(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE, Color(Hud.INK, m.alpha))
 			if m.edge.a > 0.0:
 				# (round-2 fix 5: a hit made on a hot chain has a hot line between ink and white)

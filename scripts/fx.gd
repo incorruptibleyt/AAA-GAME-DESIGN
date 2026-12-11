@@ -828,10 +828,13 @@ static func bone_chunks(pos: Vector3, count := 7, color := Color(0.96, 0.92, 0.8
 	var key := color.to_html()
 	if not _bone_mats.has(key):
 		var m := StandardMaterial3D.new()
-		m.albedo_color = color
-		m.roughness = 0.7
+		# (round-4 fix 5, 40 critics: "fewer, darker, shorter-lived bone pieces: coins and
+		# enemy shots hide under them") a shade darker, with less glow, so a coin or a shot
+		# is the brightest thing on the floor
+		m.albedo_color = color.darkened(0.22)
+		m.roughness = 0.75
 		m.emission_enabled = true
-		m.emission = color * 0.25   # a touch of glow so bones read on dark floors
+		m.emission = color * 0.08   # (was 0.25)
 		_bone_mats[key] = m
 	_bone_pool = _bone_pool.filter(func(n): return is_instance_valid(n) and (n as Node).get_parent() == world)
 	var p: CPUParticles3D
@@ -844,10 +847,10 @@ static func bone_chunks(pos: Vector3, count := 7, color := Color(0.96, 0.92, 0.8
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.direction = Vector3.UP
 		p.spread = 60.0
-		p.lifetime = 0.8
+		p.lifetime = 0.55   # (round-4 fix 5: 0.8)
 		p.damping_min = 0.5
 		p.damping_max = 1.5
-		p.gravity = Vector3(0, -9.8 * 2.2, 0)
+		p.gravity = Vector3(0, -9.8 * 2.8, 0)   # (round-4 fix 5: 2.2; they land and go sooner)
 		p.particle_flag_rotate_y = true
 		p.angle_min = 0.0
 		p.angle_max = 360.0

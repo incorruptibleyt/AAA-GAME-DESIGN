@@ -14,7 +14,7 @@ const FOE_MERGE := 0.6
 ## Where numbers sit, from the middle of whatever was hit: above it and to the right.
 const OFFSET := Vector3(0.2, 0.95, 0)   # (v513, review of 509 fix 2: on the skeleton's head, not floating off to its side)
 ## In a big fight only this many numbers stay up; older ones start fading early (A-7).
-const MAX_LIVE := 10
+const MAX_LIVE := 7   # (round-4 fix 5: "late fights are a soup of numbers"; was 10, and each is bigger now)
 ## Hits on skeletons this close (metres) to a number still adding up join it: a special
 ## move hitting a crowd shows one growing total instead of a pile of 5 or more numbers.
 const CLUSTER := 1.6
@@ -290,7 +290,7 @@ func _process(delta: float) -> void:
 ## Version 421 (re-review of v420): a number is never taller than MAX_SCREEN of the screen
 ## (a little more while it pops). Numbers live in the world, so when the camera came in close
 ## on a big boss a crit grew to a quarter of the screen's width, right over the boss's face.
-const MAX_SCREEN := 0.055
+const MAX_SCREEN := 0.066   # (round-4 fix 5: 0.055 held the bigger numbers back on close cameras)
 
 func _cap_size(pop: float) -> void:
 	var cam := get_viewport().get_camera_3d()
