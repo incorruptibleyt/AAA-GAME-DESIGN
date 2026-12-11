@@ -5351,6 +5351,9 @@ func _build_daily() -> void:
 	_daily_week = WeekChest.Strip.new()
 	_daily_week.pressed.connect(func() -> void:
 		Sfx.play("click")
+		if not _daily_tip.visible:
+			_daily_tip.visible = true
+			_fit_daily.call_deferred()
 		_daily_tip.text = WeekChest.tip(Game._load_save())
 		_daily_tip.label_settings.font_color = GOLD.lightened(0.2)
 		_daily_tip_t = 0.0
@@ -5511,6 +5514,9 @@ func show_daily(v: bool, info := {}) -> void:
 	_daily_tip.label_settings.font_size = 15
 	_daily_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_daily_tip_t = 0.0
+	# (round-4 fix 2: "the done screen is ten lines") once today's run is played its rules
+	# step aside; a tap on a medal or the week still says what it is
+	_daily_tip.visible = not bool(info.get("practice", false))
 	_daily_status.text = info.status
 	var gift := int(info.get("gift", 0))
 	_daily_prize.visible = gift > 0
@@ -5654,6 +5660,10 @@ func _fit_daily() -> void:
 	# lines"): on a wide phone the day's hero stands larger in its gate, and the words under it
 	# take the column's width (two lines, not four); the medals beside are a little narrower.
 	_daily_words.custom_minimum_size.x = DAILY_WORDS_WIDE if wide else 290.0
+	# (round-4 fix 2, Fold check: the run's words at 440 made the right column wider than the
+	# screen, so its lines ran off the edge) on a wide phone they keep to the medals' width
+	if not _daily_prize.visible:
+		_daily_status.custom_minimum_size.x = 340.0 if wide else 440.0
 	var hs := DAILY_HERO_WIDE if wide else (150.0 if _daily_prize.visible and _daily_box.size.y < 1000.0 else 176.0)   # (759 fix 4: room for the rules in words)
 	if not is_equal_approx(_daily_hero_box.custom_minimum_size.x, hs):
 		_daily_hero_box.custom_minimum_size = Vector2(hs, hs)
@@ -6095,6 +6105,9 @@ func _rule_medal(r: Dictionary, w := 150.0, named := true) -> Button:   # (v676:
 	var text := str(r.text)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
+		if not _daily_tip.visible:
+			_daily_tip.visible = true
+			_fit_daily.call_deferred()
 		_daily_tip.text = "%s: %s" % [title, text]
 		_daily_tip.label_settings.font_color = col.lightened(0.35)
 		_daily_tip_t = 0.0

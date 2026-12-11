@@ -214,6 +214,11 @@ static func open(cfg: ConfigFile, rng: RandomNumberGenerator = null) -> Dictiona
 				break
 	var out := {"tier": i, "name": t.name, "color": t.color, "coins": int(t.coins), "kind": "coins", "text": ""}
 	if hit:
+		# (round-4 review fix 2) the Week Chest's look for this week stays its prize: a drop
+		# gives another of its kind while there is one
+		var wk := WeekChest.look(cfg)
+		if miss.size() > 1 and miss.has(wk):
+			miss.erase(wk)
 		var look: Array = miss[rng.randi_range(0, miss.size() - 1)]
 		cfg.set_value(LOOK_SECTION, "%s/%s" % look, true)
 		var id := str(cfg.get_value("heroes", "selected", "rogue"))

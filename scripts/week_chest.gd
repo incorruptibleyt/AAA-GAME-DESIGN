@@ -63,17 +63,61 @@ static func reachable(cfg: ConfigFile, date := "") -> bool:
 	return opened(cfg, date) or count(cfg, date) + days_left(cfg, date) >= NEED
 
 
-## Opens `date`'s Week Chest into `cfg` once its week has NEED days played: a Bone Drop goes
-## in the save; the caller adds the COINS. Returns whether it opened now.
+## Round-4 review fix 2 (40 critics on build 795: "five days of Dailies pay 300 coins and a
+## drop, less than one day's Today chest: the week has no pull"): the Week Chest also holds a
+## new look, the same one all week and shown on the chest from Monday. It is one of the looks
+## otherwise found only in Bone Drops (or bought in the Bazaar) that the player hasn't found:
+## the one whose name hashes lowest with the week's Monday, so finding another look midweek
+## never changes it (and Bone Drops pass it by while there's another to give: Drops.roll).
+## [] once every one is found (the chest is coins and a drop again).
+static func look(cfg: ConfigFile, date := "") -> Array:
+	var week := monday(date)
+	var best: Array = []
+	var best_h := 0
+	var best_r := 99
+	# (the most visible first: something on the head, then an aura, a glow, and a dye last)
+	for i in Drops.TIERS.size():
+		for lk: Array in Drops.missing_looks(cfg, i):
+			var r := LOOK_ORDER.find(str(lk[0]))
+			r = r if r >= 0 else LOOK_ORDER.size()
+			var h := hash(week + "/" + str(lk[0]) + "/" + str(lk[1]))
+			if best.is_empty() or r < best_r or (r == best_r and h < best_h):
+				best = lk
+				best_h = h
+				best_r = r
+	return best
+
+
+const LOOK_ORDER := ["head", "aura", "glow", "outfit"]
+
+
+## "Ember Crown glow" for `look`, named for the hero `id`.
+static func look_name(id: String, lk: Array) -> String:
+	return HeroStyle.item_label(id, str(lk[0]), str(lk[1])) if lk.size() == 2 else ""
+
+
+## The look the last opened chest held, for its reveal on the Daily screen ([] if none).
+static func reveal_look(cfg: ConfigFile) -> Array:
+	var v := str(cfg.get_value(SECTION, "reveal_look", ""))
+	return Array(v.split("/")) if v.count("/") == 1 else []
+
+
+## Opens `date`'s Week Chest into `cfg` once its week has NEED days played: the week's look
+## (round-4 fix 2) and a Bone Drop go in the save; the caller adds the COINS. Returns whether
+## it opened now.
 static func claim(cfg: ConfigFile, date: String) -> bool:
 	if opened(cfg, date) or count(cfg, date) < NEED:
 		return false
+	var lk := look(cfg, date)
 	cfg.set_value(SECTION, monday(date), true)
 	cfg.set_value(SECTION, REVEAL, monday(date))   # (round 2: opened for real on the Daily screen)
+	cfg.set_value(SECTION, "reveal_look", "%s/%s" % lk if lk.size() == 2 else "")
+	if lk.size() == 2:
+		cfg.set_value(Drops.LOOK_SECTION, "%s/%s" % lk, true)
 	Drops.add(cfg)
 	var oldest := _unix(monday(date)) - KEEP_WEEKS * 7 * 86400
 	for k: String in cfg.get_section_keys(SECTION):
-		if k != REVEAL and k.length() == 10 and _unix(k) < oldest:
+		if k != REVEAL and k != "reveal_look" and k.length() == 10 and _unix(k) < oldest:
 			cfg.erase_section_key(SECTION, k)
 	return true
 
@@ -107,6 +151,9 @@ static func tip(cfg: ConfigFile, date := "") -> String:
 		return "Week Chest opened! A new week starts on Monday."
 	if not reachable(cfg, date):
 		return "Week Chest: play the Daily on any %d days of a week. A new week starts on Monday." % NEED
+	var lk := look(cfg, date)
+	if lk.size() == 2:
+		return "Week Chest: play the Daily on any %d days this week to win the %s, a Bone Drop and %d coins. Missed days are fine." % [NEED, look_name(Heroes.selected(cfg), lk), COINS]
 	return "Week Chest: play the Daily on any %d days this week for a Bone Drop and %d coins. Missed days are fine." % [NEED, COINS]
 
 
@@ -124,6 +171,8 @@ class Strip extends Button:
 	var _count: Label
 	var _chest: TextureRect
 	var _dots: Control
+	var _prize: Label   # (round-4 fix 2) "Wins the Viper glow + a Bone Drop"
+	var _look_key := ""
 
 	func _init() -> void:
 		flat = true
@@ -146,12 +195,22 @@ class Strip extends Button:
 		_dots.custom_minimum_size = Vector2(STEP * 7.0, 44)
 		_dots.draw.connect(_draw_dots)
 		row.add_child(_dots)
-		_chest = LookShots.prize_rect("drop", 42)
+		_chest = TextureRect.new()   # (round-4 fix 2: the week's look, or the Bone Drop: show_week)
+		_chest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_chest.custom_minimum_size = Vector2(50, 50)
+		_chest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_chest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_chest.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_chest.material = HeroStage._see_through()
 		row.add_child(_chest)
 		_count = Hud.label("", 17, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 		_count.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(_count)
+		_prize = Hud.label("", 15, Color(1.0, 0.9, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
+		_prize.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_prize.visible = false
+		col.add_child(_prize)
 		col.resized.connect(func() -> void: custom_minimum_size = col.get_combined_minimum_size())
 
 	func show_week(cfg: ConfigFile) -> void:
@@ -163,6 +222,26 @@ class Strip extends Button:
 		_caption.text = "WEEK CHEST: OPENED!" if done else ("WEEK CHEST: ANY %d DAYS" % WeekChest.NEED)
 		_count.text = "" if done else "%d/%d" % [mini(n, WeekChest.NEED), WeekChest.NEED]
 		_chest.modulate = Color(1, 1, 1, 1.0 if reach or done else 0.45)
+		# Round-4 review fix 2: the week's look stands where the chest was, named under the
+		# days, from Monday ("five Dailies pay less than one Today chest": now they win a look).
+		var lk: Array = [] if done else WeekChest.look(cfg)
+		_prize.visible = lk.size() == 2
+		if lk.size() == 2:
+			var who := Heroes.selected(cfg)
+			_prize.text = "Wins the %s + a Bone Drop" % WeekChest.look_name(who, lk)
+			var k := "%s/%s/%s" % [who, lk[0], lk[1]]
+			if k != _look_key:
+				_look_key = k
+				_chest.texture = null
+				LookShots.want(who, str(lk[0]), str(lk[1]), func(t: Texture2D) -> void:
+					if is_instance_valid(_chest) and _look_key == k:
+						_chest.texture = t)
+		elif _look_key != "drop":
+			_look_key = "drop"
+			_chest.texture = null
+			LookShots.want_prize("drop", func(t: Texture2D) -> void:
+				if is_instance_valid(_chest) and _look_key == "drop":
+					_chest.texture = t)
 		_dots.queue_redraw()
 
 	func _draw_dots() -> void:

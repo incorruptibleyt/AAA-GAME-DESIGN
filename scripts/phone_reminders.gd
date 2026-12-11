@@ -128,8 +128,10 @@ static func build(cfg: ConfigFile, now: int) -> Array:
 		var wat := _local_at(now, 0, STREAK_HOUR)
 		var wend := Curses._unix(Curses.today()) + (24 + Curses.DAY_START_HOURS) * 3600
 		if wat > now + 600 and wat < wend - 1800 and not by_day.has(_local_day(wat)):
+			var wlk := WeekChest.look(cfg)   # (round-4 fix 2: the week's look is the prize)
 			by_day[_local_day(wat)] = {"at": wat, "title": "One more Daily opens your Week Chest",
-				"text": "Play today's Daily Crypt for a Bone Drop and %d coins." % WeekChest.COINS}
+				"text": ("Play today's Daily Crypt to win the %s, a Bone Drop and %d coins." % [WeekChest.look_name(Heroes.selected(cfg), wlk), WeekChest.COINS]) if wlk.size() == 2
+					else "Play today's Daily Crypt for a Bone Drop and %d coins." % WeekChest.COINS}
 	# A Daily streak that ends tonight.
 	var streak := Curses.streak(cfg)
 	if streak >= 2 and not Curses.official_used(cfg) and not Curses.streak_safe(cfg):   # (round 3 fix 3: a day it would forgive isn't the end)

@@ -2,8 +2,8 @@ class_name WeekChestOpen
 extends ColorRect
 ## Round-2 Archero 2 review fix 3 (Dec 10 2026, "the Week Chest's payoff is a thin banner in the
 ## middle of a run"): a full Week Chest opens on the Daily screen. The week's discs, the chest
-## shaking on a plinth of light, a flash and a fountain of coins, then what it held (the coins
-## and a Bone Drop) and a button that opens the Bone Drop on its own screen.
+## shaking on a plinth of light, a flash and a fountain of coins, then what it held (the week's
+## look since round-4 fix 2, the coins and a Bone Drop) and a button that opens the Bone Drop.
 ## The coins and the drop are in the save already (WeekChest.claim, as the run began): this
 ## only shows them, so closing the app halfway loses nothing.
 
@@ -66,6 +66,32 @@ func _init(coins: int, cfg: ConfigFile) -> void:
 	var gains := VBoxContainer.new()
 	gains.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gains.add_theme_constant_override("separation", 4)
+	# Round-4 review fix 2: the week's look first, the biggest thing in it (WeekChest.look).
+	var lk := WeekChest.reveal_look(cfg)
+	if lk.size() == 2:
+		var who := Heroes.selected(cfg)
+		var lrow := HBoxContainer.new()
+		lrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lrow.alignment = BoxContainer.ALIGNMENT_CENTER
+		lrow.add_theme_constant_override("separation", 10)
+		var pic := TextureRect.new()
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.custom_minimum_size = Vector2(76, 76)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.material = HeroStage._see_through()
+		LookShots.want(who, str(lk[0]), str(lk[1]), func(t: Texture2D) -> void:
+			if is_instance_valid(pic):
+				pic.texture = t)
+		lrow.add_child(pic)
+		var lcol := VBoxContainer.new()
+		lcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lcol.alignment = BoxContainer.ALIGNMENT_CENTER
+		lcol.add_theme_constant_override("separation", 0)
+		lcol.add_child(_one_line(Hud.label("NEW LOOK", 20, Color(0.75, 1.0, 0.85), HORIZONTAL_ALIGNMENT_LEFT)))
+		lcol.add_child(_one_line(Hud.label(WeekChest.look_name(who, lk), 32, GOLD, HORIZONTAL_ALIGNMENT_LEFT)))
+		lrow.add_child(lcol)
+		gains.add_child(lrow)
 	var crow := HBoxContainer.new()
 	crow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crow.alignment = BoxContainer.ALIGNMENT_CENTER

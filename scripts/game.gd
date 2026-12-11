@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11l"
+const BUILD := "2026-12-11m"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -9214,25 +9214,31 @@ func _show_daily() -> void:
 	var soon := "Tomorrow: %s with %s." % [Curses.theme(tomorrow).name, Heroes.hero_name(Heroes.get_hero(Curses.daily_hero(tomorrow)))]
 	if Curses.retry_waiting(cfg):
 		status = "Free retry. Go again!\nA fall in the first room doesn't count."
-	elif used and not owned:
+	elif used:
 		# (40-critic round 3, fix 3: "the Daily ends on a locked door") done: what's left today,
-		# and a run to play; the Pass is a small line under the run button (Hud.show_daily)
+		# and a run to play; the Pass is a small line under the run button (Hud.show_daily).
+		# Round-4 fix 2 ("the done screen is ten lines"): three lines and the button. The run's
+		# place among your Dailies joins its score; tomorrow and its clock share the last line;
+		# the rules (played already) and the event countdown (the title has it) step aside.
+		var place := _daily_place(cfg)
+		if place[1] > 1:
+			best_text += " (#%d\u00a0of\u00a0%d)" % place
 		var goals_left := Today.COUNT - Today.done_count(cfg)
 		var left_today := "\n%d of today's goals left." % goals_left if goals_left > 0 else ""
-		status = "Official run done%s.\n%s%s" % [best_text, soon, left_today]
-	elif used:
-		status = "Official run done%s.\n%s\nPlay again for practice." % [best_text, soon]
+		status = "Official run done%s.%s" % [best_text, left_today]
+		if owned:
+			status = "Official run done%s.\nPlay again for practice." % best_text
 	var left := Curses.seconds_left()
 	var next := "Next Daily Crypt in %dh %02dm" % [left / 3600, (left % 3600) / 60]
 	if used:
-		next += _event_tease()
+		next = "%s, in\u00a0%dh\u00a0%02dm" % [soon.trim_suffix("."), left / 3600, (left % 3600) / 60]
 	var t := Curses.theme()
 	hud.show_daily(true, {"title": "DAILY CRYPT #%d" % Curses.day_number(), "theme": t.name, "theme_text": Heroes.shot_words(str(t.text), Curses.daily_hero()),
 		"hero": Heroes.get_hero(Curses.daily_hero()).title, "hero_def": HeroStyle.styled(cfg, Heroes.get_hero(Curses.daily_hero())),
 		"weather": Curses.weather(), "mult": _mult_text(Curses.score_mult(Curses.daily_rules())),
 		"rules": rules, "status": status, "open": Curses.can_play(owned, cfg), "practice": used,
 		"gift": shown_gift, "day": Curses.streak(cfg) + 1,
-		"next": next, "rank": _daily_rank(cfg)})
+		"next": next, "rank": "" if used else _daily_rank(cfg)})
 	# (round-2 Archero 2 review fix 3: "the Week Chest's payoff is a thin banner") a full chest
 	# opens here, for real
 	if WeekChest.reveal_waiting(cfg):
@@ -9258,20 +9264,34 @@ func _event_tease() -> String:
 ## stands among all your Dailies, or your best one before today's run; the friends board
 ## takes over when Play Games has it (Hud._on_daily_friends).
 static func _daily_rank(cfg: ConfigFile) -> String:
+	var place := _daily_place(cfg)
+	if place[0] > 0 and place[1] > 1:
+		return "Today's run: your #%d Daily of\u00a0%d" % place
+	if place[0] > 0:
+		return "Your first Daily scored: the next ones rank against it"
+	var scores := _daily_scores(cfg)
+	if scores.is_empty():
+		return ""
+	return "Your best Daily: %s\n%d Dailies played" % [Hud.thousands(scores.max()), scores.size()]
+
+
+## Every Daily's Official score kept in the save.
+static func _daily_scores(cfg: ConfigFile) -> Array:
 	var scores := []
 	if cfg.has_section("daily"):
 		for k: String in cfg.get_section_keys("daily"):
 			if k.length() == 10 and k.count("-") == 2 and int(cfg.get_value("daily", k, 0)) > 0:
 				scores.append(int(cfg.get_value("daily", k, 0)))
-	if scores.is_empty():
-		return ""
+	return scores
+
+
+## [today's place among your Dailies, how many] ([0, n] before today's scores).
+static func _daily_place(cfg: ConfigFile) -> Array:
+	var scores := _daily_scores(cfg)
 	var today_s := Curses.daily_best(cfg)
-	if today_s > 0 and scores.size() > 1:
-		var place := 1 + scores.filter(func(v: int) -> bool: return v > today_s).size()
-		return "Today's run: your #%d Daily of\u00a0%d" % [place, scores.size()]
-	if today_s > 0:
-		return "Your first Daily scored: the next ones rank against it"
-	return "Your best Daily: %s\n%d Dailies played" % [Hud.thousands(scores.max()), scores.size()]
+	if today_s <= 0 or scores.is_empty():
+		return [0, scores.size()]
+	return [1 + scores.filter(func(v: int) -> bool: return v > today_s).size(), scores.size()]
 
 
 ## The result to paste anywhere: the result first, then one square per room (coloured by
@@ -9882,11 +9902,17 @@ func title_goal() -> String:
 		var gift := Curses.streak_reward(days + 1)
 		# (40-critic round 3, fix 3) the streak forgives a missed day once a week: the line says
 		# so, and asks for today's run only when a miss would cost the streak
-		var keep := "Daily streak %d · one missed day a week is forgiven" % days if Curses.streak_safe(cfg) \
-			else "Daily streak %d · play today's Daily to keep it" % days
-		lines.append(("Daily streak %d · play today's Daily for +%d coins" % [days, gift]) if gift > 0 else keep)
+		# (round-4 fix 2, "5 critics never saw the forgiveness rule": it showed only on safe
+		# days) the rule is on the line every day, with the gift when there is one
+		var safe := Curses.streak_safe(cfg)
+		if gift > 0:
+			lines.append(("Daily streak %d · +%d coins today · 1 miss a week forgiven" % [days, gift]) if safe
+				else "Daily streak %d · play today for +%d coins and to keep it" % [days, gift])
+		else:
+			lines.append(("Daily streak %d · 1 missed day a week is forgiven" % days) if safe
+				else "Daily streak %d · free miss used: play today to keep it" % days)
 	elif days >= 2:
-		lines.append("Daily streak: %d days" % days)
+		lines.append("Daily streak %d · 1 missed day a week is forgiven" % days)
 	if day_bonus_ready():
 		lines.append("Today's first run: +%d%% coins" % roundi(DAY_BONUS * 100))
 	if lines.size() < 2:

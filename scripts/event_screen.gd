@@ -18,6 +18,9 @@ signal closed
 
 const GOLD := Color(1.0, 0.8, 0.42)
 const DONE := Color(0.45, 0.85, 0.5)
+## (version 213, hardest review fix 3) a full event run (3 floors) earns about this many
+## snowflakes, measured; round-4 fix 2 turns the next look's distance into runs with it.
+const RUN_SHARDS := 200
 ## Version 222: the cards' near-black, their edge, and the warm white of their headings.
 ## Version 243: each event's own (Frostfall's are night blue and ice), set in _init.
 var CRIMSON := Color(1.0, 0.3, 0.26)
@@ -890,7 +893,16 @@ func refresh(cfg: ConfigFile) -> void:
 	# version 212 (critic fix #6): the whole road on the bar ("0 / 2,400", the set at the end),
 	# not the next step ("0 / 40" read like a 40-step road). The line under it names the next prize.
 	var road_end := int(Events.road()[Events.road().size() - 1].at)
-	_road_bar.set_road(s, road_end if ni < Events.road().size() else 0, clampf(float(s) / float(road_end), 0.0, 1.0), ready)
+	# Round-4 fix 2 ("two counters, 0 / 2,400 and 0 / 525: which one is the goal?"): one goal.
+	# While a look of the set is still ahead, the bar counts to it, by its name; the line
+	# under it says about how many full runs that is.
+	var nl := Events.next_look(cfg, e)
+	var goal_at := road_end
+	var goal := ""
+	if int(nl[0]) >= 0 and ready <= 0:
+		goal_at = int((nl[1] as Dictionary).at)
+		goal = Events.next_look_name(cfg, true, e).to_upper()
+	_road_bar.set_road(s, goal_at if ni < Events.road().size() else 0, clampf(float(s) / float(road_end), 0.0, 1.0), ready, goal)
 	var marks := []
 	var who := Heroes.selected(cfg)
 	for st: Dictionary in Events.road():
@@ -916,7 +928,6 @@ func refresh(cfg: ConfigFile) -> void:
 		_road_bar.next_kind = str(Events.road()[ni].kind)
 	var face := "res://art/ui/heroes/%s.png" % who
 	_road_bar.hero_tex = load(face) if ResourceLoader.exists(face) else null
-	var nl := Events.next_look(cfg, e)
 	_road_sub.label_settings.font_color = DIM
 	_road_sub.label_settings.font_size = 16
 	if ready > 0:
@@ -925,8 +936,10 @@ func refresh(cfg: ConfigFile) -> void:
 	elif int(nl[0]) >= 0:
 		# (40-critic round 3, fix 5: "show the prize: Krampus outfit 340/800 snowflakes") the
 		# set's next look, in gold, with the snowflakes you have and the ones it needs
-		_road_sub.text = "Earn %s to win the %s:  %s / %s" % [Events.word("unit", e), Events.step_text(nl[1], e),
-			Hud.thousands(s), Hud.thousands(int((nl[1] as Dictionary).at))]
+		var per_run := RUN_SHARDS * (2 if live and Events.double_today(e) else 1)
+		var runs := maxi(1, ceili(float(int((nl[1] as Dictionary).at) - s) / float(per_run)))
+		_road_sub.text = ("About %d full runs to win the %s" % [runs, Events.step_text(nl[1], e)]) if runs > 1 \
+			else "About 1 full run to win the %s" % Events.step_text(nl[1], e)
 		_road_sub.label_settings.font_color = GOLD.lightened(0.15)
 		_road_sub.label_settings.font_size = 17
 	elif ni < Events.road().size():
@@ -937,7 +950,7 @@ func refresh(cfg: ConfigFile) -> void:
 	_fill_set(cfg)
 	_pass_btn.visible = not Store.owned()   # (v219: was the line "Crypt Pass: +50% shards")
 	# version 213 (hardest review fix #3): the measured full run is ~200, ~300 with the Pass
-	_run_sub.text = ("About 200 %s a full run" % Events.word("unit", e)) \
+	_run_sub.text = ("About %d %s a full run" % [RUN_SHARDS, Events.word("unit", e)]) \
 		+ ("  ·  double today" if live and Events.double_today(e) else "")
 	# v479 (review of 469, fix 10, "copy cut to 2 lines"): the road and DOUBLE say it; the
 	# run's size and the casket rules live under QUEEN HUNT · CHAPTERS.

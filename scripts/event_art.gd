@@ -249,13 +249,14 @@ class RoadBar extends Button:
 		add_child(_text)
 		Hud.squash(self)
 
-	func set_road(shards: int, next_at: int, f: float, ready_n: int) -> void:
+	## `goal`: the name the count is for ("YULE KNIT"), "" for the whole road.
+	func set_road(shards: int, next_at: int, f: float, ready_n: int, goal := "") -> void:
 		frac = f
 		waiting = ready_n
 		if ready_n > 0:
 			_text.text = "EVENT ROAD: CLAIM %d!" % ready_n if ready_n > 1 else "EVENT ROAD: CLAIM!"
 		elif next_at > 0:
-			_text.text = "EVENT ROAD  %s / %s" % [Hud.thousands(shards), Hud.thousands(next_at)]
+			_text.text = "%s  %s / %s" % [goal if goal != "" else "EVENT ROAD", Hud.thousands(shards), Hud.thousands(next_at)]
 		else:
 			_text.text = "EVENT ROAD: DONE!"
 		queue_redraw()
