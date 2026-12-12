@@ -283,8 +283,10 @@ func _draw_links() -> void:
 		var gl := Color(col.r, col.g, col.b, 0.16 + 0.18 * hot + (0.14 * beat if at_cap else 0.0))
 		var x1 := _link_x(maxi(ceili(lit_n) - 1, 0), p)
 		draw_rect(Rect2(Vector2(4.0, cy - LINK_H * 0.42), Vector2(x1 - 4.0 + 8.0, LINK_H * 0.84)), gl)
+		var dots: Array[Vector2] = []
 		for i in ceili(lit_n):
-			draw_circle(Vector2(_link_x(i, p), cy), LINK_H * (0.5 + 0.12 * hot), Color(col.r, col.g, col.b, 0.1 + 0.1 * hot))
+			dots.append(Vector2(_link_x(i, p), cy))
+		_discs(dots, LINK_H * (0.5 + 0.12 * hot), Color(col.r, col.g, col.b, 0.1 + 0.1 * hot))
 	# Version 644 (12-critic review of 633, fix 2: "the chain meter's bone links read as a row of
 	# zeros: x3.0 000000000 looks like a score counter, not a chain"; "real iron links"): the
 	# links are a real chain seen from the side. Face-on links are long flat loops (wider than
@@ -304,28 +306,41 @@ func _draw_links() -> void:
 			sz += 0.06 * beat
 		looks.append([_link_x(i, p), c, sz])
 	var ha := link_half(p)
+	# Hard-pass fix 1b (the slowest phones): each of the three layers below is drawn a stroke
+	# at a time for all its links at once (every link's dark ink in one draw, then every
+	# link's iron, then the lights): four draws a link was over a hundred draws a frame for a
+	# long chain, a tenth of all the game drew. The links of one layer never touch each other,
+	# so the picture is the same.
 	# 1. the edge-on links, whole (their far halves stay behind the loops)
+	_strokes_begin()
 	for i in n:
 		if i % 2 == 1:
 			_edge_link(Vector2(looks[i][0], cy), ha * looks[i][2], looks[i][1], -INF, INF)
+	_strokes_end([LINK_T * 1.45 + 2.6, LINK_T * 1.45, 1.0], [true, true, false])
 	# 2. the face-on loops
+	_strokes_begin()
 	for i in n:
 		if i % 2 == 0:
 			_loop_link(Vector2(looks[i][0], cy), ha * looks[i][2], looks[i][1])
+	_strokes_end([LINK_T + 2.6, LINK_T, 1.1, 1.0], [true, true, true, true])
 	# 3. each edge-on link again where it crosses in front of the next loop's near wire
+	_strokes_begin()
 	for i in n:
 		if i % 2 == 1 and i + 1 < n:
 			var wire: float = looks[i + 1][0] - ha * looks[i + 1][2]
 			_edge_link(Vector2(looks[i][0], cy), ha * looks[i][2], looks[i][1], wire - 2.0, wire + LINK_T + 2.0)
+	_strokes_end([LINK_T * 1.45 + 2.6, LINK_T * 1.45, 1.0], [false, false, false])
 	# a spark where the burning part ends
 	if n > 0 and lit_n > 0.0 and mult > 1.01:
 		var tip := Vector2(_link_x(maxi(ceili(lit_n) - 1, 0), p) + p * 0.5, cy)
 		draw_circle(tip, 7.0 * (1.0 + 0.2 * flick), Color(col.r, col.g, col.b, 0.4))
 		draw_circle(tip, 3.2, Color(1, 1, 0.95, 0.95))
+	_strokes_begin()
 	for h in _halves:
 		var a: float = clampf(h.life * 1.4, 0.0, 1.0)
 		var hc: Color = h.col
 		_half_ring(h.p, h.rx, h.ry, h.side, h.rot, Color(hc.r, hc.g, hc.b, a))
+	_strokes_end([5.6, 3.0], [true, true])
 
 
 ## v644: a link's half-length at pitch `p`: a loop's hole is one pitch long, plus its wire.
@@ -351,11 +366,11 @@ func _loop_link(c: Vector2, a: float, col: Color) -> void:
 		pts.append(c + Vector2(-hx + cos(ang) * r, sin(ang) * r))
 	pts.append(pts[0])
 	var iron := _iron(col)
-	draw_polyline(pts, Color(0.05, 0.035, 0.045, 0.96 * col.a), LINK_T + 2.6, true)
-	draw_polyline(pts, iron, LINK_T, true)
+	_stroke_path(0, pts, Color(0.05, 0.035, 0.045, 0.96 * col.a))
+	_stroke_path(1, pts, iron)
 	# the light along the top wire, and a darker underside
-	draw_line(c + Vector2(-hx, -r - LINK_T * 0.18), c + Vector2(hx, -r - LINK_T * 0.18), Color(1, 1, 1, 0.55 * col.a), 1.1, true)
-	draw_line(c + Vector2(-hx, r + LINK_T * 0.2), c + Vector2(hx, r + LINK_T * 0.2), Color(0, 0, 0, 0.35 * col.a), 1.0, true)
+	_stroke(2, c + Vector2(-hx, -r - LINK_T * 0.18), c + Vector2(hx, -r - LINK_T * 0.18), Color(1, 1, 1, 0.55 * col.a))
+	_stroke(3, c + Vector2(-hx, r + LINK_T * 0.2), c + Vector2(hx, r + LINK_T * 0.2), Color(0, 0, 0, 0.35 * col.a))
 
 
 ## An edge-on link: a bar of iron as long as a loop, drawn between x `from` and `to` only
@@ -367,10 +382,10 @@ func _edge_link(c: Vector2, a: float, col: Color, from: float, to: float) -> voi
 		return
 	var h := LINK_T * 1.45
 	var iron := _iron(col)
-	var whole := from == -INF
-	draw_line(Vector2(x0, c.y), Vector2(x1, c.y), Color(0.05, 0.035, 0.045, 0.96 * col.a), h + 2.6, whole)
-	draw_line(Vector2(x0, c.y), Vector2(x1, c.y), iron, h, whole)
-	draw_line(Vector2(x0, c.y - h * 0.28), Vector2(x1, c.y - h * 0.28), Color(1, 1, 1, 0.5 * col.a), 1.0)
+	# (widths h + 2.6, h and 1; smooth edges on whole links only: see _draw_links)
+	_stroke(0, Vector2(x0, c.y), Vector2(x1, c.y), Color(0.05, 0.035, 0.045, 0.96 * col.a))
+	_stroke(1, Vector2(x0, c.y), Vector2(x1, c.y), iron)
+	_stroke(2, Vector2(x0, c.y - h * 0.28), Vector2(x1, c.y - h * 0.28), Color(1, 1, 1, 0.5 * col.a))
 
 
 ## Iron tinted by the chain's heat: grey iron when cold, glowing in the chain's colour lit.
@@ -384,5 +399,56 @@ func _half_ring(c: Vector2, rx: float, ry: float, side: float, rot: float, col: 
 	for i in 11:
 		var a: float = start + PI * i / 10.0
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry).rotated(rot))
-	draw_polyline(pts, Color(0.06, 0.04, 0.05, col.a), 5.6, true)
-	draw_polyline(pts, col, 3.0, true)
+	_stroke_path(0, pts, Color(0.06, 0.04, 0.05, col.a))
+	_stroke_path(1, pts, col)
+
+
+## Hard-pass fix 1b: strokes gathered by layer (0 = the dark ink, 1 = the iron, 2 and 3 the
+## lights), each layer drawn as one stroke of many pieces at the end (_strokes_end).
+var _sp: Array[PackedVector2Array] = []
+var _sc: Array[PackedColorArray] = []
+
+func _strokes_begin() -> void:
+	_sp.clear()
+	_sc.clear()
+	for k in 4:
+		_sp.append(PackedVector2Array())
+		_sc.append(PackedColorArray())
+
+
+func _stroke(k: int, a: Vector2, b: Vector2, col: Color) -> void:
+	_sp[k].append(a)
+	_sp[k].append(b)
+	_sc[k].append(col)
+
+
+## A path as its pieces. (The pieces' ends overlap where they meet, as a path's corners do.)
+func _stroke_path(k: int, pts: PackedVector2Array, col: Color) -> void:
+	for j in pts.size() - 1:
+		_stroke(k, pts[j], pts[j + 1], col)
+
+
+func _strokes_end(widths: Array, smooth: Array) -> void:
+	for k in widths.size():
+		if _sp[k].size() >= 2:
+			draw_multiline_colors(_sp[k], _sc[k], widths[k], smooth[k])
+
+
+## Round soft spots of one colour, all in one draw (draw_circle draws one at a time).
+func _discs(centres: Array[Vector2], r: float, col: Color) -> void:
+	if centres.is_empty():
+		return
+	const SIDES := 24
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for c in centres:
+		var base := pts.size()
+		pts.append(c)
+		for k in SIDES:
+			pts.append(c + Vector2.from_angle(TAU * k / SIDES) * r)
+		for k in SIDES:
+			idx.append_array([base, base + 1 + k, base + 1 + (k + 1) % SIDES])
+	cols.resize(pts.size())
+	cols.fill(col)
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, cols)

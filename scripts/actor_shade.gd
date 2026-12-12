@@ -12,8 +12,7 @@ extends Node
 ## falls on the floor. FloorShade's own floor plane reads it (softened) and darkens the floor
 ## there, so each body throws its own shadow, arms, weapon, hat and all, moving as it moves.
 ## The bodies are not shaded or lit in that picture and no shadow map is kept: one small
-## draw of the bodies a frame (on "Low · 30 FPS" too: the critics and the slowest phones play
-## there, and it is a small, flat draw).
+## draw of the bodies a frame. (Hard-pass fix 1b: Medium only now, at most 30 times a second.)
 
 ## The light layer a body's meshes carry so the little camera sees them (and nothing else).
 const LAYER := 1 << 18
@@ -41,9 +40,14 @@ static func ensure(parent: Node) -> void:
 	parent.add_child(me)
 
 
-## True on Medium and Low, while the moon draws no shadows itself.
+## True on Medium, while the moon draws no shadows itself.
+## Hard-pass fix 1b (50 critics on build 798; the Nokia G310, the one outside phone in the
+## reports, runs the fights at 16-19 FPS on "Low · 30 FPS"): the second picture of every body
+## cost 65-125 draws a frame, an eighth of all the game drew. Low is for the phones that can't
+## keep up, so on both Lows the bodies go back to their soft round spots (the room's still
+## pieces keep their shadows).
 static func wanted() -> bool:
-	return Game.graphics_level <= 2 and FloorShade.wanted()
+	return Game.graphics_level == 2 and FloorShade.wanted()
 
 
 ## True while the bodies throw their own shadows (their round spots are hidden).
@@ -51,7 +55,17 @@ static func active() -> bool:
 	return me != null and is_instance_valid(me) and me._on
 
 
+## (fix 1b) The bodies' picture is drawn at most this many times a second: every frame at
+## 30 FPS, every other one at 60 (a shadow a frame behind its body at 60 FPS can't be seen).
+const DRAWS_PER_S := 30.0
+var _since := 0.0
+
 func _process(delta: float) -> void:
+	if _vp != null:
+		_since += delta / maxf(Engine.time_scale, 0.001)
+		if _since >= 1.0 / DRAWS_PER_S - 0.004:
+			_since = 0.0
+			_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_t -= delta
 	if _t > 0.0:
 		return
@@ -112,7 +126,7 @@ func _switch(on: bool, room: Node3D, lay: MeshInstance3D) -> void:
 		_vp.msaa_3d = Viewport.MSAA_DISABLED
 		_vp.positional_shadow_atlas_size = 0
 		_vp.debug_draw = Viewport.DEBUG_DRAW_UNSHADED
-		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE   # (fix 1b: then by _process)
 		_cam = Camera3D.new()
 		_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		_cam.keep_aspect = Camera3D.KEEP_HEIGHT

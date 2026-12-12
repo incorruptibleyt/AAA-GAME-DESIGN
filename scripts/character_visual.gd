@@ -125,6 +125,17 @@ static var _blink_mat: ShaderMaterial
 ## player never loses their hero. It only shows where the hero is hidden (a
 ## test through a stencil mark, see _with_xray).
 var xray := false
+## Hard-pass fix 1b (the slowest phones): the silhouette's passes (three more draws of each
+## piece of the hero, every frame) are drawn only while something may stand between the
+## hero and the camera (Hero watches for that, a little ahead of time, see Hero._hide_watch).
+var xray_live := true
+
+func set_xray_live(on: bool) -> void:
+	if xray_live == on:
+		return
+	xray_live = on
+	if xray:
+		_set_flash(_flash > 0.0)
 ## The colour of that silhouette: the hero's own (ring) colour (version 401).
 var xray_color := Color(0.4, 0.95, 1.0)
 ## Its edge colour, when the body colour isn't the ring's (the Knight: silver, gold edge).
@@ -1501,32 +1512,33 @@ func _set_flash(on: bool) -> void:
 	var lined: Material = _with_outline(mat) if outline_me and (outlines or team_line) and not _dead else mat
 	if _outline_set.is_empty():
 		_pick_outline_meshes()
-	var seen: Material = _with_xray(lined) if xray and not _dead else lined
+	var _xr := xray and xray_live and not _dead   # (hard-pass fix 1b: see xray_live)
+	var seen: Material = _with_xray(lined) if _xr else lined
 	# Version 361 (review of 357, fix 4): the hero's other pieces (shield, weapon, small
 	# parts with no outline) mark where they are seen too. Unmarked, the ghost was drawn
 	# over the hero's own shield and sword, so the hero looked see-through cyan with
 	# nothing in front of them.
-	var plain: Material = _marked_chain(mat) if xray and not _dead else mat
+	var plain: Material = _marked_chain(mat) if _xr else mat
 	# Version 401: the weapon is not part of the solid figure (a staff or crossbow drawn over
 	# the heads of a pile looked pasted on): it keeps its line and its mark only.
-	var arm: Material = _marked_chain(lined) if xray and not _dead else lined
+	var arm: Material = _marked_chain(lined) if _xr else lined
 	# v604 (review of 598, fix 6: "the Mage's bolt is the same lime as the hero line"): it was
 	# the Mage's staff, its glowing tip ringed in the hero's lime line, read as a lime shot. In
 	# a run what the hero holds (not a shield, part of the hero's shape) takes a dark line only.
 	var arm_dark: Material = arm
 	if team_line and outline_me and _aura.is_empty() and not _dead:
 		var ld := _with_arm_line(mat)
-		arm_dark = _marked_chain(ld) if xray else ld
+		arm_dark = _marked_chain(ld) if _xr else ld
 	for m in _meshes:
 		if is_instance_valid(m):
 			# (v543: each piece's hidden figure in that piece's own colours: one shared picture
 			# painted the helmet and armour in the body's beige, a pale tan blob in a pile)
-			var seen_m: Material = _with_xray(lined, _mesh_look(m)) if xray and not _dead else seen
+			var seen_m: Material = _with_xray(lined, _mesh_look(m)) if _xr else seen
 			var held: Material = arm if str(m.name).contains("Shield") else arm_dark
 			m.material_overlay = (held if m.has_meta("big") else seen_m) if _outline_set.has(m) else plain
 	for m in _marked:
 		if is_instance_valid(m):
-			m.material_overlay = _xray_mark if xray and not _dead else null
+			m.material_overlay = _xray_mark if _xr else null
 	if _wearing and not _skin_free.is_empty():
 		# Version 663 (review of 662): the parts a place's skin leaves bare (the eyes, the
 		# mage's hat, what the skeleton carries) keep their own look under the place's

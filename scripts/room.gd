@@ -121,6 +121,48 @@ func _make_lobby_back() -> Node3D:
 const LOBBY_BACK_H := 9.0
 
 
+## Hard-pass fix 1b: the room's tall pieces (walls, pillars, props: anything a body could
+## stand behind) as boxes, for Hero to tell whether something may hide the hero. Measured
+## again every TALL_EVERY ms (doors open, shelves fall, walls close a hall).
+const TALL_EVERY := 1500
+var _tall: Array[AABB] = []
+var _tall_ms := -100000
+
+func tall_boxes() -> Array[AABB]:
+	var now := Time.get_ticks_msec()
+	if now - _tall_ms < TALL_EVERY:
+		return _tall
+	_tall_ms = now
+	_tall.clear()
+	var floor_y := global_position.y + 0.45
+	for c in get_children():
+		if c is Actor or not (c is Node3D) or not (c as Node3D).visible:
+			continue
+		var list: Array[Node] = c.find_children("*", "GeometryInstance3D", true, false)
+		list.append(c)
+		for g in list:
+			var gi := g as GeometryInstance3D
+			if gi == null or not (gi.layers & 1) or not gi.is_visible_in_tree():
+				continue
+			var mm: MultiMesh = (gi as MultiMeshInstance3D).multimesh if gi is MultiMeshInstance3D else null
+			if mm != null and mm.mesh != null and mm.visible_instance_count != 0 and mm.instance_count <= 96:
+				# (each piece of a scattered set on its own: the set's box spans half the room)
+				var n := mm.instance_count if mm.visible_instance_count < 0 else mini(mm.visible_instance_count, mm.instance_count)
+				for k in n:
+					var pb := gi.global_transform * mm.get_instance_transform(k) * mm.mesh.get_aabb()
+					if pb.end.y >= floor_y:
+						_tall.append(pb)
+				continue
+			var mi := gi as MeshInstance3D
+			if mm == null and (mi == null or mi.mesh == null or mi.mesh is QuadMesh or mi.mesh is PlaneMesh):
+				continue   # (flat cards: glows, marks, shadows)
+			var box := gi.global_transform * gi.get_aabb()
+			# (a layer over the whole room's walls holds the hero in its box wherever they stand)
+			if box.end.y >= floor_y and (box.size.x < 8.0 or box.size.z < 8.0):
+				_tall.append(box)
+	return _tall
+
+
 func player_start() -> Vector3:
 	# A little up from the near wall, so the camera can keep the hero above the thumb.
 	return Vector3(0, 0, HALF_L - 4.5)   # (v216: further in, so the hero is not under DASH)

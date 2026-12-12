@@ -2719,6 +2719,7 @@ func _update_brim() -> void:
 func _process(delta: float) -> void:
 	if Game.hero == self:
 		U.set_hero_at(global_position)   # (v539: the shared sparks and shots dim over the hero)
+		_hide_watch(delta)
 	if DamageNumber.hush_left > 0.0:
 		DamageNumber.hush_left -= delta   # (game time: a slow frame never cuts the hush short)
 	_update_brim()
@@ -4283,3 +4284,65 @@ func _on_death() -> void:
 	Sfx.play("hurt")
 	Game.shake(0.6)
 	Game.on_hero_died()
+
+
+## Hard-pass fix 1b (the slowest phones): the hero's see-through figure costs three more draws
+## of each of the hero's pieces every frame, but shows only where something hides the hero.
+## So it is drawn only while something may: every HIDE_EVERY s, lines from the hero's feet,
+## middle and head (where the hero is and a little ahead, where they're going) to the camera
+## are tested against the room's tall pieces and the bodies about, and the figure stays on
+## HIDE_HOLD s after the last one in the way.
+const HIDE_EVERY := 0.08
+const HIDE_AHEAD := 0.25
+const HIDE_HOLD := 0.6
+var _hide_t := 0.0
+var _hide_hold := 0.0
+var _hide_last := Vector3.INF
+
+
+func _hide_watch(delta: float) -> void:
+	if visual == null or not visual.xray:
+		return
+	var real := delta / maxf(Engine.time_scale, 0.01)
+	_hide_hold -= real
+	_hide_t -= real
+	if _hide_t > 0.0:
+		return
+	_hide_t = HIDE_EVERY
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var at := global_position
+	var way := Vector3.ZERO if _hide_last == Vector3.INF else (at - _hide_last) * (HIDE_AHEAD / HIDE_EVERY)
+	_hide_last = at
+	if way.length() > 2.0:
+		way = way.normalized() * 2.0
+	if _may_be_hidden(at, at + way, cam.global_position):
+		_hide_hold = HIDE_HOLD
+	visual.set_xray_live(_hide_hold > 0.0 or dead)
+
+
+func _may_be_hidden(at: Vector3, ahead: Vector3, eye: Vector3) -> bool:
+	var pts: Array[Vector3] = [at + Vector3(0, 0.3, 0), at + Vector3(0, 1.0, 0), at + Vector3(0, 1.7, 0),
+		ahead + Vector3(0, 0.5, 0), ahead + Vector3(0, 1.5, 0)]
+	# everything that can stand in the way lies in the box round these lines
+	var lane := AABB(eye, Vector3.ZERO)
+	for p in pts:
+		lane = lane.expand(p)
+	lane = lane.grow(0.4)
+	var boxes: Array[AABB] = []
+	if Room.current != null and is_instance_valid(Room.current):
+		for box in Room.current.tall_boxes():
+			if lane.intersects(box):
+				boxes.append(box.grow(0.15))
+	for a: Actor in Actor.all:
+		if a == self or not is_instance_valid(a) or a.dead or not a.is_inside_tree():
+			continue
+		var b := a.hide_box()
+		if lane.intersects(b):
+			boxes.append(b)
+	for box in boxes:
+		for p in pts:
+			if box.intersects_segment(p, eye) != null:
+				return true
+	return false

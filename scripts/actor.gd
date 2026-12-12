@@ -247,3 +247,13 @@ static func nearest(from: Vector3, t: int, max_dist := INF) -> Actor:
 			best_sq = sq
 			best = a
 	return best
+
+
+## Hard-pass fix 1b: a box round this body, for Hero to tell whether it may stand between
+## the hero and the camera. (From the body's size, not its meshes: a sculpted skeleton's
+## mesh box spans metres round it.)
+func hide_box() -> AABB:
+	var r := radius * 1.25 + 0.25
+	var h := center_height * 2.4 + 0.3
+	var g := global_position
+	return AABB(Vector3(g.x - r, g.y, g.z - r), Vector3(r * 2.0, h, r * 2.0))
