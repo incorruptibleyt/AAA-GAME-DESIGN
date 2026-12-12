@@ -320,7 +320,12 @@ func _think(hero: Hero, delta: float) -> void:
 		face(to, 8.0, delta)
 	_timer -= delta
 	if _timer <= 0.0 and not is_instance_valid(_circle) and to.length() < 11.0:
-		_write(hero)
+		# (hard-pass fix 4c: one circle on the floor at a time, so there is always somewhere
+		# to step out to)
+		if take_turn("hush", HushCircle.WRITE + HushCircle.HOLD + HushCircle.FADE):
+			_write(hero)
+		else:
+			_timer = randf_range(0.6, 1.2)
 
 
 ## Writes a circle of letters round the floor where the hero stands.

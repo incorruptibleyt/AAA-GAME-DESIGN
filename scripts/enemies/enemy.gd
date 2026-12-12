@@ -1801,6 +1801,26 @@ func elite_mult() -> float:
 	return 1.3 if elite else 1.0
 
 
+## Hard-pass fix 4c: in the Crypt Pass places about half of a room is the place's own
+## skeletons, so their big moves take turns: at most `room` of them at once per `key` (one
+## Void Walker in the void, one Hush circle, one bandage, one charge, one Drowned under the
+## water), each holding its turn for `seconds` of play or until it falls. False: wait a little.
+static var _turns := {}
+func take_turn(key: String, seconds: float, room := 1) -> bool:
+	var now: float = Game._run_time
+	var live: Array = []
+	for h: Array in _turns.get(key, []):
+		var who: Variant = h[0]
+		if is_instance_valid(who) and who != self and not (who as Enemy).dead and float(h[1]) > now:
+			live.append(h)
+	if live.size() >= room:
+		_turns[key] = live
+		return false
+	live.append([self, now + seconds])
+	_turns[key] = live
+	return true
+
+
 ## Its boss has fallen: it crumbles at once, even while still climbing out of the floor
 ## (or, for a Drowned Skeleton, under the water), when it can't otherwise be hit.
 func crumble() -> void:

@@ -299,7 +299,12 @@ func _think(hero: Hero, delta: float) -> void:
 				face(to, 8.0, delta)
 			_timer -= delta
 			if _timer <= 0.0 and to.length() > 2.2:
-				_sink()
+				# (hard-pass fix 4c: one in the void at a time; with half a room of them they
+				# all came out of the floor round the hero at once)
+				if take_turn("rift", SINK + WARN + 0.9):
+					_sink()
+				else:
+					_timer = randf_range(0.5, 1.0)
 
 
 ## Into the rift at its feet.

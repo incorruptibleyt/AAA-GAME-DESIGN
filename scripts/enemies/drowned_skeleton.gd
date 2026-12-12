@@ -62,7 +62,12 @@ func _think(hero: Hero, delta: float) -> void:
 			else:
 				stand(delta)
 			if _timer <= 0.0:
-				_sink()
+				# (hard-pass fix 4c: one under the water at a time; the rest stay up a little
+				# longer, open to hits: with half a room of them, rooms dragged on while they swam)
+				if take_turn("swim", SINK + SWIM + RISE):
+					_sink()
+				else:
+					_timer = randf_range(0.6, 1.2)
 		Mode.SINKING:
 			stand(delta)
 			visual.position.y = -DEPTH * (1.0 - clampf(_timer / SINK, 0.0, 1.0))

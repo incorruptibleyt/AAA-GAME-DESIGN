@@ -240,7 +240,11 @@ func _think(hero: Hero, delta: float) -> void:
 				stand(delta)
 				face(to, 8.0, delta)
 			if _timer <= 0.0 and to.length() < 8.0:
-				_wind(to)
+				# (hard-pass fix 4c: one charge at a time, so the lit paths never cross)
+				if take_turn("charge", WIND + 1.8):
+					_wind(to)
+				else:
+					_timer = randf_range(0.5, 1.0)
 		Mode.WIND:
 			stand(delta)
 			if not _path.is_empty():

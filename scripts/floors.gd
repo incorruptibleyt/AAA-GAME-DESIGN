@@ -143,7 +143,8 @@ const THEMES := [
 		"pebble": Color(0.9, 0.68, 0.45),   # the colour of loose stones on the floor (props.gd)
 		"banner": Color(1.0, 0.8, 0.42),
 		# v273: its own Tomb Mummies, and Frost Wraiths for the tomb's spirits (were "fe", one a room).
-		"guests": "yf",
+		# Hard-pass fix 4c: the Frost Wraiths were floor 2's: a second mummy in their place.
+		"guests": "yy",
 		# v274: its own boss, the Sand Pharaoh (until then the King and the Lich together).
 		"boss": "P",
 		# Version 259: its own cover (props.gd add_cover): the heads of fallen colossi sunk in
@@ -167,7 +168,8 @@ const THEMES := [
 		"moon": Color(0.82, 0.84, 1.0), "torch": Color(1.0, 0.64, 0.34), "torch_energy": 1.5, "pool": 0.6,
 		# Dust sifting down from the roof, and a few violet glints.
 		"motes": [Color(0.85, 0.8, 0.9, 0.45), Color(0.62, 0.58, 1.0, 0.35)], "motes_fall": true, "motes_size": 0.4,
-		"pebble": Color(0.62, 0.58, 0.66), "guests": "zd",   # v272: its own Geode Guards (were "dr")
+		"pebble": Color(0.62, 0.58, 0.66), "guests": "z",   # v272: its own Geode Guards (were "dr"); fix 4c: no borrowed Drowned
+		# (hard-pass fix 4c: about half of every room is its own; Game.OWN_SHARE)
 		# v275: its own boss, the Crystal Tyrant (until then the Skeleton King from floor 1).
 		"boss": "M",
 		"banner": Color(0.66, 0.64, 1.0),
@@ -214,7 +216,9 @@ const THEMES := [
 		# Version 270 (hard review fix 3): its own Clockwork Skeletons beside its Cinder
 		# Skeleton stokers (the Grotto's Sporelings it borrowed are gone).
 		# Version 281: its own boss, the Forgemaster, in place of the Cinder Colossus of floor 3.
-		"pebble": Color(0.5, 0.5, 0.54), "guests": "ue", "boss": "F",
+		# Hard-pass fix 4c: the Cinder Skeletons were floor 3's: its own Clockwork Skeletons only,
+		# about half of every room (Game.OWN_SHARE).
+		"pebble": Color(0.5, 0.5, 0.54), "guests": "u", "boss": "F",
 		"banner": Color(1.0, 0.7, 0.35),
 		# Version 263: its own cover (props.gd add_cover): anvils on iron blocks with a blade
 		# still glowing on them for crates, steam valves with red handwheels for barrels.

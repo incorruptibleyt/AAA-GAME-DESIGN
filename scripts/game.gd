@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11u"
+const BUILD := "2026-12-11v"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3904,12 +3904,37 @@ func boss_kind() -> String:
 ## stokers; until then beside the Sporelings its floor had before),
 ## and the Starfall Abyss its own Void Walkers (version 269; from version 255 it borrowed the
 ## Sporelings and Rootbinders of the Grotto it replaced).
+## Hard-pass fix 4c: the borrowed kinds are gone (floor 5's Frost Wraiths, the Mine's Drowned,
+## the Foundry's Cinder Skeletons): those places bring only their own, and in the Crypt Pass
+## places about half of every room is their own (OWN_SHARE).
 func theme_enemy() -> String:
 	if first_run:
 		return ""
 	if Floors.remixed(floor_num):
 		return str(Floors.PASS_REMIX[Floors.index(floor_num)].guests)   # v219: the Pass's own mix
 	return str(Floors.current().get("guests", ["", "f", "e", "d", "pr", "bh", "noi", "fe"][mini(Floors.index(floor_num), 7)]))
+
+
+## Hard-pass fix 4c: the share of a room that is the place's own skeletons in the Crypt Pass
+## places (the Drowned Vault, Amethyst Mine, Whispering Library, Clockwork Foundry and
+## Starfall Abyss), wherever they come (floors 6-10, the endless remix); not in events.
+const OWN_SHARE := 0.5
+
+
+func _own_half() -> bool:
+	return event == "" and not first_run and not Floors.remixed(floor_num) \
+			and Floors.PASS_ORDER.has(Floors.index(floor_num))
+
+
+## The health of the place's own skeletons past its usual one of each a wave: they have more
+## health than the minions and archers they stand in for, and moves that make them slow to
+## kill (a geode, a dive, the void), so the robot's rooms ran about half as long again.
+const OWN_LIGHT := 0.7
+
+
+func _own_light(e: Enemy) -> void:
+	e.max_health *= OWN_LIGHT
+	e.health = e.max_health
 
 
 ## Deeper floors don't replay rooms exactly: from floor 2 a room may take its right-hand side
@@ -5515,6 +5540,7 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 		theme_kind = theme_kind.reverse()
 	# The Sandfall Tomb's two took turns, one a room (version 247), as floor 5 had one before.
 	# Version 273: its own Tomb Mummy comes to every room, its Frost Wraiths every other one.
+	# (Hard-pass fix 4c: a second mummy in place of the borrowed Frost Wraiths.)
 	if Floors.sandfall() and index % 2 == 0:
 		theme_kind = theme_kind.left(1)
 	# The tutorial teaches the basics first: bone spiders and bombers wait for floor 2. They
@@ -5528,11 +5554,28 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	# and 7 of the 11 hard rooms have none, so the floor's own skeleton was missing from about
 	# two rooms in three. Now every room gets each of them: a minion changes first, then a
 	# warrior, archer, mage, spitter or spider (never the boss or a bomber).
+	# Hard-pass fix 4c: in the Crypt Pass places (floors 6-10, and when they come back in the
+	# endless remix) about half of every room is the place's own skeletons, not one a room
+	# (about 1 in 5); the Library's two of its own take turns.
+	var own := theme_kind
+	if own != "" and _own_half():
+		var can := 0
+		for s in room.spawns:
+			if str(s.kind) in ["m", "w", "a", "g", "t", "s"]:
+				can += 1
+		own = ""
+		for i in maxi(theme_kind.length(), roundi(can * OWN_SHARE)):
+			own += theme_kind[i % theme_kind.length()]
 	var swap := {}
 	var taken := {}
-	for k in theme_kind:
+	var light := {}
+	for n in own.length():
+		var k := own[n]
 		var got := -1
-		for want: String in ["m", "w", "a", "g", "t", "s"]:
+		# (fix 4c: the extra ones stand in for the toughest skeletons first and come in
+		# lighter, so a room takes about as long as before)
+		var order := ["m", "w", "a", "g", "t", "s"] if n < theme_kind.length() else ["w", "m", "t", "g", "a", "s"]
+		for want: String in order:
 			for i in room.spawns.size():
 				if not taken.has(i) and str(room.spawns[i].kind) == want:
 					got = i
@@ -5542,6 +5585,8 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 		if got >= 0:
 			taken[got] = true
 			swap[got] = k
+			if n >= theme_kind.length():
+				light[got] = true
 	var spawn_i := -1
 	for s in room.spawns:
 		spawn_i += 1
@@ -5572,6 +5617,8 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 			if mages > 1:
 				kind = "m"
 		var e := spawn_enemy(kind, s.pos)
+		if light.has(spawn_i):
+			_own_light(e)
 		if _roll_elite(e, index):
 			e.make_elite()
 		_wave_kinds.append(kind)
@@ -6378,12 +6425,19 @@ func _next_wave() -> void:
 	# One skeleton a frame: each is a full 3D model, and building a whole wave in one frame
 	# was a visible hitch on phones. They still climb out of the floor together.
 	var serial := _room_serial
+	var own_kinds := theme_enemy() if _own_half() else ""
+	var own_n := 0
 	for i in mini(kinds.size(), spots.size()):
 		if i > 0:
 			await get_tree().process_frame
 			if state == State.DEAD or _room_serial != serial or not is_instance_valid(Room.current):
 				break
 		var e := spawn_enemy(kinds[i], spots[i])
+		# (fix 4c: as in the first wave, past the place's usual one of each, its own come lighter)
+		if own_kinds != "" and own_kinds.contains(str(kinds[i])):
+			own_n += 1
+			if own_n > own_kinds.length():
+				_own_light(e)
 		if _roll_elite(e, _room_index):
 			e.make_elite()
 	_waves_left -= 1

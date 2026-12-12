@@ -453,7 +453,12 @@ func _think(hero: Hero, delta: float) -> void:
 			var d := to.length()
 			if _timer <= 0.0 and d > 2.8 and d < LASH_LEN - 0.6 and hero.can_be_hit() \
 					and (Room.current == null or Room.current.clear_shot(global_position, hero.global_position)):
-				_aim(to)
+				# (hard-pass fix 4c: one bandage at a time; two leashes at once held the hero
+				# with no way to dash both)
+				if take_turn("lash", AIM_TIME + 0.6 + REEL_TIME):
+					_aim(to)
+				else:
+					_timer = randf_range(0.6, 1.2)
 
 
 ## Raises the roll: the strip on the floor where the bandage will lash out.
