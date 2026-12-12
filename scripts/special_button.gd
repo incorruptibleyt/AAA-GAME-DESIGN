@@ -31,7 +31,7 @@ func _process(_delta: float) -> void:
 			_label.label_settings.font_size = 19 if _label.text.length() <= 10 else 16   # SHADOW VOLLEY fits
 		var charged := h.special_ready()
 		_label.modulate.a = 1.0 if charged else 0.75
-		_label.visible = Game.button_names()   # (v598, review of 582 fix 10: the name in the first runs only)
+		_label.visible = Game.button_names() or Game.special_nudge_active()   # (v598, review of 582 fix 10: the name in the first runs only)
 		var now := [h.get_instance_id(), charged, snappedf(h.special_charge, 0.005), h.bolt_color, size]
 		if charged or now != _drawn:   # a full button pulses, so it draws every frame
 			_drawn = now
@@ -50,6 +50,12 @@ func _draw() -> void:
 	# colour at full strength (their ring's), not their pale shot colour taken toward white.
 	var col := ShotLook.hero_sat(h.shot_tint)
 	var pulse := 1.0 + (0.06 * sin(Time.get_ticks_msec() * 0.01) if charged else 0.0)
+	# (Round-6 next fix 2a: a full special left unused in the first runs pulses as hard as the
+	# DASH lesson does, with a wider glow, until it is used.)
+	var nudge := charged and Game.special_nudge_active()
+	if nudge:
+		pulse = 1.0 + 0.13 * sin(Time.get_ticks_msec() * 0.02)
+		draw_circle(c, r * pulse + 30.0, Color(col, 0.22 + 0.12 * sin(Time.get_ticks_msec() * 0.02)))
 	# Version 338 (visual review fix 3): the button is the hero's own colour all the time
 	# (it was a dark grey disc with a dim star until full), dark while it charges, with the
 	# colour filling up from the bottom as you kill, and the hero's own move drawn on it.

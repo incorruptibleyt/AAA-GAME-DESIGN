@@ -405,6 +405,12 @@ var _end_count := -1.0
 var _end_best_value := 0
 ## Version 280: the Free Dive's score is no best, so its end screen shows no "Best" line.
 var end_hide_best := false
+## Round-6 next fix 2b ("the first death screen has 7 things to press"): set before
+## show_end for a player's first few runs. HEROES, ARMORY and TITLE get smaller, so TRY AGAIN
+## and the one tip lead; nothing is taken away.
+var end_quiet := false
+var _end_heroes_btn: Button
+var _end_armory_btn: Button
 ## Version 122: the run's numbers fill in one line at a time after the score, each counting
 ## up with ticks and a little buzz, the way Archero and Brawl Stars hand out rewards.
 var _tally: PackedStringArray = []
@@ -3864,11 +3870,13 @@ func _build_end() -> void:
 	buttons.add_child(_centered(retry))
 	var heroes := button("HEROES", 26)
 	heroes.custom_minimum_size = Vector2(222, 74)
+	_end_heroes_btn = heroes
 	heroes.pressed.connect(func(): heroes_pressed.emit())
 	_end_heroes_badge = _badge_pill("NEW LOOKS")
 	heroes.add_child(_end_heroes_badge)
 	var armory := button("ARMORY", 26)
 	armory.custom_minimum_size = Vector2(222, 74)
+	_end_armory_btn = armory
 	armory.pressed.connect(func(): armory_pressed.emit())
 	_end_armory_badge = _badge_pill("UPGRADE")
 	armory.add_child(_end_armory_badge)
@@ -11128,6 +11136,16 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 	_copy_button.visible = _reports_on
 	_end_tap.visible = not buttons and not offer
 	_end_buttons.visible = buttons
+	var quiet := v and buttons and end_quiet and not victory
+	for b: Button in [_end_heroes_btn, _end_armory_btn, _end_title_btn]:
+		if not b.has_meta("fs"):   # (each button's own size, kept to put back)
+			b.set_meta("fs", b.get_theme_font_size("font_size"))
+			b.set_meta("min", b.custom_minimum_size)
+		var m: Vector2 = b.get_meta("min")
+		b.custom_minimum_size = Vector2(m.x * 0.8, m.y * 0.8) if quiet else m
+		b.add_theme_font_size_override("font_size", int(b.get_meta("fs")) - (5 if quiet else 0))
+	if not v:
+		end_quiet = false
 	if v and buttons:
 		refresh_looks_badge.call_deferred()   # (after the run's mastery is saved)
 	_end_title_button.visible = false
@@ -12175,10 +12193,18 @@ void fragment() {
 func door_flood(k: float, col: Variant = null, from: Variant = null) -> void:
 	var m := _wipe.material as ShaderMaterial
 	if col != null:
-		m.set_shader_parameter("col", col)
+		# (Round-6 next fix 2c: "the flat white-blue SHRINE card reads as a glitch"; "it looks
+		# unfinished in any video". A washed-out blue (the Shrine's) floods the screen in a rich
+		# blue now; every other door colour stays as it was.)
+		var c := col as Color
+		var rich := c.s < 0.45 and c.s > 0.08 and c.v > 0.5 and c.h > 0.55 and c.h < 0.75
+		if rich:
+			c = Color.from_hsv(c.h, 0.7, 0.62)
+		m.set_shader_parameter("col", c)
 		# (v687, review of 686: "every door type gets the same pale card": the light keeps its
-		# door's own colour now, a warm white only at its heart)
-		m.set_shader_parameter("hot_mix", 0.4 if (col as Color).get_luminance() > 0.25 else 0.18)
+		# door's own colour now, a warm white only at its heart; the Shrine's blue keeps its
+		# colour to the heart too, or it washes back out to the old pale card)
+		m.set_shader_parameter("hot_mix", 0.14 if rich else (0.4 if c.get_luminance() > 0.25 else 0.18))
 	if from != null:
 		m.set_shader_parameter("from", from)
 	var size := get_viewport().get_visible_rect().size

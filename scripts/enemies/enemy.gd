@@ -136,6 +136,7 @@ var _chasing_now := false
 ## Spitters never walk and Archers back away, so the stuck watch (which only looks at
 ## skeletons walking at the hero) never saw it. After HIDE_LIMIT seconds it steps out.
 const HIDE_LIMIT := 7.0
+const HIDE_EARLY := 2.0   # (round 6: shooters on floors 1-2)
 var _cover_time := 0.0
 var _cover_check := randf() * 0.5   # spread out, so a whole wave doesn't check in the same frame
 
@@ -2595,6 +2596,10 @@ func _hide_watch(hero: Hero, delta: float) -> void:
 	# Bone Spitter elite or a Skeleton Mage behind them (they shoot from where they stand, so
 	# they never walk out by themselves). Those step out after half the wait.
 	var limit := HIDE_LIMIT * (0.5 if elite or self is BoneSpitter or self is SkeletonMage else 1.0)
+	# (Round-6 next fix 2b: on floors 1 and 2 a shooter out of reach steps out after 2 s; the
+	# new player's 46 s run had six Spitters hiding 3.5 s at a time.)
+	if Game.floor_num <= 2 and (self is BoneSpitter or self is SkeletonMage):
+		limit = minf(limit, HIDE_EARLY)
 	if _cover_time < limit:
 		return
 	_cover_time = 0.0

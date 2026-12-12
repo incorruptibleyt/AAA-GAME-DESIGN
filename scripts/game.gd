@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11y"
+const BUILD := "2026-12-11z"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1433,6 +1433,8 @@ func _process(delta: float) -> void:
 	_update_dash_lesson(delta / maxf(Engine.time_scale, 0.01))
 	if _nudge_left > 0.0:
 		_nudge_left = 0.0 if hero == null or hero.is_dashing() else _nudge_left - delta
+	_tick_dash_drill(delta)
+	_special_nudge_check(delta)
 	_update_glow(delta / maxf(Engine.time_scale, 0.01))
 	_update_camera(delta / maxf(Engine.time_scale, 0.01))
 	_update_exit_arrow()
@@ -3703,6 +3705,133 @@ func dash_nudge_active() -> bool:
 	return _nudge_left > 0.0
 
 
+## Round-6 next fix 2a ("teach me to dash by making me do it once, not just telling me"; a new
+## player on a Galaxy S24+ made 0 dashes and 0 specials in a 46 s run): the tutorial's dash
+## room ends only after one dash. If its last skeleton falls first, a pink mark fills under the
+## hero, again and again, with the DASH button pulsing, until they dash out of one (after
+## DRILL_MARKS marks the door opens anyway, and a mark never takes the last of their health).
+const DRILL_EVERY := 2.4
+const DRILL_R := 1.7
+const DRILL_FILL := 1.5
+const DRILL_HIT := 4.0
+const DRILL_MARKS := 5   # (a player who never dashes is let go after this many marks)
+var _drill_on := false
+var _drill_t := 0.0
+var _drill_at := Vector3.ZERO
+var _drill_mark: Telegraph = null
+var _drill_hits := 0
+var _drill_room := -1   # (one lesson a room)
+
+
+func _dash_drill_needed() -> bool:
+	return ftue_room() == 2 and not _in_boss_room() and int(_rep.get("dash", 0)) <= _room_dashes \
+			and _drill_room != _room_serial and hero != null and not hero.dead and state == State.PLAYING
+
+
+func _start_dash_drill(at: Vector3) -> void:
+	_drill_on = true
+	_drill_at = at
+	_drill_t = 0.8
+	_drill_hits = 0
+	_drill_room = _room_serial
+	_clear_enemy_attacks()
+	_nudge_left = 1.0
+	hud.tip("One last lesson: DASH out of the pink mark!", 5.0, 0.3, false, "hero")
+	print("[teach] dash drill: the dash room was won without a dash")
+
+
+func _end_dash_drill() -> void:
+	_drill_on = false
+	if _drill_mark != null and is_instance_valid(_drill_mark):
+		_drill_mark.cancel()
+	_drill_mark = null
+
+
+func _tick_dash_drill(delta: float) -> void:
+	if not _drill_on or state != State.PLAYING or hero == null or hero.dead:
+		return
+	if int(_rep.get("dash", 0)) > _room_dashes:
+		var at := _drill_at
+		_end_dash_drill()
+		_nudge_left = 0.0
+		hud.tip("That's a dash! Dash just as a mark fills in for a PERFECT.", 3.5, 0.2, false, "hero")
+		print("[teach] dash drill: dashed")
+		get_tree().create_timer(0.9, false, false, true).timeout.connect(_drill_done.bind(_room_serial, at))
+		return
+	_nudge_left = maxf(_nudge_left, 0.5)   # (the DASH button keeps pulsing)
+	_drill_t -= delta
+	if _drill_t <= 0.0 and (_drill_mark == null or not is_instance_valid(_drill_mark)):
+		_drill_t = DRILL_EVERY
+		var p := hero.global_position
+		_drill_mark = Telegraph.circle(p, DRILL_R, DRILL_FILL, _drill_land.bind(p))
+
+
+func _drill_land(p: Vector3) -> void:
+	_drill_mark = null
+	if not _drill_on or hero == null or hero.dead:
+		return
+	Fx.dust(p, 12)
+	var d := hero.global_position - p
+	d.y = 0.0
+	# (a lesson never kills: the mark only stings while there is health to spare)
+	if d.length() < DRILL_R + hero.radius * 0.5 and hero.health > DRILL_HIT * 3.0:
+		hit_source = "Tutorial mark"
+		hero.take_damage(DRILL_HIT, d.normalized(), 2.0)
+		hit_source = ""
+	_drill_hits += 1
+	if _drill_hits >= DRILL_MARKS:
+		# (no one is kept in a room: after a few marks the door opens anyway)
+		var at := _drill_at
+		_end_dash_drill()
+		_nudge_left = 0.0
+		hud.tip("Tap DASH any time to leap out of danger.", 3.5, 0.2, false, "hero")
+		print("[teach] dash drill: let go without a dash")
+		get_tree().create_timer(0.9, false, false, true).timeout.connect(_drill_done.bind(_room_serial, at))
+
+
+func _drill_done(serial: int, at: Vector3) -> void:
+	if serial == _room_serial and state == State.PLAYING:
+		_finish_room(at)
+
+
+## Round-6 next fix 2a: in the first runs a full special that waits unused for
+## SPECIAL_NUDGE_WAIT seconds of fighting makes its button pulse hard, with a short tip.
+## Once a run, for SPECIAL_NUDGES runs after the tutorial (and in the tutorial itself).
+const SPECIAL_NUDGE_WAIT := 6.0
+const SPECIAL_NUDGES := 3
+const SPECIAL_NUDGE_TIME := 5.0
+var _special_idle := 0.0
+var _special_nudged_run := false
+var _special_nudge_left := 0.0
+
+
+func special_nudge_active() -> bool:
+	return _special_nudge_left > 0.0
+
+
+func _special_nudge_check(delta: float) -> void:
+	if _special_nudge_left > 0.0:
+		_special_nudge_left = 0.0 if hero == null or not hero.special_ready() else _special_nudge_left - delta
+	if _special_nudged_run or hero == null or hero.dead or state != State.PLAYING or not special_unlocked() \
+			or not hero.special_ready() or alive_enemies <= 0 or floor_num > 2 or (boss_fight_on() and not first_run):
+		_special_idle = 0.0
+		return
+	_special_idle += delta
+	if _special_idle < SPECIAL_NUDGE_WAIT:
+		return
+	_special_nudged_run = true
+	if not first_run:
+		var cfg := _load_save()
+		var shown := int(cfg.get_value("tips", "special_nudges", 0))
+		if shown >= SPECIAL_NUDGES:
+			return
+		cfg.set_value("tips", "special_nudges", shown + 1)
+		write_save(cfg)
+	_special_nudge_left = SPECIAL_NUDGE_TIME
+	hud.tip("Special ready! Tap the big button.", 3.0, 0.0, false, "hero")
+	print("[teach] special nudge")
+
+
 func _dash_nudge_check() -> void:
 	if _nudged_run or first_run or hero == null or hero.dead or not dash_unlocked() or state != State.PLAYING:
 		return
@@ -4464,6 +4593,8 @@ func _reset_run_stats() -> void:
 	_room_hits = 0
 	_room_dashes = 0
 	_nudged_run = false
+	_special_nudged_run = false
+	_special_nudge_left = 0.0
 	_swipe_tips = 0
 	elite_tags_done.clear()
 	_run_time = 0.0
@@ -5172,6 +5303,7 @@ func open_today_chest() -> void:
 ## Version 169: the 3-room tutorial gives 2 blessings where the old 5 rooms gave 5. Going
 ## on to floor 2 straight after it adds the 3 missing ones, so floor 2 isn't harder than before.
 const TUTORIAL_GIFTS := 3
+const EARLY_RUNS := 4   # (round 6: the tutorial and the next three runs end on the quiet death screen)
 ## The gifts' names, for floor 2's banner (saved with the run, so CONTINUE shows it too).
 var _gift_names: Array = []
 
@@ -5416,6 +5548,8 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	_stall_time = 0.0
 	_stall_step = 0
 	_no_enemies_time = 0.0
+	_end_dash_drill()
+	_special_idle = 0.0
 	boss = null
 	_bosses.clear()
 	_boss_room_won = false
@@ -6301,7 +6435,10 @@ func on_enemy_died(e: Enemy) -> void:
 func _finish_room(at: Vector3) -> void:
 	if bench:
 		return   # the SPEED TEST's room never ends
-	if _cleared_serial == _room_serial:
+	if _cleared_serial == _room_serial or _drill_on:
+		return
+	if _dash_drill_needed():
+		_start_dash_drill(at)
 		return
 	_cleared_serial = _room_serial
 	finisher(at, 0.25, 0.6)
@@ -6335,7 +6472,7 @@ func rescue_spot(from: Vector3, in_sight := false) -> Vector3:
 ## without clearing the room, it does so. If nothing has been hit for 20 seconds, any
 ## skeleton the hero can't reach is moved into the open; after 40 seconds the rest crumble.
 func _room_watchdog(delta: float) -> void:
-	if Room.current == null or Room.current.door_open or _in_boss_room() or _cleared_serial == _room_serial or _wave_total == 0:
+	if Room.current == null or Room.current.door_open or _in_boss_room() or _cleared_serial == _room_serial or _wave_total == 0 or _drill_on:
 		return
 	if alive_enemies <= 0 and not _wave_pending:
 		_no_enemies_time += delta
@@ -6479,7 +6616,10 @@ func _mix_pack(kinds: Array) -> void:
 
 
 func _one_spitter(kinds: Array) -> void:
-	if not first_run:
+	# (Round-6 next fix 2b: a new player's third run died on floor 1 room 3 in 46 s, 60 of 100
+	# damage from Bone Spitters. Floor 1 keeps one Spitter a wave in every run now, not only
+	# in the tutorial; the rest of the wave walks.)
+	if not first_run and floor_num > 1:
 		return
 	var first := kinds.find("t")
 	for i in kinds.size():
@@ -7206,7 +7346,11 @@ func on_hero_died() -> void:
 	if tutorial_again:
 		coin_line = "You keep the %s coins for the Armory,\nwhich opens after the tutorial.\nYou start again in this room." % Hud.thousands(run_coins)
 	# Free players who got deep hear about the Pass once a session, never mid-run.
-	var note := not Store.owned() and floor_num >= 3 and event == "" and (not _pass_note_shown or dive)
+	# (Round-6 next fix 2b: a player's first runs end on a quiet screen: one tip, a big TRY
+	# AGAIN, smaller HEROES, ARMORY and TITLE, and no Crypt Pass card.)
+	var early := roundi(record(_load_save(), "runs")) <= EARLY_RUNS
+	hud.end_quiet = early
+	var note := not Store.owned() and floor_num >= 3 and event == "" and (not _pass_note_shown or dive) and not early
 	if note:
 		_pass_note_shown = true
 	var why := death_tip()
@@ -9420,7 +9564,9 @@ func _show_daily() -> void:
 	var used := not Curses.official_open(cfg)
 	var best := Curses.daily_best(cfg)
 	# (hard-pass fix 3a) it says so: closing the game ends the Official run, its score kept
-	var status := "Your Official run is ready.\nOnly that one counts! Closing ends it."
+	# (Round-6 next fix 2c: "Closing ends it" read as a threat to new players; it says what
+	# happens and that the score stays.)
+	var status := "Your Official run: one try today.\nLeaving ends it, score kept."
 	var gift := Curses.streak_reward(Curses.streak(cfg) + 1)
 	# (v657, review of 633 fix 5: the streak gift stands on a plinth beside these words now)
 	var shown_gift := gift if Curses.official_open(cfg) and not Curses.official_used(cfg) and gift > 0 else 0
