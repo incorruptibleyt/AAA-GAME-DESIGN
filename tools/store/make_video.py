@@ -15,9 +15,12 @@ Whirlwind (hero=barbarian floor=4 room=3 special chainlab=2.6), E3 = Quill's Met
 floor=5 room=2 special chainlab=2.6), K3 = Bram's Shield Slam (hero=knight floor=2 speclab
 chainlab=2.6), H3 = Hollis's Chain Slam (pass hero=warden floor=2 room=4 special chainlab=2.6),
 L4 = Wren felling the re-made Lich (hero=rogue floor=2 room=6 bosshp=0.035 chainlab=2.4).
+Store v2 clips (Dec 12 2026): P5 = Wren's PERFECT on floor 2 (hero=rogue floor=2 room=3
+chainlab=3, lab env LAB_PULL=0.86 for a closer camera, LAB_PFT=1 prints the movie frame of each
+PERFECT), C5 = the Cinder Colossus's fall (hero=barbarian floor=3 room=6 bosshp=0.035 chainlab=2.6).
 `chainlab` and `notips` are lab-only switches (they hold the chain meter and hide tip cards).
 PARTS below names each clip, where to start, how long to keep it and the words under it; the
-video ends on a card with the logo, the heroes and the icon.
+video ends on a card with the logo and the icon over the boss take's last picture.
 
 Google Play: the video goes on YouTube (public or unlisted, ads off) and its link into the
 store listing; only the first 30 seconds play by themselves, so this one is under 20.
@@ -58,26 +61,27 @@ CAPTION_Y = 1694    # top of the words band
 # every clip re-recorded with the re-made enemies, no tip cards (lab arg notips) and the
 # violet Quill; it opens on the chain climbing with the words that say what to do; parts are
 # cut, not faded; the end line says what the Pass adds, with no price.
+# Hard-pass fix 5 (Dec 12 2026, store v2: "open on a perfect dodge; end on the boss's last hit
+# and fall, not a quick cut"): it opens on Wren's Grave Dash PERFECT! through the bone spiders'
+# beams on floor 2 (P5), then the chain; the boss is the Cinder Colossus in one take from its
+# last hit, through its fall and its chest (C5: hero=barbarian floor=3 room=6 bosshp=0.035
+# chainlab=2.6); the end card is that take's last picture, darkened, under the logo (no painted
+# art: everything in the video is the real game).
 PARTS = [
-    ("KILL FAST. GROW THE CHAIN.", [("D3.avi", 7.6, 3.2, "No ads. No energy. No gacha.")]),
+    ("DODGE AT THE LAST SECOND", [("P5.avi", 6.3, 2.6, "PERFECT! Time slows and you fire back")]),
+    ("KILL FAST. GROW THE CHAIN.", [("D3.avi", 8.2, 2.4, "No ads. No energy. No gacha.")]),
     ("FIVE HEROES", [
-        ("W3.avi", 4.4, 1.5, "Wren  ·  Shadow Volley"),
+        ("W3.avi", 4.4, 1.4, "Wren  ·  Shadow Volley"),
         ("B3.avi", 5.6, 1.4, "Bjorn  ·  Whirlwind"),
-        ("E3.avi", 8.5, 1.5, "Quill  ·  Meteor"),
+        ("E3.avi", 8.5, 1.4, "Quill  ·  Meteor"),
         ("K3.avi", 3.9, 1.4, "Bram  ·  Shield Slam"),
         ("H3.avi", 4.4, 1.4, "Hollis  ·  Chain Slam  (Crypt Pass)"),
     ]),
-    ("BRING DOWN THE BOSS", [
-        ("L4.avi", 7.6, 2.8, "Every place ends with its own boss"),
-        ("L4.avi", 12.1, 1.0, "Every place ends with its own boss"),   # the boss chest, not the empty walk to it
-    ]),
+    ("BRING DOWN THE BOSS", [("C5.avi", 8.3, 4.6, "Each boss fights its own way")]),
 ]
-# The end card: the logo, the heroes and the King from the feature graphic's painting, the
-# icon. Sharp and short (round-2 review: "3 seconds of blurred text, repeating the start").
+# The end card (fix 5): the boss take's last picture under the logo, the icon and one line.
 END_SECONDS = 2.2
 END_LINE = "Five places  ·  Five more with the Crypt Pass"
-COVER = os.path.join(ROOT, "store", "src", "cover_ai.jpg")
-COVER_CROP = (1375, 0, 3052, 1344)   # the heroes and the King, right of the feature graphic's logo
 ICON = os.path.join(ROOT, "store", "icon-512.png")
 
 
@@ -114,36 +118,25 @@ def caption_png(path, caption, sub):
     img.save(path)
 
 
-def end_png(path):
-    """The last card: the logo, the painted heroes and King, the icon and one line."""
-    img = Image.new("RGBA", (W, H), NIGHT + (255,))
-    # a warm glow behind the heroes
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((-200, 520, W + 200, 1500), fill=(120, 60, 150, 150))
-    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(120)))
-    art = Image.open(COVER).convert("RGBA").crop(COVER_CROP)
-    art = art.resize((W, int(art.height * W / art.width)), Image.LANCZOS)
-    # fade its top and bottom edges into the night
-    fade = Image.new("L", art.size, 255)
-    fd = ImageDraw.Draw(fade)
-    edge = 150
-    for y in range(edge):
-        a = int(255 * (y / edge) ** 1.4)
-        fd.line([(0, y), (art.width, y)], fill=a)
-        fd.line([(0, art.height - 1 - y), (art.width, art.height - 1 - y)], fill=a)
-    art.putalpha(fade)
-    top = 520
-    img.alpha_composite(art, (0, top))
+def end_png(path, frame):
+    """The last card: the boss take's last picture, darkened, with the logo, the icon and one line."""
+    bg = Image.open(frame).convert("RGB").resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(12))
+    img = Image.blend(bg, Image.new("RGB", (W, H), NIGHT), 0.7).convert("RGBA")
     logo = Image.open(LOGO).convert("RGBA")
     lw = 960
     logo = logo.resize((lw, int(logo.height * lw / logo.width)), Image.LANCZOS)
-    img.alpha_composite(logo, ((W - lw) // 2, 220))
+    a = logo.getchannel("A").filter(ImageFilter.GaussianBlur(16))
+    blk = Image.new("RGBA", logo.size, (0, 0, 0, 255))
+    blk.putalpha(a.point(lambda v: min(255, int(v * 1.1))))
+    ly = 560
+    img.alpha_composite(blk, ((W - lw) // 2, ly + 8))
+    img.alpha_composite(logo, ((W - lw) // 2, ly))
     icon = Image.open(ICON).convert("RGBA").resize((236, 236), Image.LANCZOS)
     mask = Image.new("L", icon.size, 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, 235, 235), 52, fill=255)
     icon.putalpha(mask)
     shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    iy = top + art.height + 20
+    iy = ly + logo.height + 110
     ImageDraw.Draw(shade).rounded_rectangle(((W - 236) // 2 + 6, iy + 12, (W + 236) // 2 + 6, iy + 248), 52, fill=(0, 0, 0, 170))
     img.alpha_composite(shade.filter(ImageFilter.GaussianBlur(10)))
     img.alpha_composite(icon, ((W - 236) // 2, iy))
@@ -190,7 +183,11 @@ def main():
             filters.append("%sconcat=n=%d:v=1:a=1[vc%d][a%d];[vc%d]fps=%d,settb=1/%d[v%d]" % (ins, len(names), p, p, p, FPS, FPS, p))
         lengths.append(sum(c[2] for c in cuts))
     end = os.path.join(tmp, "end.png")
-    end_png(end)
+    last_clip, last_start, last_keep, _ = PARTS[-1][1][-1]
+    frame = os.path.join(tmp, "last.png")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % (last_start + last_keep - 0.05), "-i",
+                    os.path.join(clips, last_clip), "-frames:v", "1", frame], check=True)
+    end_png(end, frame)
     k = len(PARTS)
     inputs += ["-loop", "1", "-t", str(END_SECONDS), "-i", end]
     inputs += ["-f", "lavfi", "-t", str(END_SECONDS), "-i", "anullsrc=r=48000:cl=stereo"]

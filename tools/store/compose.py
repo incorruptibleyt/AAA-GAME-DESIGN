@@ -47,14 +47,18 @@ NIGHT = (24, 16, 38)
 # enemies, the violet Quill and the chain at x3.0; shot 1 names the verbs over a crowded x3.0
 # fight and keeps the fair deal as its sub-line; the Lich is the re-made one; Krampus is the
 # re-made one. Still no price, "free" or call to action in any picture (Play's rule).
+# Hard-pass fix 5 (Dec 12 2026, store v2): every fight re-shot closer (the camera pulled in, the
+# hero bigger); shot 1 is a Grave Dash PERFECT! dodge on the chain at x3.0; the boss is the
+# Cinder Colossus with its own lava moves; one Pass fight (the Star Eater on floor 10) takes the
+# Whirlwind's place and wears the CRYPT PASS ribbon.
 SHOTS = [
     ("fair", "DASH. CHAIN. DESCEND.", "No ads. No energy. No gacha.", False),
     ("heroes", "FIVE HEROES", "Earn them in play. Hollis comes with the Pass", False),
-    ("boss", "BRING DOWN THE BOSS", "Every place ends with its own boss", False),
+    ("boss", "BRING DOWN THE BOSS", "Each boss fights its own way", False),
     ("daily", "A NEW CRYPT EVERY DAY", "Play 5 days a week to open the Week Chest", False),
     ("frost", "FROSTFALL EVENT", "Hunt Krampus in the frozen hall", False),
     ("special", "HUGE SPECIALS", "Meteor, Whirlwind, Shield Slam and more", False),
-    ("whirl", "SPIN THROUGH THE HORDE", "Bjorn's Whirlwind heals as it hits", False),
+    ("abyss", "FACE THE STAR EATER", "The boss of floor 10, in the Crypt Pass", True),
     ("pass", "THE CRYPT PASS", "Five more places, five more bosses", False),
 ]
 ## After Frostfall (from Dec 25): shot 5 goes back to a free place (key "places").
