@@ -5513,6 +5513,7 @@ func show_daily(v: bool, info := {}) -> void:
 	_daily_hero.set_active(v and not def.is_empty())
 	if not v:
 		return
+	explain_once("daily", _daily_box)
 	_daily_open = info.open
 	_daily_title.text = info.title
 	# (v608, review of 598 fix 10: "the Daily header stacks six lines": the day's name, what it
@@ -6326,6 +6327,9 @@ func _overlay_open() -> bool:
 func _input(event: InputEvent) -> void:
 	if UpdateGate.instance and UpdateGate.instance.showing():
 		return   # the UPDATE screen covers everything
+	if _explain != null and _explain.visible and Time.get_ticks_msec() - _explain_at > 1200 \
+			and ((event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed)):
+		_explain_away()   # (round 6, fix 2d: a tap after it has been read puts the card away)
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
@@ -6576,6 +6580,7 @@ func _fly_trail(c: Color) -> Control:
 
 func _process(delta: float) -> void:
 	_event_process(delta)
+	_explain_tick()
 	_slide_tick(delta)
 	_place_status(delta)
 	_beat_deals(delta)
@@ -9032,6 +9037,8 @@ func show_rewards(v: bool) -> void:
 		refresh_rewards()
 		_fit_rewards_tall()
 	_rewards_box.visible = v
+	if v:
+		explain_once("rewards", _rewards_box)
 	_rw_leaders.visible = Leaders.available()
 
 
@@ -11438,6 +11445,127 @@ func close_mastery() -> void:
 	_mastery.visible = false
 
 
+## Round-6 next fix 2d (critic, first time: "a new player meets 15+ made-up words in the first
+## menus"; "give each screen a one-line 'what is this?' the first time it opens"): the first
+## time a screen with words of its own opens, a card slides down over its top for a few
+## seconds and says what the screen is for, in plain words. Once per screen, and only in a
+## player's first EXPLAIN_RUNS runs (veterans know the screens). Taps go through it, and it
+## goes when its screen closes.
+const EXPLAIN_RUNS := 30
+const EXPLAIN_TIME := 6.0
+var _explain: PanelContainer = null
+var _explain_title: Label
+var _explain_line: Label
+var _explain_tw: Tween
+var _explain_for: Control = null
+var _explain_at := 0
+
+
+## The card's title and line for screen `key`, or [] when it has none.
+static func explain_text(key: String) -> Array:
+	match key:
+		"daily":
+			return ["DAILY CRYPT", "The same 3 floors, hero and rules for everyone today. Your first run is the Official one: it counts toward the Week Chest."]
+		"rewards":
+			return ["REWARDS", "All free. Today's goals pay coins, every room you clear adds a bone to the Bone Road, Bone Drops are surprise chests, and Feats win looks."]
+		"event":
+			var e := Events.current()
+			if e.is_empty():
+				return []
+			return [str(e.name), "A %d-day event. Event runs and the %s earn %s for the event road, whose prizes end in the %s." % [
+				int(e.days), Events.word("hunt", e), Events.word("shards", e), Events.word("set", e)]]
+	return []
+
+
+## Shows screen `key`'s card if this player hasn't seen it yet. `screen`: the screen it
+## belongs to (the card goes when that screen is hidden).
+func explain_once(key: String, screen: Control) -> void:
+	var t := Hud.explain_text(key)
+	if t.is_empty():
+		return
+	var cfg := Game._load_save()
+	if bool(cfg.get_value("tips", "seen_" + key, false)):
+		return
+	cfg.set_value("tips", "seen_" + key, true)
+	Game.write_save(cfg)
+	if Game.record(cfg, "runs") >= EXPLAIN_RUNS:
+		return
+	if _explain == null:
+		_explain = PanelContainer.new()
+		_explain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.07, 0.05, 0.1, 0.96)
+		sb.border_color = GOLD
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(16)
+		sb.content_margin_left = 22
+		sb.content_margin_right = 22
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 12
+		sb.shadow_color = Color(0, 0, 0, 0.5)
+		sb.shadow_size = 12
+		_explain.add_theme_stylebox_override("panel", sb)
+		var v := VBoxContainer.new()
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_theme_constant_override("separation", 2)
+		_explain.add_child(v)
+		var kick := label("WHAT IS THIS?", 17, Color(0.8, 0.75, 0.9))
+		v.add_child(kick)
+		_explain_title = label("", 30, GOLD)
+		v.add_child(_explain_title)
+		_explain_line = label("", 21, Color(0.95, 0.93, 1.0))
+		_explain_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(_explain_line)
+		add_child(_explain)
+	move_child(_explain, get_child_count() - 1)   # over the screen that just opened
+	_explain_for = screen
+	_explain_at = Time.get_ticks_msec()
+	_explain_title.text = str(t[0])
+	_explain_line.text = str(t[1])
+	var vw := get_viewport().get_visible_rect().size.x
+	var w := minf(680.0, vw - 32.0)
+	_explain.custom_minimum_size = Vector2(w, 0)
+	_explain_line.custom_minimum_size.x = w - 44.0
+	_explain.size = Vector2.ZERO
+	_explain.reset_size()
+	var top := float(_safe.get_theme_constant("margin_top")) if _safe else 0.0
+	_explain.position = Vector2((vw - w) * 0.5, -_explain.size.y - 8.0)
+	_explain.visible = true
+	_explain.modulate.a = 0.0
+	if _explain_tw:
+		_explain_tw.kill()
+	_explain_tw = create_tween().set_ignore_time_scale(true)
+	_explain_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_explain_tw.tween_interval(0.35)   # (after the screen's own opening)
+	_explain_tw.tween_property(_explain, "modulate:a", 1.0, 0.15)
+	_explain_tw.parallel().tween_property(_explain, "position:y", top + 14.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_explain_tw.tween_interval(EXPLAIN_TIME)
+	_explain_tw.tween_property(_explain, "modulate:a", 0.0, 0.3)
+	_explain_tw.tween_callback(func(): _explain.visible = false)
+	# (the first card's words wrap only once the container has laid them out: measured again
+	# a frame later, or the card stood far taller than its words)
+	await get_tree().process_frame
+	if is_instance_valid(_explain):
+		_explain.reset_size()
+
+
+func _explain_tick() -> void:
+	if _explain != null and _explain.visible and (_explain_for == null or not is_instance_valid(_explain_for) \
+			or not _explain_for.is_visible_in_tree()):
+		if _explain_tw:
+			_explain_tw.kill()
+		_explain.visible = false
+
+
+func _explain_away() -> void:
+	if _explain_tw:
+		_explain_tw.kill()
+	_explain_tw = create_tween().set_ignore_time_scale(true)
+	_explain_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_explain_tw.tween_property(_explain, "modulate:a", 0.0, 0.2)
+	_explain_tw.tween_callback(func(): _explain.visible = false)
+
+
 ## The Style screen for hero `id` (style_screen.gd). The Heroes screen's pedestal stops
 ## drawing underneath it.
 func open_style(cfg: ConfigFile, id: String) -> void:
@@ -12339,6 +12467,8 @@ func show_event(v: bool) -> void:
 	if v:
 		Sfx.play("click")
 		_event.open_event(Game._load_save())
+		if _event._launch_t < 0.0:   # (a first visit's launch shows it when it ends)
+			explain_once("event", _event)
 	else:
 		_event.visible = false
 

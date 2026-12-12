@@ -792,6 +792,7 @@ func _launch_step(delta: float) -> void:
 	if t >= LAUNCH_LEN:
 		_launch_t = -1.0
 		_drop = 1.0
+		Game.hud.explain_once("event", self)   # (round 6, fix 2d: after the launch, not under it)
 		_road_bar.frac = _road_goal
 		if _walker:
 			_walker.visible = false
