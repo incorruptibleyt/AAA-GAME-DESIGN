@@ -18,7 +18,9 @@ const LIST := [
 	{"id": "blood", "title": "Blood Price", "text": "Your special costs {0}% of your health", "n": [25], "short": "Special costs {0}% health", "level": 1},
 	{"id": "fragile", "title": "Fragile Chain", "text": "The Chain runs out twice as fast", "short": "Chain runs out twice as fast", "level": 2},
 	{"id": "famine", "title": "Famine", "text": "Skeletons never drop hearts", "short": "No hearts from skeletons", "level": 2},
-	{"id": "hourglass", "title": "Hourglass", "text": "{0} seconds a room, then the Chain runs out fast", "n": [45], "short": "A {0} s timer in every room", "level": 2},
+	# (hard-pass fix 2: the boss's longer timer and the harder hits after it were in the code
+	# only; all three numbers are on the card now and read from here)
+	{"id": "hourglass", "title": "Hourglass", "text": "{0} s a room, {1} s a boss, then fast Chain, foes hit +{2}%", "n": [45, 75, 25], "short": "A {0} s timer in every room", "level": 2},
 	{"id": "gravepact", "title": "Grave Pact", "text": "The Chain only grows right after a dash", "short": "Chain grows only after a dash", "level": 2},
 	{"id": "twin", "title": "Twin Wardens", "text": "Two bosses at once, each a bit weaker", "short": "Two bosses at once", "level": 2},
 	{"id": "brittle", "title": "Brittle Bones", "text": "Start every run with half health", "short": "Start on half health", "level": 3},
@@ -29,7 +31,7 @@ const SAVE_SECTION := "curses"
 const MASTERY_SECTION := "mastery"
 ## Hourglass: seconds per room (the boss gets longer), then the chain drains fast and
 ## skeletons hit harder.
-const HOURGLASS_BOSS := 75.0
+const HOURGLASS_BOSS := 75.0   # (= the card's second number; game.gd reads num("hourglass", 1))
 
 ## Rewards for beating the floor 5 boss at these Curse Levels, earned per hero.
 const MASTERY := [
@@ -373,13 +375,14 @@ static func official_used(cfg: ConfigFile, date := "") -> bool:
 	return bool(cfg.get_value("daily", (date if date != "" else today()) + "_official", false))
 
 
-## Missing one day of the Daily Crypt doesn't break the streak, as long as the last missed
-## day was at least this many days earlier (so about one a week). Two days in a row do.
-const STREAK_GRACE := 7
+## Missing one day of the Daily Crypt doesn't break the streak: one missed day in each
+## Monday-to-Sunday week (the weeks the Week Chest strip shows) is forgiven. Hard-pass fix 2:
+## it was "misses at least 7 days apart", so a Sunday and the next Saturday, one in each
+## week as the title promised, broke the streak.
 
 
 ## Daily Crypt days in the current streak: counted back from today, or from yesterday while
-## today's hasn't been played yet. A forgiven day (see STREAK_GRACE) keeps the streak going
+## today's hasn't been played yet. A forgiven day (one a week, see _count_streak) keeps the streak going
 ## but isn't counted.
 static func streak(cfg: ConfigFile) -> int:
 	return _count_streak(cfg, 0 if official_used(cfg) else -1)
@@ -388,22 +391,38 @@ static func streak(cfg: ConfigFile) -> int:
 ## Played days counted back from day offset `d` (0 = today), forgiving as `streak` does.
 static func _count_streak(cfg: ConfigFile, d: int) -> int:
 	var n := 0
-	var forgiven := 1   # the day offset last forgiven; 1 = none yet
+	var forgiven_week := ""   # the Monday of the week whose free miss is used ("" = none yet)
 	for i in 3650:
-		if official_used(cfg, today(d)):
+		var date := today(d)
+		if official_used(cfg, date):
 			n += 1
-		elif forgiven == 1 or forgiven - d >= STREAK_GRACE:
-			forgiven = d
 		else:
-			break
+			var week := WeekChest.monday(date)
+			if week == forgiven_week:
+				break   # (a second miss in one week ends it)
+			forgiven_week = week   # (counting back, the weeks only get older)
 		d -= 1
 	return n
 
 
+## Hard-pass fix 2 (the streak reminder came only on days the player opened the game): the day
+## offset (0 = today) whose Daily is the last chance to keep the streak if no Daily is played
+## from now on, or -1 when there is no streak to lose in the next `ahead` days.
+static func streak_last_chance(cfg: ConfigFile, ahead := 8) -> int:
+	var now := streak(cfg)
+	if now < 1:
+		return -1
+	for k in range(0 if not official_used(cfg) else 1, ahead + 1):
+		# Day k still keeps it if played, and missing it ends it.
+		if _count_streak(cfg, k - 1) >= now and _count_streak(cfg, k) < now:
+			return k
+	return -1
+
+
 ## (40-critic round 3, fix 3: "the title says play today's Daily to keep it, while the Week
 ## Chest forgives: which one matters?") whether today's Daily can be missed without the streak
-## getting any shorter: tomorrow it would forgive today, as long as no other day in the last
-## week was forgiven.
+## getting any shorter: tomorrow it would forgive today, as long as this week's free miss is
+## still unused.
 static func streak_safe(cfg: ConfigFile) -> bool:
 	return official_used(cfg) or _count_streak(cfg, 0) >= streak(cfg)
 

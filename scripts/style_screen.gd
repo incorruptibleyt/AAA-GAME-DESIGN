@@ -447,7 +447,9 @@ func _show_preview() -> void:
 				_note.label_settings.font_color = BAZAAR
 				return
 			if x.has("drop"):
-				_note.text = "Trying on: %s  ·  found in %s Bone Drops or the Bazaar" % [HeroStyle.item_label(_id, slot, key), str(Drops.TIERS[int(x.drop)].name).capitalize()]
+				# (hard-pass fix 2: the Bazaar never sells glows or held things)
+				_note.text = "Trying on: %s  ·  found in %s Bone Drops%s" % [HeroStyle.item_label(_id, slot, key), str(Drops.TIERS[int(x.drop)].name).capitalize(),
+					"" if slot in Bazaar.NOT_SOLD else " or the Bazaar"]
 				_note.label_settings.font_color = Drops.TIERS[int(x.drop)].color.lightened(0.3)
 				return
 			var lv := HeroStyle.item_level(_id, slot, key)

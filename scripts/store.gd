@@ -264,7 +264,7 @@ func _on_details(r: Dictionary) -> void:
 
 ## Version 279: the Pass's offers from Google Play. The plain one sets `price`; a
 ## discounted one (the Early Access Deal, set up in Play Console with an end date) sets
-## `deal`, and `price` becomes the deal's price.
+## `deal` (its own price in deal.price; `price` keeps the full one).
 func _read_offers(offers: Array) -> void:
 	var base := {}
 	var best := {}
@@ -293,7 +293,11 @@ func _read_offers(offers: Array) -> void:
 	deal = {"pct": _offer_cut(best), "price": str(best.get("formatted_price", "")), "full": full,
 		"end_ms": end, "option": str(best.get("purchase_option_id", "")) if best.get("purchase_option_id") != null else "",
 		"offer": str(best.get("offer_id", "")) if best.get("offer_id") != null else ""}
-	price = str(deal.price)
+	# Hard-pass fix 2: `price` stays the full price. Every price label asks deal_now() first,
+	# so the deal's price goes the moment the deal ends (it used to stay on the buttons for
+	# up to an hour while Play charged the full price).
+	if price == "":
+		price = full
 	print("[store] Early Access Deal: %d%% off, %s (was %s), ends %d" % [deal.pct, deal.price, full, end])
 
 

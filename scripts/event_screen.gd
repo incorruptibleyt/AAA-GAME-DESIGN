@@ -943,7 +943,7 @@ func refresh(cfg: ConfigFile) -> void:
 		_road_sub.label_settings.font_color = GOLD.lightened(0.15)
 		_road_sub.label_settings.font_size = 17
 	elif ni < Events.road().size():
-		_road_sub.text = "Next prize: %s in %s %s" % [Events.step_text(Events.road()[ni]), Hud.thousands(int(Events.road()[ni].at) - s), Events.word("unit")]
+		_road_sub.text = "Next prize: %s in %s %s" % [Events.step_text(Events.step_for(cfg, ni)), Hud.thousands(int(Events.road()[ni].at) - s), Events.word("unit")]
 	else:
 		var bl := Events.bonus_line(cfg)
 		_road_sub.text = "Road walked! " + bl.left(1).to_upper() + bl.substr(1)
@@ -967,7 +967,7 @@ func refresh(cfg: ConfigFile) -> void:
 	# (v626: Frostfall's fold button said QUEEN HUNT over the Krampus Hunt)
 	_hunt_word = _hunt_head.text
 	_more_btn.text = _hunt_word + "  ·  CHAPTERS  " + ("-" if _more_btn.text.ends_with("-") else "+")
-	_hunt_text.text = "Straight to %s. Each tier pays once a day." % Events.word("foe", e)
+	_hunt_text.text = "Straight to %s. Each tier pays in full once a day, then a third." % Events.word("foe", e)   # (hard-pass fix 2: repeat wins pay a third, Events.record_hunt)
 	# Tiers: the open ones as rows, the locked ones in one line under them.
 	for c in _tiers.get_children():
 		_tiers.remove_child(c)
@@ -1367,7 +1367,7 @@ func _fill_road(cfg: ConfigFile) -> void:
 	if ready > 0:
 		_road_note.text = "%d prize%s ready to claim!" % [ready, "" if ready == 1 else "s"]
 	elif ni < Events.road().size():
-		_road_note.text = "Next prize: %s in %s %s" % [Events.step_text(Events.road()[ni]), Hud.thousands(int(Events.road()[ni].at) - s), Events.word("unit")]
+		_road_note.text = "Next prize: %s in %s %s" % [Events.step_text(Events.step_for(cfg, ni)), Hud.thousands(int(Events.road()[ni].at) - s), Events.word("unit")]
 	else:
 		var bl := Events.bonus_line(cfg)
 		_road_note.text = "Road walked! " + bl.left(1).to_upper() + bl.substr(1)

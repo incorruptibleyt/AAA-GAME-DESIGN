@@ -492,6 +492,10 @@ static func bonus_line(cfg: ConfigFile, e: Dictionary = {}) -> String:
 		e = ev()
 	var due := bonus_earned(cfg, e) - int(cfg.get_value(section(e), "bonus_given", 0))
 	if str(cfg.get_value(section(e), "bonus_day", "")) >= Curses.today():
+		# (hard-pass fix 2: on the last day there is no tomorrow; the ones still due are paid
+		# with the rest when the event closes, in settle)
+		if day(e) >= int(e.days):
+			return "more bonus %s pay out as the event ends" % word("caskets", e)
 		return "next bonus %s tomorrow" % word("casket", e)
 	if due > 0:
 		return "a bonus %s waits: win any %s" % [word("casket", e), word("unit", e)]
@@ -649,6 +653,12 @@ static func settle(cfg: ConfigFile) -> Dictionary:
 				prizes += 1
 		var n := caskets(cfg, e)
 		cfg.set_value(section(e), "caskets", 0)
+		# Hard-pass fix 2: bonus caskets earned but held back by the one-a-day rule were lost
+		# at the end; they pay as unopened ones do.
+		var due := maxi(0, bonus_earned(cfg, e) - int(cfg.get_value(section(e), "bonus_given", 0)))
+		if due > 0:
+			cfg.set_value(section(e), "bonus_given", int(cfg.get_value(section(e), "bonus_given", 0)) + due)
+			n += due
 		coins += n * 20   # v218: was 50, with the casket coins halved
 		if prizes + n > 0:
 			return {"name": e.name, "coins": coins, "prizes": prizes, "caskets": n, "casket": word("casket", e), "casket_n": word("caskets", e)}

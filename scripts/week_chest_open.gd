@@ -27,7 +27,7 @@ var _rays_a := 0.0
 var _turn := 0.0
 
 
-func _init(coins: int, cfg: ConfigFile) -> void:
+func _init(coins: int, cfg: ConfigFile, week := "") -> void:
 	color = Color(0.02, 0.01, 0.04, 0.0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -41,10 +41,11 @@ func _init(coins: int, cfg: ConfigFile) -> void:
 	col.add_theme_constant_override("separation", 12)
 	add_child(col)
 	col.add_child(Hud.label("WEEK CHEST", 46, GOLD))
-	col.add_child(Hud.label("Five Dailies this week. It's open!", 19, Color(0.95, 0.9, 0.82)))
+	var past := week != "" and week != WeekChest.monday()
+	col.add_child(Hud.label("Five Dailies %s. It's open!" % ("last week" if past else "this week"), 19, Color(0.95, 0.9, 0.82)))
 	var strip := WeekChest.Strip.new()
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.show_week(cfg)
+	strip.show_week(cfg, week)   # (hard-pass fix 2: the week that filled it, not the new one)
 	var srow := HBoxContainer.new()
 	srow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	srow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -129,7 +130,7 @@ func _init(coins: int, cfg: ConfigFile) -> void:
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(b)
 		bcol.add_child(row)
-	bcol.add_child(Hud.label("A new week starts on Monday.", 15, Color(0.75, 0.72, 0.8)))
+	bcol.add_child(Hud.label(WeekChest.new_week_text() + ".", 15, Color(0.75, 0.72, 0.8)))
 	bcol.modulate.a = 0.0
 	col.add_child(bcol)
 	_buttons = bcol

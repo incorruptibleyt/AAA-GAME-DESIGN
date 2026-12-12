@@ -73,14 +73,26 @@ static func odds_rows(cfg: ConfigFile) -> Array:
 	return rows
 
 
+## A free Armory level a Legendary can still give (hard-pass fix 2: once all are maxed it
+## pays its coins only, and the odds stop promising one).
+static func free_upgrade_left(cfg: ConfigFile) -> bool:
+	for u: Dictionary in Armory.LIST:
+		if u.id in FREE_LEVELS and Armory.level(cfg, u.id) < int(u.max):
+			return true
+	return false
+
+
 ## The lines under the odds table.
 ## (Version 582, review of 567 fix 10: "the odds footnote runs to 4 lines": now two short ones.)
 static func odds_notes(cfg: ConfigFile) -> String:
 	# (v693, review of 686 fix 2: it wrapped to 3 lines, "level" alone on the last, and one
 	# more "level" on screen; the Armory's word is "upgrade")
-	var lines := ["Epic: 1 in 3 a Lucky Start  ·  Legendary: a free upgrade"]
+	# (hard-pass fix 2: the COINS column read as paid on top; a look, a Lucky Start or a free
+	# upgrade comes in place of them, and the lines say so)
+	var lines := ["Instead of coins: Epic 1 in 3 a Lucky Start, Legendary a free upgrade" if free_upgrade_left(cfg)
+		else "Instead of coins: Epic 1 in 3 a Lucky Start"]
 	if found_looks(cfg) < all_looks():
-		lines.append("A new look within %d drops  ·  %d of %d looks found" % [PITY, found_looks(cfg), all_looks()])
+		lines.append("A new look (no coins) within %d drops  ·  %d of %d found" % [PITY, found_looks(cfg), all_looks()])
 	else:
 		lines.append("All %d looks found" % all_looks())
 	return "\n".join(lines)
@@ -95,7 +107,7 @@ static func odds_text(cfg: ConfigFile) -> String:
 		if not missing_looks(cfg, i).is_empty() and int(LOOK_CHANCE[i]) > 0:
 			extra = "  ·  look %d%%" % roundi(LOOK_CHANCE[i] * 100.0 / 12.0)
 		lines.append("%s  %d%%  ·  %s coins%s" % [str(t.name).capitalize(), int(t.weight), Hud.thousands(int(t.coins)), extra])
-	lines.append("Epic: 1 in 3 gives a Lucky Start. Legendary: a free Armory upgrade.")
+	lines.append("Epic: 1 in 3 gives a Lucky Start instead of coins. Legendary: a free Armory upgrade instead.")
 	if found_looks(cfg) < all_looks():
 		lines.append("A new look is certain after %d drops in a row without one." % PITY)
 	lines.append("Looks found: %d of %d. Drops can't be bought; a missing look may turn up in the Bazaar." % [found_looks(cfg), all_looks()])

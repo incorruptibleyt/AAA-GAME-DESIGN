@@ -68,7 +68,9 @@ static func hold_replayed(coins: int) -> int:
 	var take := mini(coins, int(data.get("banked", data.run_coins)) - int(data.run_coins))
 	if take <= 0:
 		return coins
-	data.held = int(data.get("held", 0)) + take
+	# Hard-pass fix 2: set, not added. They are the same room's coins each launch (picked up
+	# again in the replay, then held again), so adding made every relaunch one more copy.
+	data.held = maxi(int(data.get("held", 0)), take)
 	data.banked = data.run_coins
 	write(data)
 	return coins - take
@@ -76,6 +78,18 @@ static func hold_replayed(coins: int) -> int:
 
 static func held() -> int:
 	return int(read().get("held", 0))
+
+
+## Hard-pass fix 2: the coins to give back when the saved run ends without its room being
+## played through (quit, a fall, its event over): the held ones, less any picked up again in
+## the replay so far (`run_coins_now`, the run's coins; -1 at the title, where none were).
+static func give_back(run_coins_now := -1) -> int:
+	var data := read()
+	var h := int(data.get("held", 0))
+	if h <= 0:
+		return 0
+	var again := 0 if run_coins_now < 0 else maxi(0, run_coins_now - int(data.get("run_coins", 0)))
+	return maxi(0, h - again)
 
 
 static func hero_state(h: Hero) -> Dictionary:

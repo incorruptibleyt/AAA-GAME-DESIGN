@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11q"
+const BUILD := "2026-12-11r"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -346,6 +346,8 @@ var _race_room_t := 0.0
 var _race_note := ""
 ## The title's WELCOME BACK line (set at launch by _welcome_back, kept while the drop waits).
 var _welcome_note := ""
+## Hard-pass fix 2: "Kept from yesterday's chest" on the title, for this launch.
+var _kept_note := ""
 var _race_ghost: RivalGhost   # the rival, seen, while it's in your room (rival_ghost.gd)
 var _race_lead := 0        # who leads on the track: 1 you, -1 the rival, 0 not yet said
 var _race_lead_t := 0.0    # race time of the last lead callout
@@ -741,8 +743,12 @@ const WELCOME_DAYS := 3
 const WELCOME_EVERY_DAYS := 7
 
 
+## The save's latest day as the game started (read in _setup before any write).
+var _seen_day := 0
+
+
 func _welcome_back(cfg: ConfigFile) -> void:
-	var seen := int(cfg.get_value(TrustClock.SECTION, "latest_day", 0))
+	var seen := _seen_day if _seen_day > 0 else int(cfg.get_value(TrustClock.SECTION, "latest_day", 0))
 	if seen <= 0 or not bool(cfg.get_value("stats", "first_run_done", false)):
 		return
 	var now := TrustClock.guard_day(Curses.day_start_now())
@@ -847,6 +853,14 @@ func hit_keeps_chain(e: Enemy, dealt: float) -> void:
 ## the hero, in its own colour: in the review's pictures it changed only as a small number
 ## in the corner, so nobody saw it climb.
 func _chain_grew(before: float) -> void:
+	# Ossuary: reaching Chain x2 refills the Bone Ward, as its card says. Hard-pass fix 2: it
+	# gave one charge, and only when a kill took the chain there (never a perfect dash or a
+	# boss blow, the way most boss fights reach it).
+	var oss := Upgrades.num("ossuary")
+	if hero and not hero.dead and hero.perks.has("ossuary") and before < oss and chain >= oss and hero.ward < hero.ward_max:
+		hero.ward = hero.ward_max
+		Fx.magic(hero.center(), Color(0.8, 0.9, 1.0), 20)
+		hud.callout("WARD!", Color(0.85, 0.92, 1.0), true)
 	var step := floori(chain + 0.001)
 	if step < 2 or floori(before + 0.001) >= step:
 		return
@@ -932,6 +946,10 @@ func _wrap_then_setup() -> void:
 
 func _setup() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Hard-pass fix 2: the last day this phone played, read before anything writes the save
+	# (Telemetry's session note, a moment from now, stamps today into it, which hid every
+	# "Welcome back" gift on Play installs).
+	_seen_day = int(_load_save().get_value(TrustClock.SECTION, "latest_day", 0))
 	world = Node3D.new()
 	world.name = "World"
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -1119,6 +1137,10 @@ func _setup() -> void:
 		if bool(cfg.get_value("stats", "first_run_done", false)):
 			Drops.add(cfg)
 	_welcome_back(cfg)
+	# Hard-pass fix 2: a new day opens here, so a finished Today Chest left shut yesterday is
+	# opened for the player (Today._keep_unopened) and paid with this launch's save.
+	Today.goals(cfg)
+	_kept_note = Today.kept_line(cfg)
 	# Hero Mastery levels reached in a run the app was closed during (points are saved after
 	# every room, rewards at the end screen) are given now.
 	for h: Dictionary in Heroes.LIST:
@@ -1651,7 +1673,7 @@ func damage_scale() -> float:
 	var f := strength_floor()
 	# (Version 283, Tweaks report #2: +30% a floor more past floor 15, so the deep end stays
 	# deadly through danger instead of long fights.)
-	return (1.0 + 0.35 * (f - 1) + 0.15 * maxi(f - 5, 0) + 0.3 * maxi(f - 15, 0)) * (1.25 if _hourglass_out else 1.0) \
+	return (1.0 + 0.35 * (f - 1) + 0.15 * maxi(f - 5, 0) + 0.3 * maxi(f - 15, 0)) * (1.0 + Curses.num("hourglass", 2) / 100.0 if _hourglass_out else 1.0) \
 		* pow(1.0 + Loops.pct("blades"), _omen("blades")) * newcomer_mult() * heroic_mult()
 
 
@@ -4642,11 +4664,26 @@ func _end_to_title() -> void:
 		_back_to_title(true)
 
 
+## Hard-pass fix 2: coins held back at launch for a room CONTINUE would replay come back when
+## that saved run ends without the replay (RunSave.give_back); they used to be deleted.
+func _give_back_held(run_coins_now: int) -> void:
+	var back := RunSave.give_back(run_coins_now)
+	if back <= 0:
+		return
+	coins += back
+	hud.set_coins(coins)
+	var cfg := _load_save()
+	cfg.set_value("stats", "coins", coins)
+	write_save(cfg)
+	print("[coins] %d held coins given back (the saved run ended)" % back)
+
+
 func _back_to_title(keep_run := false) -> void:
 	_set_state(State.TRANSITION)
 	_save_coins()
 	var mastery_note := _give_mastery_on_title()   # before the hero is made again, in a new color
 	if not keep_run and not _side_run():
+		_give_back_held(run_coins)
 		RunSave.clear()
 	_free_end = false
 	await _fade(0.0, 1.0, 0.4)
@@ -5278,7 +5315,7 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	_boss_room_won = false
 	_boss_lost = 0.0
 	_hourglass_out = false
-	_hourglass_left = Curses.HOURGLASS_BOSS if index == _run.size() - 1 else Curses.num("hourglass")
+	_hourglass_left = Curses.num("hourglass", 1) if index == _run.size() - 1 else Curses.num("hourglass")
 	hud.set_timer(_hourglass_left if spawn_enemies and curses.has("hourglass") else -1.0)
 	# Version 425 (re-review of v420, fix 8): each combat room takes one of three plans (an
 	# open hall, an aisle of low walls, a shrine in the middle), so a floor's rooms differ.
@@ -5619,6 +5656,7 @@ func _continue_run() -> void:
 	var ev := str(s.get("event", ""))
 	if _event_save_stale(s):
 		# The event ended while the title was up: its run can't go on.
+		_give_back_held(-1)
 		RunSave.clear()
 		hud._title_continue.visible = false
 		hud.tip("%s That run ended with it." % Events.word("over"), 4.0)
@@ -6074,13 +6112,10 @@ func on_enemy_died(e: Enemy) -> void:
 	if hero and not hero.dead and hero.perks.has("hot_links") and chain >= Upgrades.num("hot_links") - 0.01:
 		hero.hasten_dash(Upgrades.pct("hot_links", 1))   # Hot Links (round-2 fix 5): the Chain feeds the dash
 	_feat_check()
-	# Ossuary: hitting Chain x2 recharges a Bone Ward.
-	if hero and hero.perks.has("ossuary") and before < Upgrades.num("ossuary") and chain >= Upgrades.num("ossuary") and hero.ward < hero.ward_max:
-		hero.ward += 1
-		Fx.magic(hero.center(), Color(0.8, 0.9, 1.0), 20)
-		hud.callout("WARD!", Color(0.85, 0.92, 1.0), true)
 	hud.show_chain(chain)
 	_chain_grew(before)
+	if hero and not hero.dead:
+		hero.harvest_kill()   # (hard-pass fix 2: after the kill's Chain step, so the kill that reaches x2 heals)
 	# Version 574 (review of 567, fix 2): the chain you can see, kill to kill (kill_chain.gd).
 	# (Version 663, re-review of 662: a Shield Slam killing a pack threw a chain between every
 	# two of its kills, all round the Knight, a heap of white links that read as "0000" over
@@ -6971,6 +7006,7 @@ func on_hero_died() -> void:
 		return
 	_set_state(State.DEAD)
 	if not _side_run():
+		_give_back_held(run_coins)
 		RunSave.clear()
 	var brave := _brave_coins()
 	if brave > 0:
@@ -7139,6 +7175,7 @@ static func write_save(cfg: ConfigFile) -> void:
 		cfg.erase_section("saved")
 	cfg.set_value("saved", "complete", true)
 	_merge_records(cfg)
+	Today.settle_kept(cfg)   # (hard-pass fix 2: a Today Chest kept at the reset pays with this save)
 	TrustClock.note(cfg, Curses.day_start_now())
 	var tmp := SAVE_PATH + ".tmp"
 	if cfg.save(tmp) != OK:
@@ -7217,7 +7254,8 @@ func _open_records() -> void:
 		["Runs played", Hud.thousands(maxi(roundi(record(cfg, "runs")), int(cfg.get_value("stats", "wins", 0))))],
 		["Skeletons destroyed", Hud.thousands(roundi(record(cfg, "kills")))],
 		["Time in the crypt", _long_time(record(cfg, "time"))],
-		["Best combo", "x%d" % combo if combo > 0 else "-"],
+		# (hard-pass fix 2: kills in a row, not a multiplier: no "x" beside the Bone Chain's)
+		["Most kills in a row", Hud.thousands(combo) if combo > 0 else "-"],
 		# (759 review fix 4) the longest Bone Chain, kept for the Feats since version 160
 		["Best Bone Chain", "x%.1f" % (Feats.best(cfg, "chain") / 10.0) if Feats.best(cfg, "chain") > 10 else "-"],
 		["Perfect dashes", Hud.thousands(perfect)],
@@ -9275,9 +9313,10 @@ func _show_daily() -> void:
 	# (round-2 Archero 2 review fix 3: "the Week Chest's payoff is a thin banner") a full chest
 	# opens here, for real
 	if WeekChest.reveal_waiting(cfg):
+		var wk := str(cfg.get_value(WeekChest.SECTION, WeekChest.REVEAL, ""))
 		WeekChest.reveal_done(cfg)
 		write_save(cfg)
-		hud.open_week_chest(WeekChest.COINS, func() -> void: _open_drops())
+		hud.open_week_chest(WeekChest.COINS, func() -> void: _open_drops(), wk)
 
 
 ## "\nFrostfall begins in 10h 17m" / "\nFrostfall: 6d 4h left" (once events show on the title).
@@ -9924,6 +9963,10 @@ func title_goal() -> String:
 		lines.append(_welcome_note)
 	else:
 		_welcome_note = ""
+	if _kept_note != "" and Today.kept_line(cfg) != "":
+		lines.append(_kept_note)
+	else:
+		_kept_note = ""
 	var fresh := unlock_note(cfg)
 	if fresh != "":
 		lines.append(fresh)
@@ -9952,7 +9995,7 @@ func title_goal() -> String:
 		var goal := next_goal()
 		if goal != "":
 			lines.append(goal)
-	if _welcome_note != "" and lines.size() > 2:
+	if (_welcome_note != "" or _kept_note != "") and lines.size() > 2:
 		lines = lines.slice(0, 2)   # (the welcome line never pushes the title to three lines)
 	return "\n".join(lines)
 

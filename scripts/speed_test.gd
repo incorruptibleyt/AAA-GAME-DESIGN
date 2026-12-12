@@ -300,11 +300,12 @@ func _show(r: Dictionary, before: Dictionary) -> void:
 		var good: bool = r.steady >= 0.85
 		col.add_child(Hud.label("%d FPS" % roundi(r.fps), 64, Color(0.55, 1.0, 0.6) if good else Color(1, 0.75, 0.4)))
 		col.add_child(Hud.label(verdict(r), 30, Color(1, 0.93, 0.8)))
+		# (hard-pass fix 2: plain words; "Slowest 1% of frames" read like a developer tool)
 		var lines := [
-			"Slowest 1%% of frames: %d FPS" % roundi(r.low1),
-			"Frames on time: %d%%" % roundi(r.steady * 100.0),
+			"In the busiest moments: %d FPS" % roundi(r.low1),
+			"Smooth %d%% of the time" % roundi(r.steady * 100.0),
 			"Bone Crypt %d · Ember %d · Glowcap %d FPS" % r.rooms,
-			"Graphics: %s · memory %d MB" % [r.graphics, r.mem],
+			"Graphics: %s · uses %d MB" % [r.graphics, r.mem],
 		]
 		if not before.is_empty():
 			lines.append("Last test (build %s, %s): %d FPS" % [before.build, before.graphics, roundi(before.fps)])

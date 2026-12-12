@@ -145,12 +145,21 @@ static func short_line(cfg: ConfigFile, date := "") -> String:
 	return "Week Chest %d/%d days" % [count(cfg, date), NEED]
 
 
+## "A new week starts in 3d 4h" (hard-pass fix 2: it said "on Monday", but the week turns with
+## the Daily at 07:00 UTC, which is Sunday evening in the Americas).
+static func new_week_text() -> String:
+	var left := Curses.seconds_left() + (6 - today_index()) * 86400
+	if left >= 86400:
+		return "A new week starts in %dd %dh" % [left / 86400, (left % 86400) / 3600]
+	return "A new week starts in %dh %02dm" % [left / 3600, (left % 3600) / 60]
+
+
 ## What the strip on the Daily screen says when tapped.
 static func tip(cfg: ConfigFile, date := "") -> String:
 	if opened(cfg, date):
-		return "Week Chest opened! A new week starts on Monday."
+		return "Week Chest opened! %s." % new_week_text()
 	if not reachable(cfg, date):
-		return "Week Chest: play the Daily on any %d days of a week. A new week starts on Monday." % NEED
+		return "Week Chest: play the Daily on any %d days of a week. %s." % [NEED, new_week_text()]
 	var lk := look(cfg, date)
 	if lk.size() == 2:
 		return "Week Chest: play the Daily on any %d days this week to win the %s, a Bone Drop and %d coins. Missed days are fine." % [NEED, look_name(Heroes.selected(cfg), lk), COINS]
@@ -213,22 +222,27 @@ class Strip extends Button:
 		col.add_child(_prize)
 		col.resized.connect(func() -> void: custom_minimum_size = col.get_combined_minimum_size())
 
-	func show_week(cfg: ConfigFile) -> void:
-		played = WeekChest.days(cfg)
-		today = WeekChest.today_index()
-		done = WeekChest.opened(cfg)
-		reach = WeekChest.reachable(cfg)
+	## `date`: a day of the week to show ("" = this week). Hard-pass fix 2: the opening screen
+	## shows the week that filled the chest, which may already be over (it showed the new
+	## week's empty days above the old week's prize).
+	func show_week(cfg: ConfigFile, date := "") -> void:
+		var past := date != "" and WeekChest.monday(date) != WeekChest.monday()
+		played = WeekChest.days(cfg, date)
+		today = 7 if past else WeekChest.today_index()
+		done = WeekChest.opened(cfg, date)
+		reach = past or WeekChest.reachable(cfg, date)
 		var n := played.count(true)
 		_caption.text = "WEEK CHEST: OPENED!" if done else ("WEEK CHEST: ANY %d DAYS" % WeekChest.NEED)
 		_count.text = "" if done else "%d/%d" % [mini(n, WeekChest.NEED), WeekChest.NEED]
 		_chest.modulate = Color(1, 1, 1, 1.0 if reach or done else 0.45)
 		# Round-4 review fix 2: the week's look stands where the chest was, named under the
 		# days, from Monday ("five Dailies pay less than one Today chest": now they win a look).
-		var lk: Array = [] if done else WeekChest.look(cfg)
+		var lk: Array = [] if done else WeekChest.look(cfg, date)
 		_prize.visible = lk.size() == 2
 		if lk.size() == 2:
 			var who := Heroes.selected(cfg)
-			_prize.text = "Wins the %s + a Bone Drop" % WeekChest.look_name(who, lk)
+			# (hard-pass fix 2: its coins too, which only the tap's tip named)
+			_prize.text = "Wins the %s, a Bone Drop + %d coins" % [WeekChest.look_name(who, lk), WeekChest.COINS]
 			var k := "%s/%s/%s" % [who, lk[0], lk[1]]
 			if k != _look_key:
 				_look_key = k

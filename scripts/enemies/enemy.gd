@@ -46,7 +46,7 @@ const ELITE_MOVES := {
 	"mender": {"tag": "MENDER", "word": "Mender", "col": Color(0.2, 1.0, 0.82),
 		"tip": "MENDER ELITE: heals the others. Kill it first!"},
 	"ward": {"tag": "WARDED", "word": "Warded", "col": Color(0.72, 0.88, 1.0),
-		"tip": "WARDED ELITE: its bubble stops 3 hits, then regrows."},
+		"tip": "WARDED ELITE: its bubble stops 3 hits and regrows twice."},   # (hard-pass fix 2: WARD_HITS, WARD_REGROWS; "then regrows" read as forever)
 }
 const ELITE_HEALTH := 2.2
 const ELITE_BODY := {"burst": Vector3(1.62, 1.1, 1.62), "fury": Vector3(1.62, 1.5, 1.62), "mender": Vector3(1.18, 1.3, 1.18)}

@@ -951,7 +951,7 @@ func _cast_special() -> void:
 ## share of a plain skeleton's health comes off with the blow (Enemy.special_share), so each
 ## special finishes a normal pack: the Slam and the great rock at once, the Whirlwind with its
 ## last blast, the Volley with its knives (volley_pin).
-func _special_hit(a: Actor, amount: float, from: Vector3, push: float, share := 0.0) -> void:
+func _special_hit(a: Actor, amount: float, from: Vector3, push: float, share := 0.0, throw := true) -> void:
 	var d := a.global_position - from
 	d.y = 0.0
 	var before := a.health
@@ -965,7 +965,7 @@ func _special_hit(a: Actor, amount: float, from: Vector3, push: float, share := 
 		_special_kill(a)
 	# Version 425 (re-review of v420, fix 7, "specials that hit"): the skeletons it hits fly
 	# up and back, and the first hit of each cast stops time for a blink with a hard shake.
-	if a is Enemy and not a.dead:
+	if a is Enemy and not a.dead and throw:
 		(a as Enemy).thrown(1.6 if hero_id != "barbarian" else 0.9)   # (v494, fix 5: higher, so the throw-back shows)
 	# (v484, review of 479 fix 5: no still showed a special land on anyone; every skeleton it
 	# hits now bursts white where it stands)
@@ -1517,7 +1517,11 @@ func _chain_slam() -> void:
 				if n[1] == a:
 					hooked = true
 			if hooked or a.global_position.distance_to(spot) < SLAM_HIT_R + a.body_r():
-				_special_hit(a, damage * 3.0, spot, 12.0, 1.0)
+				# Iron Cage (hard-pass fix 2: "chains the heap in place", yet the blow threw the
+				# heap apart before the hold began): with it the heap takes the blow where it
+				# lies, no push and no throw, and the ones left standing stay chained there.
+				var caged := perks.has("cage") and a is Enemy and not (a as Enemy).is_boss
+				_special_hit(a, damage * 3.0, spot, 0.0 if caged else 12.0, 1.0, not caged)
 				if perks.has("cage") and not a.dead and a is Enemy:
 					(a as Enemy).stagger(CAGE_TIME)
 					Fx.magic(a.center(), hero_col, 8)
@@ -2679,17 +2683,25 @@ func _whirl_fling() -> void:
 		Fx.skid(e.global_position, dir)
 
 
+## Bone Harvest, from Game.on_enemy_died once the kill's Chain step is in (hard-pass fix 2:
+## it ran before it, so the kill that took the Chain to x2 didn't heal). Version 213: 1% of
+## max health per kill per pick, up to 4% a room per pick (both on the card, from its "n").
+func harvest_kill() -> void:
+	if harvest_heal <= 0.0 or harvest_left <= 0.0 or Game.chain < Upgrades.num("harvest") - 0.001:
+		return
+	var picks := harvest_heal / 2.0   # (harvest_heal is 2 a pick, as saved runs keep it)
+	var h := minf(minf(max_health * Upgrades.pct("harvest", 1) * picks, harvest_left), max_health - health)
+	if h > 0.0:
+		harvest_left -= h
+		heal(h)
+
+
 ## Kill healing. Only what actually heals is taken from the room's allowance, so kills at
 ## full health don't use it up (three Bone Harvests used to heal about 13 a floor).
 func on_kill() -> void:
 	var missing := max_health - health
 	var amount := minf(minf(heal_on_kill, kill_heal_left), missing)
 	kill_heal_left -= amount
-	if Game.chain >= Upgrades.num("harvest") and harvest_left > 0.0:
-		# Version 213: 1% of max health per kill per pick (a flat 2 was nothing deep down).
-		var h := minf(minf(max_health * 0.005 * harvest_heal, harvest_left), missing - amount)
-		harvest_left -= h
-		amount += h
 	if amount > 0.0:
 		heal(amount)
 
@@ -4252,9 +4264,9 @@ func can_be_snared() -> bool:
 ## Refills Bone Ward and the healing allowances at the start of each room.
 func new_room() -> void:
 	ward = ward_max
-	harvest_left = max_health * 0.02 * harvest_heal   # harvest_heal is 2 per pick
+	harvest_left = max_health * Upgrades.pct("harvest", 2) * harvest_heal / 2.0   # harvest_heal is 2 per pick
 	kill_heal_left = max_health * 0.04 * heal_on_kill   # heal_on_kill: 2 for the Barbarian
-	siphon_left = max_health * 0.12 * perks.get("siphon", 0)
+	siphon_left = max_health * Upgrades.pct("siphon", 1) * perks.get("siphon", 0)   # (the card's "up to")
 	_orbit_next.clear()
 
 

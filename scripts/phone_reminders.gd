@@ -3,7 +3,7 @@ class_name PhoneReminders
 ## player says yes (asked once, after a boss win that isn't the tutorial's, or in Settings).
 ## At most one a day, in the evening, for the next week:
 ##   - the Blood Moon begins, a new chapter opens, the last day,
-##   - "your N-day Daily streak ends tonight" when today's Daily isn't played yet,
+##   - "your N-day Daily streak ends tonight" on the day missing the Daily would end it,
 ##   - otherwise a gentle "the Daily Crypt is ready" 1, 3 and 7 days after the last visit.
 ## The list is rebuilt every time the game opens or goes to the background, so it always
 ## counts from the last visit. The Android side lives in android_plugins/PlayUpdate
@@ -132,13 +132,18 @@ static func build(cfg: ConfigFile, now: int) -> Array:
 			by_day[_local_day(wat)] = {"at": wat, "title": "One more Daily opens your Week Chest",
 				"text": ("Play today's Daily Crypt to win the %s, a Bone Drop and %d coins." % [WeekChest.look_name(Heroes.selected(cfg), wlk), WeekChest.COINS]) if wlk.size() == 2
 					else "Play today's Daily Crypt for a Bone Drop and %d coins." % WeekChest.COINS}
-	# A Daily streak that ends tonight.
+	# A Daily streak that ends tonight. Hard-pass fix 2: set for the day it really would end
+	# (the first day the week's free miss is already used), not only for today: the list is
+	# made when the game opens or closes, and the day that mattered was one nobody opened it.
 	var streak := Curses.streak(cfg)
-	if streak >= 2 and not Curses.official_used(cfg) and not Curses.streak_safe(cfg):   # (round 3 fix 3: a day it would forgive isn't the end)
-		var at := _local_at(now, 0, STREAK_HOUR)
-		# The Daily day ends at 07:00 UTC; only while today's can still be played.
-		var day_end := Curses._unix(Curses.today()) + (24 + Curses.DAY_START_HOURS) * 3600
-		if at > now + 600 and at < day_end - 1800 and not by_day.has(_local_day(at)):
+	var last := Curses.streak_last_chance(cfg, DAYS_AHEAD) if streak >= 2 else -1
+	if last >= 0:
+		# That Daily day runs 07:00 UTC to 07:00 UTC: 19:00 local inside it.
+		var day_start := Curses._unix(Curses.today(last)) + Curses.DAY_START_HOURS * 3600
+		var at := _local_at(day_start, 0, STREAK_HOUR)
+		if at < day_start + 1800:
+			at += 86400
+		if at > now + 600 and at < day_start + 86400 - 1800:
 			by_day[_local_day(at)] = {"at": at, "title": "Your %d-day streak ends tonight" % streak,
 				"text": "Play today's Daily Crypt to keep it going."}
 	# 3. Come back: 1, 3 and 7 days after this visit, when nothing else is on that day.
@@ -151,7 +156,12 @@ static func build(cfg: ConfigFile, now: int) -> Array:
 		var at := _local_at(now, int(COME_BACK[i]), EVENING)
 		var d := _local_day(at)
 		if not by_day.has(d):
-			by_day[d] = {"at": at, "title": come[i][0], "text": come[i][1]}
+			var c: Array = come[i]
+			# (hard-pass fix 2: never "Today's Daily is ready" for a Daily already played, as
+			# where the Daily turns over in the evening and the player was up late)
+			if i == 0 and Curses.official_used(cfg, Time.get_date_string_from_unix_time(at - Curses.DAY_START_HOURS * 3600)):
+				c = come[1]
+			by_day[d] = {"at": at, "title": c[0], "text": c[1]}
 	var days := by_day.keys()
 	days.sort()
 	var out := []

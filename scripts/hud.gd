@@ -3013,6 +3013,7 @@ func _build_title() -> void:
 	# under the menu (its 7 taps for a test phone with it).
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 40)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE   # (hard-pass fix 2: it sat over the lower edge of SETTINGS and REWARDS and ate their taps)
 	top.add_child(gap)
 	_title_gap = gap
 	_title_logo = logo_rect()
@@ -3500,8 +3501,13 @@ func show_records(v: bool, rows := [], note := "", heroes := []) -> void:
 		var nm := label(str(h.name), 21, Color(1.0, 0.94, 0.84), HORIZONTAL_ALIGNMENT_LEFT)
 		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
 		words.add_child(nm)
-		var sub := label(str(h.get("sub", "")), 15, Color(0.75, 0.72, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
-		sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+		# (hard-pass fix 2: "Barbarian · Mastery 7 · boss beaten" ran the row off a 720 px
+		# screen; it wraps to a second line instead, only between its parts)
+		var parts := []
+		for part: String in str(h.get("sub", "")).split(" · "):
+			parts.append(part.replace(" ", "\u00a0"))
+		var sub := label("\u00a0· ".join(parts), 15, Color(0.75, 0.72, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
+		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.add_child(sub)
 		row.add_child(words)
 		for k: String in ["score", "floor"]:
@@ -3593,6 +3599,9 @@ func refresh_today() -> void:
 		("Inside: %d coins and a Bone Drop" % Today.CHEST_COINS if ready else \
 		"Finish all 3 to open it: %d coins and a Bone Drop" % Today.CHEST_COINS)
 	_today_clock.text = "New goals in %s" % _clock_text(Curses.seconds_left())
+	var kept := Today.kept_line(cfg)   # (hard-pass fix 2: a chest left shut is opened at the reset)
+	if kept != "" and not opened:
+		_today_clock.text = kept + "\n" + _today_clock.text
 
 
 func _today_card(g: Dictionary, done: bool, progress: String, k: float) -> Control:
@@ -5154,15 +5163,20 @@ func show_pass(v: bool, owned := false, price := "", status := "") -> void:
 		if Store.instance:
 			Store.instance.cancel_wait()
 		return
+	# (hard-pass fix 2: only the heroes this player hasn't hired yet; it said "saves 600
+	# coins" to players who had bought them all)
 	var coins_of_heroes := 0
+	var hcfg := Game._load_save()
 	for h: Dictionary in Heroes.LIST:
-		coins_of_heroes += int(h.cost)
+		if not Heroes.unlocked(hcfg, str(h.id)) and not Heroes.pass_only(str(h.id)):
+			coins_of_heroes += int(h.cost)
 	# (v608, review of 598 fix 10: "the Crypt Pass is paragraph after paragraph": one line each)
 	_pass_tiles[0].text = "for every hero"
 	_pass_tiles[1].text = "replay any time"
 	_pass_tiles[2].text = "up to Curse\u00a0Level\u00a0%d" % Curses.max_level()   # (v693: one "level" name)
 	# (v729: the Pass's own fifth hero leads)
-	_pass_more.text = "+ Hollis, the 5th hero\n+ every other hero unlocked (saves %s coins)" % Hud.thousands(coins_of_heroes)
+	_pass_more.text = ("+ Hollis, the 5th hero\n+ every other hero unlocked (saves %s coins)" % Hud.thousands(coins_of_heroes)) if coins_of_heroes > 0 \
+		else "+ Hollis, the 5th hero\n+ Daily Crypt practice runs"
 	# v220 (v219 review): the event perks while an event runs.
 	if not Events.current().is_empty():
 		_pass_more.text = "+ Hollis + all 4 heroes\nEvent look: the %s" % Events.word("pass_set")
@@ -5563,8 +5577,8 @@ var _daily_next_text := ""
 
 ## (round-2 Archero 2 review fix 3) a full Week Chest opens over the Daily screen; its button
 ## opens the Bone Drop it held (`on_drop`).
-func open_week_chest(coins: int, on_drop: Callable) -> void:
-	var o := WeekChestOpen.new(coins, Game._load_save())
+func open_week_chest(coins: int, on_drop: Callable, week := "") -> void:
+	var o := WeekChestOpen.new(coins, Game._load_save(), week)
 	o.open_drop.connect(func() -> void:
 		show_daily(false)
 		on_drop.call())
@@ -6246,7 +6260,7 @@ func _show_build_line(note := "") -> void:
 	# (round-2 Archero 2 review: "the pause screen shows Install 115a10d0 to players") the
 	# install code, for crash reports, shows once the build line is tapped, or on a test phone
 	var code := dev or note != "" or _build_taps > 0
-	_pause_build.text = "Build %s%s%s%s" % [Game.BUILD, ("  ·  Install " + Telemetry.install_id(cfg)) if code else "", "  ·  TEST PHONE" if dev else "", "  ·  " + note if note != "" else ""]
+	_pause_build.text = "Build %s%s%s%s" % [Game.BUILD, ("  ·  Install " + Telemetry.install_id(cfg)) if code else "", "  ·  Tester phone" if dev else "", "  ·  " + note if note != "" else ""]
 
 
 ## 7 taps on the build line, each within 1.5 s of the last, switch the test-phone mark.
@@ -6261,9 +6275,10 @@ func _on_build_tap(e: InputEvent) -> void:
 		_build_taps = 0
 		var on := Telemetry.toggle_dev()
 		print("[telemetry] test phone mark %s" % ("on" if on else "off"))
-		_show_build_line("reports say dev=1" if on else "mark removed")
+		# (hard-pass fix 2: player words, not "dev=1")
+		_show_build_line("marked as a tester phone" if on else "tester mark removed")
 	elif _build_taps >= 4:
-		_show_build_line("%d more" % (7 - _build_taps))
+		_show_build_line("%d more taps for the tester mark" % (7 - _build_taps))
 	else:
 		_show_build_line()
 
@@ -8328,9 +8343,11 @@ func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = n
 		if combo.visible:
 			# hung over the card's top edge, above the band; two lines if one is too wide
 			# (759 review fix 5: "UNLOCKS OSSUARY" was jargon: it opens a combo card)
-			combo.text = "★ OPENS COMBO: %s" % Upgrades.title_of(syn).to_upper()
+			# (hard-pass fix 2: one name for one thing: the gold card it opens is a SYNERGY
+			# everywhere else, and "combo" was also the Records kill streak)
+			combo.text = "★ OPENS SYNERGY: %s" % Upgrades.title_of(syn).to_upper()
 			if combo.get_minimum_size().x > CARD_SIZE.x + 6:
-				combo.text = "★ OPENS COMBO\n%s" % Upgrades.title_of(syn).to_upper()
+				combo.text = "★ OPENS SYNERGY\n%s" % Upgrades.title_of(syn).to_upper()
 			combo.size = combo.get_minimum_size()
 			combo.position = Vector2((CARD_SIZE.x - combo.size.x) * 0.5, 8 - combo.size.y)
 			combo.pivot_offset = combo.size * 0.5
@@ -9681,7 +9698,7 @@ func _fill_shop(rows: Array, coins: int) -> void:
 	_shop_title.text = "LEGEND VAULT" if legends else ("BONE BAZAAR" if bazaar else "ARMORY")
 	_shop_title.label_settings.font_color = Legends.GOLD if legends else (BAZAAR_AMBER if bazaar else Color(1, 0.85, 0.55))
 	_shop_sub.text = "Legendary looks. Bought once, worn by every hero." if legends else \
-			(("%s  ·  %s" % ["Three looks and a deal a day" if _has_back_room(rows) else "Three new looks a day", Bazaar.refresh_text()]) if bazaar \
+			(("%s  ·  %s" % ["Three looks a day, a deal a week" if _has_back_room(rows) else "Three new looks a day", Bazaar.refresh_text()]) if bazaar \
 			else ("New blessings for your runs. Buy each one once." if vault else "Upgrades bought here last forever."))
 	if bazaar:
 		var cfg := Game._load_save()

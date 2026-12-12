@@ -70,6 +70,7 @@ static func goals(cfg: ConfigFile, day := "") -> Array:
 
 
 static func _new_day(cfg: ConfigFile, day: String) -> void:
+	_keep_unopened(cfg)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("today" + day)
 	var pool := GOALS.filter(func(g: Dictionary) -> bool:
@@ -85,6 +86,58 @@ static func _new_day(cfg: ConfigFile, day: String) -> void:
 	cfg.set_value(SECTION, "have", {})
 	cfg.set_value(SECTION, "paid", [])
 	cfg.set_value(SECTION, "chest", false)
+
+
+## Hard-pass fix 2 ("never take what a player earned"): the reset used to wipe a finished
+## Today Chest that wasn't opened. Now it is opened for the player: its Bone Drop goes into
+## the same save at once, and its coins wait in "kept" until that save is written
+## (Game.write_save calls settle_kept), so a copy of the save that is only read, never
+## written, can't pay twice.
+static var _kept_days: Array[String] = []   # old days whose coins this session already paid
+
+
+static func _keep_unopened(cfg: ConfigFile) -> void:
+	var old := str(cfg.get_value(SECTION, "day", ""))
+	if old == "" or bool(cfg.get_value(SECTION, "chest", false)):
+		return
+	var list: Array = cfg.get_value(SECTION, "goals", [])
+	var h: Dictionary = cfg.get_value(SECTION, "have", {})
+	if list.size() < COUNT:
+		return
+	for g: Dictionary in list:
+		if int(h.get(str(g.id), 0)) < int(g.need):
+			return
+	var paid := _kept_days.has(old)   # (a stale copy of a save already written: no second pay)
+	cfg.set_value(SECTION, "kept", {"day": old, "coins": CHEST_COINS, "paid": paid})
+	if not paid:
+		Drops.add(cfg)
+	print("[today] the %s chest wasn't opened: kept for the player (+%d coins, +1 Bone Drop)" % [old, CHEST_COINS])
+
+
+## Pays the kept chest's coins into `cfg` and Game.coins, once (from Game.write_save).
+static func settle_kept(cfg: ConfigFile) -> void:
+	var k: Dictionary = cfg.get_value(SECTION, "kept", {})
+	if k.is_empty() or bool(k.get("paid", false)):
+		return
+	k = k.duplicate()
+	k.paid = true
+	cfg.set_value(SECTION, "kept", k)
+	var n := int(k.get("coins", 0))
+	if not _kept_days.has(str(k.day)):
+		_kept_days.append(str(k.day))
+		cfg.set_value("stats", "coins", int(cfg.get_value("stats", "coins", 0)) + n)
+		Game.coins += n
+		if Game.hud:
+			Game.hud.set_coins(Game.coins)
+
+
+## "Kept from yesterday's chest: +250 coins + a Bone Drop", while the chest kept at the last
+## reset is yesterday's ("" otherwise).
+static func kept_line(cfg: ConfigFile) -> String:
+	var k: Dictionary = cfg.get_value(SECTION, "kept", {})
+	if k.is_empty() or str(k.get("day", "")) != Curses.today(-1):
+		return ""
+	return "Kept from yesterday's chest: +%d coins + a Bone Drop" % int(k.get("coins", CHEST_COINS))
 
 
 static func text_of(id: String, need: int) -> String:

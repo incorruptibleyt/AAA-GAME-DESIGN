@@ -61,7 +61,7 @@ const OUTFITS := {
 
 ## Each hero's own colours, for the Classic outfit's swatch on the Style screen.
 const CLASSIC_OUTFIT := {"rogue": Color(0.2, 0.4, 0.85), "knight": Color(0.85, 0.2, 0.25), "barbarian": Color(0.45, 0.36, 0.28), "mage": Color(0.45, 0.4, 0.7), "warden": Color(0.1, 0.45, 0.45)}
-const CLASSIC_TRIM := {"rogue": Color(0.6, 0.38, 0.25), "knight": Color(0.7, 0.72, 0.78), "barbarian": Color(0.4, 0.55, 0.65), "mage": Color(0.7, 0.15, 0.5), "warden": Color(0.85, 0.65, 0.25)}
+const CLASSIC_TRIM := {"rogue": Color(0.6, 0.38, 0.25), "knight": Color(0.7, 0.72, 0.78), "barbarian": Color(0.4, 0.55, 0.65), "mage": Color(0.6, 0.62, 1.0), "warden": Color(0.85, 0.65, 0.25)}   # (hard-pass fix 2: the Mage's was magenta, pink being danger only; now the periwinkle of the Mage's own trim, PLAIN_PART_DYE)
 
 ## Head looks. hat: keep the hero's own hat or helmet; borrow: wear another hero's;
 ## extras: a crown, horns or a halo.

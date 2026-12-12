@@ -28,7 +28,7 @@ const LIST := [
 	{"id": "bone_wings", "slot": "wings", "name": "Bone Wings", "price": 80000, "ready": true,
 		"text": "Bat-bone wings that beat hard as you dash."},
 	{"id": "gold_rush", "slot": "finisher", "name": "Gold Rush", "price": 100000, "ready": true,
-		"text": "Fallen skeletons burst into gold coins."},
+		"text": "Fallen skeletons burst in a shower of gold (a look: coins stay the same)."},
 	{"id": "star_steps", "slot": "steps", "name": "Stardust Steps", "price": 120000, "ready": true,
 		"text": "Each step leaves a star in a constellation."},
 	{"id": "mimic", "slot": "pet", "name": "Mimic", "price": 150000, "ready": true,
