@@ -1217,6 +1217,12 @@ func _drive(delta: float) -> void:
 						var side := (-tg.global_basis.z).cross(Vector3.UP).normalized()
 						var off := d.dot(side)
 						out = side * (signf(off) if absf(off) > 0.05 else 1.0)
+					elif tg._is_arc:
+						# (hard-pass fix 4b, the King's sweep: out of the wedge the short way,
+						# sideways past its nearer edge and away)
+						var aside := (-tg.global_basis.z).cross(Vector3.UP).normalized()
+						var aoff := d.dot(aside)
+						out = (aside * (signf(aoff) if absf(aoff) > 0.05 else 1.0) + out).normalized()
 					move += out * 2.5
 					if tg.duration - tg.elapsed < 0.3 and hero.dash_ready():
 						hero.dash(out)
@@ -1251,6 +1257,18 @@ func _drive(delta: float) -> void:
 					move += bs * way * (3.5 - bd.length()) * 1.5
 					if bd.length() < 1.8 and hero.dash_ready():
 						hero.dash(bs * way)
+		# Hard-pass fix 4b, the Sporemother's Choking Spores: get into the nearest clean circle.
+		if not Sporemother.clean_spots.is_empty():
+			var best := Vector3.INF
+			for c in Sporemother.clean_spots:
+				if best == Vector3.INF or c.distance_to(hero.global_position) < best.distance_to(hero.global_position):
+					best = c
+			var to_clean := best - hero.global_position
+			to_clean.y = 0.0
+			if to_clean.length() > 0.5:
+				move = to_clean.normalized() * 6.0
+			else:
+				move = Vector3.ZERO
 		if hero.snare_left > 0.0 and hero.dash_ready():
 			hero.dash(Vector3.RIGHT if randf() < 0.5 else Vector3.LEFT)
 		# v281, the Forgemaster: keep out of a swinging pendulum's strip, and step off its
@@ -1457,7 +1475,7 @@ func _drive(delta: float) -> void:
 					_snap_told = true
 					print("[autoplay] caught by a %s's bandage: dashing to snap it" % ("sand pharaoh" if a is SandPharaoh else "tomb mummy"))
 				break
-	if move.length() < 0.05 and not room.door_open:
+	if move.length() < 0.05 and not room.door_open and Sporemother.clean_spots.is_empty():
 		# No clear shot at anything? Walk towards the target until there is one.
 		var target := hero._pick_target()
 		if target and not room.clear_shot(hero.global_position, target.global_position):

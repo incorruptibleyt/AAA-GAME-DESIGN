@@ -3,6 +3,8 @@ extends Enemy
 ## The boss of every second floor. A floating sorcerer who never walks: it spins spirals
 ## of bolts, teleports (a red circle shows where it will appear), fires aimed volleys
 ## and raises archers. Faster and nastier below half health.
+## Hard-pass fix 4b: its own move, the Phylactery: it drives its soul gem into the floor and is
+## warded until the hero breaks it (Phylactery).
 
 const DISPLAY_NAME := "The Lich"
 
@@ -10,6 +12,11 @@ var _enraged := false
 var _started := false
 var _float_t := 0.0
 var _hidden := false
+## Its soul gem while one stands (hard-pass fix 4b), the bubble round it, and how long it
+## still reels after the gem broke.
+var _gem: Enemy
+var _ward: MeshInstance3D
+var _reel := 0.0
 
 
 ## In the free floors (2 and 4) the Lich is about 10% gentler: a little less health and
@@ -21,7 +28,7 @@ func _gentle() -> bool:
 
 func _setup() -> void:
 	is_boss = true
-	act_poses = {"spiral": ["Spellcast_Long", 0.4], "volleys": ["Spellcast_Shoot", 0.35], "raise": ["Spellcast_Summon", 0.45], "encore": ["Spellcast_Raise", 0.55]}   # (v684, review of 662 fix 6: its own wind-up per move: staff drawn back for the volleys, arms up to raise the dead)
+	act_poses = {"spiral": ["Spellcast_Long", 0.4], "volleys": ["Spellcast_Shoot", 0.35], "raise": ["Spellcast_Summon", 0.45], "encore": ["Spellcast_Raise", 0.55], "phylactery": ["Spellcast_Raise", 0.55]}   # (v684, review of 662 fix 6: its own wind-up per move: staff drawn back for the volleys, arms up to raise the dead)
 	act_col = GREEN
 	roar_sound = "roar_lich"
 	init_health(590.0 if _gentle() else 650.0)
@@ -61,7 +68,12 @@ func _near_start() -> void:
 
 
 func can_be_hit() -> bool:
-	return super.can_be_hit() and not _hidden
+	return super.can_be_hit() and not _hidden and not warded()
+
+
+## Its soul gem stands: nothing hurts it (hard-pass fix 4b).
+func warded() -> bool:
+	return is_instance_valid(_gem) and not _gem.dead
 
 
 func display_name() -> String:
@@ -79,6 +91,8 @@ func _think(hero: Hero, delta: float) -> void:
 		phase_two(GREEN, "blink", "Blink Volley")
 	_float_t += delta
 	visual.position.y = 0.35 + sin(_float_t * 2.0) * 0.15
+	if _ward:
+		_ward.visible = warded() and not _hidden   # (it blinks away with the Lich)
 	var to := hero.global_position - global_position
 	face(to, 4.0, delta)
 	stand(delta)
@@ -151,7 +165,13 @@ func _brain() -> void:
 			await _teleport()
 			await _wait(0.6)
 			continue
-		var moves := ["spiral", "teleport", "volleys", "raise"]
+		if _reel > 0.0:
+			# (its gem just broke: it reels, hittable and doing nothing, for a moment)
+			var r := _reel
+			_reel = 0.0
+			await _wait(r)
+			continue
+		var moves := ["spiral", "teleport", "volleys", "raise", "phylactery"]
 		if _enraged:
 			moves.append("blink")   # phase 2's own move
 		if returning():
@@ -169,6 +189,11 @@ func _brain() -> void:
 			"raise": await _raise()
 			"blink": await _blink_volley()
 			"encore": await _seeking_souls()
+			"phylactery":
+				if warded():
+					await _spiral()   # (one gem at a time: a bag drawn while one stands)
+				else:
+					await _phylactery()
 		await _wait((0.9 if _enraged else 1.4) - (ACT_PACE if acts else 0.0))
 
 
@@ -203,6 +228,100 @@ func _seeking_souls() -> void:
 		Sfx.play("cast", 0.5, 0.7)
 		await _wait(0.35)
 	await _wait(1.4)
+
+
+## Hard-pass fix 4b, the Lich's own move: the Phylactery. Its other moves were shared ones
+## (rings and fans of shots, a blink, raising the dead). It tears its soul gem out of its
+## chest and drives it into the floor out in the room, away from itself and near the hero;
+## while the gem stands the Lich is warded. Go and break it (Phylactery).
+func _phylactery() -> void:
+	var hero := Game.hero
+	if hero == null or Room.current == null:
+		return
+	Sfx.play(roar_sound, 0.6, 1.2)
+	Fx.magic(center() + Vector3.UP * 0.3, GREEN, 30)
+	# Where: open floor a few metres from the hero, never next to the Lich, and well inside
+	# what a phone's camera shows round the hero: no more than 3 m to either side of them (at
+	# 4.5 m it sat cut by the screen's edge) and level with them or a little beyond (below
+	# them it sat under the buttons).
+	var hp := hero.global_position
+	var spot := Vector3.INF
+	for tries in 40:
+		var c := Vector3(hp.x + randf_range(-3.0, 3.0), 0.0, hp.z + randf_range(-4.2, 0.6))
+		c.x = clampf(c.x, -3.6, 3.6)
+		c.z = clampf(c.z, -Room.HALF_L + 1.6, Room.HALF_L - 2.0)
+		c = Room.current.resolve_move(c, Vector3.ZERO, 0.8)
+		var dh := c.distance_to(hp)
+		if dh > 2.4 and dh < 4.8 and c.distance_to(global_position) > 3.2:
+			spot = c
+			break
+	if spot == Vector3.INF:
+		var side := 1.0 if hp.x < 0.0 else -1.0
+		spot = Room.current.resolve_move(hp + Vector3(side * 2.8, 0, -1.0), Vector3.ZERO, 0.8)
+	var mark := Telegraph.circle(spot, 1.1, 0.75, Callable())
+	mark.harmless = true   # (only shows where the gem comes down)
+	track(mark)
+	# The gem, torn out of its chest, flies over to the spot.
+	var bolt := Fx.flame(Room.current, Vector2(0.5, 0.7), center() + Vector3.UP * 0.3, true, true)
+	var tw := bolt.create_tween()
+	tw.tween_property(bolt, "global_position", spot + Vector3.UP * 1.2, 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(bolt.queue_free)
+	await _wait(0.75)
+	if not _alive():
+		return
+	_gem = Game.spawn_enemy("J", spot)
+	if _gem:
+		(_gem as Phylactery).lich = self
+		_ward_on()
+		if not Game.taught("boss_gem"):
+			Game.mark_taught("boss_gem")
+			Game.hud.callout("BREAK ITS SOUL GEM!", Phylactery.VIOLET, true)
+	await _wait(0.6)
+
+
+## The ward: a bubble of violet soul fire round it.
+func _ward_on() -> void:
+	if _ward == null:
+		_ward = MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = 1.0
+		ball.height = 2.0
+		ball.radial_segments = 24
+		ball.rings = 12
+		_ward.mesh = ball
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.cull_mode = BaseMaterial3D.CULL_BACK
+		m.albedo_color = Color(0.7, 0.45, 1.0, 0.22)
+		m.rim_enabled = false
+		_ward.material_override = m
+		_ward.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ward)
+		_ward.position = Vector3(0, center_height * 0.85, 0)
+	_ward.visible = true
+	_ward.scale = Vector3.ONE * 0.1
+	var tw := _ward.create_tween()
+	tw.tween_property(_ward, "scale", Vector3(2.1, 2.5, 2.1), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var pulse := _ward.create_tween().set_loops()
+	pulse.tween_property(_ward.material_override, "albedo_color:a", 0.32, 0.6).set_trans(Tween.TRANS_SINE)
+	pulse.tween_property(_ward.material_override, "albedo_color:a", 0.18, 0.6).set_trans(Tween.TRANS_SINE)
+
+
+## Its gem broke (Phylactery._on_death): the ward shatters and it reels.
+func ward_broken() -> void:
+	if _ward:
+		_ward.visible = false
+	if dead:
+		return
+	Sfx.play(roar_sound, 0.7, 0.8)
+	Sfx.play("shatter", 0.8, 0.8)
+	Fx._burst(center(), 30, Color(0.8, 0.55, 1.0, 0.9), 0.32, 6.5, 0.8, 4.0)
+	Fx.shockwave(global_position, GREEN, 4.0)
+	Game.shake(0.3)
+	visual.play_named("Hit_B")
+	_reel = 1.4 if _gentle() else 1.1
 
 
 ## Phase 2: vanish, come back, and fire twin fans from both hands at once.
@@ -351,6 +470,10 @@ func _raise() -> void:
 
 func _on_death() -> void:
 	visual.visible = true
+	if _ward:
+		_ward.visible = false
+	if is_instance_valid(_gem) and not _gem.dead:
+		_gem.crumble()
 	Sfx.play(roar_sound, 0.8)
 	Game.hit_stop(0.25)
 	Game.shake(0.8)

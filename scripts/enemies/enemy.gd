@@ -176,6 +176,7 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 		"B": e = Archivist.new()   # the Whispering Library's own boss (version 276)
 		"k": e = InkDouble.new()   # the Archivist's Mirror Page: the hero's ink double (version 276)
 		"F": e = Forgemaster.new()   # the Clockwork Foundry's own boss (version 281)
+		"J": e = Phylactery.new()   # the Lich's soul gem (hard-pass fix 4b)
 		# The Blood Moon event (events.gd, version 134).
 		"b": e = Bloodbat.new()
 		"h": e = MoonHowler.new()

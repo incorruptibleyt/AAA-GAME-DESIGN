@@ -6,8 +6,9 @@ extends Enemy
 ## with fire, she seeds it with spores and roots. Every attack has a warning:
 ## - Spore Pods: she lobs glowing pods; circles show where they land. Each bursts and leaves
 ##   a spore cloud behind for a few seconds.
-## - Root Snare: lines of roots crawl after you from her feet (they turn slowly: step aside,
-##   or dash; caught, you are held in place for a moment).
+## - Choking Spores (hard-pass fix 4b, her own move in place of the Root Snare, which was the
+##   Rootbinder's own crawling roots): a fog of spores rolls over the whole floor, and only the
+##   circles of clean air she leaves are safe. Get into one before the fog sets.
 ## - Fairy Ring: a ring of little mushrooms springs up around you; everything inside it
 ##   bursts. Get out before it does.
 ## - Brood (every other round; more pods in between): Sporelings sprout beside her.
@@ -36,7 +37,7 @@ func _gentle() -> bool:
 
 func _setup() -> void:
 	is_boss = true
-	act_poses = {"pods": ["Throw", 0.3], "roots": ["2H_Melee_Attack_Chop", 0.34], "ring": ["Spellcast_Raise", 0.55], "brood": ["Spellcast_Summon", 0.45], "bloom": ["Taunt", 0.4], "encore": ["Taunt_Longer", 0.3]}   # (v684, review of 662 fix 6: its own wind-up per move: arm cocked to lob the pods, both arms up to drive the roots)
+	act_poses = {"pods": ["Throw", 0.3], "spores": ["Spellcast_Long", 0.4], "ring": ["Spellcast_Raise", 0.55], "brood": ["Spellcast_Summon", 0.45], "bloom": ["Taunt", 0.4], "encore": ["Taunt_Longer", 0.3]}   # (v684, review of 662 fix 6: its own wind-up per move: arm cocked to lob the pods, both arms up to drive the roots)
 	act_col = PINK
 	roar_sound = "roar_spore"
 	init_health(560.0 if _gentle() else 640.0)
@@ -169,7 +170,7 @@ func _brain() -> void:
 		if not _alive():
 			break
 		_busy = true
-		var moves := ["pods", "roots", "ring", "pods"]
+		var moves := ["pods", "spores", "ring", "pods"]
 		if bags % 2 == 0:   # every other round of moves
 			moves.append("brood")
 		if _enraged:
@@ -184,7 +185,7 @@ func _brain() -> void:
 			break
 		match m:
 			"pods": await _pods()
-			"roots": await _roots()
+			"spores": await _choking_spores()
 			"ring": await _ring()
 			"brood": await _brood()
 			"bloom": await _bloom()
@@ -318,35 +319,221 @@ func _pod_lands(at: Vector3) -> void:
 		hero.take_damage(12.0, d, 6.0)
 
 
-## Lines of roots crawl after the hero from her feet, fanned out so they close in from
-## different sides.
-func _roots() -> void:
+## Hard-pass fix 4b, her own move: Choking Spores. She shakes out her cap and a fog of spores
+## rolls over the whole floor, thickening; a few circles of clean air stay clear in it, each
+## lit pale gold, one always within a short run of the hero. When the fog sets, anyone out in
+## it chokes. (It took the place of the Root Snare: lines of roots crawling after the hero,
+## the Rootbinder's own attack.)
+const CLEAN_R := 1.55
+const CHOKE_HIT := 18.0
+const CLEAN := Color(1.0, 0.93, 0.66)
+## The clean circles while the fog rolls (the test robot heads for the nearest).
+static var clean_spots: Array[Vector3] = []
+static var _fog_sh: Shader
+func _choking_spores() -> void:
 	var hero := Game.hero
-	if hero == null:
+	if hero == null or Room.current == null:
 		return
-	if not visual.play_named("Spellcast_Summon"):
+	if not visual.play_named("Spellcast_Raise"):
 		visual.attack(true)
-	Sfx.play("roots", 0.9, 0.8)
-	Game.shake(0.2)
-	Fx.shockwave(global_position, LIME, 2.4)
-	await _wait(0.45)
-	if not _alive() or Game.hero == null:
+	Sfx.play("spore", 1.0, 0.7)
+	Sfx.play(roar_sound, 0.5, 1.2)
+	if _cap:
+		var tw := _cap.create_tween()
+		tw.tween_property(_cap, "rotation:z", 0.25, 0.12)
+		tw.tween_property(_cap, "rotation:z", -0.25, 0.12)
+		tw.tween_property(_cap, "rotation:z", -0.08, 0.12)
+	Fx._burst(center() + Vector3.UP * 1.2, 30, Color(PINK, 0.8), 0.4, 3.5, 1.2, -0.5, false, "soft")
+	var n := 2 if _enraged else 3
+	var warn := (2.5 if _gentle() else 2.2) - (0.3 if _enraged else 0.0)
+	# Where the air stays clean: the first a short run from the hero (never on them: they
+	# must move), the rest spread round the room, none at her feet.
+	var spots: Array[Vector3] = []
+	var hp := hero.global_position
+	for tries in 60:
+		if spots.size() >= n:
+			break
+		var c: Vector3
+		if spots.is_empty():
+			c = hp + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(2.6, 4.0)
+		else:
+			# (where a phone shows them: off the walls, and not far below the hero, where a
+			# critic found one cut by the wall and the buttons)
+			c = Vector3(randf_range(-Room.HALF_W + 2.3, Room.HALF_W - 2.3), 0, hp.z + randf_range(-5.0, 2.2))
+		c.x = clampf(c.x, -Room.HALF_W + 2.3, Room.HALF_W - 2.3)
+		c.z = clampf(c.z, -Room.HALF_L + 1.8, Room.HALF_L - 2.2)
+		c = Room.current.resolve_move(c, Vector3.ZERO, CLEAN_R * 0.7)
+		c.y = 0.0
+		if c.distance_to(global_position) < radius + CLEAN_R + 1.8:
+			continue
+		if spots.is_empty() and c.distance_to(hp) < 2.2:
+			continue
+		var apart := true
+		for o in spots:
+			if o.distance_to(c) < CLEAN_R * 2.0 + 2.0:
+				apart = false
+		if apart:
+			spots.append(c)
+	if spots.is_empty():
+		spots.append(Room.current.resolve_move(hp + Vector3(3.0, 0, 0), Vector3.ZERO, 1.0))
+	clean_spots = spots.duplicate()   # (a copy: clearing it later must not empty `spots`)
+	var fog := _fog(spots)
+	(fog.material_override as ShaderMaterial).set_shader_parameter("origin", Vector2(global_position.x, global_position.z))
+	var marks: Array[Node3D] = []
+	for c in spots:
+		marks.append(_clean_mark(c))
+	# The fog thickens until it sets.
+	var t := 0.0
+	var m := fog.material_override as ShaderMaterial
+	while t < warn:
+		if not _alive():
+			break
+		m.set_shader_parameter("k", clampf(t / warn, 0.0, 1.0))
+		m.set_shader_parameter("roll", clampf(t / 0.8, 0.0, 1.0))   # (it rolls out from her)
+		if randf() < GameClock.step(get_process_delta_time()) * 10.0:
+			Fx.magic(Vector3(randf_range(-Room.HALF_W, Room.HALF_W), 0.4, hp.z + randf_range(-6.0, 6.0)), PINK, 2)
+		await frame()
+		t += GameClock.step(get_process_delta_time())
+	clean_spots.clear()
+	if _alive():
+		_choke(spots)
+	m.set_shader_parameter("k", 1.0)
+	m.set_shader_parameter("roll", 1.0)
+	m.set_shader_parameter("flash", 1.0)   # (it sets: a flash through the fog, then it clears)
+	var fade := fog.create_tween()
+	fade.tween_property(m, "shader_parameter/flash", 0.0, 0.3)
+	fade.tween_property(m, "shader_parameter/fade", 0.0, 0.5)
+	fade.tween_callback(fog.queue_free)
+	for mk in marks:
+		var tw := mk.create_tween()
+		tw.tween_property(mk, "scale", Vector3(1, 0.02, 1), 0.4).set_delay(0.3)
+		tw.tween_callback(mk.queue_free)
+	await _wait(0.8)
+
+
+## The fog sets: puffs of spores everywhere, and anyone out in it chokes.
+func _choke(spots: Array[Vector3]) -> void:
+	Sfx.play("spore", 1.0, 0.55)
+	Sfx.play("boom", 0.5, 1.4)
+	Game.shake(0.3)
+	var hero := Game.hero
+	for i in 14:
+		var at := Vector3(randf_range(-Room.HALF_W + 0.5, Room.HALF_W - 0.5), 0.3, (hero.global_position.z if hero else 0.0) + randf_range(-7.0, 7.0))
+		Fx._burst(at, 6, Color(PINK, 0.75), 0.45, 2.0, 0.9, -0.4, true, "soft")
+	if hero == null or hero.dead or dead:
 		return
-	# A fan of crawls, wide enough apart that a step between two of them works; they turn
-	# slowly, and on floor 4 they hold for less time.
-	var n := 4 if _enraged else 3
-	var to := Game.hero.global_position - global_position
-	to.y = 0.0
-	to = to.normalized()
-	for i in n:
-		var a := (i - (n - 1) * 0.5) * 0.6
-		var d := to.rotated(Vector3.UP, a)
-		var r := RootCrawl.spawn(global_position + d * 1.3, global_position + d * 5.0, DISPLAY_NAME, 10.0, 0.7 if _gentle() else 0.9)
-		if r:
-			r.turn = 0.55
-			r.speed = 4.8 if _enraged else 4.4
-			r.life = 2.6
-	await _wait(1.6)
+	for c in spots:
+		var d := hero.global_position - c
+		d.y = 0.0
+		if d.length() < CLEAN_R + hero.radius * 0.5:
+			return
+	Game.hit_source = DISPLAY_NAME
+	hero.take_damage(CHOKE_HIT, Vector3.ZERO, 0.0)
+	Fx.magic(hero.center(), PINK, 18)
+
+
+## The fog over the whole floor, with holes of clean air at `spots`.
+func _fog(spots: Array[Vector3]) -> MeshInstance3D:
+	if _fog_sh == null:
+		_fog_sh = Shader.new()
+		_fog_sh.code = FOG_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _fog_sh
+	for i in 3:
+		var c: Vector3 = spots[i] if i < spots.size() else Vector3(999, 0, 999)
+		m.set_shader_parameter("spot%d" % i, Vector3(c.x, c.z, CLEAN_R))
+	m.set_shader_parameter("pink", ShotLook.DANGER)
+	m.set_shader_parameter("k", 0.0)
+	m.set_shader_parameter("roll", 0.0)
+	m.set_shader_parameter("flash", 0.0)
+	m.set_shader_parameter("fade", 1.0)   # (set, so the tweens can find them)
+	var parent: Node = Room.current if Room.current else Game.world
+	var q := U.floor_quad(parent, Vector2(Room.HALF_W * 2 + 2.0, Room.HALF_L * 2 + 2.0), m, Vector3(0, 0.07, 0))
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return q
+
+
+## A circle of clean air: a pale gold glow on the floor and a rim of little glowing caps
+## (pale gold, never pink: safe).
+static var _clean_cap: StandardMaterial3D
+func _clean_mark(c: Vector3) -> Node3D:
+	var parent: Node = Room.current if Room.current else Game.world
+	var mk := Node3D.new()
+	parent.add_child(mk)
+	mk.global_position = Vector3(c.x, 0.0, c.z)
+	U.floor_quad(mk, Vector2.ONE * CLEAN_R * 2.4, U.unlit(Color(CLEAN, 0.8), U.soft_circle()), Vector3(0, 0.09, 0))
+	if _clean_cap == null:
+		_clean_cap = U.mat(CLEAN, 0.5, 1.2)
+	for i in 6:
+		var a := i / 6.0 * TAU + 0.3
+		var cap := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.16
+		sm.height = 0.18
+		sm.is_hemisphere = true
+		cap.mesh = sm
+		cap.material_override = _clean_cap
+		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cap.position = Vector3(cos(a) * CLEAN_R, 0.05, sin(a) * CLEAN_R)
+		mk.add_child(cap)
+	mk.scale = Vector3(0.1, 1, 0.1)
+	mk.create_tween().tween_property(mk, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return mk
+
+
+const FOG_CODE := """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec3 spot0 = vec3(999.0, 999.0, 1.5);
+uniform vec3 spot1 = vec3(999.0, 999.0, 1.5);
+uniform vec3 spot2 = vec3(999.0, 999.0, 1.5);
+uniform vec4 pink : source_color = vec4(1.0, 0.12, 0.38, 1.0);
+uniform float k = 0.0;
+uniform float fade = 1.0;
+// it rolls out from her (0..1), from here; and the flash as it sets
+uniform vec2 origin = vec2(0.0);
+uniform float roll = 1.0;
+uniform float flash = 0.0;
+varying vec3 wp;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+vec3 nearest(vec2 p, vec3 s, vec3 best) {
+	float d = length(p - s.xy) - s.z;
+	return d < best.z ? vec3(s.xy, d) : best;
+}
+
+void fragment() {
+	// metres to the nearest clean circle's edge (below 0 inside one), and that circle
+	vec3 nc = nearest(wp.xz, spot2, nearest(wp.xz, spot1, nearest(wp.xz, spot0, vec3(0.0, 0.0, 1e4))));
+	float clean = nc.z;
+	float out_ = smoothstep(-0.04, 0.1, clean);
+	float n = noise(wp.xz * 0.55 + vec2(TIME * 0.35, TIME * 0.22)) * 0.6 + noise(wp.xz * 1.6 - vec2(TIME * 0.5, -TIME * 0.3)) * 0.4;
+	// thin at first, thick when it sets; the last moment it swells
+	float rolled = 1.0 - smoothstep(roll * 26.0 - 1.5, roll * 26.0, length(wp.xz - origin));
+	float a = (0.16 + 0.34 * k + 0.2 * n + 0.15 * smoothstep(0.85, 1.0, k)) * out_ * rolled;
+	vec3 c = mix(pink.rgb * 0.75, vec3(1.0, 0.7, 0.88), n * 0.45);
+	c = mix(c, vec3(0.42, 0.02, 0.2), smoothstep(0.55, 1.0, k) * 0.55);   // (darker as it sets)
+	// a pale gold rim round each clean circle that fills round like a clock as the fog
+	// thickens: when it closes, the fog sets
+	vec2 r = wp.xz - nc.xy;
+	float turn = fract(atan(r.x, -r.y) / 6.2832 + 1.0);
+	float ring = 1.0 - smoothstep(0.0, 0.07, abs(clean - 0.08) - 0.03);
+	float filled = step(turn, k);
+	float rim = ring * mix(0.35, 1.0, filled) * rolled;
+	ALBEDO = mix(mix(c, vec3(1.0, 0.95, 0.78), rim), vec3(1.0, 0.85, 0.95), flash * out_);
+	ALPHA = clamp(max(a + flash * 0.35 * out_, rim), 0.0, 1.0) * fade;
+}
+"""
 
 
 ## A ring of little mushrooms springs up around the hero; then everything inside it bursts.
@@ -419,7 +606,7 @@ func _brood() -> void:
 		var off := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / n + randf_range(-0.4, 0.4)) * 3.0
 		var spot := Room.current.resolve_move(global_position + off, Vector3.ZERO, 0.4)
 		Fx.shockwave(spot, PINK, 1.4)
-		RootCrawl._burst(spot, 1.3)
+		_cap_pop(spot, 1.3)
 		Game.spawn_enemy("p", spot)
 	await _wait(1.0)
 
@@ -453,7 +640,7 @@ func _bloom() -> void:
 func _bloom_burst(at: Vector3) -> void:
 	Sfx.play("spore", 0.55, randf_range(0.9, 1.2))
 	Fx.magic(at + Vector3.UP * 0.4, PINK, 10)
-	RootCrawl._burst(at, 1.1, 0.4)
+	_cap_pop(at, 1.0)
 	var hero := Game.hero
 	if hero == null or dead:
 		return
@@ -462,6 +649,26 @@ func _bloom_burst(at: Vector3) -> void:
 	if d.length() < 0.95 + hero.radius * 0.5:
 		Game.hit_source = DISPLAY_NAME
 		hero.take_damage(14.0, d, 7.0)
+
+
+## A toadstool pops up out of the floor and sinks again (hard-pass fix 4b: hers, where it was
+## the Rootbinder's burst of roots).
+func _cap_pop(at: Vector3, size: float) -> void:
+	var parent: Node = Room.current if Room.current else Game.world
+	if parent == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = FungalLook.cap_mesh(0.32, 4)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.global_position = Vector3(at.x, 0.05, at.z)
+	mi.rotation.y = randf() * TAU
+	mi.scale = Vector3(size, 0.05, size)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * size, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.5)
+	tw.tween_property(mi, "scale", Vector3(size, 0.02, size), 0.3).set_ease(Tween.EASE_IN)
+	tw.tween_callback(mi.queue_free)
 
 
 func _on_death() -> void:

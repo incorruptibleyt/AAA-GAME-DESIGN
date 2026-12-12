@@ -1,7 +1,8 @@
 class_name SkeletonKing
 extends Enemy
-## The boss at the end of the floor. Four attacks in a shuffled order, each with a clear
+## The boss at the end of the floor. Five attacks in a shuffled order, each with a clear
 ## warning; below half health it gets faster and adds the Royal Rush (three charges and a ring).
+## Hard-pass fix 4b: his own blow, the Royal Sweep (a wedge his greatsword swings through).
 
 const DISPLAY_NAME := "The Skeleton King"
 const KEEP_X := 3.4
@@ -15,7 +16,7 @@ var _hop := 0.0
 
 func _setup() -> void:
 	is_boss = true
-	act_poses = {"ring": ["2H_Melee_Attack_Chop", 0.36], "charge": ["1H_Melee_Attack_Stab", 0.3], "meteors": ["Spellcast_Summon", 0.45], "summon": ["Spellcast_Raise", 0.55], "rush": ["Taunt", 0.4], "encore": ["Jump_Start", 0.6]}   # (v684, review of 662 fix 6: its own wind-up per move: sword hauled up for the ring, a crouch for the leap)
+	act_poses = {"ring": ["2H_Melee_Attack_Chop", 0.36], "charge": ["1H_Melee_Attack_Stab", 0.3], "meteors": ["Spellcast_Summon", 0.45], "summon": ["Spellcast_Raise", 0.55], "rush": ["Taunt", 0.4], "encore": ["Jump_Start", 0.6], "sweep": ["2H_Melee_Attack_Slice", 0.22]}   # (v684, review of 662 fix 6: its own wind-up per move: sword hauled up for the ring, a crouch for the leap)
 	act_col = Color(1.0, 0.3, 0.18)
 	roar_sound = "roar_king"
 	init_health(750.0)
@@ -89,7 +90,7 @@ func _brain() -> void:
 		if not _alive():
 			break
 		_busy = true
-		var moves := ["ring", "charge", "meteors", "summon"]
+		var moves := ["ring", "charge", "meteors", "summon", "sweep"]
 		if _enraged:
 			moves.append("rush")   # phase 2's own move
 		if returning():
@@ -105,6 +106,7 @@ func _brain() -> void:
 			"summon": await _summon()
 			"rush": await _royal_rush()
 			"encore": await _kings_leap()
+			"sweep": await _royal_sweep()
 		_busy = false
 		await _wait((1.0 if _enraged else 1.6) - ACT_PACE)
 
@@ -221,6 +223,139 @@ func _summon() -> void:
 		var spot := Room.current.resolve_move(global_position + off, Vector3.ZERO, 0.4)
 		Game.spawn_enemy("m", spot)
 	await _wait(1.0)
+
+
+## Hard-pass fix 4b, the King's own blow: the Royal Sweep. His other moves were shared (a ring
+## of shots, a charge, meteors, raising the dead); this one is a swordsman's. He hauls his
+## greatsword back over one shoulder and a wide wedge in front of him fills, sweeping across
+## the way the sword will go; then he swings it round through the whole wedge. Out of reach or
+## behind him is safe. Angry, he swings on round: the wedge behind him fills, and the
+## backswing comes the other way.
+const SWEEP_R := 5.2
+const SWEEP_HALF := 1.4   # (80 degrees either side: a wedge of 160)
+const SWEEP_HIT := 22.0
+func _royal_sweep() -> void:
+	var hero := Game.hero
+	if hero == null:
+		return
+	var aim := hero.global_position - global_position
+	aim.y = 0.0
+	aim = aim.normalized() if aim.length_squared() > 0.01 else Vector3.FORWARD
+	var way := 1.0 if randf() < 0.5 else -1.0
+	var tutorial: bool = Game.first_run and Game.floor_num == 1
+	var warn := 1.25 if tutorial else (0.85 if _enraged else 1.05)
+	KingJaw.shout(self, 0.8)
+	track(Telegraph.arc(global_position, aim, SWEEP_R, SWEEP_HALF, warn, _sweep_blow.bind(aim, SWEEP_HALF, way), way))
+	await _sweep_hold(aim.rotated(Vector3.UP, SWEEP_HALF * way * 0.75), warn)
+	if not _alive():
+		return
+	if _enraged and not tutorial:
+		# the backswing: round through the wedge behind him, the other way
+		var back := -aim
+		var bwarn := 0.7
+		track(Telegraph.arc(global_position, back, SWEEP_R, PI - SWEEP_HALF + 0.12, bwarn, _sweep_blow.bind(back, PI - SWEEP_HALF + 0.12, -way), -way, 0.4))
+		await _sweep_hold(back, bwarn, true)
+		if not _alive():
+			return
+	await _wait(0.7)
+
+
+## He stands with the sword drawn back, his body wound round toward where the swing starts
+## (`aim`), until the wedge fills. `turned`: the backswing (he keeps facing where the first
+## blow ended).
+func _sweep_hold(aim: Vector3, seconds: float, turned := false) -> void:
+	var t := 0.0
+	while t < seconds + 0.05:
+		if not _alive():
+			return
+		var dt := GameClock.step(get_process_delta_time())
+		if not turned:
+			face(aim, 20.0, dt)
+		await frame()
+		t += dt
+
+
+## The blow lands: the sword goes round through the wedge (his body turns with it), a bright
+## arc of the blade's path is left on the floor, and anyone in the wedge is hit.
+func _sweep_blow(aim: Vector3, half: float, way: float) -> void:
+	if dead:
+		return
+	if not visual.play_named("2H_Melee_Attack_Spin"):
+		visual.attack()
+	var a0 := atan2(-aim.x, -aim.z)
+	var tw := create_tween()
+	rotation.y = a0 + half * way
+	tw.tween_property(self, "rotation:y", a0 - half * way, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	Sfx.play("swing", 1.0, 0.6)
+	Sfx.play("slam", 0.5, 1.3)
+	Game.shake(0.35)
+	_sweep_trail(aim, half, way)
+	for i in 7:
+		var d := aim.rotated(Vector3.UP, (float(i) / 6.0 - 0.5) * 2.0 * half * 0.9)
+		Fx.dust(global_position + d * SWEEP_R * 0.8, 4)
+	var hero := Game.hero
+	if hero == null or hero.dead:
+		return
+	var p := hero.global_position - global_position
+	p.y = 0.0
+	var reach := p.length()
+	if reach > SWEEP_R + hero.radius * 0.5:
+		return
+	if reach > 0.8 and absf(aim.signed_angle_to(p, Vector3.UP)) > half + asin(minf(1.0, hero.radius * 0.5 / reach)):
+		return
+	Game.hit_source = DISPLAY_NAME
+	hero.take_damage(SWEEP_HIT, p, 9.0)
+
+
+## The blade's path, left on the floor for a moment: a bright arc of steel and fire.
+static var _trail_mat: StandardMaterial3D
+func _sweep_trail(aim: Vector3, half: float, way: float) -> void:
+	var parent: Node = Room.current if Room.current else Game.world
+	if parent == null:
+		return
+	if _trail_mat == null:
+		_trail_mat = StandardMaterial3D.new()
+		_trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_trail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_trail_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_trail_mat.vertex_color_use_as_albedo = true
+		_trail_mat.no_depth_test = false
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 20
+	var r0 := SWEEP_R * 0.3
+	var r1 := SWEEP_R * 1.02
+	for i in n:
+		var k0 := float(i) / n
+		var k1 := float(i + 1) / n
+		# (brightest where the blade ended its swing, fading back along its path)
+		var c0 := Color(1.0, 0.9, 0.7, 0.25 + 0.75 * k0)
+		var c1 := Color(1.0, 0.9, 0.7, 0.25 + 0.75 * k1)
+		var d0 := aim.rotated(Vector3.UP, (k0 * 2.0 - 1.0) * half * way * -1.0)
+		var d1 := aim.rotated(Vector3.UP, (k1 * 2.0 - 1.0) * half * way * -1.0)
+		var inner := Color(1.0, 0.45, 0.2, 0.0)
+		for v in [[d0 * r0, inner], [d0 * r1, c0], [d1 * r1, c1], [d0 * r0, inner], [d1 * r1, c1], [d1 * r0, inner]]:
+			st.set_color(v[1])
+			st.add_vertex(v[0])
+		# the blade's edge: a white-hot band along the outside of the arc
+		var e0 := d0 * (r1 - 0.28)
+		var e1 := d1 * (r1 - 0.28)
+		var w0 := Color(1.0, 1.0, 0.95, 0.4 + 0.6 * k0)
+		var w1 := Color(1.0, 1.0, 0.95, 0.4 + 0.6 * k1)
+		for v in [[e0, w0], [d0 * r1, w0], [d1 * r1, w1], [e0, w0], [d1 * r1, w1], [e1, w1]]:
+			st.set_color(v[1])
+			st.add_vertex(v[0])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _trail_mat.duplicate()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.global_position = Vector3(global_position.x, 0.08, global_position.z)
+	var m := mi.material_override as StandardMaterial3D
+	var tw := mi.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.5).set_delay(0.25)
+	tw.tween_callback(mi.queue_free)
 
 
 ## Version 238, the returning King's own attack: a circle marks where he will land, he leaps

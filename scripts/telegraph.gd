@@ -22,6 +22,10 @@ var elapsed := 0.0
 var on_done: Callable
 var _mat: ShaderMaterial
 var _is_line := false
+## Hard-pass fix 4b: a wedge (the Skeleton King's Royal Sweep): `_radius` long, `_half` either
+## side of its middle (radians), its fill sweeping across the way the blow goes.
+var _is_arc := false
+var _half := 0.0
 var _radius := 0.0
 var _width := 0.0
 var _length := 0.0
@@ -104,7 +108,7 @@ static func dodged(pos: Vector3, r: float, window: float) -> int:
 		if not is_instance_valid(t) or t.is_queued_for_deletion() or t.harmless or not t.perfectable or t._spent:
 			continue
 		var left := t.duration - t.elapsed
-		var late := -AFTER if t._is_line else 0.0
+		var late := -AFTER if t._is_line or t._is_arc else 0.0
 		if left <= window and left >= late and t._covers(pos, r):
 			best = maxi(best, 1 if t.light else 2)
 			from.append(t)
@@ -117,7 +121,14 @@ func _covers(pos: Vector3, r: float) -> bool:
 	var p := to_local(Vector3(pos.x, global_position.y, pos.z))
 	if _is_line:
 		return absf(p.x) <= _width * 0.5 + r and p.z <= r and p.z >= -_length - r
-	return Vector2(p.x, p.z).length() <= _radius + r
+	var d := Vector2(p.x, p.z).length()
+	if _is_arc:
+		if d > _radius + r:
+			return false
+		if d <= r + 0.3:
+			return true
+		return absf(atan2(p.x, -p.z)) <= _half + asin(minf(1.0, r / d))
+	return d <= _radius + r
 
 
 func _enter_tree() -> void:
@@ -164,6 +175,29 @@ static func line(origin: Vector3, direction: Vector3, length: float, width: floa
 	return t
 
 
+## Hard-pass fix 4b: a wedge from `pos`, `r` long, `half_angle` either side of `direction`
+## (a sword's sweep). Its fill sweeps across it the way the blow swings: `sweep` 1 from its
+## left to its right (seen from the caster), -1 the other way.
+static func arc(pos: Vector3, direction: Vector3, r: float, half_angle: float, seconds: float, done: Callable, sweep := 1.0, volume := 0.6) -> Telegraph:
+	var t := Telegraph.new()
+	t._is_arc = true
+	_parent().add_child(t)
+	direction.y = 0.0
+	t.global_position = Vector3(pos.x, 0.03, pos.z)
+	t.rotation.y = atan2(-direction.x, -direction.z)   # (its middle along local -Z, as a strip)
+	t._radius = r
+	t._half = half_angle
+	t._mat = _material(Vector2(r, 0.0), false)
+	t._mat.set_shader_parameter("arc", half_angle)
+	t._mat.set_shader_parameter("sweep", signf(sweep) if sweep != 0.0 else 1.0)
+	U.floor_quad(t, Vector2(r * 2 + 0.4, r * 2 + 0.4), t._mat)
+	t.duration = seconds
+	t.on_done = done
+	if volume > 0.0:
+		Sfx.play("warn", volume)
+	return t
+
+
 func _process(delta: float) -> void:
 	elapsed += GameClock.step(delta)   # (hard-pass fix 1a: the hero's clock, so a hitch never ends a warning early)
 	if _fired:
@@ -202,6 +236,7 @@ static func _material(size: Vector2, is_line: bool) -> ShaderMaterial:
 	m.set_shader_parameter("area", _area(0.3))
 	m.set_shader_parameter("size", size)
 	m.set_shader_parameter("is_line", 1.0 if is_line else 0.0)
+	m.set_shader_parameter("arc", 0.0)
 	m.set_shader_parameter("k", 0.0)
 	m.set_shader_parameter("pink", ShotLook.DANGER)
 	m.set_shader_parameter("danger", 0.0 if Game.colorblind else 1.0)
@@ -216,6 +251,10 @@ uniform vec4 area : source_color = vec4(1.0, 0.15, 0.1, 0.3);
 // A circle: (radius, 0). A strip: (width, length), starting at the caster.
 uniform vec2 size = vec2(1.0, 0.0);
 uniform float is_line = 0.0;
+// A wedge (hard-pass fix 4b): how far either side of its middle it reaches (radians; 0 = not
+// a wedge), and which way its fill sweeps across.
+uniform float arc = 0.0;
+uniform float sweep = 1.0;
 // How full the warning is: 0 when it appears, 1 when the attack lands.
 uniform float k = 0.0;
 // Version 464 (review of 456, fix 5): the shared danger pink on every warning's rim, inside
@@ -249,6 +288,18 @@ void fragment() {
 		reach = size.y;
 		float ch = fract((along - across * 0.9) / 0.7 - TIME * 2.4);
 		stripe = smoothstep(0.0, 0.06, ch) * (1.0 - smoothstep(0.26, 0.34, ch));
+	} else if (arc > 0.0) {
+		// A wedge: metres to the round edge or to either straight side (about), and the fill
+		// sweeping across it the way the blow goes.
+		float d = length(lp);
+		float a = atan(lp.x, -lp.y);
+		edge = min(size.x - d, (arc - abs(a)) * max(d, 0.25));
+		float mid = size.x * 0.65;
+		at = (a * sweep + arc) * mid;
+		reach = 2.0 * arc * mid;
+		// (stripes running across it the way the sword will go, so the swing's way reads)
+		float ch = fract((a * sweep * d) / 0.8 - TIME * 2.6);
+		stripe = smoothstep(0.0, 0.06, ch) * (1.0 - smoothstep(0.3, 0.38, ch)) * 1.6;
 	} else {
 		float d = length(lp);
 		edge = size.x - d;
