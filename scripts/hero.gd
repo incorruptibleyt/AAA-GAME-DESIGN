@@ -721,6 +721,11 @@ func _check_perfect(window: float) -> void:
 		if is_instance_valid(p) and not p.is_queued_for_deletion() and p.time_to_hit(global_position, radius + 0.15) <= minf(window, SHOT_WINDOW):
 			_perfect_dodge()
 			return
+	for b in MoltenBoulder.all:   # (hard-pass fix 4a: the Cinder Colossus's rolling boulder)
+		if is_instance_valid(b) and b.time_to_hit(global_position, radius + 0.15) <= minf(window, SHOT_WINDOW):
+			b.perfect_taken()
+			_perfect_dodge()
+			return
 	var kind := Telegraph.dodged(global_position, radius, window)
 	if kind > 0:
 		_perfect_dodge(kind == 2)

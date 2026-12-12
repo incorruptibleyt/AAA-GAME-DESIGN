@@ -91,6 +91,7 @@ static func _taken_free(c: Vector3, size: Vector2, skip := 0) -> bool:
 ## stand about 2.9 m out on both sides from 5.6 m on: kept clear for them.
 static func begin() -> void:
 	_taken.clear()
+	_veins.clear()
 	_taken.append(Rect2(-HALF_X - 0.5, 5.6, 1.9, 4.2))
 	_taken.append(Rect2(1.6, 5.6, 1.9, 4.2))
 
@@ -124,6 +125,17 @@ static func _lay(room: Room, rng: RandomNumberGenerator, mesh: Mesh, rad: float,
 # ------------------------------------------------------------------------------------ decals
 
 static var _decal_sh: Shader
+## This room's painted lava veins (hard-pass fix 4a: the Cinder Colossus cools them, see cool_veins).
+static var _veins: Array[ShaderMaterial] = []
+
+
+## Hard-pass fix 4a: two fresh critics took the Ember floor's painted lava veins for the
+## Cinder Colossus's live cracks. In its fight they go cold (charred black lines, no glow), so
+## the only lava glowing on the floor is lava that burns.
+static func cool_veins() -> void:
+	for m in _veins:
+		if m:
+			m.set_shader_parameter("cool", 1.0)
 
 static func _decal(room: Room, c: Vector3, size: Vector2, mode: String, rng: RandomNumberGenerator, col := Color.WHITE) -> void:
 	if c == Vector3.INF:
@@ -137,6 +149,8 @@ static func _decal(room: Room, c: Vector3, size: Vector2, mode: String, rng: Ran
 	m.set_shader_parameter("col", col)
 	m.set_shader_parameter("seed", rng.randf() * 40.0)
 	m.set_shader_parameter("size", size)
+	if mode == "veins":
+		_veins.append(m)
 	var q := U.floor_quad(room, size, m, c + Vector3.UP * 0.016)
 	q.rotation.y = rng.randf_range(-0.25, 0.25)
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -148,6 +162,7 @@ uniform int mode = 0;
 uniform vec4 col : source_color = vec4(1.0);
 uniform float seed = 0.0;
 uniform vec2 size = vec2(3.0, 2.0);
+uniform float cool = 0.0;   // (veins: 1 = gone cold, charred lines with no glow)
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -202,8 +217,8 @@ void fragment() {
 		float k = cracks(w * 1.1);
 		float v = 1.0 - smoothstep(0.015, 0.07, k);
 		float pulse = 0.75 + 0.25 * sin(TIME * 1.6 + fbm(w) * 6.0);
-		c = mix(vec3(0.05, 0.035, 0.03), col.rgb, v);
-		em = col.rgb * v * 2.6 * pulse;
+		c = mix(vec3(0.05, 0.035, 0.03), mix(col.rgb, vec3(0.02, 0.014, 0.01), cool), v);
+		em = col.rgb * v * 2.6 * pulse * (1.0 - cool);
 		a *= max(v, 0.55 * (1.0 - smoothstep(0.08, 0.2, k)));
 	} else if (mode == 3) {   // moss: a deep green carpet, glowing buttons on it
 		float f = fbm(w * 2.5);

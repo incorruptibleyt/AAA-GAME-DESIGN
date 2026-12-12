@@ -2,14 +2,23 @@ class_name CinderColossus
 extends Enemy
 ## The boss of the Ember Catacomb (floor 3, then every third floor), in place of the King
 ## or the Lich: a giant charred skeleton with two axes and a burning skull. Where the King
-## fights with shots and charges, it fills the floor with fire. Every attack has a warning:
-## - Eruption: circles open at you and around you, then burst and leave fire behind.
-## - Burning Rush: a long line shows where it will run; the path it ran stays on fire.
-## - Fire Nova: a circle around it fills, it leaps and slams, and rings of slow fireballs
-##   roll out with gaps to slip through.
-## - Kindle (every other round; a second rush in between): a Cinder Skeleton climbs out of
-##   the floor beside it, two when it is angry. They shield it, so not too many.
-## Below half health it gets angrier: faster, more of everything, and fire under its feet.
+## fights with shots and charges, it breaks the floor open. Every attack has a warning.
+## Hard-pass fix 4a ("its 4 moves are the King's moves with fire": circles at you, a charge
+## down a line, a ring of shots, minions): its moves are its own now, all lava:
+## - Fault Lines: it drives its axes into the floor and cracks run out from it across the
+##   room, piece by piece, one at you. Each bursts as its strip fills and stays open as a
+##   line of lava for a few seconds, cutting the room up.
+## - Molten Boulder: it tears a boulder of molten rock out of the floor and hurls it. The
+##   boulder rolls fast and bounces off the walls and pillars twice (three times when angry)
+##   before it bursts. Its road shows ahead of it: the leg it rolls and the next one.
+## - Magma Vents: vent mouths open all over the floor like the squares of a chessboard and
+##   erupt in two sets, one after the other. Step onto a vent that has just erupted, or come
+##   to its feet: none open right beside it.
+## - Kindle (every other round): Cinder Skeletons climb out of its open cracks (or beside it),
+##   two when it is angry. They shield it, so not too many.
+## - Spent: after breaking the floor open it stands smoking for a moment: hit it then.
+## Below half health it gets angrier: faster, more of everything, fire under its feet, and the
+## Firestorm (cracks, then a boulder down the cracked floor).
 
 const DISPLAY_NAME := "The Cinder Colossus"
 ## Its fire (sparks, bursts). Its fireballs are brighter, so they stand out on the Ember floor.
@@ -25,10 +34,10 @@ var _flame: MeshInstance3D
 
 func _setup() -> void:
 	is_boss = true
-	act_poses = {"eruption": ["Dualwield_Melee_Attack_Chop", 0.35], "rush": ["1H_Melee_Attack_Stab", 0.3], "nova": ["Taunt", 0.4], "kindle": ["Spellcast_Summon", 0.45], "firestorm": ["Spellcast_Raise", 0.55], "encore": ["2H_Melee_Attack_Spin", 0.2]}   # (v684, review of 662 fix 6: its own wind-up per move: both fists up before the eruption, chest thrown out for the nova)
+	act_poses = {"faults": ["Dualwield_Melee_Attack_Chop", 0.35], "boulder": ["Spellcast_Raise", 0.55], "vents": ["Taunt", 0.4], "kindle": ["Spellcast_Summon", 0.45], "firestorm": ["Dualwield_Melee_Attack_Chop", 0.35], "encore": ["2H_Melee_Attack_Spin", 0.2]}   # (v684, review of 662 fix 6: its own wind-up per move; fix 4a: both axes up to split the floor, arms up to lift the boulder, chest thrown out for the vents)
 	act_col = FIRE
 	roar_sound = "roar_colossus"
-	init_health(540.0)
+	init_health(430.0)   # (hard-pass fix 4a: 540 with the old moves; its own moves keep a hero on the move, so less of it, for about the same fight time)
 	drop_chance = 0.0
 	move_speed = 1.6
 	contact_damage = 18.0
@@ -149,6 +158,7 @@ func _alive() -> bool:
 
 
 func _brain() -> void:
+	GroundKit.cool_veins()   # (hard-pass fix 4a: the floor's painted lava goes cold; only live cracks glow)
 	await _wait(1.2)
 	encore_first()
 	var bags := 0
@@ -158,7 +168,8 @@ func _brain() -> void:
 			break
 		_busy = true
 		# Kindle (calling Cinder Skeletons) at most every other bag, as before (every 8th move).
-		var moves := ["eruption", "rush", "nova", "rush"]
+		# (hard-pass fix 4a: its own moves; the boulder twice a round, as the rush was)
+		var moves := ["faults", "boulder", "vents", "boulder"]
 		if bags % 2 == 0:   # every other round of moves, about as often as before
 			moves.append("kindle")
 		if _enraged:
@@ -172,103 +183,249 @@ func _brain() -> void:
 		if not _alive():
 			break
 		match m:
-			"eruption": await _eruption()
-			"rush": await _rush()
-			"nova": await _nova()
+			"faults":
+				await _fault_lines()
+				await _spent()
+			"boulder": await _boulder()
+			"vents":
+				await _vents()
+				await _spent()
 			"kindle":
 				await _kindle()
-			"firestorm": await _firestorm()
+			"firestorm":
+				await _firestorm()
+				await _spent()
 			"encore": await _flame_wheel()
 		_busy = false
 		await _wait((1.0 if _enraged else 1.6) - ACT_PACE)
 
 
-## Phase 2: the floor erupts, and the Colossus rushes through it before the fire dies,
-## ending in a nova.
-func _firestorm() -> void:
-	await _eruption()
-	if _alive():
-		await _rush()
-	if _alive():
-		await _nova()
-
-
-## Circles at the hero and around them that burst into lingering fire.
-func _eruption() -> void:
-	var hero := Game.hero
-	if hero == null:
+## Spent: breaking the floor open takes its fire out of it. After the Fault Lines, the Vents
+## and the Firestorm it stands smoking for a moment, its skull fire low: the time to hit it
+## (the old Fire Nova and Eruption kept it standing still, and a sword got a fifth of its
+## health in each time; without a moment like it the robot's fights ran half again as long).
+const SPENT := 1.6
+func _spent() -> void:
+	if not _alive():
 		return
-	if not visual.play_named("Spellcast_Raise"):
-		visual.attack(true)
-	Sfx.play("ignite", 0.7)
-	var n := 6 if _enraged else 4
-	var source := kind_name()
-	for i in n:
-		if not _alive() or Game.hero == null:
+	var t := SPENT * (0.75 if _enraged else 1.0)
+	visual.play_named("Hit_B")   # (a stagger, where its rig has one; else it just stands)
+	Sfx.play("ignite", 0.35, 0.55)
+	if _flame:   # (its skull fire all but goes out, then roars back; Fx.flame keeps its size in its scale)
+		var fire := _flame.scale
+		var tw := _flame.create_tween()
+		tw.tween_property(_flame, "scale", fire * 0.12, 0.2)
+		tw.tween_interval(t - 0.5)
+		tw.tween_property(_flame, "scale", fire * 1.25, 0.2)
+		tw.tween_property(_flame, "scale", fire, 0.15)
+	# Thick grey smoke rolls off its shoulders the whole time (a fresh critic saw no Spent at
+	# all in the first version: one small puff).
+	var puffs := int(t / 0.4) + 1
+	for k in puffs:
+		if not _alive():
 			return
-		var spot := Game.hero.global_position
-		if i > 0:
-			spot += Vector3(randf_range(-3.5, 3.5), 0, randf_range(-3.5, 3.5))
-		spot = Room.current.resolve_move(spot, Vector3.ZERO, 0.5)
-		track(Telegraph.circle(spot, 1.7, 1.1, func(): _burst(spot, 1.7, 18.0, source)))
-		await _wait(0.3)
-	await _wait(1.0)
+		for i in 3:
+			var side := Vector3(-1.0 + 1.0 * i, 0, 0).rotated(Vector3.UP, rotation.y)
+			Fx._burst(global_position + side + Vector3.UP * 2.4, 5, Color(0.55, 0.52, 0.5, 0.8), 1.7, 1.6, 1.2, -0.8, false, "soft")
+		await _wait(minf(0.4, t - k * 0.4))
 
 
-static func _burst(spot: Vector3, r: float, dmg: float, source: String) -> void:
-	Fx.magic(spot + Vector3.UP * 0.3, FIRE, 30)
-	Fx.shockwave(spot, FIRE, r)
-	Sfx.play("boom", 0.7)
-	Game.shake(0.15)
-	FirePatch.spawn(spot, r * 0.65, 3.0)
+## Phase 2 (hard-pass fix 4a): the floor cracks open, then a boulder comes rolling down the
+## cracked floor before the lava cools.
+func _firestorm() -> void:
+	await _fault_lines()
+	if _alive():
+		await _boulder()
+
+
+## Fault Lines: it drives its axes into the floor and cracks run out from its feet across the
+## room, one at the hero and the rest spread round it. Each crack is a few straight pieces,
+## each turned a little, and each piece's strip fills a moment after the one before it (the
+## crack running outward). As a piece's strip fills it bursts (a hit on anyone on it) and
+## stays open as a line of lava for a few seconds.
+const FAULT_W := 1.0
+const FAULT_PIECE := 3.0
+func _fault_lines() -> void:
 	var hero := Game.hero
 	if hero == null:
 		return
-	var d := hero.global_position - spot
-	d.y = 0.0
-	if d.length() < r + hero.radius * 0.5:
-		Game.hit_source = source
-		hero.take_damage(dmg, d, 8.0)
+	var source := kind_name()
+	var here := global_position
+	visual.attack(true)
+	Sfx.play("boom", 0.7, 0.8)
+	Game.shake(0.3)
+	Fx.floor_cracks(here, FIRE, radius * 2.4, 1.6, 0.8)
+	var n := 4 if _enraged else 3
+	var to := hero.global_position - here
+	to.y = 0.0
+	var aim := atan2(to.x, to.z) if to.length() > 0.1 else randf() * TAU
+	var open_for := 4.0 if _enraged else 3.0
+	for c in n:
+		var a := aim + c * TAU / n
+		# (the cracks open a step out from its body: a sword can still reach it while they burn)
+		var at := here + Vector3(sin(a), 0, cos(a)) * (radius + 1.1)
+		var bend := 1.0 if randf() < 0.5 else -1.0
+		for k in 3:
+			var d := Vector3(sin(a), 0, cos(a))
+			var length := _fault_room(at, d, FAULT_PIECE)
+			if length < 0.6:
+				break
+			var from := at
+			track(Telegraph.line(from, d, length, FAULT_W, 0.85 + k * 0.17,
+				func(): _fault_burst(from, d, length, open_for - k * 0.17, source), 0.6 if c == 0 and k == 0 else 0.0))
+			at = from + d * length
+			a += bend * randf_range(0.25, 0.5)   # the crack jags, one way then the other
+			bend = -bend
+	await _wait(1.35)
 
 
-## A long run at the hero that leaves its path on fire.
-func _rush() -> void:
+## How far a crack piece from `at` along `d` can run before the wall (at most `want`).
+func _fault_room(at: Vector3, d: Vector3, want: float) -> float:
+	var length := want
+	for i in 2:
+		var lim := Room.HALF_W - 0.3 if i == 0 else Room.HALF_L - 0.3
+		var v := d.x if i == 0 else d.z
+		var p := at.x if i == 0 else at.z
+		if absf(v) > 0.01:
+			var t := ((lim if v > 0.0 else -lim) - p) / v
+			length = minf(length, maxf(t, 0.0))
+	return length
+
+
+func _fault_burst(from: Vector3, d: Vector3, length: float, open_for: float, source: String) -> void:
+	if not _alive():
+		return
+	Enemy.strike_strip(from, d, length, FAULT_W, 16.0, source)
+	LavaCrack.open(from, d, length, FAULT_W, open_for)
+	Fx.impact(from + d * length * 0.5 + Vector3.UP * 0.3, FIRE, 0.9)
+	Fx.magic(from + d * length * 0.5 + Vector3.UP * 0.4, FIRE, 10)
+	Sfx.play("ignite", 0.35)
+
+
+## Molten Boulder: it tears a boulder of molten rock out of the floor beside it and hurls it
+## at the hero. It waits while the boulder rolls (it is busy throwing), until it is on its last
+## leg, so the next move doesn't land on top of a bounce.
+func _boulder() -> void:
 	var hero := Game.hero
 	if hero == null:
 		return
 	var d := hero.global_position - global_position
 	d.y = 0.0
-	d = d.normalized()
-	var wind := 0.65 if _enraged else 0.9
-	track(Telegraph.line(global_position, d, 12.0, radius * 2.2, wind, Callable()))
+	d = d.normalized() if d.length() > 0.1 else Vector3.BACK
+	var at := Room.current.resolve_move(global_position + d * (radius + MoltenBoulder.R + 0.2), Vector3.ZERO, MoltenBoulder.R)
+	if not visual.play_named("Spellcast_Raise"):
+		visual.attack(true)
 	Sfx.play(roar_sound, 0.5)
+	var b := MoltenBoulder.hurl(at, d, 3 if _enraged else 2, kind_name(), [{"pos": global_position, "r": radius + 0.2}])
+	await _wait(MoltenBoulder.WARN)
+	if _alive() and not visual.play_named("2H_Melee_Attack_Chop"):
+		visual.attack()
 	var t := 0.0
-	while t < wind:
-		if not _alive():
-			return
-		face(d, 20.0, GameClock.step(get_process_delta_time()))
+	while t < 3.0 and _alive() and is_instance_valid(b) and not b.finished and b._leg < b.legs.size() - 1:
 		await frame()
 		t += GameClock.step(get_process_delta_time())
-	visual.attack()
-	contact_damage = 22.0
-	t = 0.0
-	var drop := 0.0
-	while t < 0.75:
+	await _wait(0.4)
+
+
+## Magma Vents: vents all over the floor, in a chessboard of 3 m squares, erupt in two sets,
+## one after the other (and the first set again when it is angry). As one set erupts the next
+## starts to glow, so step onto a vent that has just erupted (or stand at its feet).
+const VENT_R := 1.3
+const VENT_STEP := 3.0
+func _vents() -> void:
+	var source := kind_name()
+	var sets := [[], []]
+	for ix in 4:
+		for iz in 6:
+			var p := Vector3(-1.5 * VENT_STEP + ix * VENT_STEP, 0, -2.5 * VENT_STEP + iz * VENT_STEP)
+			if not _vent_blocked(p) and not _vent_at_feet(p):
+				sets[(ix + iz) % 2].append(p)
+	if not visual.play_named("2H_Melee_Attack_Chop"):
+		visual.attack()
+	Sfx.play("ignite", 0.8)
+	var mouths := _vent_mouths(sets[0] + sets[1])
+	var first := randi() % 2
+	var order := [first, 1 - first]
+	if _enraged:
+		order.append(first)
+	var warn := 0.95 if _enraged else 1.15
+	for s in order:
 		if not _alive():
-			contact_damage = 18.0   # a pause mid-rush must not leave the rush's touch damage on
-			return
-		var dt := GameClock.step(get_process_delta_time())
-		move_by(d * 15.0 * dt, dt)
-		drop -= dt
-		if drop <= 0.0:
-			drop = 0.11
-			FirePatch.spawn(global_position, 0.85, 3.5 if _enraged else 2.5)
-		await frame()
-		t += dt
-	contact_damage = 18.0
-	Game.shake(0.3)
-	Fx.dust(global_position, 25)
-	await _wait(0.7)
+			break
+		var loud := true
+		for p: Vector3 in sets[s]:
+			var spot := p
+			track(Telegraph.circle(spot, VENT_R, warn, func(): _vent_burst(spot, source), 0.6 if loud else 0.0))
+			loud = false
+		await _wait(warn)
+		if _alive():
+			Sfx.play("boom", 0.7)
+			Game.shake(0.2)
+	for m in mouths:   # (they close again)
+		if is_instance_valid(m):
+			var tw := m.create_tween()
+			tw.tween_property(m, "scale", Vector3.ONE * 0.05, 0.3)
+			tw.tween_callback(m.queue_free)
+	if _alive():
+		await _wait(0.6)
+
+
+## Every vent mouth opens on the floor first, glowing, both sets: the chessboard shows before
+## the first set warns (a fresh critic found bare warning circles "look the same as the old
+## Eruption").
+func _vent_mouths(spots: Array) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var parent: Node = Room.current if Room.current else Game.world
+	for p: Vector3 in spots:
+		var m := Node3D.new()
+		parent.add_child(m)
+		m.global_position = Vector3(p.x, 0.012, p.z)   # (under the warnings)
+		# (a hot yellow lip round a black hole: on the Ember floor's own orange a soft orange glow
+		# didn't show)
+		U.floor_quad(m, Vector2.ONE * VENT_R * 2.6, U.unlit(Color(1.0, 0.86, 0.38, 1.0), U.soft_circle()))
+		U.floor_quad(m, Vector2.ONE * VENT_R * 2.1, U.unlit(Color(0.03, 0.01, 0.0, 1.0), U.soft_circle()), Vector3(0, 0.004, 0))
+		m.scale = Vector3.ONE * 0.05
+		m.create_tween().tween_property(m, "scale", Vector3.ONE, 0.3)
+		out.append(m)
+	return out
+
+
+## No vent opens at its own feet: the safe place is right beside the Colossus, hitting it
+## (the old Fire Nova's stand-still moment gave a sword about a fifth of its health a time;
+## without a safe spot the robot's fights ran twice as long).
+const VENT_CLEAR := 3.2
+func _vent_at_feet(p: Vector3) -> bool:
+	return Vector2(p.x - global_position.x, p.z - global_position.z).length() < radius + VENT_CLEAR
+
+
+## A vent can't open in a pillar or a pit.
+func _vent_blocked(p: Vector3) -> bool:
+	var room := Room.current
+	if room == null:
+		return true
+	for o: Dictionary in room.obstacles:
+		var d: Vector3 = p - o.pos
+		d.y = 0.0
+		if d.length() < float(o.r) + 0.5:
+			return true
+	return room.resolve_move(p, Vector3.ZERO, 0.4).distance_to(p) > 0.3
+
+
+func _vent_burst(spot: Vector3, source: String) -> void:
+	if not _alive():
+		return
+	var jet := Fx._burst(spot + Vector3.UP * 0.1, 14, Color(1.0, 0.62, 0.22), 1.3, 9.0, 0.7, 1.0)
+	if jet:
+		jet.spread = 14.0   # a jet straight up (the pooled emitter is set back by the next burst)
+	Fx.floor_cracks(spot, FIRE, VENT_R, 1.0, 0.5)
+	var hero := Game.hero
+	if hero == null or hero.dead:
+		return
+	var d := hero.global_position - spot
+	d.y = 0.0
+	if d.length() < VENT_R + hero.radius * 0.5:
+		Game.hit_source = source
+		hero.take_damage(16.0, d, 8.0)
 
 
 ## Version 238, the returning Colossus's own attack: it plants its axes and two arms of fire
@@ -312,57 +469,25 @@ func _wheel_burn(o: Vector3, d: Vector3, length: float, source: String) -> void:
 		Fx.impact(o + d * (1.2 + i * length / 3.0) + Vector3.UP * 0.3, FIRE, 0.8)
 
 
-## A circle fills around it, it slams the floor, and rings of slow fireballs roll outward.
-func _nova() -> void:
-	var source := kind_name()
-	var here := global_position
-	var r := 3.2
-	track(Telegraph.circle(here, r, 0.95, func(): _slam(here, r, source)))
-	if not visual.play_named("2H_Melee_Attack_Chop"):   # (v620, review of 609 fix 3: "its lunge pitches the clock face into the floor so you see a hat": an upright overhead blow, the face to the camera, not a diving jump chop)
-		visual.attack()
-	await _wait(1.0)
-	var waves := 3 if _enraged else 2
-	var count := 18 if _enraged else 14
-	for w in waves:
-		if not _alive():
-			return
-		var offset := w * (PI / count) + randf() * 0.3
-		for i in count:
-			var dir := Vector3.FORWARD.rotated(Vector3.UP, offset + i * TAU / count)
-			Projectile.fire(Team.UNDEAD, global_position + Vector3.UP + dir * 1.2, dir, 11.0, 5.5, SHOT, 0.34, DISPLAY_NAME, "magma")
-		Sfx.play("shoot", 0.8)
-		await _wait(0.55)
-	await _wait(0.6)
-
-
-func _slam(at: Vector3, r: float, source: String) -> void:
-	Game.shake(0.45)
-	Sfx.play("boom", 0.9)
-	Fx.shockwave(at, FIRE, r)
-	Fx.dust(at, 30)
-	Fx.magic(at + Vector3.UP * 0.4, FIRE, 30)
-	var hero := Game.hero
-	if hero == null or not _alive():
-		return
-	var d := hero.global_position - at
-	d.y = 0.0
-	if d.length() < r + hero.radius * 0.5:
-		Game.hit_source = source
-		hero.take_damage(16.0, d, 12.0)
-
-
-## Cinder Skeletons climb out of the floor beside it.
+## Cinder Skeletons climb out of its open cracks (hard-pass fix 4a; the far end of a crack,
+## not beside the hero), or out of the floor beside it.
 func _kindle() -> void:
 	if not visual.play_named("Spellcast_Summon"):
 		visual.attack(true)
 	Sfx.play(roar_sound, 0.6)
 	Sfx.play("ignite", 0.7)
+	var ends := []
+	for c in LavaCrack.all:
+		if is_instance_valid(c) and (Game.hero == null or c.end().distance_to(Game.hero.global_position) > 3.5):
+			ends.append(c.end())
+	ends.shuffle()
 	var n := 2 if _enraged else 1
 	for i in n:
 		if Game.alive_enemies >= 3:   # itself and at most two Cinder Skeletons
 			break
 		var off := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / n + randf_range(-0.3, 0.3)) * 3.2
-		var spot := Room.current.resolve_move(global_position + off, Vector3.ZERO, 0.4)
+		var want: Vector3 = ends.pop_back() if not ends.is_empty() else global_position + off
+		var spot := Room.current.resolve_move(want, Vector3.ZERO, 0.4)
 		FirePatch.spawn(spot, 0.7, 1.5)
 		Game.spawn_enemy("e", spot)
 	await _wait(1.0)
@@ -377,6 +502,14 @@ func _on_death() -> void:
 		_flame.create_tween().tween_property(_flame, "scale", Vector3.ZERO, 0.6)
 	Fx.magic(center(), FIRE, 50)
 	Fx.shockwave(global_position, FIRE, 5.0)
+	# (hard-pass fix 4a) its fall cools the floor: the cracks close and a rolling boulder
+	# breaks apart, harmless
+	for c in LavaCrack.all.duplicate():
+		if is_instance_valid(c):
+			c.cool()
+	for b in MoltenBoulder.all.duplicate():
+		if is_instance_valid(b):
+			b.crumble()
 	for i in 4:
 		Fx.bones(global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 	super._on_death()

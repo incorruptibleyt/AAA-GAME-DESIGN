@@ -1234,6 +1234,23 @@ func _drive(delta: float) -> void:
 				d.y = 0
 				if d.length() < 3.0:
 					move += r.dir.cross(Vector3.UP) * signf(d.dot(r.dir.cross(Vector3.UP)) + 0.01) * (3.0 - d.length())
+		# Hard-pass fix 4a, the Cinder Colossus: step off its open lava cracks, and out of a
+		# rolling boulder's way (sideways, with a dash when it is close).
+		for c in LavaCrack.all:
+			if is_instance_valid(c) and c.covers(hero.global_position, hero.radius + 0.5):
+				var cs := c.dir.cross(Vector3.UP)
+				var coff := (hero.global_position - c.global_position).dot(cs)
+				move += cs * (signf(coff) if absf(coff) > 0.05 else 1.0) * 2.5
+		for b in MoltenBoulder.all:
+			if is_instance_valid(b) and not b.finished and b._leg >= 0:
+				var bd: Vector3 = hero.global_position - b.global_position
+				bd.y = 0
+				if bd.length() < 3.5 and bd.dot(b.dir) > -0.5:
+					var bs := b.dir.cross(Vector3.UP)
+					var way := signf(bd.dot(bs) + 0.01)
+					move += bs * way * (3.5 - bd.length()) * 1.5
+					if bd.length() < 1.8 and hero.dash_ready():
+						hero.dash(bs * way)
 		if hero.snare_left > 0.0 and hero.dash_ready():
 			hero.dash(Vector3.RIGHT if randf() < 0.5 else Vector3.LEFT)
 		# v281, the Forgemaster: keep out of a swinging pendulum's strip, and step off its

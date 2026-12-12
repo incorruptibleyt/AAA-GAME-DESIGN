@@ -32,6 +32,10 @@ var harmless := false
 ## to step out of, 19 in two minutes); an elite's counts with a lighter slow-motion.
 var perfectable := true
 var light := false
+## Hard-pass fix 4a: a warning gives one PERFECT. A PERFECT hands back the dash, and a second
+## dash out of the same circle counted again (robot fights found 51 off one circle in a
+## fraction of a second, 8 bolts each).
+var _spent := false
 
 
 static func _parent() -> Node:
@@ -95,13 +99,17 @@ static func _cb_color() -> Color:
 ## blasts and boss attacks).
 static func dodged(pos: Vector3, r: float, window: float) -> int:
 	var best := 0
+	var from: Array[Telegraph] = []
 	for t in active:
-		if not is_instance_valid(t) or t.is_queued_for_deletion() or t.harmless or not t.perfectable:
+		if not is_instance_valid(t) or t.is_queued_for_deletion() or t.harmless or not t.perfectable or t._spent:
 			continue
 		var left := t.duration - t.elapsed
 		var late := -AFTER if t._is_line else 0.0
 		if left <= window and left >= late and t._covers(pos, r):
 			best = maxi(best, 1 if t.light else 2)
+			from.append(t)
+	for t in from:
+		t._spent = true
 	return best
 
 
