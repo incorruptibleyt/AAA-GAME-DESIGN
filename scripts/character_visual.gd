@@ -334,6 +334,14 @@ void fragment() {
 	return m
 
 
+## (hard-pass fix 1c) Lets go of the edged and see-through copies made from a floor's foe
+## materials (FoeSculpt.forget, at a new floor). Keyed on those materials, they kept every
+## floor's skeleton paint for the whole session.
+static func forget_foe_mats() -> void:
+	_foe_rimmed.clear()
+	_thin_mats.clear()
+
+
 func _with_foe_rim(inner: Material) -> Material:
 	if _foe_rim == null:
 		_foe_rim = foe_edge_material()

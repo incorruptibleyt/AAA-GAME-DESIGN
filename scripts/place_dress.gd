@@ -35,6 +35,11 @@ const HAT_LIFT := {"skeleton_mage": 0.35, "skeleton_archer": 0.45, "skeleton_bom
 static var _mats := {}
 static var _tinted := {}
 
+## (hard-pass fix 1c) Lets go of the tinted copies (FoeSculpt.forget, at a new floor).
+static func forget() -> void:
+	_tinted.clear()
+
+
 
 static func place() -> String:
 	var look := Floors.current()

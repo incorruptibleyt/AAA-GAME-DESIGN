@@ -100,6 +100,11 @@ static func _shape_of(skel: Skeleton3D) -> BodyShape:
 ## each one was another material for the phone to draw.
 static var _aged := {}
 
+## (hard-pass fix 1c) Lets go of the tinted copies (FoeSculpt.forget, at a new floor).
+static func forget() -> void:
+	_aged.clear()
+
+
 static func _age(model: Node, r: RandomNumberGenerator) -> void:
 	var vi := r.randi() % 5
 	var wi := r.randi() % 3

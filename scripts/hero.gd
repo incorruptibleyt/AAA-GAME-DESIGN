@@ -1050,22 +1050,24 @@ func volley_pin(e: Enemy, dir: Vector3) -> bool:
 		e.visual.hit()
 	Fx.impact(e.center(), FAN_STEEL.lerp(Color.WHITE, 0.4), 1.0)
 	var id := _payoff_id
+	var eid := e.get_instance_id()   # (hard-pass fix 1c: by id; a room change frees the pinned skeleton first)
 	get_tree().create_timer(PIN_TIME, false).timeout.connect(func():
-		if not is_instance_valid(e) or e.dead:
+		var e2 := instance_from_id(eid) as Enemy
+		if e2 == null or e2.dead:
 			return
-		var before := e.health
+		var before := e2.health
 		Enemy.special_hit = true
 		Enemy.special_share = 1.0
-		e.take_damage(e.max_health, dir, 6.0)
+		e2.take_damage(e2.max_health, dir, 6.0)
 		Enemy.special_hit = false
 		Enemy.special_share = 0.0
 		if id == _payoff_id:
-			_payoff_sum += maxf(0.0, before - maxf(e.health, 0.0))
-		Fx.hit_spray(e.center(), dir, FAN_STEEL.lerp(Color.WHITE, 0.3), 1.5)
-		Fx.impact(e.center(), bolt_color.lerp(Color.WHITE, 0.3), 1.7)
+			_payoff_sum += maxf(0.0, before - maxf(e2.health, 0.0))
+		Fx.hit_spray(e2.center(), dir, FAN_STEEL.lerp(Color.WHITE, 0.3), 1.5)
+		Fx.impact(e2.center(), bolt_color.lerp(Color.WHITE, 0.3), 1.7)
 		Sfx.play("crack", 0.5, 1.2)
-		if e.dead:
-			_special_kill(e))
+		if e2.dead:
+			_special_kill(e2))
 	return true
 
 

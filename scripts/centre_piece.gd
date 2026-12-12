@@ -97,6 +97,13 @@ static func sculpt(kind: String) -> Array:
 	return _sculpt
 
 
+
+## (hard pass fix 1c) Lets go of the kept sculpt (after the warm-up drew one).
+static func forget() -> void:
+	_sculpt_kind = ""
+	_sculpt = []
+
+
 const PIECE_SCALE := 1.55
 const HEART_HALO := 4.6    # (v633: 5.2)
 const HEART_PUSH := -1.6   # metres behind the piece's middle, seen from the camera

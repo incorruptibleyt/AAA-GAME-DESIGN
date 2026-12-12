@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11p"
+const BUILD := "2026-12-11q"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4517,6 +4517,7 @@ func _restart() -> void:
 		_run_ids = fell_ids
 	_pick_curses()
 	hud.show_hud(true)
+	_drop_old_room()   # (hard pass fix 1c)
 	_load_room(0, false)
 	_apply_armory()
 	_catch_up()
@@ -4526,6 +4527,7 @@ func _restart() -> void:
 			for k in int(fell_taken[id]) - int(_taken.get(id, 0)):
 				_taken[id] = _taken.get(id, 0) + 1
 				Upgrades.apply(id, hero)
+	_drop_old_room()   # (the room above only put the hero back on its feet)
 	_load_room(again_at, true)
 	await _fade(1.0, 0.0, 0.4)
 	_mode_banner()
@@ -4680,6 +4682,8 @@ func _back_to_title(keep_run := false) -> void:
 	floor_num = 1
 	Floors.lobby = Events.active() and not first_run_pending() and unlock_stage() >= 3
 	_build_run()
+	_drop_old_room()   # (hard pass fix 1c)
+	FoeSculpt.forget()   # (and the last floor's skeleton kinds aren't kept at the title)
 	_load_room(0, false)
 	hero.place_at(Vector3(0, 0, 2))
 	_snap_camera()
@@ -4739,6 +4743,7 @@ func _descend() -> void:
 		if not curses.has("narrow"):
 			rerolls += 1
 	_build_run()
+	_drop_old_room()   # (hard pass fix 1c: the boss room goes before the new floor comes in)
 	_load_room(0, true)
 	_show_gifts()
 	var loop := Loops.loop_of(floor_num)
@@ -5099,6 +5104,7 @@ func _pick_omen(id: String) -> void:
 
 ## A run saved on the end-of-loop screen comes back to that screen.
 func _resume_loop_end() -> void:
+	_drop_old_room()   # (hard pass fix 1c: the title room goes first)
 	_load_room(_run.size() - 1, false)
 	_set_state(State.VICTORY)
 	if not Store.owned() and floor_num >= Store.FREE_FLOORS:
@@ -5199,6 +5205,13 @@ func _go_to_room(index: int) -> void:
 	# Version 568 (report check of Dec 2): the Nokia G310 closed twice while changing rooms
 	# (floor 1 and 4, into room 6). Each part of the change is noted, so a report from a
 	# closed game says which part it was in.
+	if not hand_off:
+		# Hard pass fix 1c: a run's first room (from the title, or a saved run) is built only
+		# once the room before it is gone, under a black screen (see _drop_old_room).
+		hud.set_fade(1.0)
+		loading = "room change to %d: clearing" % (index + 1)
+		note_spot()
+		_drop_old_room()
 	loading = "room change to %d: building" % (index + 1)
 	note_spot()
 	_load_room(index, true)
@@ -5228,6 +5241,22 @@ func _chain_wipe(seconds: float) -> void:
 	tw.set_ignore_time_scale(true)
 	tw.tween_method(hud.chain_wipe, 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
+
+
+## Hard pass fix 1c (the Nokia G310 closed twice on "room change to room 1: first frame",
+## starting runs at floors 5 and 7): Room.build only queue_freed the room before, so for that
+## frame the title room with its lobby skeletons (or the last floor's boss room) and the new
+## floor's room, its new skeleton sculpts and its centre piece were all in memory together.
+## Called under a black screen, before a room is built, never from inside the room's own
+## signals: the old room and everything in it go now, before the new floor loads.
+func _drop_old_room() -> void:
+	var old := Room.current
+	Room.current = null
+	if old == null or not is_instance_valid(old) or old.is_queued_for_deletion():
+		return
+	if old == _lobby_hid_room:
+		_lobby_hid_room = null
+	old.free()
 
 
 func _load_room(index: int, spawn_enemies: bool) -> void:

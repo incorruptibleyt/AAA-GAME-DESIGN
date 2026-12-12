@@ -1459,7 +1459,11 @@ func _open_crack() -> void:
 		for i in g.mesh.get_surface_count():
 			var sm := g.get_surface_override_material(i) as StandardMaterial3D
 			if sm and sm.emission_enabled:
-				_crack_glow.append([sm, sm.emission_energy_multiplier])
+				# (hard-pass fix 1c: a kind's skeletons share their materials now; this one's
+				# glow burns in a copy of its own, and the shared one goes back after)
+				var own := sm.duplicate() as StandardMaterial3D
+				g.set_surface_override_material(i, own)
+				_crack_glow.append([own, own.emission_energy_multiplier, g, i, sm])
 	Sfx.play("crack", 0.3, 1.25)
 
 
@@ -1472,8 +1476,8 @@ func _drop_held() -> void:
 		_crack.queue_free()
 	_crack = null
 	for g in _crack_glow:
-		if is_instance_valid(g[0]):
-			(g[0] as StandardMaterial3D).emission_energy_multiplier = g[1]
+		if is_instance_valid(g[2]):
+			(g[2] as MeshInstance3D).set_surface_override_material(g[3], g[4])
 	_crack_glow.clear()
 
 

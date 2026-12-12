@@ -19,6 +19,13 @@ static var _iron_mat: StandardMaterial3D
 static var _streak_mesh: QuadMesh
 
 
+## Hard-pass fix 1c: made once per colour and end, not on every chain of every lash (a Fan of
+## Shots lash threw about 12 chains, each with three new materials and a new end piece).
+static var _link_mats := {}
+static var _ball_mats := {}
+static var _hook_mats := {}
+static var _ends := {}
+
 static func _meshes() -> void:
 	if _link:
 		return
@@ -76,12 +83,15 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 		mm.set_instance_color(i, IRON.lerp(glow, 0.08 + 0.3 * float(i) / n))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	var mat := _iron_mat.duplicate() as StandardMaterial3D
-	mat.vertex_color_use_as_albedo = true
-	mat.emission_enabled = true
-	mat.emission = glow
-	mat.emission_energy_multiplier = 0.35
-	mmi.material_override = mat
+	var gk := glow.to_html()
+	if not _link_mats.has(gk):
+		var mat := _iron_mat.duplicate() as StandardMaterial3D
+		mat.vertex_color_use_as_albedo = true
+		mat.emission_enabled = true
+		mat.emission = glow
+		mat.emission_energy_multiplier = 0.35
+		_link_mats[gk] = mat
+	mmi.material_override = _link_mats[gk]
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mmi)
 	var weight: Node3D
@@ -89,7 +99,10 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 		# his own end piece (a manacle, a crowned skull, ice, a bell...), turned to lie along
 		# the chain with its face up to the camera, big enough to read in a fight
 		weight = Node3D.new()
-		var piece := WardenArms.end_piece(str(end[0]), str(end[1]), end[2] if end.size() > 2 else null)
+		var ek := "%s|%s|%s" % [end[0], end[1], str(end[2]) if end.size() > 2 else ""]
+		if not _ends.has(ek):
+			_ends[ek] = WardenArms.end_piece(str(end[0]), str(end[1]), end[2] if end.size() > 2 else null)
+		var piece := (_ends[ek] as Node3D).duplicate() as Node3D
 		piece.basis = Basis(Vector3.FORWARD, PI) * Basis(Vector3.RIGHT, PI * 0.5)
 		piece.scale = Vector3.ONE * END_SCALE * thick
 		weight.add_child(piece)
@@ -98,11 +111,13 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 	else:
 		var ball := MeshInstance3D.new()
 		ball.mesh = _weight
-		var wmat := _iron_mat.duplicate() as StandardMaterial3D
-		wmat.emission_enabled = true
-		wmat.emission = glow
-		wmat.emission_energy_multiplier = 1.4
-		ball.material_override = wmat
+		if not _ball_mats.has(gk):
+			var wmat := _iron_mat.duplicate() as StandardMaterial3D
+			wmat.emission_enabled = true
+			wmat.emission = glow
+			wmat.emission_energy_multiplier = 1.4
+			_ball_mats[gk] = wmat
+		ball.material_override = _ball_mats[gk]
 		ball.scale = Vector3.ONE * thick
 		ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		weight = ball
@@ -119,10 +134,15 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 	streak.material_override = smat
 	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(streak)
+	# (hard-pass fix 1c: the hero is looked up by id, not held: a lash paused mid-swing and
+	# then Quit, Restart or a hero swap freed the hero, and every step of the tween left
+	# after that was an engine error, "Lambda capture at index 0 was freed")
+	var owner_id := owner.get_instance_id()
 	var pose := func(k: float) -> void:
-		if not is_instance_valid(owner) or not is_instance_valid(root):
+		var o := instance_from_id(owner_id) as Node3D
+		if o == null or not is_instance_valid(root):
 			return
-		var hand := owner.global_position + Vector3.UP * from_up + dir * 0.35
+		var hand := o.global_position + Vector3.UP * from_up + dir * 0.35
 		root.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), hand)
 		var len := reach * k
 		mm.visible_instance_count = clampi(int(len / LINK_GAP), 0, n)
@@ -164,20 +184,28 @@ static func hook(owner: Node3D, follow: Node3D, col: Color, pull: float) -> void
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	var glow := Color.from_hsv(col.h, minf(col.s, 0.7), 1.0)
-	var mat := _iron_mat.duplicate() as StandardMaterial3D
-	mat.emission_enabled = true
-	mat.emission = glow
-	mat.emission_energy_multiplier = 0.9
-	mmi.material_override = mat
+	var hk := glow.to_html()
+	if not _hook_mats.has(hk):
+		var mat := _iron_mat.duplicate() as StandardMaterial3D
+		mat.emission_enabled = true
+		mat.emission = glow
+		mat.emission_energy_multiplier = 0.9
+		_hook_mats[hk] = mat
+	mmi.material_override = _hook_mats[hk]
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mmi)
+	# (hard-pass fix 1c: the hero and the hooked skeleton by id, see lash())
+	var owner_id := owner.get_instance_id()
+	var follow_id := follow.get_instance_id()
 	var pose := func(k: float) -> void:
-		if not is_instance_valid(owner) or not is_instance_valid(root):
+		var o := instance_from_id(owner_id) as Node3D
+		if o == null or not is_instance_valid(root):
 			return
-		var hand := owner.global_position + Vector3.UP * 1.0
+		var hand := o.global_position + Vector3.UP * 1.0
 		var end := hand
-		if is_instance_valid(follow):
-			end = follow.global_position + Vector3.UP * 0.9
+		var f := instance_from_id(follow_id) as Node3D
+		if f != null:
+			end = f.global_position + Vector3.UP * 0.9
 		var d := end - hand
 		var len := d.length() * k
 		if len < 0.05:

@@ -91,7 +91,12 @@ const OUTFIT_PARTS := {
 	"knight": ["Knight_Body"], "barbarian": ["Barbarian_Body"], "mage": ["Mage_Body"],
 	"rogue": ["Rogue_Body", "Rogue_Head_Hooded"], "warden": ["Warden_Body"],
 }
+## Hard-pass fix 1c: the outfit sculpts' meshes and skins (path -> {part: [mesh, skin]}), the
+## last OUTFITS_KEPT worn only. Each whole sculpt scene used to be kept, never freed, never in
+## the tree: the warm-up dresses every look, so up to 24 of them (a skinned 18-34k triangle
+## body and its texture each) stayed in memory all session.
 static var _outfit_src := {}
+const OUTFITS_KEPT := 2
 
 
 ## Whether hero `id` has its own sculpt of outfit `key` ("polar_night").
@@ -105,12 +110,22 @@ static func wear(skel: Node, id: String, key: String) -> Array:
 	var worn := []
 	if not OUTFIT_PARTS.has(id) or skel == null:
 		return worn
-	var src: Node = null
+	var src := {}
 	if has_outfit(id, key):
 		var path := OUTFIT_DIR % [id, OUTFIT_FILES[key]]
-		if not _outfit_src.has(path):
-			_outfit_src[path] = (load(path) as PackedScene).instantiate()
-		src = _outfit_src[path]
+		if _outfit_src.has(path):
+			src = _outfit_src[path]
+			_outfit_src.erase(path)   # (to the back: the newest worn)
+		else:
+			var inst := (load(path) as PackedScene).instantiate()
+			for part: String in OUTFIT_PARTS[id]:
+				var f := inst.find_child(part, true, false) as MeshInstance3D
+				if f and f.mesh:
+					src[part] = [f.mesh, f.skin]
+			inst.free()
+		_outfit_src[path] = src
+		while _outfit_src.size() > OUTFITS_KEPT:
+			_outfit_src.erase(_outfit_src.keys()[0])
 	for part: String in OUTFIT_PARTS[id]:
 		var dst := skel.find_child(part, true, false) as MeshInstance3D
 		if dst == null:
@@ -118,11 +133,11 @@ static func wear(skel: Node, id: String, key: String) -> Array:
 		if not dst.has_meta("base_mesh"):
 			dst.set_meta("base_mesh", dst.mesh)
 			dst.set_meta("base_skin", dst.skin)
-		var from := src.find_child(part, true, false) as MeshInstance3D if src else null
-		if from and from.mesh:
-			dst.mesh = from.mesh
-			if from.skin:
-				dst.skin = from.skin
+		var from: Array = src.get(part, [])
+		if not from.is_empty():
+			dst.mesh = from[0]
+			if from[1]:
+				dst.skin = from[1]
 			worn.append(part)
 		else:
 			dst.mesh = dst.get_meta("base_mesh")

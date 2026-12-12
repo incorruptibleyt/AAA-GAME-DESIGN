@@ -109,8 +109,42 @@ static func dress(model: Node, id: String) -> bool:
 	return true
 
 
+## Hard-pass fix 1c (50 critics on build 798; the Nokia G310's crashes and a run's graphics
+## memory climbing with play time): every skeleton of a kind wears the same polished materials
+## (each one had its own copy, and the bone-age and place-tint caches keyed on that copy held
+## every copy, and every texture, of every floor ever visited) and the kind's file is read
+## once a floor, not once a skeleton. All of it is let go when the floor changes (forget()).
+## At the title and during the warm-up nothing is kept (the warm-up builds every kind).
+static var _kit := {}   # sculpt file -> {"scene": PackedScene, "mats": {surface: material}}
+static var _kit_floor := -1
+
+static func _kit_for(res: String) -> Dictionary:
+	if Floors.lobby or Game.state == Game.State.TITLE or Warmup.busy:
+		return {"scene": load(res) as PackedScene, "mats": {}}
+	if Game.floor_num != _kit_floor:
+		forget()
+		_kit_floor = Game.floor_num
+	if not _kit.has(res):
+		_kit[res] = {"scene": load(res) as PackedScene, "mats": {}}
+	return _kit[res]
+
+
+## Lets go of the kept kinds and the bone-age, place-tint, edge and see-through copies made
+## from them.
+static func forget() -> void:
+	_kit.clear()
+	_kit_floor = -1
+	CrowdVariety.forget()
+	PlaceDress.forget()
+	CharacterVisual.forget_foe_mats()
+
+
 static func dress_skel(skel: Skeleton3D, res: String) -> bool:
-	var root: Node = (load(res) as PackedScene).instantiate()
+	var kit := _kit_for(res)
+	var sc: PackedScene = kit.scene
+	if sc == null:
+		return false
+	var root: Node = sc.instantiate()
 	var mi := _first_mesh(root)
 	if mi == null:
 		root.free()
@@ -124,10 +158,15 @@ static func dress_skel(skel: Skeleton3D, res: String) -> bool:
 	skel.add_child(mi)
 	mi.skeleton = NodePath("..")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var mats: Dictionary = kit.mats
 	for i in mi.mesh.get_surface_count():
+		if mats.has(i):
+			mi.set_surface_override_material(i, mats[i])
+			continue
 		var m := mi.mesh.surface_get_material(i)
 		if m is StandardMaterial3D:
 			var sm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+			mats[i] = sm
 			sm.metallic = minf(sm.metallic, 0.2)   # no reflections in this renderer: full metal reads black
 			polish(sm, res.get_basename() + "_glow.webp", res.get_file().get_basename())
 			var k := float(SHADE.get(res.get_file().get_basename(), 1.0))

@@ -92,6 +92,11 @@ static func run(core := false, from := 0) -> bool:
 	# take many seconds to prepare it all, and one frame that long looks frozen (Android may
 	# even offer to close the app). Between batches a loading bar shows how far it has got.
 	var bar := _Bar.new()
+	# Version 568 (report check of Dec 2): a phone with little memory (the Nokia G310 with
+	# 4 GB, which closed twice during this loading) lets each batch of skeletons go once it
+	# has been drawn and hit, instead of keeping all of them until the end (and from hard pass
+	# fix 1c, each dressed hero once drawn).
+	var lean := Game.low_memory_phone()
 	busy = true
 	Game.add_child(bar)
 	var steps: Array[Callable] = []
@@ -182,53 +187,78 @@ static func run(core := false, from := 0) -> bool:
 
 	# Every Feat and Bone Drop look: the headwear's flame, ghost and glow materials, the
 	# patterned outfits and the auras (version 115 left these out, so the first Legendary
-	# reveal froze while its head was prepared). Two batches of a few heroes each.
+	# reveal froze while its head was prepared).
 	var keys := {}
+	var looks: Array[CharacterVisual] = []
 	var most := 0
 	for slot: String in ["head", "outfit", "glow", "aura", "hold"]:
 		keys[slot] = HeroStyle.EXTRA[slot].keys()
 		most = maxi(most, keys[slot].size())
-	for half in (0 if core else 2):
-		steps.append(func():
-			for i in range(half * ceili(most / 2.0), mini(most, (half + 1) * ceili(most / 2.0))):
-				var v := CharacterVisual.new()
-				v.outline_me = true
-				holder.add_child(v)
-				v.position = spots[i % spots.size()] + Vector3(0, 0, 2.6)
-				var picks := {}
-				for slot: String in keys:
-					picks[slot] = keys[slot][i % keys[slot].size()]
-				v.build(Heroes.look(HeroStyle.dressed(Heroes.LIST[i % Heroes.LIST.size()], picks)))
-			var g := Fx.aura_ground(Color.CYAN, Color.WHITE, 6)
-			holder.add_child(g)
-			g.position = at + Vector3(0, 0.04, 2.0)
-			# Version 172: an aura's column of light (LookFx.shell).
-			var sh := LookFx.shell(Color.CYAN, Color.WHITE)
-			holder.add_child(sh)
-			sh.position += at + Vector3(1.5, 0, 2.0)
-			var wv := LookFx.wave(Color.CYAN, Color.WHITE)
-			holder.add_child(wv)
-			wv.position = at + Vector3(-1.5, 0.03, 2.0)
-			# Version 174: every kind of column, the circling lights and the sunburst.
-			for kind in 4:
-				var fx := LookFx.aura_fx({"ink": Color.CYAN, "shine": true, "motif": ["wisps", "motes", "stars", "storm"][kind]})
-				holder.add_child(fx)
-				fx.position = at + Vector3(kind - 1.5, 0, 3.2)
-			# Version 252: the level-20 auras' own shapes (blades, mane, lightning, orrery), and
-			# version 254's Bone Chain (the Bone Road's last prize).
-			for kind in 5:
-				var mo := Fx.motif(["blades", "mane", "lightning", "orrery", "bonechain"][kind], Color.CYAN, 1.4)
-				holder.add_child(mo)
-				mo.position = at + Vector3(kind - 2.0, 0.3, 4.2)
-			# Version 607: the Mastery auras' charms (one shader for all of them).
-			var cm := Fx.charm({"form": "sun", "move": "orbit"}, Color.CYAN, Color.WHITE)
-			holder.add_child(cm)
-			cm.position = at + Vector3(0, 0.3, 5.2)
-			# Version 713: an aura's things in the round (solid, glass bubbles, see-through wings).
-			for kind in 3:
-				var th := AuraThings.make({"ink": Color.CYAN, "motif": ["sun", "bubbles", "fireflies"][kind]})
-				holder.add_child(th)
-				th.position = at + Vector3(kind - 1.0, 0.0, 6.2))
+	# Hard pass fix 1c: the Nokia G310 (4 GB) closed at "loading 12/44", the step that built
+	# 10 dressed heroes at once. Now a few a step (one on a phone with little memory, where each
+	# is let go once drawn, like the skeletons below), and the aura effects in a step of their own.
+	var per := 1 if lean else 4
+	if not core:
+		for first in range(0, most, per):
+			steps.append(func():
+				for i in range(first, mini(most, first + per)):
+					var v := CharacterVisual.new()
+					v.outline_me = true
+					holder.add_child(v)
+					v.position = spots[i % spots.size()] + Vector3(0, 0, 2.6)
+					var picks := {}
+					for slot: String in keys:
+						picks[slot] = keys[slot][i % keys[slot].size()]
+					v.build(Heroes.look(HeroStyle.dressed(Heroes.LIST[i % Heroes.LIST.size()], picks)))
+					looks.append(v))
+	if not core: steps.append(func():
+		var g := Fx.aura_ground(Color.CYAN, Color.WHITE, 6)
+		holder.add_child(g)
+		g.position = at + Vector3(0, 0.04, 2.0)
+		# Version 172: an aura's column of light (LookFx.shell).
+		var sh := LookFx.shell(Color.CYAN, Color.WHITE)
+		holder.add_child(sh)
+		sh.position += at + Vector3(1.5, 0, 2.0)
+		var wv := LookFx.wave(Color.CYAN, Color.WHITE)
+		holder.add_child(wv)
+		wv.position = at + Vector3(-1.5, 0.03, 2.0)
+		# Version 174: every kind of column, the circling lights and the sunburst.
+		for kind in 4:
+			var fx := LookFx.aura_fx({"ink": Color.CYAN, "shine": true, "motif": ["wisps", "motes", "stars", "storm"][kind]})
+			holder.add_child(fx)
+			fx.position = at + Vector3(kind - 1.5, 0, 3.2)
+		# Version 252: the level-20 auras' own shapes (blades, mane, lightning, orrery), and
+		# version 254's Bone Chain (the Bone Road's last prize).
+		for kind in 5:
+			var mo := Fx.motif(["blades", "mane", "lightning", "orrery", "bonechain"][kind], Color.CYAN, 1.4)
+			holder.add_child(mo)
+			mo.position = at + Vector3(kind - 2.0, 0.3, 4.2)
+		# Version 607: the Mastery auras' charms (one shader for all of them).
+		var cm := Fx.charm({"form": "sun", "move": "orbit"}, Color.CYAN, Color.WHITE)
+		holder.add_child(cm)
+		cm.position = at + Vector3(0, 0.3, 5.2)
+		# Version 713: an aura's things in the round (solid, glass bubbles, see-through wings).
+		for kind in 3:
+			var th := AuraThings.make({"ink": Color.CYAN, "motif": ["sun", "bubbles", "fireflies"][kind]})
+			holder.add_child(th)
+			th.position = at + Vector3(kind - 1.0, 0.0, 6.2))
+
+	# Hard pass fix 1c (the Nokia G310 closed on the first frame of floors 5 and 7): what a
+	# floor's rooms draw that the title never shows. The skeletons' place skins and dress (the
+	# Tomb's, Library's and Foundry's whole-body skins), a sculpted centre piece with its light
+	# and moving part, and the Warden's chain lash.
+	if not core: steps.append(func():
+		var n := 0
+		for where: String in PlaceDress.TINT:
+			var e := Enemy.create("a", holder, spots[n % spots.size()] + Vector3(0, 0, -2.6))
+			e._spawn_timer = 0.0
+			PlaceDress.undo(e)
+			if PlaceDress.dress(e, where):
+				e.visual.rescan_meshes()
+			foes.append(e)
+			n += 1
+		CentrePiece.build(holder, at + Vector3(0, 0, -5.2), "ember")
+		ChainLash.lash(hero, Vector3.BACK, 3.0, Color(0.55, 0.85, 1.0)))
 
 	# The Heroes/Style pedestal and the Bone Drop chest: each has its own little 3D world with
 	# its own lights, so their shaders differ from the room's (version 119: the first reveal
@@ -449,10 +479,6 @@ static func run(core := false, from := 0) -> bool:
 	# Version 568 (report check of Dec 2): a brand-new player's first launch waits 8 s at
 	# most (new installs saw the title 17-38 s after opening, and some left before it).
 	var budget := 8000 if core and Game.first_run_pending() else BUDGET_MS
-	# Version 568 (report check of Dec 2): a phone with little memory (the Nokia G310 with
-	# 4 GB, which closed twice during this loading) lets each batch of skeletons go once it
-	# has been drawn and hit, instead of keeping all of them until the end.
-	var lean := Game.low_memory_phone()
 	for n in range(mini(from, steps.size()), steps.size()):
 		# Version 167: never more than 12 s. A phone this slow (or one of Google's test phones,
 		# drawing in software) would wait up to a minute; whatever is left is prepared the
@@ -466,6 +492,7 @@ static func run(core := false, from := 0) -> bool:
 		Game.loading = "loading %d/%d" % [n + 1, steps.size()]
 		Game.note_spot()   # if a phone dies while loading, the report says at which step
 		var foes_before := foes.size()
+		var looks_before := looks.size()
 		steps[n].call()
 		# Shots, warnings, fire and pickups land in the room: they mustn't hurt or be collected.
 		for c in _new(room, old_room) + _new(Game.world, old_world):
@@ -476,6 +503,11 @@ static func run(core := false, from := 0) -> bool:
 		bar.progress((n + 1.0) / (steps.size() + 1.0), Time.get_ticks_msec() - started)
 		for i in 2:
 			await tree.process_frame
+		if lean and looks.size() > looks_before:
+			for v in looks.slice(looks_before):
+				if is_instance_valid(v):
+					v.queue_free()
+			looks.resize(looks_before)
 		if lean and foes.size() > foes_before:
 			var batch := foes.slice(foes_before)
 			for e in batch:
@@ -513,6 +545,11 @@ static func run(core := false, from := 0) -> bool:
 		if is_instance_valid(c):
 			c.queue_free()
 	bar.queue_free()
+	# (hard pass fix 1c: the warmed place dress, see-through copies and centre piece aren't kept
+	# for the title; let go once everything drawn with them is gone, a frame later)
+	await tree.process_frame
+	FoeSculpt.forget()
+	CentrePiece.forget()
 	busy = false
 	AudioServer.set_bus_mute(bus, muted)
 	last_ms = Time.get_ticks_msec() - started
