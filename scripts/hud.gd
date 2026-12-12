@@ -9616,7 +9616,7 @@ func heroes_visible() -> bool:
 
 ## rows: [{id, title, text, level, on, locked}]. `info` is the Curse Level line, `goal` the
 ## next hero reward.
-func show_curses(v: bool, rows := [], info := "", goal := "") -> void:
+func show_curses(v: bool, rows := [], info := "", goal := "", rank := {}) -> void:
 	var again := v and _armory_box.visible and _shop_curses   # a curse switched on or off
 	_armory_box.visible = v
 	if not v:
@@ -9662,6 +9662,8 @@ func show_curses(v: bool, rows := [], info := "", goal := "") -> void:
 	altar.show_curses(rows, Curses.level_of(on_ids), str(snappedf(Curses.score_mult(on_ids), 0.01)), lit_now)
 	if changed != "":
 		altar.say(changed)
+	if not rank.is_empty():
+		_curse_ladder(rank)
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# (v692, review of 686 fix 2: four a row on a wide phone, so the tablets fill its width)
@@ -10047,16 +10049,28 @@ func _fill_legends(rows: Array, coins: int) -> void:
 ## "about 12 runs away (640 coins a run)", from the player's own records (coins found over runs); ""
 ## with fewer than 3 runs played or nothing left to save.
 func _runs_away(short: int) -> String:
-	if short <= 0:
+	var n := _runs_count(short)
+	if n <= 0:
 		return ""
+	return "about %s run%s away (%s coins a run)" % [thousands(n), "" if n == 1 else "s", thousands(roundi(_coins_a_run()))]
+
+
+## This player's coins found per run, from their own records (0 with fewer than 3 runs).
+func _coins_a_run() -> float:
 	var cfg := Game._load_save()
 	var runs := roundi(Game.record(cfg, "runs"))
 	var found := Game.record(cfg, "coins")
 	if runs < 3 or found < 1.0:
-		return ""
-	var per := maxf(1.0, found / float(runs))
-	var n := maxi(1, ceili(float(short) / per))
-	return "about %s run%s away (%s coins a run)" % [thousands(n), "" if n == 1 else "s", thousands(roundi(per))]
+		return 0.0
+	return maxf(1.0, found / float(runs))
+
+
+## How many of this player's runs `short` coins are (0: none short, or too few runs to tell).
+func _runs_count(short: int) -> int:
+	var per := _coins_a_run() if short > 0 else 0.0
+	if per <= 0.0:
+		return 0
+	return maxi(1, ceili(float(short) / per))
 
 
 ## A Legend Vault card: its moving picture, name and kind, words, and its huge price (or
@@ -10305,6 +10319,9 @@ func _plinth(r: Dictionary, coins: int, tint: Color, try := false) -> Stall.Plin
 	if legend:
 		var id: String = r.legend
 		p.legend_figure(id, str(r.slot), str(r.get("hero", "")), ready)
+		var runs := _runs_count(int(r.cost) - coins) if ready and not owned else 0
+		if runs > 0:
+			p.runs_note("about %s run%s" % [thousands(runs), "" if runs == 1 else "s"])
 		if ready:
 			_shop_tap(p, func(): bazaar_look.emit("legend", id))
 	else:
@@ -10541,6 +10558,52 @@ func _curse_row(r: Dictionary) -> Button:
 ## Version 418: one curse as a card (show_curses): its picture big at the top, the name, the
 ## level, the rule in a line or two, and OFF / CURSED / what unlocks it. An "on"
 ## card is blood red, edged thick, and cracked.
+## Hard-pass fix 7a ("heat needs a ladder you can see"): the hero's Curse rank, the highest
+## Curse Level they have beaten floor 5 at, and every prize on the way to 19, earned ones lit
+## in red and gold, the next one outlined, the rest dim. Two rows of five.
+func _curse_ladder(rank: Dictionary) -> void:
+	var lv := int(rank.level)
+	_armory_rows.add_child(_shop_head("%s'S CURSE RANK" % str(rank.hero).to_upper(), "%d / %d" % [lv, int(rank.max)]))
+	var grid := GridContainer.new()
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	var red := Color(0.95, 0.3, 0.32)
+	var next_shown := false
+	for m: Dictionary in rank.ladder:
+		var got := lv >= int(m.level)
+		var nxt := not got and not next_shown
+		next_shown = next_shown or nxt
+		var p := PanelContainer.new()
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.custom_minimum_size = Vector2(0, 74)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.3, 0.05, 0.07, 0.98) if got else Color(0.11, 0.1, 0.13, 0.96)
+		sb.border_color = GOLD if got else (red if nxt else Color(0.34, 0.3, 0.38, 0.7))
+		sb.set_border_width_all(3 if (got or nxt) else 1)
+		sb.set_corner_radius_all(10)
+		sb.content_margin_left = 4
+		sb.content_margin_right = 4
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+		p.add_theme_stylebox_override("panel", sb)
+		var col := VBoxContainer.new()
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 0)
+		p.add_child(col)
+		var n := label(str(m.level), 22, GOLD if got else (red.lightened(0.3) if nxt else Color(0.55, 0.52, 0.6)))
+		n.autowrap_mode = TextServer.AUTOWRAP_OFF
+		col.add_child(n)
+		var t := label(str(m.get("short", m.title)), 13, Color(1.0, 0.9, 0.75) if got else (Color.WHITE if nxt else Color(0.6, 0.58, 0.64)))
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(t)
+		grid.add_child(p)
+	_armory_rows.add_child(grid)
+
+
 func _curse_card(r: Dictionary) -> Button:
 	var on: bool = r.on
 	var locked: bool = r.get("locked", false)

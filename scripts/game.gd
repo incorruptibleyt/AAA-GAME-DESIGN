@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11w"
+const BUILD := "2026-12-11x"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8638,7 +8638,7 @@ func _hero_rows() -> Array:
 	var rows := []
 	for h: Dictionary in Heroes.LIST:
 		var m := Curses.mastery(cfg, h.id)
-		var badge := Curses.mastery_title(m)
+		var badge := Curses.mastery_title(m, h.id)
 		var unlocked := Heroes.unlocked(cfg, h.id)
 		rows.append({"id": h.id, "name": h.title, "badge": badge, "mastery": m, "cost": h.cost,
 			"unlocked": unlocked, "selected": h.id == chosen and _trial_hero == "",
@@ -8913,21 +8913,24 @@ func _show_curses() -> void:
 			"lock": "LOCKED" if shut else "PASS", "gold": c.id == "heroic"})
 	var hero_id := _trial_hero if _trial_hero != "" else Heroes.selected(cfg)
 	var m := Curses.mastery(cfg, hero_id)
-	var next := Curses.next_reward(m)
+	var next := Curses.next_reward(m, hero_id)
 	# Version 509 (review of 499, fix 10): one sentence, no "beaten 0" line.
 	# (v608, review of 598 fix 10: "Beat the floor 5 boss at Curse Level 1 to earn Cursed."
 	# read like a rule book: the step, then the prize, in plain words)
 	var goal := "Every Curse reward earned!"
 	if not next.is_empty():
-		goal = ("Turn on a Curse and beat floor %d: earn the title %s." % [Store.FREE_FLOORS, next.title]) if int(next.level) <= 1 \
-				else ("Beat floor %d at Curse Level %d: earn the title %s." % [Store.FREE_FLOORS, next.level, next.title])
+		# (hard-pass fix 7a: "earn the title Crimson Lantern" for a light; a title says title)
+		var prize := ("the title " if str(next.text).begins_with("Title") else "") + str(next.title)
+		goal = ("Turn on a Curse and beat floor %d: earn %s." % [Store.FREE_FLOORS, prize]) if int(next.level) <= 1 \
+				else ("Beat floor %d at Curse Level %d: earn %s." % [Store.FREE_FLOORS, next.level, prize])
 	if m > 0:
 		goal = "%s's best: Curse Level %d.  " % [Heroes.get_hero(hero_id).title, m] + goal
 	# version 227: with none on, the head says how to turn one on (the rows only said OFF)
 	var head := "CURSE LEVEL %d  ·  Score x%s" % [Curses.level_of(on), _mult_text(Curses.score_mult(on))]
 	if on.is_empty():
 		head = "CURSE LEVEL 0  ·  Tap a Curse to turn it on."   # (v562, review of 552 fix 8: one level system, the same words as the rows)
-	hud.show_curses(true, rows, head, goal)
+	hud.show_curses(true, rows, head, goal, {"hero": Heroes.get_hero(hero_id).title, "level": m,
+		"max": Curses.max_level(), "ladder": Curses.ladder(hero_id)})
 
 
 func _toggle_curse(id: String) -> void:
@@ -10080,7 +10083,7 @@ func next_goal() -> String:
 		return "NEXT: beat the floor %d boss" % (beaten + 1)
 	# The hero's next Curse reward (the free curse earns the first one; the Crypt Pass opens
 	# the rest). With the Pass it takes turns with the other goals, run by run.
-	var reward := Curses.next_reward(Curses.mastery(cfg, Heroes.selected(cfg)))
+	var reward := Curses.next_reward(Curses.mastery(cfg, Heroes.selected(cfg)), Heroes.selected(cfg))
 	if not reward.is_empty() and (Store.owned() or int(reward.level) <= 1) \
 			and (not Store.owned() or roundi(record(cfg, "runs")) % 2 == 0):
 		# Version 306 (player panel fix 1): plain words. It read "NEXT: Curse Level 1 on the

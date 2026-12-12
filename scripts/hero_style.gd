@@ -761,6 +761,9 @@ static func mark_seen(cfg: ConfigFile, id: String) -> void:
 static func styled(cfg: ConfigFile, def: Dictionary) -> Dictionary:
 	# Version 312: the Legend Vault's looks (legends.gd) are worn by every hero.
 	var legend := Legends.worn(cfg)
+	if Curses.mastery(cfg, def.id) >= Curses.HEX_LEVEL and str(legend.get("steps", "")) == "":
+		legend = legend.duplicate()
+		legend.steps = "hex_steps"   # (hard-pass fix 7a: the Curse Level 15 prize, this hero's own)
 	var d := dressed(def, grand_head(picks(cfg, def.id), legend))
 	if not legend.is_empty():
 		d.style.legend = legend

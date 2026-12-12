@@ -118,6 +118,8 @@ class Plinth extends Button:
 	var _price: HBoxContainer
 	var _cost: Label   # (v676: its letters shrink to fit a narrow plinth)
 	var _ribbon: Label
+	var _runs: Label   # (hard-pass fix 7a: "about 46 runs" on a tag on the shelf's edge under a Vault look)
+	var _runs_tag: PanelContainer
 	var _t := 0.0
 
 	func _init() -> void:
@@ -171,6 +173,30 @@ class Plinth extends Button:
 			sb.content_margin_right = 6
 			_ribbon.add_theme_stylebox_override("normal", sb)
 			add_child(_ribbon)
+		_place()
+
+	## Hard-pass fix 7a (the Vault's prices "are 2 years of play and I can't tell"): how many of
+	## this player's runs it is away, written on the shelf's edge under the plinth.
+	func runs_note(text: String) -> void:
+		if _runs == null:
+			# (a small dark tag hung on the board: bare letters straddled the board's lit edge)
+			_runs_tag = PanelContainer.new()
+			_runs_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.09, 0.06, 0.05, 0.9)
+			sb.border_color = Color(0.86, 0.68, 0.36, 0.75)
+			sb.set_border_width_all(1)
+			sb.set_corner_radius_all(7)
+			sb.content_margin_left = 9
+			sb.content_margin_right = 9
+			sb.content_margin_top = 0
+			sb.content_margin_bottom = 0
+			_runs_tag.add_theme_stylebox_override("panel", sb)
+			_runs = Hud.label("", 13, Color(1.0, 0.9, 0.66))
+			_runs.autowrap_mode = TextServer.AUTOWRAP_OFF
+			_runs_tag.add_child(_runs)
+			add_child(_runs_tag)
+		_runs.text = text
 		_place()
 
 	## The hero wearing a Bazaar look (or any [slot, key]): its swatch, which shows the
@@ -252,6 +278,9 @@ class Plinth extends Button:
 			_fig.position = Vector2((w - fw) * 0.5, FIG_TOP + _float)
 		_price.position = Vector2(w * 0.5 - _plinth_rx(w) + 6.0, TOP_Y + 9.0)
 		_price.size = Vector2(_plinth_rx(w) * 2.0 - 12.0, FRONT_H - 14.0)
+		if _runs_tag:
+			_runs_tag.reset_size()
+			_runs_tag.position = Vector2((w - _runs_tag.size.x) * 0.5, size.y - _runs_tag.size.y - 1.0)
 		if _ribbon:
 			_ribbon.reset_size()
 			_ribbon.position = Vector2(w - _ribbon.size.x - 2.0, NAME_H + 2.0)

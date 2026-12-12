@@ -623,10 +623,9 @@ func _refresh() -> void:
 	var title := HeroMastery.title_for(HeroMastery.level_for(int(r.get("points", 0))))
 	if title != "":
 		bits.append(title)
-	if r.badge != "":
-		bits.append("Curse title: " + r.badge)
+	# (hard-pass fix 7a: one line for the hero's Curse rank, its title and how far it goes)
 	if r.mastery > 0:
-		bits.append("Best Curse Level beaten: %d" % r.mastery)
+		bits.append("Curse Rank %d/%d%s" % [r.mastery, Curses.max_level(), (": " + str(r.badge)) if str(r.badge) != "" else ""])
 	if not r.unlocked and Heroes.pass_only(str(r.id)):
 		bits.append("Crypt Pass hero" + (" · TRY FREE once" if r.trial else ""))
 	elif not r.unlocked:

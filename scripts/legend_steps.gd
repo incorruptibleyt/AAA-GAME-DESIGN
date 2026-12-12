@@ -20,6 +20,10 @@ extends Node3D
 ##                stardust, and a line of light joins it to the step before, so the hero's
 ##                path is drawn behind them as a constellation; the stars twinkle, shed
 ##                motes and go out one by one. A dash leaves a streak of stardust.
+##   hex_steps:   Hex Steps (hard-pass fix 7a, the Curse rank prize at Curse Level 15, earned
+##                by one hero, curses.gd): every other step burns a curse rune into the floor,
+##                a violet ring of runes round a six-pointed star, that flares, turns slowly
+##                and burns out in about two seconds.
 ## In a run the marks lie in the world (top_level) wherever the hero walked; on a pedestal a
 ## line of steps walks out from the hero's feet towards the camera, over and over, tipped up so
 ## the camera can see them.
@@ -121,7 +125,11 @@ func _process(delta: float) -> void:
 			# (walking across the front of the pedestal, right to left on the screen)
 			var n := _stage_i % 4
 			_stage_i += 1
-			_put(Vector3(-0.85 + 0.55 * n, 0.012, -0.72 + (0.13 if n % 2 == 0 else -0.13)), -PI / 2.0)
+			if kind == "hex_steps":   # (three small runes, apart: big ones piled up over the hero's legs)
+				n = (_stage_i - 1) % 3
+				_put(Vector3(-0.78 + 0.78 * n, 0.012, -0.8), -PI / 2.0)
+			else:
+				_put(Vector3(-0.85 + 0.55 * n, 0.012, -0.72 + (0.13 if n % 2 == 0 else -0.13)), -PI / 2.0)
 		return
 	var a := _anchor.global_position
 	var step := Vector3(a.x - _last.x, 0, a.z - _last.z)
@@ -139,12 +147,12 @@ func _process(delta: float) -> void:
 		_boots.global_position = a + Vector3(0, 0.12, 0)
 		_boots.emitting = step.length() > 1.0 * delta
 	# (Ember Steps in a dash: a line of fire, steps close together down the middle.)
-	var stride := 0.34 if (_dashing and kind == "ember_steps") else STRIDE
+	var stride := 0.34 if (_dashing and kind == "ember_steps") else (HEX_STRIDE if kind == "hex_steps" else STRIDE)
 	if _walked >= stride and step.length() > 0.001:
 		_walked = 0.0
 		var dir := step.normalized()
 		_foot = -_foot
-		var side := Vector3(-dir.z, 0, dir.x) * FOOT_GAP * _foot * (0.4 if _dashing else 1.0)
+		var side := Vector3(-dir.z, 0, dir.x) * FOOT_GAP * _foot * (0.4 if _dashing else 1.0) * (0.0 if kind == "hex_steps" else 1.0)
 		_put(Vector3(a.x, 0.045, a.z) + side, atan2(-dir.x, -dir.z))
 
 
@@ -177,13 +185,15 @@ func _put(at: Vector3, yaw: float) -> void:
 		# there the steps are drawn bigger and tipped up towards the camera, floating a little.
 		# (v504: Stardust Steps smaller there: at 1.35 each star's ring and flash ran into the
 		# next, and the arc read as one white smear)
-		n.basis = Basis(Vector3.UP, _cam_yaw) * Basis(Vector3.RIGHT, -0.65) * Basis(Vector3.UP, yaw - _cam_yaw) * Basis.from_scale(Vector3.ONE * (0.62 if kind == "star_steps" else 1.35))
+		n.basis = Basis(Vector3.UP, _cam_yaw) * Basis(Vector3.RIGHT, -0.65) * Basis(Vector3.UP, yaw - _cam_yaw) * Basis.from_scale(Vector3.ONE * (0.62 if kind == "star_steps" else (0.62 if kind == "hex_steps" else 1.35)))
 		n.position.y = 0.16
 		if n.has_node("Heat"):
 			n.get_node("Heat").visible = false
 		if n.has_node("Crack"):
 			# (tipped up, long cracks stood up in the air like squiggles: keep them by the print)
 			(n.get_node("Crack") as Node3D).scale = Vector3.ONE * 0.62
+	elif kind == "hex_steps":
+		n.scale = Vector3.ONE * HEX_RUN
 	elif kind == "ember_steps":
 		n.scale = Vector3.ONE * (EMBER_DASH if _dashing else EMBER_RUN)
 		# Embers puff up off the step (it is the world's burst pool: only in a run).
@@ -195,6 +205,8 @@ func _put(at: Vector3, yaw: float) -> void:
 	m.seed = randf() * TAU
 	if kind == "star_steps":
 		_star_put(m, at)
+	elif kind == "hex_steps":
+		(m.rune as ShaderMaterial).set_shader_parameter("seed", randf() * 6.0)
 	elif m.has("crack"):
 		(m.crack as ShaderMaterial).set_shader_parameter("seed", randf() * 50.0)
 	_fade(m)
@@ -205,6 +217,9 @@ func _fade(m: Dictionary) -> void:
 	var n: Node3D = m.node
 	if kind == "star_steps":
 		_star_fade(m, t)
+		return
+	if kind == "hex_steps":
+		_hex_fade(m, t)
 		return
 	# Ember Steps: the fire flickers out in about two seconds; the scorch fades after it.
 	var life_e := 4.0
@@ -229,6 +244,9 @@ func _make_mark() -> Dictionary:
 	var m := {"node": n, "age": -1.0, "seed": 0.0}
 	if kind == "star_steps":
 		_star_mark(n, m)
+		return m
+	if kind == "hex_steps":
+		_hex_mark(n, m)
 		return m
 	# Ember Steps: a black scorch under a burning footprint, a haze of heat round it, glowing
 	# cracks splitting the floor out from it, and three little flames standing on it (at the
@@ -263,6 +281,74 @@ func _make_mark() -> Dictionary:
 	m.haze = haze_mat
 	m.crack = crack_mat
 	return m
+
+
+# ---------------------------------------------------------------- Hex Steps
+
+const HEX_STRIDE := 1.45   # (apart, one rune each: at 1.1 m the 1.2 m runes ran into one band)
+const HEX_RUN := 1.25     # drawn this much bigger in a run (the camera is far above)
+const HEX_COL := Color(0.5, 0.32, 1.0)   # (blue-violet: kept well away from the pink of danger)
+static var _hex_shader: Shader
+
+
+## A rune: a soft violet glow under it and the rune itself, its own material to fade it.
+func _hex_mark(n: Node3D, m: Dictionary) -> void:
+	m.glow = _flat_mat(HEX_COL, null)
+	U.floor_quad(n, Vector2.ONE * 1.3, m.glow, Vector3(0, 0.002, 0))
+	if _hex_shader == null:
+		_hex_shader = Shader.new()
+		_hex_shader.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+uniform vec4 col : source_color = vec4(0.5, 0.32, 1.0, 1.0);
+uniform float life = 1.0;
+uniform float flare = 0.0;
+uniform float spin = 0.0;
+uniform float seed = 0.0;
+float hl(float d, float w) { return smoothstep(w, w * 0.3, abs(d)); }
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float a = atan(p.y, p.x) + spin;
+	float m = hl(r - 0.86, 0.05) + 0.8 * hl(r - 0.64, 0.035);
+	// runes between the two rings: a short stroke and a tick in each of nine cells
+	float cell = a / 6.2831853 * 9.0 + seed;
+	float f = fract(cell);
+	float band = step(0.66, r) * step(r, 0.84);
+	m += band * hl(f - 0.5, 0.06) * step(0.7, r) * step(r, 0.8);
+	m += band * hl(r - 0.75 + 0.05 * sin(floor(cell) * 3.7), 0.025) * step(0.3, f) * step(f, 0.7);
+	// a six-pointed star inside: two triangles, their sides 0.31 from the middle
+	float star = 0.0;
+	for (int i = 0; i < 6; i++) {
+		float t = float(i) * 1.0471976 + 0.5235988 - spin;
+		star = max(star, hl(dot(p, vec2(cos(t), sin(t))) - 0.31, 0.03));
+	}
+	m += star * step(r, 0.63);
+	m = clamp(m, 0.0, 1.0);
+	ALBEDO = mix(col.rgb, vec3(0.86, 0.9, 1.0), flare * 0.6) * (1.2 + flare);
+	ALPHA = m * life;
+}
+"""
+	m.rune = ShaderMaterial.new()
+	m.rune.shader = _hex_shader
+	m.rune.set_shader_parameter("col", HEX_COL)
+	m.rune.render_priority = 2
+	U.floor_quad(n, Vector2.ONE * 0.95, m.rune, Vector3(0, 0.006, 0))
+
+
+## It flares as it burns in, turns a little, and burns out in about two seconds.
+func _hex_fade(m: Dictionary, t: float) -> void:
+	var life := 3.2 if _staged else 2.2
+	if t >= life:
+		(m.node as Node3D).visible = false
+		m.age = -1.0
+		return
+	var pop := minf(1.0, t / 0.12)
+	var out := 1.0 - smoothstep(life * 0.5, life, t)
+	var rune := m.rune as ShaderMaterial
+	rune.set_shader_parameter("life", pop * out)
+	rune.set_shader_parameter("flare", 1.0 - smoothstep(0.0, 0.35, t))
+	rune.set_shader_parameter("spin", t * 0.6 + float(m.seed))
+	(m.glow as StandardMaterial3D).albedo_color.a = 0.55 * pop * out
 
 
 # ---------------------------------------------------------------- Stardust Steps

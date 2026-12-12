@@ -34,14 +34,32 @@ const MASTERY_SECTION := "mastery"
 const HOURGLASS_BOSS := 75.0   # (= the card's second number; game.gd reads num("hourglass", 1))
 
 ## Rewards for beating the floor 5 boss at these Curse Levels, earned per hero.
+## Hard-pass fix 7a (Dec 12: "veterans have nothing left to grow after Mastery 20"; "show a
+## reward for each Curse level, a look or a title per few levels"): the ladder goes all the
+## way to Curse Level 19 (every Curse on). Every 5 levels a hero-only prize: at 5 and 19 a
+## title that hero alone can earn (HERO_TITLES), at 10 Golden Shots, at 15 Hex Steps (a
+## curse rune burned into the floor every other step). `short`: its name on the ladder.
 const MASTERY := [
-	{"level": 1, "title": "Cursed", "text": "Title: Cursed"},
-	{"level": 2, "title": "Crimson Lantern", "text": "Your hero's light turns blood red"},
-	{"level": 4, "title": "Bone Crown", "text": "Title: Bone Crown"},
-	{"level": 6, "title": "Grave Aura", "text": "A red glow at your hero's feet"},
-	{"level": 8, "title": "Dread", "text": "Title: Dread"},
-	{"level": 10, "title": "Golden Shots", "text": "Your hero's shots turn gold"},
+	{"level": 1, "title": "Cursed", "text": "Title: Cursed", "short": "Cursed"},
+	{"level": 2, "title": "Crimson Lantern", "text": "Your hero's light turns blood red", "short": "Red light"},
+	{"level": 4, "title": "Bone Crown", "text": "Title: Bone Crown", "short": "Bone Crown"},
+	{"level": 5, "hero": 0, "text": "Title: {0}", "short": "{0}"},
+	{"level": 6, "title": "Grave Aura", "text": "A red glow at your hero's feet", "short": "Grave Aura"},
+	{"level": 8, "title": "Dread", "text": "Title: Dread", "short": "Dread"},
+	{"level": 10, "title": "Golden Shots", "text": "Your hero's shots turn gold", "short": "Gold shots"},
+	{"level": 12, "title": "Hexbound", "text": "Title: Hexbound", "short": "Hexbound"},
+	{"level": 15, "title": "Hex Steps", "text": "Curse runes burn where your hero walks", "short": "Hex Steps"},
+	{"level": 19, "hero": 1, "text": "Title: {0}", "short": "{0}"},
 ]
+## The titles each hero alone can earn: at Curse Level 5, and at 19 (every Curse on). Short
+## words only: a ladder chip is ~70 game px wide at 16 px text, and "Oathkeeper" broke mid-word.
+const HERO_TITLES := {
+	"knight": ["Oath Keeper", "The Unbroken"], "barbarian": ["Skull Splitter", "Curse Eater"],
+	"mage": ["Hex Weaver", "Archmage"], "rogue": ["Night Blade", "Crypt Shadow"],
+	"warden": ["Chain Keeper", "Lord of Chains"],
+}
+## The Curse Level whose prize is Hex Steps (hero.gd, hero_style.gd).
+const HEX_LEVEL := 15
 
 
 ## Version 675 (12-critic review of 662, fix 3): a Curse's or Daily rule's numbers live in
@@ -147,20 +165,37 @@ static func record_mastery(cfg: ConfigFile, hero_id: String, level: int) -> Arra
 	if level <= before:
 		return []
 	cfg.set_value(MASTERY_SECTION, hero_id, level)
-	return MASTERY.filter(func(m): return m.level > before and m.level <= level)
+	return ladder(hero_id).filter(func(m): return m.level > before and m.level <= level)
+
+
+## Reward `m` of MASTERY as hero `hero_id` earns it: a hero's own title filled in.
+static func reward(m: Dictionary, hero_id: String) -> Dictionary:
+	if not m.has("hero"):
+		return m
+	var r := m.duplicate()
+	var names: Array = HERO_TITLES.get(hero_id, ["Cursebearer", "Curse-Eater"])
+	r.title = str(names[int(m.hero)])
+	r.text = str(m.text).format([r.title])
+	r.short = str(m.short).format([r.title])
+	return r
+
+
+## Hero `hero_id`'s whole ladder of Curse rewards, in order.
+static func ladder(hero_id: String) -> Array:
+	return MASTERY.map(func(m): return reward(m, hero_id))
 
 
 ## The best title a hero has earned ("" before the first reward).
-static func mastery_title(level: int) -> String:
+static func mastery_title(level: int, hero_id := "") -> String:
 	var t := ""
-	for m: Dictionary in MASTERY:
-		if level >= m.level and m.text.begins_with("Title"):
+	for m: Dictionary in ladder(hero_id):
+		if level >= m.level and str(m.text).begins_with("Title"):
 			t = m.title
 	return t
 
 
-static func next_reward(level: int) -> Dictionary:
-	for m: Dictionary in MASTERY:
+static func next_reward(level: int, hero_id := "") -> Dictionary:
+	for m: Dictionary in ladder(hero_id):
 		if m.level > level:
 			return m
 	return {}
