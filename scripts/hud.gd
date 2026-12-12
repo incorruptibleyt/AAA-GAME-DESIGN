@@ -4387,7 +4387,8 @@ func _on_quit_pressed() -> void:
 		quit_run_pressed.emit()
 		return
 	_quit_armed = true
-	_quit_button.text = "TAP AGAIN TO QUIT"
+	# (hard-pass fix 3a) the Official Daily's score is kept, as a fall keeps it
+	_quit_button.text = "TAP AGAIN: SCORE KEPT" if Game.daily and not Game._daily_practice else "TAP AGAIN TO QUIT"
 	_quit_button.add_theme_color_override("font_color", Color(1, 0.45, 0.4))
 	get_tree().create_timer(3.0, true, false, true).timeout.connect(_disarm_quit)
 

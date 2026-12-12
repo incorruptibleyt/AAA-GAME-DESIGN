@@ -124,7 +124,7 @@ static func build(cfg: ConfigFile, now: int) -> Array:
 			if at > now + 600 and at < now + EVENT_AHEAD * 86400:
 				by_day[_local_day(at)] = {"at": at, "title": n[1], "text": n[2]}
 	# 2. (Archero 2 review fix 3) one Daily short of the Week Chest, while today's can still open it.
-	if not Curses.official_used(cfg) and not WeekChest.opened(cfg) and WeekChest.count(cfg) == WeekChest.NEED - 1:
+	if Curses.official_open(cfg) and not Curses.official_used(cfg) and not WeekChest.opened(cfg) and WeekChest.count(cfg) == WeekChest.NEED - 1:
 		var wat := _local_at(now, 0, STREAK_HOUR)
 		var wend := Curses._unix(Curses.today()) + (24 + Curses.DAY_START_HOURS) * 3600
 		if wat > now + 600 and wat < wend - 1800 and not by_day.has(_local_day(wat)):
@@ -159,7 +159,7 @@ static func build(cfg: ConfigFile, now: int) -> Array:
 			var c: Array = come[i]
 			# (hard-pass fix 2: never "Today's Daily is ready" for a Daily already played, as
 			# where the Daily turns over in the evening and the player was up late)
-			if i == 0 and Curses.official_used(cfg, Time.get_date_string_from_unix_time(at - Curses.DAY_START_HOURS * 3600)):
+			if i == 0 and not Curses.official_open(cfg, Time.get_date_string_from_unix_time(at - Curses.DAY_START_HOURS * 3600)):
 				c = come[1]
 			by_day[d] = {"at": at, "title": c[0], "text": c[1]}
 	var days := by_day.keys()

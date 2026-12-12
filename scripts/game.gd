@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11r"
+const BUILD := "2026-12-11s"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -348,6 +348,11 @@ var _race_note := ""
 var _welcome_note := ""
 ## Hard-pass fix 2: "Kept from yesterday's chest" on the title, for this launch.
 var _kept_note := ""
+## Hard-pass fix 3a: the Official Daily's try is marked used for this run (_mark_daily_try), and
+## the day an Official run was ended by the game closing mid-room, with its line for the title.
+var _daily_try_marked := false
+var _closed_day := ""
+var _closed_note := ""
 var _race_ghost: RivalGhost   # the rival, seen, while it's in your room (rival_ghost.gd)
 var _race_lead := 0        # who leads on the track: 1 you, -1 the rival, 0 not yet said
 var _race_lead_t := 0.0    # race time of the last lead callout
@@ -1125,6 +1130,7 @@ func _setup() -> void:
 
 	var cfg := _load_save()
 	coins = int(cfg.get_value("stats", "coins", 0))
+	_end_closed_daily(cfg)   # (hard-pass fix 3a; before the held coins, as it replays no room)
 	var spendable := RunSave.hold_replayed(coins)
 	if spendable != coins:
 		coins = spendable
@@ -4083,42 +4089,105 @@ func _begin_daily() -> void:
 	_daily_date = Curses.today()
 	var cfg := _load_save()
 	_daily_practice = not Curses.official_open(cfg, _daily_date)
-	_daily_second = false
-	if not _daily_practice and Curses.retry_waiting(cfg, _daily_date):
-		# (round-2 Archero 2 review fix 3) the second try a first-room fall gave back: the day is
-		# already played, its gifts already paid
-		Curses.take_retry(cfg, _daily_date)
-		_daily_second = true
-		write_save(cfg)
-	elif not _daily_practice:
-		Curses.use_official(cfg, _daily_date)
-		# Streak rewards: coins on day 3 and every 7th day, paid as the day's run starts.
-		var day := Curses.streak(cfg)
-		var gift := Curses.streak_reward(day)
-		var wait := 2.6
-		if gift > 0 and not bool(cfg.get_value("daily", _daily_date + "_streak_paid", false)):
-			cfg.set_value("daily", _daily_date + "_streak_paid", true)
-			coins += gift
-			cfg.set_value("stats", "coins", coins)
-			var line := "Daily streak day %d: +%d coins!" % [day, gift]
-			get_tree().create_timer(wait, false).timeout.connect(func():
-				hud.banner(line, Color(1.0, 0.82, 0.3))
-				Sfx.play("coin", 0.9))
-			wait += 2.8
-		# (Archero 2 review fix 3) the fifth Daily of the week fills the Week Chest, paid as the
-		# day's run starts like the streak gift, so a closed app loses nothing. (Round-2 review:
-		# "the chest's payoff is a thin banner") it is opened for real on the Daily screen after
-		# the run (WeekChest.reveal_waiting); in the run, one line says it is full.
-		if WeekChest.claim(cfg, _daily_date):
-			coins += WeekChest.COINS
-			cfg.set_value("stats", "coins", coins)
-			print("[week] chest filled: %d days in the week of %s" % [WeekChest.count(cfg, _daily_date), WeekChest.monday(_daily_date)])
-			get_tree().create_timer(wait, false).timeout.connect(func():
-				hud.banner("WEEK CHEST FULL! Open it after the run", Color(1.0, 0.82, 0.3))
-				Sfx.play("coin", 0.9))
-		write_save(cfg)
+	# (round-2 Archero 2 review fix 3) the second try a first-room fall gave back
+	_daily_second = not _daily_practice and Curses.retry_waiting(cfg, _daily_date)
+	# Hard-pass fix 3a ("one honest try"): nothing is used up or paid at START any more. The try
+	# is marked used once the first room is built and saved (_mark_daily_try, from _checkpoint),
+	# so a crash while it loads gives it back; the day counts for the streak, its gift and the
+	# Week Chest once the first room is cleared (_daily_credit), so START then QUIT fills nothing.
+	_daily_try_marked = _daily_practice
 	_run_hero_id = Curses.daily_hero(_daily_date)
 	_daily_done = false
+
+
+## Hard-pass fix 3a: the Official try is used from the moment its first room is saved (a run
+## saved mid-room can't be continued, see _end_closed_daily). The run's save is written first,
+## so a crash between the two still ends that run with its score at the next launch.
+func _mark_daily_try() -> void:
+	if not daily or _daily_practice or _daily_try_marked:
+		return
+	_daily_try_marked = true
+	var cfg := _load_save()
+	if _daily_second:
+		Curses.take_retry(cfg, _daily_date)
+	else:
+		Curses.take_official(cfg, _daily_date)
+	write_save(cfg)
+
+
+## Hard-pass fix 3a: the Official run cleared its first room, so the day counts: the streak, its
+## coins on day 3 and every 7th day, and the fifth Daily of the week fills the Week Chest (it is
+## opened for real on the Daily screen after the run, WeekChest.reveal_waiting). These were paid
+## at START before, so START then QUIT on five days filled the chest without a fight.
+func _daily_credit() -> void:
+	var cfg := _load_save()
+	var lines := _daily_credit_pay(cfg, _daily_date)
+	write_save(cfg)
+	hud.set_coins(coins)
+	var wait := 0.3
+	for line: String in lines:
+		get_tree().create_timer(wait, false).timeout.connect(func():
+			hud.banner(line, Color(1.0, 0.82, 0.3))
+			Sfx.play("coin", 0.9))
+		wait += 2.8
+
+
+## Counts Daily day `date` in `cfg` (once) and pays what it brings; returns the banner lines.
+func _daily_credit_pay(cfg: ConfigFile, date: String) -> Array[String]:
+	var lines: Array[String] = []
+	if Curses.official_used(cfg, date):
+		return lines
+	Curses.use_official(cfg, date)
+	var day := Curses._count_streak(cfg, Curses.day_number(date) - Curses.day_number())   # (as of the run's own day)
+	var gift := Curses.streak_reward(day)
+	if gift > 0 and not bool(cfg.get_value("daily", date + "_streak_paid", false)):
+		cfg.set_value("daily", date + "_streak_paid", true)
+		coins += gift
+		cfg.set_value("stats", "coins", coins)
+		lines.append("Daily streak day %d: +%d coins!" % [day, gift])
+	if WeekChest.claim(cfg, date):
+		coins += WeekChest.COINS
+		cfg.set_value("stats", "coins", coins)
+		print("[week] chest filled: %d days in the week of %s" % [WeekChest.count(cfg, date), WeekChest.monday(date)])
+		lines.append("WEEK CHEST FULL! Open it after the run")
+	print("[daily] day %s counted (streak %d, gift %d)" % [date, Curses.streak(cfg), gift])
+	return lines
+
+
+## Hard-pass fix 3a ("closing the app retried a room of the one-try Daily": CONTINUE put the
+## player back at the room's start, with the same rooms and score): an Official Daily run saved
+## inside a floor (the game was closed, or crashed, mid-room) ends here with the score of its
+## last finished room, which goes to the board, and the title says so. One saved at a floor's
+## end (SAVE AND QUIT on that end screen) has nothing in it to play again, and still continues.
+func _end_closed_daily(cfg: ConfigFile) -> void:
+	var s := RunSave.read()
+	if s.is_empty() or not bool(s.get("daily", false)) or bool(s.get("practice", true)) or str(s.get("event", "")) != "":
+		return
+	if bool(s.get("floor_end", (s.get("rooms", []) as Array).is_empty())):
+		return
+	var date := str(s.get("daily_date", ""))
+	var sc := int(s.get("score", 0))
+	if not Curses.official_taken(cfg, date):
+		Curses.take_official(cfg, date)
+	if Curses.retry_waiting(cfg, date):
+		Curses.take_retry(cfg, date)
+	if sc > Curses.daily_best(cfg, date):
+		cfg.set_value("daily", date, sc)
+	if int(s.get("floor", 1)) > 1 or int(s.get("room", 0)) > 0:
+		_daily_credit_pay(cfg, date)   # (counted as room 1 was cleared, unless the game closed right then)
+	var back := RunSave.give_back(-1)
+	if back > 0:
+		coins += back
+		cfg.set_value("stats", "coins", coins)
+	RunSave.clear()
+	_closed_day = date
+	_closed_note = "Official Daily ended when the game closed: %s kept" % Hud.thousands(sc)
+	print("[daily] closed mid-room: the official run of %s ended on floor %d room %d, score %d kept" % [date, int(s.get("floor", 1)), int(s.get("room", 0)) + 1, sc])
+	if date == Curses.today() and sc > 0 and not "autoplay" in OS.get_cmdline_user_args():
+		# (after this launch's save is written: the board keeps its own waiting score in it)
+		get_tree().create_timer(2.0).timeout.connect(func():
+			if Leaders.instance:
+				Leaders.instance.submit("daily", sc))
 
 
 ## Swaps the hero standing on the title screen for this run's hero, if that's a different one.
@@ -4569,7 +4638,18 @@ func _quit_to_title() -> void:
 	if first_run:
 		Telemetry.step("quit_" + _step_room())
 	Telemetry.instance.send("run", run_report("Quit on floor %d, room %d" % [floor_num, _room_index + 1]))
+	# Hard-pass fix 3a: QUIT RUN on the Official Daily keeps its score, as a fall does (it was
+	# thrown away, while the day had already counted at START).
+	var kept_line := ""
+	if daily and not _daily_practice:
+		var cfg := _load_save()
+		_save_score(cfg)
+		write_save(cfg)
+		kept_line = "Official Daily over: %s points kept." % Hud.thousands(score)
+		print("[daily] official run quit on floor %d room %d: score %d kept" % [floor_num, _room_index + 1, score])
 	_back_to_title()   # (its _save_coins keeps the Bone Road bones)
+	if kept_line != "":
+		hud.tip(kept_line, 4.0, 1.0)
 
 
 # ---------------------------------------------------------------- speed test
@@ -4685,6 +4765,7 @@ func _back_to_title(keep_run := false) -> void:
 	if not keep_run and not _side_run():
 		_give_back_held(run_coins)
 		RunSave.clear()
+	_closed_note = ""
 	_free_end = false
 	await _fade(0.0, 1.0, 0.4)
 	hud.show_end(false)
@@ -5600,7 +5681,10 @@ func _checkpoint(next_floor := false, loop_end := false) -> void:
 		"curse": "" if next_floor or loop_end else _curse_omen,
 		"event": event, "event_id": str(Events.current().get("id", "")) if event != "" else "",
 		# version 211: the softer floor 2 after the tutorial, and its gifts' banner, survive CONTINUE
-		"after_tutorial": _after_tutorial, "gifts": _gift_names.duplicate()})
+		"after_tutorial": _after_tutorial, "gifts": _gift_names.duplicate(),
+		# hard-pass fix 3a: saved at a floor's end (nothing in it to play again), not inside one
+		"floor_end": next_floor or loop_end})
+	_mark_daily_try()
 
 
 ## "Floor 3 · Room 2" for the CONTINUE button, or "" when there's no saved run.
@@ -5686,6 +5770,7 @@ func _continue_run() -> void:
 	daily = bool(s.daily)
 	_daily_date = str(s.daily_date)
 	_daily_practice = bool(s.practice)
+	_daily_try_marked = true   # (only a floor-end save of an Official run gets here: already used)
 	_daily_done = false
 	_run_hero_id = str(s.run_hero)
 	omens = (s.get("omens", {}) as Dictionary).duplicate()
@@ -6374,6 +6459,8 @@ func _room_cleared() -> void:
 	if not _rep.is_empty() and not bench and int(_rep.hits) == _room_hits:
 		Today.add("untouched")   # (bug-fix pass Dec 1: a skill goal)
 	_report_room_done("F%dR%d" % [floor_num, _room_index + 1])
+	if daily and not _daily_practice and floor_num == 1 and _room_index == 0:
+		_daily_credit()   # hard-pass fix 3a: the day counts once the Official run clears room 1
 	if race and _race and not _race.over:
 		_race.legs = _room_index + 1
 		_race.leg_frac = 0.0
@@ -9267,6 +9354,7 @@ func _open_daily() -> void:
 
 func _show_daily() -> void:
 	var cfg := _load_save()
+	_closed_note = ""   # (seen: the Daily screen says it now)
 	var owned := Store.owned()
 	var rules := []
 	for id in Curses.daily_rules():
@@ -9274,10 +9362,11 @@ func _show_daily() -> void:
 		rules.append({"id": id, "title": r.title, "text": Curses.words(r), "kind": r.get("kind", "harm")})
 	var used := not Curses.official_open(cfg)
 	var best := Curses.daily_best(cfg)
-	var status := "Your Official run is ready.\nOnly that one counts!"
+	# (hard-pass fix 3a) it says so: closing the game ends the Official run, its score kept
+	var status := "Your Official run is ready.\nOnly that one counts! Closing ends it."
 	var gift := Curses.streak_reward(Curses.streak(cfg) + 1)
 	# (v657, review of 633 fix 5: the streak gift stands on a plinth beside these words now)
-	var shown_gift := gift if not Curses.official_used(cfg) and gift > 0 else 0
+	var shown_gift := gift if Curses.official_open(cfg) and not Curses.official_used(cfg) and gift > 0 else 0
 	var best_text := "  ·  best\u00a0" + Hud.thousands(best) if best > 0 else ""
 	# (round-2 Archero 2 review fix 3: "the done screen should say what tomorrow brings") the
 	# next day's theme and hero, and the next event's countdown under the timer
@@ -9296,9 +9385,12 @@ func _show_daily() -> void:
 			best_text += " (#%d\u00a0of\u00a0%d)" % place
 		var goals_left := Today.COUNT - Today.done_count(cfg)
 		var left_today := "\n%d of today's goals left." % goals_left if goals_left > 0 else ""
-		status = "Official run done%s.%s" % [best_text, left_today]
+		var done := "Official run done%s." % best_text
+		if _closed_day == Curses.today():   # (hard-pass fix 3a) a run the game's closing ended says so
+			done = "Official run ended as the game closed.\nScore kept: %s%s." % [Hud.thousands(best), best_text.substr(best_text.find(" (#")) if best_text.contains(" (#") else ""]
+		status = done + left_today
 		if owned:
-			status = "Official run done%s.\nPlay again for practice." % best_text
+			status = done + "\nPlay again for practice."
 	var left := Curses.seconds_left()
 	var next := "Next Daily Crypt in %dh %02dm" % [left / 3600, (left % 3600) / 60]
 	if used:
@@ -9967,11 +10059,13 @@ func title_goal() -> String:
 		lines.append(_kept_note)
 	else:
 		_kept_note = ""
+	if _closed_note != "":
+		lines.push_front(_closed_note)   # (hard-pass fix 3a: the run that just ended, first)
 	var fresh := unlock_note(cfg)
 	if fresh != "":
 		lines.append(fresh)
 	var days := Curses.streak(cfg)
-	var played := Curses.official_used(cfg)
+	var played := not Curses.official_open(cfg)   # (hard-pass fix 3a: a try used counts as played here)
 	# (Round-2 Archero 2 review fix 3) the Daily has its own tile on the lobby, with the Week
 	# Chest's days: these lines keep to the streak and its gift.
 	if days >= 1 and not played:
@@ -9995,7 +10089,7 @@ func title_goal() -> String:
 		var goal := next_goal()
 		if goal != "":
 			lines.append(goal)
-	if (_welcome_note != "" or _kept_note != "") and lines.size() > 2:
+	if (_welcome_note != "" or _kept_note != "" or _closed_note != "") and lines.size() > 2:
 		lines = lines.slice(0, 2)   # (the welcome line never pushes the title to three lines)
 	return "\n".join(lines)
 

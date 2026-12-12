@@ -370,9 +370,23 @@ static func daily_best(cfg: ConfigFile, date := "") -> int:
 	return int(cfg.get_value("daily", date if date != "" else today(), 0))
 
 
-## Each day has one Official run that counts; after that it's Practice.
+## The day counts for the streak and the Week Chest: its Official run cleared its first room
+## (hard-pass fix 3a; before, the day counted the moment START was pressed, so START then QUIT
+## filled both without playing). Saves from before keep their played days.
 static func official_used(cfg: ConfigFile, date := "") -> bool:
 	return bool(cfg.get_value("daily", (date if date != "" else today()) + "_official", false))
+
+
+## Each day has one Official run that counts; after that it's Practice. Hard-pass fix 3a: the
+## try is used once its first room is built and saved (take_official), so a crash while that
+## room loads doesn't use it up; the day only counts later (official_used).
+static func official_taken(cfg: ConfigFile, date := "") -> bool:
+	var d := date if date != "" else today()
+	return official_used(cfg, d) or bool(cfg.get_value("daily", d + "_try", false))
+
+
+static func take_official(cfg: ConfigFile, date: String) -> void:
+	cfg.set_value("daily", date + "_try", true)
 
 
 ## Missing one day of the Daily Crypt doesn't break the streak: one missed day in each
@@ -412,7 +426,7 @@ static func streak_last_chance(cfg: ConfigFile, ahead := 8) -> int:
 	var now := streak(cfg)
 	if now < 1:
 		return -1
-	for k in range(0 if not official_used(cfg) else 1, ahead + 1):
+	for k in range(0 if official_open(cfg) and not official_used(cfg) else 1, ahead + 1):
 		# Day k still keeps it if played, and missing it ends it.
 		if _count_streak(cfg, k - 1) >= now and _count_streak(cfg, k) < now:
 			return k
@@ -436,13 +450,14 @@ static func streak_reward(day: int) -> int:
 	return 0
 
 
+## The day counts (streak, Week Chest): called as the Official run clears its first room.
 static func use_official(cfg: ConfigFile, date: String) -> void:
 	cfg.set_value("daily", date + "_official", true)
 
 
 ## Round-2 Archero 2 review fix 3 ("the Official run can end in 9 seconds, with no retry"): a
-## fall in the Daily's first room gives the Official run back, once a day. The day stays played
-## (the streak and the Week Chest keep it); the second try's score counts if it is better.
+## fall in the Daily's first room gives the Official run back, once a day. The second try's
+## score counts if it is better (hard-pass fix 3a: and the day counts once a try clears room 1).
 ## The save's "<date>_retry": 0 = not given, 1 = given and waiting, 2 = taken.
 static func retry_waiting(cfg: ConfigFile, date := "") -> bool:
 	return int(cfg.get_value("daily", (date if date != "" else today()) + "_retry", 0)) == 1
@@ -450,7 +465,7 @@ static func retry_waiting(cfg: ConfigFile, date := "") -> bool:
 
 ## Whether a fall in floor `floor_num`'s room `room` (0 = the first) gives the Official run back.
 static func retry_ok(cfg: ConfigFile, date: String, floor_num: int, room: int) -> bool:
-	return floor_num == 1 and room == 0 and official_used(cfg, date) and int(cfg.get_value("daily", date + "_retry", 0)) == 0
+	return floor_num == 1 and room == 0 and official_taken(cfg, date) and int(cfg.get_value("daily", date + "_retry", 0)) == 0
 
 
 static func give_retry(cfg: ConfigFile, date: String) -> void:
@@ -463,4 +478,4 @@ static func take_retry(cfg: ConfigFile, date: String) -> void:
 
 ## Today's Official run is still to play: not played yet, or given back by a first-room fall.
 static func official_open(cfg: ConfigFile, date := "") -> bool:
-	return not official_used(cfg, date) or retry_waiting(cfg, date)
+	return not official_taken(cfg, date) or retry_waiting(cfg, date)
