@@ -92,7 +92,7 @@ static func _boxes(fails: Array[String]) -> Array:
 	}
 	for u: Dictionary in Upgrades.LIST:
 		if u.get("vault", false):
-			lists["vault blessing"].append([u.id, Upgrades.words(u)])
+			lists["vault blessing"].append([u.id, Upgrades.badge_words(u)])
 	for c: Dictionary in Curses.LIST:
 		if c.id != "heroic":   # (Heroic has its own wide gold row over the tablets)
 			lists["curse tile"].append([c.id, Curses.short_words(c)])

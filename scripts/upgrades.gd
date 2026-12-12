@@ -46,7 +46,7 @@ const LIST := [
 	{"id": "boots", "family": "bone", "rarity": "common", "title": "Swift Boots", "text": "+{0}% move speed", "n": [12], "max": 3},
 	{"id": "magnet", "family": "bone", "rarity": "common", "title": "Treasure Magnet", "text": "Hearts fly to you, heal {0}% more", "n": [30], "max": 1},
 	{"id": "greed", "family": "bone", "rarity": "common", "title": "Golden Touch", "text": "+{0}% coins from skeletons", "n": [30], "max": 2},
-	{"id": "harvest", "family": "bone", "rarity": "rare", "title": "Bone Harvest", "text": "Kills at Chain x{0}+ heal {1}%, up to {2}% a room", "n": [2, 1, 4], "max": 3},
+	{"id": "harvest", "family": "bone", "rarity": "rare", "title": "Bone Harvest", "text": "Chain x{0}+ kills heal {1}% (max {2}% a room)", "n": [2, 1, 4], "max": 3},
 	{"id": "ward", "family": "bone", "rarity": "rare", "title": "Bone Ward", "text": "Block the first hit in every room", "max": 2},
 	{"id": "links", "family": "bone", "rarity": "rare", "title": "Long Links", "text": "Your Chain lasts {0} second longer", "n": [1], "max": 1},
 	{"id": "marrow", "family": "bone", "rarity": "epic", "title": "Marrow", "text": "Chain to x{0}, shots go through {1} more", "n": [4, 1], "max": 1},
@@ -96,7 +96,7 @@ const LIST := [
 	{"id": "gifthunter", "event": "frostfall", "family": "yule", "rarity": "rare", "title": "Gift Hunter", "text": "Gift thieves never get away", "max": 1},
 	{"id": "winters_heart", "event": "frostfall", "family": "yule", "rarity": "epic", "title": "Winter's Heart", "text": "Never cold; Blizzards chill foes", "max": 1},
 	# Vault blessings: bought once with coins in the Armory, then they can turn up in runs.
-	{"id": "siphon", "vault": true, "family": "bone", "rarity": "rare", "title": "Soul Siphon", "text": "Perfect dashes heal {0}, up to {1}% a room", "n": [10, 12], "max": 2},
+	{"id": "siphon", "vault": true, "family": "bone", "rarity": "rare", "title": "Soul Siphon", "text": "Perfect dashes heal {0}, {1}% a room max", "badge": "Perfect dashes heal {0}", "n": [10, 12], "max": 2},
 	{"id": "frozen_ground", "vault": true, "family": "frost", "rarity": "rare", "title": "Frozen Ground", "text": "Perfect dashes chill foes nearby", "max": 1},
 	{"id": "executioner", "vault": true, "family": "bolt", "rarity": "rare", "title": "Executioner", "text": "Foes under {1}% health take +{0}%", "n": [50, 30], "max": 1},
 	{"id": "flashfire", "vault": true, "family": "flame", "rarity": "rare", "title": "Flashfire", "text": "Critical hits set foes on fire", "max": 1},
@@ -245,6 +245,12 @@ static func pct(id: String, i := 0) -> float:
 ## The words with their numbers in.
 static func words(u: Dictionary) -> String:
 	return str(u.get("text", "")).format(u.get("n", []))
+
+
+## Hard-pass fix 2: the words on the Armory's small Vault badge (two lines, 140 px), a blessing's
+## "badge" when its full words (the card's and the Vault row's) don't fit there.
+static func badge_words(u: Dictionary) -> String:
+	return str(u.get("badge", u.get("text", ""))).format(u.get("n", []))
 
 
 ## The colour a card's title uses.

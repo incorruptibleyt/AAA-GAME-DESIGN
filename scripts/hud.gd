@@ -9957,7 +9957,7 @@ func _badge_grid(have: Array) -> Control:
 		# Version 693 (12-critic review of 686, fix 2: "add a one-line effect to every curse and
 		# Armory blessing tile; today they show names only"): what it does, under its name.
 		if not blessing.is_empty():
-			var fx := label(no_widow(Heroes.shot_words(Upgrades.words(blessing), Upgrades._hero_id())), 16, Color(0.84, 0.82, 0.9))
+			var fx := label(no_widow(Heroes.shot_words(Upgrades.badge_words(blessing), Upgrades._hero_id())), 16, Color(0.84, 0.82, 0.9))
 			fx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			fx.label_settings.line_spacing = -3
 			v.add_child(fx)
