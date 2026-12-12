@@ -975,7 +975,7 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 		OutfitShapes.dress(skel, str(outfit.key), wings, id, winged)
 	elif str(outfit.get("cut", "")) == "crypt":   # (v634: the Crypt King's regalia, cut and shapes)
 		OutfitShapes.dress(skel, "crypt", wings, id, winged)
-	elif OutfitShapes.sculpt_of(skel) != "" and not OutfitShapes.SCULPT_SHAPES:
+	elif OutfitShapes.sculpt_of(skel) != "":   # (the classic look: nothing on a sculpt)
 		OutfitShapes.strip(skel)
 	else:   # (v397: the Crypt King set's cut for this hero, or none)
 		OutfitShapes._cut(skel, id, str(outfit.get("cut", "")), winged)
@@ -987,9 +987,10 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 		var worn := skel.find_child(part, true, false) as MeshInstance3D
 		if worn:
 			worn.material_override = null
-	if OutfitShapes.sculpt_of(skel) != "" and not OutfitShapes.SCULPT_SHAPES:
-		head_key = ""   # (Dec 8: no stuck-on helmet/hood/hat pieces on the sculpts either)
-	OutfitHeads.dress(skel, "" if str(legend.get("grand", "")) != "" else head_key, id)
+	if not OutfitShapes.head_ok(OutfitShapes.sculpt_of(skel), head_key):
+		head_key = ""   # (Dec 8: no stuck-on helmet/hood/hat pieces on the sculpts; fix 6a: only those checked)
+	var piece := head_key if OutfitShapes.piece_ok(OutfitShapes.sculpt_of(skel), head_key) else ""
+	OutfitHeads.dress(skel, "" if str(legend.get("grand", "")) != "" else piece, id)
 	OutfitHeads.dress_hat(skel, "" if str(legend.get("grand", "")) != "" else head_key, id)   # (v680)
 	# (Version 175: every weapon, with or without a finish or Glow. The weapon material gives
 	# it a lit edge, and weapons are a quarter bigger: from the camera above they could not

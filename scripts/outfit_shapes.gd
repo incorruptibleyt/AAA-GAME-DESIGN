@@ -102,8 +102,24 @@ static func _root(att: Node3D) -> Node3D:
 ## Smaller and lower, the collars sit on the shoulders under the chin and the shells on the
 ## arms.
 const SCULPT_CHEST_SCALE := {"knight": 0.75, "barbarian": 0.75, "mage": 0.75, "rogue": 0.75, "warden": 0.75}
-const SCULPT_CHEST := {"knight": Vector3(0, -0.2, -0.04), "barbarian": Vector3(0, -0.2, -0.04),
-	"mage": Vector3(0, -0.18, -0.04), "rogue": Vector3(0, -0.2, -0.04), "warden": Vector3(0, -0.2, -0.04)}
+## Hard-pass fix 6a: 0.2 down put the shells on the belly and the collars round the waist of
+## Wren and Hollis (their chins are higher than Bram's helmet); 0.12 down sits them on the
+## shoulders of all five.
+const SCULPT_CHEST := {"knight": Vector3(0, -0.12, -0.04), "barbarian": Vector3(0, -0.12, -0.04),
+	"mage": Vector3(0, -0.12, -0.04), "rogue": Vector3(0, -0.12, -0.04), "warden": Vector3(0, -0.12, -0.04)}
+## Hard-pass fix 6a: the hip pieces (belt, skirt, kilt, coat tails) on each sculpt, sized to
+## its waist (measured in the lab, arms left out: the sculpts are a fifth slimmer than
+## KayKit's heroes there, and the Knight's belt stood off Wren's waist as a ring).
+const SCULPT_HIPS := {"knight": 0.85, "barbarian": 0.85, "mage": 0.8, "rogue": 0.78, "warden": 0.9}
+## ... deeper front to back, and forward (Quill's coat hangs in front of her hips: a robe
+## any slimmer lets its front panel show through).
+const SCULPT_HIPS_Z := {"mage": [1.35, 0.05]}
+## Hard-pass fix 6a: where a cloak hangs on each sculpt, from the chest bone: KayKit's cloak
+## top stood level with the sculpts' chins and, on Hollis (no cape of his own), a hand behind
+## his back. Measured in the lab from the meshes (shoulder top, back at the chest): the top
+## comes down to each sculpt's shoulders and forward onto its back. [offset, scale]
+const SCULPT_BACK := {"knight": [Vector3(0, -0.09, 0.0), 0.9], "barbarian": [Vector3(0, -0.12, 0.02), 0.9],
+	"mage": [Vector3(0, -0.11, 0.0), 0.9], "rogue": [Vector3(0, -0.06, 0.0), 0.9], "warden": [Vector3(0, -0.05, 0.14), 0.85]}
 ## The middle of the face on a sculpt, from the head bone (up, forward); KayKit's is FACE_Y, FACE_Z.
 const SCULPT_FACE := {"knight": Vector2(0.26, 0.39), "barbarian": Vector2(0.15, 0.35),
 	"mage": Vector2(0.36, 0.42), "rogue": Vector2(0.33, 0.38), "warden": Vector2(0.33, 0.38)}
@@ -144,8 +160,56 @@ const READY := ["crimson", "forest", "midnight", "ivory", "shadow", "royal", "em
 ## Dec 8 2026 (Jesse, before production: "the game has terrible outfits... both how they fit
 ## and are designed"): the shapes were built for KayKit's square heroes and stuck onto the
 ## sculpted ones (spikes over Hollis's face, the Crypt King set a pile of balls). On a sculpt
-## an outfit is its colours and pattern only, until each look gets its own sculpt.
-const SCULPT_SHAPES := false
+## an outfit was its colours and pattern only.
+## Hard-pass fix 6a (Dec 12, "146 of 175 outfit slots are recolours"): the shapes are refitted
+## to the sculpts (the chest pieces higher, on the shoulders; the cloaks on each sculpt's own
+## back, under the head; no flat collar discs round the neck), and each outfit's shapes are
+## switched on only for the heroes they were checked to fit, one at a time (pictured from
+## four sides and judged by a fresh critic: nothing stuck on, floating or through the body).
+## The rest stay colours and pattern. An outfit with a sculpt of its own (HeroSculpt) takes
+## no shapes: its body is already its own.
+## outfit -> the sculpted heroes its body shapes (shoulders, collar, cloak, hips) go on.
+## (Dec 12: none yet. Two fresh critics failed every shoulder, collar, cloak, skirt, kilt and
+## coat on the sculpts: plain balls and boxes, stiff board cloaks, the hero's own clothes
+## poking through. Those need pieces sculpted for each hero, not built from shapes.)
+const SCULPT_READY := {}
+## outfit -> the sculpted heroes its head shapes go on (the piece on Bram's helmet or Wren's
+## hood, the crest on top, the dressed wizard hat, a face mask). Only the ones a fresh critic
+## passed from all four sides (Dec 12): fins, horns, wings and small crowns seated on Bram's
+## helmet, a crown, ears or a spike on Wren's hood, a wreath or ermine on Quill's hat.
+const SCULPT_HEAD := {
+	"bonecarved": ["knight"], "crystal_sprint": ["knight"], "diamond": ["knight"], "frost": ["knight"],
+	"frostbite": ["knight"], "ivory": ["knight"], "magma": ["knight"], "pacesetter": ["knight"],
+	"prism": ["knight"], "royal": ["knight", "rogue", "mage"], "shadow": ["knight"],
+	"shadowflame": ["knight", "rogue"], "silver_moon": ["knight"], "sunforged": ["knight"],
+	"thunder": ["knight", "rogue"], "forest": ["mage"],
+}
+## ... but not its piece round the head (OutfitHeads): Royal's fur ruff, a ring of round
+## puffs round the neck, failed; its crown passed.
+const SCULPT_NO_PIECE := {"royal": ["knight", "rogue"]}
+## outfit -> the sculpted heroes that wear only its cut (the robe, skirt or coat at the hips
+## and the cloak down the back), when the rest of its body shapes stay off.
+const SCULPT_CUT := {}
+
+
+## Whether outfit `key`'s body shapes go on sculpted hero `sid` ("" = a KayKit hero: always).
+static func body_ok(sid: String, key: String) -> bool:
+	return sid == "" or (not HeroSculpt.has_outfit(sid, key) and (SCULPT_READY.get(key, []) as Array).has(sid))
+
+
+## ... and only its cut.
+static func cut_ok(sid: String, key: String) -> bool:
+	return body_ok(sid, key) or (not HeroSculpt.has_outfit(sid, key) and (SCULPT_CUT.get(key, []) as Array).has(sid))
+
+
+## ... and its head shapes.
+static func head_ok(sid: String, key: String) -> bool:
+	return sid == "" or (not HeroSculpt.has_outfit(sid, key) and (SCULPT_HEAD.get(key, []) as Array).has(sid))
+
+
+## ... and its piece round the helmet or hood (OutfitHeads).
+static func piece_ok(sid: String, key: String) -> bool:
+	return head_ok(sid, key) and not (sid != "" and (SCULPT_NO_PIECE.get(key, []) as Array).has(sid))
 
 
 ## Takes every outfit shape (chest, cut, cloak, mask, hat, crest) off a hero.
@@ -159,37 +223,48 @@ static func strip(skel: Skeleton3D) -> void:
 ## Puts outfit `key`'s shapes on a hero's skeleton. `wings`: the hero wears Legend wings
 ## (nothing hangs down the back then: it would go through them).
 static func dress(skel: Skeleton3D, key: String, wings := false, id := "", no_cloak := false) -> void:
-	_sc = sculpt_of(skel) != ""
-	if _sc and not SCULPT_SHAPES:
+	var sid := sculpt_of(skel)
+	_sc = sid != ""
+	var body := body_ok(sid, key)
+	var head := head_ok(sid, key)
+	var cut := cut_ok(sid, key)
+	if _sc:   # (fix 6a: each part below puts back only what is on for this sculpt)
 		strip(skel)
-		return
-	_cut(skel, id, key, wings or no_cloak)
-	_face(skel, key)
+		if not cut and not head:
+			return
+	if cut:
+		_cut(skel, id, key, wings or no_cloak)
+	if head:
+		_face(skel, key)
 	if key in MORE:
-		_more(skel, key, wings or no_cloak)
-		_hat(skel, key)
+		if body:
+			_more(skel, key, wings or no_cloak)
+		if head:
+			_hat(skel, key)
 		return
 	if key not in READY:
 		return
-	match key:
-		"crimson": _velvet(skel, key, wings)
-		"forest": _forest(skel, key)
-		"midnight": _midnight(skel, key, wings)
-		"ivory": _ivory(skel, key)
-		"shadow": _shadow(skel, key)
-		"royal": _royal(skel, key, wings)
-		"ember": _ember(skel, key)
-		"frost": _frost(skel, key)
-		"rose": _lilac(skel, key)
-		"sea": _sea(skel, key)
-		"gold": _gilded(skel, key, wings)
-		"bone": _bone(skel, key)
-		"diamond": _diamond(skel, key)
-		"mythic": _mythic(skel, key)
-		"legend": _legend(skel, key)
-		"crypt": _crypt(skel, key, wings)
-	_hat(skel, key)
-	_crest(skel, key, id)
+	if body:
+		match key:
+			"crimson": _velvet(skel, key, wings)
+			"forest": _forest(skel, key)
+			"midnight": _midnight(skel, key, wings)
+			"ivory": _ivory(skel, key)
+			"shadow": _shadow(skel, key)
+			"royal": _royal(skel, key, wings)
+			"ember": _ember(skel, key)
+			"frost": _frost(skel, key)
+			"rose": _lilac(skel, key)
+			"sea": _sea(skel, key)
+			"gold": _gilded(skel, key, wings)
+			"bone": _bone(skel, key)
+			"diamond": _diamond(skel, key)
+			"mythic": _mythic(skel, key)
+			"legend": _legend(skel, key)
+			"crypt": _crypt(skel, key, wings)
+	if head:
+		_hat(skel, key)
+		_crest(skel, key, id)
 
 
 ## v485 (review of 479, fix 9, "the item is the thing you see"): a mask worn ON THE FACE,
@@ -749,7 +824,7 @@ static func _midnight(skel: Skeleton3D, o: String, wings: bool) -> void:
 		return
 	var root := _root(c)
 	var hat := _wizard_hat(skel) != null   # (the tall collar would stick up through its brim)
-	if not hat:
+	if not hat and not _sc:   # (hard-pass fix 6a: on a sculpt its stars floated round the head)
 		var xf := Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0, 0.2, -0.02))
 		_mesh(root, _collar_mesh(0.0, 0.9), _m(o, "a_light", 0.55, 0.2), xf)
 		_mesh(root, _collar_mesh(0.88, 1.0, 1.04), _m(o, "silver", 0.3, 0.9), xf)
@@ -766,7 +841,7 @@ static func _midnight(skel: Skeleton3D, o: String, wings: bool) -> void:
 		cape.scale = Vector3(1.0, 1.0, 0.72)
 		var hem := U.cylinder(root, 0.56, 0.04, _m(o, "b", 0.3, 0.5), Vector3(0, -0.37, -0.12))
 		hem.scale = Vector3(1.0, 1.0, 0.73)
-	FeatHeads.bake(root, "outfit midnight v573 %s %s" % [wings, hat])
+	FeatHeads.bake(root, "outfit midnight v573 %s %s%s" % [wings, hat, " sc" if _sc else ""])
 	_keep(root)
 
 
@@ -822,20 +897,29 @@ static func _royal(skel: Skeleton3D, o: String, wings: bool) -> void:
 	if c == null:
 		return
 	var root := _root(c)
-	var collar := U.cylinder(root, 0.52, 0.16, _m(o, "ermine", 0.9, 0.1), Vector3(0, 0.12, -0.02))
-	collar.scale = Vector3(1.0, 1.0, 0.82)
-	for i in 10:
-		var ang := TAU * i / 10.0
-		var sp := U.sphere(root, 0.035, _m(o, "black"), Vector3(cos(ang) * 0.5, 0.25, sin(ang) * 0.41))
-		sp.scale = Vector3(1.0, 1.8, 1.0)
-	for side in [-1.0, 1.0]:   # gold clasps
-		U.sphere(root, 0.07, _m(o, "gold", 0.3, 0.3), Vector3(side * 0.22, 0.2, 0.4))
+	# (hard-pass fix 6a: on a sculpt the collar was a flat white plate floating round the
+	# chest, its clasps in the air; the mantle and the hood's ermine carry the look there)
+	for side in [-1.0, 1.0] if _sc else []:   # an ermine mantle over each shoulder
+		var sh := U.sphere(root, 0.24, _m(o, "ermine", 0.9, 0.1), Vector3(side * 0.4, 0.1, -0.04))
+		sh.scale = Vector3(1.0, 0.7, 1.1)
+		for k in 3:
+			var sp := U.sphere(root, 0.03, _m(o, "black"), Vector3(side * (0.32 + 0.08 * k), 0.24 - 0.02 * k, 0.06 - 0.08 * k))
+			sp.scale = Vector3(1.0, 1.8, 1.0)
+	if not _sc:
+		var collar := U.cylinder(root, 0.52, 0.16, _m(o, "ermine", 0.9, 0.1), Vector3(0, 0.12, -0.02))
+		collar.scale = Vector3(1.0, 1.0, 0.82)
+		for i in 10:
+			var ang := TAU * i / 10.0
+			var sp := U.sphere(root, 0.035, _m(o, "black"), Vector3(cos(ang) * 0.5, 0.25, sin(ang) * 0.41))
+			sp.scale = Vector3(1.0, 1.8, 1.0)
+		for side in [-1.0, 1.0]:   # gold clasps
+			U.sphere(root, 0.07, _m(o, "gold", 0.3, 0.3), Vector3(side * 0.22, 0.2, 0.4))
 	if not wings:
 		var cape := U.cone(root, 0.62, 0.62, _m(o, "a"), Vector3(0, -0.52, -0.2), 0.45)
 		cape.scale = Vector3(1.0, 1.0, 0.45)
 		var hem := U.cylinder(root, 0.63, 0.05, _m(o, "b", 0.3, 0.3), Vector3(0, -0.54, -0.2))
 		hem.scale = Vector3(1.0, 1.0, 0.46)
-	FeatHeads.bake(root, "outfit royal %s" % wings)
+	FeatHeads.bake(root, "outfit royal %s%s" % [wings, " sc" if _sc else ""])
 	_keep(root)
 
 
@@ -864,14 +948,15 @@ static func _frost(skel: Skeleton3D, o: String) -> void:
 	if c == null:
 		return
 	var root := _root(c)
-	var fur := U.cylinder(root, 0.42, 0.12, _m(o, "b", 0.95, 0.1), Vector3(0, 0.12, -0.02))
-	fur.scale = Vector3(1.0, 1.0, 0.85)
+	if not _sc:   # (hard-pass fix 6a: on a sculpt the fur ring floated round the chest)
+		var fur := U.cylinder(root, 0.42, 0.12, _m(o, "b", 0.95, 0.1), Vector3(0, 0.12, -0.02))
+		fur.scale = Vector3(1.0, 1.0, 0.85)
 	for side in [-1.0, 1.0]:
 		for k in 4:
 			_ray(root, 0.1 - 0.012 * k, 0.55 - 0.08 * k, _m(o, "glacier" if k % 2 == 0 else "ice", 0.15, 0.6), Vector3(side * (0.4 + 0.04 * k), 0.2, -0.15 + 0.12 * k), Vector3(side * (0.5 + 0.3 * k), 1.0, -0.4 + 0.3 * k))
 		for k in 3:
 			_ray(root, 0.04, 0.2 - 0.04 * (k % 2), _m(o, "ice", 0.15, 0.6), Vector3(side * (0.4 + 0.07 * k), 0.1, -0.08 + 0.1 * k), Vector3.DOWN)
-	FeatHeads.bake(root, "outfit frost")
+	FeatHeads.bake(root, "outfit frost" + (" sc" if _sc else ""))
 	_keep(root)
 
 
@@ -1152,6 +1237,7 @@ static func has_cut(id: String, key: String) -> bool:
 
 
 static func _cut(skel: Skeleton3D, id: String, key: String, wings: bool) -> void:
+	_sc = sculpt_of(skel) != ""
 	var hips := _on(skel, "hips")
 	var chest := _on(skel, "chest")
 	for att in [hips, chest]:
@@ -1167,20 +1253,29 @@ static func _cut(skel: Skeleton3D, id: String, key: String, wings: bool) -> void
 		var root := Node3D.new()
 		root.name = "OutfitCut"
 		hips.add_child(root)
+		root.scale = Vector3.ONE * float(SCULPT_HIPS.get(sculpt_of(skel), 1.0))   # (hard-pass fix 6a)
+		var deep: Array = SCULPT_HIPS_Z.get(sculpt_of(skel), [])
+		if not deep.is_empty():
+			root.scale.z *= float(deep[0])
+			root.position.z = float(deep[1])
 		match str(cut[0]):
 			"tassets": _tassets(root, key)
 			"robe", "robe_ice", "robe_rag": _robe(root, key, str(cut[0]))
 			"coat": _coat(root, key, true)
 			"sash": _coat(root, key, false)
 			"kilt": _kilt(root, key)
-		FeatHeads.bake(root, "cut %s %s %s" % [id, key, cut[0]])
+		FeatHeads.bake(root, "cut %s %s %s%s" % [id, key, cut[0], " sc" if _sc else ""])
 		_keep(root)
 	if chest and str(cut[1]) != "" and not wings:
 		var root := Node3D.new()
 		root.name = "OutfitCutBack"
 		chest.add_child(root)
 		_cloak(root, key, str(cut[1]))
-		FeatHeads.bake(root, "cloak %s %s %s" % [id, key, cut[1]])
+		FeatHeads.bake(root, "cloak %s %s %s%s" % [id, key, cut[1], " sc" if _sc else ""])
+		var fit: Array = SCULPT_BACK.get(sculpt_of(skel), [])
+		if not fit.is_empty():   # (hard-pass fix 6a: on the sculpt's own back)
+			root.position = fit[0]
+			root.scale *= float(fit[1])
 		_keep(root)
 
 
@@ -1210,8 +1305,9 @@ static func _robe(root: Node3D, o: String, kind: String) -> void:
 	skirt.scale = Vector3(1.0, 1.0, 0.9)
 	var sash := U.cylinder(root, 0.32, 0.08, _m(o, "b", 0.4, 0.3), Vector3(0, 0.0, 0))
 	sash.scale = Vector3(1.0, 1.0, 0.9)
-	var stripe := U.box(root, Vector3(0.1, 0.62, 0.04), _m(o, "b", 0.4, 0.3), Vector3(0, -0.33, 0.37))
-	stripe.rotation.x = 0.33
+	if not _sc:   # (fix 6a: on the sculpt, the coat's own front panel is the stripe)
+		var stripe := U.box(root, Vector3(0.1, 0.62, 0.04), _m(o, "b", 0.4, 0.3), Vector3(0, -0.33, 0.37))
+		stripe.rotation.x = 0.33
 	if kind == "robe":
 		var hem := U.cone(root, 0.55, 0.08, _m(o, "b", 0.4, 0.3), Vector3(0, -0.64, 0), 0.52)
 		hem.scale = Vector3(1.0, 1.0, 0.9)
@@ -1318,7 +1414,7 @@ static func _cloak(root: Node3D, o: String, kind: String) -> void:
 			var ang := PI * (i / 6.0)
 			var puff := U.sphere(root, 0.17, _m(o, "ermine", 0.95, 0.1), Vector3(cos(ang) * 0.42, 0.24, -0.08 - sin(ang) * 0.24))
 			puff.scale = Vector3(1.0, 0.8, 1.0)
-	else:
+	elif not _sc:   # (hard-pass fix 6a: on a sculpt the clasps floated by the ears)
 		for side in [-1.0, 1.0]:
 			U.sphere(root, 0.075, _m(o, "gold", 0.3, 0.4), Vector3(side * 0.3, 0.26, -0.16))
 
@@ -1499,8 +1595,9 @@ static func _x_thunder(root: Node3D, o: String) -> void:
 ## Shadowflame: a crown of tall blue flames burning all round the neck, from a black iron
 ## collar.
 static func _x_shadowflame(root: Node3D, o: String) -> void:
-	var collar := U.cylinder(root, 0.38, 0.08, _m(o, "a", 0.6, 0.0), Vector3(0, 0.14, -0.04))
-	collar.scale = Vector3(1.0, 1.0, 0.85)
+	if not _sc:   # (hard-pass fix 6a: on a sculpt the iron ring floated round the chest)
+		var collar := U.cylinder(root, 0.38, 0.08, _m(o, "a", 0.6, 0.0), Vector3(0, 0.14, -0.04))
+		collar.scale = Vector3(1.0, 1.0, 0.85)
 	for i in 9:
 		var ang := TAU * i / 9.0 + 0.2
 		var out := Vector3(cos(ang), 0, sin(ang) * 0.85)
