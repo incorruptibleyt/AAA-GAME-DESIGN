@@ -350,6 +350,7 @@ const CHAIN_TOP := 52.0   # v358: up in the top bar, beside the coins (v338: 90)
 const CHAIN_H := 46.0   # v416: 34 -> 46, a bigger number over a fuse the whole width
 const CHAIN_X := 158.0
 const CHAIN_W := 216.0
+const CHAIN_BOSS_DROP := 64.0   # how far the chain plate drops under the boss bar in a boss fight
 ## Version 527 (review of 519, fix 3, "a quieter fight screen"): the chain pill shows only
 ## the chain ("x1.2") over its fuse; the running score ("SCORE 56", three numbers fighting
 ## the coins and the wave) waits for the end screen.
@@ -5180,7 +5181,10 @@ func show_pass(v: bool, owned := false, price := "", status := "") -> void:
 		else "+ Hollis, the 5th hero\n+ Daily Crypt practice runs"
 	# v220 (v219 review): the event perks while an event runs.
 	if not Events.current().is_empty():
-		_pass_more.text = "+ Hollis + all 4 heroes\nEvent look: the %s" % Events.word("pass_set")
+		# (Hard pass round 6: "+ Hollis + all 4 heroes" read as four heroes in all, with Hollis
+		# the fifth; and it said so to players who had every hero already.)
+		_pass_more.text = ("+ Hollis and every locked hero" if coins_of_heroes > 0 else "+ Hollis, the 5th hero") \
+				+ "\n+ Event look: %s" % Events.word("pass_set")   # (no "the": it wrapped "set" to a third line)
 	_pass_buy.disabled = owned
 	# On a Play install the button waits for Play's price in the player's own currency;
 	# elsewhere (the test build, which can't buy) it shows the US price.
@@ -6597,7 +6601,7 @@ func _process(delta: float) -> void:
 	# each one is hidden while it shows nothing.
 	_flash.visible = _flash.color.a > 0.003
 	_see_through(delta)
-	_chain_box.position.y = CHAIN_TOP + (64.0 if _boss_box.visible else 0.0)
+	_chain_box.position.y = CHAIN_TOP + (CHAIN_BOSS_DROP if _boss_box.visible else 0.0)
 	if CHAIN_ONLY and _coins_box:
 		# (v528: with the coins faded the chain slides in under the health bar, no gap)
 		# Version 540 (review of 539): the chain slides by its own clock, and the coins wait
@@ -7496,6 +7500,10 @@ func _callout_lane() -> float:
 	var y := CALLOUT_LANE
 	if _boss_box.visible:
 		y = _boss_box.offset_bottom + 28.0   # (v695: the chain plate steps aside in a boss fight; under the bar's plate)
+		# (Hard pass round 6: "BREAK ITS SOUL GEM!" and CHAIN BROKEN lay under the chain plate,
+		# which shows under the boss bar while a chain runs, round-4 fix 1.) In a boss fight the
+		# words have their own line below the plate's place, shown or not, so they never jump.
+		y = maxf(y, CHAIN_TOP + CHAIN_BOSS_DROP + CHAIN_H + 10.0)
 	if race_bar != null and race_bar.visible:
 		y = maxf(y, race_bar.position.y + race_bar.size.y + 6.0)
 	if _bless_row != null and _bless_row.visible:
@@ -11572,7 +11580,7 @@ func _end_tile(caption: String) -> Array:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 0)
 	p.add_child(v)
-	var val := label("0", 34, Color.WHITE)
+	var val := label(TILE_WAIT, 34, Color.WHITE)
 	val.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(val)
 	var cap := label(caption, 16, Color(1.0, 0.84, 0.5))
@@ -11730,8 +11738,9 @@ static func _tally_number(line: String) -> RegExMatch:
 ## is there at once and only the numbers count up, in turn (nothing below jumps either).
 ## 40-critic review of 759, fix 4: a line still to come under the tiles read "First run today
 ## +0 coins", "Brave try +0 coins" (a bonus of nothing, like a bug): it now keeps its place
-## empty (HOLD) until its turn, then counts up. Tiles still start at 0. And the bonus lines
+## empty (HOLD) until its turn, then counts up. Tiles start at a dash (round 6). And the bonus lines
 ## under COINS KEPT add into it as they count, so the tile ends on everything you take home.
+const TILE_WAIT := "\u2013"   # (an en dash: an end tile still waiting to count)
 const HOLD := "\u00a0"   # (a no-break space: strip_edges keeps it, so the line keeps its room)
 
 
@@ -11759,7 +11768,11 @@ func _tally_text(upto: int, k: float) -> String:
 			if i == upto:
 				n = roundi(full * ease(k, 0.5))
 			elif _tile_of.has(i):
-				n = 0
+				# (Hard pass round 6: "SKELETONS 0" beside "x2.1" read as a wrong count in a
+				# picture taken while the score still counted. A tile waiting its turn shows a
+				# dash, never a number it doesn't have yet.)
+				out.append(line.substr(0, m.get_start()).trim_suffix("+") + TILE_WAIT + line.substr(m.get_end()))
+				continue
 			else:
 				out.append(HOLD)
 				continue

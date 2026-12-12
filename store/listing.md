@@ -20,7 +20,7 @@ Made by one developer, with one optional purchase that is yours forever.
 • Short floors that fit any break
 • A new build every run from dozens of blessings
 • Perfect dashes that slow time and fire back for you
-• Progress you never lose: gold, upgrades, Mastery and 60+ looks
+• Progress you never lose: gold, upgrades, Mastery and every look you earn
 
 ★ GRAVE DASH
 • Flick your thumb to dash.
@@ -33,14 +33,14 @@ Made by one developer, with one optional purchase that is yours forever.
 ★ A NEW BUILD EVERY RUN
 • After each room, choose one of three blessings.
 • Set skeletons on fire, freeze them solid, fire fans of piercing bolts, or turn your chain into a weapon.
-• Pair the right blessings to unlock synergies like Shatter and Bone Storm.
+• Pair blessings to unlock synergies like Shatter and Bone Storm.
 • Pick your door after every room: treasure, a healing spring, a champion fight or the blessings you want.
 
 ★ FIVE HEROES, FIVE WAYS TO FIGHT
 • Sir Bram the Knight: a sword and a shield that blocks shots.
 • Bjorn the Barbarian: axes that fly back, and a healing Whirlwind.
 • Quill the Mage: a charged orb and a rain of Meteors.
-• Wren the Rogue: knives on the run and the Shadow Volley.
+• Wren the Rogue: knives on the run, a crossbow standing still, and the Shadow Volley.
 • Hollis the Chain Warden (Crypt Pass): a chain that drags a whole line in.
 
 ★ MASTER YOUR HEROES
@@ -52,12 +52,12 @@ Made by one developer, with one optional purchase that is yours forever.
 ★ 20 FEATS, LOOKS NO ONE CAN BUY
 • Twenty skill challenges: dodge, chain, rush and break bosses.
 • Each Feat wins a look every hero can wear, like the Storm Halo and Skull Helm.
-• Bone Drops hold 12 rare looks found nowhere else, with a new look guaranteed after a dry streak and the odds shown.
+• Bone Drops hold 12 rare looks found nowhere else, with the odds shown and a new look promised after a dry streak.
 
 ★ A CRYPT THAT FIGHTS BACK
 • Skeleton warriors, archers, mages, bombers, spitters, bone spiders and elites with their own moves.
 • Ten giant bosses that change at half health, from the Skeleton King to the Star Eater.
-• Five free places: the Bone Crypt, Frozen Ossuary, Ember Catacomb, Glowcap Grotto and Sandfall Tomb, each with its own ground, light, music and cover.
+• Five free places: the Bone Crypt, Frozen Ossuary, Ember Catacomb, Glowcap Grotto and Sandfall Tomb, each with its own look, music and cover.
 
 ★ A NEW CRYPT EVERY DAY
 • One Daily Crypt run a day: the same three floors for every player. Share how deep you went.
@@ -70,14 +70,14 @@ Made by one developer, with one optional purchase that is yours forever.
 The first five floors are free, with no ads. The Crypt Pass ($4.99 in the US) is paid once, never a subscription, and opens the rest:
 • The Crypt King set for every hero: try it on for free in the Style screen.
 • Five more places, floors 6 to 10: the flooded Drowned Vault, the Amethyst Mine, the Whispering Library, the Clockwork Foundry and the Starfall Abyss, each with its own music.
-• Endless loops: after every fifth boss, bank your coins and leave, or pick an Omen and go deeper for a bigger score.
+• Endless loops: after every fifth boss, bank your coins or pick an Omen and go deeper.
 • Daily Crypt practice: replay the day's floors any time.
 • All 11 Curses (two are free) that stack into a Curse Level for bigger scores, with hero rewards to earn.
 • Hollis the Chain Warden, the fifth hero, and every other hero unlocked.
 
 ★ MADE FOR PHONES
 • One thumb, portrait mode.
-• Close any time and CONTINUE from that room.
+• Close any time and CONTINUE from that room (not the one-try Daily).
 • High, Medium and Low graphics settings for older phones.
 
 ★ FOR PARENTS

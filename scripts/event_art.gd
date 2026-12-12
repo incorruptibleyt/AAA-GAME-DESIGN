@@ -588,6 +588,7 @@ class Splash extends ColorRect:
 	var _story: Label
 	var _clock: Label
 	var _go: Button
+	var _hunt: Button
 	var _skip: Button
 	var _embers: CPUParticles2D
 	var _col: VBoxContainer
@@ -660,12 +661,12 @@ class Splash extends ColorRect:
 		_go.pressed.connect(func(): enter.emit())
 		_col.add_child(_go)
 		# Version 218 (review 4): the quick fight right here, not two screens in.
-		var hunt_btn := Hud.button(("HUNT %s  ·  1-2 MIN" % Events.word("foe")).to_upper(), 22)
-		Hud.paint(hunt_btn, "gold")
-		hunt_btn.custom_minimum_size = Vector2(340, 70)
-		hunt_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		hunt_btn.pressed.connect(func(): hunt.emit())
-		_col.add_child(hunt_btn)
+		_hunt = Hud.button(("HUNT %s  ·  1-2 MIN" % Events.word("foe")).to_upper(), 22)
+		Hud.paint(_hunt, "gold")
+		_hunt.custom_minimum_size = Vector2(340, 70)
+		_hunt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_hunt.pressed.connect(func(): hunt.emit())
+		_col.add_child(_hunt)
 		_skip = Hud.button("LATER", 20)
 		Hud.paint(_skip, "slate")
 		_skip.custom_minimum_size = Vector2(200, 64)
@@ -715,7 +716,9 @@ class Splash extends ColorRect:
 		_rays.modulate.a = 0.0
 		_rays.position = _moon_rest + _moon.size * 0.5 - _rays.size * 0.5
 		self_modulate.a = 0.0
-		for c: Control in [_kicker, _title, _line, _story, _clock, _go, _skip]:
+		# (Hard pass round 6: the hunt button was left out, so it stood bright over a faded
+		# ENTER THE EVENT for the first second; all three buttons come in turn now.)
+		for c: Control in [_kicker, _title, _line, _story, _clock, _go, _hunt, _skip]:
 			c.modulate.a = 0.0
 		_title.pivot_offset = Vector2(_title.custom_minimum_size.x * 0.5, 40)
 		_title.scale = Vector2.ONE * 1.6
@@ -732,7 +735,7 @@ class Splash extends ColorRect:
 		_tw.tween_property(_title, "scale", Vector2.ONE, 0.3).set_delay(0.75).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_tw.tween_callback(func(): Game.buzz(40)).set_delay(0.85)
 		var at := 1.0
-		for c: Control in [_line, _story, _clock, _go, _skip]:
+		for c: Control in [_line, _story, _clock, _go, _hunt, _skip]:
 			_tw.tween_property(c, "modulate:a", 1.0, 0.2).set_delay(at)
 			at += 0.12
 
