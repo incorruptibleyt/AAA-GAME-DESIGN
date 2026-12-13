@@ -77,11 +77,14 @@ PARTS = [
         ("K3.avi", 3.9, 1.4, "Bram  ·  Shield Slam"),
         ("H3.avi", 4.4, 1.4, "Hollis  ·  Chain Slam  (Crypt Pass)"),
     ]),
-    ("BRING DOWN THE BOSS", [("C5.avi", 8.3, 4.6, "Each boss fights its own way")]),
+    ("BRING DOWN THE BOSS", [("C5.avi", 8.3, 2.6, "Each boss fights its own way")]),
 ]
-# The end card (fix 5): the boss take's last picture under the logo, the icon and one line.
-END_SECONDS = 2.2
-END_LINE = "Five places  ·  Five more with the Crypt Pass"
+# Round-6 fix 7 (store v3, Dec 13 2026: "the last 2 s are a dim, blurry card doing nothing",
+# "the climax shows COMMON 12 COINS", "the end line sells the paywall"): the boss take now ends
+# on its blast, before the chest; the end card is short and bright, with the logo, the icon and
+# the fair deal (no price, no "free": Google Play's rule for the video).
+END_SECONDS = 1.3
+END_LINE = "No ads. No energy. No gacha."
 ICON = os.path.join(ROOT, "store", "icon-512.png")
 
 
@@ -119,9 +122,16 @@ def caption_png(path, caption, sub):
 
 
 def end_png(path, frame):
-    """The last card: the boss take's last picture, darkened, with the logo, the icon and one line."""
-    bg = Image.open(frame).convert("RGB").resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(12))
-    img = Image.blend(bg, Image.new("RGB", (W, H), NIGHT), 0.7).convert("RGBA")
+    """The last card (store v3): a bright ember-gold field behind the logo, the icon and one line.
+    (`frame`, the boss take's last picture, only tints it.)"""
+    bg = Image.open(frame).convert("RGB").resize((W // 8, H // 8), Image.LANCZOS).filter(ImageFilter.GaussianBlur(6)).resize((W, H), Image.LANCZOS)
+    glow = Image.new("RGB", (W, H), (0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    for r in range(1560, 0, -24):   # a warm radial light, brightest behind the logo
+        t = r / 1560.0
+        c = tuple(int(a + (b - a) * t) for a, b in zip((255, 232, 150), (236, 104, 30)))
+        gd.ellipse((W // 2 - r, 760 - r, W // 2 + r, 760 + r), fill=c)
+    img = Image.blend(glow, bg, 0.08).convert("RGBA")
     logo = Image.open(LOGO).convert("RGBA")
     lw = 960
     logo = logo.resize((lw, int(logo.height * lw / logo.width)), Image.LANCZOS)
@@ -142,7 +152,7 @@ def end_png(path, frame):
     img.alpha_composite(icon, ((W - 236) // 2, iy))
     d = ImageDraw.Draw(img)
     font = fit(FONT, END_LINE, 64, W - 120)
-    outlined(d, (W // 2, iy + 330), END_LINE, font, GOLD, width=6)
+    outlined(d, (W // 2, iy + 330), END_LINE, font, (255, 248, 230), edge=(70, 20, 6), width=8)
     img.convert("RGB").save(path)
 
 

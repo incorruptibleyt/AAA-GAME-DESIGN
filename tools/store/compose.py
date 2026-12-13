@@ -51,22 +51,32 @@ NIGHT = (24, 16, 38)
 # hero bigger); shot 1 is a Grave Dash PERFECT! dodge on the chain at x3.0; the boss is the
 # Cinder Colossus with its own lava moves; one Pass fight (the Star Eater on floor 10) takes the
 # Whirlwind's place and wears the CRYPT PASS ribbon.
+# Round-6 fix 7 (store v3, Dec 13 2026, 50 critics: "the game sits inside a phone border and
+# fills about 70% of each shot", "no shot of the blessing pick, though a new build every run is
+# a main claim", "shot 6 Meteor is noise"): every shot runs edge to edge at the full 1080 width,
+# with no frame; the words sit in one band at the bottom, over the DASH and special buttons
+# (as in the video), so the real HUD at the top stays whole; the blessing pick is shot 2; the
+# Meteor shot is gone; the boss line says what is true of every boss.
+# (key, caption, sub-caption, Crypt Pass ribbon, rows cut off the top so the hero clears the band)
 SHOTS = [
-    ("fair", "DASH. CHAIN. DESCEND.", "No ads. No energy. No gacha.", False),
-    ("heroes", "FIVE HEROES", "Earn them in play. Hollis comes with the Pass", False),
-    ("boss", "BRING DOWN THE BOSS", "Each boss fights its own way", False),
-    ("daily", "A NEW CRYPT EVERY DAY", "Play 5 days a week to open the Week Chest", False),
-    ("frost", "FROSTFALL EVENT", "Hunt Krampus in the frozen hall", False),
-    ("special", "HUGE SPECIALS", "Meteor, Whirlwind, Shield Slam and more", False),
-    ("abyss", "FACE THE STAR EATER", "The boss of floor 10, in the Crypt Pass", True),
-    ("pass", "THE CRYPT PASS", "Five more places, five more bosses", False),
+    ("fair", "DASH. CHAIN. DESCEND.", "No ads. No energy. No gacha.", False, 0),
+    ("blessings", "A NEW BUILD EVERY RUN", "Pick 1 of 3 blessings after every room", False, 0),
+    ("boss", "BRING DOWN THE BOSS", "Ten giant bosses that change at half health", False, 250),
+    ("heroes", "FIVE HEROES", "Five ways to fight. Hollis comes with the Pass", False, 0),
+    ("frost", "FROSTFALL EVENT", "Hunt Krampus in the frozen hall", False, 0),
+    ("daily", "A NEW CRYPT EVERY DAY", "Play 5 days a week to open the Week Chest", False, 0),
+    ("abyss", "FACE THE STAR EATER", "The boss of floor 10, in the Crypt Pass", True, 0),
+    ("pass", "THE CRYPT PASS", "Five more places, five more bosses", False, 0),
 ]
 ## After Frostfall (from Dec 25): shot 5 goes back to a free place (key "places").
-AFTER_EVENT = ("places", "DEADLY PLACES", "Every floor has its own traps and boss", False)
+AFTER_EVENT = ("places", "DEADLY PLACES", "Every floor has its own traps and boss", False, 0)
 ## The Pass shot as a poster (round-2 review: "a raw paywall capture with NOT NOW, Restore
-## purchase and Privacy policy inside an ad"): the Pass screen down to its heroes line, no
-## buttons, and the deal in words under it.
-POSTER = {"pass": (1050, ["One purchase.", "Yours forever."])}
+## purchase and Privacy policy inside an ad"): the Pass screen down to its heroes line (rows
+## of the 1080 x 1920 capture), no buttons and no price, and the deal in words under it.
+POSTER = {"pass": (1300, ["One purchase.", "Yours forever."])}
+## Store v3: the words band at the bottom (fades in above BAND_TOP).
+BAND_TOP = 1640
+BAND_FADE = 150
 
 
 def radial(size, inner, outer, center=(0.5, 0.5), radius=0.75):
@@ -174,37 +184,45 @@ def fit_font(path, text, size, width):
     return f
 
 
-def screenshot(path, caption, subcap, out, ribbon=False, poster=None):
+def screenshot(path, caption, subcap, out, ribbon=False, poster=None, up=0):
+    """Store v3: the game edge to edge (1080 wide, no frame), `up` rows cut off its top, and the
+    words in a dark band at the bottom."""
     w, h = 1080, 1920
-    img = radial((w, h), (88, 40, 60), NIGHT, center=(0.5, 0.0), radius=1.0).convert("RGBA")
+    img = Image.new("RGBA", (w, h), NIGHT + (255,))
     shot = Image.open(path).convert("RGBA")
+    shot = shot.resize((w, int(shot.height * w / shot.width)), Image.LANCZOS)
     if poster:
-        # the raw shot's top `poster[0]` pixels (at its own 860 width), then big words under it
-        cut = int(poster[0] * shot.width / 860)
-        shot = shot.crop((0, 0, shot.width, cut))
-    sw = 860
-    shot = shot.resize((sw, int(shot.height * sw / shot.width)), Image.LANCZOS)
-    mask = Image.new("L", shot.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, shot.width, shot.height), 44, fill=255)
-    top = 330
-    frame = Image.new("RGBA", (shot.width + 16, shot.height + 16), (0, 0, 0, 0))
-    ImageDraw.Draw(frame).rounded_rectangle((0, 0, frame.width - 1, frame.height - 1), 52, fill=GOLD + (255,))
-    img.alpha_composite(frame, ((w - frame.width) // 2, top - 8))
-    img.paste(shot, ((w - sw) // 2, top), mask)
-    cap = fit_font(FONT, caption, 84 if len(caption) <= 18 else 72, w - 80)
-    sub = fit_font(FONT_BOLD, subcap, 44, w - 80)
-    glow_text(img, (w // 2, 160), caption, cap, GOLD, glow=(110, 30, 10), glow_radius=14, anchor="mm", stroke=3)
-    glow_text(img, (w // 2, 255), subcap, sub, (235, 230, 245), glow_radius=6, anchor="mm")
+        shot = shot.crop((0, 0, w, poster[0]))
+    else:
+        shot = shot.crop((0, up, w, min(shot.height, up + h)))
+    img.alpha_composite(shot, (0, 0))
     if poster:
-        y = top + shot.height + 150
+        # under the screen, a dark fade and the deal in big words
+        fade = Image.new("RGBA", (w, 160), (0, 0, 0, 0))
+        for y in range(160):
+            ImageDraw.Draw(fade).line([(0, y), (w, y)], fill=NIGHT + (int(255 * y / 159),))
+        img.alpha_composite(fade, (0, poster[0] - 160))
+        y = poster[0] + 110
         for line in poster[1]:
-            f = fit_font(FONT, line, 96, w - 120)
+            f = fit_font(FONT, line, 104, w - 120)
             glow_text(img, (w // 2, y), line, f, GOLD, glow=(110, 30, 10), glow_radius=14, anchor="mm", stroke=3)
-            y += 118
+            y += 124
+    band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(band)
+    for y in range(BAND_TOP - BAND_FADE, h):
+        # Under the hairline it closes to near solid, so the game's button names do not show through.
+        a = min(252, 236 + (y - BAND_TOP) // 4) if y >= BAND_TOP else int(236 * ((y - (BAND_TOP - BAND_FADE)) / BAND_FADE) ** 1.6)
+        bd.line([(0, y), (w, y)], fill=NIGHT + (a,))
+    img.alpha_composite(band)
+    d = ImageDraw.Draw(img)
+    d.line([(160, BAND_TOP + 8), (w - 160, BAND_TOP + 8)], fill=GOLD + (150,), width=3)
+    cap = fit_font(FONT, caption, 92 if len(caption) <= 18 else 80, w - 80)
+    sub = fit_font(FONT_BOLD, subcap, 46, w - 80)
+    glow_text(img, (w // 2, BAND_TOP + 98), caption, cap, GOLD, glow=(110, 30, 10), glow_radius=14, anchor="mm", stroke=3)
+    glow_text(img, (w // 2, BAND_TOP + 196), subcap, sub, (235, 230, 245), glow_radius=6, anchor="mm")
     if ribbon:
-        # (on the shot's lower right, over the special button's empty side: clear of the HUD's
-        # top bar and of the hero)
-        pass_ribbon(img, (w + sw) // 2 - 24, top + shot.height - 300)
+        # (on the right, just over the band: clear of the HUD's top bar and of the hero)
+        pass_ribbon(img, w - 36, BAND_TOP - 120)
     img.convert("RGB").save(out)
 
 
@@ -214,17 +232,17 @@ def main():
     picks = dict(arg.split("=", 1) for arg in sys.argv[3:])
     # Keys left out keep their screenshot as it is (Dec 9 2026: only 3, 4, 7 and 8 re-shot).
     # (Dec 10 2026: the order changed, so every key was given again)
-    shots = {k: os.path.join(src, picks[k]) for k, _, _, _ in SHOTS if k in picks}
+    shots = {k: os.path.join(src, picks[k]) for k, _, _, _, _ in SHOTS if k in picks}
     # The icon and banner need the 3D renders; without them only the screenshots are made.
     if os.path.exists(os.path.join(src, "icon3d.png")):
         icon(src, out)
         banner(src, shots, out)
-    for i, (k, cap, sub, ribbon) in enumerate(SHOTS, 1):
+    for i, (k, cap, sub, ribbon, up) in enumerate(SHOTS, 1):
         if k in shots:
-            screenshot(shots[k], cap, sub, os.path.join(out, "screenshot-%d.png" % i), ribbon, POSTER.get(k))
-    k, cap, sub, ribbon = AFTER_EVENT
+            screenshot(shots[k], cap, sub, os.path.join(out, "screenshot-%d.png" % i), ribbon, POSTER.get(k), up)
+    k, cap, sub, ribbon, up = AFTER_EVENT
     if k in picks:
-        screenshot(os.path.join(src, picks[k]), cap, sub, os.path.join(out, "screenshot-5-after-frostfall.png"), ribbon)
+        screenshot(os.path.join(src, picks[k]), cap, sub, os.path.join(out, "screenshot-5-after-frostfall.png"), ribbon, None, up)
 
 
 if __name__ == "__main__":
