@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11zf"
+const BUILD := "2026-12-11zg"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1678,7 +1678,7 @@ func _step_room() -> String:
 
 ## The privacy policy (the same pinned page as the Play listing), opened from the pause
 ## menu, the reports question and the Crypt Pass screen.
-const PRIVACY_URL := "https://github.com/incorruptibleyt/AAA-GAME-DESIGN/blob/7cdb36b0a00628e55a4e0840fb0c3ec21900221b/PRIVACY.md"
+const PRIVACY_URL := "https://github.com/incorruptibleyt/AAA-GAME-DESIGN/blob/439e16c61f3834e8d8a5f1f936a72c6d13fa9610/PRIVACY.md"
 
 
 ## The game's Google Play page, for the share text.

@@ -844,7 +844,10 @@ func _safe_mark(p: Vector3, warn: float) -> void:
 	tw.tween_callback(q.queue_free)
 
 
-func _stamp(spot: Vector3, press: Node3D, source: String) -> void:
+## Launch check (Dec 13 2026): `press` is untyped. Its tween can free it a moment before the
+## warning fires (round-6 fix 3 made presses leave fast), and a typed Node3D argument then
+## failed the call: that stamp did nothing (no hit, no dust, no sound).
+func _stamp(spot: Vector3, press, source: String) -> void:
 	_hung = _hung.filter(func(x): return is_instance_valid(x) and x != press)
 	if not _alive():
 		return

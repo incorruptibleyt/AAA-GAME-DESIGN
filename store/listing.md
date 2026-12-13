@@ -97,7 +97,7 @@ How deep can you go?
 
 ## Privacy policy link
 
-https://github.com/incorruptibleyt/AAA-GAME-DESIGN/blob/7cdb36b0a00628e55a4e0840fb0c3ec21900221b/PRIVACY.md
+https://github.com/incorruptibleyt/AAA-GAME-DESIGN/blob/439e16c61f3834e8d8a5f1f936a72c6d13fa9610/PRIVACY.md
 
 This link is pinned to one saved version of the policy, so it keeps working even after this branch is merged or deleted. When the policy changes, this link is updated too.
 
