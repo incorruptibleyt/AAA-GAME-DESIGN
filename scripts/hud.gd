@@ -6779,8 +6779,14 @@ func _process(delta: float) -> void:
 		_tip_time -= delta
 		# Version 404 (re-review of v400, fix 4): with the hero behind it, the tip card slides
 		# up to just under the top lane instead of fading out across the hero.
-		var vh := get_viewport().get_visible_rect().size.y
-		var goal := maxf(0.0, (vh - 198.0) - (_callout_lane() + 62.0)) if _tip_over_hero() else 0.0
+		# Round-6 fix 3: in a fight (not the tutorial) the card sits up there from the start,
+		# out of the walking area, and only drops to the low spot while the hero is up there.
+		var up := _tip_up_goal()
+		var goal := 0.0
+		if _tip_hi:
+			goal = 0.0 if _tip_over_hero(up) else up
+		else:
+			goal = up if _tip_over_hero() else 0.0
 		_tip_see = move_toward(_tip_see, goal, delta * 2600.0)
 		# Version 695 (review of 686, fix 2, critic E: "tip cards linger about 40% see-through
 		# across the lower play area instead of leaving cleanly"): in its last fifth of a second
@@ -7302,12 +7308,17 @@ func tip(text: String, seconds := 5.0, delay := 0.0, foe := false, pic := "") ->
 	_tip_pic.texture = Hud.tip_picture(pic) if text != "" else null
 	_tip_pic.visible = _tip_pic.texture != null
 	_fit_tip()
+	# (a line that sends the thumb to a button, "tap DASH", "the big button", stays low by it)
+	_tip_hi = Game.state == Game.State.PLAYING and not Game.first_run \
+		and not (text.contains("DASH") or text.contains("button"))
+	_tip_see = _tip_up_goal() if _tip_hi else 0.0
+	_tip.offset_top = -198.0 - _tip_see
+	_tip.offset_bottom = -158.0 - _tip_see
 	_tip_delay = delay if text != "" and seconds > 0.0 else 0.0
 	var was := _tip.visible
 	_tip.visible = text != "" and seconds > 0.0 and _tip_delay <= 0.0
 	_tip.modulate.a = 1.0
 	_tip.scale = Vector2.ONE   # (v695: a new tip mid-way out of the old one)
-	_tip_see = 0.0
 	_tip_time = seconds if text != "" else 0.0
 	if _tip.visible and not was:
 		_pop_tip()
@@ -7387,6 +7398,7 @@ func _fit_tip() -> void:
 	# The picture's ring (64 across, its middle 44 down the picture) sits on the card's
 	# middle line, standing out above, below and to the left of the card.
 	var card_h := font.get_height(fs) * (2.0 if wrap else 1.0) + _tip_sb.content_margin_top + _tip_sb.content_margin_bottom
+	_tip_extra = maxf(0.0, card_h - 40.0)
 	_tip_pic.position = Vector2(-16.0 * _tip_pic.size.x / 68.0, card_h * 0.5 - 44.0 * _tip_pic.size.y / 76.0)   # (the numbers are for a 68 x 76 picture)
 
 
@@ -7396,6 +7408,22 @@ func _pop_tip() -> void:
 	_tip.scale = Vector2(0.82, 0.82)
 	var tw := _tip.create_tween()
 	tw.tween_property(_tip, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Round-6 fix 3 ("tip boxes sit in the bottom third, right where the hero walks"; "move tip
+## boxes up out of the walking area"): in a fight, outside the tutorial (where a tip points at
+## DASH and the special, low by the thumb), the tip card sits high, just under the lane of
+## the room banner and the callouts, clear of them (its name tag and picture stand out above
+## it). Version 240 had moved it low, off the strip where skeletons come in; since then the
+## card shrank to a slim chip, shows each line once, and steps aside from the hero.
+var _tip_hi := false
+var _tip_extra := 0.0   # how much taller than one line the card is (it grows upward)
+const TIP_UNDER_LANE := 82.0
+
+## How far up from its low spot the tip card slides to sit high (see _tip_hi).
+func _tip_up_goal() -> float:
+	var vh := get_viewport().get_visible_rect().size.y
+	return maxf(0.0, (vh - 198.0) - (_callout_lane() + TIP_UNDER_LANE) - _tip_extra)
 
 
 ## A tip is showing, or waiting to show.
@@ -7722,14 +7750,14 @@ func hud_boxes(with_notices := false) -> Array[Rect2]:
 var _tip_see := 0.0   # (v404: how far the card has slid up, in pixels)
 
 
-func _tip_over_hero() -> bool:
+func _tip_over_hero(lift := 0.0) -> bool:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or Game.hero == null or not is_instance_valid(Game.hero) or not _tip.visible:
 		return false
 	var head := cam.unproject_position(Game.hero.global_position + Vector3.UP * 2.0)
 	var feet := cam.unproject_position(Game.hero.global_position)
 	var box := _tip.get_global_rect().grow(6.0)
-	box.position.y += _tip_see   # where it sits when not slid up (see _process)
+	box.position.y += _tip_see - lift   # where it sits slid up by `lift` (see _process)
 	return box.position.y < feet.y + 8.0 and box.end.y > head.y \
 		and absf(feet.x - box.get_center().x) < box.size.x * 0.5 + 24.0
 

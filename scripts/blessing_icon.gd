@@ -685,8 +685,8 @@ func _vortex() -> void:
 
 
 func _meteor_crater() -> void:
-	# Meteor Storm: a meteor coming down on a burning crater.
-	_oval(Vector2(-3, 11), 14.0, 5.5, 0.0, 3.0, ARCANE)
+	# Meteor Storm: a meteor coming down on a burning crater (its rim gold, as in the game).
+	_oval(Vector2(-3, 11), 14.0, 5.5, 0.0, 3.0, Color(1.0, 0.8, 0.3))
 	_flame(Vector2(-7, 6), 0.5)
 	_flame(Vector2(2, 7), 0.42)
 	var at := Vector2(9, -9)
@@ -888,8 +888,9 @@ func _spiral() -> void:
 
 
 func _burning_ground() -> void:
-	# Burning Ground: a pool of fire with a violet rim, flames standing in it.
-	_oval(Vector2(0, 9), 18.0, 7.0, 0.0, 3.0, ARCANE)
+	# Burning Ground: a pool of fire with a gold rim, flames standing in it (round-6 fix 3: the
+	# patch in the game burns ember-gold now, violet over fire read as the danger pink).
+	_oval(Vector2(0, 9), 18.0, 7.0, 0.0, 3.0, Color(1.0, 0.8, 0.3))
 	_flame(Vector2(-8, -1), 0.7)
 	_flame(Vector2(6, -5), 0.95)
 	_flame(Vector2(11, 5), 0.5)

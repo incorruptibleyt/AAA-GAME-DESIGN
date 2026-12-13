@@ -888,6 +888,8 @@ static func impact(pos: Vector3, color: Color, size := 1.0, hold := 0.0) -> void
 	var world := Game.world
 	if world == null:
 		return
+	if size >= 1.5:
+		Hero.show_through(pos, size * 0.6)   # (round-6 fix 3: the hero's line shows over a big flash)
 	var key := Engine.get_process_frames()
 	if key != _impact_frame:
 		_impact_frame = key
@@ -1014,6 +1016,8 @@ static func hit_burst(pos: Vector3, size: float, col: Color) -> void:
 	var world := Game.world
 	if world == null:
 		return
+	if size >= 1.5:
+		Hero.show_through(pos, size * 0.6)   # (round-6 fix 3)
 	U.hero_at_param()
 	if _burst_sh == null:
 		_burst_sh = Shader.new()
@@ -1356,6 +1360,7 @@ static func shockwave(pos: Vector3, color: Color, radius := 6.0, life := 0.6) ->
 	var world := Game.world
 	if world == null:
 		return
+	Hero.show_through(pos, radius * 0.5, life + 0.3)   # (round-6 fix 3)
 	# Screen shake Off also calms the big rings (accessibility review 6: reduce motion).
 	radius *= lerpf(0.6, 1.0, minf(1.0, Game.shake_scale / 0.35))
 	var ring := MeshInstance3D.new()
@@ -1577,6 +1582,7 @@ static func _floor_fx(code: String, pos: Vector3, radius: float, life: float, pa
 
 ## A thick wave in `color` rushing out to `radius` metres.
 static func slam_wave(pos: Vector3, color: Color, radius: float, life := 0.5) -> void:
+	Hero.show_through(pos, radius * 0.6, life + 0.3)   # (round-6 fix 3)
 	radius *= lerpf(0.75, 1.0, minf(1.0, Game.shake_scale / 0.35))   # calmer with Screen shake off
 	_floor_fx(SLAM_WAVE, pos, radius * 1.04, life, {"col": color}, 0.15)
 

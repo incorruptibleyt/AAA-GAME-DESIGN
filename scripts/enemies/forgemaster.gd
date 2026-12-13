@@ -36,8 +36,12 @@ const PRESS_FIRST := 0.9
 const PRESS_BEAT := 0.72
 const PRESS_DAMAGE := 15.0
 const PRESS_DROP := 0.12    # how long a press takes to slam down from where it hangs (v698: 0.2 from out of sight)
-const PRESS_LOWER := 0.5    # (v698) how long it takes to lower into view first
-const PRESS_HANG := 2.2     # (v698) and how high it hangs before the slam
+const PRESS_LOWER := 0.38   # (v698) how long it takes to lower into view first (round-6 fix 3: 0.5, so the
+                            # next beat's presses showed while the last beat's were still on the floor)
+const PRESS_HANG := 1.2     # (v698) and how high it hangs before the slam (round-6 fix 3: 2.2; from
+                            # above, a press hung that high was drawn over the next tile, the safe one)
+const PRESS_STAY := 0.1     # (round-6 fix 3) how long a press rests on the tile it stamped (0.24)
+const PRESS_GONE := 0.14    # and how fast it is gone again (0.7 s of hauling up before)
 ## Saw Blades.
 const SAW_AIM := 0.95
 const SAW_SPEED := 10.5
@@ -778,6 +782,8 @@ func _presses() -> void:
 			var p: Vector3 = spots[k]
 			var press := _hang_press(p, warn)
 			track(Telegraph.circle(p, PRESS_R, warn, _stamp.bind(p, press, source), 0.6 if k == 0 else 0.0))
+		for p: Vector3 in tiles[(b + 1) % 2]:
+			_safe_mark(p, warn)
 		Sfx.play("tick", 0.8, 1.0 if b % 2 == 0 else 0.8)
 		await _wait(warn)
 	await _wait(0.5)
@@ -806,12 +812,36 @@ func _hang_press(p: Vector3, warn: float) -> Node3D:
 	tw.tween_callback(n.show)
 	tw.tween_property(n, "global_position:y", PRESS_HANG, lower).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(n, "global_position:y", 0.0, PRESS_DROP).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_interval(0.24)
-	tw.tween_property(n, "global_position:y", 4.5, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(n, "scale", Vector3.ONE * 0.05, 0.2).set_delay(0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# Round-6 fix 3 ("the Forgemaster's gear carpet covers almost the whole screen; I can't see
+	# a safe lane"): each beat leaves safe tiles, but the last beat's presses were still hauling
+	# up (0.7 s) while the next beat's lowered, so the floor looked covered. A press that has
+	# stamped is gone in a quarter of a second now: the tiles it just hit read as the safe ones.
+	tw.tween_interval(PRESS_STAY)
+	tw.tween_property(n, "global_position:y", 2.2, PRESS_GONE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(n, "scale", Vector3.ONE * 0.05, PRESS_GONE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(n.queue_free)
 	_hung.append(n)
 	return n
+
+
+## Round-6 fix 3 ("the gear carpet leaves no safe spot I can see"): while a beat's presses
+## come down, the middle of each tile of the other colour, the spot no press reaches, glows a
+## pale gold (the game's "safe here" colour, as the Sporemother's clean air; never pink).
+const SAFE := Color(1.0, 0.93, 0.66)
+const SAFE_R := 0.7   # (a 1.7 m glow: at 1.2 m it read as a spark, not a spot to stand)
+
+func _safe_mark(p: Vector3, warn: float) -> void:
+	var room := _room() as Node3D
+	if room == null:
+		return
+	var q := U.floor_quad(room, Vector2.ONE * SAFE_R * 2.4, U.unlit(Color(SAFE, 0.0), U.soft_circle()).duplicate())
+	q.global_position = p + Vector3.UP * 0.06
+	var m := q.material_override as StandardMaterial3D
+	var tw := q.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.85, minf(0.25, warn * 0.4))
+	tw.tween_interval(maxf(warn - 0.25, 0.05))
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.15)
+	tw.tween_callback(q.queue_free)
 
 
 func _stamp(spot: Vector3, press: Node3D, source: String) -> void:

@@ -74,5 +74,5 @@ func _on_death() -> void:
 		var tw := _cap.create_tween()
 		tw.tween_property(_cap, "scale", Vector3.ONE * 1.6, 0.18).set_ease(Tween.EASE_OUT)
 		tw.tween_property(_cap, "scale", Vector3.ZERO, 0.25)
-	Fx.magic(center() + Vector3.UP * 0.4, PINK, 22)
+	Fx.magic(center() + Vector3.UP * 0.4, SporeCloud.SPORE, 22)   # (round-6 fix 3: its spores are lime)
 	SporeCloud.spawn(global_position, 1.5 if elite else 1.25, 3.2, 5.0 * elite_mult())

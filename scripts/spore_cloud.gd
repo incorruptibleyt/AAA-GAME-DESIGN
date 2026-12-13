@@ -4,10 +4,13 @@ extends Node3D
 ## into one when it dies, and the Sporemother's pods leave them where they land. It puffs
 ## up over SWELL seconds first, so there's time to see it and step away, then it hurts
 ## the hero while they stand in it. A dark violet rim on the floor shows its edge on any
-## floor; soft pink puffs drift and bob above it.
+## floor; soft puffs drift and bob above it.
+## Round-6 fix 3 ("pink spore blobs": half a boss floor was pink, so pink stopped meaning
+## "here it lands"): the spores are the Sporemother's lime, a poison green, and only the line
+## round the cloud is the danger pink (it does hurt while you stand in it).
 
 const SWELL := 0.6
-const PINK := Color(1.0, 0.42, 0.82)
+const SPORE := Color(0.72, 1.0, 0.3)
 
 var _edge: MeshInstance3D
 var radius := 1.3
@@ -50,11 +53,11 @@ func _exit_tree() -> void:
 func _build() -> void:
 	_rim_mat = U.unlit(Color(0.16, 0.03, 0.2, 0.0), U.ring()).duplicate()
 	U.floor_quad(self, Vector2(radius * 2.25, radius * 2.25), _rim_mat, Vector3(0, -0.004, 0))
-	_floor_mat = U.unlit(Color(PINK.r, PINK.g, PINK.b, 0.0), U.soft_circle()).duplicate()
+	_floor_mat = U.unlit(Color(SPORE.r, SPORE.g, SPORE.b, 0.0), U.soft_circle()).duplicate()
 	U.floor_quad(self, Vector2(radius * 2.1, radius * 2.1), _floor_mat)
 	_edge = ShotLook.danger_outline(self, Vector2(radius * 2.1, radius * 2.1), true, 0.09, 0.02)   # v452: the danger edge
 	# The puffs: soft round billboards, added so overlapping ones glow brighter in the middle.
-	_puff_mat = U.unlit(Color(1.0, 0.55, 0.88, 0.0), U.soft_circle(), true).duplicate()
+	_puff_mat = U.unlit(Color(0.82, 1.0, 0.5, 0.0), U.soft_circle(), true).duplicate()
 	_puff_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	var count := 5 if radius >= 1.2 else 4
 	for i in count:
@@ -92,7 +95,7 @@ func _process(delta: float) -> void:
 		p.scale = Vector3.ONE * (0.2 + 0.8 * grow) * (1.0 + 0.08 * sin(_age * 2.2 + _seeds[i]))
 		p.position.y = 0.45 + 0.12 * sin(_age * 1.7 + _seeds[i])
 	if randf() < delta * 6.0:
-		Fx.magic(global_position + Vector3(randf_range(-radius, radius) * 0.6, 0.3, randf_range(-radius, radius) * 0.6), PINK, 2)
+		Fx.magic(global_position + Vector3(randf_range(-radius, radius) * 0.6, 0.3, randf_range(-radius, radius) * 0.6), SPORE, 2)
 	_tick -= delta
 	var hero := Game.hero
 	if k < 1.0 or _tick > 0.0 or hero == null or hero.dead or Game.state != Game.State.PLAYING:

@@ -11,6 +11,8 @@ const CRACK := 0.75   # seconds of warning before it bursts
 const SHARD_LEN := 2.6
 const SHARD_WIDTH := 0.75
 const SHARD_DAMAGE := 12.0
+## Round-6 fix 3: the pale glow at the foot of the Tyrant's own crystals (pink was its warning's).
+const TYRANT_GLOW := Color(0.84, 0.8, 1.0)
 
 ## Every spire standing in the room (the test robot walks round them).
 static var all: Array[CrystalSpire] = []
@@ -55,15 +57,15 @@ static func raise(at: Vector3, src: String, seconds: float, shard_count := 4, bi
 
 ## For the shader warm-up (warmup.gd): a spire that just stands there, and one cracking.
 static func warm(parent: Node, at: Vector3) -> void:
-	for i in 2:
+	for i in 4:
 		var s := CrystalSpire.new()
 		s.process_mode = Node.PROCESS_MODE_DISABLED
 		parent.add_child(s)
 		s.position = at + Vector3(i * 1.2, 0, 0)
 		s._build()
 		s._body.scale = Vector3.ONE
-		if i == 1:
-			s._body.material_override = mat("crack")
+		if i > 0:
+			s._body.material_override = mat(["crack", "tyrant", "tyrant_crack"][i - 1])
 
 
 ## The room's map of open squares is made again (skeletons find their way round it).
@@ -134,11 +136,15 @@ func _build() -> void:
 	_body = MeshInstance3D.new()
 	_body.mesh = spire_mesh()
 	_body.material_override = mat("spire")
-	# v498 (review of 489, fix 9): a spire the Crystal Tyrant raises is its attack, so it wears
-	# the danger pink rim and a pink glow at its foot (lilac alone read as the room's crystals).
+	# v498 (review of 489, fix 9): a spire the Crystal Tyrant raises wore the danger pink rim
+	# and a pink glow at its foot (lilac alone read as the room's crystals).
+	# Round-6 fix 3 ("pink means warning, but the Crystal Tyrant's crystals are pink too, so
+	# attack and warning look the same"): a spire is a pillar, it never hurts to touch; only
+	# its burst does, and that is warned by pink strips. The Tyrant's own crystals are
+	# white-hot now, lit from inside (not pink, and not the room's dim lilac), on a pale glow.
 	if source != "":
-		_body.material_overlay = ShotLook.danger_edge()
-		U.floor_quad(self, Vector2(2.4, 2.4) * size, U.unlit(Color(1.0, 0.12, 0.38, 0.5), U.soft_circle()), Vector3(0, 0.04, 0))
+		_body.material_override = mat("tyrant")
+		U.floor_quad(self, Vector2(2.4, 2.4) * size, U.unlit(Color(TYRANT_GLOW, 0.5), U.soft_circle()), Vector3(0, 0.04, 0))
 	_body.scale = Vector3(size, 0.05, size)
 	_body.rotation.y = randf() * TAU
 	add_child(_body)
@@ -170,7 +176,7 @@ func crack() -> void:
 	if _cracking >= 0.0 or _gone:
 		return
 	_cracking = 0.0
-	_body.material_override = mat("crack")
+	_body.material_override = mat("tyrant_crack" if source != "" else "crack")
 	Sfx.play("shatter", 0.35, 1.5)
 	for i in shards:
 		var a := _turn + TAU * i / shards
@@ -228,7 +234,12 @@ static func mat(key: String) -> Material:
 	var k := "mat_" + key
 	if not _meshes.has(k):
 		var sh := Shader.new()
-		sh.code = SHADER if key == "spire" else SHADER.replace("render_mode", "#define CRACKING\nrender_mode")
+		var code := SHADER
+		if key.ends_with("crack"):
+			code = code.replace("render_mode", "#define CRACKING\nrender_mode")
+		if key.begins_with("tyrant"):
+			code = code.replace("render_mode", "#define TYRANT\nrender_mode")
+		sh.code = code
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		_meshes[k] = m
@@ -283,15 +294,24 @@ void vertex() { lp = VERTEX; }
 void fragment() {
 	float up = clamp(lp.y / 1.9, 0.0, 1.0);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+#ifdef TYRANT
+	vec3 deep = vec3(0.5, 0.42, 0.96);
+	vec3 pale = vec3(1.0, 0.98, 1.0);
+#else
 	vec3 deep = vec3(0.3, 0.09, 0.58);
 	vec3 pale = vec3(0.88, 0.7, 1.0);
+#endif
 	float band = 0.5 + 0.5 * sin(lp.y * 9.0 + lp.x * 3.0);
 	vec3 col = mix(deep, pale, up * 0.65 + rim * 0.35) * (0.9 + 0.1 * band);
 	ALBEDO = col;
 	ROUGHNESS = 0.12;
 	METALLIC = 0.15;
 	SPECULAR = 0.9;
+#ifdef TYRANT
+	EMISSION = col * (0.5 + 0.55 * up) + vec3(0.95, 0.95, 1.0) * rim * 0.9;
+#else
 	EMISSION = col * (0.3 + 0.5 * up) + vec3(0.85, 0.65, 1.0) * rim * 0.5;
+#endif
 #ifdef CRACKING
 	float c = abs(sin(lp.x * 23.0 + lp.y * 7.0) * sin(lp.z * 19.0 - lp.y * 11.0));
 	float crack = 1.0 - smoothstep(0.0, 0.12, c);

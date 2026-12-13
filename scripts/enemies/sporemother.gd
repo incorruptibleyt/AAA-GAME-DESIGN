@@ -19,6 +19,8 @@ extends Enemy
 const DISPLAY_NAME := "The Sporemother"
 const PINK := Color(1.0, 0.42, 0.82)
 const LIME := Color(0.72, 1.0, 0.3)
+## (Round-6 fix 3: her body stays pink, but what she throws, the pods and their spores, is the
+## spores' lime, SporeCloud.SPORE: pink on the floor is only ever a warning.)
 
 var _enraged := false
 var _started := false
@@ -231,10 +233,10 @@ func _deep_breath() -> void:
 	await _wait(0.8)
 
 
-## A pink mote that floats from `from` to `to` over `seconds` (the breath drawing in).
+## A lime spore mote that floats from `from` to `to` over `seconds` (the breath drawing in).
 func _drift(from: Vector3, to: Vector3, seconds: float) -> void:
 	if _pod_mat == null:
-		_pod_mat = U.mat(Color(1.0, 0.42, 0.82), 0.4, 0.7)
+		_pod_mat = U.mat(SporeCloud.SPORE, 0.4, 0.7)
 	var parent: Node = Room.current if Room.current else Game.world
 	var mote := U.sphere(parent, 0.1, _pod_mat)
 	mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -248,8 +250,8 @@ func _breathe_out(at: Vector3, r: float) -> void:
 	Sfx.play("spore", 1.0, 0.8)
 	Sfx.play("boom", 0.6)
 	Game.shake(0.4)
-	Fx.shockwave(at, PINK, r + 0.5)
-	Fx.magic(at + Vector3.UP * 0.6, PINK, 40)
+	Fx.shockwave(at, SporeCloud.SPORE, r + 0.5)
+	Fx.magic(at + Vector3.UP * 0.6, SporeCloud.SPORE, 40)
 	SporeCloud.spawn(at, r * 0.6, 3.0, 5.0)
 	var hero := Game.hero
 	if hero == null or dead:
@@ -290,7 +292,7 @@ func _pods(count := 0) -> void:
 ## A pod flying in an arc from her staff to `to`, over `seconds`.
 func _lob(from: Vector3, to: Vector3, seconds: float) -> void:
 	if _pod_mat == null:
-		_pod_mat = U.mat(Color(1.0, 0.42, 0.82), 0.4, 0.7)
+		_pod_mat = U.mat(SporeCloud.SPORE, 0.4, 0.7)
 	var parent: Node = Room.current if Room.current else Game.world
 	var pod := U.sphere(parent, 0.28, _pod_mat)
 	pod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -306,8 +308,8 @@ func _lob(from: Vector3, to: Vector3, seconds: float) -> void:
 
 func _pod_lands(at: Vector3) -> void:
 	Sfx.play("spore", 0.75, randf_range(0.85, 1.1))
-	Fx.magic(at + Vector3.UP * 0.4, PINK, 18)
-	Fx.shockwave(at, PINK, 1.6)
+	Fx.magic(at + Vector3.UP * 0.4, SporeCloud.SPORE, 18)
+	Fx.shockwave(at, SporeCloud.SPORE, 1.6)
 	SporeCloud.spawn(at, 1.1, 2.6 if _gentle() else 3.0, 5.0)
 	var hero := Game.hero
 	if hero == null or dead:
@@ -343,7 +345,7 @@ func _choking_spores() -> void:
 		tw.tween_property(_cap, "rotation:z", 0.25, 0.12)
 		tw.tween_property(_cap, "rotation:z", -0.25, 0.12)
 		tw.tween_property(_cap, "rotation:z", -0.08, 0.12)
-	Fx._burst(center() + Vector3.UP * 1.2, 30, Color(PINK, 0.8), 0.4, 3.5, 1.2, -0.5, false, "soft")
+	Fx._burst(center() + Vector3.UP * 1.2, 30, Color(SporeCloud.SPORE, 0.8), 0.4, 3.5, 1.2, -0.5, false, "soft")
 	var n := 2 if _enraged else 3
 	var warn := (2.5 if _gentle() else 2.2) - (0.3 if _enraged else 0.0)
 	# Where the air stays clean: the first a short run from the hero (never on them: they
@@ -391,7 +393,7 @@ func _choking_spores() -> void:
 		m.set_shader_parameter("k", clampf(t / warn, 0.0, 1.0))
 		m.set_shader_parameter("roll", clampf(t / 0.8, 0.0, 1.0))   # (it rolls out from her)
 		if randf() < GameClock.step(get_process_delta_time()) * 10.0:
-			Fx.magic(Vector3(randf_range(-Room.HALF_W, Room.HALF_W), 0.4, hp.z + randf_range(-6.0, 6.0)), PINK, 2)
+			Fx.magic(Vector3(randf_range(-Room.HALF_W, Room.HALF_W), 0.4, hp.z + randf_range(-6.0, 6.0)), SporeCloud.SPORE, 2)
 		await frame()
 		t += GameClock.step(get_process_delta_time())
 	clean_spots.clear()
@@ -419,7 +421,7 @@ func _choke(spots: Array[Vector3]) -> void:
 	var hero := Game.hero
 	for i in 14:
 		var at := Vector3(randf_range(-Room.HALF_W + 0.5, Room.HALF_W - 0.5), 0.3, (hero.global_position.z if hero else 0.0) + randf_range(-7.0, 7.0))
-		Fx._burst(at, 6, Color(PINK, 0.75), 0.45, 2.0, 0.9, -0.4, true, "soft")
+		Fx._burst(at, 6, Color(SporeCloud.SPORE, 0.75), 0.45, 2.0, 0.9, -0.4, true, "soft")
 	if hero == null or hero.dead or dead:
 		return
 	for c in spots:
@@ -429,7 +431,7 @@ func _choke(spots: Array[Vector3]) -> void:
 			return
 	Game.hit_source = DISPLAY_NAME
 	hero.take_damage(CHOKE_HIT, Vector3.ZERO, 0.0)
-	Fx.magic(hero.center(), PINK, 18)
+	Fx.magic(hero.center(), SporeCloud.SPORE, 18)
 
 
 ## The fog over the whole floor, with holes of clean air at `spots`.
@@ -578,10 +580,10 @@ func _ring_bursts(at: Vector3, r: float) -> void:
 	Sfx.play("spore", 1.0, 0.8)
 	Sfx.play("boom", 0.5, 1.2)
 	Game.shake(0.3)
-	Fx.shockwave(at, PINK, r + 0.4)
+	Fx.shockwave(at, SporeCloud.SPORE, r + 0.4)
 	for i in 8:
 		var a := i / 8.0 * TAU
-		Fx.magic(at + Vector3(cos(a), 0.3, sin(a)) * r * 0.6, PINK, 5)
+		Fx.magic(at + Vector3(cos(a), 0.3, sin(a)) * r * 0.6, SporeCloud.SPORE, 5)
 	var hero := Game.hero
 	if hero == null or dead:
 		return
@@ -605,7 +607,7 @@ func _brood() -> void:
 			break
 		var off := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / n + randf_range(-0.4, 0.4)) * 3.0
 		var spot := Room.current.resolve_move(global_position + off, Vector3.ZERO, 0.4)
-		Fx.shockwave(spot, PINK, 1.4)
+		Fx.shockwave(spot, SporeCloud.SPORE, 1.4)
 		_cap_pop(spot, 1.3)
 		Game.spawn_enemy("p", spot)
 	await _wait(1.0)
@@ -639,7 +641,7 @@ func _bloom() -> void:
 
 func _bloom_burst(at: Vector3) -> void:
 	Sfx.play("spore", 0.55, randf_range(0.9, 1.2))
-	Fx.magic(at + Vector3.UP * 0.4, PINK, 10)
+	Fx.magic(at + Vector3.UP * 0.4, SporeCloud.SPORE, 10)
 	_cap_pop(at, 1.0)
 	var hero := Game.hero
 	if hero == null or dead:

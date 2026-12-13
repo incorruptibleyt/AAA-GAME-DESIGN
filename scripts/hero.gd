@@ -931,6 +931,7 @@ func _cast_special() -> void:
 		"warden": lasts = SLAM_DRAG + 0.5
 		_: lasts = 0.22 * maxf(0.0, volley_rings - 1) + 0.8
 	_payoff_begin(lasts)
+	_show_until = maxf(_show_until, Time.get_ticks_msec() / 1000.0 + lasts + 0.8)   # (round-6 fix 3: the line stays on over the special)
 	match hero_id:
 		"knight": _shield_slam()
 		"barbarian":
@@ -1467,6 +1468,9 @@ func _shield_slam() -> void:
 			Game._teach("aftershock", "AFTERSHOCK: Shield Slam hits a second time!"))
 
 
+## Round-6 fix 3: the white-gold of the Chain Slam's blow (see _chain_slam).
+const SLAM_CORE := Color(1.0, 0.86, 0.42)
+
 ## The Chain Warden's special, Chain Slam (v729): a chain hooks every skeleton within
 ## SLAM_GRAB (the nearest SLAM_MAX), all are dragged into one heap in front of her in
 ## SLAM_DRAG seconds, and the chain comes down on the heap. Bosses are hooked and hit but
@@ -1507,12 +1511,17 @@ func _chain_slam() -> void:
 		ChainLash.lash(self, fwd, 2.0, hero_col, 1.6, 1.4, chain_end)
 		Game.shake(0.35)
 		Sfx.play("boom", 0.7, 0.9)
+		# Round-6 fix 3 ("Hollis's Chain Slam is teal on a teal floor (floor 6) and turns into
+		# grey mush with bodies; you cannot read the hit"): the blow lands white-gold, a hot core
+		# on any floor: the chain ring, the cracks and the flash burn white-gold, with only a
+		# thin ring of her teal racing out round it.
 		Fx.shockwave(spot, Color(1.0, 0.97, 0.88), SLAM_HIT_R * 1.05, 0.32)
 		Fx.shockwave(spot, hero_col, SLAM_HIT_R * 0.8, 0.45)
-		SlamStamp.chain(spot, SLAM_HIT_R, hero_col)   # (766 review fix 4: the impact frame, a ring of chain at the true reach)
+		SlamStamp.chain(spot, SLAM_HIT_R, SLAM_CORE)   # (766 review fix 4: the impact frame, a ring of chain at the true reach)
 		Fx.dust_ring(spot, Color(0.78, 0.72, 0.66, 0.75), SLAM_HIT_R * 0.9)
-		Fx.floor_cracks(spot, hero_col, SLAM_HIT_R * 0.65, 4.0)
-		Fx.impact(spot + Vector3.UP * 0.8, hero_col.lerp(Color.WHITE, 0.35), 2.2)
+		Fx.floor_cracks(spot, SLAM_CORE, SLAM_HIT_R * 0.65, 4.0)
+		Fx.impact(spot + Vector3.UP * 0.8, SLAM_CORE.lerp(Color.WHITE, 0.35), 2.6)
+		Fx.hit_star(spot + Vector3.UP * 0.9, 1.4)
 		_debris(spot, false)
 		for a: Actor in Actor.all.duplicate():
 			if a.team != Team.UNDEAD or not a.can_be_hit():
@@ -1748,6 +1757,8 @@ const SHARD_GAP := 0.08
 ## v640: the Mage's violet fire (her ring colour), for the rock's veins, the target and the flame.
 const ARCANE := Color(0.72, 0.46, 1.0)
 const ARCANE_HOT := Color(0.97, 0.9, 1.0)
+## Round-6 fix 3: the Meteor's craters and burning ground burn ember-gold (pink is for danger only).
+const EMBER_GOLD := Color(1.0, 0.6, 0.16)
 static var _meteor_mesh: Mesh
 static var _meteor_glow: ShaderMaterial
 static var _arcane_flame: ShaderMaterial
@@ -1898,7 +1909,10 @@ func _meteor(spot: Vector3, rest: Array[Vector3] = []) -> void:
 func _rock_lands(spot: Vector3, reach: float, mult: float, big: bool) -> void:
 	var k := reach / BIG_R
 	Fx.slam_wave(spot, ARCANE.lerp(Color.WHITE, 0.15), reach + 1.0, 0.5 if big else 0.35)
-	Fx.floor_crater(spot, ARCANE, reach + 0.3, 3.6 if big else 2.4)
+	# (round-6 fix 3, "Meteor's end craters are pink-orange rings, close to the danger pink;
+	# the floor looks full of enemy warnings": the violet glow under the orange fire mixed to
+	# pink. The rock is the Mage's violet; where it lands burns ember-gold.)
+	Fx.floor_crater(spot, EMBER_GOLD, reach + 0.3, 3.6 if big else 2.4)
 	# (v532, review of 519 fix 5: on Low the grey dust hung over the room as a milky veil:
 	# there it is a thin dark ring and no cloud)
 	Fx.dust_ring(spot, Color(0.5, 0.42, 0.5, 0.7) if Game._high_graphics else Color(0.26, 0.2, 0.28, 0.45), reach + 0.4, (36 if big else 18) if Game._high_graphics else 12, 0.5)
@@ -2090,16 +2104,16 @@ func _scorch(spot: Vector3, size: float, life: float) -> void:
 	var em := ember.material_override as StandardMaterial3D
 	em.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	var te := ember.create_tween()
-	te.tween_property(em, "albedo_color", Color(0.8, 0.15, 0.02, 0.0), life * 0.85)
+	te.tween_property(em, "albedo_color", Color(0.75, 0.34, 0.02, 0.0), life * 0.85)   # (round-6 fix 3: cools to orange, not red-pink)
 	te.tween_callback(ember.queue_free)
 	# v514 (review of 509, fix 3): a ring of fire burns round the crater's edge a while, so
 	# where a meteor landed reads in any still after it
-	var rim := U.floor_quad(Room.current, Vector2(size, size) * 1.25, U.unlit(Color(1.0, 0.5, 0.12, 0.95), U.ring()).duplicate(), spot + Vector3.UP * 0.13)
+	var rim := U.floor_quad(Room.current, Vector2(size, size) * 1.25, U.unlit(Color(EMBER_GOLD, 0.8), U.ring()).duplicate(), spot + Vector3.UP * 0.13)
 	var rm := rim.material_override as StandardMaterial3D
 	rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	var tr := rim.create_tween()
 	tr.tween_interval(life * 0.55)
-	tr.tween_property(rm, "albedo_color", Color(0.7, 0.12, 0.02, 0.0), life * 0.45)
+	tr.tween_property(rm, "albedo_color", Color(0.7, 0.32, 0.02, 0.0), life * 0.45)
 	tr.tween_callback(rim.queue_free)
 	# a flash of fire rushing out over the floor where it struck
 	var flash := U.floor_quad(Room.current, Vector2(size, size), U.unlit(Color(1.0, 0.6, 0.15, 1.0), U.ring()).duplicate(), spot + Vector3.UP * 0.14)
@@ -4336,9 +4350,44 @@ func _hide_watch(delta: float) -> void:
 	_hide_last = at
 	if way.length() > 2.0:
 		way = way.normalized() * 2.0
-	if _may_be_hidden(at, at + way, cam.global_position):
+	if _may_be_hidden(at, at + way, cam.global_position) or _may_be_lost(at):
 		_hide_hold = HIDE_HOLD
 	visual.set_xray_live(_hide_hold > 0.0 or dead)
+
+
+## Round-6 fix 3 ("fights you can read": "I still lose my hero in crowds", "the Tidecaller
+## lands on the hero", "Chain Slam turns into grey mush with bodies"): the hero's line drawn
+## over everything stays on, as well as while something stands in front, whenever the hero
+## could be lost in the fight: a boss is up, SHOW_CROWD or more skeletons crowd round, the
+## hero's own special is going off, or a big blast lands on or beside the hero (Fx, show_through).
+const SHOW_CROWD := 3
+const SHOW_CROWD_R := 2.4
+static var _show_until := 0.0
+
+## A big blast at `pos`, `reach` metres across, keeps the hero's line on over it for `hold` s
+## (called by Fx's flashes, rings and blasts; cheap: one distance).
+static func show_through(pos: Vector3, reach := 1.5, hold := 0.7) -> void:
+	var h = Game.hero
+	if h == null or not is_instance_valid(h) or Game.state != Game.State.PLAYING:
+		return
+	var d := Vector2(h.global_position.x - pos.x, h.global_position.z - pos.z).length()
+	if d < reach + 1.2:
+		_show_until = maxf(_show_until, Time.get_ticks_msec() / 1000.0 + hold)
+
+
+func _may_be_lost(at: Vector3) -> bool:
+	if Game.boss_fight_on() or Time.get_ticks_msec() / 1000.0 < _show_until:
+		return true
+	var n := 0
+	for a: Actor in Actor.all:
+		if a == self or not is_instance_valid(a) or a.dead or a.team != Team.UNDEAD:
+			continue
+		var p := a.global_position
+		if Vector2(p.x - at.x, p.z - at.z).length() < SHOW_CROWD_R + a.radius:
+			n += 1
+			if n >= SHOW_CROWD:
+				return true
+	return false
 
 
 func _may_be_hidden(at: Vector3, ahead: Vector3, eye: Vector3) -> bool:

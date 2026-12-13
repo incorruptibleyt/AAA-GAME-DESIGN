@@ -81,16 +81,17 @@ var _spikes: MultiMeshInstance3D
 var _spike_floor: MultiMeshInstance3D   # v498: the pink glow under each crystal of the ripple
 static var _danger_xtal: StandardMaterial3D
 
-## v498: a crystal in the danger pink, lit from inside.
-static func _danger_crystal() -> StandardMaterial3D:
+## Round-6 fix 3: the Tyrant's own crystal, white-hot and lit from inside (v498's was the
+## danger pink, which read as a warning).
+static func _hot_crystal() -> StandardMaterial3D:
 	if _danger_xtal == null:
 		_danger_xtal = StandardMaterial3D.new()
-		_danger_xtal.albedo_color = Color(1.0, 0.2, 0.45)
+		_danger_xtal.albedo_color = Color(0.9, 0.88, 1.0)
 		_danger_xtal.roughness = 0.2
 		_danger_xtal.metallic = 0.1
 		_danger_xtal.emission_enabled = true
-		_danger_xtal.emission = Color(1.0, 0.1, 0.35)
-		_danger_xtal.emission_energy_multiplier = 0.7
+		_danger_xtal.emission = Color(0.74, 0.7, 1.0)
+		_danger_xtal.emission_energy_multiplier = 0.9
 	return _danger_xtal
 
 
@@ -593,11 +594,12 @@ func _dress() -> void:
 	_spikes.top_level = true
 	_spikes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_spikes.custom_aabb = AABB(Vector3(-16, -1, -16), Vector3(32, 4, 32))
-	# v498 (review of 489, fix 9, "the spikes read as scenery"): the ripple's crystals are the
-	# danger pink itself with the pink rim, not lilac like the boss and the room's crystals,
-	# and each stands in a pink glow on the floor.
-	_spikes.material_override = _danger_crystal()
-	_spikes.material_overlay = ShotLook.danger_edge()
+	# v498 (review of 489, fix 9, "the spikes read as scenery"): the ripple's crystals were the
+	# danger pink itself with the pink rim, each in a pink glow on the floor.
+	# Round-6 fix 3 ("the Crystal Tyrant's crystals are pink too, so attack and warning look
+	# the same"): the Tyrant's own crystals are white-hot, lit from inside, on a pale glow
+	# (not pink, and not the room's dim lilac): pink is only ever a warning.
+	_spikes.material_override = _hot_crystal()
 	add_child(_spikes)
 	_spike_floor = MultiMeshInstance3D.new()
 	var fm := MultiMesh.new()
@@ -612,7 +614,7 @@ func _dress() -> void:
 	_spike_floor.top_level = true
 	_spike_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_spike_floor.custom_aabb = _spikes.custom_aabb
-	_spike_floor.material_override = U.unlit(Color(1.0, 0.12, 0.38, 0.6), U.soft_circle())
+	_spike_floor.material_override = U.unlit(Color(CrystalSpire.TYRANT_GLOW, 0.6), U.soft_circle())
 	add_child(_spike_floor)
 
 

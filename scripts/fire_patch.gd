@@ -17,10 +17,13 @@ var _core_mat: StandardMaterial3D
 var _edge: MeshInstance3D   # v452: the danger edge (the Colossus's fire only, not the Mage's)
 ## Version 239 (the Mage's Burning Ground): a patch of the hero's fire. It burns skeletons,
 ## never the hero, and wears the Mage's violet at its edge so it can't be read as danger.
+## Round-6 fix 3 ("Meteor's end craters are pink-orange rings, very close to the danger pink"):
+## violet over orange fire read as pink. It burns ember-gold now, with a gold edge and no
+## pink line round it (the skeletons' fire wears the danger line).
 var friendly := false
 var burn := 0.0
 var _spark := Color(1, 0.5, 0.15)
-const HERO_RIM := Color(0.62, 0.3, 1.0)
+const HERO_RIM := Color(1.0, 0.72, 0.26)
 
 
 static func spawn(pos: Vector3, r: float, seconds: float) -> void:
@@ -52,14 +55,14 @@ static func spawn_hero(pos: Vector3, r: float, seconds: float, dps: float) -> vo
 	f.life = seconds
 	f.friendly = true
 	f.burn = dps
-	f._spark = Color(0.85, 0.5, 1.0)
+	f._spark = Color(1.0, 0.84, 0.4)
 	parent.add_child(f)
 	f.global_position = Vector3(pos.x, 0.04, pos.z)
 	f._rim_mat = U.unlit(Color(HERO_RIM.r, HERO_RIM.g, HERO_RIM.b, 0.0), U.ring()).duplicate()
 	U.floor_quad(f, Vector2(r * 2.25, r * 2.25), f._rim_mat, Vector3(0, -0.004, 0))
-	f._mat = U.unlit(Color(1, 0.45, 0.3, 0.0), U.soft_circle()).duplicate()
+	f._mat = U.unlit(Color(1.0, 0.5, 0.1, 0.0), U.soft_circle()).duplicate()
 	U.floor_quad(f, Vector2(r * 2.0, r * 2.0), f._mat)
-	f._core_mat = U.unlit(Color(1, 0.85, 0.7, 0.0), U.soft_circle()).duplicate()
+	f._core_mat = U.unlit(Color(1.0, 0.85, 0.5, 0.0), U.soft_circle()).duplicate()
 	U.floor_quad(f, Vector2(r * 1.1, r * 1.1), f._core_mat, Vector3(0, 0.006, 0))
 
 
@@ -71,7 +74,7 @@ func _process(delta: float) -> void:
 		return
 	var k := minf(_age / FLARE, 1.0)
 	var fade := clampf((life - _age) / 0.6, 0.0, 1.0)
-	_mat.albedo_color.a = 0.8 * k * fade
+	_mat.albedo_color.a = (0.55 if friendly else 0.8) * k * fade   # (round-6 fix 3: the hero's own fire, calmer: gold over gold read as one blaze)
 	_rim_mat.albedo_color.a = (0.9 if friendly else 0.75) * k * fade
 	_core_mat.albedo_color.a = (0.6 + 0.35 * sin(_age * 9.0)) * k * fade
 	ShotLook.danger_outline_set(_edge, k * fade)

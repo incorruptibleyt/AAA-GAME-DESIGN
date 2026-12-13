@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11za"
+const BUILD := "2026-12-11zb"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -572,6 +572,22 @@ func _teach(key: String, text: String, seconds := 3.5, pic := "hero") -> bool:
 	hud.tip(text, seconds, 0.0, false, pic)
 	print("[teach] " + text)
 	return true
+
+
+## Round-6 fix 3 ("hide each tip after the player has seen it once or twice"; "tip bubbles
+## sit at the bottom in almost every room"): a door's line ("Treasure Room: +50% coins here")
+## shows the first two times that kind of door is taken, then the door's own card says it.
+## A Cursed door's line names its omen, which changes, so it always shows. (The skeletons'
+## and dangers' lines already show once a save.)
+func _door_tip_left(kind: String) -> bool:
+	if kind == "cursed":
+		return true
+	for i in 2:
+		var key := "door_%s_%d" % [kind, i]
+		if not taught(key):
+			mark_taught(key)
+			return true
+	return false
 
 
 ## Version 170 (change 2): the first time each kind of skeleton shows up, one line on what it
@@ -5641,7 +5657,7 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	# A new run (not the tutorial): the hero says something as they step in (version 129).
 	# (Version 211, Tweaks report #3: no "hello" line in room 1 any more. Its speech card sat
 	# right over the first wave; the hero still speaks on the title.)
-	if Doors.room_tip(_door) != "":
+	if Doors.room_tip(_door) != "" and _door_tip_left(str(_door.get("kind", ""))):
 		hud.tip(Doors.room_tip(_door), 3.5, 1.4)
 	if first_run:
 		hud.show_hint(("Drag to move. Lift to %s." % Heroes.verb(hero.hero_id)) if index == 0 else "")
