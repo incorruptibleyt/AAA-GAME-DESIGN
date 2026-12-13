@@ -52,11 +52,12 @@ static var _weapon_mats := {}
 ## picture (its charm's) or symbol round a turning band just outside the glow ring. Symbols for
 ## auras with no picture: [symbol, how many]. 0 hexagon, 1 star, 2 spiral, 3 dagger, 4 crescent
 ## moon, 5 bubbles, 6 bolt, 7 snowflake, 8 compass star, 9 ringed planet, 10 cell bars,
-## 11 snow globe, 12 skull, 13 soul flame, 14 cloud, 15 paw.
+## 11 snow globe, 12 skull, 13 soul flame, 14 cloud, 15 paw, 16 crown, 17 bone.
 const EMBLEMS := {
 	"Nightlord": [3, 6], "Lionheart": [15, 6], "Worldbreaker": [6, 6], "Starsage": [9, 5], "Gaoler": [10, 5],
 	"Blood Moon": [4, 5], "Snow Globe": [11, 5], "Polar Night": [8, 5], "Snowfall": [7, 6], "Bubbles": [5, 6],
 	"Phantom": [13, 5], "Golden Souls": [12, 6], "Coldfire Spirits": [2, 5], "Stormcaller": [14, 5],
+	"Crypt King": [16, 6], "Bone Chain": [17, 6],
 }
 const EMBLEM_R := 1.3   # (the plane's half size, m; its band from 0.91 to 1.28 m, the glow ring is at 0.82)
 static var _emblem_shader: Shader
@@ -182,6 +183,17 @@ static func mark(aura: Dictionary, power := 1.0, radius := 1.3, grand := false) 
 ## on a pale floor or a dark one. Never filled, never growing (a growing ring is an enemy's
 ## warning), slow. The grander the aura (grade), the more there is to it.
 static func emblem(aura: Dictionary, g := 1) -> MeshInstance3D:
+	var q := PlaneMesh.new()
+	q.size = Vector2(EMBLEM_R * 2.0, EMBLEM_R * 2.0)
+	var mi := MeshInstance3D.new()
+	mi.name = "AuraEmblem"
+	mi.mesh = q
+	mi.material_override = _emblem_mat(aura, g)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+static func _emblem_mat(aura: Dictionary, g := 1) -> ShaderMaterial:
 	if _emblem_shader == null:
 		_emblem_shader = Shader.new()
 		_emblem_shader.code = EMBLEM
@@ -204,14 +216,163 @@ static func emblem(aura: Dictionary, g := 1) -> MeshInstance3D:
 	m.set_shader_parameter("half_size", EMBLEM_R)
 	m.set_shader_parameter("squash", 1.0 / sin(deg_to_rad(52.0)))   # (Game.CAMERA_PITCH: the floor is seen squashed)
 	m.set_shader_parameter("spin", 0.22 * (1.0 if name.hash() % 2 == 0 else -1.0))
-	var q := PlaneMesh.new()
-	q.size = Vector2(EMBLEM_R * 2.0, EMBLEM_R * 2.0)
+	return m
+
+
+## Dec 13 aura fix 4 (the prize ladder: "20 adds a dash trail of its own and a burst on kills
+## or specials"): the top auras' own prints. trail_print(): one of its pictures or symbols
+## pressed into the floor where the hero dashed (Lionheart leaves paw prints, Worldbreaker
+## bolts, the Crypt King crowns), fading. throw_prints(): its pictures thrown out round the hero at
+## chest height, growing and fading (in the air, not a ring on the floor: a growing ring on
+## the floor is an enemy's warning).
+static var _print_mats := {}
+static var _print_mesh: PlaneMesh
+static var _burst_mesh: QuadMesh
+const PRINT_SIZE := 0.62
+const PRINT_LIFE := 1.1
+
+static func _print_mat(aura: Dictionary, mode: int) -> ShaderMaterial:
+	var key := "%s|%d" % [str(aura.get("name", "")), mode]
+	if not _print_mats.has(key):
+		var m := _emblem_mat(aura, 4)
+		m.set_shader_parameter("mode", mode)
+		m.set_shader_parameter("power", 0.95)
+		_print_mats[key] = m
+	return _print_mats[key]
+
+
+static func trail_print(aura: Dictionary, at: Vector3, turn := 0.0) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	if _print_mesh == null:
+		_print_mesh = PlaneMesh.new()
+		_print_mesh.size = Vector2(PRINT_SIZE, PRINT_SIZE / sin(deg_to_rad(52.0)))   # (stood up for the camera, as the emblem's stamps)
 	var mi := MeshInstance3D.new()
-	mi.name = "AuraEmblem"
-	mi.mesh = q
+	mi.mesh = _print_mesh
+	var m := _print_mat(aura, 1).duplicate() as ShaderMaterial
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
+	world.add_child(mi)
+	mi.global_position = Vector3(at.x, 0.04, at.z)
+	mi.rotation.y = turn * 0.25   # (a little of the dash's own way: prints in a line, still upright)
+	var tw := mi.create_tween()
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 1.0, 0.0, PRINT_LIFE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(mi.queue_free)
+
+
+static func throw_prints(aura: Dictionary, at: Vector3, n := 6, big := false) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	if _burst_mesh == null:
+		_burst_mesh = QuadMesh.new()
+		_burst_mesh.size = Vector2.ONE
+	var m0 := _print_mat(aura, 2)
+	var spin := randf() * TAU
+	for i in n:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _burst_mesh
+		var m := m0.duplicate() as ShaderMaterial
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(mi)
+		var d := Vector3.FORWARD.rotated(Vector3.UP, spin + TAU * i / n)
+		var from := at + Vector3(0, 1.1, 0) + d * 0.5
+		mi.global_position = from
+		mi.scale = Vector3.ONE * 0.3
+		var reach := 2.3 if big else 1.7
+		var life := 0.7 if big else 0.55
+		var tw := mi.create_tween().set_parallel()
+		tw.tween_property(mi, "global_position", from + d * reach + Vector3(0, 0.5, 0), life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mi, "scale", Vector3.ONE * (0.8 if big else 0.62), life).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 1.0, 0.0, life).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(mi.queue_free)
+
+
+## Dec 13 aura fix 4: the Crypt King's bone crown, floating over the hero's head, turning
+## slowly (the review: "the $4.99 Crypt King is a cream outline with two sparkles"; "Crypt King
+## has no crown"). A gold band, five bone spikes, green soulfire gems between them.
+class BoneCrown extends Node3D:
+	var _t := 0.0
+	var _y := 0.0
+	func _process(delta: float) -> void:
+		_t += delta
+		rotation.y = _t * 0.6
+		position.y = _y + 0.05 * sin(_t * 1.8)
+
+
+static func bone_crown(gold: Color, y := 2.15, size := 1.0) -> Node3D:
+	var root := BoneCrown.new()
+	root.name = "BoneCrown"
+	root._y = y
+	root.position.y = y
+	root.scale = Vector3.ONE * size
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = gold
+	gm.metallic = 0.85
+	gm.roughness = 0.3
+	gm.emission_enabled = true
+	gm.emission = gold
+	gm.emission_energy_multiplier = 0.45
+	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.95, 0.92, 0.82)
+	bm.roughness = 0.6
+	bm.emission_enabled = true
+	bm.emission = Color(0.95, 0.92, 0.82)
+	bm.emission_energy_multiplier = 0.35
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.albedo_color = Color(0.45, 1.0, 0.55)
+	var band := CylinderMesh.new()
+	band.top_radius = 0.34
+	band.bottom_radius = 0.3
+	band.height = 0.14
+	band.cap_top = false
+	band.cap_bottom = false
+	band.radial_segments = 24
+	var b := MeshInstance3D.new()
+	b.mesh = band
+	b.material_override = gm
+	root.add_child(b)
+	var spike := CylinderMesh.new()
+	spike.top_radius = 0.03
+	spike.bottom_radius = 0.065
+	spike.height = 0.3
+	spike.radial_segments = 8
+	var tip := SphereMesh.new()
+	tip.radius = 0.06
+	tip.height = 0.12
+	tip.radial_segments = 8
+	tip.rings = 4
+	var gem := SphereMesh.new()
+	gem.radius = 0.055
+	gem.height = 0.11
+	gem.radial_segments = 8
+	gem.rings = 4
+	for i in 5:
+		var a := TAU * i / 5.0
+		var sp := MeshInstance3D.new()
+		sp.mesh = spike
+		sp.material_override = bm
+		sp.position = Vector3(cos(a) * 0.33, 0.2, sin(a) * 0.33)
+		sp.rotation = Vector3(sin(a) * 0.18, 0.0, -cos(a) * 0.18)   # (leaning out a little)
+		root.add_child(sp)
+		var tp := MeshInstance3D.new()
+		tp.mesh = tip
+		tp.material_override = bm
+		tp.position = Vector3(cos(a) * 0.37, 0.36, sin(a) * 0.37)
+		root.add_child(tp)
+		var a2 := a + TAU / 10.0
+		var gm2 := MeshInstance3D.new()
+		gm2.mesh = gem
+		gm2.material_override = fm
+		gm2.position = Vector3(cos(a2) * 0.335, 0.0, sin(a2) * 0.335)
+		root.add_child(gm2)
+	for c in root.get_children():
+		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return root
 
 
 ## How grand an aura is, 1 to 4 (version 174): what it adds to the column of light.
@@ -256,10 +417,13 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		var mk := mark(aura, 0.75 + 0.05 * g, 1.0, g >= 3)
 		mk.position = Vector3(0, 0.034, 0)
 		root.add_child(mk)
-	elif not aura.get("sigil", false) and str(aura.get("motif", "")) != "bonechain":
+	elif not stage and g >= 3 and str(aura.get("motif", "")) != "bonechain":
 		# (Version 182 made the run's mark small and faint, inside the glow ring: its rings round
 		# the feet looked like an enemy's warning, and so nobody saw it. Dec 13 aura fix 3: the
-		# aura's own emblem() outside the glow ring instead. Bone Chain's ring of chain is its own.)
+		# aura's own emblem() outside the glow ring instead. Bone Chain's ring of chain is its own.
+		# Fix 4, the prize ladder: Mastery 8 to 10, Feats and Bone Drops are their shapes; the
+		# emblem comes with Mastery 15, the Bazaar and the Race, and the top prizes. The Crypt
+		# King's is a ring of crowns round its sigil: a throne's mark.)
 		var em := emblem(aura, g)
 		em.position = Vector3(0, 0.036, 0)
 		root.add_child(em)
@@ -277,6 +441,8 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		var b := burst(ink, ink2, 0.5, 1.45, 0.62)
 		b.position = Vector3(0, 0.028, 0)
 		root.add_child(b)
+	if aura.get("sigil", false):
+		root.add_child(bone_crown(aura.get("spark", Color(1.0, 0.86, 0.42)), 2.05 if stage else 2.2, 1.0 if stage else 1.25))   # (Dec 13 aura fix 4)
 	if str(aura.get("motif", "")) == "globe":
 		root.add_child(globe(ink2))   # (Dec 13 aura fix 2: in a run too: the glass is clear over the hero, bright only at its rim)
 	if str(aura.get("motif", "")) == "souls":
@@ -1002,12 +1168,18 @@ uniform float power = 0.7;
 uniform float half_size = 1.3;
 uniform float squash = 1.27;
 uniform float spin = 0.22;
+uniform int mode = 0;   // 0 the floor emblem, 1 one stamp on the floor (a dash trail), 2 one facing the camera (a burst)
+uniform float fade = 1.0;
 const float R_IN = 0.70;
 const float R_OUT = 0.985;
 varying vec2 wp;
 
 void vertex() {
 	wp = (mat3(MODEL_MATRIX) * VERTEX).xz / half_size;
+	if (mode == 2) {
+		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+		MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	}
 }
 
 float seg(vec2 p, vec2 a, vec2 b) {
@@ -1114,6 +1286,22 @@ float sym(vec2 q) {
 		d = min(d, length(q - vec2(0.06, -0.14)) - 0.48);
 		d = min(d, length(q - vec2(0.44, 0.14)) - 0.34);
 		return min(d, box(q - vec2(0.03, 0.32), vec2(0.72, 0.16)));
+	} else if (kind == 16) {   // a crown
+		float d = box(q - vec2(0.0, 0.52), vec2(0.74, 0.16));
+		d = min(d, seg(q, vec2(-0.6, 0.4), vec2(-0.66, -0.42)) - 0.12);
+		d = min(d, seg(q, vec2(0.0, 0.4), vec2(0.0, -0.62)) - 0.13);
+		d = min(d, seg(q, vec2(0.6, 0.4), vec2(0.66, -0.42)) - 0.12);
+		d = min(d, length(q - vec2(-0.66, -0.52)) - 0.13);
+		d = min(d, length(q - vec2(0.0, -0.74)) - 0.14);
+		d = min(d, length(q - vec2(0.66, -0.52)) - 0.13);
+		return d;
+	} else if (kind == 17) {   // a bone
+		vec2 b = q * mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071));
+		float d = box(b, vec2(0.6, 0.11));
+		d = min(d, length(b - vec2(-0.66, 0.15)) - 0.2);
+		d = min(d, length(b - vec2(-0.66, -0.15)) - 0.2);
+		d = min(d, length(b - vec2(0.66, 0.15)) - 0.2);
+		return min(d, length(b - vec2(0.66, -0.15)) - 0.2);
 	}
 	// 15: a paw
 	float pad = length((q - vec2(0.0, 0.34)) * vec2(1.0, 1.25)) - 0.42;
@@ -1124,7 +1312,36 @@ float sym(vec2 q) {
 	return min(pad, min(min(t1, t2), min(t3, t4)));
 }
 
+// One stamp, q from -1 to 1 across it: x its fill, y its rim, z its dark edge, w how light.
+vec4 stamp(vec2 q) {
+	if (has_pic > 0.5) {
+		vec2 uv = q * 0.5 + 0.5;
+		if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+			vec4 t = texture(pic, uv);
+			float e = 0.06;
+			float mn = min(min(texture(pic, uv + vec2(e, 0.0)).a, texture(pic, uv - vec2(e, 0.0)).a),
+					min(texture(pic, uv + vec2(0.0, e)).a, texture(pic, uv - vec2(0.0, e)).a));
+			float mx = max(max(texture(pic, uv + vec2(e * 2.0, 0.0)).a, texture(pic, uv - vec2(e * 2.0, 0.0)).a),
+					max(texture(pic, uv + vec2(0.0, e * 2.0)).a, texture(pic, uv - vec2(0.0, e * 2.0)).a));
+			return vec4(t.a, clamp(t.a - mn, 0.0, 1.0), max(mx, t.a), dot(t.rgb, vec3(0.3, 0.55, 0.15)));
+		}
+		return vec4(0.0, 0.0, 0.0, 0.5);
+	}
+	float d = sym(q);
+	float fill = smoothstep(0.03, -0.03, d);
+	return vec4(fill, smoothstep(0.09, 0.0, abs(d + 0.05)) * fill, smoothstep(0.26, 0.0, d), 0.4 + 0.6 * smoothstep(-0.25, 0.0, d));
+}
+
 void fragment() {
+	vec3 lit = mix(ink.rgb, vec3(1.0), 0.35);
+	if (mode != 0) {   // (Dec 13 aura fix 4: one stamp, a dash trail's print or a burst's)
+		vec4 s1 = stamp(UV * 2.0 - 1.0);
+		vec3 c1 = mix(ink.rgb * 0.85, mix(lit, vec3(1.0), 0.4), clamp(s1.w * 1.1 + s1.y * 0.6, 0.0, 1.0));
+		float l1 = clamp(s1.x * 0.85 + s1.y * 0.5, 0.0, 1.0);
+		float d1 = s1.z * 0.7 * (1.0 - l1);
+		ALBEDO = mix(vec3(0.03, 0.025, 0.05), c1, l1 / max(l1 + d1, 0.001));
+		ALPHA = clamp(max(l1, d1 * 0.5) * power * fade, 0.0, 1.0);
+	} else {
 	vec2 p = wp;
 	float r = length(p);
 	if (r > 1.0) {
@@ -1142,31 +1359,11 @@ void fragment() {
 	vec2 q = (p - c) / sz;
 	q.y /= squash;
 	// the stamp: a picture (its own shape, in the aura's light) or a symbol
-	float fill = 0.0;
-	float rim = 0.0;
-	float shade = 0.0;
-	float lum = 0.5;
-	if (has_pic > 0.5) {
-		vec2 uv = q * 0.5 + 0.5;
-		if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
-			vec4 t = texture(pic, uv);
-			float e = 0.06;
-			float mn = min(min(texture(pic, uv + vec2(e, 0.0)).a, texture(pic, uv - vec2(e, 0.0)).a),
-					min(texture(pic, uv + vec2(0.0, e)).a, texture(pic, uv - vec2(0.0, e)).a));
-			float mx = max(max(texture(pic, uv + vec2(e * 2.0, 0.0)).a, texture(pic, uv - vec2(e * 2.0, 0.0)).a),
-					max(texture(pic, uv + vec2(0.0, e * 2.0)).a, texture(pic, uv - vec2(0.0, e * 2.0)).a));
-			fill = t.a;
-			rim = clamp(t.a - mn, 0.0, 1.0);
-			shade = max(mx, t.a);
-			lum = dot(t.rgb, vec3(0.3, 0.55, 0.15));
-		}
-	} else {
-		float d = sym(q);
-		fill = smoothstep(0.03, -0.03, d);
-		rim = smoothstep(0.09, 0.0, abs(d + 0.05)) * fill;
-		shade = smoothstep(0.26, 0.0, d);
-		lum = 0.4 + 0.6 * smoothstep(-0.25, 0.0, d);
-	}
+	vec4 st = stamp(q);
+	float fill = st.x;
+	float rim = st.y;
+	float shade = st.z;
+	float lum = st.w;
 	// the band's two thin rings (the inner one from grade 2), fainter behind the stamps
 	float ro = smoothstep(0.02, 0.007, abs(r - R_OUT));
 	float ri = smoothstep(0.014, 0.005, abs(r - R_IN)) * step(1.5, grade);
@@ -1175,7 +1372,6 @@ void fragment() {
 	float ring_sh = max(smoothstep(0.05, 0.0, abs(r - R_OUT)), step(1.5, grade) * smoothstep(0.04, 0.0, abs(r - R_IN)));
 	// grade 4: a light running round the outer ring, in the second colour
 	float glint = step(3.5, grade) * smoothstep(0.1, 0.0, abs(fract((a + TIME * 0.9) / 6.2831853) - 0.5)) * ro;
-	vec3 lit = mix(ink.rgb, vec3(1.0), 0.35);
 	vec3 col_stamp = mix(ink.rgb * 0.85, mix(lit, vec3(1.0), 0.4), clamp(lum * 1.1 + rim * 0.6, 0.0, 1.0));
 	float stamp = clamp(fill * 0.78 + rim * 0.5, 0.0, 1.0);
 	float pulse = 0.88 + 0.12 * sin(TIME * 2.0 + cell * 1.7);
@@ -1186,6 +1382,7 @@ void fragment() {
 	float dark = max(max(shade * 0.75, ring_sh * 0.6), plate * 0.28) * (1.0 - line);
 	ALBEDO = mix(mix(vec3(0.03, 0.025, 0.05), ink.rgb * 0.22, plate * (1.0 - shade)), col, line / max(line + dark, 0.001));
 	ALPHA = clamp(max(line, dark * 0.5) * power, 0.0, 1.0) * smoothstep(1.0, 0.985, r);
+	}
 }
 """
 

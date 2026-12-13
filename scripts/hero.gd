@@ -683,6 +683,7 @@ func dash(dir: Vector3) -> void:
 	_last_dash_ms = Time.get_ticks_msec()
 	_dash_cooldown = dash_cooldown_time
 	_trail_t = 0.0
+	_print_t = 0.0
 	knockback = Vector3.ZERO
 	rotation.y = atan2(-_dash_dir.x, -_dash_dir.z)
 	Sfx.play("dash", 0.7)
@@ -809,6 +810,9 @@ func use_special() -> void:
 		health = maxf(1.0, health - max_health * Curses.num("blood") / 100.0)
 		Game.hud.flash(Color(0.9, 0.1, 0.1), 0.3)
 	Game.hud.tip("", 0.0)
+	if _aura_top():
+		_burst_ms = Time.get_ticks_msec()
+		LookFx.throw_prints(_master_aura, global_position, 8, true)   # (Dec 13 aura fix 4)
 	# Version 612 (12-critic review of 609, fix 1: "rebuild each special in three beats: a
 	# 0.25 s wind-up pose in slow time, then the impact with the camera pulled back to show
 	# the whole radius, then bodies thrown in arcs and landing"): time slows to a third while
@@ -2719,6 +2723,27 @@ func harvest_kill() -> void:
 
 ## Kill healing. Only what actually heals is taken from the room's allowance, so kills at
 ## full health don't use it up (three Bone Harvests used to heal about 13 a floor).
+## Dec 13 aura fix 4 (the prize ladder): a top aura (Mastery 20, the events', the Race's and
+## the Bone Road's top prizes, the Crypt King: LookFx.grade 4) leaves its own prints on a dash
+## and throws its pictures out on a kill (at most every BURST_GAP_MS) and on the special.
+var _print_t := 0.0
+var _burst_ms := -100000
+const BURST_GAP_MS := 1400
+
+func _aura_top() -> bool:
+	return not _master_aura.is_empty() and LookFx.grade(_master_aura) >= 4
+
+
+func aura_kill() -> void:
+	if dead or not _aura_top():
+		return
+	var now := Time.get_ticks_msec()
+	if now - _burst_ms < BURST_GAP_MS:
+		return
+	_burst_ms = now
+	LookFx.throw_prints(_master_aura, global_position, 5)
+
+
 func on_kill() -> void:
 	var missing := max_health - health
 	var amount := minf(minf(heal_on_kill, kill_heal_left), missing)
@@ -2800,6 +2825,11 @@ func _process(delta: float) -> void:
 		if _trail_t <= 0.0:
 			_trail_t = 0.025
 			Fx.trail(center(), _trail_color())
+		if _aura_top():
+			_print_t -= delta
+			if _print_t <= 0.0:
+				_print_t = 0.07
+				LookFx.trail_print(_master_aura, global_position, rotation.y)
 		_shot_timer = maxf(_shot_timer, 0.1)
 		_check_perfect(0.0)
 		return

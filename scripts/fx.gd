@@ -547,7 +547,9 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.8
 			p.emission_ring_inner_radius = 0.6
 			p.position = Vector3(0, 0.05, 0)
-			p.add_child(mane(Color(1.0, 0.48, 0.08), Color(1.0, 0.93, 0.62), 0.95 * size, 1.35, 0.55 if run else 1.0))
+			# (Dec 13 aura fix 4: "Lionheart gets a real mane": full strength and wider in a run;
+			# at 0.55 it was Sunguard's gold glow again)
+			p.add_child(mane(Color(1.0, 0.48, 0.08), Color(1.0, 0.93, 0.62), (1.12 if run else 0.95) * size, 1.35, 1.0))
 		"lightning":
 			# Worldbreaker, the Barbarian: lightning leaping off him to strike the floor round
 			# him (Fx.lightning), and sparks crackling.
@@ -599,7 +601,7 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.95
 			p.emission_ring_inner_radius = 0.8
 			p.position = Vector3(0, 0.9, 0)
-			var g := gaol(Color(color, 1.0), 0.95 * size, 0.55 if run else 1.0)
+			var g := gaol(Color(color, 1.0), 0.95 * size, 0.9 if run else 1.0)   # (Dec 13 aura fix 4: 0.55 in a run, weaker than Lockdown)
 			g.position = Vector3(0, -0.9, 0)
 			p.add_child(g)
 		"orrery":
