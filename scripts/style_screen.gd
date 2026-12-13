@@ -50,6 +50,8 @@ var _new_tab: Button
 var _title: Label
 var _stage: HeroStage
 var _stage_box: Control
+## Dec 13 aura review fix 6: on the aura tab, the hero as a fight sees them (BattleView).
+var _battle: BattleView
 var _note: Label
 var _tabs := {}
 var _grid: GridContainer
@@ -98,6 +100,10 @@ func _init() -> void:
 	_stage.idle_moves = true   # (v625, review of 609 fix 4: "the hero on it stands still")
 	Hud.full(_stage)
 	_stage_box.add_child(_stage)
+	_battle = BattleView.new()
+	_stage_box.add_child(_battle)
+	_stage_box.resized.connect(_place_battle)
+	visibility_changed.connect(func(): if not is_visible_in_tree(): _battle.set_on(false))   # (hidden any way: stop drawing it)
 	MenuBackdrop.of(self).show_off(_stage_box, Vector2(0.5, 0.42), 0.86, 0.6)
 	_note = Hud.label("", 16, Hud.GOLD)
 	col.add_child(_note)
@@ -332,6 +338,7 @@ func close() -> void:
 	Sfx.play("click")
 	visible = false
 	_stage.set_active(false)
+	_battle.set_on(false)
 	closed.emit()
 
 
@@ -375,6 +382,25 @@ func _fit_stage_pic() -> void:
 		_stage.fit_to(Vector2(504, STAGE_H))
 
 
+## (Dec 13 aura fix 6) The little fight view: on the aura tab only, top right of the pedestal,
+## about two fifths of its shorter side. Not where the live pedestal itself has failed (it shows
+## a ready-made picture then), nor on a phone short of memory (a second hero in 3D).
+func _show_battle() -> void:
+	var on := visible and _slot == "aura" and _base.size() > 0 and not HeroStage._live_failed \
+			and not _stage._portrait and not Game.low_memory_phone()
+	if on:
+		_place_battle()
+		_battle.show_hero(HeroStyle.dressed(_base, _preview))
+	_battle.set_on(on)
+
+
+func _place_battle() -> void:
+	var sz := _stage_box.size
+	if sz.x < 60.0 or sz.y < 60.0:
+		return
+	_battle.place(sz, clampf(minf(sz.x, sz.y) * 0.46, 124.0, 230.0))
+
+
 func _set_wide(on: bool) -> void:
 	if on == _wide:
 		return
@@ -400,6 +426,7 @@ func _set_wide(on: bool) -> void:
 
 func _show_preview() -> void:
 	_stage.show_hero(HeroStyle.dressed(_base, _preview), _frame, HeroMastery.frame_color(_level))
+	_show_battle()
 	_pass_btn.visible = false
 	# Version 176: a Pass owner wearing some of the Crypt King set, but not all of it, gets
 	# one button that puts on the rest.
@@ -476,6 +503,7 @@ func _rest_note() -> void:
 func _show_tab(slot: String, to_top := false) -> void:
 	_slot = slot
 	_stage.browse = slot   # (v426: the big hero leans in on what you browse)
+	_show_battle()
 	for k: String in _tabs:
 		var b: Button = _tabs[k]
 		Hud.paint(b, "gold" if k == slot else "slate")
