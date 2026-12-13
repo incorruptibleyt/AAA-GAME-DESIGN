@@ -222,10 +222,10 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		var b := burst(ink, ink2, 0.5, 1.45, 0.62)
 		b.position = Vector3(0, 0.028, 0)
 		root.add_child(b)
-	if stage and str(aura.get("motif", "")) == "globe":
-		root.add_child(globe(ink2))
-	if stage and str(aura.get("motif", "")) == "souls":
-		root.add_child(soul_rise(ink, ink2))
+	if str(aura.get("motif", "")) == "globe":
+		root.add_child(globe(ink2))   # (Dec 13 aura fix 2: in a run too: the glass is clear over the hero, bright only at its rim)
+	if str(aura.get("motif", "")) == "souls":
+		root.add_child(soul_rise(ink, ink2, stage))   # (Dec 13 aura fix 2: in a run too)
 	if str(aura.get("motif", "")) == "wisp":
 		root.add_child(wisp_ring(ink, ink2, stage))
 	if str(aura.get("motif", "")) == "skulls":
@@ -253,12 +253,15 @@ class SoulRise extends Node3D:
 				n.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis(Vector3.BACK, n.get_meta("lean", 0.0)) * Basis.from_scale(Vector3.ONE * float(n.get_meta("size", 0.95)))
 
 
-static func soul_rise(ink: Color, ink2: Color) -> Node3D:
+static func soul_rise(ink: Color, ink2: Color, stage := true) -> Node3D:
 	var root := SoulRise.new()
 	root.name = "SoulRise"
 	# [angle round the hero (0 = the hero's right as seen), out, height, fade]
 	var spots := [[0.25, 1.25, 0.55, 1.0], [2.9, 1.25, 0.75, 1.0], [0.75, 1.15, 1.45, 0.95], [2.45, 1.2, 1.6, 0.95],
 		[0.05, 1.45, 1.05, 0.9], [3.1, 1.45, 1.2, 0.9]]
+	if not stage:
+		# (Dec 13 aura fix 2: in a run four bigger ghosts, out at the hero's sides, clear of the body)
+		spots = [[0.2, 1.3, 0.8, 1.0], [2.95, 1.3, 0.9, 1.0], [0.9, 1.25, 1.7, 0.95], [2.25, 1.25, 1.8, 0.95]]
 	for i in spots.size():
 		var sp: Array = spots[i]
 		var a: float = sp[0]
@@ -266,7 +269,7 @@ static func soul_rise(ink: Color, ink2: Color) -> Node3D:
 		var soul := _soul(ink2 if i % 2 == 0 else ink, float(sp[3]))
 		soul.position = Vector3(cos(a) * r, float(sp[2]), sin(a) * r * 0.5)
 		soul.set_meta("lean", 0.25 * sin(a * 3.0))
-		soul.set_meta("size", 0.95 if i < 2 else 0.8)
+		soul.set_meta("size", (0.95 if i < 2 else 0.8) * (1.0 if stage else 1.7))
 		root.add_child(soul)
 		var tw := soul.create_tween().set_loops()
 		tw.tween_property(soul, "position:y", float(sp[2]) + 0.18, 1.1 + 0.2 * i).set_trans(Tween.TRANS_SINE)
@@ -368,12 +371,12 @@ static func skull_halo(ink: Color, ink2: Color, stage := true) -> Node3D:
 	for i in n:
 		var sk := _gold_skull(ink2 if i % 2 == 0 else ink)
 		var a := TAU * i / n
-		var r := 0.62 if stage else 0.5
-		var h := 2.0 if stage else 1.9
+		var r := 0.62 if stage else 0.78   # (Dec 13 aura fix 2: a crown of skulls you can see from the fight camera)
+		var h := 2.0 if stage else 2.0
 		sk.position = Vector3(cos(a) * r, h, sin(a) * r)
 		sk.set_meta("phase", a * 1.7)
 		sk.set_meta("h", h)
-		sk.set_meta("size", 1.7 if stage else 1.2)
+		sk.set_meta("size", 1.7 if stage else 2.3)
 		root.add_child(sk)
 	return root
 
@@ -413,16 +416,16 @@ static var _wisp_mats := {}
 static func wisp_ring(ink: Color, ink2: Color, stage := true) -> Node3D:
 	var root := WispRing.new()
 	root.name = "WispRing"
-	var n := 3 if stage else 2
+	var n := 3
 	for i in n:
 		var w := _wisp(ink2 if i % 2 == 0 else ink)
 		var a := TAU * i / n
-		var r := 1.05 if stage else 1.15
-		var h := (0.95 + 0.35 * (i % 2)) if stage else 1.1
+		var r := 1.05 if stage else 1.3
+		var h := (0.95 + 0.35 * (i % 2)) if stage else 1.2
 		w.position = Vector3(cos(a) * r, h, sin(a) * r)
 		w.set_meta("phase", a * 2.0)
 		w.set_meta("h", h)
-		w.set_meta("size", 1.0 if stage else 0.85)
+		w.set_meta("size", 1.0 if stage else 1.6)   # (Dec 13 aura fix 2: 0.85 and two of them were specks in a fight)
 		root.add_child(w)
 	return root
 
@@ -461,7 +464,7 @@ static func _wisp(col: Color) -> Node3D:
 
 ## The Snow Globe aura on the pedestal (version 244): the hero stands inside a glass dome
 ## (bright only at its edges and in one curved glint, so the hero shows through) on a gold
-## base. Not in a run: from above a dome is one more circle round the hero.
+## base. (Dec 13 aura fix 2: in a run too; without it the Snow Globe was snow and nothing else.)
 static var _glass_shader: Shader
 static func globe(gold: Color) -> Node3D:
 	var root := Node3D.new()

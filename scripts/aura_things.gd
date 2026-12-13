@@ -10,8 +10,11 @@ extends Node3D
 ## swirl, an ice shard, a rune stone, an eye, a drop. The looks without a charm get things of
 ## their own: glass bubbles wobbling up (Bubbles), fireflies with blinking tails (Fireflies),
 ## snowflakes spinning down (Snowfall), little suns (Sunflare), rune stones (Arcane), storm
-## clouds throwing bolts (Stormcaller) and gold feathers (Quickstep). In a run the charm
-## stays the light sticker it was (seen from far above, small and cheap).
+## clouds throwing bolts (Stormcaller) and gold feathers (Quickstep).
+## Dec 13 aura review fix 2 (8 critics: "the shapes vanish in a run", 20-40 px on a 1080 px
+## phone; "anything shown in the shop must show in a fight"): in a run the same things go
+## round the hero (they were a small flat sticker there, and the looks without a charm had
+## none at all), fewer and about twice the size, clear of the hero's body (RUN_*).
 
 ## Things for the looks that have no charm, by their motif: as a charm's keys.
 const MOTIF_THINGS := {
@@ -85,6 +88,19 @@ static func _pic_thing(tex: Texture2D) -> Node3D:
 	return root
 
 
+## In a run (Dec 13 fix 2): at most this many at once by move (a halo's wheel keeps its own),
+## each between these sizes (about 0.8 to 1 m across, 70-100 px on a 1080 px phone), going
+## round at least RUN_R out.
+const RUN_N := {"orbit": 4, "stand": 5, "rise": 5, "fall": 5, "wander": 4}
+const RUN_SIZE := Vector2(0.4, 0.52)
+const RUN_K := 2.4
+const RUN_R := 1.15
+## A halo in a run stands higher and further back, over the head (as the charm did: run_lift).
+const RUN_LIFT := 0.45
+## In a run each thing also leans back to face the camera above (the fight camera looks
+## steeply down: a picture stood upright was a squashed oval, a bubble's rim a thin line).
+const RUN_LEAN := 1.0
+
 ## Thin things (a sword is a line with a cross) drawn bigger to weigh the same as the rest.
 const FORM_K := {"sword": 1.4, "feather": 1.15, "bubble": 1.2, "rune": 1.3, "firefly": 1.2}
 
@@ -94,6 +110,8 @@ var _spin := 0.0
 var _tilt := 0.0
 var _rock := 0.0
 var _sway := 0.38   # (a painted charm sways less: edge-on it is a sliver)
+var _halo_back := HALO_BACK
+var _lean := 0.0   # (RUN_LEAN in a run)
 var _t := 0.0
 var _flap: Array = []   # [wing, side] (fireflies' wings)
 var _blink: Array = []  # [tail, phase] (fireflies' tails)
@@ -112,7 +130,8 @@ static func has_things(aura: Dictionary) -> bool:
 
 
 ## The aura's things, `scale` times their size (a look's card stands them bigger), or null.
-static func make(aura: Dictionary, scale := 1.0) -> AuraThings:
+## `run`: sized for the fight camera (RUN_*), whatever `scale`.
+static func make(aura: Dictionary, scale := 1.0, run := false) -> AuraThings:
 	var c := spec(aura)
 	if c.is_empty():
 		return null
@@ -120,11 +139,11 @@ static func make(aura: Dictionary, scale := 1.0) -> AuraThings:
 	var ink2: Color = aura.get("ink2", aura.get("spark", ink))
 	var t := AuraThings.new()
 	t.name = "AuraThings"
-	t._build(c, ink, ink2, scale)
+	t._build(c, ink, ink2, scale, run)
 	return t
 
 
-func _build(c: Dictionary, ink: Color, ink2: Color, scale: float) -> void:
+func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) -> void:
 	var form := str(c.get("form", "star4"))
 	_move = maxi(0, MOVES.find(str(c.get("move", "orbit"))))
 	_spin = float(c.get("spin", 0.0))
@@ -135,6 +154,18 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float) -> void:
 	var height := float(c.get("h", 1.0))
 	var speed := float(c.get("v", 1.0))
 	var size := float(c.get("s", 0.3)) * scale * SIZE_K
+	if run:
+		_lean = RUN_LEAN
+		var mv := str(c.get("move", "orbit"))
+		if mv == "halo":
+			size = float(c.get("s", 0.3)) * SIZE_K * 1.15
+			radius = float(c.get("r", 0.85)) * 1.3
+			height += float(c.get("run_lift", RUN_LIFT))
+			_halo_back = HALO_BACK + 0.25
+		else:
+			n = mini(n, int(RUN_N.get(mv, 4)))
+			size = clampf(float(c.get("s", 0.3)) * SIZE_K * RUN_K, RUN_SIZE.x, RUN_SIZE.y)
+			radius = maxf(float(c.get("r", 0.85)) * 1.1, RUN_R) + (size - RUN_SIZE.x)
 	if pic(c) != null:
 		_sway = 0.12
 	for i in n:
@@ -200,7 +231,7 @@ func _place(_delta: float) -> void:
 				var tc := Vector3(to_cam.x, 0.0, to_cam.y)
 				var right := Vector3.UP.cross(tc)
 				var a := _t * v * 0.25 + ph
-				at = Vector3(0.0, h, 0.0) - tc * HALO_BACK + (right * cos(a) + Vector3.UP * sin(a)) * r
+				at = Vector3(0.0, h, 0.0) - tc * _halo_back + (right * cos(a) + Vector3.UP * sin(a)) * r
 				k = 1.0 + 0.06 * sin(_t * 2.0 + ph * 3.0)
 			_:   # orbit
 				var a := _t * v + ph
@@ -216,13 +247,16 @@ func _place(_delta: float) -> void:
 		# each turned to us (seen from the side they were thin slivers), turning on its own
 		# face as the charm did (spin, tilt, rock) and swaying a little round, so its depth shows
 		var yaw := 0.0
+		var pitch := 0.0
 		if cam != null:
 			var to := cam.global_position - nd.global_position
+			var up := to.y
 			to.y = 0.0
 			if to.length() > 0.01:
 				yaw = atan2(to.x, to.z) - global_rotation.y
+				pitch = atan2(up, to.length()) * _lean
 		var roll := _tilt + _t * _spin * TAU * signf(v) + _rock * sin(_t * 2.0 + ph)
-		nd.basis = Basis(Vector3.UP, yaw + _sway * sin(_t * 1.3 + ph)) * Basis(Vector3.BACK, roll) * Basis.from_scale(Vector3.ONE * maxf(k, 0.001))
+		nd.basis = Basis(Vector3.UP, yaw + _sway * sin(_t * 1.3 + ph)) * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll) * Basis.from_scale(Vector3.ONE * maxf(k, 0.001))
 	for w in _flap:
 		(w[0] as Node3D).rotation.x = float(w[1]) * (0.5 + 0.55 * sin(_t * 38.0))
 	for b in _blink:

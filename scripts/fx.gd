@@ -2163,10 +2163,10 @@ static func charm(c: Dictionary, ink: Color, ink2: Color, scale := 1.0) -> Multi
 ## stage, in a run or in a Bone Drop wears.
 ## `things` (v713, on a stage): the charm, or the look's own things, as solid objects
 ## (AuraThings) instead of the flat charm, and half the sparkles under them.
-static func aura_motif(aura: Dictionary, size := 1.0, things := false) -> CPUParticles3D:
+static func aura_motif(aura: Dictionary, size := 1.0, things := false, run := false) -> CPUParticles3D:
 	var p := motif(str(aura.get("motif", "wisps")), aura.get("spark", Color.WHITE), size)
 	if things and AuraThings.has_things(aura):
-		var th := AuraThings.make(aura, size)
+		var th := AuraThings.make(aura, size, run)   # (Dec 13 fix 2: in a run too, sized for its camera)
 		th.position = -p.position   # (counted from the feet, as the charm is)
 		p.add_child(th)
 		p.amount = maxi(4, p.amount / 2)

@@ -4125,7 +4125,7 @@ func _build_sparkles() -> void:
 
 ## A Master aura's trail of light (Fx.motif).
 func _build_motif() -> void:
-	var p := Fx.aura_motif(_master_aura, 1.4)   # bigger: seen from far above (v607: with its charm)
+	var p := Fx.aura_motif(_master_aura, 1.4, true, true)   # bigger: seen from far above (Dec 13 aura fix 2: its things, as on the Style screen, sized for the fight camera)
 	p.name = "AuraMotif"   # (v710: wear_now swaps it)
 	add_child(p)
 	_rings.append(p)
