@@ -1,6 +1,6 @@
 # Bone Chain privacy policy
 
-_Last updated: December 1, 2026_
+_Last updated: December 13, 2026_
 
 Bone Chain is a dungeon game for Android made by incorruptibleyt. This policy explains what happens to your information when you play it.
 
@@ -45,6 +45,8 @@ The game saves your progress (coins, unlocked heroes, Armory upgrades, best floo
 - **Google Play billing:** only to buy the Crypt Pass through Google Play.
 - **Google Play Games (leaderboards):** if you sign in to Play Games, your scores, your Play Games name and picture are shared with Google Play Games to show the leaderboards, including to your Play Games friends if you choose to share them. Google's privacy policy covers Play Games. Without signing in, nothing is sent.
 - **Network state:** added by Google Play billing, to check whether the phone is online before talking to Google Play. It can't see what you do online.
+- **Notifications:** only for the game's phone reminders (for example "the Daily Crypt is ready" or an event starting), at most one a day, and only if you say yes when the game asks or turn **Reminders** on in Settings or the pause menu. They are made and kept on your phone and send nothing anywhere. Android may also ask you to allow them.
+- **Run at startup:** so reminders you've turned on are set again after the phone restarts. It does nothing else.
 
 The game asks for no other permissions. It cannot see your contacts, photos, location, microphone or camera.
 
@@ -58,7 +60,7 @@ Bone Chain is not made for children under 13 and does not knowingly collect info
 
 ## Changes
 
-Version 157 (November 2026) added the first-week progress notes. Version 212 (November 2026) added the time check. Version 219 (November 2026) added the Crypt Pass progress notes. Version 520 (December 2026) added where the game was installed from, the test-phone mark and the Crypt Race match report. If a future version collects anything else (for example ads), this policy will be updated first and the Google Play data safety section will say so.
+Version 157 (November 2026) added the first-week progress notes. Version 212 (November 2026) added the time check. Version 219 (November 2026) added the Crypt Pass progress notes. Version 520 (December 2026) added where the game was installed from, the test-phone mark and the Crypt Race match report. December 13, 2026: this page now also lists the notifications and run-at-startup permissions used by the phone reminders (they have been in the game since version 143 and send nothing). If a future version collects anything else (for example ads), this policy will be updated first and the Google Play data safety section will say so.
 
 ## Contact
 
