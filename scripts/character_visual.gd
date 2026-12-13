@@ -145,11 +145,11 @@ static var _xray_mark: ShaderMaterial
 static var _edge_shader: Shader
 const XRAY_COL := Color(0.4, 0.95, 1.0)
 var _xrayed := {}
-## A Master aura (hero_style.gd): a brighter, slightly wider outline in the aura's colours.
-var _aura := {}
-const AURA_WIDTH := 0.0036
-## How much wider the aura's outline is drawn (the big hero on the Style screen's pedestal).
-var aura_boost := 1.0
+## (Dec 13 aura review, 8 critics and Jesse: "I don't really like the outline around the
+## heroes". An aura no longer draws its coloured outline round the hero: in a run it was most
+## of what was seen, it traced the face and armour too, and 43 auras read as colour swaps of
+## one line. The hero keeps the same dark line with or without an aura; the aura is its
+## shapes, light and trail.)
 
 
 ## look: {key, height, body, accent, eyes, hat, horns, crown, hood, helmet, shield, bow, bomb, tint, rim,
@@ -213,7 +213,6 @@ func build(look: Dictionary) -> void:
 
 
 var _rim_alpha := -1.0
-var _aura_width := -1.0
 
 ## Version 501 (review of 499, fix 2, "hero never lost, part 2"): in a run the hero wears a
 ## warm white-gold light round their edges, a colour no floor, skeleton or elite uses, so in
@@ -387,8 +386,7 @@ func set_run_marks(on: bool) -> void:
 	_set_flash(false)
 
 
-## A look's reveal on the pedestal (version 131): the hero's edge glow `k` times as bright,
-## and a Master aura's line a little wider while it's brighter than usual.
+## A look's reveal on the pedestal (version 131): the hero's edge glow `k` times as bright.
 func rim_boost(k: float) -> void:
 	var m := _tint_mat as ShaderMaterial
 	if m and m.shader == _rim_shader:
@@ -397,14 +395,6 @@ func rim_boost(k: float) -> void:
 			_rim_alpha = c.a
 		c.a = _rim_alpha * k
 		m.set_shader_parameter("rim", c)
-	if not _aura.is_empty():
-		for head: ShaderMaterial in _outlined.values():
-			var o := head
-			if float(head.get_shader_parameter("back")) > 0.0 and head.next_pass is ShaderMaterial:
-				o = head.next_pass as ShaderMaterial   # (v603: the bright line, not the dark one under it)
-			if _aura_width < 0.0:
-				_aura_width = float(o.get_shader_parameter("width"))
-			o.set_shader_parameter("width", _aura_width * (1.0 + 0.25 * (k - 1.0)))
 
 
 ## A bright glow around a model's edges (heroes), so they stand out from above on any floor.
@@ -460,7 +450,6 @@ func _dress_model(look: Dictionary) -> void:
 		HeroStyle.dress(_model, look.style)   # a hero's chosen look (hero_style.gd)
 		if look.style.has("legend"):
 			Legends.dress(self, _model, look.style.legend)   # the Legend Vault's (version 312)
-	_aura = look.get("aura", {})
 	var skel := Art._find_skeleton(_model)
 	if skel == null:
 		return
@@ -1534,7 +1523,7 @@ func _set_flash(on: bool) -> void:
 	# the Mage's staff, its glowing tip ringed in the hero's lime line, read as a lime shot. In
 	# a run what the hero holds (not a shield, part of the hero's shape) takes a dark line only.
 	var arm_dark: Material = arm
-	if team_line and outline_me and _aura.is_empty() and not _dead:
+	if team_line and outline_me and not _dead:
 		var ld := _with_arm_line(mat)
 		arm_dark = _marked_chain(ld) if _xr else ld
 	for m in _meshes:
@@ -2063,7 +2052,7 @@ func _with_outline(inner: Material) -> Material:
 		m.set_shader_parameter("ink", line_ink.darkened(0.45))
 		m.set_shader_parameter("ink2", line_ink.darkened(0.15))
 		m.set_shader_parameter("width", OUTLINE_WIDTH * 1.2)
-	if team_line and _aura.is_empty():
+	if team_line:
 		# (v437, 12-critic review fix 2: the pale cyan line plus the cyan ring read as glass or
 		# a halo; a thick line in the hero's own strong colour reads as a solid cartoon rim)
 		# (v715, 12-critic review of 708 fix 2, "heroes that read in play": every critic saw a
@@ -2076,27 +2065,7 @@ func _with_outline(inner: Material) -> Material:
 		m.next_pass = inner
 		_outlined[inner] = m
 		return m
-	if not _aura.is_empty():
-		var ink: Color = _aura.ink
-		m.set_shader_parameter("ink", ink)
-		m.set_shader_parameter("ink2", _aura.get("ink2", ink))
-		m.set_shader_parameter("cycle", 1.0 if _aura.get("cycle", false) else 0.0)
-		m.set_shader_parameter("shine", 1.0 if _aura.get("shine", false) else 0.0)
-		m.set_shader_parameter("width", AURA_WIDTH * aura_boost)
 	m.next_pass = inner
-	if team_line:
-		# Version 603 (12-critic review of 598, fix 5: "a thick two-tone outline that boss light
-		# never tints"): under the hero's bright line, a wider dark one, so the hero's shape is
-		# cut out of a gold boss glow, a lit floor or a pale pile as well as a dark one. Both
-		# are drawn unlit: no light in the room tints them.
-		var under := outline_material()
-		under.set_shader_parameter("ink", HERO_UNDER_INK)
-		under.set_shader_parameter("ink2", HERO_UNDER_INK)
-		under.set_shader_parameter("width", float(m.get_shader_parameter("width")) * HERO_UNDER_WIDTH)
-		under.set_shader_parameter("back", 0.12)
-		under.next_pass = m
-		_outlined[inner] = under
-		return under
 	_outlined[inner] = m
 	return m
 

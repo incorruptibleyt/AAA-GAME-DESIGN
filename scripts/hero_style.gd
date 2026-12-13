@@ -164,9 +164,10 @@ const GLOWS := {
 	"legend": {"name": "Legend", "fx": "rays", "shape": "sun", "ring": Color(1.0, 0.5, 0.18), "ring2": Color(1.0, 0.86, 0.32), "bolt": Color(1.0, 0.82, 0.45)},
 }
 
-## Master auras: looks only one hero has, one at each of Mastery levels 8, 9 and 10. An aura
-## colours the hero's outline (ink; ink2 makes it pulse between two colours, cycle runs it
-## through the colours of the rainbow, skipping red-pink), the dash ring and dash trail, and
+## Master auras: looks only one hero has, one at each of Mastery levels 8, 9 and 10. An aura's
+## colours (ink; ink2 makes it pulse between two colours, cycle runs it through the colours of
+## the rainbow, skipping red-pink) light the dash ring and dash trail, its column and charms, and
+## (Dec 13 aura review: no longer the hero's outline, which stays the plain dark line), and
 ## gives the hero their own trail of light (MOTIFS): the Rogue's shadow wisps, the Knight's
 ## rising motes, the Barbarian's embers, the Mage's stars. All of it reads from the top-down
 ## camera, where hats and outfits are small.
@@ -906,8 +907,8 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 	return d
 
 
-## An aura's outline colour right now (`t` in seconds), as the outline shader draws it: for
-## the dash trail and the Style screen's swatch.
+## An aura's colour right now (`t` in seconds): for the dash trail and the Style screen's
+## swatch.
 static func aura_ink(aura: Dictionary, t := 0.0) -> Color:
 	var ink: Color = aura.get("ink", Color.WHITE)
 	if aura.get("cycle", false):

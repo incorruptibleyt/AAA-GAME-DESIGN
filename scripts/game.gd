@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11zg"
+const BUILD := "2026-12-11zh"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}

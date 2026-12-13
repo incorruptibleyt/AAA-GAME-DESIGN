@@ -419,6 +419,7 @@ func wear_now(def: Dictionary, slot: String) -> void:
 		for n in get_children():
 			if n.name.begins_with("GlowRing"):
 				_rings.erase(n)
+				remove_child(n)   # (Dec 13: at once, so the new ring gets the name and a second swap finds it)
 				n.queue_free()
 		var ring := LookFx.ring(def.ring, def.get("ring2"), str(def.get("ring_fx", "flow")), GLOW_RING_R, 0.48, 0.5 if def.has("aura") else 1.0, int(def.get("ring_tier", 0)))
 		ring.name = "GlowRing"
@@ -431,6 +432,7 @@ func wear_now(def: Dictionary, slot: String) -> void:
 		for n in get_children():
 			if n.name.begins_with("AuraMotif") or n == _aura_fx:
 				_rings.erase(n)
+				remove_child(n)   # (Dec 13: a second aura won in one run left the first one's trail on)
 				n.queue_free()
 		_aura_fx = null
 		_chain_mat = null

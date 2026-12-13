@@ -1585,13 +1585,15 @@ class Swatch extends Control:
 		_t += delta
 		queue_redraw()
 
-	## A Master aura's swatch: a hero's shape drawn as a glowing outline in the aura's
-	## colour (as it pulses), with its sparks around it. No aura: a plain dark figure.
+	## A Master aura's swatch: a dark hero's shape in a glow of the aura's colour (as it
+	## pulses), with its sparks around it (Dec 13: no coloured outline round the figure, as on
+	## the hero). No aura: a plain dark figure.
 	func _aura(c: Vector2, r: float) -> void:
 		var ink := HeroStyle.aura_ink(aura, _t) if not aura.is_empty() else a
 		var body := Color(0.16, 0.14, 0.2)
 		if not aura.is_empty():
-			draw_circle(c, r, Color(ink, 0.2))
+			draw_circle(c, r, Color(ink, 0.32))
+			draw_circle(c, r * 0.72, Color(ink, 0.22))
 		if aura.get("sigil", false):
 			# The Crypt King's sigil: two gold rings turning under the figure.
 			var gold := Color(1.0, 0.8, 0.3)
@@ -1601,7 +1603,9 @@ class Swatch extends Control:
 			draw_arc(c + Vector2(0, r * 0.62), r * 0.62, 0, TAU, 32, Color(gold, 0.7), 2.0, true)
 		var head := c + Vector2(0, -r * 0.42)
 		var torso := PackedVector2Array([c + Vector2(-r * 0.42, r * 0.75), c + Vector2(-r * 0.3, -r * 0.08), c + Vector2(r * 0.3, -r * 0.08), c + Vector2(r * 0.42, r * 0.75)])
-		var w := r * 0.2 if not aura.is_empty() else 2.0
+		var w := 2.0
+		if not aura.is_empty():
+			ink = Color(0.05, 0.03, 0.07)   # (the hero's own dark line)
 		draw_circle(head, r * 0.28 + w * 0.5, ink)
 		var fat := PackedVector2Array()
 		for p: Vector2 in torso:

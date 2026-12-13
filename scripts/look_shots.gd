@@ -327,7 +327,6 @@ func _take(job: Array) -> void:
 	var v := CharacterVisual.new()
 	var th: AuraThings = null
 	v.outline_me = true
-	v.aura_boost = 1.8
 	_pivot.add_child(v)
 	v.build(Heroes.look(def, true))
 	if def.has("aura") and slot == "aura":

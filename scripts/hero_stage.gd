@@ -1756,7 +1756,6 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 	tall = tall or str(def.get("style", {}).get("legend", {}).get("pet", "")) == "wyrm"
 	_visual = CharacterVisual.new()
 	_visual.outline_me = true
-	_visual.aura_boost = 1.8   # the hero is drawn big here: a Master aura's line grows to match
 	_pivot.add_child(_visual)
 	_visual.build(Heroes.look(def, true))
 	# Version 584 (582 review, art ask 4): the edge glow in the hero's colour washed in over
