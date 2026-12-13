@@ -47,6 +47,19 @@ const MARKS := {
 	"Snow Globe": [7, 6], "Polar Night": [8, 4], "Bone Chain": [5, 14],
 }
 static var _weapon_mats := {}
+## Dec 13 aura fix 3 (8 critics: "an animated floor emblem unique to each aura, 2-2.5x the
+## hero's width, the one floor thing the fight camera sees"): in a run each aura stamps its own
+## picture (its charm's) or symbol round a turning band just outside the glow ring. Symbols for
+## auras with no picture: [symbol, how many]. 0 hexagon, 1 star, 2 spiral, 3 dagger, 4 crescent
+## moon, 5 bubbles, 6 bolt, 7 snowflake, 8 compass star, 9 ringed planet, 10 cell bars,
+## 11 snow globe, 12 skull, 13 soul flame, 14 cloud, 15 paw.
+const EMBLEMS := {
+	"Nightlord": [3, 6], "Lionheart": [15, 6], "Worldbreaker": [6, 6], "Starsage": [9, 5], "Gaoler": [10, 5],
+	"Blood Moon": [4, 5], "Snow Globe": [11, 5], "Polar Night": [8, 5], "Snowfall": [7, 6], "Bubbles": [5, 6],
+	"Phantom": [13, 5], "Golden Souls": [12, 6], "Coldfire Spirits": [2, 5], "Stormcaller": [14, 5],
+}
+const EMBLEM_R := 1.3   # (the plane's half size, m; its band from 0.91 to 1.28 m, the glow ring is at 0.82)
+static var _emblem_shader: Shader
 static var _shell_mesh: CylinderMesh
 
 
@@ -164,6 +177,43 @@ static func mark(aura: Dictionary, power := 1.0, radius := 1.3, grand := false) 
 	return mi
 
 
+## An aura's floor emblem in a run (Dec 13 aura fix 3, see EMBLEMS): its pictures or symbols
+## stood up for the camera above, between two thin turning rings, with a dark edge so it reads
+## on a pale floor or a dark one. Never filled, never growing (a growing ring is an enemy's
+## warning), slow. The grander the aura (grade), the more there is to it.
+static func emblem(aura: Dictionary, g := 1) -> MeshInstance3D:
+	if _emblem_shader == null:
+		_emblem_shader = Shader.new()
+		_emblem_shader.code = EMBLEM
+	var name := str(aura.get("name", ""))
+	var m := ShaderMaterial.new()
+	m.shader = _emblem_shader
+	var ink: Color = aura.get("ink", Color.WHITE)
+	m.set_shader_parameter("ink", ink)
+	m.set_shader_parameter("ink2", aura.get("ink2", aura.get("spark", ink)))
+	var spec := AuraThings.spec(aura)
+	var tex := AuraThings.pic(spec) if not spec.is_empty() else null
+	var sym: Array = EMBLEMS.get(name, [int(MARKS.get(name, [0, 6])[0]), 6])
+	m.set_shader_parameter("has_pic", 1.0 if tex != null else 0.0)
+	if tex != null:
+		m.set_shader_parameter("pic", tex)
+	m.set_shader_parameter("kind", int(sym[0]))
+	m.set_shader_parameter("n", float(clampi(int(spec.get("n", sym[1])) if tex != null else int(sym[1]), 5, 7)))
+	m.set_shader_parameter("grade", float(g))
+	m.set_shader_parameter("power", 0.78 + 0.05 * g)
+	m.set_shader_parameter("half_size", EMBLEM_R)
+	m.set_shader_parameter("squash", 1.0 / sin(deg_to_rad(52.0)))   # (Game.CAMERA_PITCH: the floor is seen squashed)
+	m.set_shader_parameter("spin", 0.22 * (1.0 if name.hash() % 2 == 0 else -1.0))
+	var q := PlaneMesh.new()
+	q.size = Vector2(EMBLEM_R * 2.0, EMBLEM_R * 2.0)
+	var mi := MeshInstance3D.new()
+	mi.name = "AuraEmblem"
+	mi.mesh = q
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
 ## How grand an aura is, 1 to 4 (version 174): what it adds to the column of light.
 ##  1 = the column (Mastery 8 and 9, Bone Drops)       2 = + waves on the floor (Mastery 10, Feats)
 ##  3 = + two lights circling the hero (Mastery 15, Bazaar, Race)
@@ -202,12 +252,17 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 			root.add_child(shell(ink, ink2, 0.46 * k * (0.3 if AuraThings.has_things(aura) else 1.0), int(sh[1]), 0.9, 2.3 + 0.15 * g))
 	else:
 		root.add_child(shell(ink, ink2, 0.09 * k, int(sh[1]), 0.95, 1.9))   # (v197: 0.15; the shared egg-shaped shell was the loudest part of every aura)
-	if not aura.get("sigil", false):
-		# (Version 182: smaller and fainter in a run. Its rings and stars on the floor round
-		# the hero's feet looked like an enemy's attack warning.)
-		var mk := mark(aura, (0.75 + 0.05 * g) if stage else (0.3 + 0.02 * g), 1.0 if stage else 0.85, g >= 3 and stage)
+	if not aura.get("sigil", false) and stage:
+		var mk := mark(aura, 0.75 + 0.05 * g, 1.0, g >= 3)
 		mk.position = Vector3(0, 0.034, 0)
 		root.add_child(mk)
+	elif not aura.get("sigil", false) and str(aura.get("motif", "")) != "bonechain":
+		# (Version 182 made the run's mark small and faint, inside the glow ring: its rings round
+		# the feet looked like an enemy's warning, and so nobody saw it. Dec 13 aura fix 3: the
+		# aura's own emblem() outside the glow ring instead. Bone Chain's ring of chain is its own.)
+		var em := emblem(aura, g)
+		em.position = Vector3(0, 0.036, 0)
+		root.add_child(em)
 	# (Version 197: no spreading wave in a run. A ring growing on the floor round the hero is
 	# what an enemy's attack warning looks like.)
 	if g >= 2 and stage:
@@ -929,6 +984,210 @@ void fragment() {
 }
 """
 
+
+## Dec 13 aura fix 3: an aura's floor emblem in a run (emblem()). wp is the floor round the
+## hero in the world's own directions (the emblem is turned back as the hero turns), 1 = the
+## plane's edge; +y is towards the camera (down the screen).
+const EMBLEM := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec4 ink : source_color = vec4(1.0);
+uniform vec4 ink2 : source_color = vec4(1.0);
+uniform sampler2D pic : source_color, filter_linear_mipmap;
+uniform float has_pic = 0.0;
+uniform int kind = 0;
+uniform float n = 6.0;
+uniform float grade = 1.0;
+uniform float power = 0.7;
+uniform float half_size = 1.3;
+uniform float squash = 1.27;
+uniform float spin = 0.22;
+const float R_IN = 0.70;
+const float R_OUT = 0.985;
+varying vec2 wp;
+
+void vertex() {
+	wp = (mat3(MODEL_MATRIX) * VERTEX).xz / half_size;
+}
+
+float seg(vec2 p, vec2 a, vec2 b) {
+	vec2 pa = p - a, ba = b - a;
+	float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+	return length(pa - ba * h);
+}
+
+float box(vec2 p, vec2 b) {
+	vec2 d = abs(p) - b;
+	return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+
+float star(vec2 p, float r, float k, float m) {   // (Inigo Quilez's star: k points, m sharpness)
+	float an = 3.141593 / k;
+	float en = 3.141593 / m;
+	vec2 acs = vec2(cos(an), sin(an));
+	vec2 ecs = vec2(cos(en), sin(en));
+	float bn = mod(atan(p.x, -p.y), 2.0 * an) - an;
+	p = length(p) * vec2(cos(bn), abs(sin(bn)));
+	p -= r * acs;
+	p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
+	return length(p) * sign(p.x);
+}
+
+// A symbol's distance (inside < 0), q from -1 to 1 across its square, +y down the screen.
+float sym(vec2 q) {
+	if (kind == 0) {   // hexagon, hollow
+		vec3 k = vec3(-0.866025, 0.5, 0.57735);
+		vec2 h = abs(q);
+		h -= 2.0 * min(dot(k.xy, h), 0.0) * k.xy;
+		h -= vec2(clamp(h.x, -k.z * 0.75, k.z * 0.75), 0.75);
+		return abs(length(h) * sign(h.y)) - 0.12;
+	} else if (kind == 1) {
+		return star(q, 0.9, 5.0, 2.4);
+	} else if (kind == 2) {   // a spiral flame
+		float r = length(q);
+		float a = atan(q.y, q.x);
+		float v = abs(fract(a / 6.283185 + r * 1.1) - 0.5) * 2.0 * 0.55;
+		return max(v - 0.17, r - 0.9);
+	} else if (kind == 3) {   // a dagger, point up
+		vec2 b = q - vec2(0.0, -0.2);
+		float blade = (abs(b.x) * 2.6 + abs(b.y)) * 0.38 - 0.27;
+		float guard = box(q - vec2(0.0, 0.42), vec2(0.42, 0.08));
+		float grip = box(q - vec2(0.0, 0.66), vec2(0.08, 0.2));
+		return min(min(blade, guard), grip);
+	} else if (kind == 4) {   // crescent moon
+		return max(length(q) - 0.85, -(length(q - vec2(0.38, -0.22)) - 0.68));
+	} else if (kind == 5) {   // three bubbles
+		float a = abs(length(q - vec2(-0.3, 0.25)) - 0.5) - 0.1;
+		float b = abs(length(q - vec2(0.45, -0.1)) - 0.36) - 0.09;
+		float c = abs(length(q - vec2(0.05, -0.62)) - 0.24) - 0.08;
+		return min(min(a, b), c);
+	} else if (kind == 6) {   // a lightning bolt
+		float d = seg(q, vec2(0.35, -0.92), vec2(-0.28, 0.06));
+		d = min(d, seg(q, vec2(-0.28, 0.06), vec2(0.28, -0.02)));
+		d = min(d, seg(q, vec2(0.28, -0.02), vec2(-0.32, 0.92)));
+		return d - 0.13;
+	} else if (kind == 7) {   // a snowflake
+		float d = 9.0;
+		for (int i = 0; i < 3; i++) {
+			float t = float(i) * 1.047198 + 1.570796;
+			vec2 u = vec2(cos(t), sin(t));
+			d = min(d, seg(q, -u * 0.9, u * 0.9));
+			vec2 v = vec2(-u.y, u.x);
+			for (int s = -1; s <= 1; s += 2) {
+				vec2 c = u * 0.52 * float(s);
+				d = min(d, seg(q, c, c + (u * float(s) * 0.25 + v * 0.25)));
+				d = min(d, seg(q, c, c + (u * float(s) * 0.25 - v * 0.25)));
+			}
+		}
+		return d - 0.075;
+	} else if (kind == 8) {
+		return min(star(q, 0.95, 4.0, 3.2), star(q * mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)), 0.55, 4.0, 3.2));
+	} else if (kind == 9) {   // a ringed planet
+		float ball = length(q) - 0.46;
+		vec2 t = q * mat2(vec2(0.94, 0.34), vec2(-0.34, 0.94));
+		float ring = abs(length(t * vec2(1.0, 2.8)) - 0.86) - 0.12;
+		ring = max(ring, -(ball - 0.08) * step(0.0, -t.y));
+		return min(ball, ring);
+	} else if (kind == 10) {   // a cell's bars
+		float frame = abs(box(q, vec2(0.68, 0.78)) - 0.06) - 0.07;
+		float bars = abs(abs(q.x) - 0.24) - 0.07;
+		bars = min(bars, abs(q.x) - 0.07);
+		return min(frame, max(bars, abs(q.y) - 0.8));
+	} else if (kind == 11) {   // a snow globe
+		float glass = abs(length(q - vec2(0.0, -0.15)) - 0.66) - 0.09;
+		float base = box(q - vec2(0.0, 0.7), vec2(0.6, 0.16));
+		float flake = length(q - vec2(-0.2, -0.35)) - 0.11;
+		return min(min(glass, base), flake);
+	} else if (kind == 12) {   // a skull
+		float head = length(q - vec2(0.0, -0.18)) - 0.66;
+		float jaw = box(q - vec2(0.0, 0.45), vec2(0.36, 0.28));
+		float d = min(head, jaw);
+		d = max(d, -(length(vec2(abs(q.x) - 0.26, q.y + 0.1)) - 0.19));
+		d = max(d, -box(vec2(abs(q.x) - 0.12, q.y - 0.62), vec2(0.04, 0.12)));
+		return d;
+	} else if (kind == 13) {   // a soul flame, tip up
+		float body = length(q - vec2(0.0, 0.32)) - 0.5;
+		float tip = (abs(q.x) * 1.9 + max(-(q.y - 0.3), 0.0) * 0.55) - 0.5;
+		return max(min(body, max(tip, q.y - 0.32)), -q.y - 0.92);
+	} else if (kind == 14) {   // a cloud
+		float d = length(q - vec2(-0.38, 0.12)) - 0.36;
+		d = min(d, length(q - vec2(0.06, -0.14)) - 0.48);
+		d = min(d, length(q - vec2(0.44, 0.14)) - 0.34);
+		return min(d, box(q - vec2(0.03, 0.32), vec2(0.72, 0.16)));
+	}
+	// 15: a paw
+	float pad = length((q - vec2(0.0, 0.34)) * vec2(1.0, 1.25)) - 0.42;
+	float t1 = length(q - vec2(-0.58, -0.12)) - 0.17;
+	float t2 = length(q - vec2(-0.22, -0.5)) - 0.19;
+	float t3 = length(q - vec2(0.22, -0.5)) - 0.19;
+	float t4 = length(q - vec2(0.58, -0.12)) - 0.17;
+	return min(pad, min(min(t1, t2), min(t3, t4)));
+}
+
+void fragment() {
+	vec2 p = wp;
+	float r = length(p);
+	if (r > 1.0) {
+		discard;
+	}
+	float a = atan(p.y, p.x);
+	float mid = (R_IN + R_OUT) * 0.5;
+	float band = R_OUT - R_IN;
+	float stp = 6.2831853 / n;
+	float turn = TIME * spin;
+	float cell = floor((a - turn) / stp + 0.5);
+	float ca = cell * stp + turn;
+	vec2 c = vec2(cos(ca), sin(ca)) * mid;
+	float sz = band * 0.8;
+	vec2 q = (p - c) / sz;
+	q.y /= squash;
+	// the stamp: a picture (its own shape, in the aura's light) or a symbol
+	float fill = 0.0;
+	float rim = 0.0;
+	float shade = 0.0;
+	float lum = 0.5;
+	if (has_pic > 0.5) {
+		vec2 uv = q * 0.5 + 0.5;
+		if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+			vec4 t = texture(pic, uv);
+			float e = 0.06;
+			float mn = min(min(texture(pic, uv + vec2(e, 0.0)).a, texture(pic, uv - vec2(e, 0.0)).a),
+					min(texture(pic, uv + vec2(0.0, e)).a, texture(pic, uv - vec2(0.0, e)).a));
+			float mx = max(max(texture(pic, uv + vec2(e * 2.0, 0.0)).a, texture(pic, uv - vec2(e * 2.0, 0.0)).a),
+					max(texture(pic, uv + vec2(0.0, e * 2.0)).a, texture(pic, uv - vec2(0.0, e * 2.0)).a));
+			fill = t.a;
+			rim = clamp(t.a - mn, 0.0, 1.0);
+			shade = max(mx, t.a);
+			lum = dot(t.rgb, vec3(0.3, 0.55, 0.15));
+		}
+	} else {
+		float d = sym(q);
+		fill = smoothstep(0.03, -0.03, d);
+		rim = smoothstep(0.09, 0.0, abs(d + 0.05)) * fill;
+		shade = smoothstep(0.26, 0.0, d);
+		lum = 0.4 + 0.6 * smoothstep(-0.25, 0.0, d);
+	}
+	// the band's two thin rings (the inner one from grade 2), fainter behind the stamps
+	float ro = smoothstep(0.02, 0.007, abs(r - R_OUT));
+	float ri = smoothstep(0.014, 0.005, abs(r - R_IN)) * step(1.5, grade);
+	float gap = smoothstep(0.32, 0.48, abs(fract((a - turn) / stp + 0.5) - 0.5) * 2.0);
+	float ring = max(ro, ri) * (0.7 + 0.3 * gap);
+	float ring_sh = max(smoothstep(0.05, 0.0, abs(r - R_OUT)), step(1.5, grade) * smoothstep(0.04, 0.0, abs(r - R_IN)));
+	// grade 4: a light running round the outer ring, in the second colour
+	float glint = step(3.5, grade) * smoothstep(0.1, 0.0, abs(fract((a + TIME * 0.9) / 6.2831853) - 0.5)) * ro;
+	vec3 lit = mix(ink.rgb, vec3(1.0), 0.35);
+	vec3 col_stamp = mix(ink.rgb * 0.85, mix(lit, vec3(1.0), 0.4), clamp(lum * 1.1 + rim * 0.6, 0.0, 1.0));
+	float stamp = clamp(fill * 0.78 + rim * 0.5, 0.0, 1.0);
+	float pulse = 0.88 + 0.12 * sin(TIME * 2.0 + cell * 1.7);
+	float line = max(stamp * pulse, ring * 0.85);
+	vec3 col = mix(lit, col_stamp, step(ring * 0.85, stamp * pulse));
+	col = mix(col, mix(ink2.rgb, vec3(1.0), 0.3), glint);
+	float plate = smoothstep(R_IN - 0.01, R_IN + 0.02, r) * smoothstep(R_OUT + 0.01, R_OUT - 0.02, r);
+	float dark = max(max(shade * 0.75, ring_sh * 0.6), plate * 0.28) * (1.0 - line);
+	ALBEDO = mix(mix(vec3(0.03, 0.025, 0.05), ink.rgb * 0.22, plate * (1.0 - shade)), col, line / max(line + dark, 0.001));
+	ALPHA = clamp(max(line, dark * 0.5) * power, 0.0, 1.0) * smoothstep(1.0, 0.985, r);
+}
+"""
 
 const WAVE := """
 shader_type spatial;
