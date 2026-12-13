@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11zd"
+const BUILD := "2026-12-11ze"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1143,6 +1143,7 @@ func _setup() -> void:
 	hud.start_floor_pressed.connect(cycle_start_floor)   # version 309
 	hud.quick_pressed.connect(start_quick)   # version 310
 	hud.today_chest_pressed.connect(open_today_chest)   # version 311
+	hud.today_go.connect(_today_go)   # round-6 fix 6: a mode goal's GO
 	hud.hero_trial.connect(_try_hero)
 	hud.share_pressed.connect(_share)
 	hud.loop_deeper.connect(_open_omens)
@@ -4501,6 +4502,10 @@ func _report_room_done(label: String) -> void:
 	_rep.rooms.append("%s %s" % [label, _format_time(_run_time - _rep.room_start)])
 	if not bench:
 		Today.add("rooms")   # version 311
+		if daily:
+			Today.add("daily")   # round-6 fix 6: the day's mode goal
+		if event != "":
+			Today.add("event")
 	_rep.chains.append(_rep.room_chain)
 
 
@@ -5332,6 +5337,49 @@ func open_today_chest() -> void:
 	Sfx.play("victory")
 	print("[today] chest opened: +%d coins, +1 Bone Drop" % Today.CHEST_COINS)
 	hud.today_opened(Today.CHEST_COINS)
+	_ask_reminders_after_chest()
+
+
+## Round-6 fix 6: GO on the day's mode goal closes REWARDS and opens that mode.
+func _today_go(id: String) -> void:
+	if state != State.TITLE:
+		return
+	var cfg := _load_save()
+	if not Today.mode_open(id, cfg):
+		return
+	hud.show_today(false)
+	if hud.rewards_visible():
+		hud.show_rewards(false)
+	match id:
+		"daily":
+			_open_daily()
+		"race":
+			_open_race()
+		"event":
+			_open_event()
+		"quick":
+			start_quick()
+
+
+## Round-6 fix 6 ("reasons to come back"): the reminders question at a happy moment, right
+## after the first Today Chest opens, while tomorrow's goals are on the player's mind (the
+## keeping critics: with reminders off, the night-before streak warning reaches nobody, and
+## the title only asked after two boss wins). Once, like the title's question, which stays as
+## the fallback; never over the reports question.
+func _ask_reminders_after_chest() -> void:
+	var cfg := _load_save()
+	if PhoneReminders.asked(cfg) or cfg.has_section_key("settings", PhoneReminders.KEY):
+		return
+	if Telemetry.configured() and not cfg.has_section_key("settings", "reports"):
+		return   # (the reports question comes first; the title asks this one later)
+	await get_tree().create_timer(2.4, true, false, true).timeout
+	cfg = _load_save()
+	if not hud.today_visible() or hud.reports_ask_visible() or hud.reminders_ask_visible() \
+			or PhoneReminders.asked(cfg) or cfg.has_section_key("settings", PhoneReminders.KEY):
+		return
+	cfg.set_value("settings", PhoneReminders.ASKED, true)   # asked once, whatever the answer
+	write_save(cfg)
+	hud.show_reminders_ask(true, "", true)
 
 
 ## Version 169: the 3-room tutorial gives 2 blessings where the old 5 rooms gave 5. Going
@@ -7541,10 +7589,61 @@ static func _merge_records(cfg: ConfigFile) -> void:
 		# Saves from before version 79 played without counting: the screen says from when.
 		var played := int(cfg.get_value("stats", "best_room", 0)) > 0 or int(cfg.get_value("stats", "wins", 0)) > 0
 		cfg.set_value(RECORDS, "since", Time.get_date_string_from_system() if played else "")
+	if not cfg.has_section_key(RECORDS, "heroes_filled"):
+		_fill_hero_bests(cfg)
 	for k: String in _rec_add:
 		cfg.set_value(RECORDS, k, float(cfg.get_value(RECORDS, k, 0.0)) + float(_rec_add[k]))
 	for k: String in _rec_max:
 		cfg.set_value(RECORDS, k, maxi(int(cfg.get_value(RECORDS, k, 0)), int(_rec_max[k])))
+
+
+## Round-6 fix 6 ("Records fill each hero's best from past runs": a veteran saw "-" by every
+## hero, as each hero's own bests were only kept from December 9). Once, on the first save
+## after this version, the bests the save can prove are filled in:
+## - a player who has only ever played one hero (Hero Mastery points name the heroes played
+##   since November 6) gets the save's best score and deepest floor on that hero;
+## - a run saved to CONTINUE is that hero's, its floor and score so far.
+static func _fill_hero_bests(cfg: ConfigFile) -> void:
+	cfg.set_value(RECORDS, "heroes_filled", 1)
+	var played := []
+	for h: Dictionary in Heroes.LIST:
+		if HeroMastery.points(cfg, str(h.id)) > 0:
+			played.append(str(h.id))
+	if played.size() == 1:
+		_raise_hero_best(cfg, played[0], int(cfg.get_value("stats", "best_floor", 0)),
+			int(cfg.get_value("stats", "best_score", 0)), "only hero played")
+	var run := RunSave.read()
+	if not run.is_empty() and not bool(run.get("daily", false)) and str(run.get("event", "")) == "" \
+			and Heroes.get_hero(str(run.get("hero_id", ""))).get("id", "") == str(run.get("hero_id", "")):
+		var f := int(run.get("floor", 0)) - (1 if bool(run.get("floor_end", false)) else 0)
+		_raise_hero_best(cfg, str(run.hero_id), f, int(run.get("score", 0)), "saved run")
+
+
+static func _raise_hero_best(cfg: ConfigFile, id: String, f: int, sc: int, why: String) -> void:
+	if f > int(cfg.get_value(RECORDS, "floor_" + id, 0)):
+		cfg.set_value(RECORDS, "floor_" + id, f)
+	if sc > int(cfg.get_value(RECORDS, "score_" + id, 0)):
+		cfg.set_value(RECORDS, "score_" + id, sc)
+	print("[records] %s filled from the save (%s): floor %d, score %d" % [id, why, f, sc])
+
+
+## Round-6 fix 6: each hero's best Daily Crypt score, from every Daily the save holds. Each
+## day's Daily is played with that day's hero (Curses.daily_hero, the same rule since the
+## Daily began in October), so the scores the save has always kept ("daily" / date) name
+## their hero.
+static func daily_bests(cfg: ConfigFile) -> Dictionary:
+	var out := {}
+	if not cfg.has_section("daily"):
+		return out
+	for k: String in cfg.get_section_keys("daily"):
+		if k.length() != 10 or k[4] != "-" or k[7] != "-":
+			continue
+		var sc := int(cfg.get_value("daily", k, 0))
+		if sc <= 0:
+			continue
+		var id := Curses.daily_hero(k)
+		out[id] = maxi(int(out.get(id, 0)), sc)
+	return out
 
 
 func _open_records() -> void:
@@ -7602,6 +7701,7 @@ func _open_records() -> void:
 	# kept from this version on (_save_best); a hero never taken down says so
 	var heroes := []
 	var blank := 0
+	var dailies_by_hero := daily_bests(cfg)
 	for h: Dictionary in Heroes.LIST:
 		var id := str(h.id)
 		var lvl := HeroMastery.level(cfg, id)
@@ -7615,8 +7715,10 @@ func _open_records() -> void:
 			blank += 1
 		if locked:
 			sub = str(h.title) + (" · Crypt Pass hero" if Heroes.pass_only(id) else " · not hired yet")
+		var day_best := int(dailies_by_hero.get(id, 0))
 		heroes.append({"id": id, "name": Heroes.hero_name(h), "sub": sub, "locked": locked,
-			"score": Hud.thousands(best_score) if best_score > 0 else "-", "floor": str(deepest) if deepest > 0 else "-"})
+			"score": Hud.thousands(best_score) if best_score > 0 else "-", "floor": str(deepest) if deepest > 0 else "-",
+			"daily": Hud.thousands(day_best) if day_best > 0 else "-"})
 	# (Archero 2 review repairs, Dec 10: rows of dashes read as broken. Each hero's bests are
 	# kept since version 764, so a hero not played since then shows "-" until their next run.)
 	if blank > 0:
@@ -9445,6 +9547,8 @@ func _race_end(won: bool, left := false) -> void:
 	# Version 156: a race win pays the Bone Road like a boss win (rooms already pay theirs).
 	if won:
 		_add_bones(BoneRoad.BOSS_BONES)
+	if not left and not bench:
+		Today.add("race")   # round-6 fix 6: a race run to the end, won or lost (banked just below)
 	var bones := _road_shown
 	_road_shown = 0
 	_save_coins()

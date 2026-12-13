@@ -24,12 +24,18 @@ const GOALS := [
 	{"id": "specials", "need": [6, 10, 16], "text": "Use your special %d times"},
 	{"id": "rooms", "need": [5, 8, 12], "text": "Clear %d rooms"},
 	{"id": "bosses", "need": [1, 2, 3], "text": "Beat %d bosses", "one": "Beat a boss"},
-	{"id": "quick", "need": [1, 2, 3], "text": "Win %d Quick Plays", "one": "Win a Quick Play"},
 	{"id": "chain", "need": [15, 20, 25], "best": true, "text": "Reach a x%s Bone Chain"},
 	{"id": "coins", "need": [150, 300, 500], "text": "Pick up %d coins in runs"},
 	# Bug-fix pass (Dec 1): two goals that ask for skill, not just more of the same grind.
 	{"id": "perfect", "need": [4, 8, 14], "text": "Make %d PERFECT dashes", "one": "Make a PERFECT dash"},
 	{"id": "untouched", "need": [1, 2, 4], "text": "Clear %d rooms without a hit", "one": "Clear a room without a hit"},
+	# Round-6 fix 6 ("reasons to come back": the goals sent every run down the same road). One
+	# of the day's three is a MODE goal (below), pointing at a mode the player has open, a
+	# different one each day; its card has a GO button that opens that mode.
+	{"id": "quick", "need": [1, 2, 3], "mode": true, "text": "Win %d Quick Plays", "one": "Win a Quick Play"},
+	{"id": "daily", "need": [2, 3, 5], "mode": true, "text": "Clear %d rooms in the Daily Crypt"},
+	{"id": "race", "need": [1, 2, 3], "mode": true, "text": "Finish %d Crypt Races", "one": "Finish a Crypt Race"},
+	{"id": "event", "need": [3, 5, 8], "mode": true, "text": "Clear %d rooms in %s"},
 ]
 
 ## Counted since the last save (Game banks them at the end screens and the title).
@@ -73,12 +79,19 @@ static func _new_day(cfg: ConfigFile, day: String) -> void:
 	_keep_unopened(cfg)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("today" + day)
-	var pool := GOALS.filter(func(g: Dictionary) -> bool:
-		return g.id != "quick" or Game.quick_open(cfg))
+	var pool := GOALS.filter(func(g: Dictionary) -> bool: return not g.get("mode", false))
+	# Round-6 fix 6: one goal a day points at a mode that is open to this player, the modes
+	# taking turns by day; it takes the easy, middle or hard slot by the day's seed.
+	var modes := GOALS.filter(func(g: Dictionary) -> bool: return g.get("mode", false) and mode_open(str(g.id), cfg))
+	var mode_tier := rng.randi() % COUNT if not modes.is_empty() else -1
 	var out := []
 	for tier in COUNT:
-		var g: Dictionary = pool[rng.randi() % pool.size()]
-		pool.erase(g)
+		var g: Dictionary
+		if tier == mode_tier:
+			g = modes[posmod(Curses.day_number(day), modes.size())]
+		else:
+			g = pool[rng.randi() % pool.size()]
+			pool.erase(g)
 		var need := int(g.need[tier])
 		out.append({"id": g.id, "need": need, "text": text_of(g.id, need)})
 	cfg.set_value(SECTION, "day", day)
@@ -144,9 +157,34 @@ static func text_of(id: String, need: int) -> String:
 	var g := def(id)
 	if g.get("best", false):
 		return str(g.text) % str(snappedf(need / 10.0, 0.1))
+	if id == "event":
+		var e := Events.current()
+		return str(g.text) % [need, str(e.name).capitalize() if not e.is_empty() else "the event"]
 	if need == 1 and g.has("one"):
 		return str(g.one)
 	return str(g.text) % need
+
+
+## A mode goal's mode is open to this player (round-6 fix 6): Quick Play from the second run,
+## the Daily Crypt once MODES opens (or with the Pass), the Crypt Race once it unlocks, the
+## event's run while an event is on and the calm first runs are past.
+static func mode_open(id: String, cfg: ConfigFile) -> bool:
+	if Game.first_run_pending():
+		return false
+	match id:
+		"quick":
+			return Game.quick_open(cfg)
+		"daily":
+			return Game.unlock_stage(cfg) >= 3 or Store.owned(cfg)
+		"race":
+			return Race.unlocked(cfg)
+		"event":
+			return Events.active() and Game.unlock_stage(cfg) >= Game.CALM_RUNS
+	return false
+
+
+static func is_mode(id: String) -> bool:
+	return bool(def(id).get("mode", false))
 
 
 static func have(cfg: ConfigFile, id: String) -> int:

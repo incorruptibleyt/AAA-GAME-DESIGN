@@ -44,6 +44,7 @@ signal retry_pressed
 signal start_floor_pressed   # version 309: the title's start-floor button
 signal quick_pressed   # version 310: the title's QUICK PLAY button
 signal today_chest_pressed   # version 311: OPEN THE CHEST on TODAY'S GOALS
+signal today_go(id: String)   # round-6 fix 6: GO on the day's mode goal
 signal music_toggled(on: bool)
 signal sounds_toggled(on: bool)
 signal graphics_toggled(level: int)
@@ -3462,6 +3463,9 @@ func _records_panel() -> PanelContainer:
 
 
 ## `heroes`: [{id, name, title, mastery, score, floor, locked}] (game.gd _open_records).
+const REC_COL_W := {"BEST": 62.0, "FLOOR": 50.0, "DAILY": 62.0}
+
+
 func show_records(v: bool, rows := [], note := "", heroes := []) -> void:
 	_records_box.visible = v   # (_process hides the title's buttons behind it)
 	if not v:
@@ -3482,23 +3486,27 @@ func show_records(v: bool, rows := [], note := "", heroes := []) -> void:
 	if not heroes.is_empty():
 		var head := HBoxContainer.new()
 		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		head.add_theme_constant_override("separation", 6)
 		var ht := label("YOUR HEROES", 22, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 		chunky(ht.label_settings)
 		ht.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		head.add_child(ht)
-		for cap: String in ["BEST", "FLOOR"]:
+		# (round-6 fix 6: DAILY, each hero's best Daily Crypt, filled from every Daily played; the
+		# three columns are narrower so "Barbarian · Mastery 13" still fits on one line at 720)
+		for cap: String in ["BEST", "FLOOR", "DAILY"]:
 			var c := label(cap, 14, Color(0.75, 0.72, 0.8))
-			c.custom_minimum_size.x = 92.0 if cap == "BEST" else 62.0
+			c.autowrap_mode = TextServer.AUTOWRAP_OFF
+			c.custom_minimum_size.x = REC_COL_W[cap]
 			head.add_child(c)
 		_records_heroes.add_child(head)
 	for h: Dictionary in heroes:
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_theme_constant_override("separation", 10)
+		row.add_theme_constant_override("separation", 6)
 		row.modulate.a = 0.6 if h.get("locked", false) else 1.0
 		var face := HeroBadge.new()
 		face.fixed_id = str(h.id)
-		face.custom_minimum_size = Vector2(52, 52)
+		face.custom_minimum_size = Vector2(48, 48)
 		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(face)
 		var words := VBoxContainer.new()
@@ -3518,9 +3526,9 @@ func show_records(v: bool, rows := [], note := "", heroes := []) -> void:
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.add_child(sub)
 		row.add_child(words)
-		for k: String in ["score", "floor"]:
-			var val := label(str(h.get(k, "-")), 21, GOLD if str(h.get(k, "-")) != "-" else Color(0.55, 0.53, 0.6))
-			val.custom_minimum_size.x = 92.0 if k == "score" else 62.0
+		for k: String in ["score", "floor", "daily"]:
+			var val := label(str(h.get(k, "-")), 18, GOLD if str(h.get(k, "-")) != "-" else Color(0.55, 0.53, 0.6))
+			val.custom_minimum_size.x = REC_COL_W[{"score": "BEST", "floor": "FLOOR", "daily": "DAILY"}[k]]
 			val.autowrap_mode = TextServer.AUTOWRAP_OFF
 			row.add_child(val)
 		_records_heroes.add_child(row)
@@ -3667,6 +3675,15 @@ func _today_card(g: Dictionary, done: bool, progress: String, k: float) -> Contr
 	p.autowrap_mode = TextServer.AUTOWRAP_OFF
 	p.custom_minimum_size = Vector2(100, 0)
 	bar_row.add_child(p)
+	# Round-6 fix 6: the mode goal's card opens its mode (the Daily Crypt, the Crypt Race, the
+	# event or a Quick Play) instead of leaving the player to find it.
+	if not done and Today.is_mode(str(g.id)):
+		var go := button("GO", 20, Color(0.12, 0.3, 0.16, 0.97), Color(0.6, 1.0, 0.65))
+		go.custom_minimum_size = Vector2(92, 46)
+		go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var id := str(g.id)
+		go.pressed.connect(func(): today_go.emit(id))
+		bar_row.add_child(go)
 	return panel
 
 
@@ -6053,11 +6070,14 @@ func pass_lost_visible() -> bool:
 	return _lost_box != null and _lost_box.visible
 
 
-## `event_name`: an event on now or coming soon, named in the question.
-func show_reminders_ask(v: bool, event_name := "") -> void:
+## `event_name`: an event on now or coming soon, named in the question. `chest`: asked just
+## after the first Today Chest opened (round-6 fix 6).
+func show_reminders_ask(v: bool, event_name := "", chest := false) -> void:
 	if v:
 		_rem_text.text = ("Get a reminder when the %s begins, when each new chapter opens, and when your Daily streak is about to end?" % event_name) \
 				if event_name != "" else "Get a reminder when the Daily Crypt is ready, when events begin, and when your streak is about to end?"
+		if chest:
+			_rem_text.text = "Three new goals and a new Today Chest come every day. Get a reminder when you've been away a day, and before your Daily streak would end?"
 	_rem_box.visible = v
 
 
