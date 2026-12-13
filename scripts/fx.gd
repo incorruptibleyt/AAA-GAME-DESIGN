@@ -253,7 +253,7 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 	var p := sparkle_trail(color)
 	# Round sparks for the Rogue's wisps and the Barbarian's embers, four-pointed glints for
 	# the Knight's motes and the Mage's stars.
-	var shape := "dot" if kind in ["wisps", "embers", "souls", "skulls", "snow", "fireflies", "wisp", "blades", "bonechain", "gaol", "rust"] else ("soft" if kind == "bubbles" else "glint")
+	var shape := "dot" if kind in ["wisps", "embers", "souls", "skulls", "snow", "clover", "fireflies", "wisp", "blades", "bonechain", "gaol", "rust"] else ("soft" if kind == "bubbles" else "glint")
 	p.mesh = _shaped(shape)
 	p.color = Color(color, 0.85 if kind in ["wisps", "snow", "blades"] else (0.45 if kind in ["souls", "skulls"] else (0.8 if kind == "bubbles" else 1.0)))
 	var run := size > 1.2   # (hero.gd draws a run's aura at 1.4: seen from far above, kept fainter)
@@ -379,8 +379,8 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.8
 			p.emission_ring_inner_radius = 0.5
 			p.position = Vector3(0, 0.1, 0)
-		"sun":
-			# Sunflare: big golden glints rising in a wide ring.
+		"sun", "laurel":
+			# Sunflare: big golden glints rising in a wide ring. (Dec 13 fix 5: Laurel, green.)
 			p.amount = 20
 			p.lifetime = 1.1
 			p.spread = 30.0
@@ -405,8 +405,8 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 1.0
 			p.emission_ring_inner_radius = 0.9
 			p.position = Vector3(0, 0.7, 0)
-		"snow":
-			# Snowfall: small flakes drifting down in a ring round the hero. (Version 175:
+		"snow", "clover":
+			# Snowfall (Dec 13 fix 5: Lucky Clover, green specks with its clovers): small flakes drifting down in a ring round the hero. (Version 175:
 			# they were big white balls falling from over the head, and sat on every hat.)
 			p.amount = 30
 			p.lifetime = 1.9
@@ -485,6 +485,20 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			# (Version 200: night-indigo bats edged in the aura's gold, flying close round the
 			# hero. Lemon-yellow bats a hero-width out read as coins or shots in a run.)
 			p.add_child(bats(Color(0.2, 0.12, 0.42), 5, 0.85 * size, 0.6, 0.3 * size, 1.7, Color(color, 1.0)))
+		"moonlight":
+			# Silver Moon (Dec 13 fix 5: "two moons with the same bats"): the Blood Moon keeps the
+			# bats; the Silver Moon is its crescents and cold silver motes rising slowly.
+			p.amount = 12
+			p.lifetime = 1.4
+			p.spread = 20.0
+			p.initial_velocity_min = 0.3
+			p.initial_velocity_max = 0.55
+			p.gravity = Vector3(0, 0.15, 0)
+			p.scale_amount_min = 0.22
+			p.scale_amount_max = 0.36
+			p.emission_ring_radius = 0.85
+			p.emission_ring_inner_radius = 0.6
+			p.position = Vector3(0, 0.1, 0)
 		"globe":
 			# Frostfall's Snow Globe (version 244): tiny glints of snow settling round the
 			# hero, and big snowflakes swirling round them as if the globe were shaken (Fx.flakes).
@@ -564,7 +578,7 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.55
 			p.emission_ring_inner_radius = 0.3
 			p.position = Vector3(0, 0.6, 0)
-			p.add_child(lightning(Color(0.88, 1.0, 1.0), Color(color, 1.0), Color(0.68, 0.42, 1.0), 4, 1.3 * size, 0.57, 0.75, 0.6 * size))
+			p.add_child(lightning(Color(0.88, 1.0, 1.0), Color(color, 1.0), Color(0.3, 0.5, 1.0), 4, 1.3 * size, 0.57, 0.75, 0.6 * size))   # (Dec 13 fix 5: deep blue, the lavender sat near pink)
 		"bonechain":
 			# Version 254 (whole-game review fix 14), the Bone Road's last prize: a chain of bone
 			# vertebrae circling the hero (Fx.bone_chain). In a run its links light up gold,

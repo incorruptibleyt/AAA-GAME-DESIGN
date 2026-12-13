@@ -45,11 +45,14 @@ const BELT_Y := 0.5
 ## and in a run (Fx.charm). A charm's "pic" picks another picture than its form's.
 const PICS := ["crescent", "drop", "spike", "feather", "sun", "star4", "sword", "shield",
 		"flame", "bolt", "axe", "swirl", "star5", "shard", "rune", "eye", "key", "link",
-		"padlock", "hook", "moon_bat", "comet", "comet_star", "firefly"]
+		"padlock", "hook", "moon_bat", "comet", "comet_star", "firefly",
+		# (Dec 13 aura fix 5: drawn for the re-themed auras, in the same manner)
+		"blood_moon", "horn", "laurel", "clover", "grimoire", "hourglass"]
 ## Each picture fills its square, where a built thing left room round it: sizes evened out
 ## by eye (Dec 9 lab), and the slanted ones stood up.
 const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield": 0.85, "eye": 0.85,
-		"rune": 0.85, "star4": 1.15, "feather": 1.1, "drop": 1.0, "spike": 0.8, "bolt": 0.9, "swirl": 0.9}
+		"rune": 0.85, "star4": 1.15, "feather": 1.1, "drop": 1.0, "spike": 0.8, "bolt": 0.9, "swirl": 0.9,
+		"blood_moon": 0.82, "horn": 0.95, "laurel": 1.05, "clover": 0.9, "grimoire": 0.92, "hourglass": 0.95}
 const PIC_ROLL := {"spike": -0.75, "feather": -0.6}
 static var _pics := {}
 static var _pic_mats := {}

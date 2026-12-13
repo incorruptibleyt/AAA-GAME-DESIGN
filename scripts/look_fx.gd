@@ -38,11 +38,11 @@ static var _mark_shader: Shader
 ## 7 a six-armed snowflake, 8 a compass star (version 244, the Frostfall auras).
 const MARKS := {
 	"Nightshade": [0, 3], "Venom": [2, 3], "Shadow King": [1, 5], "Duskblade": [3, 4], "Nightlord": [4, 3],
-	"Sunguard": [3, 8], "Stormplate": [0, 6], "Paladin": [0, 4], "Dawnshield": [1, 4], "Lionheart": [6, 12],
-	"Wildfire": [6, 7], "Thunder": [0, 3], "Warlord": [5, 5], "Stormrage": [2, 2], "Worldbreaker": [3, 6],
+	"Sunguard": [3, 8], "Polestar": [0, 6], "Paladin": [0, 4], "Dawnshield": [1, 4], "Lionheart": [6, 12],
+	"Wildfire": [6, 7], "Warhorn": [0, 3], "Warlord": [5, 5], "Galeforce": [2, 2], "Worldbreaker": [3, 6],
 	"Starfire": [1, 6], "Arcane Frost": [1, 8], "Archmage": [0, 5], "Voidweave": [2, 4], "Starsage": [5, 8],
-	"Quickstep": [3, 3], "Arcane": [0, 8], "Stormcaller": [6, 5], "Phantom": [4, 4], "Sunflare": [3, 12],
-	"Snowfall": [5, 6], "Bubbles": [5, 3], "Fireflies": [5, 4], "Blood Moon": [4, 1], "Coldfire Spirits": [2, 1],
+	"Hourglass": [3, 3], "Grimoire": [0, 8], "Stormcaller": [6, 5], "Phantom": [4, 4], "Laurel": [3, 12],
+	"Lucky Clover": [5, 6], "Bubbles": [5, 3], "Fireflies": [5, 4], "Blood Moon": [4, 1], "Coldfire Lanterns": [2, 1],
 	"Golden Souls": [6, 9], "Comet": [2, 5], "Bone King Comet": [1, 3],
 	"Snow Globe": [7, 6], "Polar Night": [8, 4], "Bone Chain": [5, 14],
 }
@@ -55,8 +55,8 @@ static var _weapon_mats := {}
 ## 11 snow globe, 12 skull, 13 soul flame, 14 cloud, 15 paw, 16 crown, 17 bone.
 const EMBLEMS := {
 	"Nightlord": [3, 6], "Lionheart": [15, 6], "Worldbreaker": [6, 6], "Starsage": [9, 5], "Gaoler": [10, 5],
-	"Blood Moon": [4, 5], "Snow Globe": [11, 5], "Polar Night": [8, 5], "Snowfall": [7, 6], "Bubbles": [5, 6],
-	"Phantom": [13, 5], "Golden Souls": [12, 6], "Coldfire Spirits": [2, 5], "Stormcaller": [14, 5],
+	"Blood Moon": [4, 5], "Snow Globe": [11, 5], "Polar Night": [8, 5], "Bubbles": [5, 6],
+	"Phantom": [13, 5], "Golden Souls": [12, 6], "Coldfire Lanterns": [2, 5], "Stormcaller": [14, 5],
 	"Crypt King": [16, 6], "Bone Chain": [17, 6],
 }
 const EMBLEM_R := 1.3   # (the plane's half size, m; its band from 0.91 to 1.28 m, the glow ring is at 0.82)
@@ -552,7 +552,13 @@ class WispRing extends Node3D:
 		for c in get_children():
 			var n := c as Node3D
 			var f := float(n.get_meta("phase", 0.0))
-			n.scale = Vector3(1.0 - 0.06 * sin(_t * 7.0 + f), 1.0 + 0.1 * sin(_t * 9.0 + f), 1.0) * float(n.get_meta("size", 1.0))
+			var flick := Vector3(1.0 - 0.06 * sin(_t * 7.0 + f), 1.0 + 0.1 * sin(_t * 9.0 + f), 1.0)
+			var flame := n.get_node_or_null("Flame") as Node3D
+			if flame != null:   # (Dec 13 fix 5: the flame flickers inside its lantern, the iron holds still)
+				flame.scale = flick
+				n.scale = Vector3.ONE * float(n.get_meta("size", 1.0))
+			else:
+				n.scale = flick * float(n.get_meta("size", 1.0))
 			n.position.y = float(n.get_meta("h", 1.0)) + 0.1 * sin(_t * 1.7 + f)
 			if cam:
 				var to := cam.global_position - n.global_position
@@ -666,7 +672,10 @@ static func _wisp(col: Color) -> Node3D:
 		eye.albedo_color = Color(0.03, 0.06, 0.14)
 		_wisp_mats[key] = [outer, heart, eye]
 	var mats: Array = _wisp_mats[key]
+	var root := Node3D.new()
 	var n := Node3D.new()
+	n.name = "Flame"
+	root.add_child(n)
 	# the flame: a round body, then three smaller balls drawn up and leaning into a tip
 	var body := U.sphere(n, 0.17, mats[0], Vector3.ZERO)
 	body.scale = Vector3(1.0, 1.1, 0.8)
@@ -680,7 +689,56 @@ static func _wisp(col: Color) -> Node3D:
 		e.scale = Vector3(1.0, 1.5, 0.4)
 	for c in n.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return n
+	_lantern(root)
+	return root
+
+
+## Dec 13 aura fix 5 (8 critics: "two ghosts", Phantom's souls and these flame-spirits): the
+## coldfire burns in iron lanterns, a base and a cap on four bars and a ring to hang it by.
+static var _iron: StandardMaterial3D
+static func _lantern(root: Node3D) -> void:
+	if _iron == null:
+		_iron = StandardMaterial3D.new()
+		_iron.albedo_color = Color(0.16, 0.15, 0.18)
+		_iron.metallic = 0.6
+		_iron.roughness = 0.45
+		_iron.emission_enabled = true
+		_iron.emission = Color(0.16, 0.26, 0.38)   # (lit a little by its own fire: never a black hole)
+	var cage := Node3D.new()
+	cage.name = "Lantern"
+	root.add_child(cage)
+	# open square frames top and bottom (seen from above a solid lid hid the fire: a dark box)
+	for y in [-0.22, 0.55]:
+		for k in 4:
+			var bar := U.box(cage, Vector3(0.42, 0.035, 0.035), _iron, Vector3.ZERO)
+			bar.rotation.y = PI / 2.0 * k
+			bar.position = Vector3(0.19 * sin(PI / 2.0 * k), y, 0.19 * cos(PI / 2.0 * k))
+	U.box(cage, Vector3(0.3, 0.03, 0.3), _iron, Vector3(0, -0.23, 0))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			U.box(cage, Vector3(0.035, 0.8, 0.035), _iron, Vector3(sx * 0.19, 0.17, sz * 0.19))
+	var roof := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.02
+	cone.bottom_radius = 0.13
+	cone.height = 0.12
+	cone.radial_segments = 4
+	roof.mesh = cone
+	roof.material_override = _iron
+	roof.rotation.y = PI / 4.0
+	roof.position = Vector3(0, 0.62, 0)
+	cage.add_child(roof)
+	var ring := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.045
+	tor.outer_radius = 0.075
+	ring.mesh = tor
+	ring.material_override = _iron
+	ring.rotation.x = PI / 2.0
+	ring.position = Vector3(0, 0.74, 0)
+	cage.add_child(ring)
+	for c in cage.get_children():
+		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The Snow Globe aura on the pedestal (version 244): the hero stands inside a glass dome
@@ -790,7 +848,7 @@ static func shell_for(aura: Dictionary) -> Array:
 		kind = 2
 	elif motif in ["storm", "quick"]:
 		kind = 3
-	elif motif in ["motes", "regal", "snow", "souls", "skulls", "bubbles", "sun"]:
+	elif motif in ["motes", "regal", "snow", "clover", "souls", "skulls", "bubbles", "sun", "laurel"]:
 		kind = 1
 	return [1.0, kind]
 
