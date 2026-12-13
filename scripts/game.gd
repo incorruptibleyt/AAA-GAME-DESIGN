@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11ze"
+const BUILD := "2026-12-11zf"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -336,6 +336,9 @@ var _room_rng := RandomNumberGenerator.new()
 ## (the rival, the clock, surges, the result). The clock (Race.Clock) runs on real time from
 ## GO (_race_live) to the finish, also over the blessing cards and the pause menu.
 var race := false
+## Round-6 fix 6: the light event (light_events.gd) whose rules this run plays, -1 if none.
+var light := -1
+var _light_requested := false
 var _race_requested := false
 var _race: Race.Match
 var _race_clock: Race.Clock
@@ -1144,6 +1147,12 @@ func _setup() -> void:
 	hud.quick_pressed.connect(start_quick)   # version 310
 	hud.today_chest_pressed.connect(open_today_chest)   # version 311
 	hud.today_go.connect(_today_go)   # round-6 fix 6: a mode goal's GO
+	hud.light_run.connect(func():   # round-6 fix 6: PLAY on a light event's screen
+		if state == State.TITLE and LightEvents.live():
+			_light_requested = true
+			hud.show_light(false)
+			_on_play_pressed())
+	hud.light_claim.connect(_claim_light)
 	hud.hero_trial.connect(_try_hero)
 	hud.share_pressed.connect(_share)
 	hud.loop_deeper.connect(_open_omens)
@@ -1603,6 +1612,9 @@ func _notification(what: int) -> void:
 			return
 		if hud.records_visible():
 			hud.show_records(false)
+			return
+		if hud.light_visible():
+			hud.show_light(false)
 			return
 		if hud.today_visible():
 			hud.show_today(false)   # version 311
@@ -4226,6 +4238,10 @@ func _start_run() -> void:
 	if race:
 		event = ""
 		_daily_date = _race.date   # the race's seed: the same rooms, cards and doors for both
+	var le := LightEvents.current()
+	light = int(le.n) if _light_requested and not le.is_empty() and not first_run and not daily \
+			and event == "" and not race and not _side_run() else -1
+	_light_requested = false
 	_run_hero_id = ""
 	if daily:
 		_begin_daily()
@@ -4401,6 +4417,8 @@ func _pick_curses() -> void:
 		curses = []
 	elif daily:
 		curses = Curses.daily_rules(_daily_date)
+	elif light >= 0:
+		curses = LightEvents.rules(LightEvents.get_n(light))   # round-6 fix 6: the light event's rules
 	else:
 		curses = Curses.chosen(_load_save(), Store.owned())
 	_update_score_mult()
@@ -4424,6 +4442,8 @@ func _mode_banner() -> void:
 	elif daily:
 		hud.tip("DAILY CRYPT #%d%s  ·  Score x%s\n%s" % [Curses.day_number(_daily_date), "  ·  Practice" if _daily_practice else "",
 			_mult_text(_score_mult), Curses.names(curses)], 5.0, 1.8)
+	elif light >= 0:   # round-6 fix 6
+		hud.tip("%s  ·  one-week event\n%s" % [LightEvents.name_of(light), Curses.names(curses)], 5.0, 1.8)
 	elif not curses.is_empty():
 		var others := curses.filter(func(c): return c != "heroic")
 		hud.tip("%sCURSE LEVEL %d  ·  Score x%s\n%s" % ["HEROIC  ·  " if curses.has("heroic") else "", Curses.level_of(curses), _mult_text(_score_mult),
@@ -4504,8 +4524,10 @@ func _report_room_done(label: String) -> void:
 		Today.add("rooms")   # version 311
 		if daily:
 			Today.add("daily")   # round-6 fix 6: the day's mode goal
-		if event != "":
+		if event != "" or light >= 0:
 			Today.add("event")
+		if light >= 0:
+			LightEvents.pending += 1   # round-6 fix 6: the light event's road
 	_rep.chains.append(_rep.room_chain)
 
 
@@ -4771,6 +4793,8 @@ func _restart() -> void:
 	_count_button_names()
 	if event != "" and not Events.active():
 		event = ""   # the event ended while on the end screen: a normal run
+	if light >= 0 and not LightEvents.live_n(light):
+		light = -1   # (round-6 fix 6: a light event that ended: a normal run, its own curses)
 	_event_done = false
 	if daily and _daily_date != Curses.today():
 		# A new day started while on the end screen: retry on today's Daily Crypt.
@@ -4969,6 +4993,7 @@ func _back_to_title(keep_run := false) -> void:
 	daily = false
 	_daily_done = false
 	event = ""
+	light = -1
 	_event_done = false
 	race = false
 	dive = false
@@ -5356,9 +5381,43 @@ func _today_go(id: String) -> void:
 		"race":
 			_open_race()
 		"event":
-			_open_event()
+			if Events.active():
+				_open_event()
+			else:
+				_open_light()
 		"quick":
 			start_quick()
+
+
+## Round-6 fix 6: a light event's screen (its title chip, or GO on its Today goal).
+func _open_light() -> void:
+	if state != State.TITLE or (LightEvents.current().is_empty() and LightEvents.coming().is_empty()):
+		return
+	hud.show_light(true)
+
+
+## Claims step `i` of the light event's road.
+func _claim_light(i: int) -> void:
+	var e := LightEvents.current()
+	var cfg := _load_save()
+	var got := LightEvents.claim(cfg, e, i)
+	if got.is_empty():
+		return
+	coins += int(got.get("coins", 0))
+	cfg.set_value("stats", "coins", coins)
+	write_save(cfg)
+	hud.set_coins(coins)
+	hud.set_drops(Drops.waiting(cfg))
+	Sfx.play("coin" if str(got.kind) == "coins" else "victory", 1.1)
+	match str(got.kind):
+		"coins":
+			hud.banner(("You have that look: +%d coins instead" if got.get("had", false) else "+%d coins") % int(got.coins), Hud.GOLD)
+		"drop":
+			hud.banner("+%d Bone Drop%s: open %s in REWARDS" % [int(got.n), "" if int(got.n) == 1 else "s", "it" if int(got.n) == 1 else "them"], Hud.GOLD)
+		"look":
+			hud.banner("NEW LOOK: %s!  Wear it in Style." % LightEvents.look_label(cfg, e), Hud.GOLD)
+	print("[light] claimed step %d of %s: %s" % [i + 1, str(e.name), str(got)])
+	hud.refresh_light()
 
 
 ## Round-6 fix 6 ("reasons to come back"): the reminders question at a happy moment, right
@@ -5943,6 +6002,7 @@ func _checkpoint(next_floor := false, loop_end := false) -> void:
 		"door": _door.duplicate() if not (next_floor or loop_end) or _door.get("kind", "") == "path" else {},
 		"curse": "" if next_floor or loop_end else _curse_omen,
 		"event": event, "event_id": str(Events.current().get("id", "")) if event != "" else "",
+		"light": light,   # round-6 fix 6
 		# version 211: the softer floor 2 after the tutorial, and its gifts' banner, survive CONTINUE
 		"after_tutorial": _after_tutorial, "gifts": _gift_names.duplicate(),
 		# hard-pass fix 3a: saved at a floor's end (nothing in it to play again), not inside one
@@ -6030,6 +6090,7 @@ func _continue_run() -> void:
 	_kills = int(s.kills)
 	_run_time = float(s.time)
 	curses = (s.curses as Array).duplicate()
+	light = int(s.get("light", -1))   # (round-6 fix 6: its rules are the curses just above)
 	daily = bool(s.daily)
 	_daily_date = str(s.daily_date)
 	_daily_practice = bool(s.practice)
@@ -7183,7 +7244,7 @@ func _win() -> void:
 		cfg.set_value(Race.SECTION, "told", true)
 	# Curse mastery: beating the floor 5 boss (or a deeper one) at a Curse Level.
 	var rewards := []
-	if not daily and event == "" and floor_num >= Store.FREE_FLOORS and Curses.level_of(curses) > 0 and hero:
+	if not daily and event == "" and light < 0 and floor_num >= Store.FREE_FLOORS and Curses.level_of(curses) > 0 and hero:
 		rewards = Curses.record_mastery(cfg, hero.hero_id, Curses.level_of(curses))
 	write_save(cfg)
 	# Version 688 (12-critic review of 686, fix 1: "merge the victory and the drop"): the Bone
@@ -7857,8 +7918,10 @@ func _settle_events() -> void:
 
 
 func _open_event() -> void:
-	if state == State.TITLE and (Events.active() or not Events.coming().is_empty()):
+	if state == State.TITLE and (Events.active() or (not Events.coming().is_empty() and not LightEvents.live())):
 		hud.show_event(true)
+	else:
+		_open_light()   # (round-6 fix 6: between the big events the title's event chip is the light event's)
 
 
 ## Claims event road step `i` (events.gd), like the Bone Road's.
@@ -8368,6 +8431,7 @@ func _flush_feats(cfg: ConfigFile) -> void:
 func _save_coins() -> void:
 	var cfg := _load_save()
 	_bank_today(cfg)   # version 311: before the coins, which a finished goal adds to
+	LightEvents.bank(cfg, light)
 	cfg.set_value("stats", "coins", coins)
 	_flush_feats(cfg)
 	BoneRoad.add(cfg, _road_unsaved)
@@ -10233,7 +10297,7 @@ func _save_score(cfg: ConfigFile) -> int:
 	var best := int(cfg.get_value("stats", "best_score", 0))
 	if _side_run():
 		return best   # version 280: the Free Dive's score is no best and goes on no board (v310: nor Quick Play's)
-	if event == "" and not first_run:
+	if event == "" and light < 0 and not first_run:   # (round-6 fix 6: a light event's rules make no board score)
 		_submit_score("best")
 	if score > best:
 		cfg.set_value("stats", "best_score", score)
@@ -10254,7 +10318,7 @@ func _save_best(cfg: ConfigFile, room_reached: int) -> void:
 	if floor_num > int(cfg.get_value("stats", "best_floor", 1)):
 		cfg.set_value("stats", "best_floor", floor_num)
 	# (759 review fix 4) each hero's own bests, for RECORDS > YOUR HEROES
-	if hero and not first_run and event == "" and not daily:
+	if hero and not first_run and event == "" and light < 0 and not daily:
 		var id := hero.hero_id
 		cfg.set_value(RECORDS, "floor_" + id, maxi(int(cfg.get_value(RECORDS, "floor_" + id, 0)), floor_num))
 		cfg.set_value(RECORDS, "score_" + id, maxi(int(cfg.get_value(RECORDS, "score_" + id, 0)), score))

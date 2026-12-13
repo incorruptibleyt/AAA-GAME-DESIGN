@@ -123,6 +123,22 @@ static func build(cfg: ConfigFile, now: int) -> Array:
 			var at := _awake(start + (int(n[0]) - 1) * 86400)
 			if at > now + 600 and at < now + EVENT_AHEAD * 86400:
 				by_day[_local_day(at)] = {"at": at, "title": n[1], "text": n[2]}
+	# 1b. (round-6 fix 6) the light events between the big ones: their first and last days,
+	# where no big event's note is on that day already.
+	var ln := maxi(0, (now - Events._unix(LightEvents.FIRST)) / (LightEvents.EVERY * 86400))
+	for n in range(ln, ln + 2):
+		var le := LightEvents.get_n(n)
+		if LightEvents.big_on(str(le.start)):
+			continue
+		var lstart := Events._unix(str(le.start)) + Curses.DAY_START_HOURS * 3600
+		var lk: Array = le.look
+		var lnotes := [[1, "%s begins: a one-week event" % LightEvents.title(le),
+				"New rules on every run you start from it, and a road of coins, Bone Drops and the %s." % HeroStyle.item_label(Heroes.selected(cfg), str(lk[0]), str(lk[1]))],
+			[LightEvents.DAYS, "%s ends today" % LightEvents.title(le), "Clear rooms with its rules and claim the road's prizes before it ends."]]
+		for nn: Array in lnotes:
+			var lat := _awake(lstart + (int(nn[0]) - 1) * 86400)
+			if lat > now + 600 and lat < now + EVENT_AHEAD * 86400 and not by_day.has(_local_day(lat)):
+				by_day[_local_day(lat)] = {"at": lat, "title": nn[1], "text": nn[2]}
 	# 2. (Archero 2 review fix 3) one Daily short of the Week Chest, while today's can still open it.
 	if Curses.official_open(cfg) and not Curses.official_used(cfg) and not WeekChest.opened(cfg) and WeekChest.count(cfg) == WeekChest.NEED - 1:
 		var wat := _local_at(now, 0, STREAK_HOUR)

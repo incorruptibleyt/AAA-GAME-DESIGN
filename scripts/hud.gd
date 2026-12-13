@@ -45,6 +45,8 @@ signal start_floor_pressed   # version 309: the title's start-floor button
 signal quick_pressed   # version 310: the title's QUICK PLAY button
 signal today_chest_pressed   # version 311: OPEN THE CHEST on TODAY'S GOALS
 signal today_go(id: String)   # round-6 fix 6: GO on the day's mode goal
+signal light_run   # round-6 fix 6: PLAY on a light event's screen
+signal light_claim(index: int)
 signal music_toggled(on: bool)
 signal sounds_toggled(on: bool)
 signal graphics_toggled(level: int)
@@ -542,6 +544,16 @@ var _title_lowrow: Array = []   # v623: PASS, HEROES, ARMORY, MODES
 var _rw_today: Button
 var _rw_today_sub: Label
 var _today_box: Control
+var _light_box: Control   # round-6 fix 6: a light event's screen
+var _light_title: Label
+var _light_when: Label
+var _light_story: Label
+var _light_rules: VBoxContainer
+var _light_count: Label
+var _light_bar: ProgressBar
+var _light_steps: VBoxContainer
+var _light_play: Button
+var _light_scroll: ScrollContainer
 var _today_rows: VBoxContainer
 var _today_chest: Button
 var _today_chest_note: Label
@@ -643,6 +655,7 @@ func _ready() -> void:
 	_build_modes()
 	_build_records()
 	_build_today()
+	_build_light()
 	_build_armory()
 	_build_heroes()
 	_event = EventScreen.new()
@@ -6344,7 +6357,7 @@ func _overlay_open() -> bool:
 	return _cards_box.visible or _doors_box.visible or _title_box.visible or _end_box.visible or _pause_box.visible or _armory_box.visible or _pass_box.visible \
 		or _daily_box.visible or _omen_box.visible or _ask_box.visible or _rem_box.visible or _modes_box.visible or _heroes_box.visible \
 		or _fb_box.visible or _records_box.visible or (_today_box != null and _today_box.visible) or _drops.visible or _road.visible or _mastery.visible or _style.visible \
-		or _rewards_box.visible or _feats.visible or _event.visible or _splash.visible or _leaders.visible or race_screen.visible
+		or _rewards_box.visible or _feats.visible or _event.visible or _splash.visible or _leaders.visible or race_screen.visible or light_visible()
 
 
 func _input(event: InputEvent) -> void:
@@ -6617,7 +6630,7 @@ func _process(delta: float) -> void:
 	if _title_box.visible:
 		_title_box.get_child(0).visible = not (_modes_box.visible or _daily_box.visible or _armory_box.visible \
 			or _pass_box.visible or _heroes_box.visible or _records_box.visible or _omen_box.visible or _drops.visible or _road.visible \
-			or _event.visible or _splash.visible or _leaders.visible or (_settings_only and _pause_box.visible))
+			or _event.visible or _splash.visible or _leaders.visible or light_visible() or (_settings_only and _pause_box.visible))
 		# v375: the PASS button is lifted over the event strip (z 1), which also lifted it
 		# over a screen opened straight over the title (Rewards, Today's Goals, Mastery).
 		if is_instance_valid(_title_pass_row):
@@ -11355,7 +11368,7 @@ func covers_world() -> bool:
 			or (_rewards_box != null and _rewards_box.visible) or _armory_box.visible or _records_box.visible or (_today_box != null and _today_box.visible) \
 			or _pass_box.visible or _modes_box.visible or _daily_box.visible or _omen_box.visible \
 			or _fb_box.visible or _road.visible or _ask_box.visible or _rem_box.visible or _event.visible or _splash.visible \
-			or (_leaders != null and _leaders.visible)
+			or (_leaders != null and _leaders.visible) or light_visible()
 
 
 func feats_visible() -> bool:
@@ -12480,7 +12493,10 @@ func refresh_event_banner() -> void:
 	var e := Events.current()
 	var live := not e.is_empty()
 	if not live:
-		e = Events.coming()
+		e = {} if LightEvents.live() else Events.coming()   # (a light event on now beats a big one's tease)
+	if e.is_empty():   # (round-6 fix 6: between the big events, the light event's chip)
+		_light_chip()
+		return
 	# version 212 (critic fix #2): events from the end of the tutorial (was run 3), so a
 	# player who installs because of an event finds it. Version 306 (player panel fix 1):
 	# back to run 3; a new player's first titles were an event banner and a splash on top of
@@ -12511,7 +12527,231 @@ func refresh_event_banner() -> void:
 	else:
 		badge = "SOON"
 		sub = "Begins in %s" % Events.time_text(Events.seconds_left(e))
+	_title_event.set_light(Color(0, 0, 0, 0))
 	_title_event.set_info(str(e.name), sub, badge, live and Events.eclipse(e))
+
+
+## Round-6 fix 6: the title's event chip for a light event: its name and days left, CLAIM!
+## when a road step waits; "SOON" with the days to go between two of them.
+func _light_chip() -> void:
+	var le := LightEvents.current()
+	var live := not le.is_empty()
+	if not live:
+		le = LightEvents.coming()
+	if le.is_empty() or Game.unlock_stage() < Game.CALM_RUNS:
+		_title_event.visible = false
+		return
+	_title_event.visible = true
+	var badge := "SOON"
+	var sub := "Begins in %s" % Events.time_text(LightEvents.seconds_left(le))
+	if live:
+		badge = "CLAIM!" if LightEvents.ready_count(Game._load_save(), le) > 0 else "1 WEEK"
+		sub = "Ends in %s" % Events.time_text(LightEvents.seconds_left(le))
+	_title_event.set_light(le.color as Color, str((le.rules as Array)[0]))
+	_title_event.set_info(str(le.name), sub, badge, false)
+
+
+# ---------------------------------------------------------------- light events (round-6 fix 6)
+
+func _build_light() -> void:
+	_light_box = overlay(Color(0.03, 0.02, 0.05, 1.0), "hall")
+	add_child(_light_box)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.offset_left = 28
+	col.offset_right = -28
+	col.add_theme_constant_override("separation", 10)
+	_light_box.add_child(col)
+	_light_title = label("EVENT", 46, GOLD)
+	col.add_child(_light_title)
+	_light_when = label("", 18, Color(0.8, 0.78, 0.85))
+	col.add_child(_light_when)
+	var scroll := ScrollContainer.new()
+	_light_scroll = scroll
+	col.add_child(scroll_window(scroll))
+	var inner := VBoxContainer.new()
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_theme_constant_override("separation", 10)
+	scroll.add_child(inner)
+	_light_story = label("", 19, Color(0.95, 0.93, 1.0))
+	inner.add_child(_light_story)
+	var rh := label("THIS WEEK'S RULES, ON FOR EVERY RUN YOU START HERE", 15, GOLD)
+	inner.add_child(rh)
+	_light_rules = VBoxContainer.new()
+	_light_rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_light_rules.add_theme_constant_override("separation", 6)
+	inner.add_child(_light_rules)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 4)
+	inner.add_child(gap)
+	inner.add_child(label("EVENT ROAD", 15, GOLD))
+	_light_count = label("", 18, Color(0.95, 0.93, 1.0))
+	inner.add_child(_light_count)
+	_light_bar = ProgressBar.new()
+	_light_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_light_bar.show_percentage = false
+	_light_bar.custom_minimum_size = Vector2(0, 14)
+	var back_sb := StyleBoxFlat.new()
+	back_sb.bg_color = Color(0.0, 0.0, 0.0, 0.5)
+	back_sb.set_corner_radius_all(7)
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = Color(1.0, 0.75, 0.25)
+	fill_sb.set_corner_radius_all(7)
+	_light_bar.add_theme_stylebox_override("background", back_sb)
+	_light_bar.add_theme_stylebox_override("fill", fill_sb)
+	inner.add_child(_light_bar)
+	_light_steps = VBoxContainer.new()
+	_light_steps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_light_steps.add_theme_constant_override("separation", 8)
+	inner.add_child(_light_steps)
+	_light_play = button("PLAY WITH THESE RULES", 26, Color(0.12, 0.3, 0.16, 0.97), Color(0.6, 1.0, 0.65))
+	_light_play.custom_minimum_size = Vector2(460, 82)
+	_light_play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_light_play.pressed.connect(func(): light_run.emit())
+	col.add_child(_light_play)
+	var back := button("BACK", 26)
+	back.pressed.connect(func(): show_light(false))
+	_frame(_light_box, col, back)
+	_light_box.visible = false
+
+
+func show_light(v: bool) -> void:
+	if v:
+		Sfx.play("click")
+		refresh_light()
+		_light_scroll.scroll_vertical = 0
+		_light_to_claim.call_deferred()
+	_light_box.visible = v
+	if not v and _title_box.visible:
+		refresh_event_banner()
+
+
+## A prize waiting on the road: the list opens scrolled down to its CLAIM (the rules above it
+## are what a returning player has read already).
+func _light_to_claim() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not light_visible():
+		return
+	for b in _light_steps.find_children("*", "Button", true, false):
+		if (b as Button).text == "CLAIM":
+			_light_scroll.scroll_vertical = maxi(0, int(_light_count.position.y) - 44)   # the road from its heading
+			_light_scroll.ensure_control_visible(b.get_parent().get_parent() as Control)
+			return
+
+
+func light_visible() -> bool:
+	return _light_box != null and _light_box.visible
+
+
+## The event's name, its days left, its story, its four rules and its road.
+func refresh_light() -> void:
+	var cfg := Game._load_save()
+	var le := LightEvents.current()
+	var live := not le.is_empty()
+	if not live:
+		le = LightEvents.coming()
+	if le.is_empty():
+		return
+	_light_title.text = str(le.name)
+	_light_title.label_settings.font_color = (le.color as Color).lerp(GOLD, 0.35)
+	_light_when.text = ("One-week event  ·  ends in %s" if live else "One-week event  ·  begins in %s") % Events.time_text(LightEvents.seconds_left(le))
+	_light_story.text = no_widow(str(le.story))
+	for c in _light_rules.get_children():
+		_light_rules.remove_child(c)
+		c.queue_free()
+	for id: String in LightEvents.rules(le):
+		var r := Curses.get_curse(id)
+		_light_rules.add_child(_rule_row({"id": id, "title": r.title, "text": Curses.words(r), "kind": r.get("kind", "harm")}))
+	var n := int(le.n)
+	var have := LightEvents.rooms(cfg, n)
+	var top := int(LightEvents.STEPS[LightEvents.STEPS.size() - 1].at)
+	_light_count.text = "Rooms cleared with these rules: %d / %d" % [mini(have, top), top]
+	_light_bar.max_value = float(top)
+	_light_bar.value = float(mini(have, top))
+	for c in _light_steps.get_children():   # (CLAIM's own press is still running: freed after it)
+		_light_steps.remove_child(c)
+		c.queue_free()
+	var got := LightEvents.claimed(cfg, n)
+	for i in LightEvents.STEPS.size():
+		_light_steps.add_child(_light_step(cfg, le, i, have, got.has(i), live))
+	_light_play.disabled = not live
+	_light_play.text = "PLAY WITH THESE RULES" if live else "BEGINS IN " + Events.time_text(LightEvents.seconds_left(le)).to_upper()
+
+
+func _light_step(cfg: ConfigFile, le: Dictionary, i: int, have: int, claimed: bool, live: bool) -> Control:
+	var st: Dictionary = LightEvents.STEPS[i]
+	var reached := have >= int(st.at)
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.16, 0.09, 0.97) if claimed else Color(0.1, 0.08, 0.13, 0.95)
+	sb.border_color = Color(0.5, 1.0, 0.6, 0.85) if claimed else (Color(GOLD, 0.9) if reached else Color(GOLD, 0.35))
+	sb.set_border_width_all(3 if reached and not claimed else 2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	panel.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 12)
+	panel.add_child(h)
+	var what := ""
+	match str(st.kind):
+		"coins":
+			h.add_child(LookShots.prize_rect("coins", 64, not reached))
+			what = "%s coins" % thousands(int(st.n))
+		"drop":
+			h.add_child(LookShots.prize_rect("drop", 64, not reached))
+			what = "Bone Drop"
+		_:
+			var lk: Array = le.look
+			var pic := TextureRect.new()
+			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pic.custom_minimum_size = Vector2(64, 64)
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			pic.material = HeroStage._see_through()
+			LookShots.want(Heroes.selected(cfg), str(lk[0]), str(lk[1]), func(t: Texture2D) -> void:
+				if is_instance_valid(pic):
+					pic.texture = t)
+			h.add_child(pic)
+			what = LightEvents.look_label(cfg, le)
+			if LightEvents.look_owned(cfg, le) and not claimed:
+				what += " (found: %d coins)" % LightEvents.LOOK_COINS
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", -2)
+	h.add_child(words)
+	var top := label(what, 20, Color(0.6, 1.0, 0.65) if claimed else Color(0.95, 0.93, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
+	words.add_child(top)
+	var sub := label("%d rooms" % int(st.at), 16, Color(0.75, 0.72, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
+	sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+	words.add_child(sub)
+	if claimed:
+		var done := label("CLAIMED", 17, Color(0.6, 1.0, 0.65))
+		done.autowrap_mode = TextServer.AUTOWRAP_OFF
+		done.custom_minimum_size.x = 120
+		h.add_child(done)
+	elif reached and live:
+		var b := button("CLAIM", 20, Color(0.3, 0.2, 0.06, 0.97), GOLD)
+		b.custom_minimum_size = Vector2(120, 50)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.pressed.connect(func(): light_claim.emit(i), CONNECT_DEFERRED)
+		h.add_child(b)
+	else:
+		var left := label("%d / %d" % [mini(have, int(st.at)), int(st.at)], 17, Color(0.75, 0.72, 0.8))
+		left.autowrap_mode = TextServer.AUTOWRAP_OFF
+		left.custom_minimum_size.x = 120
+		h.add_child(left)
+	return panel
 
 
 func show_event(v: bool) -> void:

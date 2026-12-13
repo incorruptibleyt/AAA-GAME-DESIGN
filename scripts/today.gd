@@ -159,7 +159,9 @@ static func text_of(id: String, need: int) -> String:
 		return str(g.text) % str(snappedf(need / 10.0, 0.1))
 	if id == "event":
 		var e := Events.current()
-		return str(g.text) % [need, str(e.name).capitalize() if not e.is_empty() else "the event"]
+		var le := LightEvents.current()
+		var nm := str(e.name).capitalize() if not e.is_empty() else (LightEvents.title(le) if not le.is_empty() else "the event")
+		return str(g.text) % [need, nm]
 	if need == 1 and g.has("one"):
 		return str(g.one)
 	return str(g.text) % need
@@ -167,7 +169,7 @@ static func text_of(id: String, need: int) -> String:
 
 ## A mode goal's mode is open to this player (round-6 fix 6): Quick Play from the second run,
 ## the Daily Crypt once MODES opens (or with the Pass), the Crypt Race once it unlocks, the
-## event's run while an event is on and the calm first runs are past.
+## event's run (big or light) while an event is on and the calm first runs are past.
 static func mode_open(id: String, cfg: ConfigFile) -> bool:
 	if Game.first_run_pending():
 		return false
@@ -178,8 +180,8 @@ static func mode_open(id: String, cfg: ConfigFile) -> bool:
 			return Game.unlock_stage(cfg) >= 3 or Store.owned(cfg)
 		"race":
 			return Race.unlocked(cfg)
-		"event":
-			return Events.active() and Game.unlock_stage(cfg) >= Game.CALM_RUNS
+		"event":   # a big event's run, or a light event's rules (light_events.gd)
+			return (Events.active() or LightEvents.live()) and Game.unlock_stage(cfg) >= Game.CALM_RUNS
 	return false
 
 

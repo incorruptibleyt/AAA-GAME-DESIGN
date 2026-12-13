@@ -442,6 +442,9 @@ class Banner extends Button:
 	var _t := 0.0
 	var hot := false
 	var _slim := false
+	## Round-6 fix 6: a light event's colour (alpha 0: the big event's palette and moon).
+	var _tint := Color(0, 0, 0, 0)
+	var _icon: BlessingIcon
 
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
@@ -537,6 +540,31 @@ class Banner extends Button:
 			l.label_settings.font_size = fs
 
 	## `sub`: the line under the name ("Ends in 6d 4h"); `badge`: a gold tag ("CLAIM!", "2X").
+	## Round-6 fix 6: the chip of a light event (its colour, one of its rules' pictures in
+	## place of the moon), or back to the big event's look with `col` alpha 0.
+	func set_light(col: Color, rule := "") -> void:
+		_tint = col
+		var on := col.a > 0.0
+		_moon.visible = not on
+		if on and _icon == null:
+			_icon = BlessingIcon.new()
+			_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(_icon)
+		if _icon != null:
+			_icon.visible = on
+		if on:
+			_icon.zoom = _moon.size.x / 64.0 * 0.86
+			_icon.position = _moon.position + _moon.size * 0.07
+			_icon.show_icon("c_" + rule, "bone", col)
+			_name.label_settings.font_color = col.lerp(Color.WHITE, 0.55)
+			_name.label_settings.outline_color = Color(col.darkened(0.88), 1.0)
+			_sub.label_settings.font_color = col.lerp(Color.WHITE, 0.35)
+		else:
+			_name.label_settings.font_color = Color(1.0, 0.86, 0.8) if not Events.frost() else Color(0.9, 0.97, 1.0)
+			_name.label_settings.outline_color = EventArt.c("ink")
+			_sub.label_settings.font_color = Color(1.0, 0.8, 0.62) if not Events.frost() else Color(0.78, 0.9, 1.0)
+		queue_redraw()
+
 	func set_info(title: String, sub: String, badge: String, eclipse: bool) -> void:
 		_name.text = title
 		_sub.text = sub
@@ -558,6 +586,8 @@ class Banner extends Button:
 		var glow := 0.5 + 0.5 * sin(_t * 2.4)
 		var sb := StyleBoxFlat.new()
 		var p := EventArt.pal()
+		if _tint.a > 0.0:   # (round-6 fix 6: a light event's own colours)
+			p = {"bg": _tint.darkened(0.86), "hot": _tint.lightened(0.3), "edge": _tint.darkened(0.3), "shadow": _tint}
 		sb.bg_color = Color(p.bg.r, p.bg.g, p.bg.b, 0.96)
 		sb.border_color = (p.hot as Color).lerp(Color.WHITE, 0.25 * glow) if hot else p.edge
 		sb.set_border_width_all(2 if _slim else 3)
