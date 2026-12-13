@@ -43,14 +43,16 @@ func _draw() -> void:
 	var lesson := Game.dash_lesson_active() or Game.dash_nudge_active()
 	var pulse := 1.0 + (0.12 * sin(Time.get_ticks_msec() * 0.02) if lesson else 0.0)
 	var col := Color(0.25, 0.62, 1.0)
-	Hud.draw_round_button(self, c, r * pulse, col, can_dash or lesson)
+	var sb := ShapeBatch.new(self)   # (round-6 fix 5: one draw, not about 30)
+	Hud.draw_round_button(sb, c, r * pulse, col, can_dash or lesson)
 	var charge := 1.0 - clampf(h._dash_cooldown / h.dash_cooldown_time, 0.0, 1.0)
 	if charge < 1.0:
-		draw_arc(c, r * pulse + 5.0, -PI / 2.0, -PI / 2.0 + TAU * charge, 40, Color(0.55, 0.85, 1.0), 5.0, true)
+		sb.draw_arc(c, r * pulse + 5.0, -PI / 2.0, -PI / 2.0 + TAU * charge, 40, Color(0.55, 0.85, 1.0), 5.0, true)
 	# Two chevrons pointing up: ">>" turned on its side, white with an ink edge.
 	var ink := Color.WHITE if can_dash or lesson else Color(0.6, 0.7, 0.85, 0.6)
 	for k in 2:
 		var y := c.y + 9.0 - k * 13.0
 		var pts := PackedVector2Array([Vector2(c.x - 12, y + 6), Vector2(c.x, y - 6), Vector2(c.x + 12, y + 6)])
-		draw_polyline(pts, Hud.INK, 9.0, true)
-		draw_polyline(pts, ink, 5.0, true)
+		sb.draw_polyline(pts, Hud.INK, 9.0, true)
+		sb.draw_polyline(pts, ink, 5.0, true)
+	sb.flush()

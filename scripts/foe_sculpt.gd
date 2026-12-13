@@ -137,6 +137,7 @@ static func forget() -> void:
 	CrowdVariety.forget()
 	PlaceDress.forget()
 	CharacterVisual.forget_foe_mats()
+	RoomBatch.forget()   # (round-6 fix 5: the shared room materials hold the place's pictures)
 
 
 static func dress_skel(skel: Skeleton3D, res: String) -> bool:

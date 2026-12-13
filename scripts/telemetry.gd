@@ -82,6 +82,9 @@ func _ready() -> void:
 	_http.request_completed.connect(_on_done)
 	add_child(_http)
 	_look_up_install()   # (before the error catcher: a Java hiccup here isn't a game error)
+	_crumb_read = FileAccess.get_file_as_string(CRUMB_FILE) if FileAccess.file_exists(CRUMB_FILE) else ""
+	if _crumbs_wanted():
+		_crumb_start()
 	if not active():
 		if "autoplay" in OS.get_cmdline_user_args():
 			_steps_begin()   # (printed, not sent: lets the robot check the steps)
@@ -274,7 +277,14 @@ func catch_error(text: String) -> void:
 	_mutex.unlock()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _crumb_thread != null:
+		_crumb_lock.lock()
+		_frames += 1
+		if Time.get_ticks_msec() > 2000:
+			_longest_ms = maxi(_longest_ms, roundi(delta * 1000.0))
+		_crumb_screen = Game.State.keys()[Game.state] if Game.state >= 0 and Game.state < Game.State.size() else "?"
+		_crumb_lock.unlock()
 	_retry_check()
 	if _errors.is_empty():
 		return
@@ -317,6 +327,9 @@ func session_open(open: bool) -> void:
 ## time without a crash, so the marker stays off; loading steps that finish in the background
 ## (note_spot) can't turn it back on until the player returns.
 func set_away(away: bool) -> void:
+	_crumb_lock.lock()
+	_crumb_away = Time.get_ticks_msec() / 1000.0 if away else -1.0
+	_crumb_lock.unlock()
 	_away = false
 	session_open(not away)
 	_away = away
@@ -328,7 +341,115 @@ func _check_last_session() -> void:
 	var cfg := Game._load_save()
 	if not bool(cfg.get_value("telemetry", "open", false)):
 		return
-	send("possible crash", "The game didn't close normally last time.\nLast seen: %s\n%s" % [cfg.get_value("telemetry", "where", "?"), _last_log()])
+	send("possible crash", "The game didn't close normally last time.\nLast seen: %s\n%s%s" % [cfg.get_value("telemetry", "where", "?"),
+		"Last notes: " + _crumb_read.strip_edges() + "\n" if _crumb_read.strip_edges() != "" else "", _last_log()])
+
+
+# ---------------------------------------------------------------- the last step
+
+## Round-6 fix 5 ("a 'last step' note"): a Galaxy S24+ closed twice at the title, 3 s and
+## 16 s after launch, and its reports could only say "loading 1/44": a crash, a freeze, or
+## the player swiping a slow launch away? With reports on, the game now keeps a tiny note on
+## the phone: the step it is in (when it began, whether it finished), the longest frame, and
+## whether it went to the background. For the first two minutes after launch, and whenever a
+## step is running or the frames stop, a helper thread rewrites it once a second, with how
+## long the frames have been stuck (the game's own loop can't write while it is frozen). The
+## next launch's "didn't close normally" report carries it: frames stuck for many seconds in
+## a step that never finished = it froze there; frames moving to the end = a crash, or
+## Android closing it.
+const CRUMB_FILE := "user://last_step.txt"
+const CRUMB_SECS := 120.0
+static var _crumb_lock := Mutex.new()
+static var _crumb_step := ""
+static var _crumb_from := 0.0
+static var _crumb_done := true
+static var _crumb_away := -1.0
+static var _crumb_screen := "TITLE"
+static var _frames := 0
+static var _longest_ms := 0
+var _crumb_thread: Thread
+var _crumb_quit := false
+var _crumb_read := ""   # the last session's note, read once at launch
+
+
+func _crumbs_wanted() -> bool:
+	return enabled()
+
+
+## The step the game is in now (Game.loading: "loading 3/44", "room change to 2: building";
+## "" = that step finished).
+static func crumb(step: String) -> void:
+	_crumb_lock.lock()
+	if step == "":
+		_crumb_done = true
+	else:
+		_crumb_step = step
+		_crumb_from = Time.get_ticks_msec() / 1000.0
+		_crumb_done = false
+	_crumb_lock.unlock()
+
+
+func _crumb_start() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CRUMB_FILE))
+	_crumb_thread = Thread.new()
+	_crumb_thread.start(_crumb_loop)
+
+
+func _crumb_loop() -> void:
+	var seen := -1
+	var stuck := 0
+	var quiet := false
+	while not _crumb_quit:
+		for i in 4:
+			if _crumb_quit:
+				return
+			OS.delay_msec(250)
+		var now := Time.get_ticks_msec() / 1000.0
+		_crumb_lock.lock()
+		var f := _frames
+		var step := _crumb_step
+		var from := _crumb_from
+		var done := _crumb_done
+		var away := _crumb_away
+		var screen := _crumb_screen
+		var longest := _longest_ms
+		_crumb_lock.unlock()
+		stuck = stuck + 1 if f == seen else 0
+		seen = f
+		var busy := not done or stuck > 0
+		if now > CRUMB_SECS and not busy:
+			if not quiet:
+				quiet = true
+				_crumb_write(_crumb_text(now, step, from, done, away, screen, longest, stuck) + " Notes paused (they resume while a step runs).")
+			continue
+		quiet = false
+		_crumb_write(_crumb_text(now, step, from, done, away, screen, longest, stuck))
+
+
+static func _crumb_text(now: float, step: String, from: float, done: bool, away: float, screen: String, longest: int, stuck: int) -> String:
+	var t := "%.0f s after launch, on %s." % [now, screen]
+	if step != "":
+		t += " Last step: %s, began at %.1f s, %s." % [step, from, "finished" if done else "NOT finished"]
+	t += " Frames %s." % ("moving" if stuck == 0 else "stuck for %d s" % stuck)
+	t += " Longest frame %d ms." % longest
+	if away >= 0.0:
+		t += " Went to the background at %.0f s." % away
+	return t
+
+
+func _crumb_write(text: String) -> void:
+	var f := FileAccess.open(CRUMB_FILE, FileAccess.WRITE)
+	if f:
+		f.store_string(text)
+		f.close()
+
+
+func _exit_tree() -> void:
+	if _crumb_thread != null:
+		_crumb_quit = true
+		_crumb_thread.wait_to_finish()
+		_crumb_thread = null
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CRUMB_FILE))   # (closed normally)
 
 
 ## The end of the previous session's log file, if Godot kept one.

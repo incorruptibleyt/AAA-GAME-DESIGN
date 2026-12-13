@@ -1139,7 +1139,8 @@ static func squash(b: Button) -> void:
 
 ## A chunky round button drawn on `c` (the DASH and special buttons): a darker lip under a
 ## coloured face, an ink edge and a shine on top. `lit` false draws it dark and quiet.
-static func draw_round_button(c: CanvasItem, centre: Vector2, r: float, face: Color, lit: bool) -> void:
+## (`c`: a CanvasItem or, round-6 fix 5, a ShapeBatch so the button is one draw.)
+static func draw_round_button(c: Variant, centre: Vector2, r: float, face: Color, lit: bool) -> void:
 	var f := face if lit else Color(0.16, 0.13, 0.22, 0.85)
 	var lip := f.darkened(0.45)
 	lip.a = f.a

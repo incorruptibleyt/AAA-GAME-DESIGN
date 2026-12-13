@@ -345,7 +345,11 @@ static func run(core := false, from := 0) -> bool:
 				continue
 			U.floor_quad(holder, Vector2(1, 1), Room._floor_material(Floors.THEMES[i]), spots[i] + Vector3(0, 0.02, 0.6))
 			# Each crypt's own walls (version 134).
-			U.box(holder, Vector3(0.6, 0.6, 0.6), Room._wall_material(Floors.THEMES[i], U.mat(Color.GRAY)), spots[i] + Vector3(0.6, 0.3, 0.6)))
+			U.box(holder, Vector3(0.6, 0.6, 0.6), Room._wall_material(Floors.THEMES[i], U.mat(Color.GRAY)), spots[i] + Vector3(0.6, 0.3, 0.6))
+		# (round-6 fix 5: the shader a room's merged still pieces share, both of its kinds)
+		var wm := RoomBatch.warm_materials()
+		for j in wm.size():
+			U.box(holder, Vector3(0.4, 0.4, 0.4), wm[j], spots[j] + Vector3(-0.6, 0.2, 0.6)))
 	if not core: steps.append(func():
 		var props := [Props._skull_pile(true), Props._skull_pile(false), Props._crystals(), Props._icicles(), Props._brazier(), Props._grate(),
 			Props._kelp_column(), Props._spout()]

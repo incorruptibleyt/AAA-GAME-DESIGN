@@ -29,6 +29,8 @@ var spawns: Array = []      # [{kind: String, pos: Vector3}]
 var belts: Array = []
 ## v632: the arcade along the bottom edge (NearDress), hidden while the title's camera stands in it.
 var near_frame: Node3D
+## Round-6 fix 5: the room's still pieces, drawn together (RoomBatch).
+var batch: RoomBatch
 var door_open := false
 ## The room's mood (room_mood.gd): "plain", "shaft", "circle", "treasure", "champion",
 ## "approach" or "boss". `torch_k` dims the torches (the boss approach burns them low).
@@ -55,6 +57,7 @@ static func build(parent: Node, layout: Array, label: String) -> Room:
 	NearDress.dress(room, layout)   # (v632: the near half's own things and light, and the frame along the bottom edge)
 	room._apply_low(not Game._high_graphics)
 	FloorShade.apply(room)   # (v681: the room's real shadows on Medium and Low)
+	room.batch = RoomBatch.build(room)   # (round-6 fix 5: the still pieces in a few draws)
 	return room
 
 
@@ -136,13 +139,14 @@ func tall_boxes() -> Array[AABB]:
 	_tall.clear()
 	var floor_y := global_position.y + 0.45
 	for c in get_children():
-		if c is Actor or not (c is Node3D) or not (c as Node3D).visible:
+		if c is Actor or c is RoomBatch or not (c is Node3D) or not (c as Node3D).visible:
 			continue
 		var list: Array[Node] = c.find_children("*", "GeometryInstance3D", true, false)
 		list.append(c)
 		for g in list:
 			var gi := g as GeometryInstance3D
-			if gi == null or not (gi.layers & 1) or not gi.is_visible_in_tree():
+			# (a piece drawn in a RoomBatch sits on no layer but still stands there)
+			if gi == null or not (gi.layers & 1 or gi.has_meta("batched")) or not gi.is_visible_in_tree():
 				continue
 			var mm: MultiMesh = (gi as MultiMeshInstance3D).multimesh if gi is MultiMeshInstance3D else null
 			if mm != null and mm.mesh != null and mm.visible_instance_count != 0 and mm.instance_count <= 96:
@@ -1864,6 +1868,7 @@ static func _wall_material(look: Dictionary, base: Material) -> Material:
 
 
 const WALL_CODE := """
+// batch-safe (round-6 fix 5: the pattern follows world position only, so RoomBatch may merge)
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D blobs : repeat_enable, filter_linear_mipmap;
 uniform vec4 seam : source_color = vec4(0.0);
@@ -2534,6 +2539,9 @@ func _build_door(trim: Material, dark: Material) -> void:
 		U.box(_portcullis, Vector3(DOOR_HALF * 2, 0.12, 0.14), iron, Vector3(0, y, 0))
 		for i in 6:
 			U.sphere(_portcullis, 0.045, iron, Vector3(lerpf(-DOOR_HALF + 0.15, DOOR_HALF - 0.15, i / 5.0), y, 0.08))
+	# (round-6 fix 5: the gate's 26 bars, spikes and rivets drawn as one; it only ever rises
+	# as a whole, which carries its batch with it)
+	RoomBatch.build(_portcullis)
 
 	_exit_light = OmniLight3D.new()
 	_exit_light.light_color = Color(0.4, 0.6, 1.0)

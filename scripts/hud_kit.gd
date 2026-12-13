@@ -29,8 +29,9 @@ static func plate_box(radius := 12, alpha := 0.9, rim := 2) -> StyleBoxFlat:
 	return sb
 
 
-## One bone rivet: a dark socket, a bone dome and a highlight.
-static func rivet(c: CanvasItem, p: Vector2, r: float) -> void:
+## One bone rivet: a dark socket, a bone dome and a highlight. (`c`: a CanvasItem or a
+## ShapeBatch.)
+static func rivet(c: Variant, p: Vector2, r: float) -> void:
 	c.draw_circle(p + Vector2(0, 1.0), r + 1.0, Color(0, 0, 0, 0.6))
 	c.draw_circle(p, r, BONE_SHADE)
 	c.draw_circle(p + Vector2(-r * 0.22, -r * 0.22), r * 0.66, BONE)
@@ -38,7 +39,7 @@ static func rivet(c: CanvasItem, p: Vector2, r: float) -> void:
 
 
 ## One bone knuckle: the double knob at a bone's end, standing on a plate's end.
-static func knuckle(c: CanvasItem, at: Vector2, h: float, facing := 1.0) -> void:
+static func knuckle(c: Variant, at: Vector2, h: float, facing := 1.0) -> void:
 	var r := h * 0.27
 	for k: float in [-1.0, 1.0]:
 		var p := at + Vector2(facing * r * 0.25, k * r * 0.82)
@@ -74,12 +75,14 @@ class Trim extends Control:
 		var h := size.y
 		if w < 8.0 or h < 8.0:
 			return
-		draw_line(Vector2(minf(14.0, w * 0.3), 3.5), Vector2(w - minf(14.0, w * 0.3), 3.5), Color(1, 1, 1, 0.1), 2.0)
+		var ink := ShapeBatch.new(self)   # (round-6 fix 5: one draw, not 17-25)
+		ink.draw_line(Vector2(minf(14.0, w * 0.3), 3.5), Vector2(w - minf(14.0, w * 0.3), 3.5), Color(1, 1, 1, 0.1), 2.0)
 		if rivet_r > 0.0:
 			for p: Vector2 in [Vector2(inset, inset), Vector2(w - inset, inset), Vector2(inset, h - inset), Vector2(w - inset, h - inset)]:
-				HudKit.rivet(self, p, rivet_r)
+				HudKit.rivet(ink, p, rivet_r)
 		if knuckles:
-			HudKit.knuckle(self, Vector2(w + 1.0, h * 0.5), h, 1.0)
+			HudKit.knuckle(ink, Vector2(w + 1.0, h * 0.5), h, 1.0)
+		ink.flush()
 
 
 ## Version 614 (fix 2): the boss bar's phase mark is a chain link across the bar at the half,
@@ -96,6 +99,7 @@ class PhaseLink extends Control:
 		var ry := size.y * 0.44
 		var gap := broken * size.x * 0.26
 		var tilt := broken * 0.5
+		var ink := ShapeBatch.new(self)
 		for half: float in [-1.0, 1.0]:
 			var pts := PackedVector2Array()
 			# each half is one side of the oval ring: the left half bends left, the right right
@@ -105,8 +109,9 @@ class PhaseLink extends Control:
 				var p := Vector2(cos(a) * rx, sin(a) * ry)
 				p = p.rotated(half * tilt)
 				pts.append(c + p + Vector2(half * gap, gap * 0.25))
-			draw_polyline(pts, IRON_LIP, 7.0, true)
-			draw_polyline(pts, BONE, 3.6, true)
+			ink.draw_polyline(pts, IRON_LIP, 7.0, true)
+			ink.draw_polyline(pts, BONE, 3.6, true)
+		ink.flush()
 
 
 ## Version 695 (12-critic review of 686, fix 2; critic E: "forge the health bar and the chain
@@ -121,11 +126,13 @@ class Strap extends Control:
 		var h := size.y
 		if w < 4.0 or h < 4.0:
 			return
-		draw_rect(Rect2(Vector2(1.0, 2.0), size), Color(0, 0, 0, 0.45))
-		draw_rect(Rect2(Vector2.ZERO, size), IRON_LIP)
-		draw_rect(Rect2(Vector2(1.5, 1.5), size - Vector2(3.0, 3.0)), Color(0.16, 0.15, 0.18))
-		draw_line(Vector2(2.5, 2.0), Vector2(2.5, h - 2.0), Color(1, 1, 1, 0.16), 1.2)
-		draw_line(Vector2(0.75, 0.0), Vector2(0.75, h), BONE_SHADE, 1.5)
-		draw_line(Vector2(w - 0.75, 0.0), Vector2(w - 0.75, h), BONE_SHADE, 1.5)
-		HudKit.rivet(self, Vector2(w * 0.5, 4.5), 2.3)
-		HudKit.rivet(self, Vector2(w * 0.5, h - 4.5), 2.3)
+		var ink := ShapeBatch.new(self)
+		ink.draw_rect(Rect2(Vector2(1.0, 2.0), size), Color(0, 0, 0, 0.45))
+		ink.draw_rect(Rect2(Vector2.ZERO, size), IRON_LIP)
+		ink.draw_rect(Rect2(Vector2(1.5, 1.5), size - Vector2(3.0, 3.0)), Color(0.16, 0.15, 0.18))
+		ink.draw_line(Vector2(2.5, 2.0), Vector2(2.5, h - 2.0), Color(1, 1, 1, 0.16), 1.2)
+		ink.draw_line(Vector2(0.75, 0.0), Vector2(0.75, h), BONE_SHADE, 1.5)
+		ink.draw_line(Vector2(w - 0.75, 0.0), Vector2(w - 0.75, h), BONE_SHADE, 1.5)
+		HudKit.rivet(ink, Vector2(w * 0.5, 4.5), 2.3)
+		HudKit.rivet(ink, Vector2(w * 0.5, h - 4.5), 2.3)
+		ink.flush()

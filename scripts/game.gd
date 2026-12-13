@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11zc"
+const BUILD := "2026-12-11zd"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8561,8 +8561,12 @@ func note_spot() -> void:
 ## (no glow, shadows or smoothing, and a smaller 3D picture). On version 59 a vivo Y27 crashed
 ## when its graphics driver ran out of memory. Players can still pick High in Pause.
 const LOW_MEMORY_GB := 5.0
-## What the loading screen is doing ("loading 3/6"), for crash reports.
-var loading := ""
+## What the loading screen is doing ("loading 3/6"), for crash reports (and, from round-6
+## fix 5, the "last step" note: Telemetry.crumb).
+var loading := "":
+	set(v):
+		loading = v
+		Telemetry.crumb(v)
 var _mem_peak := 0
 var _mem_peak_video := 0
 static var _ram_gb := -2.0
@@ -8717,6 +8721,9 @@ static func steady_share(hist: PackedInt32Array) -> float:
 const PIXELS_HIGH := 1.9e6
 const PIXELS_MEDIUM := 1.55e6
 const PIXELS_LOW := 1.2e6
+## Round-6 fix 5: "Low · 30 FPS", the weakest phones' level, draws the world smaller again
+## (about a fifth fewer pixels: 0.64 of a 720 x 1612 screen, not 0.7).
+const PIXELS_LOWEST := 1.0e6
 
 ## 3D edge smoothing (MSAA) only off phones. Version 141: on a phone, Godot 4.7's
 ## Compatibility renderer makes a new framebuffer EVERY frame when MSAA is used with a
@@ -8733,8 +8740,8 @@ static func msaa_ok() -> bool:
 func _scale_3d(level: int) -> float:
 	var win := SharpScreen.draw_size(self)
 	var px := maxf(1.0, float(win.x) * float(win.y))
-	var budget: float = [PIXELS_LOW, PIXELS_LOW, PIXELS_MEDIUM, PIXELS_HIGH][level]
-	return clampf(sqrt(budget / px), 0.5, [0.7, 0.7, 0.78, 0.85][level])
+	var budget: float = [PIXELS_LOWEST, PIXELS_LOW, PIXELS_MEDIUM, PIXELS_HIGH][level]
+	return clampf(sqrt(budget / px), 0.5, [0.64, 0.7, 0.78, 0.85][level])
 
 
 ## The size the 3D world is drawn at, and the screen's, for run reports ("918x1969 of 1080x2316").

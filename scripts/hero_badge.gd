@@ -45,15 +45,17 @@ void fragment() {
 	_rim.draw.connect(func():
 		var cc := _rim.size * 0.5
 		var rr := minf(_rim.size.x, _rim.size.y) * 0.5
-		_rim.draw_arc(cc, rr * 0.9, 0.0, TAU, 40, _ring.lightened(0.25), 3.0, true)
+		var sb := ShapeBatch.new(_rim)   # (round-6 fix 5: one draw, not 20)
+		sb.draw_arc(cc, rr * 0.9, 0.0, TAU, 40, _ring.lightened(0.25), 3.0, true)
 		# Version 614 (review of 609, fix 2: one bone-and-iron family): an iron collar with a
 		# bone rim and four bone rivets round the face, like the bar it sits on.
-		_rim.draw_arc(cc, rr - 1.5, 0.0, TAU, 48, HudKit.IRON, 5.0, true)
-		_rim.draw_arc(cc, rr * 0.82, 0.0, TAU, 48, HudKit.BONE, 1.6, true)
-		_rim.draw_arc(cc, rr + 0.5, 0.0, TAU, 48, HudKit.BONE, 2.0, true)
+		sb.draw_arc(cc, rr - 1.5, 0.0, TAU, 48, HudKit.IRON, 5.0, true)
+		sb.draw_arc(cc, rr * 0.82, 0.0, TAU, 48, HudKit.BONE, 1.6, true)
+		sb.draw_arc(cc, rr + 0.5, 0.0, TAU, 48, HudKit.BONE, 2.0, true)
 		for k in 4:
 			var a := PI * 0.25 + PI * 0.5 * k
-			HudKit.rivet(_rim, cc + Vector2(cos(a), sin(a)) * (rr - 1.5), 2.0))
+			HudKit.rivet(sb, cc + Vector2(cos(a), sin(a)) * (rr - 1.5), 2.0)
+		sb.flush())
 	add_child(_rim)
 	resized.connect(_fit)
 	_fit()
@@ -96,7 +98,9 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var c := size * 0.5
 	var r := minf(size.x, size.y) * 0.5
-	draw_circle(c + Vector2(0, 3), r + 2.0, Color(0, 0, 0, 0.35))
-	draw_circle(c, r, _ring.darkened(0.55))
-	draw_circle(c, r * 0.9, _ring.darkened(0.25))
+	var sb := ShapeBatch.new(self)
+	sb.draw_circle(c + Vector2(0, 3), r + 2.0, Color(0, 0, 0, 0.35))
+	sb.draw_circle(c, r, _ring.darkened(0.55))
+	sb.draw_circle(c, r * 0.9, _ring.darkened(0.25))
+	sb.flush()
 

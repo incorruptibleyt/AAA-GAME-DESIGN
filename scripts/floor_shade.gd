@@ -228,7 +228,7 @@ static func _restore_map() -> void:
 ## the dangers that stand still are baked (the Foundry's coils, the Grotto's caps, the Mine's
 ## vents, the Tomb's pits, the ice and the fire seams).
 static func _skip(n: Node) -> bool:
-	if n is Actor or n is SubViewport or str(n.name) == "FloorShade" or str(n.name) == "Warmup":
+	if n is Actor or n is SubViewport or n is RoomBatch or str(n.name) == "FloorShade" or str(n.name) == "Warmup":
 		return true
 	if n.has_meta("moves"):
 		return true
