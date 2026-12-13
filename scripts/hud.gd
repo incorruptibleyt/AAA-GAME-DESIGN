@@ -3606,6 +3606,8 @@ func refresh_today() -> void:
 		("Inside: %d coins and a Bone Drop" % Today.CHEST_COINS if ready else \
 		"Finish all 3 to open it: %d coins and a Bone Drop" % Today.CHEST_COINS)
 	_today_clock.text = "New goals in %s" % _clock_text(Curses.seconds_left())
+	if TrustClock.held():   # (round-6 fix 4: a new day waits for Google's clock)
+		_today_clock.text = "Offline: new goals come once you're online"
 	var kept := Today.kept_line(cfg)   # (hard-pass fix 2: a chest left shut is opened at the reset)
 	if kept != "" and not opened:
 		_today_clock.text = kept + "\n" + _today_clock.text
@@ -9188,7 +9190,7 @@ func refresh_rewards() -> void:
 	# feels they must keep playing for the day.)
 	_rw_tiles.today.t.text = "OPEN CHEST!" if chest else ("DONE TODAY" if Today.chest_open(cfg) else "TODAY %d/%d" % [tdone, Today.COUNT])
 	_rw_today_sub.text = ("%d coins and a Bone Drop" % Today.CHEST_COINS) if chest else \
-		("New goals in %s" % _clock_text(Curses.seconds_left()) if Today.chest_open(cfg) else \
+		(("New goals once you're online" if TrustClock.held() else "New goals in %s" % _clock_text(Curses.seconds_left())) if Today.chest_open(cfg) else \
 		"+%d coins each goal" % Today.GOAL_COINS)
 	var badge := ""
 	if chest:

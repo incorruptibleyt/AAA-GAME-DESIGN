@@ -28,6 +28,12 @@ static var _sync_unix := 0
 static var _sync_ticks := 0
 ## The latest event day (unix seconds of its start) seen on this phone.
 static var latest_day := 0
+## Round-6 fix 4 ("moving the phone's date forward offline still pays Today goals, Quick Play
+## drops and event caskets once per fake day"): the day Google's clock last gave, kept in the
+## save. Until Google answers again the day never runs past it, so a date moved on offline
+## pays nothing extra: a new day's goals, drops and caskets wait for Google's word. (A phone
+## that has never reached Google keeps the old rule: its request may not work there at all.)
+static var trusted_day := 0
 
 signal synced
 
@@ -44,14 +50,29 @@ static func now() -> int:
 ## A day's start (unix seconds) as Curses works it out, never before the latest one seen.
 ## (Google's answer resets the latest day to the true one, see _on_done.)
 static func guard_day(day_start: int) -> int:
-	return maxi(day_start, latest_day)
+	var d := maxi(day_start, latest_day)
+	return trusted_day if _holds(d) else d
+
+
+## True while a new day waits for Google's word (offline, or the first moment of a launch).
+static func held() -> bool:
+	return _holds(maxi(Curses.day_start_now(), latest_day))
+
+
+static func _holds(day: int) -> bool:
+	return not confirmed and trusted_day > 0 and day > trusted_day
 
 
 ## Called by Game.write_save: remembers the latest day seen, and the offset.
 static func note(cfg: ConfigFile, today_start: int) -> void:
+	if _holds(today_start):
+		today_start = trusted_day   # (fix 4: a day Google hasn't given is never written down)
+	elif confirmed and today_start > trusted_day:
+		trusted_day = today_start   # (a day turned while the game ran on Google's time)
 	if today_start > latest_day:
 		latest_day = today_start
 	cfg.set_value(SECTION, "latest_day", latest_day)
+	cfg.set_value(SECTION, "trusted_day", trusted_day)
 	cfg.set_value(SECTION, "offset", offset)
 
 
@@ -59,6 +80,9 @@ func _ready() -> void:
 	var cfg := Game._load_save()
 	offset = int(cfg.get_value(SECTION, "offset", 0))
 	latest_day = int(cfg.get_value(SECTION, "latest_day", 0))
+	trusted_day = int(cfg.get_value(SECTION, "trusted_day", 0))
+	if trusted_day > 0 and latest_day > trusted_day:
+		latest_day = trusted_day   # (a day an older build let a moved clock write down)
 	if OS.has_feature("editor") and not "clocksync" in OS.get_cmdline_user_args():
 		return
 	if DisplayServer.get_name() == "headless" and not "clocksync" in OS.get_cmdline_user_args():
@@ -79,14 +103,23 @@ func ask() -> void:
 	# (Version 216, review 2 fix #2: the offset is no longer re-measured from the stopwatch here;
 	# after a long sleep that put the game hours behind.)
 	confirmed = false
+	_tries = 0
 	_http.cancel_request()
 	if _http.request(URL, [], HTTPClient.METHOD_HEAD) != OK:
 		print("[clock] couldn't ask for the time")
 
 
+## Fix 4: with a new day waiting on Google's word, a failed ask is tried again a few times
+## (a phone just off the train, a slow first answer) rather than only at the next return.
+const RETRY_SECONDS := 30.0
+const RETRIES := 4
+var _tries := 0
+
+
 func _on_done(result: int, _code: int, headers: PackedStringArray, _body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS:
-		print("[clock] offline, using the phone's clock (offset %d s)" % offset)
+		print("[clock] offline, using the phone's clock (offset %d s)%s" % [offset, ", new day held" if held() else ""])
+		_retry()
 		return
 	var t := -1
 	for h in headers:
@@ -103,11 +136,23 @@ func _on_done(result: int, _code: int, headers: PackedStringArray, _body: Packed
 	confirmed = true
 	# Google's word replaces whatever latest day a moved clock left behind.
 	latest_day = Curses.day_start_now()
+	trusted_day = latest_day
 	var cfg := Game._load_save()
 	_clamp_day_keys(cfg)
 	Game.write_save(cfg)
 	print("[clock] Google's time: phone is %d s off (was %d)" % [offset, was])
 	synced.emit()
+
+
+func _retry() -> void:
+	if _tries >= RETRIES or not is_inside_tree():
+		return
+	_tries += 1
+	get_tree().create_timer(RETRY_SECONDS, true).timeout.connect(func():
+		if not confirmed and _http != null and _http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+			var n := _tries
+			ask()
+			_tries = n)
 
 
 ## Version 218 (review 4): a clock moved forward offline wrote future days ("won today"
@@ -119,7 +164,9 @@ static func _clamp_day_keys(cfg: ConfigFile) -> void:
 	var n := 0
 	for sec in cfg.get_sections():
 		for key in cfg.get_section_keys(sec):
-			if not (key.ends_with("_day") or key.begins_with("won_")):
+			# (round-6 fix 4: and plain "day", Today's goals and Quick Play's drops: left in the
+			# future, a phone back online was paid today's goals and drops a second time)
+			if not (key.ends_with("_day") or key == "day" or key.begins_with("won_")):
 				continue
 			var v = cfg.get_value(sec, key)
 			if v is String and re.search(v) != null and v > today:

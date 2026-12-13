@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11zb"
+const BUILD := "2026-12-11zc"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -782,6 +782,26 @@ func _welcome_back(cfg: ConfigFile) -> void:
 	print("[welcome] back after %d days: free Bone Drop" % ((now - seen) / 86400))
 
 
+## Google's clock answered (on launch and on each return to the game).
+## Round-6 fix 4: until it answers, a new day waits (TrustClock.held), so a player back after
+## days away is greeted now, when the true day is known, and the title and Today's goals turn
+## to the new day while they look at them.
+func _on_clock_synced() -> void:
+	if hud == null:
+		return
+	hud.refresh_event_banner()
+	var cfg := _load_save()
+	_welcome_back(cfg)
+	Today.goals(cfg)   # (the new day opens here: a finished chest left shut is paid with this save)
+	if _kept_note == "":
+		_kept_note = Today.kept_line(cfg)
+	write_save(cfg)
+	if state == State.TITLE and hud.title_visible():
+		hud.show_title(true, _best_text(), coins)
+	if hud.today_visible():
+		hud.refresh_today()
+
+
 ## Which room of the first run this is (1-6), or 99 outside the first run.
 func ftue_room() -> int:
 	return _room_index + 1 if first_run and floor_num == 1 else 99
@@ -983,9 +1003,7 @@ func _setup() -> void:
 	var clock := TrustClock.new()   # version 212: Google's time for the event days
 	_clock = clock
 	add_child(clock)
-	clock.synced.connect(func():
-		if hud:
-			hud.refresh_event_banner())
+	clock.synced.connect(_on_clock_synced)
 	add_child(Telemetry.new())
 	add_child(Leaders.new())   # version 137: Google Play Games leaderboards
 	add_child(UpdateGate.new())   # asks Google Play for a newer version straight away
@@ -9614,6 +9632,8 @@ func _show_daily() -> void:
 	var next := "Next Daily Crypt in %dh %02dm" % [left / 3600, (left % 3600) / 60]
 	if used:
 		next = "%s, in\u00a0%dh\u00a0%02dm" % [soon.trim_suffix("."), left / 3600, (left % 3600) / 60]
+	if TrustClock.held():   # (round-6 fix 4: the next day waits for Google's clock)
+		next = "Next Daily Crypt once you're online"
 	var t := Curses.theme()
 	hud.show_daily(true, {"title": "DAILY CRYPT #%d" % Curses.day_number(), "theme": t.name, "theme_text": Heroes.shot_words(str(t.text), Curses.daily_hero()),
 		"hero": Heroes.get_hero(Curses.daily_hero()).title, "hero_def": HeroStyle.styled(cfg, Heroes.get_hero(Curses.daily_hero())),
@@ -10322,6 +10342,8 @@ func _daily_goal() -> String:
 	var days := Curses.streak(cfg)
 	var streak_text := "Daily streak: %d day%s" % [days, "" if days == 1 else "s"] if days >= 1 else ""
 	var next_text := "Next Daily Crypt in %dh %02dm" % [left / 3600, (left % 3600) / 60]
+	if TrustClock.held():
+		next_text = "Next Daily Crypt once you're online"
 	var first := streak_text + ("  ·  " if streak_text != "" else "") + WeekChest.short_line(cfg, _daily_date if daily else "")
 	if _end_friends != "" and not _friends_brag():
 		return _end_friends + "\n" + first
