@@ -241,7 +241,13 @@ static func run(core := false, from := 0) -> bool:
 		for kind in 3:
 			var th := AuraThings.make({"ink": Color.CYAN, "motif": ["sun", "bubbles", "fireflies"][kind]})
 			holder.add_child(th)
-			th.position = at + Vector3(kind - 1.0, 0.0, 6.2))
+			th.position = at + Vector3(kind - 1.0, 0.0, 6.2)
+		# Dec 14 aura re-score fix 1: the top prizes' solid pieces (their rimmed materials and
+		# the storm stones' own shader).
+		for kind in 2:
+			var pc := PrizePiece.make({"motif": ["lightning", "mane"][kind]}, false)
+			holder.add_child(pc)
+			pc.position = at + Vector3(kind - 0.5, 0.0, 7.2))
 
 	# Hard pass fix 1c (the Nokia G310 closed on the first frame of floors 5 and 7): what a
 	# floor's rooms draw that the title never shows. The skeletons' place skins and dress (the

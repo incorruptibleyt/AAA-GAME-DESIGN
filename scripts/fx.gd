@@ -546,7 +546,7 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.75
 			p.emission_ring_inner_radius = 0.55
 			p.position = Vector3(0, 0.3, 0)
-			p.add_child(blades(Color(0.14, 0.06, 0.28), Color(color, 1.0), 3, 0.95 * size, 0.45, 0.62 * size, 2.4))
+			p.add_child(blades(Color(0.14, 0.06, 0.28), Color(color, 1.0), 3, 0.95 * size, 0.45, 0.8 * size, 2.4))   # (Dec 14 fix 1: 0.62, "thin daggers that vanish")
 		"mane":
 			# Lionheart, the Knight: a lion's mane of light, tongues of gold flame round his
 			# head (Fx.mane), and gold glints rising.
@@ -563,7 +563,9 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.position = Vector3(0, 0.05, 0)
 			# (Dec 13 aura fix 4: "Lionheart gets a real mane": full strength and wider in a run;
 			# at 0.55 it was Sunguard's gold glow again)
-			p.add_child(mane(Color(1.0, 0.48, 0.08), Color(1.0, 0.93, 0.62), (1.12 if run else 0.95) * size, 1.35, 1.0))
+			# (Dec 14 re-score fix 1: the solid mane, PrizePiece.lion_mane, is the lion now; the
+			# light behind it at full strength washed the Knight out, "a yellow blur")
+			p.add_child(mane(Color(1.0, 0.48, 0.08), Color(1.0, 0.93, 0.62), (0.9 if run else 0.95) * size, 1.35, 0.45 if run else 0.8))
 		"lightning":
 			# Worldbreaker, the Barbarian: lightning leaping off him to strike the floor round
 			# him (Fx.lightning), and sparks crackling.
@@ -615,7 +617,7 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.95
 			p.emission_ring_inner_radius = 0.8
 			p.position = Vector3(0, 0.9, 0)
-			var g := gaol(Color(color, 1.0), 0.95 * size, 0.9 if run else 1.0)   # (Dec 13 aura fix 4: 0.55 in a run, weaker than Lockdown)
+			var g := gaol(Color(color, 1.0), 0.95 * size, 0.6 if run else 0.8)   # (Dec 13 aura fix 4: 0.55 in a run, weaker than Lockdown; Dec 14 fix 1: the key ring over the head, PrizePiece.key_ring, is Gaoler's shape now, the chains under it)
 			g.position = Vector3(0, -0.9, 0)
 			p.add_child(g)
 		"orrery":
@@ -632,7 +634,9 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.9
 			p.emission_ring_inner_radius = 0.7
 			p.position = Vector3(0, 0.9, 0)
-			p.add_child(orrery(Color(0.25, 1.0, 0.6), Color(color, 1.0), 0.95 * size, 0.32 * size, 0.55 if run else 1.0))
+			# (Dec 14 re-score fix 1: no rings round the body any more: from the fight camera they
+			# read as an enemy's target circle, on the pedestal as slashes across the Mage. The
+			# armillary round her hat, PrizePiece.armillary, is Starsage's shape now.)
 		"stars":
 			p.amount = 10
 			p.lifetime = 1.4

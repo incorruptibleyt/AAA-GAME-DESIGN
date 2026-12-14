@@ -441,8 +441,11 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		var b := burst(ink, ink2, 0.5, 1.45, 0.62)
 		b.position = Vector3(0, 0.028, 0)
 		root.add_child(b)
-	if aura.get("sigil", false):
-		root.add_child(bone_crown(aura.get("spark", Color(1.0, 0.86, 0.42)), 2.05 if stage else 2.2, 1.0 if stage else 1.25))   # (Dec 13 aura fix 4)
+	# (Dec 14 re-score, fix 1: each top prize wears one solid piece of its own, PrizePiece; the
+	# Crypt King's bone crown of Dec 13 fix 4 read as white pegs and is a gold crown now)
+	var piece := PrizePiece.make(aura, stage)
+	if piece != null:
+		root.add_child(piece)
 	if str(aura.get("motif", "")) == "globe":
 		root.add_child(globe(ink2))   # (Dec 13 aura fix 2: in a run too: the glass is clear over the hero, bright only at its rim)
 	if str(aura.get("motif", "")) == "souls":

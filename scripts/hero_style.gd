@@ -219,7 +219,7 @@ const AURAS := {
 		# spell wheel, six runes standing in a ring behind her and turning)
 		"archmage": {"name": "Archmage", "level": 10, "shell": 1, "ink": Color(0.58, 0.46, 1.0), "spark": Color(0.76, 0.7, 1.0), "charm": {"form": "rune", "move": "halo", "n": 6, "r": 0.62, "h": 1.35, "s": 0.3, "v": 0.9}},
 		"voidweave": {"name": "Voidweave", "level": 15, "shell": 0, "ink": Color(0.25, 0.3, 1.0), "ink2": Color(0.4, 0.85, 1.0), "spark": Color(0.6, 0.6, 1.0), "charm": {"form": "eye", "move": "stand", "n": 5, "r": 0.9, "h": 1.3, "s": 0.36, "v": 0.8}},
-		"starsage": {"name": "Starsage", "level": 20, "shell": 2, "ink": Color(0.25, 1.0, 0.6), "ink2": Color(1.0, 0.86, 0.4), "shine": true, "spark": Color(1.0, 0.86, 0.45), "motif": "orrery"},
+		"starsage": {"name": "Starsage", "level": 20, "shell": 2, "ink": Color(0.55, 0.75, 1.0), "ink2": Color(1.0, 0.85, 0.4), "shine": true, "spark": Color(1.0, 0.88, 0.5), "motif": "orrery"},
 	},
 	# v729: the Warden's, keys and links and locks.
 	"warden": {
@@ -227,7 +227,7 @@ const AURAS := {
 		"shackle": {"name": "Shackle", "level": 9, "shell": 4, "ink": Color(0.3, 0.95, 0.85), "spark": Color(0.6, 1.0, 0.92), "charm": {"form": "link", "move": "rise", "n": 8, "r": 0.7, "h": 1.9, "s": 0.32, "v": 1.1, "spin": 0.4}},
 		"lockdown": {"name": "Lockdown", "level": 10, "shell": 1, "ink": Color(0.55, 0.85, 1.0), "ink2": Color(1.0, 0.78, 0.3), "spark": Color(0.8, 0.92, 1.0), "charm": {"form": "padlock", "move": "stand", "n": 5, "r": 0.95, "h": 0.55, "s": 0.42, "v": 1.0}},
 		"grapple": {"name": "Grapple", "level": 15, "shell": 2, "ink": Color(0.7, 0.8, 0.92), "ink2": Color(0.25, 0.85, 0.8), "spark": Color(0.85, 0.93, 1.0), "charm": {"form": "hook", "move": "fall", "n": 6, "r": 0.8, "h": 2.2, "s": 0.36, "v": 1.2}},
-		"gaoler": {"name": "Gaoler", "level": 20, "shell": 0, "ink": Color(0.2, 1.0, 0.8), "ink2": Color(1.0, 0.86, 0.4), "shine": true, "spark": Color(0.6, 1.0, 0.9), "motif": "gaol"},
+		"gaoler": {"name": "Gaoler", "level": 20, "shell": 0, "ink": Color(1.0, 0.66, 0.25), "ink2": Color(1.0, 0.9, 0.6), "shine": true, "spark": Color(1.0, 0.85, 0.5), "motif": "gaol"},
 	},
 }
 ## Each hero's own trail of light for their auras (Fx.motif).
