@@ -241,6 +241,27 @@ static func _print_mat(aura: Dictionary, mode: int) -> ShaderMaterial:
 	return _print_mats[key]
 
 
+## Dec 14 aura fix 6: an aura's solid parts count as the hero's own body in the stencil (3,
+## as the Emperor's parts do, legend_emperor.gd), so the see-through hero (CharacterVisual.
+## _with_xray), live whenever something may stand in front, never paints the hero over their
+## own crown, wreath or wings: near a wall or in a crowd the Laurel's wreath and the Shadow
+## King's crown were painted out. Solid, plainly mixed StandardMaterial3Ds only.
+static func mark_as_hero(n: Node) -> void:
+	if n is GeometryInstance3D:
+		var m: Material = (n as GeometryInstance3D).material_override
+		while m is StandardMaterial3D:
+			var s := m as StandardMaterial3D
+			if s.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or s.blend_mode != BaseMaterial3D.BLEND_MODE_MIX:
+				break
+			s.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+			s.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+			s.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+			s.stencil_reference = 3
+			m = s.next_pass
+	for c in n.get_children():
+		mark_as_hero(c)
+
+
 static func trail_print(aura: Dictionary, at: Vector3, turn := 0.0) -> void:
 	var world := Game.world
 	if world == null:

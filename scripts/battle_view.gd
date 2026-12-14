@@ -3,20 +3,37 @@ extends Control
 ## Dec 13 aura review fix 6 (8 critics: "the Style screen sells things the run never shows";
 ## "add a top-down 'in a run' preview so players judge what they will actually see"): on the
 ## Style screen's aura tab, a small window shows the hero as a fight sees them: from high up at
-## the fight camera's own angle, on the crypt's flagstones, running a little circle, with the
-## aura built exactly as in a run (its things sized for the fight camera, its floor emblem, its
-## trail, and the glow's ring at the feet). Drawn only while the aura tab is open.
+## the fight camera's own angle, on the crypt's flagstones, with the aura built exactly as in a
+## run (its things sized for the fight camera, its floor emblem, its trail, and the glow's ring
+## at the feet). Drawn only while the aura tab is open.
+## Dec 14 re-score fix 6 ("show it IN A FIGHT: a loop in a real room, skeletons, a dash, a
+## burst"): the window is a short fight on a loop. The hero runs in by the crypt wall, dashes
+## (the aura's dash prints, its marks, the Stormcaller's strike), cuts a skeleton down (the
+## kill burst), throws their special (its burst, the Warhorn's blast) and two more fall; then
+## the hero runs back round and the skeletons climb out of the floor again.
 
 const RENDER := 2.0       # drawn at twice its size and shrunk: sharp on a phone
-const CIRCLE := 0.55      # the circle the hero runs, m
-const TURN := 1.5         # how fast round it, radians a second
-## The camera follows the hero as the fight camera does, this far off, aimed at the chest: about
-## four metres of floor across, the hero and their aura's floor emblem whole, as in a fight.
-const DIST := 6.6
+## The camera as the fight camera, this far off, aimed at the chest, following the hero part
+## way: about five metres of floor across, the hero, the skeletons and the floor emblem whole.
+const DIST := 7.6
 const LOOK_Y := 0.85
-## Where the circle is, away from the floor's own centre piece (a ring of chain set in the
+const FOLLOW := 0.55
+## Where the fight is, away from the floor's own centre piece (a ring of chain set in the
 ## flagstones, which read as an aura's emblem under the hero).
 const CENTRE := Vector3(6.0, 0.0, 4.5)
+const LOOP := 6.4
+## The hero's way round the loop: [time s, spot from CENTRE]. Between two spots the hero runs
+## (or, 1.2 to 1.45 s, dashes); on one spot they stand and fight.
+const PATH := [[0.0, Vector3(-1.5, 0, 1.0)], [1.2, Vector3(-0.75, 0, 0.45)], [1.45, Vector3(0.2, 0, -0.05)],
+	[2.3, Vector3(0.2, 0, -0.05)], [2.95, Vector3(0.35, 0, -0.45)], [3.75, Vector3(0.35, 0, -0.45)],
+	[5.0, Vector3(-0.8, 0, 1.2)], [LOOP, Vector3(-1.5, 0, 1.0)]]
+const DASH := [1.2, 1.45]
+## The skeletons: where each stands, and when it falls (all a sword's reach off and up the
+## picture from where the hero fights, so none stands between the hero and the camera).
+const FOES := [[Vector3(1.3, 0, -0.45), 1.62], [Vector3(1.35, 0, -1.25), 3.35], [Vector3(-0.55, 0, -1.35), 3.4]]
+const REVIVE := 5.7
+## What the hero does when: [time, what].
+const BEATS := [[1.2, "dash"], [1.5, "swing"], [1.62, "kill"], [3.15, "special"], [3.35, "kill"]]
 
 var _frame: Panel
 var _pic: TextureRect
@@ -30,6 +47,13 @@ var _fx: Node3D   # the aura's floor parts: they keep still while the hero turns
 var _on := false
 var _t := 0.0
 var _shown := ""
+var _aura := {}
+var _mage := false
+var _foes: Array[CharacterVisual] = []
+var _beat := 0          # the next of BEATS to play this time round
+var _print_t := 0.0
+var _burst_t := -10.0   # (as Hero.aura_kill: one kill burst at most every 1.4 s)
+var _face := 0.0
 
 
 func _init() -> void:
@@ -85,6 +109,8 @@ func place(parent_size: Vector2, side: float) -> void:
 func set_on(on: bool) -> void:
 	_on = on
 	visible = on
+	if on and _foes.is_empty():
+		_build_foes()
 	set_process(on)
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 
@@ -119,8 +145,43 @@ func _build() -> void:
 		fm.set_shader_parameter("blood", 0.0)
 		fm.set_shader_parameter("half_size", Vector2(30, 30))
 	U.floor_quad(_root, Vector2(30, 30), fm if fm else U.mat(look.floor, 0.9), Vector3.ZERO)
+	# (Dec 14 fix 6: a room, not a bare floor) the crypt's wall along the top of the picture,
+	# its trim, a pillar at one side and a torch's warm light on the stones
+	var wall := U.mat(look.wall, 0.85)
+	U.box(_root, Vector3(9.0, 1.7, 0.6), wall, CENTRE + Vector3(0.0, 0.85, -2.35))
+	U.box(_root, Vector3(9.0, 0.16, 0.72), U.mat(look.trim, 0.7), CENTRE + Vector3(0.0, 1.74, -2.35))
+	U.cylinder(_root, 0.32, 1.6, wall, CENTRE + Vector3(-2.4, 0.0, -1.2))
+	U.box(_root, Vector3(0.8, 0.14, 0.8), U.mat(look.trim, 0.7), CENTRE + Vector3(-2.4, 1.6, -1.2))
+	var torch := OmniLight3D.new()
+	torch.light_color = look.torch
+	torch.light_energy = 1.1
+	torch.omni_range = 4.5
+	torch.position = CENTRE + Vector3(1.6, 1.4, -1.8)
+	_root.add_child(torch)
 	_mover = Node3D.new()
 	_root.add_child(_mover)
+
+
+## The skeletons of the Bone Crypt, as a run's first floor has them (Enemies: skeleton_minion).
+func _build_foes() -> void:
+	for f in FOES:
+		var v := CharacterVisual.new()
+		v.outline_me = true
+		v.foe = true
+		_root.add_child(v)
+		var look := Enemy.bones(Art.SKELETON_MINION, 1.55, Color(0.4, 1.0, 0.5))
+		look.parts = "imp"
+		look.shape = {"scale": {"head": 1.2, "upperarm.l": 1.2, "upperarm.r": 1.2, "upperleg.l": 0.75, "upperleg.r": 0.75},
+			"turn": {"spine": Vector3(16, 0, 0), "head": Vector3(-12, 0, 0)}}
+		look.weapon = "Skeleton_Blade"
+		look.attack_anim = "1H_Melee_Attack_Chop"
+		# (the Bone Crypt's own body, the Chained Dead, as FoeSculpt.floor_body gives it on floor 1)
+		var own := str(FoeSculpt.FLOOR_BODY.get(str(Floors.THEMES[0].get("props", "")), ""))
+		look.sculpt = own if own != "" and FoeSculpt.has(own) else "skeleton_minion"
+		v.build(look)
+		v.position = CENTRE + (f[0] as Vector3)
+		_foes.append(v)
+	_foes_face()
 
 
 ## Dresses the hero (`def`, as HeroStyle.dressed gives it) as they would start a run.
@@ -148,6 +209,8 @@ func show_hero(def: Dictionary) -> void:
 	ring.position = Vector3(0, 0.04, 0)
 	_mover.add_child(ring)
 	var aura: Dictionary = def.get("aura", {})
+	_aura = aura
+	_mage = str(def.get("id", "")) == "mage"
 	if not aura.is_empty():
 		_mover.add_child(Fx.aura_motif(aura, 1.4, true, true))   # (as Hero._build_motif)
 		_fx = LookFx.aura_fx(aura)
@@ -158,18 +221,143 @@ func show_hero(def: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if not _on or _mover == null:
 		return
+	var was := fmod(_t, LOOP)
 	_t += delta
+	var now := fmod(_t, LOOP)
+	if now < was:
+		_beat = 0
+	while _beat < BEATS.size() and now >= float(BEATS[_beat][0]):
+		_play_beat(str(BEATS[_beat][1]))
+		_beat += 1
+	if was < REVIVE and now >= REVIVE:
+		for v in _foes:
+			v.revive()
+		_foes_face()
+	if now >= DASH[0] and now < DASH[1]:
+		_dash_prints(delta)
 	_place_hero()
+	_foes_face()
+
+
+## Where the hero is at `lt` s into the loop, and whether they are running.
+func _spot(lt: float) -> Array:
+	for i in PATH.size() - 1:
+		var a: Array = PATH[i]
+		var b: Array = PATH[i + 1]
+		if lt <= float(b[0]):
+			var k := inverse_lerp(float(a[0]), float(b[0]), lt)
+			return [(a[1] as Vector3).lerp(b[1], k), (b[1] as Vector3) != (a[1] as Vector3)]
+	return [PATH[0][1], false]
 
 
 func _place_hero() -> void:
-	var a := _t * TURN
-	_mover.position = CENTRE + Vector3(cos(a) * CIRCLE, 0.0, sin(a) * CIRCLE)
-	var dir := Vector3(-sin(a), 0.0, cos(a))
-	_mover.rotation.y = atan2(dir.x, dir.z)
+	var lt := fmod(_t, LOOP)
+	var s := _spot(lt)
+	var at: Vector3 = CENTRE + (s[0] as Vector3)
+	var way := at - _mover.position
+	way.y = 0.0
+	if s[1] and way.length() > 0.001:
+		_face = atan2(way.x, way.z)
+	elif not s[1]:
+		# standing: facing the nearest skeleton still up
+		var best := INF
+		for v in _foes:
+			if v._dead:
+				continue
+			var d := v.position - at
+			if d.length() < best:
+				best = d.length()
+				_face = atan2(d.x, d.z)
+	_mover.position = at
+	_mover.rotation.y = lerp_angle(_mover.rotation.y, _face, 0.35)
+	if _visual:
+		_visual.set_moving(bool(s[1]))
 	if _fx != null:
 		_fx.rotation.y = -_mover.rotation.y
 	var p := deg_to_rad(Game.CAMERA_PITCH)
-	var at := _mover.position + Vector3(0, LOOK_Y, 0)
-	var eye := at + Vector3(0, sin(p), cos(p)) * DIST
-	_cam.transform = Transform3D(Basis.looking_at(at - eye), eye)
+	var look := CENTRE.lerp(_mover.position, FOLLOW) + Vector3(0, LOOK_Y, 0)
+	var eye := look + Vector3(0, sin(p), cos(p)) * DIST
+	_cam.transform = Transform3D(Basis.looking_at(look - eye), eye)
+
+
+func _foes_face() -> void:
+	for v in _foes:
+		if v._dead:
+			continue
+		var d := (_mover.position if _mover else CENTRE) - v.position
+		v.rotation.y = atan2(d.x, d.z)
+
+
+## The run's own aura moments (Hero.dash, Hero.special, Hero.aura_kill), drawn in this window's
+## world: LookFx and Fx put what they make in Game.world, lent to them for the call.
+func _play_beat(what: String) -> void:
+	var at := _mover.position
+	var top := not _aura.is_empty() and LookFx.grade(_aura) >= 4
+	var keep := Game.world
+	Game.world = _root
+	match what:
+		"dash":
+			_print_t = 0.0
+			if str(_aura.get("piece", "")) == "storm":
+				Fx.zap(at + Vector3(0.0, 2.8, -0.7), at + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3)), Color(1.0, 1.0, 0.85), Color(1.0, 0.78, 0.15, 0.9))
+			_shake(false)
+		"swing":
+			if _visual:
+				_visual.attack(_mage)
+			_foe_hit(0)
+		"kill":
+			for i in FOES.size():
+				if absf(float(FOES[i][1]) - fmod(_t, LOOP)) < 0.12 and not _foes.is_empty() and not _foes[i]._dead:
+					_foes[i].die()
+			if top and _t - _burst_t > 1.4:
+				_burst_t = _t
+				if not _shake(true):
+					LookFx.throw_prints(_aura, at, 5)
+		"special":
+			if _visual:
+				_visual.attack(_mage)
+			_foe_hit(1)
+			_foe_hit(2)
+			Fx.shockwave(at + Vector3(0, 0.05, 0), _aura.get("ink", Color(1.0, 0.85, 0.5)), 2.2, 0.5)
+			if top:
+				_burst_t = _t
+				if not _shake(true):
+					LookFx.throw_prints(_aura, at, 8, true)
+			if _aura.get("blast", false):
+				LookFx.horn_blast(at, _aura.get("ink", Color(1.0, 0.7, 0.3)))
+	Game.world = keep
+
+
+## Along the dash: the top auras' prints, or an aura's own marks (Venom, Wildfire, Arcane Frost).
+func _dash_prints(delta: float) -> void:
+	_print_t -= delta
+	if _print_t > 0.0 or _aura.is_empty():
+		return
+	var keep := Game.world
+	Game.world = _root
+	if LookFx.grade(_aura) >= 4:
+		_print_t = 0.07
+		if not _shake(false):
+			LookFx.trail_print(_aura, _mover.position, _mover.rotation.y)
+	elif _aura.has("print"):
+		_print_t = 0.08
+		LookFx.dash_mark(str(_aura.print), _aura.get("ink", Color.WHITE), _mover.position)
+	else:
+		_print_t = 1.0
+	Game.world = keep
+
+
+func _foe_hit(i: int) -> void:
+	if i < _foes.size() and not _foes[i]._dead:
+		_foes[i].hit()
+
+
+## The Snow Globe is shaken where the others leave prints (Hero._aura_shake).
+func _shake(big: bool) -> bool:
+	if _fx == null:
+		return false
+	var g := _fx.get_node_or_null("SnowGlobe") as LookFx.SnowGlobe
+	if g == null:
+		return false
+	g.shake(big)
+	return true

@@ -843,6 +843,8 @@ func die() -> void:
 		_model.scale = _base_scale
 	_set_flash(false)
 	_calm(true)
+	if _model:
+		_rest_y = _model.position.y   # (Dec 14 aura fix 6: revive() stands it back here)
 	if _anim and _anim_names.has("death"):
 		_play("death", true)
 		var tw := create_tween()
@@ -853,6 +855,23 @@ func die() -> void:
 		tw.tween_property(_model, "rotation:x", -1.45, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_interval(0.4)
 		tw.tween_property(_model, "position:y", -1.5, 0.8)
+
+
+## Dec 14 aura fix 6: a skeleton in the Style screen's fight window (BattleView) climbs back
+## out of the floor where it fell, for the next turn of the window's loop (die() sank it).
+var _rest_y := 0.0
+
+func revive() -> void:
+	if not _dead or _model == null:
+		return
+	_dead = false
+	_calm(false)
+	_model.rotation.x = 0.0
+	_model.visible = true
+	_model.position.y = _rest_y - 1.1
+	var tw := create_tween()
+	tw.tween_property(_model, "position:y", _rest_y, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_play("idle", true)
 
 
 ## Version 611 (12-critic review of 609, fix 1: "kills pop: a sculpted skeleton becomes generic
@@ -1904,12 +1923,30 @@ void fragment() {
 		under = lined
 		lined = lined.next_pass as ShaderMaterial
 	if lined != null and lined.shader == _outline_shader:
+		# (Dec 14 aura fix 6, the "lime speckle": the hero's own line marks the seen hero too.
+		# Drawn first, it stood in front of the pieces behind it (the body round an arm, the
+		# face round a helmet's rim), so their marks failed there and the hidden figure's
+		# lime edge came through in specks along the hero's inner lines whenever the
+		# silhouette was live. The line's shell, at its own width, marks 3 where it shows.)
+		var w0 = lined.get_shader_parameter("width")
+		var last := head
+		for ln: ShaderMaterial in ([under, lined] if under != null else [lined]):
+			var lw = ln.get_shader_parameter("width")
+			var lb = ln.get_shader_parameter("back")
+			var shell := ShaderMaterial.new()
+			shell.shader = _shell_mark()
+			shell.render_priority = 9
+			shell.set_shader_parameter("width", float(lw) if lw != null else OUTLINE_WIDTH)
+			shell.set_shader_parameter("back", float(lb) if lb != null else 0.0)
+			last.next_pass = shell
+			last = shell
+		last.next_pass = ghost
 		var edge := ShaderMaterial.new()
 		edge.shader = _edge()
 		edge.render_priority = 11
 		for p in ["ink", "ink2", "cycle", "shine"]:
 			edge.set_shader_parameter(p, lined.get_shader_parameter(p))
-		var w = lined.get_shader_parameter("width")
+		var w = w0
 		edge.set_shader_parameter("width", (float(w) if w != null else OUTLINE_WIDTH) * 1.25)   # a little bolder than the line it covers
 		ghost.next_pass = edge
 		if under != null:
@@ -1950,6 +1987,23 @@ func _mesh_look(m: MeshInstance3D) -> Array:
 
 ## The outline's shader drawn with no depth test, only where the hero's shape isn't (the
 ## stencil mark of 2), as a see-through pass after the marks and the ghost.
+## Dec 14 aura fix 6: the outline's shell (the same push along the normals, so the same
+## depth as the line drawn in the opaque pass) writing the seen-hero stencil mark (3) and
+## nothing else.
+static var _shell_shader: Shader
+
+static func _shell_mark() -> Shader:
+	if _shell_shader == null:
+		outline_material()
+		var code := _outline_shader.code
+		code = code.replace("render_mode unshaded, cull_front, shadows_disabled;",
+			"render_mode unshaded, cull_front, shadows_disabled, depth_draw_never;\nstencil_mode write, compare_always, 3;")
+		code = code.replace("\tALBEDO = c;\n}", "\tALBEDO = vec3(0.0) * c;\n\tALPHA = 0.0;\n}")
+		_shell_shader = Shader.new()
+		_shell_shader.code = code
+	return _shell_shader
+
+
 static func _edge() -> Shader:
 	if _edge_shader == null:
 		outline_material()

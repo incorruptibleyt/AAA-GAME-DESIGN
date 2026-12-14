@@ -4202,6 +4202,8 @@ func _build_motif() -> void:
 	add_child(fx)
 	_rings.append(fx)
 	_aura_fx = fx
+	LookFx.mark_as_hero(p)   # (Dec 14 aura fix 6: the see-through hero never paints over them)
+	LookFx.mark_as_hero(fx)
 	# (Version 182: no second floor shape here. LookFx.aura_fx's mark() is the aura's shape;
 	# both drawn on the same spot cost twice the drawing and flickered.)
 
