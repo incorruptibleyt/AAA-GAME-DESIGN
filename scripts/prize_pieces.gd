@@ -33,6 +33,8 @@ static func make(aura: Dictionary, stage: bool) -> Node3D:
 			return shadow_crown(k)
 		"axe_crest":
 			return axe_crest(k, stage)
+		"war_banner":
+			return war_banner(k, stage)
 		"pole_star":
 			return pole_star(k, stage)
 		"comets":
@@ -610,24 +612,111 @@ static func axe_crest(k: float, stage: bool) -> Node3D:
 	return root
 
 
-## Polestar: one great eight-point north star high over the head, turned to the camera and
-## slowly turning, and three small four-point stars of one size going round the hero below it.
+## Warlord (re-score 2 repair): a war banner on a pole at his back. The crossed axes behind
+## the back (fix 5) read from the fight camera as "a thin dark X, a close icon" and were "lost in
+## the whirlwind": now a big rust-orange cloth with gold trim and the black crossed axes on it,
+## hung from a crossbar on a dark pole with a steel spearhead, the cloth stirring as he moves.
+## It stands beside his head and up-screen of him (behind him in a run), never over his body.
+const BANNER := """
+shader_type spatial;
+render_mode cull_disabled, depth_draw_opaque;
+uniform sampler2D cloth : source_color, filter_linear_mipmap, repeat_disable;
+uniform float wave = 0.07;
+void vertex() {
+	float free_ = UV.x * 0.6 + UV.y * 0.8;   // (the far edge and the tails move most)
+	VERTEX.z += wave * free_ * sin(TIME * 3.2 + UV.x * 4.0 + UV.y * 3.0);
+	VERTEX.x += wave * 0.4 * UV.y * sin(TIME * 2.1 + UV.y * 5.0);
+}
+void fragment() {
+	vec4 c = texture(cloth, UV);
+	if (c.a < 0.5) { discard; }
+	ALBEDO = c.rgb;
+	EMISSION = c.rgb * 0.35;   // (it must read on the dark crypt floors)
+	ROUGHNESS = 0.9;
+}
+"""
+
+
+static func war_banner(k: float, stage: bool) -> Node3D:
+	var root := Piece.new()
+	root.name = "PieceWarBanner"
+	# (on the pedestal beside the head and a little behind it, under the Style window's top;
+	# in a run behind him and to one side, up-screen of him from the steep camera)
+	root.position = Vector3(0.5, 0.0, 0.3) if stage else Vector3(0.42, 0.0, -0.5)   # (on the pedestal the cloth hangs out to the side: behind, the bear hood hid it)
+	if stage:
+		root.rotation.y = PI
+	var pole_h := 2.0 if stage else 2.85
+	var wood := _mat(Color(0.22, 0.13, 0.07), 0.05, 0.0, 0.8, Color(0.04, 0.02, 0.01), 0.014)
+	var steel := _mat(Color(0.86, 0.86, 0.9), 0.3, 0.85, 0.3, Color(0.05, 0.04, 0.05), 0.016)
+	var gold := _mat(Color(1.0, 0.74, 0.25), 0.4, 0.8, 0.35, Color(0.12, 0.06, 0.0), 0.014)
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.035 * k
+	pole.bottom_radius = 0.04 * k
+	pole.height = pole_h
+	pole.radial_segments = 6
+	_mi(root, pole, wood, Vector3(0, pole_h * 0.5, 0))
+	var tip := Node3D.new()
+	tip.position = Vector3(0, pole_h + 0.12 * k, 0)
+	root.add_child(tip)
+	_blade(tip, _prism(0.16 * k, 0.3 * k, 0.05 * k), steel, Vector3(0, -0.06 * k, 0), Vector3.UP, Vector3.BACK)
+	var knob := SphereMesh.new()
+	knob.radius = 0.06 * k
+	knob.height = 0.12 * k
+	_mi(tip, knob, gold, Vector3(0, -0.12 * k, 0))
+	# the cloth: tilted back to face the camera above it (in a run the camera looks down
+	# steeply; upright, the cloth was a thin strip seen from the top)
+	var w := (0.6 if stage else 0.88) * k
+	var h := w * 1.5
+	var hang := Node3D.new()
+	hang.position = Vector3(0, pole_h - 0.08 * k, 0)
+	hang.rotation.x = deg_to_rad(-6.0 if stage else -38.0)
+	root.add_child(hang)
+	var bar := CylinderMesh.new()
+	bar.top_radius = 0.025 * k
+	bar.bottom_radius = 0.025 * k
+	bar.height = w + 0.14 * k
+	bar.radial_segments = 6
+	var bar_mi := _mi(hang, bar, gold, Vector3(-w * 0.5, 0, 0.02))
+	bar_mi.rotation.z = PI * 0.5
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(w, h)
+	pm.subdivide_width = 6
+	pm.subdivide_depth = 9
+	pm.orientation = PlaneMesh.FACE_Z
+	var sm := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = BANNER
+	sm.shader = sh
+	sm.set_shader_parameter("cloth", load("res://art/ui/charms/war_banner.png"))
+	sm.set_shader_parameter("wave", 0.05 if stage else 0.08)
+	var cloth := _mi(hang, pm, sm, Vector3(-w * 0.5, -h * 0.5, 0.03))
+	cloth.extra_cull_margin = 0.5
+	return root
+
+
+## Polestar: one great eight-point north star over the head, turned to the camera and slowly
+## turning, a long cross of light twinkling through it, and three small blue stars of one size
+## going round it, a little constellation of its own. (Re-score 2 repair, all 8 critics: the
+## three small white four-point stars going round the hero "look exactly like the game's hit
+## sparkles", and the great star "sits at the top edge, small": it is half again bigger, lower
+## and nearer the head, the small ones blue eight-pointers riding round the great star itself.)
 static func pole_star(k: float, stage: bool) -> Node3D:
 	var all := Node3D.new()
 	all.name = "PiecePoleStar"
 	var root := Piece.new()
-	root.position = Vector3(0.0, 1.98, 0.35) if stage else Vector3(0.0, 2.95, -0.8)   # (on the pedestal behind the head, its points round it like a halo: higher, the Style window's top cut it off. In a run back and up, clear of the helmet)
-	root.bob = 0.06
+	root.position = Vector3(0.0, 1.98, 0.35) if stage else Vector3(0.0, 2.35, -0.6)   # (on the pedestal behind the head, its points round it like a halo: higher, the Style window's top cut it off. In a run rising behind the helmet: higher it fell off the top of the picture, bigger and lower it sat on the helmet)
+	root.bob = 0.05
 	all.add_child(root)
 	var tilt := Node3D.new()
 	tilt.rotation.x = deg_to_rad(80.0 if stage else 42.0)   # (lying flat it read as a disc from the side)
-	tilt.scale = Vector3.ONE * k * (1.0 if stage else 1.3)
+	tilt.scale = Vector3.ONE * k * (1.0 if stage else 1.25)
 	root.add_child(tilt)
 	var wheel := Piece.new()
 	wheel.spin = 0.4
 	tilt.add_child(wheel)
 	var ice := _mat(Color(0.82, 0.93, 1.0), 0.85, 0.2, 0.3, Color(0.05, 0.1, 0.32), 0.016)
 	var blue := _mat(Color(0.42, 0.66, 1.0), 0.75, 0.2, 0.3, Color(0.05, 0.1, 0.32), 0.016)
+	var deep := _mat(Color(0.3, 0.52, 1.0), 0.8, 0.2, 0.3, Color(0.04, 0.08, 0.28), 0.014)
 	for i in 8:
 		var a := TAU * i / 8.0
 		var d := Vector3(cos(a), 0.0, sin(a))
@@ -640,40 +729,82 @@ static func pole_star(k: float, stage: bool) -> Node3D:
 	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	white.albedo_color = Color(1.0, 1.0, 1.0)
 	_mi(wheel, core, white)
-	var ring := StarRing.new()
-	ring.radius = 0.85 if stage else 1.05
-	ring.height = 0.75 if stage else 1.2   # (on the pedestal at the waist: at 1.3 they crossed the face)
-	all.add_child(ring)
+	# the three small stars: blue, eight-pointed like the great one, riding round it
 	for i in 3:
+		var a := TAU * i / 3.0
 		var st := Node3D.new()
-		st.scale = Vector3.ONE * k * 0.55
-		ring.add_child(st)
-		for j in 4:
-			var a := TAU * j / 4.0
-			_blade(st, _prism(0.2, 0.4, 0.06), ice, Vector3(cos(a), sin(a), 0.0) * 0.05, Vector3(cos(a), sin(a), 0.0), Vector3.BACK)
+		st.position = Vector3(cos(a), 0.0, sin(a)) * 0.62
+		st.scale = Vector3.ONE * 0.36
+		wheel.add_child(st)
+		for j in 8:
+			var b := TAU * j / 8.0
+			var e := Vector3(cos(b), 0.0, sin(b))
+			_blade(st, _prism(0.22 if j % 2 == 0 else 0.16, 0.42 if j % 2 == 0 else 0.26, 0.07), deep, e * 0.06, e, Vector3.UP)
 		_mi(st, core, white)
+	# the cross of light, twinkling
+	var flare := Flare.new()
+	root.add_child(flare)
+	var fm := AuraThings._soft_mat(Color(0.8, 0.92, 1.0, 0.9))
+	for sz in [Vector3(0.16, 2.0, 1.0), Vector3(1.2, 0.12, 1.0), Vector3(0.7, 0.7, 1.0)]:
+		var q := MeshInstance3D.new()
+		q.mesh = AuraThings._soft_quad()
+		q.material_override = fm
+		q.scale = sz * k * (1.0 if stage else 1.5)
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flare.add_child(q)
 	return all
 
 
-## Polestar's three small stars: going round the hero on one ring, each turned to the camera.
-class StarRing extends Node3D:
-	var radius := 1.0
-	var height := 1.2
+## Polestar's cross of light: breathing in and out, a twinkle now and then.
+class Flare extends Node3D:
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
 		_t += delta
-		var cam := get_viewport().get_camera_3d()
-		var n := get_child_count()
-		for i in n:
-			var st := get_child(i) as Node3D
-			var a := _t * 0.9 + TAU * i / n
-			st.position = Vector3(cos(a) * radius, height + 0.08 * sin(_t * 1.7 + i), sin(a) * radius)
-			if cam:
-				var to := cam.global_position - st.global_position
-				if to.length() > 0.01:
-					var s := st.scale
-					st.global_basis = Basis.looking_at(-to.normalized(), Vector3.UP).rotated(to.normalized(), _t * 0.8 + i).scaled(s)
+		var tw := 0.82 + 0.12 * sin(_t * 2.3) + 0.28 * maxf(0.0, sin(_t * 0.9)) ** 12
+		scale = Vector3(tw, tw, 1.0)
+
+
+## The Crowned Comet's own crown: a gold band, five tall points each holding a small gold
+## star, a white-hot glow inside it (it is the comet's head). Not the Crypt King's crown.
+static func star_crown(k: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "StarCrown"
+	root.scale = Vector3.ONE * k
+	var gold := _mat(Color(1.0, 0.76, 0.24), 0.3, 0.9, 0.3, Color(0.16, 0.07, 0.0), 0.016)
+	var pale := _mat(Color(1.0, 0.95, 0.7), 0.7, 0.4, 0.3, Color(0.2, 0.1, 0.0), 0.012)
+	var band := CylinderMesh.new()
+	band.top_radius = 0.2
+	band.bottom_radius = 0.18
+	band.height = 0.1
+	band.radial_segments = 14
+	band.cap_top = false   # (a ring, not a lid: capped, from above it was "a yellow cup")
+	band.cap_bottom = false
+	# the crown faces the camera along +z: the band's axis lies along y, a ring seen from in front
+	var bm := _mat(Color(1.0, 0.76, 0.24), 0.3, 0.9, 0.3, Color(0.16, 0.07, 0.0), 0.016)
+	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mi(root, band, bm, Vector3(0, -0.02, 0)).rotation.x = deg_to_rad(70.0)
+	for i in 5:
+		var a := lerpf(-0.95, 0.95, i / 4.0)
+		var base := Vector3(sin(a) * 0.19, 0.02, cos(a) * 0.06)
+		var tall := 0.3 if i == 2 else (0.24 if i in [1, 3] else 0.19)
+		_blade(root, _prism(0.1, tall, 0.04), gold, base, Vector3(sin(a) * 0.25, 1.0, 0.0), Vector3.BACK)
+		var st := Node3D.new()
+		st.position = base + Vector3(sin(a) * 0.25, 1.0, 0.0).normalized() * (tall + 0.05)
+		st.scale = Vector3.ONE * 0.2
+		root.add_child(st)
+		for j in 5:
+			var b := TAU * j / 5.0 + PI * 0.5
+			var e := Vector3(cos(b), sin(b), 0.0)
+			_blade(st, _prism(0.3, 0.42, 0.08), pale, e * 0.05, e, Vector3.BACK)
+	var glow := MeshInstance3D.new()
+	glow.mesh = AuraThings._soft_quad()
+	glow.material_override = AuraThings._soft_mat(Color(1.0, 0.86, 0.45, 0.85))
+	glow.scale = Vector3.ONE * 0.34
+	glow.position = Vector3(0, 0.0, -0.05)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(glow)
+	return root
 
 
 ## The Crypt Race's comets (Comet, Crowned Comet): bright heads going round the hero on a tilted
@@ -681,6 +812,11 @@ class StarRing extends Node3D:
 ## point in at the hero (falling in, they "look exactly like incoming enemy shots"). The tail is
 ## a ribbon redrawn each frame through the points the head has just passed, turned to the camera.
 ## The Crowned Comet is one great comet in royal blue with a gold crown riding its head.
+## (Re-score 2 repair, all 8 critics: "Comet recoloured blue with a tiny crown stuck on", "the
+## Crypt King's crown reused", "the blue swoosh washes over the hero": it is its own thing now.
+## Its head IS a crown, a gold star crown of its own (five points, a star on each), blazing,
+## and it loops round behind the hero's head in a ring turned to the camera, like a halo that
+## travels, its thin royal-blue tail always behind the hero, never across the body.)
 class CometRing extends Node3D:
 	var n := 3
 	var radius := 1.0
@@ -695,6 +831,10 @@ class CometRing extends Node3D:
 	var col_end := Color(1.0, 0.45, 0.1)
 	var heads: Array[Node3D] = []
 	var crown_node: Node3D
+	var loop := false   # (the Crowned Comet: a ring turned to the camera round `centre`)
+	var centre := Vector3.ZERO
+	var _ax := Vector3.RIGHT
+	var _ay := Vector3.UP
 	var _t := 0.0
 	var _im := ImmediateMesh.new()
 
@@ -707,14 +847,16 @@ class CometRing extends Node3D:
 		c.height = 1.25 if stage else 1.15
 		if crowned:
 			c.n = 1
-			c.height = 1.45 if stage else 1.5   # (over the shoulders, clear of the floor ring)
-			c.head_r = 0.24 * k
-			c.tail_w = 0.26 * k
-			c.tail_len = 2.3
-			c.speed = 1.25
-			c.col_head = Color(0.88, 0.92, 1.0)
-			c.col_tail = ink
-			c.col_end = Color(0.5, 0.32, 1.0)
+			c.loop = true
+			c.centre = Vector3(0.0, 1.42, 0.38) if stage else Vector3(0.0, 2.15, -0.85)   # (behind the head: on the pedestal behind is +z. In a run well back and over the head: lower, its low point came round in front of the chest and its light washed the hair gold)
+			c.radius = 0.56 if stage else 0.7
+			c.head_r = 0.12 * k
+			c.tail_w = 0.13 * k
+			c.tail_len = 2.2
+			c.speed = 1.2
+			c.col_head = Color(1.0, 0.92, 0.6)
+			c.col_tail = Color(1.0, 0.8, 0.32)
+			c.col_end = ink
 		else:
 			c.n = 3
 			c.head_r = 0.1 * k
@@ -724,6 +866,8 @@ class CometRing extends Node3D:
 			c.col_tail = ink
 			c.col_end = Color(1.0, 0.5, 0.12)
 		c._build(crowned, k)
+		if crowned:
+			c.crown_node.scale = Vector3.ONE * k * (0.95 if stage else 1.35)   # (at 0.75 "a tiny crown")
 		return c
 
 	func _build(crowned: bool, k: float) -> void:
@@ -748,13 +892,12 @@ class CometRing extends Node3D:
 		for i in n:
 			var h := Node3D.new()
 			add_child(h)
-			PrizePiece._mi(h, core, cm)
-			PrizePiece._mi(h, glow, gm)
+			if not crowned:   # (the crown is the Crowned Comet's head: a ball of light behind it made "a yellow egg wearing a crown")
+				PrizePiece._mi(h, core, cm)
+				PrizePiece._mi(h, glow, gm)
 			heads.append(h)
 		if crowned:
-			crown_node = PrizePiece.crown(k * 0.55)
-			crown_node.position = Vector3.ZERO
-			crown_node.set("bob", 0.0)   # (it rides the head: _process places it)
+			crown_node = PrizePiece.star_crown(k * 0.75)
 			add_child(crown_node)
 		var tail := MeshInstance3D.new()
 		tail.mesh = _im
@@ -770,6 +913,8 @@ class CometRing extends Node3D:
 		add_child(tail)
 
 	func _at(a: float) -> Vector3:
+		if loop:
+			return centre + (_ax * cos(a) + _ay * sin(a)) * radius
 		# a ring tipped so the comets ride high behind the hero and low past the front
 		return Vector3(cos(a) * radius, height + tilt * sin(a) * -1.0, sin(a) * radius)
 
@@ -777,6 +922,10 @@ class CometRing extends Node3D:
 		_t += delta
 		var cam := get_viewport().get_camera_3d()
 		var eye := to_local(cam.global_position) if cam else Vector3(0, 5, 5)
+		if loop:
+			var d := (eye - centre).normalized()
+			_ax = Vector3.UP.cross(d).normalized()
+			_ay = d.cross(_ax).normalized()
 		_im.clear_surfaces()
 		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 		var steps := 14
@@ -785,7 +934,12 @@ class CometRing extends Node3D:
 			var p := _at(a)
 			heads[i].position = p
 			if i == 0 and crown_node != null:
-				crown_node.position = p + Vector3(0, head_r * 0.9, 0)
+				crown_node.position = p
+				# upright to the camera, leaning a little into its flight
+				var fwd := (eye - p).normalized()
+				var up := _ay if loop else Vector3.UP
+				var rt := up.cross(fwd).normalized()
+				crown_node.basis = Basis(rt, fwd.cross(rt), fwd).scaled(crown_node.scale)
 			var prev_l := Vector3.ZERO
 			var prev_r := Vector3.ZERO
 			var prev_c := Color()

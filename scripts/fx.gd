@@ -471,23 +471,26 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 		"bats":
 			# Blood Moon (the event aura): blood sparks drifting up, and a swarm of little
 			# bats circling the hero (Fx.bats) that rides along with the sparks.
-			p.amount = 14
-			p.lifetime = 1.0
+			# (Re-score 2 repair, all 8 critics: "red see-through circles on the floor round the
+			# hero look exactly like enemy AoE telegraphs": the sparks are small embers now, rising
+			# from the shoulders, never lying on the floor)
+			p.amount = 10
+			p.lifetime = 1.1
 			p.spread = 30.0
-			p.initial_velocity_min = 0.6
-			p.initial_velocity_max = 1.1
+			p.initial_velocity_min = 0.5
+			p.initial_velocity_max = 0.9
 			p.gravity = Vector3(0, 0.4, 0)
-			p.scale_amount_min = 0.16
-			p.scale_amount_max = 0.26
-			p.emission_ring_radius = 0.8
-			p.emission_ring_inner_radius = 0.5
-			p.position = Vector3(0, 0.1, 0)
+			p.scale_amount_min = 0.06
+			p.scale_amount_max = 0.11
+			p.emission_ring_radius = 0.55
+			p.emission_ring_inner_radius = 0.35
+			p.position = Vector3(0, 1.1, 0)
 			# (Version 200: night-indigo bats edged in the aura's gold, flying close round the
 			# hero. Lemon-yellow bats a hero-width out read as coins or shots in a run.)
 			# (Dec 14 fix 4, the critics: "the bats are tiny purple specks that vanish on the purple
 			# mage"; "black with red, circling the moon"): four bigger black bats edged in blood red,
 			# flying round the head and the moon behind it.
-			p.add_child(bats(Color(0.06, 0.02, 0.05), 4, 0.95 * size, 2.05, 0.5 * size, 1.5, Color(0.85, 0.1, 0.08, 1.0)))   # (2.05: at 1.75 they crossed the face on the Style screen)
+			p.add_child(bats(Color(0.06, 0.02, 0.05), 4, 0.95 * size, 2.05, 0.5 * size, 1.5, Color(0.95, 0.48, 0.1, 1.0)))   # (re-score 2: ember-edged, red is the moon's alone)   # (2.05: at 1.75 they crossed the face on the Style screen)
 		"moonlight":
 			# Silver Moon (Dec 13 fix 5: "two moons with the same bats"): the Blood Moon keeps the
 			# bats; the Silver Moon is its crescents and cold silver motes rising slowly.

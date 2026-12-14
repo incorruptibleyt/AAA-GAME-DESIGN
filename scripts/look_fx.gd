@@ -204,7 +204,9 @@ static func _emblem_mat(aura: Dictionary, g := 1) -> ShaderMaterial:
 	m.set_shader_parameter("ink", ink)
 	m.set_shader_parameter("ink2", aura.get("ink2", aura.get("spark", ink)))
 	var spec := AuraThings.spec(aura)
-	var tex := AuraThings.pic(spec) if not spec.is_empty() else null
+	# (re-score 2 repair: "emblem_sym" stamps the symbol and not the picture: the Blood Moon's
+	# red moon discs round the floor "read as enemy danger circles")
+	var tex := AuraThings.pic(spec) if not spec.is_empty() and not aura.get("emblem_sym", false) else null
 	var sym: Array = EMBLEMS.get(name, [int(MARKS.get(name, [0, 6])[0]), 6])
 	m.set_shader_parameter("has_pic", 1.0 if tex != null else 0.0)
 	if tex != null:

@@ -61,12 +61,13 @@ const PICS := ["crescent", "drop", "spike", "feather", "sun", "star4", "sword", 
 		# (Dec 13 aura fix 5: drawn for the re-themed auras, in the same manner)
 		"blood_moon", "horn", "laurel", "clover", "grimoire", "hourglass",
 		"fang",   # (Dec 14 fix 4: Venom's fangs; the drop was the enemies' shot)
-		"nightshade", "silver_moon"]   # (Dec 14 fix 5: Nightshade's flowers, Silver Moon's crescent; they shared crescents)
+		"nightshade", "silver_moon",   # (Dec 14 fix 5: Nightshade's flowers, Silver Moon's crescent; they shared crescents)
+		"vial", "rift"]   # (re-score 2 repair: Venom's poison vials, Voidweave's tears in the air)
 ## Each picture fills its square, where a built thing left room round it: sizes evened out
 ## by eye (Dec 9 lab), and the slanted ones stood up.
 const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield": 0.85, "eye": 0.85,
 		"rune": 0.85, "star4": 1.15, "feather": 1.1, "drop": 1.0, "spike": 0.8, "bolt": 0.9, "swirl": 0.9,
-		"blood_moon": 0.82, "horn": 0.95, "laurel": 1.05, "clover": 0.9, "grimoire": 0.92, "hourglass": 0.95, "nightshade": 0.95, "silver_moon": 0.85}
+		"blood_moon": 0.82, "horn": 0.95, "laurel": 1.05, "clover": 0.9, "grimoire": 0.92, "hourglass": 0.95, "nightshade": 0.95, "silver_moon": 0.85, "vial": 0.95, "rift": 1.05}
 ## (Dec 14 fix 2: the spike's roll had the wrong sign and laid it on its side: Shadow King's
 ## "grey pods" in the re-score. Feathers keep drifting on their sides, as feathers do.)
 const PIC_ROLL := {"spike": 0.75, "feather": -0.6}
@@ -148,6 +149,7 @@ var _tilt := 0.0
 var _rock := 0.0
 var _sway := 0.38   # (a painted charm sways less: edge-on it is a sliver)
 var _halo_back := HALO_BACK
+var _breathe := 0.0   # (re-score 2: Voidweave's tears open and close, each in its turn)
 var _lean := 0.0   # (RUN_LEAN in a run)
 var _t := 0.0
 var _flap: Array = []   # [wing, side] (fireflies' wings)
@@ -187,6 +189,7 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 	_spin = float(c.get("spin", 0.0))
 	_tilt = float(c.get("tilt", 0.0))
 	_rock = float(c.get("rock", 0.0))
+	_breathe = float(c.get("breathe", 0.0))
 	var n := int(c.get("n", 5))
 	var radius := float(c.get("r", 0.85)) * sqrt(scale)
 	var height := float(c.get("h", 1.0))
@@ -304,6 +307,9 @@ func _place(_delta: float) -> void:
 		var roll := _tilt + _t * _spin * TAU * signf(v) + _rock * sin(_t * 2.0 + ph) + float(ps[2])
 		yaw += float(ps[3])
 		nd.basis = Basis(Vector3.UP, yaw + _sway * sin(_t * 1.3 + ph)) * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll) * Basis.from_scale(Vector3.ONE * maxf(k, 0.001))
+		if _breathe > 0.0:
+			var o := clampf(0.5 + 0.8 * sin(_t * 1.1 + ph), 0.0, 1.0)
+			nd.basis = nd.basis * Basis.from_scale(Vector3(1.0 - _breathe * (1.0 - o), 1.0, 1.0))
 		var tether: MeshInstance3D = it[8]
 		if tether != null:
 			var top: Vector3 = ps[4]

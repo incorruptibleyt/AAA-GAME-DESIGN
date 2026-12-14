@@ -191,7 +191,7 @@ const GLOWS := {
 const AURAS := {
 	"rogue": {
 		"nightshade": {"name": "Nightshade", "level": 8, "shell": 3, "ink": Color(0.58, 0.32, 1.0), "ink2": Color(0.8, 1.0, 0.35), "spark": Color(0.85, 1.0, 0.42), "charm": {"form": "crescent", "pic": "nightshade", "move": "trail", "n": 3, "r": 0.8, "h": 1.45, "s": 0.5, "v": 1.0, "rock": 0.3}},   # (Dec 14 fix 5: nightshade flowers and berries; its moons were Silver Moon's)
-		"venom": {"name": "Venom", "level": 9, "shell": 4, "ink": Color(0.42, 1.0, 0.22), "spark": Color(0.66, 1.0, 0.36), "print": "puddle", "charm": {"form": "drop", "pic": "fang", "move": "pop", "n": 4, "r": 0.85, "h": 1.25, "s": 0.34, "v": 1.0}},   # (Dec 14 fix 4: fangs, not drops: the enemies' shot is a drop)
+		"venom": {"name": "Venom", "level": 9, "shell": 4, "ink": Color(0.42, 1.0, 0.22), "spark": Color(0.66, 1.0, 0.36), "print": "puddle", "charm": {"form": "drop", "pic": "vial", "move": "pop", "n": 3, "r": 0.85, "h": 1.25, "s": 0.3, "v": 1.0}},   # (Dec 14 fix 4: fangs, not drops: the enemies' shot is a drop. Re-score 2 repair: the fangs read as "lettuce, tulips, jester hats": three poison vials, dripping)
 		"shadow_king": {"name": "Shadow King", "level": 10, "shell": 1, "ink": Color(1.0, 0.74, 0.24), "ink2": Color(0.2, 0.12, 0.3), "spark": Color(1.0, 0.82, 0.4), "piece": "shadow_crown", "charm": {}},   # (Dec 14 fix 5: a black crown edged in gold, smoking; "grey pods, no shadow and no king")
 		"duskblade": {"name": "Duskblade", "level": 15, "shell": 2, "ink": Color(0.3, 0.95, 1.0), "ink2": Color(0.7, 0.3, 1.0), "spark": Color(0.6, 1.0, 1.0), "charm": {"form": "feather", "move": "rise", "n": 5, "r": 0.72, "h": 1.9, "s": 0.4, "v": 1.0, "rock": 0.5}},
 		"nightlord": {"name": "Nightlord", "level": 20, "shell": 0, "ink": Color(0.38, 0.42, 1.0), "ink2": Color(0.9, 0.93, 1.0), "shine": true, "spark": Color(0.86, 0.88, 1.0), "motif": "blades"},
@@ -200,7 +200,8 @@ const AURAS := {
 		# (40-critic review of 759, fix 3: "Sunguard = Sunflare", both four little suns going
 		# round: his is one great sun rising behind his helmet, turning slowly, a halo)
 		"sunguard": {"name": "Sunguard", "level": 8, "shell": 0, "ink": Color(1.0, 0.64, 0.16), "spark": Color(1.0, 0.8, 0.4), "charm": {"form": "sun", "move": "halo", "n": 1, "r": 0.0, "h": 1.85, "s": 0.92, "v": 1.0, "spin": 0.05, "run_lift": 0.5}},
-		"stormplate": {"name": "Polestar", "level": 9, "shell": 3, "ink": Color(0.3, 0.64, 1.0), "spark": Color(0.72, 0.88, 1.0), "piece": "pole_star", "charm": {}},   # (Dec 14 fix 5: one great north star over the head, three small ones round; "loose gems, Arcane Frost's shards")
+		"stormplate": {"name": "Polestar", "level": 9, "shell": 3, "ink": Color(0.3, 0.64, 1.0), "spark": Color(0.36, 0.58, 1.0), "motif": "wisps", "piece": "pole_star", "charm": {}},   # (re-score 2 repair: the Knight's white four-point motes round it "look exactly like hit sparkles": soft blue motes)
+			   # (Dec 14 fix 5: one great north star over the head, three small ones round; "loose gems, Arcane Frost's shards")
 		"paladin": {"name": "Paladin", "level": 10, "shell": 4, "ink": Color(0.9, 0.94, 1.0), "ink2": Color(0.6, 0.78, 1.0), "spark": Color(0.9, 0.95, 1.0), "charm": {"form": "sword", "move": "stand", "n": 4, "r": 0.95, "h": 0.7, "s": 0.54, "v": 1.0, "tilt": 3.14159}},
 		"dawnshield": {"name": "Dawnshield", "level": 15, "shell": 2, "ink": Color(0.85, 0.97, 1.0), "ink2": Color(0.4, 0.75, 1.0), "spark": Color(0.85, 0.95, 1.0), "charm": {"form": "shield", "move": "flip", "n": 3, "r": 0.92, "h": 1.0, "s": 0.48, "v": 0.9}},
 		"lionheart": {"name": "Lionheart", "level": 20, "shell": 1, "ink": Color(1.0, 0.58, 0.12), "ink2": Color(1.0, 0.93, 0.62), "shine": true, "spark": Color(1.0, 0.82, 0.4), "motif": "mane"},
@@ -208,7 +209,7 @@ const AURAS := {
 	"barbarian": {
 		"wildfire": {"name": "Wildfire", "level": 8, "shell": 0, "ink": Color(1.0, 0.46, 0.08), "spark": Color(1.0, 0.62, 0.22), "print": "scorch", "charm": {"form": "flame", "move": "stand", "n": 5, "r": 0.8, "h": 1.15, "s": 0.46, "v": 1.5}},   # (Dec 14 fix 4: at the waist; fire on the floor read as a fire hazard)
 		"thunder": {"name": "Warhorn", "level": 9, "shell": 4, "ink": Color(1.0, 0.7, 0.28), "spark": Color(1.0, 0.84, 0.48), "blast": true, "charm": {"form": "spike", "pic": "horn", "move": "trail", "n": 3, "r": 0.8, "h": 1.5, "s": 0.48, "v": 0.8, "rock": 0.2}},   # (Dec 13 fix 5: was Thunder, bolts falling, Worldbreaker's lightning again)
-		"warlord": {"name": "Warlord", "level": 10, "shell": 1, "ink": Color(1.0, 0.42, 0.06), "ink2": Color(1.0, 0.78, 0.45), "spark": Color(1.0, 0.72, 0.3), "piece": "axe_crest", "charm": {}},   # (Dec 14 fix 5: two great-axes crossed behind the back; "the same gold weapons going round as Paladin")
+		"warlord": {"name": "Warlord", "level": 10, "shell": 1, "ink": Color(1.0, 0.42, 0.06), "ink2": Color(1.0, 0.78, 0.45), "spark": Color(1.0, 0.72, 0.3), "piece": "war_banner", "charm": {}},   # (Dec 14 fix 5: two great-axes crossed behind the back; "the same gold weapons going round as Paladin". Re-score 2 repair: from the fight camera the axes were "a thin dark X, a close icon": a war banner on a pole at his back, the crossed axes on it)
 		"stormrage": {"name": "Galeforce", "level": 15, "shell": 2, "ink": Color(0.72, 0.95, 1.0), "ink2": Color(0.95, 1.0, 1.0), "spark": Color(0.85, 0.97, 1.0), "charm": {"form": "swirl", "move": "rise", "n": 4, "r": 0.78, "h": 1.8, "s": 0.46, "v": 0.9, "spin": -0.8}},
 		"worldbreaker": {"name": "Worldbreaker", "level": 20, "shell": 3, "ink": Color(0.3, 0.95, 1.0), "ink2": Color(0.88, 0.96, 1.0), "shine": true, "spark": Color(0.3, 0.95, 1.0), "motif": "lightning"},
 	},
@@ -218,7 +219,7 @@ const AURAS := {
 		# (759 review fix 3: "Archmage = Arcane", both three rune stones going round: hers is a
 		# spell wheel, six runes standing in a ring behind her and turning)
 		"archmage": {"name": "Archmage", "level": 10, "shell": 1, "ink": Color(1.0, 0.78, 0.3), "spark": Color(1.0, 0.9, 0.6), "charm": {"form": "rune", "move": "halo", "n": 6, "r": 0.62, "h": 1.35, "s": 0.3, "v": 0.9}},
-		"voidweave": {"name": "Voidweave", "level": 15, "shell": 0, "ink": Color(0.2, 0.9, 0.45), "ink2": Color(0.6, 1.0, 0.7), "spark": Color(0.55, 1.0, 0.65), "charm": {"form": "eye", "move": "stand", "n": 4, "r": 0.9, "h": 1.3, "s": 0.42, "v": 0.8}},
+		"voidweave": {"name": "Voidweave", "level": 15, "shell": 0, "ink": Color(0.2, 0.9, 0.45), "ink2": Color(0.6, 1.0, 0.7), "spark": Color(0.55, 1.0, 0.65), "charm": {"form": "eye", "pic": "rift", "move": "stand", "n": 3, "r": 0.95, "h": 1.3, "s": 0.4, "v": 0.8, "breathe": 0.7}},   # (Re-score 2 repair: green eye discs were "Archmage's discs recoloured, poker chips": three tears in the air, an eye in each, opening and closing)
 		"starsage": {"name": "Starsage", "level": 20, "shell": 2, "ink": Color(0.55, 0.75, 1.0), "ink2": Color(1.0, 0.85, 0.4), "shine": true, "spark": Color(1.0, 0.88, 0.5), "motif": "orrery"},
 	},
 	# v729: the Warden's, keys and links and locks.
@@ -354,7 +355,8 @@ const EXTRA := {
 		# The set's crown jewel: a swarm of little bats circling the hero, and a blood moon on
 		# the floor under them. (Dec 13 fix 5: "Blood Moon has no red moon": a great red moon
 		# rises behind the head, and the colours are blood orange, not gold.)
-		"blood_moon": {"name": "Blood Moon", "ink": Color(0.85, 0.12, 0.08), "ink2": Color(1.0, 0.45, 0.2), "spark": Color(1.0, 0.38, 0.16), "ring": Color(0.6, 0.06, 0.08), "motif": "bats", "shine": true, "event": "blood_moon", "charm": {"form": "sun", "pic": "blood_moon", "move": "halo", "n": 1, "r": 0.0, "h": 1.95, "s": 1.0, "v": 1.0, "spin": 0.02, "run_lift": 0.35, "back": 0.35}},   # (Dec 14 fix 4: higher and further back, deep crimson, no rose light)
+		"blood_moon": {"name": "Blood Moon", "ink": Color(0.9, 0.36, 0.06), "ink2": Color(1.0, 0.7, 0.26), "spark": Color(1.0, 0.62, 0.2), "ring": Color(0.58, 0.34, 0.07), "emblem_sym": true,   # (Re-score 2 repair, all 8 critics: the red ring and red floor circles "read as enemy danger telegraphs": red stays on the moon alone; the ring dark amber, the sparks embers, crescents on the floor, not red discs)
+			 "motif": "bats", "shine": true, "event": "blood_moon", "charm": {"form": "sun", "pic": "blood_moon", "move": "halo", "n": 1, "r": 0.0, "h": 1.95, "s": 1.0, "v": 1.0, "spin": 0.02, "run_lift": 0.35, "back": 0.35}},   # (Dec 14 fix 4: higher and further back, deep crimson, no rose light)
 		"silver_moon": {"name": "Silver Moon", "ink": Color(0.72, 0.82, 1.0), "ink2": Color(0.95, 0.97, 1.0), "spark": Color(0.85, 0.92, 1.0), "motif": "moonlight", "shine": true, "event": "blood_moon", "passroad": true, "charm": {"form": "crescent", "pic": "silver_moon", "move": "halo", "n": 1, "r": 0.0, "h": 1.95, "s": 1.0, "v": 1.0, "spin": 0.0, "run_lift": 0.35, "back": 0.35}},   # (Dec 14 fix 5: one great silver crescent behind the head and silver bats, the Blood Moon's night twin; its crescents were Nightshade's)
 		# Frostfall (version 244): a snow globe round the hero (snowflakes swirling in a glass
 		# dome on a gold base, a snowflake on the floor), and the Pass row's northern lights
