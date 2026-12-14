@@ -56,7 +56,7 @@ static var _weapon_mats := {}
 const EMBLEMS := {
 	"Nightlord": [3, 6], "Lionheart": [15, 6], "Worldbreaker": [6, 6], "Starsage": [9, 5], "Gaoler": [10, 5],
 	"Blood Moon": [4, 5], "Snow Globe": [11, 5], "Polar Night": [8, 5], "Bubbles": [5, 6],
-	"Phantom": [13, 5], "Golden Souls": [12, 6], "Coldfire Lanterns": [2, 5], "Stormcaller": [14, 5],
+	"Phantom": [2, 5], "Golden Souls": [13, 6], "Coldfire Lanterns": [2, 5], "Stormcaller": [14, 5],
 	"Crypt King": [16, 6], "Bone Chain": [17, 6],
 }
 const EMBLEM_R := 1.3   # (the plane's half size, m; its band from 0.91 to 1.28 m, the glow ring is at 0.82)
@@ -259,6 +259,90 @@ static func trail_print(aura: Dictionary, at: Vector3, turn := 0.0) -> void:
 	var tw := mi.create_tween()
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 1.0, 0.0, PRINT_LIFE).set_ease(Tween.EASE_IN)
 	tw.tween_callback(mi.queue_free)
+
+
+## Dec 14 re-score fix 4 (Venom, the critics: "drip into hissing puddles where he dashes";
+## Wildfire: "short-lived scorch marks where he dashes", not fire standing on the floor): small
+## marks left on the floor along a dash, gone in under a second. `kind` puddle or scorch.
+static var _mark_mats := {}
+static var _mark_mesh: PlaneMesh
+static func dash_mark(kind: String, col: Color, at: Vector3) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	var key := "%s|%s" % [kind, col.to_html()]
+	if not _mark_mats.has(key):
+		var g := Gradient.new()
+		if kind == "scorch":
+			g.offsets = PackedFloat32Array([0.0, 0.5, 0.78, 1.0])
+			g.colors = PackedColorArray([Color(0.05, 0.03, 0.02, 0.8), Color(0.09, 0.04, 0.02, 0.7), Color(col, 0.75), Color(col, 0.0)])
+		else:
+			g.offsets = PackedFloat32Array([0.0, 0.6, 0.82, 1.0])
+			g.colors = PackedColorArray([Color(col.darkened(0.45), 0.55), Color(col.darkened(0.2), 0.5), Color(col.lerp(Color.WHITE, 0.45), 0.85), Color(col, 0.0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_texture = t
+		m.render_priority = -1
+		_mark_mats[key] = m
+	if _mark_mesh == null:
+		_mark_mesh = PlaneMesh.new()
+		_mark_mesh.size = Vector2(0.5, 0.5)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _mark_mesh
+	var mat := (_mark_mats[key] as StandardMaterial3D).duplicate() as StandardMaterial3D
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(mi)
+	mi.global_position = Vector3(at.x + randf_range(-0.12, 0.12), 0.035, at.z + randf_range(-0.12, 0.12))
+	mi.rotation.y = randf() * TAU
+	var k := randf_range(0.75, 1.2)
+	mi.scale = Vector3(k, 1.0, k * randf_range(0.7, 1.0))
+	var tw := mi.create_tween()
+	tw.tween_interval(0.35)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.55).set_ease(Tween.EASE_IN)
+	tw.tween_callback(mi.queue_free)
+
+
+## Dec 14 re-score fix 4 (Warhorn, the critics: "nothing is ever blown"; "a horn blasts a
+## sound-wave ring"): on the special two gold rings of sound roll out from the hero at chest
+## height and fade. (At the chest, not on the floor: a ring growing on the floor is an enemy's
+## attack warning, version 197.)
+static func horn_blast(at: Vector3, col: Color) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	for j in 2:
+		var mi := MeshInstance3D.new()
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.92
+		tor.outer_radius = 1.0
+		tor.rings = 48
+		tor.ring_segments = 6
+		mi.mesh = tor
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.albedo_color = Color(col.lerp(Color.WHITE, 0.25), 0.0)
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(mi)
+		mi.global_position = at + Vector3(0, 1.15 + 0.12 * j, 0)
+		mi.scale = Vector3(0.45, 0.4, 0.45)
+		var tw := mi.create_tween()
+		tw.tween_interval(0.14 * j)
+		tw.tween_callback(func() -> void: m.albedo_color.a = 0.95)
+		tw.tween_property(mi, "scale", Vector3(2.7, 0.7, 2.7), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.55).set_ease(Tween.EASE_IN)
+		tw.tween_callback(mi.queue_free)
 
 
 static func throw_prints(aura: Dictionary, at: Vector3, n := 6, big := false) -> void:
@@ -491,15 +575,17 @@ static func soul_rise(ink: Color, ink2: Color, stage := true) -> Node3D:
 		[0.05, 1.45, 1.05, 0.9], [3.1, 1.45, 1.2, 0.9]]
 	if not stage:
 		# (Dec 13 aura fix 2: in a run four bigger ghosts, out at the hero's sides, clear of the body)
-		spots = [[0.2, 1.3, 0.8, 1.0], [2.95, 1.3, 0.9, 1.0], [0.9, 1.25, 1.7, 0.95], [2.25, 1.25, 1.8, 0.95]]
+		# (Dec 14 fix 4, eight critics: "white skull blobs at the hips, the same as the skull piles
+		# and the skeletons": three bigger see-through wisps trailing behind the hero, at the shoulders and over the head)
+		spots = [[-2.65, 1.05, 1.05, 1.0], [-1.57, 0.95, 1.5, 0.95], [-0.5, 1.05, 1.05, 1.0]]
 	for i in spots.size():
 		var sp: Array = spots[i]
 		var a: float = sp[0]
 		var r: float = sp[1]
 		var soul := _soul(ink2 if i % 2 == 0 else ink, float(sp[3]))
-		soul.position = Vector3(cos(a) * r, float(sp[2]), sin(a) * r * 0.5)
+		soul.position = Vector3(cos(a) * r, float(sp[2]), sin(a) * r * (0.5 if stage else 1.0))
 		soul.set_meta("lean", 0.25 * sin(a * 3.0))
-		soul.set_meta("size", (0.95 if i < 2 else 0.8) * (1.0 if stage else 1.7))
+		soul.set_meta("size", (0.95 if i < 2 else 0.8) * (1.0 if stage else 1.6))
 		root.add_child(soul)
 		var tw := soul.create_tween().set_loops()
 		tw.tween_property(soul, "position:y", float(sp[2]) + 0.18, 1.1 + 0.2 * i).set_trans(Tween.TRANS_SINE)
@@ -515,16 +601,20 @@ static func _soul(col: Color, fade: float) -> Node3D:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(col.lerp(Color.WHITE, 0.72), 0.95 * fade)   # (v504: pale ghosts, 0.4 read as tan dust)
+		m.albedo_color = Color(col.lerp(Color.WHITE, 0.1), 0.7 * fade)   # (Dec 14 fix 4: see-through cyan; opaque white read as skulls)
 		var edge := StandardMaterial3D.new()
 		edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		edge.albedo_color = Color(col.darkened(0.1), 0.9 * fade)
+		edge.albedo_color = Color(col.darkened(0.35), 0.65 * fade)
 		edge.cull_mode = BaseMaterial3D.CULL_FRONT   # (a darker shell behind: an outline)
 		var eye := StandardMaterial3D.new()
 		eye.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		eye.albedo_color = Color(0.1, 0.05, 0.03)
-		_soul_mats[key] = [m, eye, edge]
+		var heart := StandardMaterial3D.new()   # (a brighter heart, so the wisp glows from inside)
+		heart.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		heart.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		heart.albedo_color = Color(col.lerp(Color.WHITE, 0.6), 0.95 * fade)
+		_soul_mats[key] = [m, eye, edge, heart]
 	var mats: Array = _soul_mats[key]
 	var n := Node3D.new()
 	# A ghost: a round-topped head that runs down into a tail, thinning and curling to one side.
@@ -535,12 +625,9 @@ static func _soul(col: Color, fade: float) -> Node3D:
 	for t in 4:
 		var b := U.sphere(n, 0.17 - 0.035 * t, mats[0], Vector3(0.035 * t * t, -0.2 - 0.13 * t, -0.02 * t))
 		b.scale = Vector3(1.0, 1.25, 0.8)
-	# big dark eyes and a little round mouth, on the side the camera sees
-	for sd in [-1.0, 1.0]:
-		var e := U.sphere(n, 0.05, mats[1], Vector3(sd * 0.075, 0.04, 0.165))
-		e.scale = Vector3(1.0, 1.45, 0.45)
-	var mo := U.sphere(n, 0.03, mats[1], Vector3(0, -0.08, 0.165))
-	mo.scale = Vector3(1.0, 1.3, 0.45)
+	# (Dec 14 fix 4: no face: the dark eyes and mouth made a skull of it)
+	var core := U.sphere(n, 0.09, mats[3], Vector3(0, 0.01, 0.06))
+	core.scale = Vector3(1.0, 1.2, 0.6)
 	for c in n.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.scale = Vector3.ONE * 0.95
@@ -562,9 +649,10 @@ class WispRing extends Node3D:
 			var n := c as Node3D
 			var f := float(n.get_meta("phase", 0.0))
 			var flick := Vector3(1.0 - 0.06 * sin(_t * 7.0 + f), 1.0 + 0.1 * sin(_t * 9.0 + f), 1.0)
-			var flame := n.get_node_or_null("Flame") as Node3D
+			var flame := n.get_node_or_null("Swing/Flame") as Node3D
 			if flame != null:   # (Dec 13 fix 5: the flame flickers inside its lantern, the iron holds still)
 				flame.scale = flick
+				(n.get_node("Swing") as Node3D).rotation.z = 0.32 * sin(_t * 2.3 + f)   # (Dec 14 fix 4: swinging on its chain)
 				n.scale = Vector3.ONE * float(n.get_meta("size", 1.0))
 			else:
 				n.scale = flick * float(n.get_meta("size", 1.0))
@@ -579,7 +667,8 @@ class WispRing extends Node3D:
 ## Version 582 (12-critic review of 567, fix 10: "Golden Souls and Coldfire Spirits are the
 ## same round ghost blobs circling the hero, gold vs blue, a recolour sold for coins"): Golden
 ## Souls is a crown of small gold skulls instead, a halo turning over the hero's head, each
-## skull bobbing on its own and facing you, with gold motes rising to it.
+## skull bobbing on its own and facing you, with gold motes rising to it. (Dec 14 fix 4: gold
+## soul flames at the shoulders now; skulls in a skeleton game read as the enemies.)
 class SkullHalo extends Node3D:
 	var _t := 0.0
 	func _process(delta: float) -> void:
@@ -589,8 +678,11 @@ class SkullHalo extends Node3D:
 		for c in get_children():
 			var n := c as Node3D
 			var f := float(n.get_meta("phase", 0.0))
-			n.position.y = float(n.get_meta("h", 2.0)) + 0.05 * sin(_t * 2.2 + f)
+			n.position.y = float(n.get_meta("h", 2.0)) + 0.08 * sin(_t * 2.2 + f)
 			var k := float(n.get_meta("size", 1.0)) * (1.0 + 0.06 * sin(_t * 3.0 + f))
+			var flame := n.get_node_or_null("Flame") as Node3D
+			if flame != null:   # (Dec 14 fix 4: the souls are flames now, and flicker)
+				flame.scale = Vector3(1.0 - 0.06 * sin(_t * 7.0 + f), 1.0 + 0.12 * sin(_t * 9.0 + f), 1.0)
 			if cam:
 				var to := cam.global_position - n.global_position
 				to.y = 0.0
@@ -598,53 +690,24 @@ class SkullHalo extends Node3D:
 					n.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis.from_scale(Vector3.ONE * k)
 
 
-static var _skull_mats := {}
-
+## (Dec 14 re-score fix 4, eight critics: "skulls in a skeleton game: gold skull balls blend
+## with the enemies and the bone piles"; "gold flame wisps with a faint face, circling wider"):
+## the souls are gold flames now, two dark eyes in each, circling at the shoulders, no skulls.
 static func skull_halo(ink: Color, ink2: Color, stage := true) -> Node3D:
 	var root := SkullHalo.new()
 	root.name = "SkullHalo"
-	var n := 7 if stage else 5
+	var n := 5 if stage else 4
 	for i in n:
-		var sk := _gold_skull(ink2 if i % 2 == 0 else ink)
+		var sk := _wisp(ink2 if i % 2 == 0 else ink, true, false)
 		var a := TAU * i / n
-		var r := 0.62 if stage else 0.78   # (Dec 13 aura fix 2: a crown of skulls you can see from the fight camera)
-		var h := 2.0 if stage else 2.0
+		var r := 0.85 if stage else 1.1
+		var h := (1.25 + 0.4 * (i % 2)) if stage else (1.35 + 0.35 * (i % 2))
 		sk.position = Vector3(cos(a) * r, h, sin(a) * r)
 		sk.set_meta("phase", a * 1.7)
 		sk.set_meta("h", h)
-		sk.set_meta("size", 1.7 if stage else 2.3)
+		sk.set_meta("size", 0.8 if stage else 1.15)
 		root.add_child(sk)
 	return root
-
-
-static func _gold_skull(col: Color) -> Node3D:
-	var key := col.to_html()
-	if not _skull_mats.has(key):
-		var bone := StandardMaterial3D.new()
-		bone.albedo_color = col.lerp(Color(1.0, 0.95, 0.75), 0.35)
-		bone.metallic = 0.7
-		bone.roughness = 0.3
-		bone.emission_enabled = true
-		bone.emission = col
-		bone.emission_energy_multiplier = 0.55
-		var hole := StandardMaterial3D.new()
-		hole.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		hole.albedo_color = Color(0.16, 0.06, 0.0)
-		_skull_mats[key] = [bone, hole]
-	var mats: Array = _skull_mats[key]
-	var n := Node3D.new()
-	var head := U.sphere(n, 0.085, mats[0], Vector3(0, 0.02, 0))
-	head.scale = Vector3(1.0, 0.95, 0.92)
-	var jaw := U.sphere(n, 0.055, mats[0], Vector3(0, -0.055, 0.02))
-	jaw.scale = Vector3(1.0, 0.7, 0.9)
-	for sd in [-1.0, 1.0]:
-		var e := U.sphere(n, 0.026, mats[1], Vector3(sd * 0.033, 0.015, 0.07))
-		e.scale = Vector3(1.0, 1.1, 0.45)
-	var nose := U.sphere(n, 0.012, mats[1], Vector3(0, -0.02, 0.078))
-	nose.scale = Vector3(0.8, 1.2, 0.4)
-	for c in n.get_children():
-		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return n
 
 
 static var _wisp_mats := {}
@@ -656,17 +719,17 @@ static func wisp_ring(ink: Color, ink2: Color, stage := true) -> Node3D:
 	for i in n:
 		var w := _wisp(ink2 if i % 2 == 0 else ink)
 		var a := TAU * i / n
-		var r := 1.05 if stage else 1.3
-		var h := (0.95 + 0.35 * (i % 2)) if stage else 1.2
+		var r := 1.05 if stage else 1.2
+		var h := (1.05 + 0.3 * (i % 2)) if stage else 1.5   # (Dec 14 fix 4: hung at the shoulders, not standing round the feet)
 		w.position = Vector3(cos(a) * r, h, sin(a) * r)
 		w.set_meta("phase", a * 2.0)
 		w.set_meta("h", h)
-		w.set_meta("size", 1.0 if stage else 1.6)   # (Dec 13 aura fix 2: 0.85 and two of them were specks in a fight)
+		w.set_meta("size", 0.85 if stage else 1.2)   # (Dec 13 aura fix 2: 0.85 and two of them were specks in a fight; Dec 14: 1.6 crowded the hero)
 		root.add_child(w)
 	return root
 
 
-static func _wisp(col: Color) -> Node3D:
+static func _wisp(col: Color, eyes := false, lantern := true) -> Node3D:
 	var key := col.to_html()
 	if not _wisp_mats.has(key):
 		var outer := StandardMaterial3D.new()
@@ -678,13 +741,23 @@ static func _wisp(col: Color) -> Node3D:
 		heart.albedo_color = col.lerp(Color.WHITE, 0.8)
 		var eye := StandardMaterial3D.new()
 		eye.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		eye.albedo_color = Color(0.03, 0.06, 0.14)
+		eye.albedo_color = Color(0.03, 0.06, 0.14) if col.b > col.r else Color(0.22, 0.08, 0.0)
 		_wisp_mats[key] = [outer, heart, eye]
 	var mats: Array = _wisp_mats[key]
 	var root := Node3D.new()
+	var hold := root
+	if lantern:
+		# (Dec 14 fix 4, the critics: "hang the lanterns on short chains so they swing"): all of
+		# it hangs from the ring at the top, Swing, which WispRing rocks to and fro.
+		hold = Node3D.new()
+		hold.name = "Swing"
+		hold.position = Vector3(0, LANTERN_TOP, 0)
+		root.add_child(hold)
 	var n := Node3D.new()
 	n.name = "Flame"
-	root.add_child(n)
+	hold.add_child(n)
+	if lantern:
+		n.position = Vector3(0, -LANTERN_TOP, 0)
 	# the flame: a round body, then three smaller balls drawn up and leaning into a tip
 	var body := U.sphere(n, 0.17, mats[0], Vector3.ZERO)
 	body.scale = Vector3(1.0, 1.1, 0.8)
@@ -693,59 +766,81 @@ static func _wisp(col: Color) -> Node3D:
 		b.scale = Vector3(0.9, 1.3, 0.75)
 	var core := U.sphere(n, 0.09, mats[1], Vector3(0, -0.02, 0.04))
 	core.scale = Vector3(1.0, 1.2, 0.6)
-	for sd in [-1.0, 1.0]:
-		var e := U.sphere(n, 0.035, mats[2], Vector3(sd * 0.06, 0.03, 0.13))
-		e.scale = Vector3(1.0, 1.5, 0.4)
+	if eyes:   # (Dec 14 fix 4: the Golden Souls' only; the faces in the lanterns read as skulls)
+		for sd in [-1.0, 1.0]:
+			var e := U.sphere(n, 0.035, mats[2], Vector3(sd * 0.06, 0.03, 0.13))
+			e.scale = Vector3(1.0, 1.5, 0.4)
 	for c in n.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_lantern(root)
+	if lantern:
+		_lantern(hold)
 	return root
 
 
 ## Dec 13 aura fix 5 (8 critics: "two ghosts", Phantom's souls and these flame-spirits): the
-## coldfire burns in iron lanterns, a base and a cap on four bars and a ring to hang it by.
+## coldfire burns in iron lanterns. Dec 14 fix 4 ("flat boxy cages read like UI boxes"; "rounder
+## iron lanterns swinging on short chains"): round hoops top and bottom on six thin bars, a
+## round roof, and two links of chain above the ring it hangs by.
+const LANTERN_TOP := 0.74
 static var _iron: StandardMaterial3D
-static func _lantern(root: Node3D) -> void:
+static func _lantern(hold: Node3D) -> void:
 	if _iron == null:
 		_iron = StandardMaterial3D.new()
-		_iron.albedo_color = Color(0.16, 0.15, 0.18)
+		_iron.albedo_color = Color(0.2, 0.19, 0.22)
 		_iron.metallic = 0.6
 		_iron.roughness = 0.45
 		_iron.emission_enabled = true
-		_iron.emission = Color(0.16, 0.26, 0.38)   # (lit a little by its own fire: never a black hole)
+		_iron.emission = Color(0.2, 0.34, 0.48)   # (lit a little by its own fire: never a black hole)
 	var cage := Node3D.new()
 	cage.name = "Lantern"
-	root.add_child(cage)
-	# open square frames top and bottom (seen from above a solid lid hid the fire: a dark box)
-	for y in [-0.22, 0.55]:
-		for k in 4:
-			var bar := U.box(cage, Vector3(0.42, 0.035, 0.035), _iron, Vector3.ZERO)
-			bar.rotation.y = PI / 2.0 * k
-			bar.position = Vector3(0.19 * sin(PI / 2.0 * k), y, 0.19 * cos(PI / 2.0 * k))
-	U.box(cage, Vector3(0.3, 0.03, 0.3), _iron, Vector3(0, -0.23, 0))
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			U.box(cage, Vector3(0.035, 0.8, 0.035), _iron, Vector3(sx * 0.19, 0.17, sz * 0.19))
+	cage.position = Vector3(0, -LANTERN_TOP, 0)
+	hold.add_child(cage)
+	for y in [-0.2, 0.52]:
+		var hoop := MeshInstance3D.new()
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.17
+		tor.outer_radius = 0.21
+		tor.rings = 20
+		tor.ring_segments = 6
+		hoop.mesh = tor
+		hoop.material_override = _iron
+		hoop.position = Vector3(0, y, 0)
+		cage.add_child(hoop)
+	var base := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.16
+	disc.bottom_radius = 0.12
+	disc.height = 0.06
+	disc.radial_segments = 16
+	base.mesh = disc
+	base.material_override = _iron
+	base.position = Vector3(0, -0.24, 0)
+	cage.add_child(base)
+	for k in 6:
+		var a := TAU * k / 6.0
+		U.box(cage, Vector3(0.03, 0.74, 0.03), _iron, Vector3(0.19 * cos(a), 0.16, 0.19 * sin(a)))
 	var roof := MeshInstance3D.new()
 	var cone := CylinderMesh.new()
-	cone.top_radius = 0.02
-	cone.bottom_radius = 0.13
-	cone.height = 0.12
-	cone.radial_segments = 4
+	cone.top_radius = 0.03
+	cone.bottom_radius = 0.2
+	cone.height = 0.16
+	cone.radial_segments = 12
 	roof.mesh = cone
 	roof.material_override = _iron
-	roof.rotation.y = PI / 4.0
 	roof.position = Vector3(0, 0.62, 0)
 	cage.add_child(roof)
-	var ring := MeshInstance3D.new()
-	var tor := TorusMesh.new()
-	tor.inner_radius = 0.045
-	tor.outer_radius = 0.075
-	ring.mesh = tor
-	ring.material_override = _iron
-	ring.rotation.x = PI / 2.0
-	ring.position = Vector3(0, 0.74, 0)
-	cage.add_child(ring)
+	for j in 3:   # the ring it hangs by, and two links of chain up from it
+		var ring := MeshInstance3D.new()
+		var t2 := TorusMesh.new()
+		t2.inner_radius = 0.035
+		t2.outer_radius = 0.062
+		t2.rings = 12
+		t2.ring_segments = 6
+		ring.mesh = t2
+		ring.material_override = _iron
+		ring.rotation = Vector3(PI / 2.0, PI / 2.0 * j, 0)
+		ring.position = Vector3(0, LANTERN_TOP + 0.085 * j, 0)
+		cage.add_child(ring)
 	for c in cage.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

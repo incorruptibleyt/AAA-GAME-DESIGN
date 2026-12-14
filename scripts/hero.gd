@@ -824,6 +824,8 @@ func use_special() -> void:
 		_burst_ms = Time.get_ticks_msec()
 		if not _aura_shake(true):
 			LookFx.throw_prints(_master_aura, global_position, 8, true)   # (Dec 13 aura fix 4)
+	if _master_aura.get("blast", false):
+		LookFx.horn_blast(global_position, _master_aura.get("ink", Color(1.0, 0.7, 0.3)))   # (Dec 14 fix 4: the Warhorn is blown)
 	# Version 612 (12-critic review of 609, fix 1: "rebuild each special in three beats: a
 	# 0.25 s wind-up pose in slow time, then the impact with the camera pulled back to show
 	# the whole radius, then bodies thrown in arcs and landing"): time slows to a third while
@@ -2855,6 +2857,11 @@ func _process(delta: float) -> void:
 				_print_t = 0.07
 				if not _aura_shake(false):
 					LookFx.trail_print(_master_aura, global_position, rotation.y)
+		elif _master_aura.has("print"):   # (Dec 14 fix 4: Venom's puddles, Wildfire's scorch marks)
+			_print_t -= delta
+			if _print_t <= 0.0:
+				_print_t = 0.08
+				LookFx.dash_mark(str(_master_aura.print), _master_aura.get("ink", Color.WHITE), global_position)
 		_shot_timer = maxf(_shot_timer, 0.1)
 		_check_perfect(0.0)
 		return

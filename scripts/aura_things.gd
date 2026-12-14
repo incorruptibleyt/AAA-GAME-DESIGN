@@ -59,7 +59,8 @@ const PICS := ["crescent", "drop", "spike", "feather", "sun", "star4", "sword", 
 		"flame", "bolt", "axe", "swirl", "star5", "shard", "rune", "eye", "key", "link",
 		"padlock", "hook", "moon_bat", "comet", "comet_star", "firefly",
 		# (Dec 13 aura fix 5: drawn for the re-themed auras, in the same manner)
-		"blood_moon", "horn", "laurel", "clover", "grimoire", "hourglass"]
+		"blood_moon", "horn", "laurel", "clover", "grimoire", "hourglass",
+		"fang"]   # (Dec 14 fix 4: Venom's fangs; the drop was the enemies' shot)
 ## Each picture fills its square, where a built thing left room round it: sizes evened out
 ## by eye (Dec 9 lab), and the slanted ones stood up.
 const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield": 0.85, "eye": 0.85,
@@ -181,6 +182,7 @@ static func make(aura: Dictionary, scale := 1.0, run := false) -> AuraThings:
 func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) -> void:
 	var form := str(c.get("form", "star4"))
 	_move = maxi(0, MOVES.find(str(c.get("move", "orbit"))))
+	_halo_back = HALO_BACK + float(c.get("back", 0.0))   # (Dec 14 fix 4: the Blood Moon stands further back, off the hat)
 	_spin = float(c.get("spin", 0.0))
 	_tilt = float(c.get("tilt", 0.0))
 	_rock = float(c.get("rock", 0.0))
@@ -196,7 +198,7 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 			size = float(c.get("s", 0.3)) * SIZE_K * 1.15
 			radius = float(c.get("r", 0.85)) * 1.3
 			height += float(c.get("run_lift", RUN_LIFT))
-			_halo_back = HALO_BACK + 0.25
+			_halo_back = HALO_BACK + 0.25 + float(c.get("back", 0.0))
 		elif mv == "circlet":
 			# (wider than the head and a little higher, the things not much bigger: seen from
 			# above, a ring of big ones covered the hero's whole head)

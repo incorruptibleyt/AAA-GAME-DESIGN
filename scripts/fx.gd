@@ -484,7 +484,10 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.position = Vector3(0, 0.1, 0)
 			# (Version 200: night-indigo bats edged in the aura's gold, flying close round the
 			# hero. Lemon-yellow bats a hero-width out read as coins or shots in a run.)
-			p.add_child(bats(Color(0.2, 0.12, 0.42), 5, 0.85 * size, 0.6, 0.3 * size, 1.7, Color(color, 1.0)))
+			# (Dec 14 fix 4, the critics: "the bats are tiny purple specks that vanish on the purple
+			# mage"; "black with red, circling the moon"): four bigger black bats edged in blood red,
+			# flying round the head and the moon behind it.
+			p.add_child(bats(Color(0.06, 0.02, 0.05), 4, 0.95 * size, 2.05, 0.5 * size, 1.5, Color(0.85, 0.1, 0.08, 1.0)))   # (2.05: at 1.75 they crossed the face on the Style screen)
 		"moonlight":
 			# Silver Moon (Dec 13 fix 5: "two moons with the same bats"): the Blood Moon keeps the
 			# bats; the Silver Moon is its crescents and cold silver motes rising slowly.

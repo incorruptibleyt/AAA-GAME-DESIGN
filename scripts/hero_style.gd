@@ -191,7 +191,7 @@ const GLOWS := {
 const AURAS := {
 	"rogue": {
 		"nightshade": {"name": "Nightshade", "level": 8, "shell": 3, "ink": Color(0.52, 0.34, 1.0), "spark": Color(0.68, 0.56, 1.0), "charm": {"form": "crescent", "move": "trail", "n": 3, "r": 0.8, "h": 1.45, "s": 0.44, "v": 1.0, "rock": 0.3}},
-		"venom": {"name": "Venom", "level": 9, "shell": 4, "ink": Color(0.42, 1.0, 0.22), "spark": Color(0.66, 1.0, 0.36), "charm": {"form": "drop", "move": "fall", "n": 5, "r": 0.62, "h": 1.5, "s": 0.3, "v": 1.0}},
+		"venom": {"name": "Venom", "level": 9, "shell": 4, "ink": Color(0.42, 1.0, 0.22), "spark": Color(0.66, 1.0, 0.36), "print": "puddle", "charm": {"form": "drop", "pic": "fang", "move": "pop", "n": 4, "r": 0.85, "h": 1.25, "s": 0.34, "v": 1.0}},   # (Dec 14 fix 4: fangs, not drops: the enemies' shot is a drop)
 		"shadow_king": {"name": "Shadow King", "level": 10, "shell": 1, "ink": Color(0.8, 0.84, 0.95), "ink2": Color(0.3, 0.28, 0.42), "spark": Color(0.9, 0.92, 1.0), "charm": {"form": "spike", "move": "circlet", "n": 6, "r": 0.42, "h": 2.05, "s": 0.26, "v": 0.8}},
 		"duskblade": {"name": "Duskblade", "level": 15, "shell": 2, "ink": Color(0.3, 0.95, 1.0), "ink2": Color(0.7, 0.3, 1.0), "spark": Color(0.6, 1.0, 1.0), "charm": {"form": "feather", "move": "rise", "n": 5, "r": 0.72, "h": 1.9, "s": 0.4, "v": 1.0, "rock": 0.5}},
 		"nightlord": {"name": "Nightlord", "level": 20, "shell": 0, "ink": Color(0.38, 0.42, 1.0), "ink2": Color(0.9, 0.93, 1.0), "shine": true, "spark": Color(0.86, 0.88, 1.0), "motif": "blades"},
@@ -206,8 +206,8 @@ const AURAS := {
 		"lionheart": {"name": "Lionheart", "level": 20, "shell": 1, "ink": Color(1.0, 0.58, 0.12), "ink2": Color(1.0, 0.93, 0.62), "shine": true, "spark": Color(1.0, 0.82, 0.4), "motif": "mane"},
 	},
 	"barbarian": {
-		"wildfire": {"name": "Wildfire", "level": 8, "shell": 0, "ink": Color(1.0, 0.46, 0.08), "spark": Color(1.0, 0.62, 0.22), "charm": {"form": "flame", "move": "stand", "n": 5, "r": 0.8, "h": 0.3, "s": 0.46, "v": 1.5}},
-		"thunder": {"name": "Warhorn", "level": 9, "shell": 4, "ink": Color(0.98, 0.86, 0.62), "spark": Color(1.0, 0.94, 0.78), "charm": {"form": "spike", "pic": "horn", "move": "trail", "n": 3, "r": 0.8, "h": 1.5, "s": 0.48, "v": 0.8, "rock": 0.2}},   # (Dec 13 fix 5: was Thunder, bolts falling, Worldbreaker's lightning again)
+		"wildfire": {"name": "Wildfire", "level": 8, "shell": 0, "ink": Color(1.0, 0.46, 0.08), "spark": Color(1.0, 0.62, 0.22), "print": "scorch", "charm": {"form": "flame", "move": "stand", "n": 5, "r": 0.8, "h": 1.15, "s": 0.46, "v": 1.5}},   # (Dec 14 fix 4: at the waist; fire on the floor read as a fire hazard)
+		"thunder": {"name": "Warhorn", "level": 9, "shell": 4, "ink": Color(1.0, 0.7, 0.28), "spark": Color(1.0, 0.84, 0.48), "blast": true, "charm": {"form": "spike", "pic": "horn", "move": "trail", "n": 3, "r": 0.8, "h": 1.5, "s": 0.48, "v": 0.8, "rock": 0.2}},   # (Dec 13 fix 5: was Thunder, bolts falling, Worldbreaker's lightning again)
 		"warlord": {"name": "Warlord", "level": 10, "shell": 1, "ink": Color(1.0, 0.42, 0.06), "ink2": Color(0.35, 0.85, 1.0), "spark": Color(1.0, 0.72, 0.3), "charm": {"form": "axe", "move": "orbit", "n": 3, "r": 0.95, "h": 1.0, "s": 0.46, "v": 1.6, "spin": 1.2}},
 		"stormrage": {"name": "Galeforce", "level": 15, "shell": 2, "ink": Color(0.72, 0.95, 1.0), "ink2": Color(0.95, 1.0, 1.0), "spark": Color(0.85, 0.97, 1.0), "charm": {"form": "swirl", "move": "rise", "n": 4, "r": 0.78, "h": 1.8, "s": 0.46, "v": 0.9, "spin": -0.8}},
 		"worldbreaker": {"name": "Worldbreaker", "level": 20, "shell": 3, "ink": Color(0.3, 0.95, 1.0), "ink2": Color(0.88, 0.96, 1.0), "shine": true, "spark": Color(0.3, 0.95, 1.0), "motif": "lightning"},
@@ -346,7 +346,7 @@ const EXTRA := {
 		"quickstep": {"name": "Hourglass", "ink": Color(1.0, 0.88, 0.35), "spark": Color(1.0, 0.95, 0.6), "motif": "quick", "feat": "rusher", "charm": {"form": "shard", "pic": "hourglass", "move": "flip", "turn": "roll", "n": 3, "r": 0.92, "h": 1.25, "s": 0.46, "v": 1.1}},   # (Dec 13 fix 5: was gold feathers, Duskblade's in another colour)
 		"arcane": {"name": "Grimoire", "ink": Color(0.3, 0.75, 1.0), "ink2": Color(0.6, 0.95, 1.0), "spark": Color(0.6, 0.9, 1.0), "motif": "arcane", "feat": "specialist", "charm": {"form": "rune", "pic": "grimoire", "move": "swoop", "n": 3, "r": 0.95, "h": 1.3, "s": 0.46, "v": 0.7, "rock": 0.2}},   # (Dec 13 fix 5: was Arcane, Archmage's rune stones again)
 		"stormcaller": {"name": "Stormcaller", "ink": Color(0.45, 0.75, 1.0), "ink2": Color(1.0, 1.0, 1.0), "spark": Color(0.75, 0.9, 1.0), "motif": "storm", "feat": "chainlord"},
-		"phantom": {"name": "Phantom", "ink": Color(0.75, 1.0, 0.95), "spark": Color(0.8, 1.0, 0.95), "motif": "souls", "feat": "perfectionist"},
+		"phantom": {"name": "Phantom", "ink": Color(0.45, 0.88, 1.0), "ink2": Color(0.3, 0.75, 1.0), "spark": Color(0.75, 0.97, 1.0), "motif": "souls", "feat": "perfectionist"},
 		"sunflare": {"name": "Laurel", "ink": Color(0.5, 0.95, 0.35), "ink2": Color(0.85, 1.0, 0.6), "spark": Color(0.85, 1.0, 0.55), "motif": "laurel", "feat": "dailywin", "charm": {"form": "feather", "pic": "laurel", "move": "circlet", "n": 8, "r": 0.44, "h": 2.0, "s": 0.26, "v": 0.5}},   # (Dec 13 fix 5: the Daily winner's laurels; was Sunflare, Sunguard's sun again)
 		"snowfall": {"name": "Lucky Clover", "ink": Color(0.35, 0.95, 0.45), "spark": Color(0.7, 1.0, 0.6), "motif": "clover", "drop": 3, "charm": {"form": "drop", "pic": "clover", "move": "fall", "n": 5, "r": 0.86, "h": 2.2, "s": 0.4, "v": 0.7, "spin": 0.3}},   # (Dec 13 fix 5: was Snowfall, the Snow Globe's snow again)
 		"bubbles": {"name": "Bubbles", "ink": Color(0.35, 0.88, 1.0), "spark": Color(0.6, 0.95, 1.0), "motif": "bubbles", "drop": 3},
@@ -354,7 +354,7 @@ const EXTRA := {
 		# The set's crown jewel: a swarm of little bats circling the hero, and a blood moon on
 		# the floor under them. (Dec 13 fix 5: "Blood Moon has no red moon": a great red moon
 		# rises behind the head, and the colours are blood orange, not gold.)
-		"blood_moon": {"name": "Blood Moon", "ink": Color(1.0, 0.4, 0.12), "ink2": Color(1.0, 0.62, 0.28), "spark": Color(1.0, 0.5, 0.2), "motif": "bats", "shine": true, "event": "blood_moon", "charm": {"form": "sun", "pic": "blood_moon", "move": "halo", "n": 1, "r": 0.0, "h": 1.85, "s": 0.88, "v": 1.0, "spin": 0.02, "run_lift": 0.5}},
+		"blood_moon": {"name": "Blood Moon", "ink": Color(0.85, 0.12, 0.08), "ink2": Color(1.0, 0.45, 0.2), "spark": Color(1.0, 0.38, 0.16), "ring": Color(0.6, 0.06, 0.08), "motif": "bats", "shine": true, "event": "blood_moon", "charm": {"form": "sun", "pic": "blood_moon", "move": "halo", "n": 1, "r": 0.0, "h": 1.95, "s": 1.0, "v": 1.0, "spin": 0.02, "run_lift": 0.35, "back": 0.35}},   # (Dec 14 fix 4: higher and further back, deep crimson, no rose light)
 		"silver_moon": {"name": "Silver Moon", "ink": Color(0.72, 0.82, 1.0), "ink2": Color(0.95, 0.97, 1.0), "spark": Color(0.85, 0.92, 1.0), "motif": "moonlight", "shine": true, "event": "blood_moon", "passroad": true, "charm": {"form": "crescent", "pic": "moon_bat", "move": "swoop", "n": 3, "r": 0.95, "h": 1.5, "s": 0.46, "v": -0.8, "rock": 0.2}},
 		# Frostfall (version 244): a snow globe round the hero (snowflakes swirling in a glass
 		# dome on a gold base, a snowflake on the floor), and the Pass row's northern lights
@@ -921,7 +921,7 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 ## ("tint the floor ring blue", "green charms on the green ring"), and it was the hero's colour.
 static func feet_ring(d: Dictionary) -> Array:
 	if d.get("ring_aura", false) and d.has("aura"):
-		return [Color(d.aura.get("ink", d.ring)), null]
+		return [Color(d.aura.get("ring", d.aura.get("ink", d.ring))), null]
 	return [Color(d.ring), d.get("ring2")]
 
 
