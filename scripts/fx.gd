@@ -502,6 +502,10 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.emission_ring_radius = 0.85
 			p.emission_ring_inner_radius = 0.6
 			p.position = Vector3(0, 0.1, 0)
+			# (Dec 14 fix 5, the critics: "the same crescents as Nightshade"; "keep Blood Moon's
+			# structure but in silver": one great silver crescent behind the head, its charm, and
+			# three silver bats edged in night blue flying round it the other way)
+			p.add_child(bats(Color(0.78, 0.84, 0.97), 3, 0.95 * size, 2.05, 0.46 * size, -1.3, Color(0.12, 0.16, 0.42, 1.0)))
 		"globe":
 			# Frostfall's Snow Globe (version 244): tiny glints of snow settling round the
 			# hero, and big snowflakes swirling round them as if the globe were shaken (Fx.flakes).
@@ -1278,7 +1282,7 @@ static var _zap_box: BoxMesh
 static var _zaps_now := 0
 static var _zap_frame := -1
 
-static func zap(a: Vector3, b: Vector3, color: Color) -> void:
+static func zap(a: Vector3, b: Vector3, color: Color, glow := Color(0, 0, 0, 0)) -> void:
 	var world := Game.world
 	if world == null:
 		return
@@ -1296,7 +1300,7 @@ static func zap(a: Vector3, b: Vector3, color: Color) -> void:
 	world.add_child(root)
 	# The outer glow is a deep electric blue drawn normally (not added), so the bolt still
 	# shows on the bright sandy and icy floors; the white core is added on top.
-	var deep := Color(color.r * 0.45, color.g * 0.75, color.b, 0.9)
+	var deep := Color(color.r * 0.45, color.g * 0.75, color.b, 0.9) if glow.a <= 0.0 else glow   # (Dec 14 fix 5: Stormcaller's strike is yellow)
 	var m := U.unlit(deep).duplicate() as StandardMaterial3D
 	var core := U.unlit(Color(1, 1, 1, 1.0)).duplicate() as StandardMaterial3D
 	core.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -1880,7 +1884,7 @@ static func mane(tip: Color, root: Color, radius: float, height: float, power :=
 ## hero (`rise` above its parent) to strike the floor (`drop` below it) up to `reach` out,
 ## a few times a second each and somewhere new each time, forking on the way (BOLT_CODE).
 static var _bolt_shader: Shader
-static func lightning(core: Color, glow: Color, fork: Color, count: int, reach: float, drop: float, rise: float, width: float) -> MultiMeshInstance3D:
+static func lightning(core: Color, glow: Color, fork: Color, count: int, reach: float, drop: float, rise: float, width: float, rate := 1.0) -> MultiMeshInstance3D:
 	if _bolt_shader == null:
 		_bolt_shader = Shader.new()
 		_bolt_shader.code = BOLT_CODE
@@ -1902,7 +1906,7 @@ static func lightning(core: Color, glow: Color, fork: Color, count: int, reach: 
 	mm.instance_count = count
 	for i in count:
 		mm.set_instance_transform(i, Transform3D())
-		mm.set_instance_custom_data(i, Color(float(i) / count, 0.0, 0.0, 1.7 + 0.45 * i))   # own offset, strikes a second
+		mm.set_instance_custom_data(i, Color(float(i) / count, 0.0, 0.0, (1.7 + 0.45 * i) * rate))   # own offset, strikes a second (Dec 14 fix 5: `rate`, Stormcaller's slower strikes)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = m
@@ -2203,7 +2207,7 @@ static func aura_motif(aura: Dictionary, size := 1.0, things := false, run := fa
 		th.position = -p.position   # (counted from the feet, as the charm is)
 		p.add_child(th)
 		p.amount = maxi(4, p.amount / 2)
-	elif aura.has("charm"):
+	elif aura.has("charm") and not (aura.charm as Dictionary).is_empty():   # (Dec 14 fix 5: an empty charm = a piece instead, PrizePiece)
 		var ink: Color = aura.get("ink", Color.WHITE)
 		# (Dec 9 look-over fix 3: 1.1 in a run, a few pixels from the fight camera; the
 		# critics found every aura "the same faint haze" in fights)

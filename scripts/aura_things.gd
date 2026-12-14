@@ -60,12 +60,13 @@ const PICS := ["crescent", "drop", "spike", "feather", "sun", "star4", "sword", 
 		"padlock", "hook", "moon_bat", "comet", "comet_star", "firefly",
 		# (Dec 13 aura fix 5: drawn for the re-themed auras, in the same manner)
 		"blood_moon", "horn", "laurel", "clover", "grimoire", "hourglass",
-		"fang"]   # (Dec 14 fix 4: Venom's fangs; the drop was the enemies' shot)
+		"fang",   # (Dec 14 fix 4: Venom's fangs; the drop was the enemies' shot)
+		"nightshade", "silver_moon"]   # (Dec 14 fix 5: Nightshade's flowers, Silver Moon's crescent; they shared crescents)
 ## Each picture fills its square, where a built thing left room round it: sizes evened out
 ## by eye (Dec 9 lab), and the slanted ones stood up.
 const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield": 0.85, "eye": 0.85,
 		"rune": 0.85, "star4": 1.15, "feather": 1.1, "drop": 1.0, "spike": 0.8, "bolt": 0.9, "swirl": 0.9,
-		"blood_moon": 0.82, "horn": 0.95, "laurel": 1.05, "clover": 0.9, "grimoire": 0.92, "hourglass": 0.95}
+		"blood_moon": 0.82, "horn": 0.95, "laurel": 1.05, "clover": 0.9, "grimoire": 0.92, "hourglass": 0.95, "nightshade": 0.95, "silver_moon": 0.85}
 ## (Dec 14 fix 2: the spike's roll had the wrong sign and laid it on its side: Shadow King's
 ## "grey pods" in the re-score. Feathers keep drifting on their sides, as feathers do.)
 const PIC_ROLL := {"spike": 0.75, "feather": -0.6}

@@ -43,7 +43,7 @@ const MARKS := {
 	"Starfire": [1, 6], "Arcane Frost": [1, 8], "Archmage": [0, 5], "Voidweave": [2, 4], "Starsage": [5, 8],
 	"Hourglass": [3, 3], "Grimoire": [0, 8], "Stormcaller": [6, 5], "Phantom": [4, 4], "Laurel": [3, 12],
 	"Lucky Clover": [5, 6], "Bubbles": [5, 3], "Fireflies": [5, 4], "Blood Moon": [4, 1], "Coldfire Lanterns": [2, 1],
-	"Golden Souls": [6, 9], "Comet": [2, 5], "Bone King Comet": [1, 3],
+	"Golden Souls": [6, 9], "Comet": [2, 5], "Crowned Comet": [1, 3],
 	"Snow Globe": [7, 6], "Polar Night": [8, 4], "Bone Chain": [5, 14],
 }
 static var _weapon_mats := {}
@@ -57,7 +57,7 @@ const EMBLEMS := {
 	"Nightlord": [3, 6], "Lionheart": [15, 6], "Worldbreaker": [6, 6], "Starsage": [9, 5], "Gaoler": [10, 5],
 	"Blood Moon": [4, 5], "Snow Globe": [11, 5], "Polar Night": [8, 5], "Bubbles": [5, 6],
 	"Phantom": [2, 5], "Golden Souls": [13, 6], "Coldfire Lanterns": [2, 5], "Stormcaller": [14, 5],
-	"Crypt King": [16, 6], "Bone Chain": [17, 6],
+	"Crypt King": [16, 6], "Bone Chain": [17, 6], "Comet": [2, 6], "Crowned Comet": [1, 5],   # (Dec 14 fix 5: the comets have no picture now, their pieces)
 }
 const EMBLEM_R := 1.3   # (the plane's half size, m; its band from 0.91 to 1.28 m, the glow ring is at 0.82)
 static var _emblem_shader: Shader
@@ -276,6 +276,9 @@ static func dash_mark(kind: String, col: Color, at: Vector3) -> void:
 		if kind == "scorch":
 			g.offsets = PackedFloat32Array([0.0, 0.5, 0.78, 1.0])
 			g.colors = PackedColorArray([Color(0.05, 0.03, 0.02, 0.8), Color(0.09, 0.04, 0.02, 0.7), Color(col, 0.75), Color(col, 0.0)])
+		elif kind == "frost":   # (Dec 14 fix 5: Arcane Frost's frozen patches, pale ice with a deep blue rim)
+			g.offsets = PackedFloat32Array([0.0, 0.45, 0.72, 0.86, 1.0])
+			g.colors = PackedColorArray([Color(0.9, 0.97, 1.0, 0.7), Color(0.78, 0.92, 1.0, 0.6), Color(col.lerp(Color.WHITE, 0.3), 0.75), Color(col.darkened(0.35), 0.8), Color(col, 0.0)])
 		else:
 			g.offsets = PackedFloat32Array([0.0, 0.6, 0.82, 1.0])
 			g.colors = PackedColorArray([Color(col.darkened(0.45), 0.55), Color(col.darkened(0.2), 0.5), Color(col.lerp(Color.WHITE, 0.45), 0.85), Color(col, 0.0)])
@@ -500,7 +503,7 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		# (v713, review of 708 fix 1: "auras as real objects, not colour washes": with its
 		# things round the hero (AuraThings) the column is only a breath of its colour)
 		if not souls:
-			root.add_child(shell(ink, ink2, 0.46 * k * (0.3 if AuraThings.has_things(aura) else 1.0), int(sh[1]), 0.9, 2.3 + 0.15 * g))
+			root.add_child(shell(ink, ink2, 0.46 * k * (0.3 if AuraThings.has_things(aura) or aura.has("piece") else 1.0), int(sh[1]), 0.9, 2.3 + 0.15 * g))   # (Dec 14 fix 5: a piece, as things)
 	else:
 		root.add_child(shell(ink, ink2, 0.09 * k, int(sh[1]), 0.95, 1.9))   # (v197: 0.15; the shared egg-shaped shell was the loudest part of every aura)
 	if not aura.get("sigil", false) and stage:

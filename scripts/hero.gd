@@ -699,6 +699,9 @@ func dash(dir: Vector3) -> void:
 	Sfx.play("dash", 0.7)
 	Game.report_event("dash")
 	Fx.dust(global_position, 10)
+	if str(_master_aura.get("piece", "")) == "storm":
+		# (Dec 14 aura fix 5: Stormcaller's cloud strikes where the dash began)
+		Fx.zap(global_position + Vector3(0.0, 2.8, -0.7), global_position + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3)), Color(1.0, 1.0, 0.85), Color(1.0, 0.78, 0.15, 0.9))
 	_perfect_done = false
 	_check_perfect(PERFECT_WINDOW)
 

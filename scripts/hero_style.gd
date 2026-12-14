@@ -190,9 +190,9 @@ const GLOWS := {
 ## shape of its own moving its own way round the hero (Fx.charm), so no two look alike.
 const AURAS := {
 	"rogue": {
-		"nightshade": {"name": "Nightshade", "level": 8, "shell": 3, "ink": Color(0.52, 0.34, 1.0), "spark": Color(0.68, 0.56, 1.0), "charm": {"form": "crescent", "move": "trail", "n": 3, "r": 0.8, "h": 1.45, "s": 0.44, "v": 1.0, "rock": 0.3}},
+		"nightshade": {"name": "Nightshade", "level": 8, "shell": 3, "ink": Color(0.58, 0.32, 1.0), "ink2": Color(0.8, 1.0, 0.35), "spark": Color(0.85, 1.0, 0.42), "charm": {"form": "crescent", "pic": "nightshade", "move": "trail", "n": 3, "r": 0.8, "h": 1.45, "s": 0.5, "v": 1.0, "rock": 0.3}},   # (Dec 14 fix 5: nightshade flowers and berries; its moons were Silver Moon's)
 		"venom": {"name": "Venom", "level": 9, "shell": 4, "ink": Color(0.42, 1.0, 0.22), "spark": Color(0.66, 1.0, 0.36), "print": "puddle", "charm": {"form": "drop", "pic": "fang", "move": "pop", "n": 4, "r": 0.85, "h": 1.25, "s": 0.34, "v": 1.0}},   # (Dec 14 fix 4: fangs, not drops: the enemies' shot is a drop)
-		"shadow_king": {"name": "Shadow King", "level": 10, "shell": 1, "ink": Color(0.8, 0.84, 0.95), "ink2": Color(0.3, 0.28, 0.42), "spark": Color(0.9, 0.92, 1.0), "charm": {"form": "spike", "move": "circlet", "n": 6, "r": 0.42, "h": 2.05, "s": 0.26, "v": 0.8}},
+		"shadow_king": {"name": "Shadow King", "level": 10, "shell": 1, "ink": Color(1.0, 0.74, 0.24), "ink2": Color(0.2, 0.12, 0.3), "spark": Color(1.0, 0.82, 0.4), "piece": "shadow_crown", "charm": {}},   # (Dec 14 fix 5: a black crown edged in gold, smoking; "grey pods, no shadow and no king")
 		"duskblade": {"name": "Duskblade", "level": 15, "shell": 2, "ink": Color(0.3, 0.95, 1.0), "ink2": Color(0.7, 0.3, 1.0), "spark": Color(0.6, 1.0, 1.0), "charm": {"form": "feather", "move": "rise", "n": 5, "r": 0.72, "h": 1.9, "s": 0.4, "v": 1.0, "rock": 0.5}},
 		"nightlord": {"name": "Nightlord", "level": 20, "shell": 0, "ink": Color(0.38, 0.42, 1.0), "ink2": Color(0.9, 0.93, 1.0), "shine": true, "spark": Color(0.86, 0.88, 1.0), "motif": "blades"},
 	},
@@ -200,7 +200,7 @@ const AURAS := {
 		# (40-critic review of 759, fix 3: "Sunguard = Sunflare", both four little suns going
 		# round: his is one great sun rising behind his helmet, turning slowly, a halo)
 		"sunguard": {"name": "Sunguard", "level": 8, "shell": 0, "ink": Color(1.0, 0.64, 0.16), "spark": Color(1.0, 0.8, 0.4), "charm": {"form": "sun", "move": "halo", "n": 1, "r": 0.0, "h": 1.85, "s": 0.92, "v": 1.0, "spin": 0.05, "run_lift": 0.5}},
-		"stormplate": {"name": "Polestar", "level": 9, "shell": 3, "ink": Color(0.3, 0.64, 1.0), "spark": Color(0.72, 0.88, 1.0), "charm": {"form": "star4", "move": "rise", "n": 5, "r": 0.68, "h": 2.0, "s": 0.36, "v": 1.3, "spin": 0.3}},
+		"stormplate": {"name": "Polestar", "level": 9, "shell": 3, "ink": Color(0.3, 0.64, 1.0), "spark": Color(0.72, 0.88, 1.0), "piece": "pole_star", "charm": {}},   # (Dec 14 fix 5: one great north star over the head, three small ones round; "loose gems, Arcane Frost's shards")
 		"paladin": {"name": "Paladin", "level": 10, "shell": 4, "ink": Color(0.9, 0.94, 1.0), "ink2": Color(0.6, 0.78, 1.0), "spark": Color(0.9, 0.95, 1.0), "charm": {"form": "sword", "move": "stand", "n": 4, "r": 0.95, "h": 0.7, "s": 0.54, "v": 1.0, "tilt": 3.14159}},
 		"dawnshield": {"name": "Dawnshield", "level": 15, "shell": 2, "ink": Color(0.85, 0.97, 1.0), "ink2": Color(0.4, 0.75, 1.0), "spark": Color(0.85, 0.95, 1.0), "charm": {"form": "shield", "move": "flip", "n": 3, "r": 0.92, "h": 1.0, "s": 0.48, "v": 0.9}},
 		"lionheart": {"name": "Lionheart", "level": 20, "shell": 1, "ink": Color(1.0, 0.58, 0.12), "ink2": Color(1.0, 0.93, 0.62), "shine": true, "spark": Color(1.0, 0.82, 0.4), "motif": "mane"},
@@ -208,13 +208,13 @@ const AURAS := {
 	"barbarian": {
 		"wildfire": {"name": "Wildfire", "level": 8, "shell": 0, "ink": Color(1.0, 0.46, 0.08), "spark": Color(1.0, 0.62, 0.22), "print": "scorch", "charm": {"form": "flame", "move": "stand", "n": 5, "r": 0.8, "h": 1.15, "s": 0.46, "v": 1.5}},   # (Dec 14 fix 4: at the waist; fire on the floor read as a fire hazard)
 		"thunder": {"name": "Warhorn", "level": 9, "shell": 4, "ink": Color(1.0, 0.7, 0.28), "spark": Color(1.0, 0.84, 0.48), "blast": true, "charm": {"form": "spike", "pic": "horn", "move": "trail", "n": 3, "r": 0.8, "h": 1.5, "s": 0.48, "v": 0.8, "rock": 0.2}},   # (Dec 13 fix 5: was Thunder, bolts falling, Worldbreaker's lightning again)
-		"warlord": {"name": "Warlord", "level": 10, "shell": 1, "ink": Color(1.0, 0.42, 0.06), "ink2": Color(0.35, 0.85, 1.0), "spark": Color(1.0, 0.72, 0.3), "charm": {"form": "axe", "move": "orbit", "n": 3, "r": 0.95, "h": 1.0, "s": 0.46, "v": 1.6, "spin": 1.2}},
+		"warlord": {"name": "Warlord", "level": 10, "shell": 1, "ink": Color(1.0, 0.42, 0.06), "ink2": Color(1.0, 0.78, 0.45), "spark": Color(1.0, 0.72, 0.3), "piece": "axe_crest", "charm": {}},   # (Dec 14 fix 5: two great-axes crossed behind the back; "the same gold weapons going round as Paladin")
 		"stormrage": {"name": "Galeforce", "level": 15, "shell": 2, "ink": Color(0.72, 0.95, 1.0), "ink2": Color(0.95, 1.0, 1.0), "spark": Color(0.85, 0.97, 1.0), "charm": {"form": "swirl", "move": "rise", "n": 4, "r": 0.78, "h": 1.8, "s": 0.46, "v": 0.9, "spin": -0.8}},
 		"worldbreaker": {"name": "Worldbreaker", "level": 20, "shell": 3, "ink": Color(0.3, 0.95, 1.0), "ink2": Color(0.88, 0.96, 1.0), "shine": true, "spark": Color(0.3, 0.95, 1.0), "motif": "lightning"},
 	},
 	"mage": {
 		"starfire": {"name": "Starfire", "level": 8, "shell": 3, "ink": Color(1.0, 0.6, 0.25), "spark": Color(1.0, 0.8, 0.45), "charm": {"form": "star5", "move": "swoop", "n": 3, "r": 0.95, "h": 1.3, "s": 0.42, "v": 1.1, "spin": 0.25}},
-		"arcane_frost": {"name": "Arcane Frost", "level": 9, "shell": 4, "ink": Color(0.4, 0.95, 1.0), "spark": Color(0.82, 1.0, 1.0), "charm": {"form": "shard", "move": "pop", "n": 4, "r": 0.95, "h": 1.15, "s": 0.42, "v": 0.9}},
+		"arcane_frost": {"name": "Arcane Frost", "level": 9, "shell": 4, "ink": Color(0.28, 0.7, 1.0), "ink2": Color(0.75, 0.94, 1.0), "spark": Color(0.78, 0.95, 1.0), "print": "frost", "charm": {"form": "shard", "move": "pop", "n": 4, "r": 0.95, "h": 1.15, "s": 0.42, "v": 0.9}},   # (Dec 14 fix 5: deeper ice blue, frozen patches where you dash; "no frost touches the ground")
 		# (759 review fix 3: "Archmage = Arcane", both three rune stones going round: hers is a
 		# spell wheel, six runes standing in a ring behind her and turning)
 		"archmage": {"name": "Archmage", "level": 10, "shell": 1, "ink": Color(1.0, 0.78, 0.3), "spark": Color(1.0, 0.9, 0.6), "charm": {"form": "rune", "move": "halo", "n": 6, "r": 0.62, "h": 1.35, "s": 0.3, "v": 0.9}},
@@ -345,9 +345,9 @@ const EXTRA := {
 	"aura": {
 		"quickstep": {"name": "Hourglass", "ink": Color(1.0, 0.88, 0.35), "spark": Color(1.0, 0.95, 0.6), "motif": "quick", "feat": "rusher", "charm": {"form": "shard", "pic": "hourglass", "move": "flip", "turn": "roll", "n": 3, "r": 0.92, "h": 1.25, "s": 0.46, "v": 1.1}},   # (Dec 13 fix 5: was gold feathers, Duskblade's in another colour)
 		"arcane": {"name": "Grimoire", "ink": Color(0.3, 0.75, 1.0), "ink2": Color(0.6, 0.95, 1.0), "spark": Color(0.6, 0.9, 1.0), "motif": "arcane", "feat": "specialist", "charm": {"form": "rune", "pic": "grimoire", "move": "swoop", "n": 3, "r": 0.95, "h": 1.3, "s": 0.46, "v": 0.7, "rock": 0.2}},   # (Dec 13 fix 5: was Arcane, Archmage's rune stones again)
-		"stormcaller": {"name": "Stormcaller", "ink": Color(0.45, 0.75, 1.0), "ink2": Color(1.0, 1.0, 1.0), "spark": Color(0.75, 0.9, 1.0), "motif": "storm", "feat": "chainlord"},
+		"stormcaller": {"name": "Stormcaller", "ink": Color(0.4, 0.68, 1.0), "ink2": Color(1.0, 0.9, 0.35), "spark": Color(1.0, 0.92, 0.5), "motif": "storm", "feat": "chainlord", "piece": "storm", "charm": {}},   # (Dec 14 fix 5: one dark storm cloud striking the floor with yellow lightning; "no storm in any frame")
 		"phantom": {"name": "Phantom", "ink": Color(0.45, 0.88, 1.0), "ink2": Color(0.3, 0.75, 1.0), "spark": Color(0.75, 0.97, 1.0), "motif": "souls", "feat": "perfectionist"},
-		"sunflare": {"name": "Laurel", "ink": Color(0.5, 0.95, 0.35), "ink2": Color(0.85, 1.0, 0.6), "spark": Color(0.85, 1.0, 0.55), "motif": "laurel", "feat": "dailywin", "charm": {"form": "feather", "pic": "laurel", "move": "circlet", "n": 8, "r": 0.44, "h": 2.0, "s": 0.26, "v": 0.5}},   # (Dec 13 fix 5: the Daily winner's laurels; was Sunflare, Sunguard's sun again)
+		"sunflare": {"name": "Laurel", "ink": Color(1.0, 0.78, 0.26), "ink2": Color(1.0, 0.92, 0.58), "spark": Color(1.0, 0.88, 0.45), "motif": "laurel", "feat": "dailywin", "piece": "wreath", "charm": {}},   # (Dec 13 fix 5: the Daily winner's laurels; was Sunflare. Dec 14 fix 5: a gold laurel wreath worn round the head; green sprigs "read as wheat")
 		"snowfall": {"name": "Lucky Clover", "ink": Color(0.35, 0.95, 0.45), "spark": Color(0.7, 1.0, 0.6), "motif": "clover", "drop": 3, "charm": {"form": "drop", "pic": "clover", "move": "fall", "n": 5, "r": 0.86, "h": 2.2, "s": 0.4, "v": 0.7, "spin": 0.3}},   # (Dec 13 fix 5: was Snowfall, the Snow Globe's snow again)
 		"bubbles": {"name": "Bubbles", "ink": Color(0.35, 0.88, 1.0), "spark": Color(0.6, 0.95, 1.0), "motif": "bubbles", "drop": 3},
 		"fireflies": {"name": "Fireflies", "ink": Color(0.85, 1.0, 0.3), "spark": Color(0.95, 1.0, 0.45), "motif": "fireflies", "drop": 3},
@@ -355,7 +355,7 @@ const EXTRA := {
 		# the floor under them. (Dec 13 fix 5: "Blood Moon has no red moon": a great red moon
 		# rises behind the head, and the colours are blood orange, not gold.)
 		"blood_moon": {"name": "Blood Moon", "ink": Color(0.85, 0.12, 0.08), "ink2": Color(1.0, 0.45, 0.2), "spark": Color(1.0, 0.38, 0.16), "ring": Color(0.6, 0.06, 0.08), "motif": "bats", "shine": true, "event": "blood_moon", "charm": {"form": "sun", "pic": "blood_moon", "move": "halo", "n": 1, "r": 0.0, "h": 1.95, "s": 1.0, "v": 1.0, "spin": 0.02, "run_lift": 0.35, "back": 0.35}},   # (Dec 14 fix 4: higher and further back, deep crimson, no rose light)
-		"silver_moon": {"name": "Silver Moon", "ink": Color(0.72, 0.82, 1.0), "ink2": Color(0.95, 0.97, 1.0), "spark": Color(0.85, 0.92, 1.0), "motif": "moonlight", "shine": true, "event": "blood_moon", "passroad": true, "charm": {"form": "crescent", "pic": "moon_bat", "move": "swoop", "n": 3, "r": 0.95, "h": 1.5, "s": 0.46, "v": -0.8, "rock": 0.2}},
+		"silver_moon": {"name": "Silver Moon", "ink": Color(0.72, 0.82, 1.0), "ink2": Color(0.95, 0.97, 1.0), "spark": Color(0.85, 0.92, 1.0), "motif": "moonlight", "shine": true, "event": "blood_moon", "passroad": true, "charm": {"form": "crescent", "pic": "silver_moon", "move": "halo", "n": 1, "r": 0.0, "h": 1.95, "s": 1.0, "v": 1.0, "spin": 0.0, "run_lift": 0.35, "back": 0.35}},   # (Dec 14 fix 5: one great silver crescent behind the head and silver bats, the Blood Moon's night twin; its crescents were Nightshade's)
 		# Frostfall (version 244): a snow globe round the hero (snowflakes swirling in a glass
 		# dome on a gold base, a snowflake on the floor), and the Pass row's northern lights
 		# hanging round them under a compass star.
@@ -369,8 +369,8 @@ const EXTRA := {
 		# effect in two colours"; "Silver Moon ... a faint light column"): each its own charm.
 		# The Comet's teal stars shoot up round the hero; the Bone King Comet wears a crown of
 		# gold stars wheeling round the head; the Silver Moon is circled by silver crescents.
-		"comet": {"name": "Comet", "ink": Color(0.3, 0.9, 1.0), "ink2": Color(0.9, 1.0, 1.0), "spark": Color(0.55, 0.95, 1.0), "motif": "comet", "race": 500, "charm": {"form": "star4", "pic": "comet", "move": "rise", "n": 5, "r": 0.72, "h": 2.1, "s": 0.38, "v": 1.6, "spin": 0.8}},
-		"bone_comet": {"name": "Bone King Comet", "ink": Color(0.5, 0.46, 1.0), "ink2": Color(0.9, 0.93, 1.0), "spark": Color(1.0, 0.88, 0.55), "motif": "comet", "shine": true, "race": 1400, "charm": {"form": "star5", "pic": "comet_star", "move": "circlet", "n": 6, "r": 0.5, "h": 1.95, "s": 0.28, "v": 1.2, "spin": 0.5}},
+		"comet": {"name": "Comet", "ink": Color(1.0, 0.78, 0.32), "ink2": Color(1.0, 0.97, 0.84), "spark": Color(1.0, 0.9, 0.55), "motif": "comet", "race": 500, "piece": "comets", "charm": {}},   # (Dec 14 fix 5: three white-hot comets going round with long gold tails; falling in they looked like enemy shots, cyan on the Warden's teal)
+		"bone_comet": {"name": "Crowned Comet", "ink": Color(0.36, 0.48, 1.0), "ink2": Color(1.0, 0.84, 0.4), "spark": Color(1.0, 0.88, 0.55), "motif": "comet", "shine": true, "race": 1400, "piece": "crowned_comet", "charm": {}},   # (Dec 14 fix 5: was Bone King Comet, "no bone and no king, Comet with another sprite": one great royal-blue comet with a gold crown riding its head)
 		# Version 254 (whole-game review fix 14): the Bone Road's last prize, found nowhere else.
 		# A chain of bone vertebrae circling the hero that burns gold, then red-hot, with the
 		# run's Bone Chain (Fx.motif "bonechain").
