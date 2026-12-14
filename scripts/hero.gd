@@ -812,7 +812,8 @@ func use_special() -> void:
 	Game.hud.tip("", 0.0)
 	if _aura_top():
 		_burst_ms = Time.get_ticks_msec()
-		LookFx.throw_prints(_master_aura, global_position, 8, true)   # (Dec 13 aura fix 4)
+		if not _aura_shake(true):
+			LookFx.throw_prints(_master_aura, global_position, 8, true)   # (Dec 13 aura fix 4)
 	# Version 612 (12-critic review of 609, fix 1: "rebuild each special in three beats: a
 	# 0.25 s wind-up pose in slow time, then the impact with the camera pulled back to show
 	# the whole radius, then bodies thrown in arcs and landing"): time slows to a third while
@@ -2734,6 +2735,18 @@ func _aura_top() -> bool:
 	return not _master_aura.is_empty() and LookFx.grade(_master_aura) >= 4
 
 
+## (Dec 14) The Snow Globe leaves no prints: a dash, a special or a kill shakes the snow up
+## inside its glass instead (LookFx.SnowGlobe). False when the aura has no globe.
+func _aura_shake(big: bool) -> bool:
+	if not is_instance_valid(_aura_fx):
+		return false
+	var g := _aura_fx.get_node_or_null("SnowGlobe") as LookFx.SnowGlobe
+	if g == null:
+		return false
+	g.shake(big)
+	return true
+
+
 func aura_kill() -> void:
 	if dead or not _aura_top():
 		return
@@ -2741,7 +2754,8 @@ func aura_kill() -> void:
 	if now - _burst_ms < BURST_GAP_MS:
 		return
 	_burst_ms = now
-	LookFx.throw_prints(_master_aura, global_position, 5)
+	if not _aura_shake(true):
+		LookFx.throw_prints(_master_aura, global_position, 5)
 
 
 func on_kill() -> void:
@@ -2829,7 +2843,8 @@ func _process(delta: float) -> void:
 			_print_t -= delta
 			if _print_t <= 0.0:
 				_print_t = 0.07
-				LookFx.trail_print(_master_aura, global_position, rotation.y)
+				if not _aura_shake(false):
+					LookFx.trail_print(_master_aura, global_position, rotation.y)
 		_shot_timer = maxf(_shot_timer, 0.1)
 		_check_perfect(0.0)
 		return

@@ -502,19 +502,29 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 		"globe":
 			# Frostfall's Snow Globe (version 244): tiny glints of snow settling round the
 			# hero, and big snowflakes swirling round them as if the globe were shaken (Fx.flakes).
-			p.amount = 16
-			p.lifetime = 1.6
+			# (Dec 14: the snow is inside the glass now, LookFx.globe(): small flakes drifting
+			# down through the whole globe and moving with it, and the big flakes swirling inside
+			# it, ice blue with a deep blue edge so they never read as bone, and never across the
+			# face: FLAKE_CODE's head_y)
+			p.mesh = _shaped("dot")
+			p.local_coords = true
+			p.color = Color(0.8, 0.9, 1.0, 0.85)
+			p.amount = 34
+			p.lifetime = 2.6
+			p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+			p.emission_sphere_radius = 0.85
 			p.direction = Vector3.DOWN
-			p.spread = 25.0
-			p.initial_velocity_min = 0.25
-			p.initial_velocity_max = 0.5
-			p.gravity = Vector3(0, -0.2, 0)
-			p.scale_amount_min = 0.12
-			p.scale_amount_max = 0.22
-			p.emission_ring_radius = 0.95
-			p.emission_ring_inner_radius = 0.55
+			p.spread = 30.0
+			p.initial_velocity_min = 0.1
+			p.initial_velocity_max = 0.3
+			p.gravity = Vector3(0, -0.25, 0)
+			p.scale_amount_min = 0.05
+			p.scale_amount_max = 0.09
 			p.position = Vector3(0, 1.4, 0)
-			p.add_child(flakes(Color(color, 1.0), 6, 0.9 * size, 0.9, 0.26 * size, 1.1, Color(0.35, 0.6, 1.0)))
+			var fl := flakes(Color(0.72, 0.88, 1.0), 7, 0.56 * size, 1.0, 0.22 * size, 0.9, Color(0.18, 0.38, 0.85))
+			fl.position = Vector3(0, -1.4, 0)   # (counted from the feet)
+			(fl.material_override as ShaderMaterial).set_shader_parameter("head_y", 1.5)
+			p.add_child(fl)
 		"aurora":
 			# Polar Night (version 244): the northern lights hanging round the hero, slowly
 			# drifting round (Fx.curtains), with a few stars twinkling in the night between.
@@ -2634,6 +2644,9 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float size = 0.3;
 uniform vec4 edge : source_color = vec4(0.4, 0.6, 1.0, 1.0);
+// (Dec 14: the height of the hero's face over the origin; a flake passing between the camera
+// and the face shrinks away and comes back once past. Below -50: off.)
+uniform float head_y = -100.0;
 varying float spin;
 varying float glint;
 void vertex() {
@@ -2643,8 +2656,15 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz + vec3(cos(ang) * r, c.z + 0.3 * sin(TIME * 0.8 + c.x * 7.0), sin(ang) * r);
 	spin = TIME * (1.2 + c.x) + c.x * 9.0;
 	glint = pow(0.5 + 0.5 * sin(TIME * 2.2 + c.x * 17.0), 6.0);
+	float k = 1.0;
+	if (head_y > -50.0) {
+		vec3 hv = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + vec3(0.0, head_y, 0.0), 1.0)).xyz;
+		vec3 fv = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
+		float d = length(fv.xy / max(-fv.z, 0.1) - hv.xy / max(-hv.z, 0.1));
+		k = mix(1.0, smoothstep(0.05, 0.12, d), smoothstep(-0.15, 0.1, fv.z - hv.z));
+	}
 	vec2 v = VERTEX.xy;
-	vec3 w = at + (INV_VIEW_MATRIX[0].xyz * v.x + INV_VIEW_MATRIX[1].xyz * v.y) * size;
+	vec3 w = at + (INV_VIEW_MATRIX[0].xyz * v.x + INV_VIEW_MATRIX[1].xyz * v.y) * size * k;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
 }
 float flake(vec2 p) {

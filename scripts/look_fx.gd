@@ -403,7 +403,13 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 	# sunburst is gone. They read as the same haze for every aura and fogged the floor,
 	# where the enemies' warnings are. The aura's own mark() is what tells it apart.)
 	var souls := str(aura.get("motif", "")) in ["souls", "skulls"]
-	if stage:
+	# (Dec 14, Jesse on Frostfall's Snow Globe: "it's the current event and should be pretty well
+	# made". The critics: the glow fogged the hero pale, the gold lights and floor stamps were
+	# clutter. The globe is one clean object: glass, its base and the snow inside, SnowGlobe.)
+	var snow_globe := str(aura.get("motif", "")) == "globe"
+	if snow_globe:
+		pass
+	elif stage:
 		# (v477, review of 469 fix 9: a souls aura's column is faint; the souls themselves rise
 		# round the hero instead. The full column washed the hero gold: "hero painted gold".)
 		# (v503, review of 499 fix 4: none at all for souls; even at 0.16 it fogged the hero gold)
@@ -417,7 +423,7 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		var mk := mark(aura, 0.75 + 0.05 * g, 1.0, g >= 3)
 		mk.position = Vector3(0, 0.034, 0)
 		root.add_child(mk)
-	elif not stage and g >= 3 and str(aura.get("motif", "")) != "bonechain":
+	elif not stage and g >= 3 and not str(aura.get("motif", "")) in ["bonechain", "globe"]:
 		# (Version 182 made the run's mark small and faint, inside the glow ring: its rings round
 		# the feet looked like an enemy's warning, and so nobody saw it. Dec 13 aura fix 3: the
 		# aura's own emblem() outside the glow ring instead. Bone Chain's ring of chain is its own.
@@ -429,15 +435,15 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		root.add_child(em)
 	# (Version 197: no spreading wave in a run. A ring growing on the floor round the hero is
 	# what an enemy's attack warning looks like.)
-	if g >= 2 and stage:
+	if g >= 2 and stage and not snow_globe:
 		var w := wave(ink, ink2, (0.6 + 0.1 * g) * (1.0 if stage else 0.35), 2 if g >= 4 else 1, 1.5 if stage else 1.0, 0.6 if stage else 0.9)
 		w.position = Vector3(0, 0.03, 0)
 		root.add_child(w)
-	if g >= 3:
+	if g >= 3 and not snow_globe:
 		var n := 3 if g >= 4 else 2
 		for i in n:
 			root.add_child(orb(ink2 if i % 2 == 0 else ink, 0.82 if stage else 0.95, 0.55 if stage else 1.25, TAU * i / n, 2.1, 0.15 if stage else 0.19))
-	if g >= 4 and stage and not aura.get("sigil", false):
+	if g >= 4 and stage and not aura.get("sigil", false) and not snow_globe:
 		var b := burst(ink, ink2, 0.5, 1.45, 0.62)
 		b.position = Vector3(0, 0.028, 0)
 		root.add_child(b)
@@ -446,8 +452,8 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 	var piece := PrizePiece.make(aura, stage)
 	if piece != null:
 		root.add_child(piece)
-	if str(aura.get("motif", "")) == "globe":
-		root.add_child(globe(ink2))   # (Dec 13 aura fix 2: in a run too: the glass is clear over the hero, bright only at its rim)
+	if snow_globe:
+		root.add_child(globe(ink2, stage))   # (Dec 13 aura fix 2: in a run too)
 	if str(aura.get("motif", "")) == "souls":
 		root.add_child(soul_rise(ink, ink2, stage))   # (Dec 13 aura fix 2: in a run too)
 	if str(aura.get("motif", "")) == "wisp":
@@ -747,19 +753,27 @@ static func _lantern(root: Node3D) -> void:
 ## The Snow Globe aura on the pedestal (version 244): the hero stands inside a glass dome
 ## (bright only at its edges and in one curved glint, so the hero shows through) on a gold
 ## base. (Dec 13 aura fix 2: in a run too; without it the Snow Globe was snow and nothing else.)
+## Dec 14 (Jesse: Frostfall's prize "should be pretty well made"; the eight critics: "in a run
+## the dome is nearly invisible, it reads as a gold ring and snowflakes", "the glass washes the
+## hero pale", "let the snow settle at the base", "shake the globe on dash"): clear glass with
+## a bright rim and one lamp shine, a dark wood base with a gold trim and snow drifted inside
+## it, and a flurry the hero shakes up with every dash, special and kill (SnowGlobe.shake, from
+## Hero._aura_shake); left alone it is shaken now and then.
 static var _glass_shader: Shader
-static func globe(gold: Color) -> Node3D:
-	var root := Node3D.new()
+static func globe(gold: Color, stage := false) -> Node3D:
+	var root := SnowGlobe.new()
+	root.name = "SnowGlobe"
 	if _glass_shader == null:
 		_glass_shader = Shader.new()
 		_glass_shader.code = GLASS
 	var m := ShaderMaterial.new()
 	m.shader = _glass_shader
+	root.glass = m
 	var dome := SphereMesh.new()
 	dome.radius = 1.15
 	dome.height = 2.3
-	dome.radial_segments = 28
-	dome.rings = 14
+	dome.radial_segments = 32
+	dome.rings = 16
 	var d := MeshInstance3D.new()
 	d.mesh = dome
 	d.material_override = m
@@ -767,26 +781,96 @@ static func globe(gold: Color) -> Node3D:
 	d.scale = Vector3(1.0, 1.05, 1.0)
 	d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(d)
-	var base := StandardMaterial3D.new()
-	base.albedo_color = gold
-	base.metallic = 0.6
-	base.roughness = 0.3
-	base.emission_enabled = true
-	base.emission = gold
-	base.emission_energy_multiplier = 0.45
-	var t := TorusMesh.new()
-	t.inner_radius = 1.0
-	t.outer_radius = 1.16
-	t.rings = 40
-	t.ring_segments = 10
-	var ring_mi := MeshInstance3D.new()
-	ring_mi.mesh = t
-	ring_mi.material_override = base
-	ring_mi.position = Vector3(0, 0.06, 0)
-	ring_mi.scale = Vector3(1, 1.4, 1)
-	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(ring_mi)
+	root.dome = d
+	# the base: a band of dark wood (no top: the hero stands on the floor inside it), a gold
+	# trim round its rim, both edged dark like the heroes so they read from above
+	var wood := PrizePiece._mat(Color(0.34, 0.18, 0.09), 0.08, 0.0, 0.6, Color(0.06, 0.03, 0.02), 0.02)
+	wood.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var band := CylinderMesh.new()
+	band.top_radius = 1.2
+	band.bottom_radius = 1.3
+	band.height = 0.24
+	band.radial_segments = 40
+	band.cap_top = false
+	band.cap_bottom = false
+	PrizePiece._mi(root, band, wood, Vector3(0, 0.12, 0))
+	var trim_mat := PrizePiece._mat(gold, 0.4, 0.7, 0.3, Color(0.2, 0.1, 0.02), 0.012)
+	var trim := TorusMesh.new()
+	trim.inner_radius = 1.14
+	trim.outer_radius = 1.26
+	trim.rings = 48
+	trim.ring_segments = 8
+	var t := PrizePiece._mi(root, trim, trim_mat, Vector3(0, 0.25, 0))
+	t.scale = Vector3(1, 0.8, 1)
+	# snow drifted against the inside of the base
+	var snow := PrizePiece._mat(Color(0.86, 0.93, 1.0), 0.25, 0.0, 0.8, Color(0.3, 0.45, 0.7), 0.012)
+	var lump := SphereMesh.new()
+	lump.radius = 0.5
+	lump.height = 1.0
+	lump.radial_segments = 10
+	lump.rings = 5
+	for i in 13:
+		var a := TAU * i / 13.0 + 0.2
+		var mi := PrizePiece._mi(root, lump, snow, Vector3(cos(a), 0.0, sin(a)) * (1.04 - 0.05 * (i % 2)))
+		mi.rotation.y = -a
+		mi.scale = Vector3(0.3 + 0.08 * (i % 3), 0.15 + 0.09 * ((i * 7) % 3) / 2.0, 0.62 + 0.12 * (i % 2))   # (overlapping: one drift, not a ring of snowballs)
+	# the flurry a shake sends up inside the glass
+	var f := Fx.sparkle_trail(Color(0.8, 0.9, 1.0, 0.9))
+	f.mesh = Fx._shaped("dot")
+	f.local_coords = true
+	f.one_shot = true
+	f.emitting = false
+	f.amount = 44
+	f.lifetime = 1.7
+	f.explosiveness = 0.85
+	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	f.emission_sphere_radius = 0.6
+	f.position = Vector3(0, 0.3, 0)
+	f.direction = Vector3.UP
+	f.spread = 60.0
+	f.initial_velocity_min = 1.2
+	f.initial_velocity_max = 2.0
+	f.gravity = Vector3(0, -1.5, 0)
+	f.damping_min = 1.2
+	f.damping_max = 1.8
+	f.scale_amount_min = 0.08
+	f.scale_amount_max = 0.15
+	root.add_child(f)
+	root.flurry = f
+	for c in root.find_children("*", "GeometryInstance3D", true, false):
+		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
+
+
+## The Snow Globe's own life (globe()): shake() sends the snow up inside the glass, makes the
+## glass ring bright and the dome wobble; left alone for a while it shakes itself, gently.
+class SnowGlobe extends Node3D:
+	var glass: ShaderMaterial
+	var dome: Node3D
+	var flurry: CPUParticles3D
+	var _last := -10.0
+	var _idle := 1.5
+
+	func shake(big := false) -> void:
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - _last < (0.3 if big else 0.7):
+			return
+		_last = now
+		_idle = 4.5
+		if flurry != null:
+			flurry.restart()
+			flurry.emitting = true
+		var tw := create_tween().set_parallel()
+		if glass != null:
+			tw.tween_method(func(v: float) -> void: glass.set_shader_parameter("shake", v), 1.0 if big else 0.7, 0.0, 0.7)
+		if dome != null:
+			dome.scale = Vector3(1.0, 1.05, 1.0) * (1.05 if big else 1.03)
+			tw.tween_property(dome, "scale", Vector3(1.0, 1.05, 1.0), 0.6).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+	func _process(delta: float) -> void:
+		_idle -= delta
+		if _idle <= 0.0:
+			shake(false)
 
 
 ## A light circling the hero (grand auras): a soft ball of light with a tail, `r` metres
@@ -1126,18 +1210,27 @@ void fragment() {
 const GLASS := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;
+uniform float shake = 0.0;
 varying vec3 lp;
 void vertex() {
 	lp = VERTEX;
 }
 void fragment() {
-	float fres = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
-	// a curved glint down one side, slowly sliding round, as light on glass
+	vec3 n = normalize(NORMAL);
+	float edge = 1.0 - clamp(dot(n, normalize(VIEW)), 0.0, 1.0);
+	// (Dec 14: clear over the hero, so nothing fogs them; the glass is told by a bright rim
+	// along its outline, which reads from the steep fight camera as well as the pedestal)
+	float fres = pow(edge, 3.0);
+	float line = smoothstep(0.78, 0.94, edge);
+	// one lamp's shine high on the upper left of the glass, a soft window of light
+	float hl = dot(n, normalize(vec3(-0.6, 0.62, 0.5)));
+	float shine = smoothstep(0.955, 0.985, hl);
+	// a curved glint sliding slowly round the edge
 	float a = atan(lp.z, lp.x);
-	float glint = smoothstep(0.12, 0.0, abs(fract((a + TIME * 0.15) / 6.2831853) - 0.3)) * smoothstep(-0.6, 0.6, lp.y);
+	float glint = smoothstep(0.1, 0.0, abs(fract((a + TIME * 0.15) / 6.2831853) - 0.3)) * smoothstep(-0.6, 0.6, lp.y) * smoothstep(0.35, 0.7, edge);
 	// (as alpha over the picture, not added light: see SHELL)
-	ALBEDO = vec3(0.78, 0.9, 1.0);
-	ALPHA = clamp(fres * 0.5 + glint * 0.3, 0.0, 1.0) * smoothstep(-1.05, -0.9, lp.y);
+	ALBEDO = mix(vec3(0.72, 0.88, 1.0), vec3(1.0), clamp(line + shine, 0.0, 1.0));
+	ALPHA = clamp(fres * 0.5 + line * (0.42 + 0.3 * shake) + shine * 0.6 + glint * 0.3, 0.0, 1.0) * smoothstep(-1.05, -0.9, lp.y);
 }
 """
 

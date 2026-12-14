@@ -10114,6 +10114,9 @@ func _fill_legends(rows: Array, coins: int) -> void:
 	# Version 655 (review of 633, fix 5): the Vault is a stall of plinths, shelf over shelf,
 	# what you can still buy first (critic J: "Vault rows use tiny cropped thumbnails").
 	buy.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.cost) < int(b.cost))
+	# (Dec 14, Jesse: "can u only wear 1 at a time.. is there a tab somewhere for pets?" The
+	# vault never said its looks are worn one of each kind, all five kinds together.)
+	_armory_rows.add_child(_shop_note("Wear one of each kind at once: a pet, wings, footsteps, a finisher and a grand set."))
 	if not buy.is_empty():
 		_armory_rows.add_child(_shop_head("TO BUY", "%d" % buy.size()))
 		_armory_rows.add_child(_stall(buy, coins, Legends.GOLD))
