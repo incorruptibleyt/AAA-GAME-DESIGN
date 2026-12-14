@@ -26,7 +26,19 @@ const MOTIF_THINGS := {
 	"bubbles": {"form": "bubble", "move": "rise", "n": 8, "r": 0.66, "h": 2.2, "s": 0.32, "v": 0.9},
 	"fireflies": {"form": "firefly", "move": "wander", "n": 7, "r": 0.9, "h": 1.1, "s": 0.3, "v": 0.7},
 }
-const MOVES := ["orbit", "fall", "rise", "stand", "wander", "halo"]
+const MOVES := ["orbit", "fall", "rise", "stand", "wander", "halo", "trail", "circlet", "flip", "pop", "swoop", "swing"]
+## Dec 14 re-score fix 2 (all 8 critics: "one template: 5-8 flat stickers orbiting at one
+## radius; swap the sprite and you have the next aura"; "at most 3-4 charms", "a dark rim and
+## a glow core", "2-3 trailing motes", "its own motion verb"). Six more ways to move, so each
+## hero's four charm auras move four different ways and no more than a few auras orbit:
+##   trail    a fan of things riding behind the shoulders, swaying (a banner, a shadow cape)
+##   circlet  a small ring turning just over the head (a crown of spikes, a laurel wreath)
+##   flip     standing guard at the sides and behind, each turning over in its turn
+##   pop      appearing here and there round the hero, popping in and fading (ice forming)
+##   swoop    a tilted orbit: high behind the hero, low past the front, banking as it turns
+##   swing    hanging from short chains at the hips and the back, swinging
+## And every thing now has a dark rim round its picture, a soft glow of its colour behind it
+## and three little motes trailing it (or circling it, for the things that stand).
 ## (40-critic review of 759, fix 3: "Sunguard = Sunflare, Archmage = Arcane"): a "halo" stands
 ## its things in an upright ring behind the head, turned to the camera and turning slowly (one
 ## thing alone sits at the ring's middle): the Knight's sun behind his head, the Mage's wheel
@@ -53,7 +65,9 @@ const PICS := ["crescent", "drop", "spike", "feather", "sun", "star4", "sword", 
 const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield": 0.85, "eye": 0.85,
 		"rune": 0.85, "star4": 1.15, "feather": 1.1, "drop": 1.0, "spike": 0.8, "bolt": 0.9, "swirl": 0.9,
 		"blood_moon": 0.82, "horn": 0.95, "laurel": 1.05, "clover": 0.9, "grimoire": 0.92, "hourglass": 0.95}
-const PIC_ROLL := {"spike": -0.75, "feather": -0.6}
+## (Dec 14 fix 2: the spike's roll had the wrong sign and laid it on its side: Shadow King's
+## "grey pods" in the re-score. Feathers keep drifting on their sides, as feathers do.)
+const PIC_ROLL := {"spike": 0.75, "feather": -0.6}
 static var _pics := {}
 static var _pic_mats := {}
 
@@ -88,14 +102,30 @@ static func _pic_thing(tex: Texture2D) -> Node3D:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
+	# (Dec 14 fix 2: "add a 2px dark rim to every painted charm") the same picture in near
+	# black, a little bigger, just behind it
+	var rm: StandardMaterial3D = _pic_mats.get("rim%d" % tex.get_instance_id())
+	if rm == null:
+		rm = m.duplicate() as StandardMaterial3D
+		rm.albedo_color = Color(0.05, 0.03, 0.07)
+		rm.render_priority = -1
+		_pic_mats["rim%d" % tex.get_instance_id()] = rm
+	var rim := MeshInstance3D.new()
+	rim.mesh = q
+	rim.material_override = rm
+	rim.rotation.z = mi.rotation.z
+	rim.scale = Vector3(1.13, 1.13, 1.0)
+	rim.position.z = -0.03
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(rim)
 	return root
 
 
 ## In a run (Dec 13 fix 2): at most this many at once by move (a halo's wheel keeps its own),
 ## each between these sizes (about 0.8 to 1 m across, 70-100 px on a 1080 px phone), going
 ## round at least RUN_R out.
-const RUN_N := {"orbit": 4, "stand": 5, "rise": 5, "fall": 5, "wander": 4}
-const RUN_SIZE := Vector2(0.4, 0.52)
+const RUN_N := {"orbit": 4, "stand": 4, "rise": 4, "fall": 4, "wander": 4, "trail": 3, "flip": 3, "pop": 4, "swoop": 3, "swing": 3}
+const RUN_SIZE := Vector2(0.44, 0.58)   # (Dec 14 fix 2: bigger, now there are fewer)
 const RUN_K := 2.4
 const RUN_R := 1.15
 ## A halo in a run stands higher and further back, over the head (as the charm did: run_lift).
@@ -107,7 +137,9 @@ const RUN_LEAN := 1.0
 ## Thin things (a sword is a line with a cross) drawn bigger to weigh the same as the rest.
 const FORM_K := {"sword": 1.4, "feather": 1.15, "bubble": 1.2, "rune": 1.3, "firefly": 1.2}
 
-var _items: Array = []   # [node, phase 0..1, radius, height, speed]
+var _items: Array = []   # [node, phase 0..1, radius, height, speed, size, index, count, tether]
+var _motes: Array = []   # [mote, item, j]
+var _roll_flip := false   # (flip: end over end, as an hourglass turns, and not round)
 var _move := 0
 var _spin := 0.0
 var _tilt := 0.0
@@ -165,22 +197,64 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 			radius = float(c.get("r", 0.85)) * 1.3
 			height += float(c.get("run_lift", RUN_LIFT))
 			_halo_back = HALO_BACK + 0.25
+		elif mv == "circlet":
+			# (wider than the head and a little higher, the things not much bigger: seen from
+			# above, a ring of big ones covered the hero's whole head)
+			size = float(c.get("s", 0.3)) * SIZE_K * 1.55
+			radius = float(c.get("r", 0.45)) * 1.6
+			height += 0.35
+		elif mv == "trail":
+			n = mini(n, int(RUN_N.get(mv, 3)))
+			size = clampf(float(c.get("s", 0.3)) * SIZE_K * RUN_K, RUN_SIZE.x, RUN_SIZE.y)
+			radius = float(c.get("r", 0.6)) * 1.3
+			height += 0.2
+			_halo_back = HALO_BACK + 0.3
 		else:
 			n = mini(n, int(RUN_N.get(mv, 4)))
 			size = clampf(float(c.get("s", 0.3)) * SIZE_K * RUN_K, RUN_SIZE.x, RUN_SIZE.y)
 			radius = maxf(float(c.get("r", 0.85)) * 1.1, RUN_R) + (size - RUN_SIZE.x)
 	if pic(c) != null:
 		_sway = 0.12
+	_roll_flip = str(c.get("turn", "")) == "roll"
+	var even := _move in [6, 7, 8, 11]   # (formations: evenly placed, no jitter)
 	for i in n:
 		var holder := Node3D.new()
 		add_child(holder)
 		var tex := pic(c)
+		# (fix 2) a soft glow of the aura's colour behind each thing, so it is a light and not a sticker
+		var glow := MeshInstance3D.new()
+		glow.mesh = _soft_quad()
+		glow.material_override = _soft_mat(Color(_bright(ink), 0.42))
+		glow.scale = Vector3.ONE * size * 2.3
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(glow)
 		var thing := _pic_thing(tex) if tex != null else _thing(form, ink, ink2)
 		thing.scale = Vector3.ONE * size * (1.0 if tex != null else float(FORM_K.get(form, 1.0)))
 		holder.add_child(thing)
-		var jitter := fmod(i * 0.618, 1.0)
+		var jitter := 0.5 if even else fmod(i * 0.618, 1.0)
+		var tether: MeshInstance3D = null
+		if _move == 11:
+			tether = MeshInstance3D.new()
+			var rod := CylinderMesh.new()
+			rod.top_radius = 0.016 if not run else 0.03
+			rod.bottom_radius = rod.top_radius
+			rod.height = 1.0
+			rod.radial_segments = 5
+			tether.mesh = rod
+			tether.material_override = _solid(Color(0.66, 0.62, 0.52), 0.05, 0.75, 0.35)   # (light steel: a dark rod vanished on the floor)
+			tether.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(tether)
 		_items.append([holder, float(i) / n, radius * (0.92 + 0.16 * jitter),
-				height * (0.94 + 0.12 * fmod(i * 0.37, 1.0)), speed * (0.9 + 0.2 * jitter), size])
+				height * ((1.0 if even else 0.94) + (0.0 if even else 0.12 * fmod(i * 0.37, 1.0))), speed * (0.9 + 0.2 * jitter), size, i, n, tether])
+		# (fix 2) three little motes trailing each thing (circling the things that stand)
+		var mote_mat := _soft_mat(Color(_bright(ink2).lerp(Color.WHITE, 0.35), 0.9))
+		for j in 3:
+			var mo := MeshInstance3D.new()
+			mo.mesh = _soft_quad()
+			mo.material_override = mote_mat
+			mo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mo)
+			_motes.append([mo, _items.size() - 1, j])
 	_t = 0.37
 	_place(0.0)
 
@@ -202,53 +276,19 @@ func _place(_delta: float) -> void:
 		var c := global_transform.affine_inverse() * cam.global_position
 		if Vector2(c.x, c.z).length() > 0.01:
 			to_cam = Vector2(c.x, c.z).normalized()
+	var tc := Vector3(to_cam.x, 0.0, to_cam.y)
+	var poses := []
 	for it in _items:
 		var nd: Node3D = it[0]
-		var ph: float = float(it[1]) * TAU
-		var r: float = it[2]
-		var h: float = it[3]
-		var v: float = it[4]
-		var at := Vector3.ZERO
-		var k := 1.0
-		match _move:
-			1:   # fall: from up high to the floor, a little further round each time
-				var tt := _t * absf(v) * 0.5 + float(it[1]) * 1.7
-				var life := fposmod(tt, 1.0)
-				var a := ph + 0.9 * floorf(tt)
-				at = Vector3(cos(a) * r, 0.05 + h * (1.0 - life * life), sin(a) * r)
-				k = smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.82, 1.0, life))
-			2:   # rise: spiralling up off the floor
-				var life := fposmod(_t * absf(v) * 0.35 + float(it[1]), 1.0)
-				var a := ph + life * 3.0 * signf(v)
-				var rr := r * (1.0 + 0.25 * life)
-				at = Vector3(cos(a) * rr, 0.1 + h * life, sin(a) * rr)
-				k = sin(PI * life) * (0.7 + 0.3 * sin(PI * life))
-			3:   # stand: a ring round the hero, breathing
-				at = Vector3(cos(ph) * r, h + 0.06 * sin(_t * 2.0 + ph * 3.0), sin(ph) * r)
-				k = 1.0 + 0.12 * sin(_t * absf(v) * 3.0 + ph * 5.0)
-			4:   # wander: round and up and down, never quite the same way twice
-				var a := _t * v * 0.6 + ph + 0.5 * sin(_t * 0.9 + ph * 2.0)
-				var rr := r * (0.85 + 0.2 * sin(_t * 1.3 + ph * 3.0))
-				at = Vector3(cos(a) * rr, h + 0.45 * sin(_t * 1.1 + ph * 4.0), sin(a) * rr)
-			5:   # halo: an upright ring behind the head, facing us
-				var tc := Vector3(to_cam.x, 0.0, to_cam.y)
-				var right := Vector3.UP.cross(tc)
-				var a := _t * v * 0.25 + ph
-				at = Vector3(0.0, h, 0.0) - tc * _halo_back + (right * cos(a) + Vector3.UP * sin(a)) * r
-				k = 1.0 + 0.06 * sin(_t * 2.0 + ph * 3.0)
-			_:   # orbit
-				var a := _t * v + ph
-				at = Vector3(cos(a) * r, h + 0.1 * sin(_t * 1.9 + ph * 3.0), sin(a) * r)
-		# in front of the face? under it, or away (see FACE_Y)
-		var front := smoothstep(0.0, 0.7, Vector2(at.x, at.z).normalized().dot(to_cam))
-		if front > 0.0 and _move != 5:
-			if _move == 1 or _move == 2:
-				k *= 1.0 - 0.85 * front * (1.0 - smoothstep(0.3, 0.55, absf(at.y - FACE_Y)))
-			else:   # (down to the belt, whatever its own bob: a firefly sat on Quill's mouth)
-				at.y = lerpf(at.y, minf(at.y, BELT_Y), front * (1.0 - smoothstep(0.45, 0.7, absf(h - FACE_Y))))
+		var ps := _pos(it, _t, tc)
+		poses.append(ps)
+		var at: Vector3 = ps[0]
+		var k: float = ps[1]
 		nd.position = at
 		# each turned to us (seen from the side they were thin slivers), turning on its own
 		# face as the charm did (spin, tilt, rock) and swaying a little round, so its depth shows
+		var ph: float = float(it[1]) * TAU
+		var v: float = it[4]
 		var yaw := 0.0
 		var pitch := 0.0
 		if cam != null:
@@ -258,8 +298,41 @@ func _place(_delta: float) -> void:
 			if to.length() > 0.01:
 				yaw = atan2(to.x, to.z) - global_rotation.y
 				pitch = atan2(up, to.length()) * _lean
-		var roll := _tilt + _t * _spin * TAU * signf(v) + _rock * sin(_t * 2.0 + ph)
+		var roll := _tilt + _t * _spin * TAU * signf(v) + _rock * sin(_t * 2.0 + ph) + float(ps[2])
+		yaw += float(ps[3])
 		nd.basis = Basis(Vector3.UP, yaw + _sway * sin(_t * 1.3 + ph)) * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll) * Basis.from_scale(Vector3.ONE * maxf(k, 0.001))
+		var tether: MeshInstance3D = it[8]
+		if tether != null:
+			var top: Vector3 = ps[4]
+			# (to the thing's top edge, not its middle: a rod to the middle drew across the lock's face like a crack)
+			var d := at - top
+			d -= d.normalized() * float(it[5]) * 0.42 * k
+			var ln := d.length()
+			if ln > 0.001:
+				var y := d / ln
+				var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+				tether.transform = Transform3D(Basis(x, d, x.cross(y)), top + d * 0.5)
+				tether.visible = k > 0.05
+	# the motes: trailing the things that travel, circling the ones that stand
+	var right := Vector3.UP.cross(tc)
+	for m in _motes:
+		var mo: MeshInstance3D = m[0]
+		var it: Array = _items[int(m[1])]
+		var j: int = m[2]
+		var ps: Array = poses[int(m[1])]
+		var sz: float = it[5]
+		var at: Vector3
+		var k: float = ps[1]
+		if _move in [0, 1, 2, 4, 10, 11]:
+			var back := _pos(it, _t - 0.075 * (j + 1), tc)
+			at = back[0]
+			k = minf(k, float(back[1])) * (1.0 - 0.22 * j)
+		else:
+			var b := _t * 2.4 + j * TAU / 3.0 + float(it[1]) * TAU
+			at = (ps[0] as Vector3) + (right * cos(b) + Vector3.UP * sin(b) * 0.8 - tc * 0.05) * sz * 1.25
+			k *= 0.8 + 0.2 * sin(_t * 5.0 + j * 2.0)
+		mo.position = at
+		mo.scale = Vector3.ONE * sz * (0.34 - 0.06 * j) * maxf(k, 0.001)
 	for w in _flap:
 		(w[0] as Node3D).rotation.x = float(w[1]) * (0.5 + 0.55 * sin(_t * 38.0))
 	for b in _blink:
@@ -267,6 +340,151 @@ func _place(_delta: float) -> void:
 		(b[0] as Node3D).scale = Vector3.ONE * (0.6 + 0.5 * on)
 	for b in _bolts:
 		(b[0] as Node3D).visible = fposmod(_t * 0.9 + float(b[1]), 1.0) < 0.16
+
+
+## Where item `it` is at time `t`: [position, scale, extra roll, extra yaw, (swing) its chain's top].
+## `tc`: towards the camera along the floor, in our own frame.
+func _pos(it: Array, t: float, tc: Vector3) -> Array:
+	var ph: float = float(it[1]) * TAU
+	var r: float = it[2]
+	var h: float = it[3]
+	var v: float = it[4]
+	var i: int = it[6]
+	var n: int = it[7]
+	var u := 0.0 if n <= 1 else float(i) / float(n - 1) * 2.0 - 1.0   # (-1 .. 1 across a formation)
+	var right := Vector3.UP.cross(tc)
+	var behind := atan2(-tc.z, -tc.x)   # (the angle round the hero that is straight behind them)
+	var at := Vector3.ZERO
+	var k := 1.0
+	var roll := 0.0
+	var yaw := 0.0
+	var top := Vector3.ZERO
+	match _move:
+		1:   # fall: from up high to the floor, a little further round each time
+			var tt := t * absf(v) * 0.5 + float(it[1]) * 1.7
+			var life := fposmod(tt, 1.0)
+			var a := ph + 0.9 * floorf(tt)
+			at = Vector3(cos(a) * r, 0.05 + h * (1.0 - life * life), sin(a) * r)
+			k = smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.82, 1.0, life))
+		2:   # rise: spiralling up off the floor
+			var life := fposmod(t * absf(v) * 0.35 + float(it[1]), 1.0)
+			var a := ph + life * 3.0 * signf(v)
+			var rr := r * (1.0 + 0.25 * life)
+			at = Vector3(cos(a) * rr, 0.1 + h * life, sin(a) * rr)
+			k = sin(PI * life) * (0.7 + 0.3 * sin(PI * life))
+		3:   # stand: a ring round the hero, breathing
+			at = Vector3(cos(ph) * r, h + 0.06 * sin(t * 2.0 + ph * 3.0), sin(ph) * r)
+			k = 1.0 + 0.12 * sin(t * absf(v) * 3.0 + ph * 5.0)
+		4:   # wander: round and up and down, never quite the same way twice
+			var a := t * v * 0.6 + ph + 0.5 * sin(t * 0.9 + ph * 2.0)
+			var rr := r * (0.85 + 0.2 * sin(t * 1.3 + ph * 3.0))
+			at = Vector3(cos(a) * rr, h + 0.45 * sin(t * 1.1 + ph * 4.0), sin(a) * rr)
+		5:   # halo: an upright ring behind the head, facing us
+			var a := t * v * 0.25 + ph
+			at = Vector3(0.0, h, 0.0) - tc * _halo_back + (right * cos(a) + Vector3.UP * sin(a)) * r
+			k = 1.0 + 0.06 * sin(t * 2.0 + ph * 3.0)
+		6:   # trail: a fan riding behind the shoulders, the middle one highest, swaying
+			var lift := 1.0 - absf(u)
+			at = -tc * (_halo_back + 0.12 * lift) + right * (u * r + 0.07 * sin(t * 1.1 * absf(v) + u * 2.0)) + Vector3.UP * (h + 0.5 * lift + 0.07 * sin(t * 1.7 * absf(v) + ph * 3.0))
+			roll = -u * 0.4 + 0.1 * sin(t * 1.3 + ph)
+		7:   # circlet: a small ring turning just over the head
+			var a := t * v * 0.45 + ph
+			at = Vector3(cos(a) * r, h + 0.035 * sin(t * 2.2 + ph * 5.0), sin(a) * r)
+			if _lean > 0.0:   # (in a run the near side, over the face, draws smaller)
+				k = 1.0 - 0.5 * smoothstep(0.0, 0.8, Vector2(cos(a), sin(a)).dot(Vector2(tc.x, tc.z)))
+			else:   # (on the pedestal, seen level, tipped back a little: a ring, not a row of things)
+				at.y -= Vector2(at.x, at.z).dot(Vector2(tc.x, tc.z)) * 0.32
+		8:   # flip: at the sides and behind, each turning over in its turn
+			var a := behind + u * 1.75 + 0.12 * sin(t * 0.4 + ph)
+			at = Vector3(cos(a) * r, h + 0.06 * sin(t * 1.8 + ph * 4.0), sin(a) * r)
+			var cyc := t * 0.42 * absf(v) + float(i) / float(maxi(n, 1))
+			var f := smoothstep(0.0, 0.22, fposmod(cyc, 1.0))
+			if _roll_flip:
+				roll = PI * (floorf(cyc) + f)
+			else:
+				yaw = TAU * f
+			k = 1.0 + 0.16 * sin(PI * f)
+		9:   # pop: here and there round the hero, popping in and fading away
+			var cyc := t * 0.5 * absf(v) + float(i) / float(maxi(n, 1))
+			var f := fposmod(cyc, 1.0)
+			var sd := floorf(cyc) * 12.9898 + float(i) * 78.233
+			var r1 := fposmod(sin(sd) * 43758.5453, 1.0)
+			var r2 := fposmod(sin(sd * 1.7 + 3.1) * 24634.6345, 1.0)
+			var a := behind + (r1 * 2.0 - 1.0) * 1.9
+			var rr := r * (0.85 + 0.3 * r2)
+			at = Vector3(cos(a) * rr, h + (r2 - 0.5) * 0.55, sin(a) * rr)
+			k = smoothstep(0.0, 0.1, f) * (1.0 + 0.35 * (1.0 - smoothstep(0.1, 0.25, f)) * smoothstep(0.0, 0.1, f)) * (1.0 - smoothstep(0.72, 0.95, f))
+			roll = (r1 - 0.5) * 0.6
+		10:   # swoop: a tilted orbit, high behind the hero and low past the front, banking
+			var a := t * v * 0.75 + ph
+			var rr := r * (1.0 + 0.12 * sin(t * 0.7 + ph * 2.0))
+			var s := sin(a)
+			at = right * cos(a) * rr - tc * s * rr + Vector3.UP * (h + 0.5 * s)
+			roll = cos(a) * 0.45 * signf(v)
+		11:   # swing: hanging from short chains at the hips and the back
+			var side: float = u if n != 3 else [-1.0, 1.0, 0.0][i]
+			if n == 1:
+				side = 1.0
+			var hang := 0.3 + 0.25 * r
+			top = right * side * r * (1.0 if absf(side) > 0.01 else 0.0) - tc * (r * 0.8 if absf(side) < 0.01 else 0.12) + Vector3.UP * (h + hang)
+			var th := 0.55 * sin(t * 2.1 * absf(v) + ph * 2.0)
+			at = top + right * sin(th) * hang - Vector3.UP * cos(th) * hang
+			roll = th
+		_:   # orbit
+			var a := t * v + ph
+			at = Vector3(cos(a) * r, h + 0.1 * sin(t * 1.9 + ph * 3.0), sin(a) * r)
+	# in front of the face? under it, or away (see FACE_Y). (Halos, trails and circlets are
+	# placed clear of it already.)
+	var front := smoothstep(0.0, 0.7, Vector2(at.x, at.z).normalized().dot(Vector2(tc.x, tc.z)))
+	if front > 0.0 and not _move in [5, 6, 7]:
+		if _move in [1, 2, 9]:
+			k *= 1.0 - 0.85 * front * (1.0 - smoothstep(0.3, 0.55, absf(at.y - FACE_Y)))
+		elif _move != 11:   # (down to the belt, whatever its own bob: a firefly sat on Quill's mouth)
+			at.y = lerpf(at.y, minf(at.y, BELT_Y), front * (1.0 - smoothstep(0.45, 0.7, absf(h - FACE_Y))))
+	return [at, k, roll, yaw, top]
+
+
+## (fix 2) A soft round light, a unit across, always facing the camera: a thing's glow and its motes.
+static var _soft_q: QuadMesh
+static var _soft_tex: GradientTexture2D
+static var _soft_mats := {}
+
+static func _soft_quad() -> QuadMesh:
+	if _soft_q == null:
+		_soft_q = QuadMesh.new()
+		_soft_q.size = Vector2.ONE
+	return _soft_q
+
+
+## (as alpha over the picture, not added light: the Style pedestal's picture is see-through)
+static func _soft_mat(col: Color) -> StandardMaterial3D:
+	var key := col.to_html()
+	if _soft_mats.has(key):
+		return _soft_mats[key]
+	if _soft_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.35, Color(1, 1, 1, 0.55))
+		_soft_tex = GradientTexture2D.new()
+		_soft_tex.gradient = g
+		_soft_tex.fill = GradientTexture2D.FILL_RADIAL
+		_soft_tex.fill_from = Vector2(0.5, 0.5)
+		_soft_tex.fill_to = Vector2(1.0, 0.5)
+		_soft_tex.width = 64
+		_soft_tex.height = 64
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.albedo_texture = _soft_tex
+	m.albedo_color = col
+	m.no_depth_test = false
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.render_priority = -2
+	_soft_mats[key] = m
+	return m
 
 
 # ---- the things ------------------------------------------------------------------------
