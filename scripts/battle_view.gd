@@ -143,7 +143,8 @@ func show_hero(def: Dictionary) -> void:
 	# the glow's ring at the feet (fainter with an aura on, as in a run: Hero._build_feet_marker)
 	var disc := U.cylinder(_mover, 0.6, 0.01, U.unlit(Color(0, 0, 0, 0.4)), Vector3(0, 0.02, 0))
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var ring := LookFx.ring(def.ring, def.get("ring2"), str(def.get("ring_fx", "flow")), Hero.GLOW_RING_R, 0.48, 0.5 if def.has("aura") else 1.0, int(def.get("ring_tier", 0)))
+	var fr := HeroStyle.feet_ring(def)   # (fix 3: the aura's colour when no Glow is worn)
+	var ring := LookFx.ring(fr[0], fr[1], str(def.get("ring_fx", "flow")), Hero.GLOW_RING_R, 0.48, 0.5 if def.has("aura") else 1.0, int(def.get("ring_tier", 0)))
 	ring.position = Vector3(0, 0.04, 0)
 	_mover.add_child(ring)
 	var aura: Dictionary = def.get("aura", {})

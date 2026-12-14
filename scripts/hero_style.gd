@@ -201,7 +201,7 @@ const AURAS := {
 		# round: his is one great sun rising behind his helmet, turning slowly, a halo)
 		"sunguard": {"name": "Sunguard", "level": 8, "shell": 0, "ink": Color(1.0, 0.64, 0.16), "spark": Color(1.0, 0.8, 0.4), "charm": {"form": "sun", "move": "halo", "n": 1, "r": 0.0, "h": 1.85, "s": 0.92, "v": 1.0, "spin": 0.05, "run_lift": 0.5}},
 		"stormplate": {"name": "Polestar", "level": 9, "shell": 3, "ink": Color(0.3, 0.64, 1.0), "spark": Color(0.72, 0.88, 1.0), "charm": {"form": "star4", "move": "rise", "n": 5, "r": 0.68, "h": 2.0, "s": 0.36, "v": 1.3, "spin": 0.3}},
-		"paladin": {"name": "Paladin", "level": 10, "shell": 4, "ink": Color(1.0, 0.97, 0.86), "ink2": Color(1.0, 0.72, 0.2), "spark": Color(1.0, 0.86, 0.45), "charm": {"form": "sword", "move": "stand", "n": 4, "r": 0.95, "h": 0.7, "s": 0.54, "v": 1.0, "tilt": 3.14159}},
+		"paladin": {"name": "Paladin", "level": 10, "shell": 4, "ink": Color(0.9, 0.94, 1.0), "ink2": Color(0.6, 0.78, 1.0), "spark": Color(0.9, 0.95, 1.0), "charm": {"form": "sword", "move": "stand", "n": 4, "r": 0.95, "h": 0.7, "s": 0.54, "v": 1.0, "tilt": 3.14159}},
 		"dawnshield": {"name": "Dawnshield", "level": 15, "shell": 2, "ink": Color(0.85, 0.97, 1.0), "ink2": Color(0.4, 0.75, 1.0), "spark": Color(0.85, 0.95, 1.0), "charm": {"form": "shield", "move": "flip", "n": 3, "r": 0.92, "h": 1.0, "s": 0.48, "v": 0.9}},
 		"lionheart": {"name": "Lionheart", "level": 20, "shell": 1, "ink": Color(1.0, 0.58, 0.12), "ink2": Color(1.0, 0.93, 0.62), "shine": true, "spark": Color(1.0, 0.82, 0.4), "motif": "mane"},
 	},
@@ -209,7 +209,7 @@ const AURAS := {
 		"wildfire": {"name": "Wildfire", "level": 8, "shell": 0, "ink": Color(1.0, 0.46, 0.08), "spark": Color(1.0, 0.62, 0.22), "charm": {"form": "flame", "move": "stand", "n": 5, "r": 0.8, "h": 0.3, "s": 0.46, "v": 1.5}},
 		"thunder": {"name": "Warhorn", "level": 9, "shell": 4, "ink": Color(0.98, 0.86, 0.62), "spark": Color(1.0, 0.94, 0.78), "charm": {"form": "spike", "pic": "horn", "move": "trail", "n": 3, "r": 0.8, "h": 1.5, "s": 0.48, "v": 0.8, "rock": 0.2}},   # (Dec 13 fix 5: was Thunder, bolts falling, Worldbreaker's lightning again)
 		"warlord": {"name": "Warlord", "level": 10, "shell": 1, "ink": Color(1.0, 0.42, 0.06), "ink2": Color(0.35, 0.85, 1.0), "spark": Color(1.0, 0.72, 0.3), "charm": {"form": "axe", "move": "orbit", "n": 3, "r": 0.95, "h": 1.0, "s": 0.46, "v": 1.6, "spin": 1.2}},
-		"stormrage": {"name": "Galeforce", "level": 15, "shell": 2, "ink": Color(0.4, 1.0, 0.7), "ink2": Color(0.85, 1.0, 0.92), "spark": Color(0.7, 1.0, 0.85), "charm": {"form": "swirl", "move": "rise", "n": 4, "r": 0.78, "h": 1.8, "s": 0.46, "v": 0.9, "spin": -0.8}},
+		"stormrage": {"name": "Galeforce", "level": 15, "shell": 2, "ink": Color(0.72, 0.95, 1.0), "ink2": Color(0.95, 1.0, 1.0), "spark": Color(0.85, 0.97, 1.0), "charm": {"form": "swirl", "move": "rise", "n": 4, "r": 0.78, "h": 1.8, "s": 0.46, "v": 0.9, "spin": -0.8}},
 		"worldbreaker": {"name": "Worldbreaker", "level": 20, "shell": 3, "ink": Color(0.3, 0.95, 1.0), "ink2": Color(0.88, 0.96, 1.0), "shine": true, "spark": Color(0.3, 0.95, 1.0), "motif": "lightning"},
 	},
 	"mage": {
@@ -217,14 +217,14 @@ const AURAS := {
 		"arcane_frost": {"name": "Arcane Frost", "level": 9, "shell": 4, "ink": Color(0.4, 0.95, 1.0), "spark": Color(0.82, 1.0, 1.0), "charm": {"form": "shard", "move": "pop", "n": 4, "r": 0.95, "h": 1.15, "s": 0.42, "v": 0.9}},
 		# (759 review fix 3: "Archmage = Arcane", both three rune stones going round: hers is a
 		# spell wheel, six runes standing in a ring behind her and turning)
-		"archmage": {"name": "Archmage", "level": 10, "shell": 1, "ink": Color(0.58, 0.46, 1.0), "spark": Color(0.76, 0.7, 1.0), "charm": {"form": "rune", "move": "halo", "n": 6, "r": 0.62, "h": 1.35, "s": 0.3, "v": 0.9}},
-		"voidweave": {"name": "Voidweave", "level": 15, "shell": 0, "ink": Color(0.25, 0.3, 1.0), "ink2": Color(0.4, 0.85, 1.0), "spark": Color(0.6, 0.6, 1.0), "charm": {"form": "eye", "move": "stand", "n": 4, "r": 0.9, "h": 1.3, "s": 0.42, "v": 0.8}},
+		"archmage": {"name": "Archmage", "level": 10, "shell": 1, "ink": Color(1.0, 0.78, 0.3), "spark": Color(1.0, 0.9, 0.6), "charm": {"form": "rune", "move": "halo", "n": 6, "r": 0.62, "h": 1.35, "s": 0.3, "v": 0.9}},
+		"voidweave": {"name": "Voidweave", "level": 15, "shell": 0, "ink": Color(0.2, 0.9, 0.45), "ink2": Color(0.6, 1.0, 0.7), "spark": Color(0.55, 1.0, 0.65), "charm": {"form": "eye", "move": "stand", "n": 4, "r": 0.9, "h": 1.3, "s": 0.42, "v": 0.8}},
 		"starsage": {"name": "Starsage", "level": 20, "shell": 2, "ink": Color(0.55, 0.75, 1.0), "ink2": Color(1.0, 0.85, 0.4), "shine": true, "spark": Color(1.0, 0.88, 0.5), "motif": "orrery"},
 	},
 	# v729: the Warden's, keys and links and locks.
 	"warden": {
 		"turnkey": {"name": "Turnkey", "level": 8, "shell": 3, "ink": Color(1.0, 0.74, 0.25), "spark": Color(1.0, 0.85, 0.45), "charm": {"form": "key", "move": "orbit", "n": 3, "r": 0.92, "h": 1.15, "s": 0.46, "v": 0.9, "rock": 0.35}},
-		"shackle": {"name": "Shackle", "level": 9, "shell": 4, "ink": Color(0.3, 0.95, 0.85), "spark": Color(0.6, 1.0, 0.92), "charm": {"form": "link", "move": "rise", "n": 5, "r": 0.72, "h": 1.9, "s": 0.38, "v": 1.1, "spin": 0.4}},
+		"shackle": {"name": "Shackle", "level": 9, "shell": 4, "ink": Color(0.62, 0.4, 1.0), "spark": Color(0.8, 0.68, 1.0), "charm": {"form": "link", "move": "rise", "n": 5, "r": 0.72, "h": 1.9, "s": 0.38, "v": 1.1, "spin": 0.4}},
 		"lockdown": {"name": "Lockdown", "level": 10, "shell": 1, "ink": Color(0.55, 0.85, 1.0), "ink2": Color(1.0, 0.78, 0.3), "spark": Color(0.8, 0.92, 1.0), "charm": {"form": "padlock", "move": "swing", "n": 3, "r": 0.62, "h": 0.75, "s": 0.44, "v": 1.0}},
 		"grapple": {"name": "Grapple", "level": 15, "shell": 2, "ink": Color(0.7, 0.8, 0.92), "ink2": Color(0.25, 0.85, 0.8), "spark": Color(0.85, 0.93, 1.0), "charm": {"form": "hook", "move": "fall", "n": 4, "r": 0.82, "h": 2.2, "s": 0.42, "v": 1.2}},
 		"gaoler": {"name": "Gaoler", "level": 20, "shell": 0, "ink": Color(1.0, 0.66, 0.25), "ink2": Color(1.0, 0.9, 0.6), "shine": true, "spark": Color(1.0, 0.85, 0.5), "motif": "gaol"},
@@ -911,7 +911,18 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 		d.aura.soft = float(d.get("rim_soft", 1.0))   # a fainter column of light on a pale outfit
 		if not d.aura.has("motif"):
 			d.aura.motif = MOTIFS.get(id, "wisps")
+		if glow.is_empty():
+			d.ring_aura = true   # (Dec 14 fix 3: no Glow worn, so the ring at the feet is the aura's, feet_ring)
 	return d
+
+
+## (Dec 14 aura re-score fix 3) The ring at the hero's feet, [colour, second colour or null]:
+## the Glow's, or with no Glow worn, the aura's own. The critics read that ring as the aura's
+## ("tint the floor ring blue", "green charms on the green ring"), and it was the hero's colour.
+static func feet_ring(d: Dictionary) -> Array:
+	if d.get("ring_aura", false) and d.has("aura"):
+		return [Color(d.aura.get("ink", d.ring)), null]
+	return [Color(d.ring), d.get("ring2")]
 
 
 ## An aura's colour right now (`t` in seconds): for the dash trail and the Style screen's

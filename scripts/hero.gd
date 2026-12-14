@@ -47,6 +47,7 @@ var splash := 0.0
 var armor := 0.0
 var _dash_ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
+var _ring_aura := false   # (Dec 14 fix 3: the ring at the feet is in the aura's colour, HeroStyle.feet_ring)
 ## From the Armory: survive one killing blow per run.
 var second_wind := false
 ## Crypt Race (race.gd): seconds left lying down after a fall. A racer is never out.
@@ -321,7 +322,9 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 	h._add_chin(0.0)   # (off on the title, which has its own: _hero_lights_tick)
 	# (Version 182: with an aura on, the glow's ring is fainter, so the two don't stack into
 	# one sparkling blob round the feet.)
-	h._build_feet_marker(def.ring, def.get("ring2"), str(def.get("ring_fx", "flow")), int(def.get("ring_tier", 0)), 0.5 if def.has("aura") else 1.0)
+	var fr := HeroStyle.feet_ring(def)   # (Dec 14 fix 3: with no Glow worn, in the aura's colour)
+	h._ring_aura = def.get("ring_aura", false)
+	h._build_feet_marker(fr[0], fr[1], str(def.get("ring_fx", "flow")), int(def.get("ring_tier", 0)), 0.5 if def.has("aura") else 1.0)
 	if HeroMastery.has_frame(cfg, def.id):
 		h._build_gold_ring(HeroMastery.frame_color(HeroMastery.level(cfg, def.id)))   # Hero Mastery level 10 (+ tiers)
 		h._master = true
@@ -416,12 +419,16 @@ func wear_now(def: Dictionary, slot: String) -> void:
 		hero_col = def.ring
 		bolt_color = def.bolt_color
 		shot_tint = def.get("shot", def.ring)
+	if slot == "glow" or (slot == "aura" and (def.get("ring_aura", false) or _ring_aura)):
+		# (Dec 14 fix 3: an aura won with no Glow worn brings the ring's colour with it)
+		_ring_aura = def.get("ring_aura", false)
 		for n in get_children():
 			if n.name.begins_with("GlowRing"):
 				_rings.erase(n)
 				remove_child(n)   # (Dec 13: at once, so the new ring gets the name and a second swap finds it)
 				n.queue_free()
-		var ring := LookFx.ring(def.ring, def.get("ring2"), str(def.get("ring_fx", "flow")), GLOW_RING_R, 0.48, 0.5 if def.has("aura") else 1.0, int(def.get("ring_tier", 0)))
+		var fr := HeroStyle.feet_ring(def)
+		var ring := LookFx.ring(fr[0], fr[1], str(def.get("ring_fx", "flow")), GLOW_RING_R, 0.48, 0.5 if def.has("aura") else 1.0, int(def.get("ring_tier", 0)))
 		ring.name = "GlowRing"
 		ring.position = Vector3(0, 0.04, 0)
 		add_child(ring)
@@ -439,6 +446,9 @@ func wear_now(def: Dictionary, slot: String) -> void:
 		_master_aura = aura
 		if not aura.is_empty():
 			_build_motif()
+		if _ring_mat != null:   # (Dec 14 fix 3: the dash ring kept the colour it was made with)
+			var c := _dash_color()
+			_ring_mat.albedo_color = Color(c.r, c.g, c.b, _ring_mat.albedo_color.a)
 var _key_l: DirectionalLight3D
 var _rim_l: DirectionalLight3D
 ## Version 642 (12-critic review of 633, fix 1: "the hero is not the brightest, clearest thing
