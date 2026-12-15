@@ -595,20 +595,20 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			# (re-score 2 fix 4: and no light behind it at all now: with the fur mane, a ring
 			# of gold light round the head made it "a sun, Sunguard again")
 		"lightning":
-			# Worldbreaker, the Barbarian: lightning leaping off him to strike the floor round
-			# him (Fx.lightning), and sparks crackling.
-			p.amount = 14
+			# Worldbreaker, the Barbarian: sparks crackling off its boulders. (Re-score 4, the 8
+			# critics: "a cyan veil of lightning over the body". The lightning that leapt off him
+			# is gone; the boulders, PrizePiece.storm_stones, throw their own bolts to the floor.)
+			p.amount = 6
 			p.lifetime = 0.3
 			p.spread = 180.0
-			p.initial_velocity_min = 1.4
-			p.initial_velocity_max = 2.8
+			p.initial_velocity_min = 0.8
+			p.initial_velocity_max = 1.6
 			p.gravity = Vector3.ZERO
-			p.scale_amount_min = 0.25
-			p.scale_amount_max = 0.45
-			p.emission_ring_radius = 0.55
-			p.emission_ring_inner_radius = 0.3
-			p.position = Vector3(0, 0.6, 0)
-			p.add_child(lightning(Color(0.88, 1.0, 1.0), Color(color, 1.0), Color(0.3, 0.5, 1.0), 4, 1.3 * size, 0.57, 0.75, 0.6 * size))   # (Dec 13 fix 5: deep blue, the lavender sat near pink)
+			p.scale_amount_min = 0.2
+			p.scale_amount_max = 0.35
+			p.emission_ring_radius = 1.4
+			p.emission_ring_inner_radius = 1.1   # (out where the boulders ride, off the body)
+			p.position = Vector3(0, 0.95, 0)
 		"bonechain":
 			# Version 254 (whole-game review fix 14), the Bone Road's last prize: a chain of bone
 			# vertebrae circling the hero (Fx.bone_chain). In a run its links light up gold,

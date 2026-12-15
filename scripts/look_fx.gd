@@ -520,8 +520,8 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 	# made". The critics: the glow fogged the hero pale, the gold lights and floor stamps were
 	# clutter. The globe is one clean object: glass, its base and the snow inside, SnowGlobe.)
 	var snow_globe := str(aura.get("motif", "")) == "globe"
-	if snow_globe:
-		pass
+	if snow_globe or aura.get("no_shell", false):
+		pass   # (re-score 4: Worldbreaker's shell was "a cyan veil over the body")
 	elif stage:
 		# (v477, review of 469 fix 9: a souls aura's column is faint; the souls themselves rise
 		# round the hero instead. The full column washed the hero gold: "hero painted gold".)

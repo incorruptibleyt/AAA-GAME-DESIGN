@@ -47,7 +47,7 @@ static func make(aura: Dictionary, stage: bool) -> Node3D:
 		"mane":
 			return lion_mane(k, stage)
 		"lightning":
-			return storm_stones(aura.get("ink", Color(0.3, 0.95, 1.0)), k)
+			return storm_stones(aura.get("ink", Color(0.3, 0.95, 1.0)), k, stage)
 		"orrery":
 			return armillary(k, stage)
 		"blades":
@@ -79,6 +79,8 @@ class Piece extends Node3D:
 	var pages: Array[Node3D] = []   # (re-score 2 fix 5: the Grimoire's turning pages)
 	var jingle: Array[Node3D] = []   # (re-score 4: the Gaoler's keys, swinging out on a dash or a kill)
 	var ripple: Array = []   # (re-score 4: [lock, its rest transform, phase]: the Lionheart's mane in the wind)
+	var zap_col := Color(0, 0, 0, 0)   # (re-score 4: Worldbreaker's boulders throw bolts down to the floor)
+	var _zt := 1.0
 	var _jz: Array[float] = []
 	var runes: Array = []   # [glow, phase]: lights rising off its pages
 	var _pg := 0.0
@@ -88,6 +90,17 @@ class Piece extends Node3D:
 	func _ready() -> void:
 		_y = position.y
 		_t = randf() * 10.0
+
+	## One boulder strikes the floor below it (only where the game draws its effects: the shop
+	## pedestal's and the IN A FIGHT window's worlds are their own).
+	func _zap() -> void:
+		var w := Game.world
+		if w == null or not is_instance_valid(w) or w.get_world_3d() != get_world_3d() or not is_visible_in_tree():
+			return
+		var r := tumble[randi() % tumble.size()]
+		var from := r.global_position
+		var to := Vector3(from.x + randf_range(-0.5, 0.5), 0.04, from.z + randf_range(-0.5, 0.5))
+		Fx.zap(from, to, Color(0.92, 1.0, 1.0), Color(zap_col, 0.9))
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -128,6 +141,11 @@ class Piece extends Node3D:
 					_jz.append(j.rotation.z)
 			for i in jingle.size():
 				jingle[i].rotation.z = _jz[i] + (0.08 + 0.5 * pulse) * sin(_t * (2.2 + 9.0 * pulse) + i * 1.7)
+		if zap_col.a > 0.0 and not tumble.is_empty():
+			_zt -= delta * (1.0 + 3.0 * pulse)
+			if _zt <= 0.0:
+				_zt = randf_range(1.1, 2.0)
+				_zap()
 		for r in ripple:
 			var lk := r[0] as Node3D
 			var rest: Transform3D = r[1]
@@ -199,6 +217,8 @@ static func _prism(w: float, length: float, thick: float) -> PrismMesh:
 static var _tuft: ArrayMesh
 static var _fur_tex: ImageTexture
 static var _glow_tex: ImageTexture
+static var _chip_mesh: Mesh
+static var _chip_mat: Material
 
 static func _tuft_mesh() -> ArrayMesh:
 	if _tuft != null:
@@ -400,19 +420,25 @@ static func mane_flare(aura_fx: Node) -> void:
 ## Worldbreaker: three storm boulders circling at the hip, slate dark with veins of the
 ## aura's lightning glowing in them, each tumbling slowly (the lightning that leaps to the
 ## floor, Fx "lightning", still runs between them).
-static func storm_stones(glow: Color, k: float) -> Node3D:
+static func storm_stones(glow: Color, k: float, stage := false) -> Node3D:
+	# (re-score 4, the 8 critics: "dark rocks and bones read as debris on the floor, and a cyan
+	# veil of lightning sits over the body"; "three big lighter sandstone boulders with glowing
+	# seams, lightning off the rocks, never the body; the ground cracks where it kills"):
+	# bigger boulders of pale sandstone, broken by seams of the aura's light, riding higher
+	# round the hero, and every second or two one of them throws a bolt down to the floor
 	var root := Piece.new()
 	root.name = "PrizeStones"
-	root.position.y = 0.8
-	root.spin = 0.9
+	root.position.y = 0.95
+	root.spin = 0.8
 	root.bob = 0.08
+	root.zap_col = glow
 	var sh := Shader.new()
 	sh.code = STONE
 	var rock := SphereMesh.new()
-	rock.radius = 0.2
-	rock.height = 0.4
-	rock.radial_segments = 5   # (chunky facets: round and smooth they read as black bombs)
-	rock.rings = 3
+	rock.radius = 0.3
+	rock.height = 0.6
+	rock.radial_segments = 6   # (chunky facets: round and smooth they read as black bombs)
+	rock.rings = 3   # (sharper: rounder ones read as eggs)
 	for i in 3:
 		var m := ShaderMaterial.new()
 		m.shader = sh
@@ -420,19 +446,58 @@ static func storm_stones(glow: Color, k: float) -> Node3D:
 		m.set_shader_parameter("seed", float(i) * 2.3)
 		var rim := StandardMaterial3D.new()
 		rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		rim.albedo_color = Color(0.03, 0.03, 0.05)
+		rim.albedo_color = Color(0.16, 0.09, 0.04)
 		rim.cull_mode = BaseMaterial3D.CULL_FRONT
 		rim.grow = true
-		rim.grow_amount = 0.016
+		rim.grow_amount = 0.02
 		m.next_pass = rim
 		var a := TAU * i / 3.0
 		var holder := Node3D.new()
-		holder.position = Vector3(cos(a), 0.12 * sin(a * 2.0), sin(a)) * 1.05 * k
+		holder.position = Vector3(cos(a), 0.14 * sin(a * 2.0), sin(a)) * (1.3 if stage else 1.2) * k
 		root.add_child(holder)
 		var r := _mi(holder, rock, m)
-		r.scale = Vector3(1.35, 0.8, 1.1) * (1.0 + 0.15 * (i % 2)) * k
+		r.scale = Vector3(1.3, 0.85, 1.1) * (1.0 + 0.14 * (i % 2)) * k * (0.68 if stage else 1.0)   # (on the pedestal, up close, smaller: big ones hid the hero)
 		root.tumble.append(r)
 	return root
+
+
+## (re-score 4) Worldbreaker's kill: the floor cracks in its light where the foe fell, and
+## chips of sandstone fly up out of it.
+static func rock_chips(at: Vector3, glow: Color, big := false) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	Fx.floor_cracks(at, glow, 2.2 if big else 1.25, 1.3 if big else 0.9)
+	if _chip_mesh == null:
+		var c := SphereMesh.new()
+		c.radius = 0.1
+		c.height = 0.17
+		c.radial_segments = 5
+		c.rings = 2
+		_chip_mesh = c
+		_chip_mat = _mat(Color(0.8, 0.66, 0.46), 0.05, 0.0, 0.9, Color(0.16, 0.09, 0.04), 0.012)
+	for i in (10 if big else 6):
+		var mi := MeshInstance3D.new()
+		mi.mesh = _chip_mesh
+		mi.material_override = _chip_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(mi)
+		var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / (10.0 if big else 6.0) + randf_range(-0.3, 0.3))
+		var from := Vector3(at.x, 0.15, at.z) + d * 0.2
+		mi.global_position = from
+		mi.scale = Vector3.ONE * randf_range(0.7, 1.3) * (1.3 if big else 1.0)
+		mi.rotation = Vector3(randf() * TAU, randf() * TAU, 0.0)
+		var reach := randf_range(0.7, 1.2) * (1.5 if big else 1.0)
+		var up := randf_range(0.7, 1.2)
+		var life := 0.55
+		var fly := func(t: float) -> void:
+			if is_instance_valid(mi):
+				mi.global_position = from + d * reach * t + Vector3.UP * up * 4.0 * t * (1.0 - t)   # (an arc up and out)
+				mi.rotation.x += 0.25
+		var tw := mi.create_tween().set_parallel()
+		tw.tween_method(fly, 0.0, 1.0, life)
+		tw.tween_property(mi, "scale", Vector3.ONE * 0.05, 0.2).set_delay(life - 0.2)
+		tw.chain().tween_callback(mi.queue_free)
 
 
 const STONE := """
@@ -446,11 +511,13 @@ void fragment() {
 	float a = sin(op.x + 1.3 * sin(op.y * 1.1 + seed));
 	float b = sin(op.z * 1.2 + op.y * 0.8 - seed);
 	float v = min(abs(a), abs(b));
-	float crack = 1.0 - smoothstep(0.04, 0.2, v);
+	float crack = 1.0 - smoothstep(0.07, 0.3, v);
 	float pulse = 0.7 + 0.3 * sin(TIME * 3.0 + seed * 1.7);
-	vec3 slate = vec3(0.36, 0.38, 0.44) * (0.8 + 0.2 * sin(op.y * 0.7 + op.x * 0.4));   // (stone grey: near black they read as bombs)
-	ALBEDO = mix(slate, glow.rgb * 0.6, crack);
-	EMISSION = glow.rgb * crack * 2.6 * pulse;
+	// (re-score 4: pale sandstone in bands, "lighter rocks, not debris"; slate read as rubble)
+	float band = 0.5 + 0.5 * sin(op.y * 2.2 + 0.6 * sin(op.x * 0.9 + seed));
+	vec3 sand = mix(vec3(0.6, 0.45, 0.3), vec3(0.86, 0.73, 0.52), band);
+	ALBEDO = mix(sand, glow.rgb * 0.5, crack);
+	EMISSION = glow.rgb * crack * 3.2 * pulse + sand * 0.08;
 	ROUGHNESS = 0.92;
 }
 """
@@ -979,6 +1046,13 @@ static func react_in(host: Node, kind: String, at := Vector3.ZERO, foe := Vector
 				if p != null:
 					p.pulse = 1.0
 		"special":
+			var rocks := host.find_child("PrizeStones", true, false) as Piece
+			if rocks != null:
+				rocks.pulse = 1.0
+				for i in 3:
+					rocks._zap()
+				rock_chips(at, rocks.zap_col, true)
+				return true
 			var mane := host.find_child("PrizeMane", true, false)
 			if mane != null:
 				mane_flare(mane.get_parent())
@@ -991,6 +1065,12 @@ static func react_in(host: Node, kind: String, at := Vector3.ZERO, foe := Vector
 				soul_burst(at, true)
 				return true
 		"kill":
+			var stones := host.find_child("PrizeStones", true, false) as Piece
+			if stones != null:
+				stones.pulse = 1.0
+				stones._zt = 0.0   # (a bolt now)
+				rock_chips(foe if foe != Vector3.INF else at, stones.zap_col)
+				return true
 			var lion := host.find_child("PrizeMane", true, false)
 			if lion != null:
 				(lion as Piece).pulse = 1.0   # (its mane blows out)
