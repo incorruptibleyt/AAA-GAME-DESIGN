@@ -78,6 +78,7 @@ class Piece extends Node3D:
 	var lift := 0.0   # (re-score 2 fix 4: a slow rise and fall about its own x, the Crypt King's cape)
 	var pages: Array[Node3D] = []   # (re-score 2 fix 5: the Grimoire's turning pages)
 	var jingle: Array[Node3D] = []   # (re-score 4: the Gaoler's keys, swinging out on a dash or a kill)
+	var ripple: Array = []   # (re-score 4: [lock, its rest transform, phase]: the Lionheart's mane in the wind)
 	var _jz: Array[float] = []
 	var runes: Array = []   # [glow, phase]: lights rising off its pages
 	var _pg := 0.0
@@ -127,6 +128,13 @@ class Piece extends Node3D:
 					_jz.append(j.rotation.z)
 			for i in jingle.size():
 				jingle[i].rotation.z = _jz[i] + (0.08 + 0.5 * pulse) * sin(_t * (2.2 + 9.0 * pulse) + i * 1.7)
+		for r in ripple:
+			var lk := r[0] as Node3D
+			var rest: Transform3D = r[1]
+			var side := rest.basis.x.normalized()
+			var foot := rest.origin - rest.basis.y * 0.45   # (it bends at its root)
+			var bend := Basis(side, (0.13 + 0.35 * pulse) * sin(_t * (3.1 + 6.0 * pulse) - float(r[2])))
+			lk.transform = Transform3D(bend * rest.basis, foot + bend * (rest.origin - foot))
 		for i in tumble.size():
 			var r := tumble[i]
 			r.rotation.x += delta * (0.9 + 0.3 * i)
@@ -190,6 +198,7 @@ static func _prism(w: float, length: float, thick: float) -> PrismMesh:
 ## On a dash it flares out (mane_flare).
 static var _tuft: ArrayMesh
 static var _fur_tex: ImageTexture
+static var _glow_tex: ImageTexture
 
 static func _tuft_mesh() -> ArrayMesh:
 	if _tuft != null:
@@ -203,9 +212,9 @@ static func _tuft_mesh() -> ArrayMesh:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var cols := PackedColorArray()
 	cols.resize(v.size())
-	var root := Color(0.3, 0.13, 0.04)
-	var mid := Color(0.74, 0.38, 0.08)
-	var tip := Color(1.0, 0.86, 0.46)
+	var root := Color(0.2, 0.065, 0.015)   # (re-score 4: "straw, hay"; deep umber roots, gold tips)
+	var mid := Color(0.84, 0.4, 0.05)
+	var tip := Color(1.0, 0.82, 0.3)
 	for i in v.size():
 		var p := v[i]
 		var along := clampf(p.y + 0.5, 0.0, 1.0)   # (0 at the root, 1 at the tip)
@@ -244,6 +253,19 @@ static func _fur() -> ImageTexture:
 	return _fur_tex
 
 
+## Along a lock (its sphere's v: 0 at the tip, 1 at the root): bright at the tip, dark from the middle.
+static func _tip_glow() -> ImageTexture:
+	if _glow_tex != null:
+		return _glow_tex
+	var img := Image.create(2, 32, false, Image.FORMAT_RGB8)
+	for y in 32:
+		var b := 1.0 - smoothstep(0.0, 0.32, y / 31.0)
+		for x in 2:
+			img.set_pixel(x, y, Color(b, b, b))
+	_glow_tex = ImageTexture.create_from_image(img)
+	return _glow_tex
+
+
 static func _fur_mat() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
@@ -254,8 +276,9 @@ static func _fur_mat() -> StandardMaterial3D:
 	m.rim = 0.5
 	m.rim_tint = 0.6
 	m.emission_enabled = true
-	m.emission = Color(0.55, 0.28, 0.06)
-	m.emission_energy_multiplier = 0.35
+	m.emission = Color(1.0, 0.56, 0.1)
+	m.emission_energy_multiplier = 0.5
+	m.emission_texture = _tip_glow()   # (re-score 4: "rim-lit gold"; the tips burn, the roots stay dark)
 	var r := StandardMaterial3D.new()
 	r.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	r.albedo_color = Color(0.16, 0.06, 0.01)
@@ -310,7 +333,8 @@ static func lion_mane(k: float, stage := false) -> Node3D:
 				var side := smoothstep(0.4, 1.6, absf(th))   # (0 at the top, 1 at the cheeks)
 				var out := (d + Vector3(0, -0.45 * side, 0.3 + 0.2 * rings.find(R))).normalized()   # (the side locks hang: straight out all round it was a sun)
 				var ln := float(R[3]) * (0.55 + 0.7 * side) * rng.randf_range(0.9, 1.1)
-				_lock(swell, fur, d * float(R[1]) + Vector3(0, -0.04, float(R[2])), out, ln, float(R[4]) * rng.randf_range(0.9, 1.1))
+				var lk := _lock(swell, fur, d * float(R[1]) + Vector3(0, -0.04, float(R[2])), out, ln, float(R[4]) * rng.randf_range(0.9, 1.1))
+				root.ripple.append([lk, lk.transform, th * 2.0])
 		return root
 	for L in layers:
 		var n: int = L[0]
@@ -323,8 +347,41 @@ static func lion_mane(k: float, stage := false) -> Node3D:
 			var full := smoothstep(float(L[7]) * 0.5, float(L[7]) * 0.5 + 0.9, from_face)   # (short round the face, long behind)
 			var out := (d + Vector3.UP * float(L[5]) + Vector3(0, 0, 1) * float(L[6])).normalized()
 			var ln := float(L[3]) * (0.65 + 0.35 * full) * rng.randf_range(0.88, 1.12)
-			_lock(swell, fur, d * float(L[1]) + Vector3(0, float(L[2]), 0), out, ln, float(L[4]) * rng.randf_range(0.9, 1.1))
+			var lk := _lock(swell, fur, d * float(L[1]) + Vector3(0, float(L[2]), 0), out, ln, float(L[4]) * rng.randf_range(0.9, 1.1))
+			root.ripple.append([lk, lk.transform, a * 2.0 + layers.find(L) * 0.8])   # (the wind runs round it)
 	return root
+
+
+## (re-score 4, all 8 critics: "a gold lion-head spirit roars out on a kill and the special")
+## A gold lion's head, mouth open, bursts up out of the hero over its head and fades.
+static func lion_roar(at: Vector3, big := false) -> void:
+	var world := Game.world
+	if world == null:
+		return
+	var tex := load("res://art/ui/charms/lion_roar.png") as Texture2D
+	if tex == null:
+		return
+	var sp := Sprite3D.new()
+	sp.texture = tex
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = true   # (over the walls, never under them)
+	sp.render_priority = 6
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	sp.pixel_size = 0.0058 * (1.25 if big else 1.0)
+	world.add_child(sp)
+	var up := Vector3(0.0, 0.616, -0.788)   # (up the fight camera's screen: over the head, never on it)
+	var from := at + Vector3(0.0, 1.2, 0.0) + up * 1.6
+	sp.global_position = from
+	sp.scale = Vector3.ONE * 0.35
+	sp.modulate = Color(1, 1, 1, 0.0)
+	var tw := sp.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(sp, "modulate:a", 1.0, 0.08)
+	tw.tween_property(sp, "scale", Vector3.ONE * (1.2 if big else 1.0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sp, "global_position", from + up * (0.7 if big else 0.45), 0.75).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_property(sp, "modulate:a", 0.0, 0.3)
+	tw.chain().tween_callback(sp.queue_free)
 
 
 ## (re-score 2 fix 4) The mane flares out on a dash and settles again.
@@ -922,6 +979,11 @@ static func react_in(host: Node, kind: String, at := Vector3.ZERO, foe := Vector
 				if p != null:
 					p.pulse = 1.0
 		"special":
+			var mane := host.find_child("PrizeMane", true, false)
+			if mane != null:
+				mane_flare(mane.get_parent())
+				lion_roar(at, true)
+				return true
 			if host.find_child("PrizeKeys", true, false) != null:
 				cage_slam(at)
 				return true
@@ -929,6 +991,11 @@ static func react_in(host: Node, kind: String, at := Vector3.ZERO, foe := Vector
 				soul_burst(at, true)
 				return true
 		"kill":
+			var lion := host.find_child("PrizeMane", true, false)
+			if lion != null:
+				(lion as Piece).pulse = 1.0   # (its mane blows out)
+				lion_roar(at)
+				return true
 			if host.find_child("PrizeCryptKing", true, false) != null:
 				soul_burst(at, false)
 				return true
