@@ -246,6 +246,37 @@ func _framing() -> Array:
 	return r
 
 
+## (Aura re-score 2 fix 6: on the Fold the Style screen's IN A FIGHT window sat over the hero's
+## head) Where the hero is drawn from `from_y` metres up to the top of their head (a crest, horns,
+## a hood's point), `half_w` either side, in this picture's own coordinates, once the camera has
+## settled on the tab being browsed. Empty before the stage is built.
+func hero_rect(from_y := 1.0, half_w := 0.5) -> Rect2:
+	if _cam == null or _pivot == null or _stage_size.x < 2.0 or _stage_size.y < 2.0 or size.x < 2.0 or size.y < 2.0:
+		return Rect2()
+	var keep := _browse_k
+	_browse_k = 1.0 if browse in LEAN_SLOTS else 0.0
+	var f := _framing()
+	_browse_k = keep
+	var inv := Transform3D(Basis.looking_at(f[1] - f[0]), f[0]).affine_inverse()
+	var t := tan(deg_to_rad(_cam.fov * 0.5))
+	var aspect := _stage_size.x / _stage_size.y
+	var sc := minf(size.x / _stage_size.x, size.y / _stage_size.y)   # (drawn whole, centred: STRETCH_KEEP_ASPECT_CENTERED)
+	var off := (size - _stage_size * sc) * 0.5
+	var top := 2.35 if _tall else 2.1   # (a helmet's crest, horns, a hood's point)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for x in [-half_w, half_w]:
+		for y in [from_y, top]:
+			for z in [-0.3, 0.3]:
+				var r: Vector3 = inv * (_pivot.position + Vector3(x, y, z))
+				if r.z > -0.05:
+					return Rect2()
+				var sp := off + Vector2(0.5 * (1.0 + r.x / (-r.z * t * aspect)), 0.5 * (1.0 - r.y / (-r.z * t))) * _stage_size * sc
+				lo = lo.min(sp)
+				hi = hi.max(sp)
+	return Rect2(lo, hi - lo)
+
+
 func _framing_far() -> Array:
 	if _duo:   # (v397: a finisher's skeleton stands beside the hero: both in the picture)
 		return [Vector3(0.62, 1.55, 6.3), Vector3(0.62, 0.95, 0)]   # (v407: the skeleton was cut by the edge; v436: centred on the pair, nearer)

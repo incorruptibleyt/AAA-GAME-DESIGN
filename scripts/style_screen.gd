@@ -103,6 +103,10 @@ func _init() -> void:
 	_battle = BattleView.new()
 	_stage_box.add_child(_battle)
 	_stage_box.resized.connect(_place_battle)
+	_battle.tapped.connect(func() -> void:   # (aura re-score 2 fix 6: tap it for a big one, at the run's own zoom)
+		Sfx.play("click")
+		_battle.big = not _battle.big
+		_place_battle())
 	visibility_changed.connect(func(): if not is_visible_in_tree(): _battle.set_on(false))   # (hidden any way: stop drawing it)
 	MenuBackdrop.of(self).show_off(_stage_box, Vector2(0.5, 0.42), 0.86, 0.6)
 	_note = Hud.label("", 16, Hud.GOLD)
@@ -380,6 +384,8 @@ func _fit_stage_pic() -> void:
 		_stage.min_half_w = 0.0
 		_stage.close = 1.0
 		_stage.fit_to(Vector2(504, STAGE_H))
+	if _battle.visible:   # (re-score 2 fix 6: kept off the head of the hero as now framed)
+		_place_battle()
 
 
 ## (Dec 13 aura fix 6) The little fight view: on the aura tab only, top right of the pedestal,
@@ -391,6 +397,9 @@ func _show_battle() -> void:
 	if on:
 		_place_battle()
 		_battle.show_hero(HeroStyle.dressed(_base, _preview))
+	elif _battle.big:
+		_battle.big = false   # (closed or another tab: small again next time)
+		_place_battle()
 	_battle.set_on(on)
 
 
@@ -398,7 +407,35 @@ func _place_battle() -> void:
 	var sz := _stage_box.size
 	if sz.x < 60.0 or sz.y < 60.0:
 		return
-	_battle.place(sz, clampf(minf(sz.x, sz.y) * 0.46, 124.0, 230.0))
+	if _battle.big:   # (fix 6) big: across the pedestal, from the top
+		var bs := minf(sz.x, sz.y) - 12.0
+		_battle.place(sz, bs, Vector2((sz.x - bs) * 0.5, 6.0))
+		return
+	var side := clampf(minf(sz.x, sz.y) * 0.46, 124.0, 230.0)
+	# (aura re-score 2 fix 6: on the Fold's narrow pedestal it sat over the hero's head) the
+	# corner where it can be biggest, up to its usual size, clear of the hero: a top corner clear
+	# of the head and shoulders, or a bottom one clear of the whole hero (over the pedestal's rim)
+	var head := _stage.hero_rect(1.0, 0.5)
+	var body := _stage.hero_rect(0.0, 0.55)
+	if head.has_area() and body.has_area():
+		var best := 0.0
+		var at := Vector2.ZERO
+		for c in [[false, true], [true, true], [false, false], [true, false]]:   # [left, top]
+			var sd := side
+			while sd >= 120.0:
+				var r := Rect2(Vector2(6.0 if c[0] else sz.x - sd - 6.0, 6.0 if c[1] else sz.y - sd - 6.0), Vector2(sd, sd))
+				if not r.intersects(head if c[1] else body):
+					break
+				sd -= 4.0
+			if sd >= 120.0 and sd > best + 0.5:
+				best = sd
+				at = Vector2(6.0 if c[0] else sz.x - sd - 6.0, 6.0 if c[1] else sz.y - sd - 6.0)
+		if best <= 0.0:
+			side = 120.0   # (nowhere clear: small, top right; a tap makes it big)
+		else:
+			_battle.place(sz, best, at)
+			return
+	_battle.place(sz, side)
 
 
 func _set_wide(on: bool) -> void:

@@ -11,11 +11,18 @@ extends Control
 ## (the aura's dash prints, its marks, the Stormcaller's strike), cuts a skeleton down (the
 ## kill burst), throws their special (its burst, the Warhorn's blast) and two more fall; then
 ## the hero runs back round and the skeletons climb out of the floor again.
+## Re-score 2 fix 6 ("a truer shop window: tap to enlarge, the run's zoom, a warm floor, with
+## and without"): a tap makes it big, at the run camera's own distance (the hero as big against
+## the room as on a phone in a run), and back; big, a button takes the aura off and puts it back;
+## the room is lit warm, as a run's torches light it.
 
 const RENDER := 2.0       # drawn at twice its size and shrunk: sharp on a phone
 ## The camera as the fight camera, this far off, aimed at the chest, following the hero part
 ## way: about five metres of floor across, the hero, the skeletons and the floor emblem whole.
 const DIST := 7.6
+## Big, the run's own distance: as wide a piece of floor as a phone shows in a run
+## (Game.VIEW_HALF_WIDTH either side at the hero), so the hero and the aura are the size they are there.
+var _run_dist := Game.VIEW_HALF_WIDTH / tan(deg_to_rad(Game.CAMERA_FOV) * 0.5)
 const LOOK_Y := 0.85
 const FOLLOW := 0.55
 ## Where the fight is, away from the floor's own centre piece (a ring of chain set in the
@@ -54,11 +61,22 @@ var _beat := 0          # the next of BEATS to play this time round
 var _print_t := 0.0
 var _burst_t := -10.0   # (as Hero.aura_kill: one kill burst at most every 1.4 s)
 var _face := 0.0
+## (re-score 2 fix 6) A tap: the Style screen makes the window big (or small again).
+signal tapped
+var big := false
+var _dist := DIST
+var _hint: Label
+var _toggle: Button
+var _aura_on := true
 
 
 func _init() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP   # (fix 6: tap to make it big)
 	visible = false
+	gui_input.connect(func(e: InputEvent) -> void:
+		var mb := e as InputEventMouseButton
+		if mb != null and mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+			tapped.emit())
 	_frame = Panel.new()
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
@@ -90,6 +108,23 @@ func _init() -> void:
 	_cap.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.03))
 	_cap.add_theme_constant_override("outline_size", 6)
 	add_child(_cap)
+	_hint = Hud.label("TAP TO ENLARGE", 16, Color(0.92, 0.88, 0.8))
+	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_hint.offset_top = -22
+	_hint.offset_bottom = -6
+	_hint.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.03))
+	_hint.add_theme_constant_override("outline_size", 5)
+	add_child(_hint)
+	# (fix 6, big only) the aura off and on again: the hero with it and without it, in the same fight
+	_toggle = Hud.button("AURA: ON", 16, Color(0.16, 0.12, 0.22, 0.95), Color(1.0, 0.86, 0.5))
+	_toggle.custom_minimum_size = Vector2(150, 44)
+	_toggle.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_toggle.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toggle.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toggle.offset_bottom = -34
+	_toggle.visible = false
+	_toggle.pressed.connect(func() -> void: set_aura_on(not _aura_on))
+	add_child(_toggle)
 	_build()
 	set_process(false)
 
@@ -98,12 +133,29 @@ func _ready() -> void:
 	_pic.texture = _vp.get_texture()
 
 
-## Its size on screen (square, `side` px), at the top right of its parent.
-func place(parent_size: Vector2, side: float) -> void:
+## Its size on screen (square, `side` px), at `at` in its parent (or its top right).
+func place(parent_size: Vector2, side: float, at := Vector2(-1.0, -1.0)) -> void:
 	size = Vector2(side, side)
-	position = Vector2(parent_size.x - side - 6.0, 6.0)
-	var px := int(clampf(side * RENDER, 96.0, 512.0))
+	position = at if at.x >= 0.0 else Vector2(parent_size.x - side - 6.0, 6.0)
+	var px := int(clampf(side * RENDER, 96.0, 720.0 if big else 512.0))
 	_vp.size = Vector2i(px, px)
+	_hint.text = "TAP TO CLOSE" if big else ("TAP TO ENLARGE" if side >= 150.0 else "ENLARGE")   # (the Fold's small window: the words fit)
+	_hint.visible = big or side >= 110.0
+	_cap.text = "IN A FIGHT, AS BIG AS IN A RUN" if big else "IN A FIGHT"
+	_toggle.visible = big and not _aura.is_empty()
+	if not big and not _aura_on:
+		set_aura_on(true)
+
+
+## (fix 6) The aura on or off (big only): its things, its floor parts, its trail and its moments.
+func set_aura_on(on: bool) -> void:
+	_aura_on = on
+	_toggle.text = "AURA: ON" if on else "AURA: OFF"
+	if _mover == null:
+		return
+	for c in _mover.get_children():
+		if c.has_meta("aura_part"):
+			(c as Node3D).visible = on
 
 
 func set_on(on: bool) -> void:
@@ -122,21 +174,21 @@ func _build() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.02, 0.015, 0.03)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.56, 0.66)
-	env.ambient_light_energy = 0.8
+	env.ambient_light_color = Color(0.74, 0.62, 0.52)   # (fix 6: warm, as a run's torchlit crypt; it was a cold grey-lilac)
+	env.ambient_light_energy = 0.85
 	_cam.environment = env
 	_vp.add_child(_cam)
 	_root = Node3D.new()
 	_vp.add_child(_root)
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-55.0, -30.0, 0.0)
-	moon.light_energy = 0.9
-	moon.light_color = Color(0.9, 0.9, 1.0)
+	moon.light_energy = 0.7
+	moon.light_color = Color(0.95, 0.9, 0.95)
 	_root.add_child(moon)
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-50.0, 0.0, 0.0)   # (the hero's own key light in a run, from the camera's side)
-	key.light_energy = 0.62
-	key.light_color = Color(1.0, 0.94, 0.84)
+	key.light_energy = 0.7
+	key.light_color = Color(1.0, 0.88, 0.72)
 	_root.add_child(key)
 	# the crypt's flagstones (Floors 1, the Bone Crypt), as under a fight
 	var look: Dictionary = Floors.THEMES[0]
@@ -148,16 +200,22 @@ func _build() -> void:
 	# (Dec 14 fix 6: a room, not a bare floor) the crypt's wall along the top of the picture,
 	# its trim, a pillar at one side and a torch's warm light on the stones
 	var wall := U.mat(look.wall, 0.85)
-	U.box(_root, Vector3(9.0, 1.7, 0.6), wall, CENTRE + Vector3(0.0, 0.85, -2.35))
-	U.box(_root, Vector3(9.0, 0.16, 0.72), U.mat(look.trim, 0.7), CENTRE + Vector3(0.0, 1.74, -2.35))
+	U.box(_root, Vector3(16.0, 1.7, 0.6), wall, CENTRE + Vector3(0.0, 0.85, -2.35))   # (16 m: big, the run's distance shows more of it)
+	U.box(_root, Vector3(16.0, 0.16, 0.72), U.mat(look.trim, 0.7), CENTRE + Vector3(0.0, 1.74, -2.35))
 	U.cylinder(_root, 0.32, 1.6, wall, CENTRE + Vector3(-2.4, 0.0, -1.2))
 	U.box(_root, Vector3(0.8, 0.14, 0.8), U.mat(look.trim, 0.7), CENTRE + Vector3(-2.4, 1.6, -1.2))
 	var torch := OmniLight3D.new()
 	torch.light_color = look.torch
-	torch.light_energy = 1.1
-	torch.omni_range = 4.5
+	torch.light_energy = 1.5
+	torch.omni_range = 6.0
 	torch.position = CENTRE + Vector3(1.6, 1.4, -1.8)
 	_root.add_child(torch)
+	var torch2 := OmniLight3D.new()   # (fix 6: a second torch on the other side, the stones warm all over)
+	torch2.light_color = look.torch
+	torch2.light_energy = 1.1
+	torch2.omni_range = 6.0
+	torch2.position = CENTRE + Vector3(-2.2, 1.6, 0.6)
+	_root.add_child(torch2)
 	_mover = Node3D.new()
 	_root.add_child(_mover)
 
@@ -212,9 +270,15 @@ func show_hero(def: Dictionary) -> void:
 	_aura = aura
 	_mage = str(def.get("id", "")) == "mage"
 	if not aura.is_empty():
-		_mover.add_child(Fx.aura_motif(aura, 1.4, true, true))   # (as Hero._build_motif)
+		var motif := Fx.aura_motif(aura, 1.4, true, true)   # (as Hero._build_motif)
+		motif.set_meta("aura_part", true)
+		_mover.add_child(motif)
 		_fx = LookFx.aura_fx(aura)
+		_fx.set_meta("aura_part", true)
 		_mover.add_child(_fx)
+	_aura_on = true   # (another aura tried on: shown on)
+	_toggle.text = "AURA: ON"
+	_toggle.visible = big and not aura.is_empty()
 	_place_hero()
 
 
@@ -235,6 +299,7 @@ func _process(delta: float) -> void:
 		_foes_face()
 	if now >= DASH[0] and now < DASH[1]:
 		_dash_prints(delta)
+	_dist = move_toward(_dist, _run_dist if big else DIST, delta * 12.0)
 	_place_hero()
 	_foes_face()
 
@@ -276,7 +341,7 @@ func _place_hero() -> void:
 		_fx.rotation.y = -_mover.rotation.y
 	var p := deg_to_rad(Game.CAMERA_PITCH)
 	var look := CENTRE.lerp(_mover.position, FOLLOW) + Vector3(0, LOOK_Y, 0)
-	var eye := look + Vector3(0, sin(p), cos(p)) * DIST
+	var eye := look + Vector3(0, sin(p), cos(p)) * _dist
 	_cam.transform = Transform3D(Basis.looking_at(look - eye), eye)
 
 
@@ -292,17 +357,18 @@ func _foes_face() -> void:
 ## world: LookFx and Fx put what they make in Game.world, lent to them for the call.
 func _play_beat(what: String) -> void:
 	var at := _mover.position
-	var top := not _aura.is_empty() and LookFx.grade(_aura) >= 4
+	var worn := _aura_on and not _aura.is_empty()   # (fix 6: with the aura off, none of its moments)
+	var top := worn and LookFx.grade(_aura) >= 4
 	var keep := Game.world
 	Game.world = _root
-	if what in ["dash", "kill", "special"]:
+	if worn and what in ["dash", "kill", "special"]:
 		AuraThings.react_in(_mover, what)   # (re-score 2 fix 2, as Hero)
-	if what == "dash":
+	if worn and what == "dash":
 		PrizePiece.react_in(_mover, "dash")   # (re-score 2 fix 4, as Hero)
 	match what:
 		"dash":
 			_print_t = 0.0
-			if str(_aura.get("piece", "")) == "storm":
+			if worn and str(_aura.get("piece", "")) == "storm":
 				Fx.zap(at + Vector3(0.0, 2.8, -0.7), at + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3)), Color(1.0, 1.0, 0.85), Color(1.0, 0.78, 0.15, 0.9))
 			_shake(false)
 		"swing":
@@ -322,12 +388,12 @@ func _play_beat(what: String) -> void:
 				_visual.attack(_mage)
 			_foe_hit(1)
 			_foe_hit(2)
-			Fx.shockwave(at + Vector3(0, 0.05, 0), _aura.get("ink", Color(1.0, 0.85, 0.5)), 2.2, 0.5)
+			Fx.shockwave(at + Vector3(0, 0.05, 0), _aura.get("ink", Color(1.0, 0.85, 0.5)) if worn else Color(1.0, 0.85, 0.5), 2.2, 0.5)
 			if top:
 				_burst_t = _t
 				if not _shake(true) and not PrizePiece.react_in(_mover, "special", at):
 					LookFx.throw_prints(_aura, at, 8, true)
-			if _aura.get("blast", false):
+			if worn and _aura.get("blast", false):
 				LookFx.horn_blast(at, _aura.get("ink", Color(1.0, 0.7, 0.3)))
 	Game.world = keep
 
@@ -335,7 +401,7 @@ func _play_beat(what: String) -> void:
 ## Along the dash: the top auras' prints, or an aura's own marks (Venom, Wildfire, Arcane Frost).
 func _dash_prints(delta: float) -> void:
 	_print_t -= delta
-	if _print_t > 0.0 or _aura.is_empty():
+	if _print_t > 0.0 or _aura.is_empty() or not _aura_on:
 		return
 	var keep := Game.world
 	Game.world = _root
@@ -357,11 +423,11 @@ func _foe_hit(i: int) -> void:
 
 
 ## The Snow Globe is shaken where the others leave prints (Hero._aura_shake).
-func _shake(big: bool) -> bool:
+func _shake(hard: bool) -> bool:
 	if _fx == null:
 		return false
 	var g := _fx.get_node_or_null("SnowGlobe") as LookFx.SnowGlobe
 	if g == null:
 		return false
-	g.shake(big)
+	g.shake(hard)
 	return true
