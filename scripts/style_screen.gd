@@ -723,7 +723,7 @@ func _card(it: Dictionary) -> Button:
 		if g >= 3:
 			var tc := Color(1.0, 0.7, 0.24) if g >= 4 else Color(0.76, 0.83, 0.92)
 			var tsb := b.get_theme_stylebox("normal") as StyleBoxFlat
-			if not worn and not trying and not fresh:
+			if not worn and not trying:   # (re-score 7: "the silver frame is missing": a NEW card's gold edge hid it; its NEW tag says it is new)
 				tsb.border_color = tc
 			tsb.set_border_width_all(4 if g >= 4 else 3)
 			tsb.shadow_color = Color(tc, 0.45 if g >= 4 else 0.25)

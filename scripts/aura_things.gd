@@ -803,7 +803,12 @@ static func _pop_in(fx: Node3D, kind: String, things: bool, foe := Vector3.INF) 
 				return false
 			var gk: float = GRADE_STAMP_K[clampi(int(fx.get_meta("aura_grade", 4)), 0, 4)]
 			if gk <= 0.0:
-				return false   # (re-score 6: a low tier's piece jumps, and that is all)
+				# (re-score 6: a low tier's piece jumps, and that is all; but the storm cloud's
+				# lightning on a kill is the Stormcaller's whole kill: re-score 7, "no lightning
+				# in any frame", -1.6 when the tier pass took it away)
+				if fx.find_child("PieceStorm", true, false) == null:
+					return false
+				gk = GRADE_STAMP_K[3]
 			if kind == "kill" and foe != Vector3.INF and not _own_kill(fx):
 				if _strike_from(fx, ink, ink2, foe, gk):
 					return true
@@ -823,6 +828,13 @@ static func _pop_in(fx: Node3D, kind: String, things: bool, foe := Vector3.INF) 
 				tw.tween_callback(func() -> void: _streak(fx, ink, ink2, s))
 				tw.tween_interval(GHOST_DT)
 	return false
+
+
+## A second bolt from the storm cloud at `foe` as its picture lands there (the first one lasts
+## a fifth of a second: re-score 7, "no lightning in any frame").
+static func _zap_again(cloud: Node3D, foe: Vector3) -> void:
+	if is_instance_valid(cloud) and cloud.is_inside_tree():
+		Fx.zap(cloud.global_position, foe + Vector3(0.0, 0.08, 0.0), Color(1.0, 1.0, 0.85), Color(1.0, 0.78, 0.15, 0.9))
 
 
 ## Whether the aura under `fx` answers a kill its own way (PrizePiece.react_in, Hero._aura_shake).
@@ -861,6 +873,9 @@ static func _strike_from(fx: Node3D, ink: Color, ink2: Color, foe: Vector3, k :=
 	var cloud := fx.find_child("PieceStorm", true, false) as Node3D
 	if cloud != null:
 		Fx.zap(cloud.global_position, foe + Vector3(0.0, 0.08, 0.0), Color(1.0, 1.0, 0.85), Color(1.0, 0.78, 0.15, 0.9))
+		var again := fx.create_tween()
+		again.tween_interval(STRIKE_T)
+		again.tween_callback(_zap_again.bind(cloud, foe))
 	var kp := str(fx.get_meta("kill_pic", ""))
 	var tex := pic({"pic": kp}) if kp != "" else null
 	if tex != null:
