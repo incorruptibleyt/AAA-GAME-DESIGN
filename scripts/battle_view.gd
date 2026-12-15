@@ -361,8 +361,8 @@ func _play_beat(what: String) -> void:
 	var top := worn and LookFx.grade(_aura) >= 4
 	var keep := Game.world
 	Game.world = _root
-	if worn and what in ["dash", "kill", "special"]:
-		AuraThings.react_in(_mover, what)   # (re-score 2 fix 2, as Hero)
+	if worn and what in ["dash", "special"]:
+		AuraThings.react_in(_mover, what)   # (re-score 2 fix 2, as Hero; a kill's below, at the foe)
 	if worn and what == "dash":
 		PrizePiece.react_in(_mover, "dash")   # (re-score 2 fix 4, as Hero)
 	match what:
@@ -381,9 +381,10 @@ func _play_beat(what: String) -> void:
 				if absf(float(FOES[i][1]) - fmod(_t, LOOP)) < 0.12 and not _foes.is_empty() and not _foes[i]._dead:
 					_foes[i].die()
 					fell = _foes[i].position
+			var struck := worn and AuraThings.react_in(_mover, "kill", fell)   # (re-score 5: at the foe that fell)
 			if top and _t - _burst_t > 1.4:
 				_burst_t = _t
-				if not _shake(true) and not PrizePiece.react_in(_mover, "kill", at, fell):
+				if not _shake(true) and not PrizePiece.react_in(_mover, "kill", at, fell) and not struck:
 					LookFx.throw_prints(_aura, at, 5)
 		"special":
 			if _visual:

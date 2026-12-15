@@ -2769,14 +2769,16 @@ func _aura_shake(big: bool) -> bool:
 func aura_kill(foe := Vector3.INF) -> void:
 	if dead:
 		return
-	AuraThings.react_in(self, "kill")   # (re-score 2 fix 2: every aura's things flash on a kill)
+	# (re-score 5, all 8 critics: "a kill beat per aura that reads at phone size") one of the
+	# aura's things flies at the foe that fell and bursts there in its own shape
+	var struck := AuraThings.react_in(self, "kill", foe)
 	if not _aura_top():
 		return
 	var now := Time.get_ticks_msec()
 	if now - _burst_ms < BURST_GAP_MS:
 		return
 	_burst_ms = now
-	if not _aura_shake(true) and not PrizePiece.react_in(self, "kill", global_position, foe):
+	if not _aura_shake(true) and not PrizePiece.react_in(self, "kill", global_position, foe) and not struck:
 		LookFx.throw_prints(_master_aura, global_position, 5)
 
 

@@ -509,6 +509,7 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 	root.set_meta("aura_ink", ink)   # (re-score 3 fix 2: what AuraThings.react_in answers a kill and a dash with)
 	root.set_meta("aura_ink2", aura.get("spark", ink2))   # (its spark: the Shadow King's second ink is near black)
 	root.set_meta("aura_top", grade(aura) >= 4)
+	root.set_meta("kill_pic", AuraThings.kill_pic(aura))   # (re-score 5: what it bursts on the foe a kill fells)
 	var g := grade(aura)
 	var sh := shell_for(aura)
 	var k := (0.7 + 0.1 * g) * float(aura.get("soft", 1.0))
