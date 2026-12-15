@@ -867,6 +867,16 @@ static func key_ring(k: float, stage := true) -> Node3D:
 
 ## (re-score 2 fix 4) Gaoler's special: a ring of iron cell bars slams up out of the floor
 ## round the hero, holds, and sinks away (in Game.world, where the special landed).
+## The living foes within `reach` of `at`, nearest first, at most `most` (their feet).
+static func _near_foes(at: Vector3, reach: float, most: int) -> Array:
+	var near: Array = []
+	for a in Actor.all:
+		if is_instance_valid(a) and a is Enemy and not a.dead and a.global_position.distance_to(at) < reach:
+			near.append(a.global_position)
+	near.sort_custom(func(p: Vector3, q: Vector3) -> bool: return p.distance_to(at) < q.distance_to(at))
+	return near.slice(0, most)
+
+
 static func cage_slam(at: Vector3, k := 1.0) -> void:
 	var world := Game.world
 	if world == null:
@@ -879,7 +889,8 @@ static func cage_slam(at: Vector3, k := 1.0) -> void:
 	var bar := CylinderMesh.new()
 	bar.top_radius = 0.05
 	bar.bottom_radius = 0.05
-	bar.height = 1.7
+	var bh := 1.7 * clampf(0.5 + 0.5 * k, 0.6, 1.0)   # (re-score 6: a small cage's tall bars stood over the hero from the fight camera)
+	bar.height = bh
 	bar.radial_segments = 6
 	var cap := SphereMesh.new()
 	cap.radius = 0.08
@@ -894,9 +905,9 @@ static func cage_slam(at: Vector3, k := 1.0) -> void:
 	for i in 14:
 		var a := TAU * i / 14.0
 		var p := Vector3(cos(a), 0.0, sin(a)) * 1.38 * k
-		_mi(cage, bar, iron, p + Vector3(0, 0.85, 0))
-		_mi(cage, cap, gold, p + Vector3(0, 1.72, 0))
-	_mi(cage, band, iron, Vector3(0, 1.45, 0)).scale = Vector3.ONE * k
+		_mi(cage, bar, iron, p + Vector3(0, bh * 0.5, 0))
+		_mi(cage, cap, gold, p + Vector3(0, bh + 0.02, 0))
+	_mi(cage, band, iron, Vector3(0, bh * 0.85, 0)).scale = Vector3.ONE * k
 	cage.position.y = -1.9
 	var tw := cage.create_tween()
 	tw.tween_property(cage, "position:y", 0.0, 0.13).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -1108,7 +1119,11 @@ static func react_in(host: Node, kind: String, at := Vector3.ZERO, foe := Vector
 				lion_roar(at, true)
 				return true
 			if host.find_child("PrizeKeys", true, false) != null:
-				cage_slam(at)
+				# (re-score 6, the critics: "the cage drops over the hero, the hero looks jailed"):
+				# the special jails the foes nearest the hero instead, never the hero
+				(host.find_child("PrizeKeys", true, false) as Piece).pulse = 1.0
+				for f in _near_foes(at, 7.0, 3):
+					cage_slam(f, 0.55)
 				return true
 			if host.find_child("PrizeCryptKing", true, false) != null:
 				soul_burst(at, true)
@@ -1135,7 +1150,10 @@ static func react_in(host: Node, kind: String, at := Vector3.ZERO, foe := Vector
 			if keys != null:
 				keys.pulse = 1.0
 				if foe != Vector3.INF:
-					cage_slam(foe, 0.5)
+					# (re-score 6: a foe felled close by got a cage whose bars stood round the
+					# hero too: smaller the closer it fell)
+					var near := Vector2(foe.x - at.x, foe.z - at.z).length()
+					cage_slam(foe, clampf((near - 0.55) / 1.38, 0.3, 0.5))
 					return true
 	return false
 

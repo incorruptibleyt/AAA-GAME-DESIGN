@@ -67,12 +67,15 @@ const PICS := ["crescent", "drop", "spike", "feather", "sun", "star4", "sword", 
 		"vial", "rift",   # (re-score 2 repair: Venom's poison vials, Voidweave's tears in the air)
 		"glyph", "iron_key", "steel_lock", "starfire",   # (re-score 2 fix 5: no gold discs, no coin gold)
 		# (re-score 5: what the auras with no things burst on a foe they fell, KILL_PIC)
-		"comet_gold", "ghost", "planet", "polar_star", "coldfire", "bone_link"]
+		"comet_gold", "ghost", "planet", "polar_star", "coldfire", "bone_link",
+		# (re-score 6, the critics: "Venom's bottles look like health potions", "a padlock reads
+		# as a locked icon"): a poisoned dagger, the prison's alarm bell
+		"venom_dagger", "alarm_bell"]
 ## Each picture fills its square, where a built thing left room round it: sizes evened out
 ## by eye (Dec 9 lab), and the slanted ones stood up.
 const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield": 0.85, "eye": 0.85,
 		"rune": 0.85, "star4": 1.15, "feather": 1.1, "drop": 1.0, "spike": 0.8, "bolt": 0.9, "swirl": 0.9,
-		"blood_moon": 0.82, "horn": 0.95, "laurel": 1.05, "clover": 0.9, "grimoire": 0.92, "hourglass": 0.95, "nightshade": 0.95, "silver_moon": 0.85, "vial": 0.95, "rift": 1.05, "glyph": 0.95, "iron_key": 1.0, "steel_lock": 1.0, "starfire": 0.9}
+		"blood_moon": 0.82, "horn": 0.95, "laurel": 1.05, "clover": 0.9, "grimoire": 0.92, "hourglass": 0.95, "nightshade": 0.95, "silver_moon": 0.85, "vial": 0.95, "rift": 1.05, "glyph": 0.95, "iron_key": 1.0, "steel_lock": 1.0, "starfire": 0.9, "venom_dagger": 1.05, "alarm_bell": 0.92}
 ## (Dec 14 fix 2: the spike's roll had the wrong sign and laid it on its side: Shadow King's
 ## "grey pods" in the re-score. Feathers keep drifting on their sides, as feathers do.)
 const PIC_ROLL := {"spike": 0.75, "feather": -0.6}
@@ -333,6 +336,15 @@ var _ink := Color.WHITE
 var _ink2 := Color.WHITE
 var _shade := 1.0
 var _strike_i := 0
+var _grade := 4   # (re-score 6: LookFx.grade(), 1-4: how much it may show)
+## Re-score 6, the tier pass (all 8 critics: "a Mastery 8, a feat, a rare drop and a 1,500-coin
+## buy look like the same tier"; "the same fly-and-burst kill on every aura"): by LookFx.grade,
+## the run size of the things, and how big the burst at a fallen foe is (0 = none: they jump
+## where they are, and the aura's prints fly instead).
+const GRADE_RUN_K := [1.0, 0.85, 0.87, 0.94, 1.0]
+const GRADE_STAMP_K := [1.0, 0.0, 0.0, 0.78, 1.0]
+const STAGE_N := 3   # (on the pedestal too: at most this many, but a swarm's)
+const HALO_N := 4   # (a wheel of them, the Archmage's runes)
 const PUNCH_K := 0.3   # (re-score 4: at 0.5 with two copies each, "walls of stuff over the head")
 const PUNCH_T := 0.45
 const THROW_GAP_MS := 450
@@ -389,6 +401,7 @@ static func make(aura: Dictionary, scale := 1.0, run := false) -> AuraThings:
 	var ink2: Color = aura.get("ink2", aura.get("spark", ink))
 	var t := AuraThings.new()
 	t.name = "AuraThings"
+	t._grade = LookFx.grade(aura)
 	t._build(c, ink, ink2, scale, run)
 	return t
 
@@ -413,11 +426,15 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 	var height := float(c.get("h", 1.0))
 	var speed := float(c.get("v", 1.0))
 	var size := float(c.get("s", 0.3)) * scale * SIZE_K
+	var swarm := form in ["bubble", "glow", "firefly"]
+	if not swarm:
+		n = mini(n, HALO_N if str(c.get("move", "")) == "halo" else STAGE_N)
+	var gk: float = GRADE_RUN_K[clampi(_grade, 0, 4)]
 	if run:
 		_lean = RUN_LEAN
 		var mv := str(c.get("move", "orbit"))
 		if mv == "halo":
-			size = float(c.get("s", 0.3)) * SIZE_K * 1.15
+			size = float(c.get("s", 0.3)) * SIZE_K * 1.15 * (gk if n > 1 else 1.0)
 			radius = float(c.get("r", 0.85)) * 1.3
 			height += float(c.get("run_lift", RUN_LIFT))
 			_halo_back = HALO_BACK + 0.25 + float(c.get("back", 0.0))
@@ -437,7 +454,7 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 			height += 0.35
 		elif mv == "trail":
 			n = mini(n, int(RUN_N.get(mv, 3)))
-			size = clampf(float(c.get("s", 0.3)) * SIZE_K * RUN_K, RUN_SIZE.x, RUN_SIZE.y)
+			size = clampf(float(c.get("s", 0.3)) * SIZE_K * RUN_K, RUN_SIZE.x, RUN_SIZE.y) * gk
 			radius = float(c.get("r", 0.6)) * 1.3
 			height += 0.2
 			_halo_back = HALO_BACK + 0.3
@@ -447,6 +464,7 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 			if c.has("run_s"):   # (fireflies: many and tiny)
 				size = float(c.run_s)
 			radius = maxf(float(c.get("r", 0.85)) * 1.1, RUN_R) + (size - RUN_SIZE.x)
+			size *= gk
 	if pic(c) != null:
 		_sway = 0.12
 	_roll_flip = str(c.get("turn", "")) == "roll"
@@ -588,14 +606,17 @@ func react(kind: String, foe := Vector3.INF) -> bool:
 		"dash":
 			_kick = 1.0
 			_flare = maxf(_flare, 0.45)
-			_ghost_left = GHOST_FOR
+			_ghost_left = GHOST_FOR if _grade >= 3 else 0.04   # (re-score 6: one set of copies below Mastery 15, "5-7 icons over the head")
 			_ghost_t = 0.0
 		"kill":
 			_flare = 1.0
 			_punch = 1.0
-			struck = _strike(foe)
-			if not struck:
-				_throw()
+			# (re-score 6: the low tiers jump where they are, and their prints fly; only from
+			# Mastery 15 up does one of them strike the foe)
+			if GRADE_STAMP_K[clampi(_grade, 0, 4)] > 0.0:
+				struck = _strike(foe)
+				if not struck:
+					_throw()
 			if _turn > 0.6:
 				_turn = 0.0
 			if _popper and not _items.is_empty():
@@ -780,8 +801,11 @@ static func _pop_in(fx: Node3D, kind: String, things: bool, foe := Vector3.INF) 
 					_punch_piece(c as Node3D)
 			if things:
 				return false
+			var gk: float = GRADE_STAMP_K[clampi(int(fx.get_meta("aura_grade", 4)), 0, 4)]
+			if gk <= 0.0:
+				return false   # (re-score 6: a low tier's piece jumps, and that is all)
 			if kind == "kill" and foe != Vector3.INF and not _own_kill(fx):
-				if _strike_from(fx, ink, ink2, foe):
+				if _strike_from(fx, ink, ink2, foe, gk):
 					return true
 			if fx.get_meta("aura_top", false):   # (re-score 4: the top prizes burst already; with the lights too the Gaoler's hero was lost)
 				return false
@@ -820,7 +844,7 @@ static func kill_pic(aura: Dictionary) -> String:
 ## An aura with no things strikes the foe that fell (`foe`, its feet) from its piece (or the
 ## hero's head): its KILL_PIC flies at it and bursts, or its lights do. The storm cloud's
 ## lightning strikes it too. False if the foe is too far off.
-static func _strike_from(fx: Node3D, ink: Color, ink2: Color, foe: Vector3) -> bool:
+static func _strike_from(fx: Node3D, ink: Color, ink2: Color, foe: Vector3, k := 1.0) -> bool:
 	var me := fx.global_position
 	if Vector2(foe.x - me.x, foe.z - me.z).length() > STRIKE_FAR:
 		return false
@@ -840,7 +864,7 @@ static func _strike_from(fx: Node3D, ink: Color, ink2: Color, foe: Vector3) -> b
 	var kp := str(fx.get_meta("kill_pic", ""))
 	var tex := pic({"pic": kp}) if kp != "" else null
 	if tex != null:
-		strike(fx, tex, ink, ink2, from, to, 0.42)
+		strike(fx, tex, ink, ink2, from, to, 0.42, 1.0, k)
 	else:
 		_lights_strike(fx, ink, ink2, from, to)
 	return true
@@ -868,7 +892,7 @@ func _strike(foe: Vector3) -> bool:
 	var size: float = _items[i][5]
 	var to := foe + Vector3(0.0, STRIKE_UP, 0.0)
 	if _tex != null:
-		strike(self, _tex, _ink, _ink2, nd.global_position, to, size, _shade)
+		strike(self, _tex, _ink, _ink2, nd.global_position, to, size, _shade, GRADE_STAMP_K[clampi(_grade, 0, 4)])
 		return true
 	var c := _copy(i)   # (a built thing: a bubble, a firefly)
 	if c == null:
@@ -903,10 +927,10 @@ static func _stamp_pic(host: Node3D, tex: Texture2D, ink: Color, shade: float, b
 ## One of an aura's things (its picture `tex`, `size` big, in `ink`'s light) flying from `from`
 ## to `to` (a fallen foe's chest) and bursting there, under `host` but standing in the world:
 ## AuraThings for its things, LookFx.aura_fx's root for an aura with none (KILL_PIC).
-static func strike(host: Node3D, tex: Texture2D, ink: Color, ink2: Color, from: Vector3, to: Vector3, size: float, shade := 1.0) -> void:
+static func strike(host: Node3D, tex: Texture2D, ink: Color, ink2: Color, from: Vector3, to: Vector3, size: float, shade := 1.0, k := 1.0) -> void:
 	var b := _facing(host)
 	var t := _stamp_pic(host, tex, ink, shade, b, from, size)
-	_fly(t, from, to, func() -> void: _burst(host, t, tex, ink, ink2, to, shade, b))
+	_fly(t, from, to, func() -> void: _burst(host, t, tex, ink, ink2, to, shade, b, k))
 
 
 ## `n` flying from `from` to `to` in STRIKE_T, arcing over and turning once in the face of the
@@ -926,26 +950,27 @@ static func _fly(n: Node3D, from: Vector3, to: Vector3, done: Callable) -> void:
 ## flaring white-hot, then rising a little as it fades; a flash of its light behind it; and
 ## STAMP_BITS small ones flung out round it across the screen (never a ring on the floor: that
 ## is an enemy's warning), turning, shrinking and fading.
-static func _burst(host: Node3D, t: Node3D, tex: Texture2D, ink: Color, ink2: Color, at: Vector3, shade: float, b: Basis) -> void:
+static func _burst(host: Node3D, t: Node3D, tex: Texture2D, ink: Color, ink2: Color, at: Vector3, shade: float, b: Basis, k := 1.0) -> void:
 	if not is_instance_valid(host) or not is_instance_valid(t) or not host.is_inside_tree():
 		return
+	var ss := STAMP_S * k   # (re-score 6: smaller below the top tier)
 	var m := t.get_meta("pic_mat") as ShaderMaterial
-	t.global_transform = Transform3D(b.scaled(Vector3.ONE * STAMP_S * 0.75), at)
+	t.global_transform = Transform3D(b.scaled(Vector3.ONE * ss * 0.75), at)
 	m.set_shader_parameter("glow", 0.85)
 	var tw := t.create_tween()
-	tw.tween_property(t, "scale", Vector3.ONE * STAMP_S * 1.2, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(t, "scale", Vector3.ONE * STAMP_S, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(t, "scale", Vector3.ONE * ss * 1.2, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(t, "scale", Vector3.ONE * ss, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(STAMP_T * 0.3)
 	tw.set_parallel(true)
 	var fade := STAMP_T - (0.21 + STAMP_T * 0.3) + 0.15
 	tw.chain().tween_property(t, "global_position", at + Vector3.UP * 0.35, fade).set_ease(Tween.EASE_IN)
-	tw.tween_property(t, "scale", Vector3.ONE * STAMP_S * 1.1, fade)
+	tw.tween_property(t, "scale", Vector3.ONE * ss * 1.1, fade)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 1.0, 0.0, fade).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(t.queue_free)
 	var fl := t.create_tween()
 	fl.tween_method(func(v: float) -> void: m.set_shader_parameter("flare", v), 1.8, 0.0, 0.45).set_ease(Tween.EASE_OUT)
 	# a flash of its light behind it
-	var flash := _light(host, ink, at - b.z * 0.12, 1.9)
+	var flash := _light(host, ink, at - b.z * 0.12, 1.9 * k)
 	var ftw := flash.create_tween()
 	ftw.tween_property(flash, "scale", Vector3.ONE * 0.05, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	ftw.tween_callback(flash.queue_free)
@@ -954,11 +979,11 @@ static func _burst(host: Node3D, t: Node3D, tex: Texture2D, ink: Color, ink2: Co
 	for j in STAMP_BITS:
 		var a := a0 + TAU * j / STAMP_BITS
 		var d := b.x * cos(a) + b.y * sin(a)
-		var bit := _stamp_pic(host, tex, ink if j % 2 == 0 else ink2, shade, b, at + d * 0.5, STAMP_S * 0.32)
+		var bit := _stamp_pic(host, tex, ink if j % 2 == 0 else ink2, shade, b, at + d * 0.5, ss * 0.32)
 		var bm := bit.get_meta("pic_mat") as ShaderMaterial
 		bm.set_shader_parameter("flare", 0.8)
 		var b0 := bit.global_transform.basis
-		var to := at + d * STAMP_REACH * (0.85 + 0.3 * fmod(j * 0.618, 1.0)) - Vector3.UP * 0.15
+		var to := at + d * STAMP_REACH * k * (0.85 + 0.3 * fmod(j * 0.618, 1.0)) - Vector3.UP * 0.15
 		var start := at + d * 0.5
 		var turn := (1.0 if j % 2 == 0 else -1.0) * PI
 		var step := func(k: float) -> void:

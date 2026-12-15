@@ -713,6 +713,45 @@ func _card(it: Dictionary) -> Button:
 		rib.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		rib.z_index = 1
 		b.add_child(rib)
+	# (aura re-score 6, the critics: "Mastery 8 Sunguard and Mastery 20 Lionheart get the same
+	# tile"; "tier frames, so something makes you want to climb"): an aura's card is framed by
+	# its tier (LookFx.grade): a thick glowing gold frame for a top prize (Mastery 20, the
+	# events'), silver for Mastery 15, the Bazaar's and the Crypt Race's.
+	if it.slot == "aura" and it.key != "" and not paid:
+		var au: Dictionary = (HeroStyle.AURAS.get(_id, {}) as Dictionary).get(it.key, HeroStyle.extra("aura", it.key))
+		var g := LookFx.grade(au)
+		if g >= 3:
+			var tc := Color(1.0, 0.7, 0.24) if g >= 4 else Color(0.76, 0.83, 0.92)
+			var tsb := b.get_theme_stylebox("normal") as StyleBoxFlat
+			if not worn and not trying and not fresh:
+				tsb.border_color = tc
+			tsb.set_border_width_all(4 if g >= 4 else 3)
+			tsb.shadow_color = Color(tc, 0.45 if g >= 4 else 0.25)
+			tsb.shadow_size = 7 if g >= 4 else 4
+			# (and a tint of it behind the picture, so the tier shows on a NEW card too)
+			tsb.bg_color = tsb.bg_color.lerp(Color(tc.r * 0.32, tc.g * 0.24, tc.b * 0.14) if g >= 4 else Color(0.12, 0.15, 0.2), 0.55)
+			if int(au.get("level", 0)) >= 20:
+				var top := Hud.label("TOP PRIZE", 13, Hud.INK)
+				var tsb2 := StyleBoxFlat.new()
+				tsb2.bg_color = tc
+				tsb2.set_corner_radius_all(8)
+				tsb2.content_margin_left = 8
+				tsb2.content_margin_right = 8
+				tsb2.content_margin_top = 1
+				tsb2.content_margin_bottom = 1
+				top.add_theme_stylebox_override("normal", tsb2)
+				top.label_settings.outline_size = 0
+				top.autowrap_mode = TextServer.AUTOWRAP_OFF
+				top.anchor_left = 1.0
+				top.anchor_right = 1.0
+				top.offset_left = -6.0
+				top.offset_right = -6.0
+				top.offset_top = -11.0
+				top.offset_bottom = -11.0
+				top.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+				top.z_index = 1
+				top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				b.add_child(top)
 	var sw := Swatch.new()
 	sw.custom_minimum_size = Vector2(0, PIC_H + (22.0 if it.slot == "hold" else (PIC_BODY if it.slot in BODY_SLOTS else 0.0)))   # (v468, fix 9: a weapon card's picture bigger; it is cut down to the weapon, LookShots._fill_crop)
 	sw.fill = it.slot in BODY_SLOTS   # (v660: the hero fills the picture)
