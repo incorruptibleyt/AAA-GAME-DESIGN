@@ -295,6 +295,8 @@ func _play_beat(what: String) -> void:
 	var top := not _aura.is_empty() and LookFx.grade(_aura) >= 4
 	var keep := Game.world
 	Game.world = _root
+	if what in ["dash", "kill", "special"]:
+		AuraThings.react_in(_mover, what)   # (re-score 2 fix 2, as Hero)
 	match what:
 		"dash":
 			_print_t = 0.0

@@ -72,7 +72,93 @@ const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield
 ## "grey pods" in the re-score. Feathers keep drifting on their sides, as feathers do.)
 const PIC_ROLL := {"spike": 0.75, "feather": -0.6}
 static var _pics := {}
-static var _pic_mats := {}
+static var _pic_shader: Shader
+## Re-score 2 fix 2 (all 8 critics: "flat painted stickers with thick black outlines: no
+## emissive core, no flipbook, no trail, no secondary motion; a sticker pack, not VFX").
+## A painted charm is now drawn by its own light (PIC_CODE), not as a sticker:
+##   - the thick black edge is gone (it was a second, near-black copy of the picture behind
+##     it; the painted line round each picture is thin and is kept), and so is the round
+##     glow behind it (gold discs: "coins"). The glow is now the picture's own shape, blurred
+##     (a small mip of it), in the aura's colour, breathing;
+##   - its middle lit from inside (a glow core), pulsing, and now and then a band of light
+##     sweeps across it, as over metal or glass;
+##   - each picture idles its own way (IDLE): a flame licks, a vial wobbles like jelly, a
+##     feather or a leaf flutters, a star turns and twinkles, a key or a lock swings from
+##     its top, an eye blinks, a moon or a shield beats like a heart;
+##   - a dash, a hit, a kill and the special flare it (react()).
+const PAD := 1.5   # (the quad is this much bigger than the picture: room for its glow and its idle)
+const IDLE := {"flame": 1, "bolt": 1, "comet": 1,
+		"drop": 2, "vial": 2,
+		"feather": 3, "laurel": 3, "clover": 3, "nightshade": 3, "moon_bat": 3,
+		"sun": 4, "star4": 4, "star5": 4, "swirl": 4, "comet_star": 4,
+		"key": 5, "padlock": 5, "hook": 5, "link": 5, "horn": 5,
+		"eye": 6, "rift": 6}   # (anything else beats: moons, shields, blades, books, runes)
+const PIC_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform sampler2D pic : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 ink : source_color = vec4(1.0);
+uniform float pad = 1.5;
+uniform int idle = 7;
+uniform float phase = 0.0;
+uniform float flare = 0.0;
+uniform float glow = 0.5;
+
+vec2 turn(vec2 p, float a) { float c = cos(a); float s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+
+void fragment() {
+	float t = TIME + phase * 7.13;
+	vec2 p = (UV - 0.5) * pad;   // (the picture is -0.5..0.5; y down)
+	if (idle == 1) {   // flicker: a flame's licks, stronger towards its tip
+		float up = clamp(0.5 - p.y, 0.0, 1.0);
+		p.x += (sin(p.y * 11.0 + t * 9.0) * 0.03 + sin(p.y * 23.0 + t * 14.0) * 0.012) * up;
+		p.y = (p.y - 0.45) / (1.0 + 0.07 * sin(t * 6.3) + 0.03 * sin(t * 13.7)) + 0.45;
+	} else if (idle == 2) {   // jelly: squash and stretch on its base
+		float b = sin(t * 3.2);
+		p = vec2(p.x / (1.0 + 0.06 * b), (p.y - 0.42) / (1.0 - 0.06 * b) + 0.42);
+	} else if (idle == 3) {   // flutter: a wave runs through it
+		p.x += sin(p.y * 7.0 + t * 4.0) * 0.025;
+		p.y += sin(p.x * 6.0 + t * 3.3) * 0.016;
+	} else if (idle == 4) {   // twinkle: turning, its points pulsing
+		p = turn(p, t * 0.55) / (1.0 + 0.07 * sin(t * 4.2));
+	} else if (idle == 5) {   // swing: from its top, as a key on a ring
+		vec2 piv = vec2(0.0, -0.44);
+		p = turn(p - piv, 0.2 * sin(t * 2.4)) + piv;
+	} else if (idle == 6) {   // blink: it closes now and then
+		float cy = fract(t * 0.27);
+		float shut = smoothstep(0.0, 0.03, cy) * (1.0 - smoothstep(0.05, 0.09, cy));
+		p.y /= max(1.0 - 0.94 * shut, 0.04);
+	} else {   // beat: a double heartbeat
+		float cy = fract(t * 0.8);
+		float b = exp(-pow((cy - 0.1) * 18.0, 2.0)) + 0.6 * exp(-pow((cy - 0.3) * 18.0, 2.0));
+		p /= 1.0 + 0.08 * b;
+	}
+	vec2 uv = p + 0.5;
+	float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+	vec4 c = texture(pic, clamp(uv, 0.0, 1.0)) * inside;
+	float pulse = 0.5 + 0.5 * sin(t * 2.2);
+	// its glow: its own shape, blurred, a little bigger than it
+	vec2 gp = p * 0.86 + 0.5;
+	float g = 0.0;
+	if (gp.x > -0.02 && gp.x < 1.02 && gp.y > -0.02 && gp.y < 1.02) {
+		vec2 q = clamp(gp, 0.0, 1.0);
+		g = 0.6 * textureLod(pic, q, 2.2).a + 0.4 * textureLod(pic, q, 3.6).a;
+	}
+	vec3 lit_ink = ink.rgb;
+	// its core, lit from inside
+	float core = smoothstep(0.7, 1.0, textureLod(pic, clamp(uv, 0.0, 1.0), 3.5).a) * inside;
+	vec3 col = c.rgb * (1.0 + 0.12 * pulse + 0.5 * flare) + lit_ink * core * (0.14 + 0.12 * pulse + 0.45 * flare);
+	// now and then a band of light sweeps across it
+	float cyc = fract(t * 0.23 + phase * 0.37);
+	float s = mix(-0.8, 0.8, cyc / 0.16);
+	float band = (1.0 - smoothstep(0.015, 0.09, abs(dot(p, vec2(0.62, -0.78)) - s))) * step(cyc, 0.16);
+	col += vec3(1.0, 0.97, 0.88) * 0.6 * band * smoothstep(0.4, 0.95, c.a);
+	float ga = clamp(g * glow * (0.75 + 0.25 * pulse) * (1.0 + 0.8 * flare), 0.0, 0.8);
+	float a = c.a + ga * (1.0 - c.a);
+	ALBEDO = (col * c.a + lit_ink * ga * (1.0 - c.a)) / max(a, 0.001);
+	ALPHA = a;
+}
+"""
 
 
 ## The painted picture for charm `c`, or null.
@@ -85,42 +171,30 @@ static func pic(c: Dictionary) -> Texture2D:
 	return _pics[key]
 
 
-static func _pic_thing(tex: Texture2D) -> Node3D:
+## A painted charm (PIC_CODE) in `ink`'s light; `phase` (0..1) puts it out of step with its
+## fellows. Its material is its own (react() flares it).
+static func _pic_thing(tex: Texture2D, ink := Color.WHITE, phase := 0.0) -> Node3D:
 	var root := Node3D.new()
-	var m: StandardMaterial3D = _pic_mats.get(tex)
-	if m == null:
-		m = StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.albedo_texture = tex
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_pic_mats[tex] = m
-	var q := QuadMesh.new()
+	if _pic_shader == null:
+		_pic_shader = Shader.new()
+		_pic_shader.code = PIC_CODE
 	var key := tex.resource_path.get_file().get_basename()
-	q.size = Vector2.ONE * 2.0 * float(PIC_K.get(key, 1.0))
+	var m := ShaderMaterial.new()
+	m.shader = _pic_shader
+	m.set_shader_parameter("pic", tex)
+	m.set_shader_parameter("ink", _bright(ink))
+	m.set_shader_parameter("pad", PAD)
+	m.set_shader_parameter("idle", int(IDLE.get(key, 7)))
+	m.set_shader_parameter("phase", phase)
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 2.0 * float(PIC_K.get(key, 1.0)) * PAD
 	var mi := MeshInstance3D.new()
+	mi.name = "Pic"
 	mi.rotation.z = float(PIC_ROLL.get(key, 0.0))
 	mi.mesh = q
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
-	# (Dec 14 fix 2: "add a 2px dark rim to every painted charm") the same picture in near
-	# black, a little bigger, just behind it
-	var rm: StandardMaterial3D = _pic_mats.get("rim%d" % tex.get_instance_id())
-	if rm == null:
-		rm = m.duplicate() as StandardMaterial3D
-		rm.albedo_color = Color(0.05, 0.03, 0.07)
-		rm.render_priority = -1
-		_pic_mats["rim%d" % tex.get_instance_id()] = rm
-	var rim := MeshInstance3D.new()
-	rim.mesh = q
-	rim.material_override = rm
-	rim.rotation.z = mi.rotation.z
-	rim.scale = Vector3(1.13, 1.13, 1.0)
-	rim.position.z = -0.03
-	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(rim)
 	return root
 
 
@@ -155,6 +229,25 @@ var _t := 0.0
 var _flap: Array = []   # [wing, side] (fireflies' wings)
 var _blink: Array = []  # [tail, phase] (fireflies' tails)
 var _bolts: Array = []  # [bolt, phase] (the storm clouds' bolts)
+# (re-score 2 fix 2) what the things answer to: react()
+var _mats: Array = []   # (the painted ones' own materials: their flare)
+var _ks := PackedFloat32Array()   # (each thing's size now, 0 = gone: its trail goes with it)
+var _kick := 0.0   # a dash: out and back, bigger (1 -> 0)
+var _flare := 0.0   # a kill, the special: a flash of their light (-> 0)
+var _flared := 0.0   # (what the materials were last told)
+var _turn := 1.0   # a kill, the special: one quick turn on their faces (0 -> 1)
+var _shudder := 0.0   # a hit: a shiver (seconds left)
+# (re-score 2 fix 2) their trails: where each was, newest first, in the world
+const TRAIL_N := 10
+const TRAIL_DT := 0.05
+const TRAIL_MAX := 2.2   # (m: a dash drew a streak across half the room)
+static var _trail_m: StandardMaterial3D
+var _im: ImmediateMesh
+var _trail: MeshInstance3D
+var _trail_head := Color.WHITE
+var _trail_tail := Color.WHITE
+var _hist: Array = []
+var _hist_t := 0.0
 
 
 ## The charm (or the motif's own things) of `aura`, if it has one.
@@ -227,14 +320,18 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 		var holder := Node3D.new()
 		add_child(holder)
 		var tex := pic(c)
-		# (fix 2) a soft glow of the aura's colour behind each thing, so it is a light and not a sticker
-		var glow := MeshInstance3D.new()
-		glow.mesh = _soft_quad()
-		glow.material_override = _soft_mat(Color(_bright(ink), 0.42))
-		glow.scale = Vector3.ONE * size * 2.3
-		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(glow)
-		var thing := _pic_thing(tex) if tex != null else _thing(form, ink, ink2)
+		if tex == null:
+			# (fix 2) a soft glow of the aura's colour behind each built thing, so it is a light
+			# and not a sticker (a painted one glows in its own shape: PIC_CODE)
+			var glow := MeshInstance3D.new()
+			glow.mesh = _soft_quad()
+			glow.material_override = _soft_mat(Color(_bright(ink), 0.42))
+			glow.scale = Vector3.ONE * size * 2.3
+			glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(glow)
+		var thing := _pic_thing(tex, ink, fmod(i * 0.618 + 0.11, 1.0)) if tex != null else _thing(form, ink, ink2)
+		if tex != null:
+			_mats.append((thing.get_node("Pic") as MeshInstance3D).material_override)
 		thing.scale = Vector3.ONE * size * (1.0 if tex != null else float(FORM_K.get(form, 1.0)))
 		holder.add_child(thing)
 		var jitter := 0.5 if even else fmod(i * 0.618, 1.0)
@@ -261,6 +358,23 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 			mo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mo)
 			_motes.append([mo, _items.size() - 1, j])
+	_ks.resize(_items.size())
+	_ks.fill(1.0)
+	# (re-score 2 fix 2) a short ribbon of light behind each thing as it goes (and as the hero runs)
+	_im = ImmediateMesh.new()
+	_trail = MeshInstance3D.new()
+	_trail.name = "Trail"
+	_trail.mesh = _im
+	_trail.top_level = true
+	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_trail.extra_cull_margin = 8.0
+	_trail.material_override = _trail_mat()
+	add_child(_trail)
+	_trail_head = _bright(ink).srgb_to_linear()
+	_trail_tail = _bright(ink2).srgb_to_linear()
+	_hist.resize(_items.size())
+	for i in _items.size():
+		_hist[i] = PackedVector3Array()
 	_t = 0.37
 	_place(0.0)
 
@@ -272,7 +386,141 @@ func pose_now() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_kick = move_toward(_kick, 0.0, delta * 2.2)
+	_flare = move_toward(_flare, 0.0, delta * 2.4)
+	_turn = minf(1.0, _turn + delta / 0.5)
+	_shudder = maxf(0.0, _shudder - delta)
 	_place(delta)
+	if absf(_flare - _flared) > 0.01 or (_flare == 0.0 and _flared != 0.0):
+		_flared = _flare
+		for m: ShaderMaterial in _mats:
+			m.set_shader_parameter("flare", _flare)
+	if _im != null and is_visible_in_tree():
+		_update_trail(delta)
+
+
+## The ribbons' material: their vertex colours (already linear), soft across their width.
+static func _trail_mat() -> StandardMaterial3D:
+	if _trail_m == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 0))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.5, Color(1, 1, 1, 1))
+		g.add_point(0.3, Color(1, 1, 1, 0.55))
+		g.add_point(0.7, Color(1, 1, 1, 0.55))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill_from = Vector2(0.0, 0.0)
+		gt.fill_to = Vector2(0.0, 1.0)
+		gt.width = 4
+		gt.height = 32
+		_trail_m = StandardMaterial3D.new()
+		_trail_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_trail_m.vertex_color_use_as_albedo = true
+		_trail_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_trail_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_trail_m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		_trail_m.albedo_texture = gt
+		_trail_m.render_priority = -1
+	return _trail_m
+
+
+## (re-score 2 fix 2: "make it react to dash, hit and kill") What the hero just did:
+## "dash" (they swing out and back, bigger), "kill" (a flash, one quick turn), "special"
+## (both, more), "hit" (a shiver).
+func react(kind: String) -> void:
+	match kind:
+		"dash":
+			_kick = 1.0
+			_flare = maxf(_flare, 0.45)
+		"kill":
+			_flare = 1.0
+			if _turn > 0.6:
+				_turn = 0.0
+		"special":
+			_kick = 1.0
+			_flare = 1.6
+			_turn = 0.0
+		"hit":
+			_shudder = 0.32
+
+
+## react() on the things `root` wears (a hero, the shop window's fighter), if any.
+static func react_in(root: Node, kind: String) -> void:
+	if root == null:
+		return
+	for n in root.get_children():   # (the hero's AuraMotif; the shop window's is unnamed)
+		var th := n.get_node_or_null("AuraThings") as AuraThings
+		if th != null:
+			th.react(kind)
+
+
+## The ribbons: from each thing back along where it has been (TRAIL_DT apart), thinning and
+## fading, drawn under the things. A thing standing still has none.
+func _update_trail(delta: float) -> void:
+	_hist_t += delta
+	var push := _hist_t >= TRAIL_DT
+	if push:
+		_hist_t = 0.0
+	var cam := get_viewport().get_camera_3d()
+	var strips: Array = []
+	for i in _items.size():
+		var nd: Node3D = _items[i][0]
+		var p := nd.global_position
+		var h: PackedVector3Array = _hist[i]
+		if h.size() < TRAIL_N or h[0].distance_squared_to(p) > 9.0:   # (new, or the hero moved rooms)
+			h = PackedVector3Array()
+			h.resize(TRAIL_N)
+			h.fill(p)
+		elif push:
+			h.remove_at(TRAIL_N - 1)
+			h.insert(0, p)
+		_hist[i] = h
+		if cam == null or _ks[i] < 0.08:
+			continue
+		var pts := PackedVector3Array([p])
+		var ln := 0.0
+		for j in range(1, TRAIL_N):
+			var d := h[j].distance_to(pts[pts.size() - 1])
+			if ln + d > TRAIL_MAX:
+				break
+			ln += d
+			pts.append(h[j])
+		var sz: float = _items[i][5]
+		if pts.size() < 3 or ln < sz * 0.35:
+			continue
+		strips.append([pts, sz * 0.4 * minf(_ks[i], 1.2), minf(_ks[i], 1.0)])
+	_im.clear_surfaces()
+	if strips.is_empty():
+		return
+	var eye := cam.global_position
+	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for st in strips:
+		var pts: PackedVector3Array = st[0]
+		var w: float = st[1]
+		var last := pts.size() - 1
+		var ls := PackedVector3Array()
+		var rs := PackedVector3Array()
+		var cs: Array[Color] = []
+		for j in pts.size():
+			var d := pts[maxi(j - 1, 0)] - pts[mini(j + 1, last)]
+			var u := float(j) / float(last)
+			var side := d.cross(eye - pts[j])
+			if side.length_squared() < 1e-10:
+				side = Vector3.RIGHT
+			side = side.normalized() * w * (1.0 - 0.85 * u)
+			ls.append(pts[j] + side)
+			rs.append(pts[j] - side)
+			var col := _trail_head.lerp(_trail_tail, u)
+			col.a = 0.78 * pow(1.0 - u, 1.2) * float(st[2])
+			cs.append(col)
+		for j in last:
+			for v in [[ls[j], cs[j], 0.0], [rs[j], cs[j], 1.0], [ls[j + 1], cs[j + 1], 0.0],
+					[rs[j], cs[j], 1.0], [rs[j + 1], cs[j + 1], 1.0], [ls[j + 1], cs[j + 1], 0.0]]:
+				_im.surface_set_color(v[1])
+				_im.surface_set_uv(Vector2(0.0, v[2]))
+				_im.surface_add_vertex(v[0])
+	_im.surface_end()
 
 
 func _place(_delta: float) -> void:
@@ -284,12 +532,28 @@ func _place(_delta: float) -> void:
 			to_cam = Vector2(c.x, c.z).normalized()
 	var tc := Vector3(to_cam.x, 0.0, to_cam.y)
 	var poses := []
+	var out := 4.0 * _kick * (1.0 - _kick)   # (0 -> 1 -> 0 as the kick dies away)
+	var spun := TAU * smoothstep(0.0, 1.0, _turn) if _turn < 1.0 else 0.0
+	var ii := 0
 	for it in _items:
 		var nd: Node3D = it[0]
 		var ps := _pos(it, _t, tc)
+		# (re-score 2 fix 2) a dash swings them out and back, a kill or the special flashes them
+		# bigger, a hit shivers them
+		if out > 0.0:
+			var pa: Vector3 = ps[0]
+			ps[0] = Vector3(pa.x * (1.0 + 0.4 * out), pa.y + 0.12 * out, pa.z * (1.0 + 0.4 * out))
+		ps[1] = float(ps[1]) * (1.0 + 0.16 * out + 0.12 * minf(_flare, 1.0))
+		ps[2] = float(ps[2]) + spun
+		if _shudder > 0.0:
+			var ph2: float = float(it[1]) * 37.0
+			ps[0] = (ps[0] as Vector3) + Vector3(sin(_t * 71.0 + ph2), 0.5 * sin(_t * 59.0 + ph2 * 1.3), cos(_t * 67.0 + ph2)) * 0.07 * (_shudder / 0.32)
 		poses.append(ps)
 		var at: Vector3 = ps[0]
 		var k: float = ps[1]
+		if ii < _ks.size():
+			_ks[ii] = k
+		ii += 1
 		nd.position = at
 		# each turned to us (seen from the side they were thin slivers), turning on its own
 		# face as the charm did (spin, tilt, rock) and swaying a little round, so its depth shows

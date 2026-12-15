@@ -691,6 +691,7 @@ func dash(dir: Vector3) -> void:
 			Sfx.play("crack", 0.6, 1.3)
 		_thaw()
 	_last_dash_ms = Time.get_ticks_msec()
+	AuraThings.react_in(self, "dash")   # (re-score 2 fix 2: the aura's things swing out with the dash)
 	_dash_cooldown = dash_cooldown_time
 	_trail_t = 0.0
 	_print_t = 0.0
@@ -823,6 +824,7 @@ func use_special() -> void:
 		health = maxf(1.0, health - max_health * Curses.num("blood") / 100.0)
 		Game.hud.flash(Color(0.9, 0.1, 0.1), 0.3)
 	Game.hud.tip("", 0.0)
+	AuraThings.react_in(self, "special")   # (re-score 2 fix 2)
 	if _aura_top():
 		_burst_ms = Time.get_ticks_msec()
 		if not _aura_shake(true):
@@ -2763,7 +2765,10 @@ func _aura_shake(big: bool) -> bool:
 
 
 func aura_kill() -> void:
-	if dead or not _aura_top():
+	if dead:
+		return
+	AuraThings.react_in(self, "kill")   # (re-score 2 fix 2: every aura's things flash on a kill)
+	if not _aura_top():
 		return
 	var now := Time.get_ticks_msec()
 	if now - _burst_ms < BURST_GAP_MS:
@@ -3933,6 +3938,7 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	Game.report_damage(before - health)
 	if health < before:
 		_hurt_ms = Time.get_ticks_msec()
+		AuraThings.react_in(self, "hit")   # (re-score 2 fix 2: they shiver)
 	if dead:
 		return
 	Sfx.play("hurt")
