@@ -533,7 +533,10 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		var mk := mark(aura, 0.75 + 0.05 * g, 1.0, g >= 3)
 		mk.position = Vector3(0, 0.034, 0)
 		root.add_child(mk)
-	elif not stage and g >= 3 and not str(aura.get("motif", "")) in ["bonechain", "globe"]:
+	elif not stage and g >= 3 and not str(aura.get("motif", "")) in ["bonechain", "globe", "gaol"] and not aura.get("sigil", false):
+		# (re-score 2 fix 4: none for the Gaoler, "barcodes and confetti on the floor where the
+		# danger telegraphs land", or the Crypt King, "a field of forks": their pieces, the
+		# iron key ring and the crown and cape, are enough; their prints still mark a dash)
 		# (Version 182 made the run's mark small and faint, inside the glow ring: its rings round
 		# the feet looked like an enemy's warning, and so nobody saw it. Dec 13 aura fix 3: the
 		# aura's own emblem() outside the glow ring instead. Bone Chain's ring of chain is its own.

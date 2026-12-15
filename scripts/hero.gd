@@ -692,6 +692,7 @@ func dash(dir: Vector3) -> void:
 		_thaw()
 	_last_dash_ms = Time.get_ticks_msec()
 	AuraThings.react_in(self, "dash")   # (re-score 2 fix 2: the aura's things swing out with the dash)
+	PrizePiece.react_in(self, "dash")   # (re-score 2 fix 4: the mane flares, the wings beat, the cape lifts)
 	_dash_cooldown = dash_cooldown_time
 	_trail_t = 0.0
 	_print_t = 0.0
@@ -827,7 +828,7 @@ func use_special() -> void:
 	AuraThings.react_in(self, "special")   # (re-score 2 fix 2)
 	if _aura_top():
 		_burst_ms = Time.get_ticks_msec()
-		if not _aura_shake(true):
+		if not _aura_shake(true) and not PrizePiece.react_in(self, "special", global_position):   # (re-score 2 fix 4: the cage, the soul flames)
 			LookFx.throw_prints(_master_aura, global_position, 8, true)   # (Dec 13 aura fix 4)
 	if _master_aura.get("blast", false):
 		LookFx.horn_blast(global_position, _master_aura.get("ink", Color(1.0, 0.7, 0.3)))   # (Dec 14 fix 4: the Warhorn is blown)
@@ -2774,7 +2775,7 @@ func aura_kill() -> void:
 	if now - _burst_ms < BURST_GAP_MS:
 		return
 	_burst_ms = now
-	if not _aura_shake(true):
+	if not _aura_shake(true) and not PrizePiece.react_in(self, "kill", global_position):
 		LookFx.throw_prints(_master_aura, global_position, 5)
 
 

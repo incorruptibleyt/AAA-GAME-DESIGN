@@ -297,6 +297,8 @@ func _play_beat(what: String) -> void:
 	Game.world = _root
 	if what in ["dash", "kill", "special"]:
 		AuraThings.react_in(_mover, what)   # (re-score 2 fix 2, as Hero)
+	if what == "dash":
+		PrizePiece.react_in(_mover, "dash")   # (re-score 2 fix 4, as Hero)
 	match what:
 		"dash":
 			_print_t = 0.0
@@ -313,7 +315,7 @@ func _play_beat(what: String) -> void:
 					_foes[i].die()
 			if top and _t - _burst_t > 1.4:
 				_burst_t = _t
-				if not _shake(true):
+				if not _shake(true) and not PrizePiece.react_in(_mover, "kill", at):
 					LookFx.throw_prints(_aura, at, 5)
 		"special":
 			if _visual:
@@ -323,7 +325,7 @@ func _play_beat(what: String) -> void:
 			Fx.shockwave(at + Vector3(0, 0.05, 0), _aura.get("ink", Color(1.0, 0.85, 0.5)), 2.2, 0.5)
 			if top:
 				_burst_t = _t
-				if not _shake(true):
+				if not _shake(true) and not PrizePiece.react_in(_mover, "special", at):
 					LookFx.throw_prints(_aura, at, 8, true)
 			if _aura.get("blast", false):
 				LookFx.horn_blast(at, _aura.get("ink", Color(1.0, 0.7, 0.3)))
