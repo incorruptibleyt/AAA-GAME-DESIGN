@@ -2765,7 +2765,8 @@ func _aura_shake(big: bool) -> bool:
 	return true
 
 
-func aura_kill() -> void:
+## foe: where the foe fell (Gaoler's cell slams round it, re-score 4 fix 1), INF when unknown.
+func aura_kill(foe := Vector3.INF) -> void:
 	if dead:
 		return
 	AuraThings.react_in(self, "kill")   # (re-score 2 fix 2: every aura's things flash on a kill)
@@ -2775,7 +2776,7 @@ func aura_kill() -> void:
 	if now - _burst_ms < BURST_GAP_MS:
 		return
 	_burst_ms = now
-	if not _aura_shake(true) and not PrizePiece.react_in(self, "kill", global_position):
+	if not _aura_shake(true) and not PrizePiece.react_in(self, "kill", global_position, foe):
 		LookFx.throw_prints(_master_aura, global_position, 5)
 
 

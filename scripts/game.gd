@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-15g"
+const BUILD := "2026-12-15h"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -6525,7 +6525,7 @@ func on_enemy_died(e: Enemy) -> void:
 	_chain_grew(before)
 	if hero and not hero.dead:
 		hero.harvest_kill()   # (hard-pass fix 2: after the kill's Chain step, so the kill that reaches x2 heals)
-		hero.aura_kill()   # (Dec 13 aura fix 4: a top aura's burst)
+		hero.aura_kill(e.global_position)   # (Dec 13 aura fix 4: a top aura's burst)
 	# Version 574 (review of 567, fix 2): the chain you can see, kill to kill (kill_chain.gd).
 	# (Version 663, re-review of 662: a Shield Slam killing a pack threw a chain between every
 	# two of its kills, all round the Knight, a heap of white links that read as "0000" over

@@ -376,12 +376,14 @@ func _play_beat(what: String) -> void:
 				_visual.attack(_mage)
 			_foe_hit(0)
 		"kill":
+			var fell := Vector3.INF
 			for i in FOES.size():
 				if absf(float(FOES[i][1]) - fmod(_t, LOOP)) < 0.12 and not _foes.is_empty() and not _foes[i]._dead:
 					_foes[i].die()
+					fell = _foes[i].position
 			if top and _t - _burst_t > 1.4:
 				_burst_t = _t
-				if not _shake(true) and not PrizePiece.react_in(_mover, "kill", at):
+				if not _shake(true) and not PrizePiece.react_in(_mover, "kill", at, fell):
 					LookFx.throw_prints(_aura, at, 5)
 		"special":
 			if _visual:

@@ -77,6 +77,8 @@ class Piece extends Node3D:
 	var pulse := 0.0   # (re-score 2 fix 4: a dash's beat, 1 and dying away: react_in)
 	var lift := 0.0   # (re-score 2 fix 4: a slow rise and fall about its own x, the Crypt King's cape)
 	var pages: Array[Node3D] = []   # (re-score 2 fix 5: the Grimoire's turning pages)
+	var jingle: Array[Node3D] = []   # (re-score 4: the Gaoler's keys, swinging out on a dash or a kill)
+	var _jz: Array[float] = []
 	var runes: Array = []   # [glow, phase]: lights rising off its pages
 	var _pg := 0.0
 	var _t := 0.0
@@ -119,6 +121,12 @@ class Piece extends Node3D:
 			var n := r[0] as Node3D
 			n.position = Vector3(0.3 * sin(float(r[1]) * 9.0 + _t * 0.8) * (0.4 + q), 0.05 + 0.75 * q, 0.12 + 0.1 * q)
 			n.scale = Vector3.ONE * maxf(0.13 * sin(PI * q), 0.001)
+		if not jingle.is_empty():
+			if _jz.is_empty():
+				for j in jingle:
+					_jz.append(j.rotation.z)
+			for i in jingle.size():
+				jingle[i].rotation.z = _jz[i] + (0.08 + 0.5 * pulse) * sin(_t * (2.2 + 9.0 * pulse) + i * 1.7)
 		for i in tumble.size():
 			var r := tumble[i]
 			r.rotation.x += delta * (0.9 + 0.3 * i)
@@ -586,19 +594,24 @@ static func key_ring(k: float, stage := true) -> Node3D:
 	root.name = "PrizeKeys"
 	var frame := Node3D.new()
 	root.add_child(frame)
+	# (re-score 4, the weakest top prize, 3.6: "a thin dark hoop with tiny keys, dark on dark,
+	# invisible at phone size; the same idea as Turnkey; black arcs cross the head". "Make the
+	# ring big and gold, keys round it; hang it behind; slam cell bars round the kill": the
+	# ring is gold now and half again as big, standing behind and above the head (its lowest
+	# edge clear of the head on the screen) with five great keys fanned out round it like a
+	# crown of keys; the iron is only its studs and the skull lock at its top)
 	if stage:
 		root.position.y = 1.4
 		root.face = true
 		frame.position = Vector3(0.34, 0.3, 0.3)   # (up beside the head: square behind it, the hair hid it)
 		frame.rotation.z = deg_to_rad(-14.0)
 	else:
-		root.position = Vector3(0.3, 2.45, -0.95)   # (high behind the head: lower, its keys hung over the face)
-		frame.rotation.x = deg_to_rad(-52.0)
-		frame.rotation.z = deg_to_rad(-12.0)
-	frame.scale = Vector3.ONE * k * (0.85 if stage else 1.05)
+		root.position = Vector3(0.0, 2.0, -0.95)
+		frame.rotation.x = deg_to_rad(-52.0)   # (square to the fight camera)
+	frame.scale = Vector3.ONE * k * (0.85 if stage else 1.1)   # (1.45 was a ship's wheel over half the room)
 	var iron := _mat(Color(0.26, 0.25, 0.27), 0.12, 0.85, 0.45, Color(0.02, 0.02, 0.03), 0.02)
 	var bronze := _mat(Color(0.78, 0.55, 0.28), 0.3, 0.8, 0.35, Color(0.12, 0.06, 0.02), 0.01)
-	var gold := _mat(Color(1.0, 0.78, 0.3), 0.5, 0.7, 0.35, Color(0.22, 0.12, 0.02), 0.016)
+	var gold := _mat(Color(1.0, 0.8, 0.32), 0.55, 0.7, 0.35, Color(0.2, 0.09, 0.0), 0.026)
 	var bone := _mat(Color(0.93, 0.9, 0.8), 0.25, 0.0, 0.6, Color(0.1, 0.08, 0.05), 0.012)
 	var dark := StandardMaterial3D.new()
 	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -608,7 +621,7 @@ static func key_ring(k: float, stage := true) -> Node3D:
 	hoop.outer_radius = 0.47
 	hoop.rings = 36
 	hoop.ring_segments = 8
-	_mi(frame, hoop, iron).rotation.x = PI * 0.5   # (lying in the frame's own plane, square to the camera)
+	_mi(frame, hoop, gold).rotation.x = PI * 0.5   # (lying in the frame's own plane, square to the camera)
 	var rivet := SphereMesh.new()
 	rivet.radius = 0.035
 	rivet.height = 0.07
@@ -616,10 +629,12 @@ static func key_ring(k: float, stage := true) -> Node3D:
 	rivet.rings = 3
 	for i in 10:
 		var a := TAU * i / 10.0
-		_mi(frame, rivet, bronze, Vector3(cos(a) * 0.405, sin(a) * 0.405, 0.055))
+		_mi(frame, rivet, iron if not stage else bronze, Vector3(cos(a) * 0.405, sin(a) * 0.405, 0.055))
 	# the skull padlock at the bottom
 	var lock := Node3D.new()   # (off to one side, low: under the ring it hung on the head)
 	lock.position = Vector3(cos(deg_to_rad(300.0)), sin(deg_to_rad(300.0)), 0.0) * 0.5 + Vector3(0, -0.06, 0.03)
+	if not stage:
+		lock.position = Vector3(0.0, 0.47, 0.06)   # (its clasp at the top: under it, the head)
 	frame.add_child(lock)
 	var shackle := TorusMesh.new()
 	shackle.inner_radius = 0.06
@@ -657,11 +672,17 @@ static func key_ring(k: float, stage := true) -> Node3D:
 	bit.size = Vector3(0.13, 0.09, 0.05)
 	var tooth := BoxMesh.new()
 	tooth.size = Vector3(0.07, 0.04, 0.05)
-	for i in 3:
-		var a := deg_to_rad([348.0, 14.0, 40.0][i])   # (all three down its outer side, clear of the head)
+	var fan: Array = [348.0, 14.0, 40.0] if stage else [150.0, 115.0, 65.0, 30.0, 205.0, 335.0]
+	for i in fan.size():
+		var a := deg_to_rad(float(fan[i]))   # (stage: down its outer side; run: fanned out all round but the bottom, over the head)
 		var hang := Piece.new()
 		hang.position = Vector3(cos(a), sin(a), 0.0) * 0.4 + Vector3(0, 0, 0.07)
-		hang.sway = 0.22 - 0.05 * i
+		hang.sway = 0.22 - 0.05 * i if stage else 0.0
+		if not stage:
+			hang.rotation.z = a + PI * 0.5   # (its shaft pointing out from the ring)
+			hang.scale = Vector3.ONE * 1.15
+		if not stage:
+			root.jingle.append(hang)   # (they jingle on a dash and a kill: Piece.pulse)
 		frame.add_child(hang)
 		var b := _mi(hang, bow, gold, Vector3(0, -0.1, 0))
 		b.rotation.x = PI * 0.5
@@ -888,7 +909,7 @@ static func soul_burst(at: Vector3, big := false) -> void:
 ## (re-score 2 fix 4) What the top prizes do on a dash, a kill or the special, from Hero and the
 ## shop's IN A FIGHT window: `host` holds the aura's nodes. True if a burst was drawn here (the
 ## caller then throws no prints of its own).
-static func react_in(host: Node, kind: String, at := Vector3.ZERO) -> bool:
+static func react_in(host: Node, kind: String, at := Vector3.ZERO, foe := Vector3.INF) -> bool:
 	if host == null:
 		return false
 	match kind:
@@ -896,7 +917,7 @@ static func react_in(host: Node, kind: String, at := Vector3.ZERO) -> bool:
 			var m := host.find_child("PrizeMane", true, false)
 			if m != null:
 				mane_flare(m.get_parent())
-			for nm in ["PrizeWings", "Hang", "PrizeGrimoire"]:   # (the Grimoire's pages riffle)
+			for nm in ["PrizeWings", "Hang", "PrizeGrimoire", "PrizeKeys"]:   # (the Grimoire's pages riffle; the Gaoler's keys jingle)
 				var p := host.find_child(nm, true, false) as Piece
 				if p != null:
 					p.pulse = 1.0
@@ -911,6 +932,15 @@ static func react_in(host: Node, kind: String, at := Vector3.ZERO) -> bool:
 			if host.find_child("PrizeCryptKing", true, false) != null:
 				soul_burst(at, false)
 				return true
+			# (re-score 4: "slam cell bars round the kill") the Gaoler jails the foe it killed:
+			# a small cage of gold-capped bars slams down round it (round the hero only on the
+			# special), and its keys jingle
+			var keys := host.find_child("PrizeKeys", true, false) as Piece
+			if keys != null:
+				keys.pulse = 1.0
+				if foe != Vector3.INF:
+					cage_slam(foe, 0.5)
+					return true
 	return false
 
 
