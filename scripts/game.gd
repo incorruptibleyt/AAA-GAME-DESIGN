@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-11zv"
+const BUILD := "2026-12-15a"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8761,8 +8761,14 @@ static func low_memory_phone() -> bool:
 
 
 ## Memory the game is using right now, as Android counts it, and the graphics part.
+## (Dec 15 crash check: and how much the phone still has free, so a report from a game that
+## closed says whether Android ran out of memory and shut it.)
 static func memory_text() -> String:
-	return "memory %d MB (graphics %d MB)" % [_proc_kb("/proc/self/status", "VmRSS:") / 1024, _video_mb()]
+	var t := "memory %d MB (graphics %d MB)" % [_proc_kb("/proc/self/status", "VmRSS:") / 1024, _video_mb()]
+	var free_kb := _proc_kb("/proc/meminfo", "MemAvailable:")
+	if free_kb > 0:
+		t += ", phone free %d MB" % (free_kb / 1024)
+	return t
 
 
 static func _video_mb() -> int:
@@ -8775,17 +8781,56 @@ func _note_memory() -> void:
 
 
 ## A number (in kB) from a /proc file line such as "VmRSS:   123456 kB"; 0 if unreadable.
+## Dec 15 crash check: on Android Godot's own file reader can't open /proc (it only opens the
+## game's own folders), so since version 77 every phone sent "memory 0 MB" and "RAM unknown",
+## and low_memory_phone() was never true: the Nokia G310's (4 GB) memory savings in the
+## warm-up, the Style screen and the Bone Drop never ran on the phone they were made for.
+## There the line is read through Java (java.io.RandomAccessFile), which can.
 static func _proc_kb(path: String, key: String) -> int:
+	if OS.get_name() == "Android":
+		return _proc_kb_java(path, key)
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return 0
 	for i in 80:
 		var line := f.get_line()
 		if line.begins_with(key):
-			return int(line.substr(key.length()).strip_edges().get_slice(" ", 0))
+			return _kb_of(line, key)
 		if f.eof_reached():
 			break
 	return 0
+
+
+static func _kb_of(line: String, key: String) -> int:
+	return int(line.substr(key.length()).strip_edges().get_slice(" ", 0))
+
+
+static var _raf_class = null
+static var _raf_broken := false
+
+
+static func _proc_kb_java(path: String, key: String) -> int:
+	if _raf_broken:
+		return 0
+	if _raf_class == null:
+		_raf_class = JavaClassWrapper.wrap("java.io.RandomAccessFile")
+		if _raf_class == null:
+			_raf_broken = true
+			return 0
+	var f = _raf_class.RandomAccessFile(path, "r")
+	if f == null:
+		_raf_broken = true   # (try once: a phone that refuses says "unknown", not an error a second)
+		return 0
+	var kb := 0
+	for i in 80:
+		var line = f.readLine()
+		if not line is String:
+			break
+		if (line as String).begins_with(key):
+			kb = _kb_of(line, key)
+			break
+	f.close()
+	return kb
 
 
 ## Called once a second of play, after a room's first 3 seconds. When most of the last eight
