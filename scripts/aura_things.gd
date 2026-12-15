@@ -75,7 +75,7 @@ const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield
 ## "grey pods" in the re-score. Feathers keep drifting on their sides, as feathers do.)
 const PIC_ROLL := {"spike": 0.75, "feather": -0.6}
 ## (re-score 3) pictures drawn darker in a fight: the iron keys "read as cream bones"
-const PIC_SHADE := {"iron_key": 0.72}
+const PIC_SHADE := {"iron_key": 0.58}
 static var _pics := {}
 static var _pic_shader: Shader
 ## Re-score 2 fix 2 (all 8 critics: "flat painted stickers with thick black outlines: no
@@ -129,6 +129,7 @@ uniform float flare = 0.0;
 uniform float glow = 0.5;
 uniform float rim = 0.85;
 uniform float backing = 0.0;
+uniform float fade = 1.0;   // (re-score 3 fix 2: a copy thrown out on a kill or left behind on a dash, fading)
 uniform float shade = 1.0;   // (a picture too light in a fight's light: PIC_SHADE)   // (re-score 3 fix 1: a dark backing in a fight, so gold and white hold on the warm candlelit floors)
 
 vec2 turn(vec2 p, float a) { float c = cos(a); float s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
@@ -209,7 +210,7 @@ void fragment() {
 	acc = col * c.a + acc * (1.0 - c.a);
 	aa = c.a + aa * (1.0 - c.a);
 	ALBEDO = acc / max(aa, 0.001);
-	ALPHA = aa;
+	ALPHA = aa * fade;
 }
 """
 
@@ -315,6 +316,21 @@ var _flare := 0.0   # a kill, the special: a flash of their light (-> 0)
 var _flared := 0.0   # (what the materials were last told)
 var _turn := 1.0   # a kill, the special: one quick turn on their faces (0 -> 1)
 var _shudder := 0.0   # a hit: a shiver (seconds left)
+# (re-score 3 fix 2, all 8 critics: "kill and dash reactions barely show in the strips") a kill
+# throws copies of the things out from the hero and makes them jump, a dash leaves a string of
+# fading copies behind them
+var _punch := 0.0   # a kill: the things at half again their size, settling (1 -> 0)
+var _throw_ms := -100000
+var _ghost_left := 0.0   # (a dash: seconds of copies still to leave)
+var _ghost_t := 0.0
+const PUNCH_K := 0.3   # (re-score 4: at 0.5 with two copies each, "walls of stuff over the head")
+const PUNCH_T := 0.45
+const THROW_GAP_MS := 450
+const THROW_T := 0.4
+const GHOST_FOR := 0.15   # (three sets of copies)
+const GHOST_DT := 0.065
+const GHOST_T := 0.28
+const COPY_MAX := 3   # (copies of at most this many things at once)
 # (re-score 2 fix 2) their trails: where each was, newest first, in the world
 const TRAIL_N := 10
 const TRAIL_DT := 0.05
@@ -486,6 +502,13 @@ func _process(delta: float) -> void:
 	_flare = move_toward(_flare, 0.0, delta * 2.4)
 	_turn = minf(1.0, _turn + delta / 0.5)
 	_shudder = maxf(0.0, _shudder - delta)
+	_punch = move_toward(_punch, 0.0, delta / PUNCH_T)
+	if _ghost_left > 0.0:
+		_ghost_left -= delta
+		_ghost_t -= delta
+		if _ghost_t <= 0.0:
+			_ghost_t = GHOST_DT
+			_ghosts()
 	for i in _pops.keys():
 		_pops[i] = float(_pops[i]) - delta / 1.3
 		if float(_pops[i]) <= 0.0:
@@ -533,8 +556,12 @@ func react(kind: String) -> void:
 		"dash":
 			_kick = 1.0
 			_flare = maxf(_flare, 0.45)
+			_ghost_left = GHOST_FOR
+			_ghost_t = 0.0
 		"kill":
 			_flare = 1.0
+			_punch = 1.0
+			_throw()
 			if _turn > 0.6:
 				_turn = 0.0
 			if _popper and not _items.is_empty():
@@ -547,6 +574,8 @@ func react(kind: String) -> void:
 			_kick = 1.0
 			_flare = 1.6
 			_turn = 0.0
+			_punch = 1.0
+			_throw()
 		"hit":
 			_shudder = 0.32
 
@@ -576,14 +605,110 @@ func _splash(i: int) -> void:
 		tw.chain().tween_callback(d.queue_free)
 
 
+## (re-score 3 fix 2) A copy of thing `i` as it is now, standing in the world (it stays where
+## it was as the hero moves on), with its own fade if it is painted. Null if the thing is not
+## showing.
+func _copy(i: int) -> Node3D:
+	var nd: Node3D = _items[i][0]
+	if not is_instance_valid(nd) or not nd.is_visible_in_tree() or (i < _ks.size() and _ks[i] < 0.25):
+		return null
+	var c := nd.duplicate(0) as Node3D
+	c.top_level = true
+	for g in c.get_children():   # (re-score 4: the copies' glows stacked into a white fog over the hero)
+		if g is MeshInstance3D and (g as MeshInstance3D).mesh == _soft_quad():
+			c.remove_child(g)
+			g.free()
+	add_child(c)
+	c.global_transform = nd.global_transform
+	var pic_mi := c.find_child("Pic", true, false) as MeshInstance3D
+	if pic_mi != null and pic_mi.material_override is ShaderMaterial:
+		var m := (pic_mi.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+		m.set_shader_parameter("glow", 0.15)
+		m.set_shader_parameter("flare", 0.0)
+		pic_mi.material_override = m
+		c.set_meta("pic_mat", m)
+	return c
+
+
+## The things showing now, at most COPY_MAX of them.
+func _showing() -> Array:
+	var out := []
+	for i in _items.size():
+		if out.size() >= COPY_MAX:
+			break
+		var nd: Node3D = _items[i][0]
+		if is_instance_valid(nd) and nd.is_visible_in_tree() and (i >= _ks.size() or _ks[i] >= 0.25):
+			out.append(i)
+	return out
+
+
+## A copy's fade, from `a` to nothing over `t` seconds (painted ones fade, built ones only shrink).
+static func _fade_out(c: Node3D, tw: Tween, a: float, t: float) -> void:
+	if c.has_meta("pic_mat"):
+		var m := c.get_meta("pic_mat") as ShaderMaterial
+		m.set_shader_parameter("fade", a)
+		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), a, 0.0, t).set_ease(Tween.EASE_IN)
+
+
+## A kill: two copies of each thing fly out from the hero, shrinking and fading (at most one
+## throw every THROW_GAP_MS: a crowd dying at once throws once).
+func _throw() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _throw_ms < THROW_GAP_MS or not is_visible_in_tree():
+		return
+	_throw_ms = now
+	var mid := global_position
+	for i in _showing():
+		for j in 1:   # (re-score 4: one copy each, small and fading fast, out and away from the head)
+			var c := _copy(i)
+			if c == null:
+				break
+			var at := c.global_position
+			var d := Vector3(at.x - mid.x, 0.0, at.z - mid.z)
+			if d.length() < 0.05:
+				d = Vector3(cos(i * 2.4), 0.0, sin(i * 2.4))
+			d = d.normalized()
+			var to := at + d * 1.4 + Vector3(0.0, -0.2, 0.0)
+			var s0 := c.scale * 0.62
+			c.scale = s0
+			var tw := c.create_tween().set_parallel(true)
+			tw.tween_property(c, "global_position", to, THROW_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(c, "scale", s0 * 0.12, THROW_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			_fade_out(c, tw, 0.8, THROW_T)
+			tw.chain().tween_callback(c.queue_free)
+
+
+## A dash: a copy of each thing left where it is, shrinking and fading (called every GHOST_DT
+## while the dash lasts, so they lie in a string along the way the hero went).
+func _ghosts() -> void:
+	if not is_visible_in_tree():
+		return
+	for i in _showing():
+		var c := _copy(i)
+		if c == null:
+			continue
+		var s0 := c.scale * 0.6   # (smaller and paler than the thing: a wall of full copies crowded the hero)
+		c.scale = s0
+		var tw := c.create_tween().set_parallel(true)
+		tw.tween_property(c, "scale", s0 * 0.3, GHOST_T).set_ease(Tween.EASE_IN)
+		_fade_out(c, tw, 0.45, GHOST_T)
+		tw.chain().tween_callback(c.queue_free)
+
+
 ## react() on the things `root` wears (a hero, the shop window's fighter), if any.
 static func react_in(root: Node, kind: String) -> void:
 	if root == null:
 		return
+	var things := false
+	for n in root.get_children():
+		if n.get_node_or_null("AuraThings") != null:
+			things = true
 	for n in root.get_children():   # (the hero's AuraMotif; the shop window's is unnamed)
 		var th := n.get_node_or_null("AuraThings") as AuraThings
 		if th != null:
 			th.react(kind)
+		elif n is Node3D and n.has_meta("aura_ink"):   # (re-score 3 fix 2: LookFx.aura_fx's root)
+			_pop_in(n as Node3D, kind, things)
 		# (re-score 2 fix 5) a Golden Soul flies into the hero on a kill; the Phantom leaves
 		# ghosts of the hero where a dash began
 		if kind == "kill":
@@ -595,6 +720,107 @@ static func react_in(root: Node, kind: String) -> void:
 				if c is CharacterVisual:
 					LookFx.phantom_echo(c)
 					break
+
+
+## (re-score 3 fix 2) The aura's light round the hero (LookFx.aura_fx), for every aura: on a
+## kill or the special its piece, if it wears one, jumps and settles. An aura with no things of
+## its own (a top prize's piece, the souls, the globe, the moons' light) also flings a burst of
+## its colours' lights out round the hero on a kill, and leaves a dotted streak of them behind
+## its piece on a dash (`things`: the hero's things already do both, as copies of themselves).
+static func _pop_in(fx: Node3D, kind: String, things: bool) -> void:
+	if not fx.is_visible_in_tree():
+		return
+	var ink: Color = fx.get_meta("aura_ink")
+	var ink2: Color = fx.get_meta("aura_ink2", ink)
+	match kind:
+		"kill", "special":
+			for c in fx.get_children():
+				if c is Node3D and c.has_meta("punch"):
+					_punch_piece(c as Node3D)
+			if things or fx.get_meta("aura_top", false):   # (re-score 4: the top prizes burst already; with the lights too the Gaoler's hero was lost)
+				return
+			var now := Time.get_ticks_msec()
+			if now - int(fx.get_meta("pop_ms", -100000)) < THROW_GAP_MS:
+				return
+			fx.set_meta("pop_ms", now)
+			_lights_burst(fx, ink, ink2, kind == "special")
+		"dash":
+			# (the Phantom's ghost of the hero and the globe's flurry are their dash already)
+			if things or fx.get_node_or_null("SoulRise") != null or fx.get_node_or_null("SnowGlobe") != null:
+				return
+			var tw := fx.create_tween()
+			for s in 5:
+				tw.tween_callback(func() -> void: _streak(fx, ink, ink2, s))
+				tw.tween_interval(GHOST_DT)
+
+
+## A piece's jump: 40% bigger at once, settling back with a little bounce.
+static func _punch_piece(p: Node3D) -> void:
+	if not p.has_meta("base_scale"):
+		p.set_meta("base_scale", p.scale)
+	var base: Vector3 = p.get_meta("base_scale")
+	var old: Variant = p.get_meta("punch_tw") if p.has_meta("punch_tw") else null
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).kill()
+	p.scale = base * 1.4
+	var tw := p.create_tween()
+	tw.tween_property(p, "scale", base, PUNCH_T).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	p.set_meta("punch_tw", tw)
+
+
+## One light of the aura's (a soft dot in its colour), standing in the world under `fx`.
+static func _light(fx: Node3D, col: Color, at: Vector3, size: float) -> MeshInstance3D:
+	var d := MeshInstance3D.new()
+	d.mesh = _soft_quad()
+	d.material_override = _soft_mat(Color(_bright(col), 1.0))
+	d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	d.top_level = true
+	fx.add_child(d)
+	d.global_position = at
+	d.scale = Vector3.ONE * size
+	# (a white-hot middle: a soft dot alone melted into the warm floors and read as nothing)
+	var core := MeshInstance3D.new()
+	core.mesh = _soft_quad()
+	core.material_override = _soft_mat(Color(_bright(col).lerp(Color.WHITE, 0.7), 1.0))
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	core.scale = Vector3.ONE * 0.55
+	d.add_child(core)
+	return d
+
+
+## A kill: ten lights of the aura's two colours fly out from the hero's chest, shrinking.
+## (Out across the air at chest height, never a ring on the floor: that is an enemy's warning.)
+static func _lights_burst(fx: Node3D, ink: Color, ink2: Color, big: bool) -> void:
+	var mid := fx.global_position + Vector3(0.0, 1.25, 0.0)
+	var n := 10 if big else 8
+	var a0 := randf() * TAU
+	for i in n:
+		var a := a0 + TAU * i / n
+		var d := Vector3(cos(a), 0.0, sin(a))
+		var l := _light(fx, ink if i % 2 == 0 else ink2, mid + d * 0.5 + Vector3(0, 0.1 * sin(a * 3.0), 0), 0.44 if i % 2 == 0 else 0.34)
+		var to := mid + d * (1.75 if big else 1.55) + Vector3(0.0, 0.25 + 0.2 * sin(a * 2.0 + 1.0), 0.0)
+		var tw := l.create_tween().set_parallel(true)
+		tw.tween_property(l, "global_position", to, THROW_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(l, "scale", Vector3.ONE * 0.02, THROW_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(l.queue_free)
+
+
+## A dash, every GHOST_DT: two lights left where the aura's piece is (or at the hero's chest),
+## shrinking where they lie, so a dotted streak of them marks the way the hero went.
+static func _streak(fx: Node3D, ink: Color, ink2: Color, step: int) -> void:
+	if not is_instance_valid(fx) or not fx.is_visible_in_tree():
+		return
+	var at := fx.global_position + Vector3(0.0, 1.35, 0.0)
+	for c in fx.get_children():
+		if c is Node3D and c.has_meta("punch"):
+			at = (c as Node3D).global_position
+			break
+	for j in 2:
+		var off := Vector3(randf_range(-0.18, 0.18), randf_range(-0.12, 0.12), randf_range(-0.18, 0.18))
+		var l := _light(fx, ink if (step + j) % 2 == 0 else ink2, at + off, 0.44 if j == 0 else 0.34)
+		var tw := l.create_tween()
+		tw.tween_property(l, "scale", Vector3.ONE * 0.02, GHOST_T + 0.08).set_ease(Tween.EASE_IN)
+		tw.tween_callback(l.queue_free)
 
 
 ## The ribbons: from each thing back along where it has been (TRAIL_DT apart), thinning and
@@ -685,7 +911,7 @@ func _place(_delta: float) -> void:
 		if out > 0.0:
 			var pa: Vector3 = ps[0]
 			ps[0] = Vector3(pa.x * (1.0 + 0.4 * out), pa.y + 0.12 * out, pa.z * (1.0 + 0.4 * out))
-		ps[1] = float(ps[1]) * (1.0 + 0.16 * out + 0.12 * minf(_flare, 1.0))
+		ps[1] = float(ps[1]) * (1.0 + 0.16 * out + 0.12 * minf(_flare, 1.0) + PUNCH_K * smoothstep(0.0, 1.0, _punch))
 		ps[2] = float(ps[2]) + spun
 		if _shudder > 0.0:
 			var ph2: float = float(it[1]) * 37.0

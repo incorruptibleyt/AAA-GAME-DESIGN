@@ -506,6 +506,9 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 	var root := Node3D.new()
 	var ink: Color = aura.get("ink", Color.WHITE)
 	var ink2: Color = aura.get("ink2", aura.get("spark", ink))
+	root.set_meta("aura_ink", ink)   # (re-score 3 fix 2: what AuraThings.react_in answers a kill and a dash with)
+	root.set_meta("aura_ink2", aura.get("spark", ink2))   # (its spark: the Shadow King's second ink is near black)
+	root.set_meta("aura_top", grade(aura) >= 4)
 	var g := grade(aura)
 	var sh := shell_for(aura)
 	var k := (0.7 + 0.1 * g) * float(aura.get("soft", 1.0))
@@ -564,6 +567,7 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 	# Crypt King's bone crown of Dec 13 fix 4 read as white pegs and is a gold crown now)
 	var piece := PrizePiece.make(aura, stage)
 	if piece != null:
+		piece.set_meta("punch", true)   # (re-score 3 fix 2: it jumps on a kill, AuraThings._pop_in)
 		root.add_child(piece)
 	if snow_globe:
 		root.add_child(globe(ink2, stage))   # (Dec 13 aura fix 2: in a run too)
