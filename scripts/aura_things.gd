@@ -103,6 +103,7 @@ uniform int idle = 7;
 uniform float phase = 0.0;
 uniform float flare = 0.0;
 uniform float glow = 0.5;
+uniform float rim = 0.85;
 
 vec2 turn(vec2 p, float a) { float c = cos(a); float s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 
@@ -154,8 +155,22 @@ void fragment() {
 	float band = (1.0 - smoothstep(0.015, 0.09, abs(dot(p, vec2(0.62, -0.78)) - s))) * step(cyc, 0.16);
 	col += vec3(1.0, 0.97, 0.88) * 0.6 * band * smoothstep(0.4, 0.95, c.a);
 	float ga = clamp(g * glow * (0.75 + 0.25 * pulse) * (1.0 + 0.8 * flare), 0.0, 0.8);
-	float a = c.a + ga * (1.0 - c.a);
-	ALBEDO = (col * c.a + lit_ink * ga * (1.0 - c.a)) / max(a, 0.001);
+	// (fix 3: "a value split, a bright rim": it read as nothing on a dark hero or a dark floor)
+	// a thin light edge just outside its painted line
+	float body = smoothstep(0.45, 0.8, c.a);
+	float dil = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float an = float(i) * 0.785398;
+		vec2 q = uv + vec2(cos(an), sin(an)) * 0.026;
+		float qin = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
+		dil = max(dil, smoothstep(0.45, 0.8, texture(pic, clamp(q, 0.0, 1.0)).a) * qin);
+	}
+	float ra = clamp(dil - body, 0.0, 1.0) * rim;
+	vec3 rc = mix(lit_ink, vec3(1.0), 0.6);
+	float a1 = ra + ga * (1.0 - ra);
+	vec3 c1 = (rc * ra + lit_ink * ga * (1.0 - ra)) / max(a1, 0.001);
+	float a = c.a + a1 * (1.0 - c.a);
+	ALBEDO = (col * c.a + c1 * a1 * (1.0 - c.a)) / max(a, 0.001);
 	ALPHA = a;
 }
 """
@@ -201,8 +216,22 @@ static func _pic_thing(tex: Texture2D, ink := Color.WHITE, phase := 0.0) -> Node
 ## In a run (Dec 13 fix 2): at most this many at once by move (a halo's wheel keeps its own),
 ## each between these sizes (about 0.8 to 1 m across, 70-100 px on a 1080 px phone), going
 ## round at least RUN_R out.
-const RUN_N := {"orbit": 4, "stand": 4, "rise": 4, "fall": 4, "wander": 4, "trail": 3, "flip": 3, "pop": 4, "swoop": 3, "swing": 3}
-const RUN_SIZE := Vector2(0.44, 0.58)   # (Dec 14 fix 2: bigger, now there are fewer)
+## Re-score 2 fix 3 ("cap charm size at about 35-40% of hero height and at most 3 charms;
+## keep them behind or above the hero, out of the forward tiles, never over the body"):
+## three at most, a third smaller, and in a fight they keep to a band behind and above the
+## hero (RUN_BACK): the ones that stand fan out behind, the ones that travel fade away as they
+## come round in front instead of dipping across the body to the belt.
+const RUN_N := {"orbit": 3, "stand": 3, "rise": 3, "fall": 3, "wander": 3, "trail": 3, "flip": 3, "pop": 3, "swoop": 3, "swing": 3}
+const RUN_SIZE := Vector2(0.32, 0.4)   # (re-score 2 fix 3: was 0.44-0.58, half the hero's height and more)
+const RUN_BACK := 0.75   # (a formation behind the hero: this far round each way from straight behind)
+const RUN_BACK_UP := 0.6   # (and this much higher: an arc over the head and shoulders, not at the sides like HUD icons)
+## A single halo thing (the Sunguard's sun, the Silver Moon) in a fight: its middle this high on
+## the screen (m along the screen's up, from the feet) and this far behind, clear of any head.
+const HALO_SCREEN := 2.4
+const HALO_RUN_BACK := 0.95
+## The fight camera's up along the screen, in the hero's frame (52 degrees down): a halo stands
+## in this plane, square to the camera, and not upright (from above, upright, it was a sliver).
+const SCREEN_UP := Vector2(0.616, 0.788)   # (UP part, away-from-camera part)
 const RUN_K := 2.4
 const RUN_R := 1.15
 ## A halo in a run stands higher and further back, over the head (as the charm did: run_lift).
@@ -296,6 +325,12 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 			radius = float(c.get("r", 0.85)) * 1.3
 			height += float(c.get("run_lift", RUN_LIFT))
 			_halo_back = HALO_BACK + 0.25 + float(c.get("back", 0.0))
+			if n == 1:
+				# (re-score 2 fix 3: "the sun is a sticker parked on the helmet, an orange pom-pom
+				# on the hat": up and back, its middle well over the head on the screen, smaller)
+				size = float(c.get("s", 0.3)) * SIZE_K * 0.75
+				_halo_back = HALO_RUN_BACK + 0.5 * float(c.get("back", 0.0))
+				height = (HALO_SCREEN - SCREEN_UP.y * _halo_back) / SCREEN_UP.x
 		elif mv == "circlet":
 			# (wider than the head and a little higher, the things not much bigger: seen from
 			# above, a ring of big ones covered the hero's whole head)
@@ -645,16 +680,18 @@ func _pos(it: Array, t: float, tc: Vector3) -> Array:
 			var rr := r * (1.0 + 0.25 * life)
 			at = Vector3(cos(a) * rr, 0.1 + h * life, sin(a) * rr)
 			k = sin(PI * life) * (0.7 + 0.3 * sin(PI * life))
-		3:   # stand: a ring round the hero, breathing
-			at = Vector3(cos(ph) * r, h + 0.06 * sin(t * 2.0 + ph * 3.0), sin(ph) * r)
+		3:   # stand: a ring round the hero, breathing (in a fight a fan behind them: fix 3)
+			var sa := behind + u * RUN_BACK if _lean > 0.0 else ph
+			at = Vector3(cos(sa) * r, h + (RUN_BACK_UP if _lean > 0.0 else 0.0) + 0.06 * sin(t * 2.0 + ph * 3.0), sin(sa) * r)
 			k = 1.0 + 0.12 * sin(t * absf(v) * 3.0 + ph * 5.0)
 		4:   # wander: round and up and down, never quite the same way twice
 			var a := t * v * 0.6 + ph + 0.5 * sin(t * 0.9 + ph * 2.0)
 			var rr := r * (0.85 + 0.2 * sin(t * 1.3 + ph * 3.0))
 			at = Vector3(cos(a) * rr, h + 0.45 * sin(t * 1.1 + ph * 4.0), sin(a) * rr)
-		5:   # halo: an upright ring behind the head, facing us
+		5:   # halo: an upright ring behind the head, facing us (in a fight square to the camera)
 			var a := t * v * 0.25 + ph
-			at = Vector3(0.0, h, 0.0) - tc * _halo_back + (right * cos(a) + Vector3.UP * sin(a)) * r
+			var upv := Vector3.UP if _lean <= 0.0 else Vector3.UP * SCREEN_UP.x - tc * SCREEN_UP.y
+			at = Vector3(0.0, h, 0.0) - tc * _halo_back + (right * cos(a) + upv * sin(a)) * r
 			k = 1.0 + 0.06 * sin(t * 2.0 + ph * 3.0)
 		6:   # trail: a fan riding behind the shoulders, the middle one highest, swaying
 			var lift := 1.0 - absf(u)
@@ -668,8 +705,8 @@ func _pos(it: Array, t: float, tc: Vector3) -> Array:
 			else:   # (on the pedestal, seen level, tipped back a little: a ring, not a row of things)
 				at.y -= Vector2(at.x, at.z).dot(Vector2(tc.x, tc.z)) * 0.32
 		8:   # flip: at the sides and behind, each turning over in its turn
-			var a := behind + u * 1.75 + 0.12 * sin(t * 0.4 + ph)
-			at = Vector3(cos(a) * r, h + 0.06 * sin(t * 1.8 + ph * 4.0), sin(a) * r)
+			var a := behind + u * (RUN_BACK if _lean > 0.0 else 1.75) + 0.12 * sin(t * 0.4 + ph)
+			at = Vector3(cos(a) * r, h + (RUN_BACK_UP if _lean > 0.0 else 0.0) + 0.06 * sin(t * 1.8 + ph * 4.0), sin(a) * r)
 			var cyc := t * 0.42 * absf(v) + float(i) / float(maxi(n, 1))
 			var f := smoothstep(0.0, 0.22, fposmod(cyc, 1.0))
 			if _roll_flip:
@@ -683,7 +720,7 @@ func _pos(it: Array, t: float, tc: Vector3) -> Array:
 			var sd := floorf(cyc) * 12.9898 + float(i) * 78.233
 			var r1 := fposmod(sin(sd) * 43758.5453, 1.0)
 			var r2 := fposmod(sin(sd * 1.7 + 3.1) * 24634.6345, 1.0)
-			var a := behind + (r1 * 2.0 - 1.0) * 1.9
+			var a := behind + (r1 * 2.0 - 1.0) * (1.4 if _lean > 0.0 else 1.9)
 			var rr := r * (0.85 + 0.3 * r2)
 			at = Vector3(cos(a) * rr, h + (r2 - 0.5) * 0.55, sin(a) * rr)
 			k = smoothstep(0.0, 0.1, f) * (1.0 + 0.35 * (1.0 - smoothstep(0.1, 0.25, f)) * smoothstep(0.0, 0.1, f)) * (1.0 - smoothstep(0.72, 0.95, f))
@@ -706,6 +743,17 @@ func _pos(it: Array, t: float, tc: Vector3) -> Array:
 		_:   # orbit
 			var a := t * v + ph
 			at = Vector3(cos(a) * r, h + 0.1 * sin(t * 1.9 + ph * 3.0), sin(a) * r)
+	if _lean > 0.0:
+		# (re-score 2 fix 3) in a fight: nothing over the body or the tiles in front of the
+		# hero. The ones that go round fade as they come round in front, and come back behind;
+		# the ones that wander or orbit ride a little higher, round the head.
+		if _move in [0, 1, 2, 4, 10]:
+			var fw := Vector2(at.x, at.z)
+			if fw.length() > 0.01:
+				k *= 1.0 - 0.94 * smoothstep(0.1, 0.7, fw.normalized().dot(Vector2(tc.x, tc.z)))
+			if _move in [0, 4]:
+				at.y += 0.2
+		return [at, k, roll, yaw, top]
 	# in front of the face? under it, or away (see FACE_Y). (Halos, trails and circlets are
 	# placed clear of it already.)
 	var front := smoothstep(0.0, 0.7, Vector2(at.x, at.z).normalized().dot(Vector2(tc.x, tc.z)))

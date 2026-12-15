@@ -396,13 +396,16 @@ static func crown(k: float) -> Node3D:
 static func storm_cloud(k: float, stage: bool) -> Node3D:
 	var root := Piece.new()
 	root.name = "PieceStorm"
-	root.position = Vector3(0.0, 2.0, 0.35) if stage else Vector3(0.0, 2.85, -0.7)   # (on the pedestal behind the head, its lumps round it: higher, the Style window's top cut it off. In a run back and up, a gap of sky under it: lower it sat on the helmet like a dark hat)
+	# (re-score 2 fix 3, "a tiny grey lump on the helmet, a dirty smudge; double it, float it
+	# higher toward the camera, a white-lilac rim": in a run wider and flatter, high over and
+	# behind the head on the screen, clear of the helmet, a thicker white-lilac rim)
+	root.position = Vector3(0.0, 2.0, 0.35) if stage else Vector3(0.0, 2.75, -0.85)   # (on the pedestal behind the head, its lumps round it: higher, the Style window's top cut it off. In a run back and up, a gap of sky under it: lower it sat on the helmet like a dark hat)
 	root.spin = 0.18
 	root.bob = 0.05
 	var body := Node3D.new()
-	body.scale = Vector3.ONE * k
+	body.scale = Vector3.ONE * k if stage else Vector3(1.4, 1.1, 1.4) * k
 	root.add_child(body)
-	var slate := _mat(Color(0.2, 0.22, 0.3), 0.12, 0.0, 0.9, Color(0.75, 0.88, 1.0), 0.022)   # (dark slate: lighter, it was the lilac puff again)
+	var slate := _mat(Color(0.2, 0.22, 0.3), 0.12, 0.0, 0.9, Color(0.75, 0.88, 1.0) if stage else Color(0.9, 0.86, 1.0), 0.022 if stage else 0.034)   # (dark slate: lighter, it was the lilac puff again)
 	var deep := _mat(Color(0.1, 0.11, 0.16), 0.06, 0.0, 0.9, Color(0.04, 0.05, 0.08), 0.016)
 	var ball := SphereMesh.new()
 	ball.radius = 0.5
@@ -433,6 +436,13 @@ static func laurel_wreath(k: float) -> Node3D:
 	root.scale = Vector3.ONE * k
 	if k <= 1.0:
 		root.rotation.x = deg_to_rad(-22.0)   # (on the pedestal its back raised to the camera: level, it was a thin gold line, a nest on the hood)
+	else:
+		# (re-score 2 fix 3: "from the top camera the wreath is a thin gold scribble on the
+		# hair; twice as thick, tilted toward the camera, floating above the head") in a run
+		# bigger, up and a little back, its back raised so it faces the fight camera
+		root.position = Vector3(0.0, 2.7, -0.3)
+		root.scale = Vector3.ONE * k * 1.35
+		root.rotation.x = deg_to_rad(35.0)
 	var turn := Piece.new()
 	turn.spin = 0.2
 	root.add_child(turn)
@@ -482,10 +492,23 @@ static func shadow_crown(k: float) -> Node3D:
 	root.position.y = 2.02 if k <= 1.0 else 2.12
 	root.spin = 0.35
 	root.bob = 0.04
-	var body := Node3D.new()
+	var body := Piece.new()   # (in a run it turns, under the tilt: turning the tilted root wobbled it)
 	body.scale = Vector3.ONE * k * 1.05
 	root.add_child(body)
-	var black := _mat(Color(0.09, 0.06, 0.13), 0.12, 0.4, 0.35, Color(1.0, 0.76, 0.26), 0.016)
+	var run := k > 1.0
+	if run:
+		root.spin = 0.0
+		body.spin = 0.35
+		# (re-score 2 fix 3: "a dark crown on a blue hood disappears at phone size; violet rim
+		# glow, 1.3x") in a run bigger, lifted off the hood and tipped to the camera, its edge
+		# thicker and its black lit violet
+		root.position = Vector3(0.0, 2.5, -0.25)
+		root.rotation.x = deg_to_rad(30.0)
+		body.scale = Vector3.ONE * k * 1.38
+	var black := _mat(Color(0.09, 0.06, 0.13), 0.12, 0.4, 0.35, Color(1.0, 0.76, 0.26), 0.024 if run else 0.016)
+	if run:
+		black.emission = Color(0.42, 0.18, 0.8)
+		black.emission_energy_multiplier = 0.4
 	var band := CylinderMesh.new()
 	band.top_radius = 0.34
 	band.bottom_radius = 0.3
