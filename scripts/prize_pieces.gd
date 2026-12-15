@@ -1035,7 +1035,10 @@ static func shadow_crown(k: float) -> Node3D:
 		root.position = Vector3(0.0, 2.5, -0.25)
 		root.rotation.x = deg_to_rad(30.0)
 		body.scale = Vector3.ONE * k * 1.38
-	var black := _mat(Color(0.09, 0.06, 0.13), 0.12, 0.4, 0.35, Color(1.0, 0.76, 0.26), 0.024 if run else 0.016)
+		# (re-score 3 fix 1, the critics: "a spiked dog collar on the hood", "a dark star-shaped
+		# hole"; "float it above the hood, gold-tipped"): a head higher, its points gold
+		root.position = Vector3(0.0, 2.95, -0.4)
+	var black := _mat(Color(0.09, 0.06, 0.13), 0.12, 0.4, 0.35, Color(1.0, 0.76, 0.26), 0.034 if run else 0.016)
 	if run:
 		black.emission = Color(0.42, 0.18, 0.8)
 		black.emission_energy_multiplier = 0.4
@@ -1066,6 +1069,9 @@ static func shadow_crown(k: float) -> Node3D:
 		_blade(body, _prism(0.17, tall, 0.05), black, d * 0.33 + Vector3(0, 0.04, 0), lean, d)
 		if i % 2 == 0:
 			_mi(body, g, gem, d * 0.345 + Vector3(0, -0.01, 0))
+		if run:   # (re-score 3: a gold point on each spike)
+			var tip := _mi(body, g, gem, d * 0.33 + Vector3(0, 0.04, 0) + lean * tall * 0.95)
+			tip.scale = Vector3.ONE * 0.8
 	root.add_child(_smoke(0.32 * k))
 	return root
 

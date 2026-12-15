@@ -23,10 +23,10 @@ const MOTIF_THINGS := {
 	"storm": {"form": "cloud", "move": "orbit", "n": 3, "r": 0.95, "h": 1.75, "s": 0.46, "v": 0.5},
 	"sun": {"form": "sun", "move": "orbit", "n": 4, "r": 0.95, "h": 1.2, "s": 0.38, "v": 0.8, "spin": 0.15},
 	"snow": {"form": "flake", "move": "fall", "n": 8, "r": 0.8, "h": 2.2, "s": 0.3, "v": 0.8, "spin": 0.25},
-	"bubbles": {"form": "bubble", "move": "rise", "n": 6, "run_n": 5, "run_s": 0.62, "r": 0.78, "h": 2.2, "s": 0.5, "v": 0.8},   # (re-score 2 fix 5: bigger, a rainbow skin, and they pop)
+	"bubbles": {"form": "bubble", "move": "rise", "n": 6, "run_n": 5, "run_s": 0.74, "r": 0.78, "h": 2.2, "s": 0.5, "v": 0.8},   # (re-score 2 fix 5: bigger, a rainbow skin, and they pop)
 	# (re-score 2 fix 5, the critics: "huge golden winged bells read as coins and loot, the
 	# same as Golden Souls"; "fireflies are small: many tiny blinking points with faint trails")
-	"fireflies": {"form": "glow", "move": "wander", "n": 12, "run_n": 10, "run_s": 0.14, "r": 0.95, "h": 1.15, "s": 0.16, "v": 0.6},
+	"fireflies": {"form": "glow", "run_form": "firefly", "move": "wander", "n": 12, "run_n": 6, "run_s": 0.42, "r": 0.95, "h": 1.15, "s": 0.16, "v": 0.6},
 }
 const MOVES := ["orbit", "fall", "rise", "stand", "wander", "halo", "trail", "circlet", "flip", "pop", "swoop", "swing"]
 ## Dec 14 re-score fix 2 (all 8 critics: "one template: 5-8 flat stickers orbiting at one
@@ -74,6 +74,8 @@ const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield
 ## (Dec 14 fix 2: the spike's roll had the wrong sign and laid it on its side: Shadow King's
 ## "grey pods" in the re-score. Feathers keep drifting on their sides, as feathers do.)
 const PIC_ROLL := {"spike": 0.75, "feather": -0.6}
+## (re-score 3) pictures drawn darker in a fight: the iron keys "read as cream bones"
+const PIC_SHADE := {"iron_key": 0.72}
 static var _pics := {}
 static var _pic_shader: Shader
 ## Re-score 2 fix 2 (all 8 critics: "flat painted stickers with thick black outlines: no
@@ -126,6 +128,8 @@ uniform float phase = 0.0;
 uniform float flare = 0.0;
 uniform float glow = 0.5;
 uniform float rim = 0.85;
+uniform float backing = 0.0;
+uniform float shade = 1.0;   // (a picture too light in a fight's light: PIC_SHADE)   // (re-score 3 fix 1: a dark backing in a fight, so gold and white hold on the warm candlelit floors)
 
 vec2 turn(vec2 p, float a) { float c = cos(a); float s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 
@@ -169,8 +173,8 @@ void fragment() {
 	}
 	vec3 lit_ink = ink.rgb;
 	// its core, lit from inside
-	float core = smoothstep(0.7, 1.0, textureLod(pic, clamp(uv, 0.0, 1.0), 3.5).a) * inside;
-	vec3 col = c.rgb * (1.0 + 0.12 * pulse + 0.5 * flare) + lit_ink * core * (0.14 + 0.12 * pulse + 0.45 * flare);
+	float core = smoothstep(0.7, 1.0, textureLod(pic, clamp(uv, 0.0, 1.0), 3.5).a) * inside * (1.0 - 0.6 * backing);
+	vec3 col = c.rgb * shade * (1.0 + 0.12 * pulse + 0.5 * flare) + lit_ink * core * (0.14 + 0.12 * pulse + 0.45 * flare);
 	// now and then a band of light sweeps across it
 	float cyc = fract(t * 0.23 + phase * 0.37);
 	float s = mix(-0.8, 0.8, cyc / 0.16);
@@ -187,13 +191,25 @@ void fragment() {
 		float qin = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
 		dil = max(dil, smoothstep(0.45, 0.8, texture(pic, clamp(q, 0.0, 1.0)).a) * qin);
 	}
-	float ra = clamp(dil - body, 0.0, 1.0) * rim;
+	float ra = clamp(dil - body, 0.0, 1.0) * rim * (1.0 - 0.6 * backing);   // (re-score 3: over the dark backing a light edge made iron keys read as cream bones)
 	vec3 rc = mix(lit_ink, vec3(1.0), 0.6);
-	float a1 = ra + ga * (1.0 - ra);
-	vec3 c1 = (rc * ra + lit_ink * ga * (1.0 - ra)) / max(a1, 0.001);
-	float a = c.a + a1 * (1.0 - c.a);
-	ALBEDO = (col * c.a + c1 * a1 * (1.0 - c.a)) / max(a, 0.001);
-	ALPHA = a;
+	// (re-score 3) under it all, a dark backing in its own shape, a little bigger (the hero's own dark line)
+	vec2 bp = p * 0.8 + 0.5;
+	float bk = 0.0;
+	if (backing > 0.0 && bp.x > -0.02 && bp.x < 1.02 && bp.y > -0.02 && bp.y < 1.02) {
+		bk = clamp(textureLod(pic, clamp(bp, 0.0, 1.0), 2.6).a * 1.8, 0.0, 1.0) * backing;
+	}
+	vec3 acc = mix(vec3(0.05, 0.04, 0.08), lit_ink * 0.12, 0.35) * bk;
+	float aa = bk;
+	ga *= 1.0 - 0.45 * backing;
+	acc = lit_ink * ga + acc * (1.0 - ga);
+	aa = ga + aa * (1.0 - ga);
+	acc = rc * ra + acc * (1.0 - ra);
+	aa = ra + aa * (1.0 - ra);
+	acc = col * c.a + acc * (1.0 - c.a);
+	aa = c.a + aa * (1.0 - c.a);
+	ALBEDO = acc / max(aa, 0.001);
+	ALPHA = aa;
 }
 """
 
@@ -244,9 +260,15 @@ static func _pic_thing(tex: Texture2D, ink := Color.WHITE, phase := 0.0) -> Node
 ## hero (RUN_BACK): the ones that stand fan out behind, the ones that travel fade away as they
 ## come round in front instead of dipping across the body to the belt.
 const RUN_N := {"orbit": 3, "stand": 3, "rise": 3, "fall": 3, "wander": 3, "trail": 3, "flip": 3, "pop": 3, "swoop": 3, "swing": 3}
-const RUN_SIZE := Vector2(0.32, 0.4)   # (re-score 2 fix 3: was 0.44-0.58, half the hero's height and more)
+const RUN_SIZE := Vector2(0.5, 0.64)   # (re-score 2 fix 3 cut it to 0.32-0.4, a fifth of the hero: re-score 3, all 8 critics: "a speck", "one small key reads as a dropped pickup")
 const RUN_BACK := 0.75   # (a formation behind the hero: this far round each way from straight behind)
 const RUN_BACK_UP := 0.6   # (and this much higher: an arc over the head and shoulders, not at the sides like HUD icons)
+## Re-score 3 fix 1: the ones that go round (orbit, fall, rise, wander, swoop) faded right out
+## as they came round in front, so of three keys one was ever seen. In a fight they now sway
+## to and fro across the back instead, this far each way from straight behind, and the ones
+## that were coming round in front ride over the head (RUN_OVER m higher), all of them seen.
+const RUN_ARC := 1.2
+const RUN_OVER := 0.5
 ## A single halo thing (the Sunguard's sun, the Silver Moon) in a fight: its middle this high on
 ## the screen (m along the screen's up, from the feet) and this far behind, clear of any head.
 const HALO_SCREEN := 2.4
@@ -333,6 +355,8 @@ static func make(aura: Dictionary, scale := 1.0, run := false) -> AuraThings:
 
 func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) -> void:
 	var form := str(c.get("form", "star4"))
+	if run and c.has("run_form"):   # (re-score 3: fireflies in a fight are bugs with lit tails, not lone dots of light)
+		form = str(c.run_form)
 	_move = maxi(0, MOVES.find(str(c.get("move", "orbit"))))
 	_halo_back = HALO_BACK + float(c.get("back", 0.0))   # (Dec 14 fix 4: the Blood Moon stands further back, off the hat)
 	_spin = float(c.get("spin", 0.0))
@@ -355,9 +379,11 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 			if n == 1:
 				# (re-score 2 fix 3: "the sun is a sticker parked on the helmet, an orange pom-pom
 				# on the hat": up and back, its middle well over the head on the screen, smaller)
-				size = float(c.get("s", 0.3)) * SIZE_K * 0.75
+				# (re-score 3: the Sunguard's sun at 0.75 was "a small sun sticker, a buff icon":
+				# its own size and height, run_k and run_screen; the moons kept theirs)
+				size = float(c.get("s", 0.3)) * SIZE_K * float(c.get("run_k", 0.75))
 				_halo_back = HALO_RUN_BACK + 0.5 * float(c.get("back", 0.0))
-				height = (HALO_SCREEN - SCREEN_UP.y * _halo_back) / SCREEN_UP.x
+				height = (float(c.get("run_screen", HALO_SCREEN)) - SCREEN_UP.y * _halo_back) / SCREEN_UP.x
 		elif mv == "circlet":
 			# (wider than the head and a little higher, the things not much bigger: seen from
 			# above, a ring of big ones covered the hero's whole head)
@@ -392,13 +418,16 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 			# and not a sticker (a painted one glows in its own shape: PIC_CODE)
 			var glow := MeshInstance3D.new()
 			glow.mesh = _soft_quad()
-			glow.material_override = _soft_mat(Color(_bright(ink), 0.42))
-			glow.scale = Vector3.ONE * size * 2.3
+			glow.material_override = _soft_mat(Color(_bright(ink), 0.42 if not run else 0.28))
+			glow.scale = Vector3.ONE * size * (2.3 if not run else 1.6)   # (re-score 3: at the bigger size a white glow made swords into "white clouds")
 			glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			holder.add_child(glow)
 		var thing := _pic_thing(tex, ink, fmod(i * 0.618 + 0.11, 1.0)) if tex != null else _thing(form, ink, ink2)
 		if tex != null:
 			_mats.append((thing.get_node("Pic") as MeshInstance3D).material_override)
+			if run:
+				(_mats[-1] as ShaderMaterial).set_shader_parameter("backing", 0.7)
+				(_mats[-1] as ShaderMaterial).set_shader_parameter("shade", float(PIC_SHADE.get(tex.resource_path.get_file().get_basename(), 1.0)))
 		thing.scale = Vector3.ONE * size * (1.0 if tex != null else float(FORM_K.get(form, 1.0)))
 		holder.add_child(thing)
 		var jitter := 0.5 if even else fmod(i * 0.618, 1.0)
@@ -833,9 +862,17 @@ func _pos(it: Array, t: float, tc: Vector3) -> Array:
 		# hero. The ones that go round fade as they come round in front, and come back behind;
 		# the ones that wander or orbit ride a little higher, round the head.
 		if _move in [0, 1, 2, 4, 10]:
+			# (re-score 3 fix 1: to and fro across the back, RUN_ARC; not round and faded out)
 			var fw := Vector2(at.x, at.z)
-			if fw.length() > 0.01:
-				k *= 1.0 - 0.94 * smoothstep(0.1, 0.7, fw.normalized().dot(Vector2(tc.x, tc.z)))
+			var hr := fw.length()
+			if hr > 0.01:
+				var rel := wrapf(atan2(at.z, at.x) - behind, -PI, PI)
+				var over := 0.5 - 0.5 * cos(rel)   # (0 behind .. 1 where it would have been in front)
+				var na := behind + RUN_ARC * sin(rel)
+				hr *= 1.0 - 0.3 * over
+				at.x = cos(na) * hr
+				at.z = sin(na) * hr
+				at.y += RUN_OVER * over
 			if _move in [0, 4]:
 				at.y += 0.2
 		return [at, k, roll, yaw, top]
@@ -1094,12 +1131,12 @@ func _thing(form: String, ink: Color, ink2: Color) -> Node3D:
 		"star5":
 			root.add_child(_slab(_star(5, 0.4, 0.92), 0.16, main, 0.28))
 		"sword":   # a point up (a tilt of PI stands it point down)
-			var steel := _solid(_bright(ink).lerp(Color(0.9, 0.94, 1.0), 0.45), 0.35, 0.35, 0.22)   # (bright: a dark steel read as grey sticks)
+			var steel := _solid(_bright(ink).lerp(Color(0.32, 0.5, 0.86), 0.3), 0.14, 0.5, 0.25)   # (bright: a dark steel read as grey sticks; re-score 3: less white, "white swords read as bones")
 			root.add_child(_slab(PackedVector2Array([Vector2(-0.08, -0.3), Vector2(0.08, -0.3), Vector2(0.08, 0.72),
 					Vector2(0.0, 0.95), Vector2(-0.08, 0.72)]), 0.05, steel, 0.04))
-			_mesh(root, _block(Vector3(0.48, 0.08, 0.1)), main, Vector3(0, -0.32, 0))
-			_mesh(root, _rod(0.045, 0.045, 0.3), dark, Vector3(0, -0.5, 0))
-			_mesh(root, _ball(0.08, 10), main, Vector3(0, -0.68, 0))
+			_mesh(root, _block(Vector3(0.56, 0.1, 0.12)), gold, Vector3(0, -0.32, 0))   # (re-score 3: gold guard and pommel; all white "read as bones")
+			_mesh(root, _rod(0.05, 0.05, 0.3), dark, Vector3(0, -0.5, 0))
+			_mesh(root, _ball(0.1, 10), gold, Vector3(0, -0.68, 0))
 		"shield":   # a heater shield, its cross on it
 			var sh := PackedVector2Array([Vector2(-0.55, 0.6), Vector2(0.55, 0.6), Vector2(0.55, 0.15)])
 			for i in 9:

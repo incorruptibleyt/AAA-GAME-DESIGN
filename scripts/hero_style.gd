@@ -199,10 +199,10 @@ const AURAS := {
 	"knight": {
 		# (40-critic review of 759, fix 3: "Sunguard = Sunflare", both four little suns going
 		# round: his is one great sun rising behind his helmet, turning slowly, a halo)
-		"sunguard": {"name": "Sunguard", "level": 8, "shell": 0, "ink": Color(1.0, 0.64, 0.16), "spark": Color(1.0, 0.8, 0.4), "charm": {"form": "sun", "move": "halo", "n": 1, "r": 0.0, "h": 1.85, "s": 0.92, "v": 1.0, "spin": 0.05, "run_lift": 0.5}},
+		"sunguard": {"name": "Sunguard", "level": 8, "shell": 0, "ink": Color(1.0, 0.64, 0.16), "spark": Color(1.0, 0.8, 0.4), "charm": {"form": "sun", "move": "halo", "n": 1, "r": 0.0, "h": 1.85, "s": 0.92, "v": 1.0, "spin": 0.05, "run_lift": 0.5, "run_k": 1.15, "run_screen": 2.65}},
 		"stormplate": {"name": "Polestar", "level": 9, "shell": 3, "ink": Color(0.3, 0.64, 1.0), "spark": Color(0.36, 0.58, 1.0), "motif": "wisps", "piece": "pole_star", "charm": {}},   # (re-score 2 repair: the Knight's white four-point motes round it "look exactly like hit sparkles": soft blue motes)
 			   # (Dec 14 fix 5: one great north star over the head, three small ones round; "loose gems, Arcane Frost's shards")
-		"paladin": {"name": "Paladin", "level": 10, "shell": 4, "ink": Color(0.9, 0.94, 1.0), "ink2": Color(0.6, 0.78, 1.0), "spark": Color(0.9, 0.95, 1.0), "charm": {"form": "sword", "move": "stand", "n": 4, "r": 0.95, "h": 0.7, "s": 0.54, "v": 1.0, "tilt": 3.14159}},
+		"paladin": {"name": "Paladin", "level": 10, "shell": 4, "ink": Color(0.55, 0.76, 1.0), "ink2": Color(1.0, 0.8, 0.34), "spark": Color(0.8, 0.9, 1.0), "charm": {"form": "sword", "move": "stand", "n": 4, "r": 0.95, "h": 0.7, "s": 0.54, "v": 1.0, "tilt": 3.14159}},
 		"dawnshield": {"name": "Dawnshield", "level": 15, "shell": 2, "ink": Color(0.85, 0.97, 1.0), "ink2": Color(0.4, 0.75, 1.0), "spark": Color(0.85, 0.95, 1.0), "charm": {"form": "shield", "move": "flip", "n": 3, "r": 0.92, "h": 1.0, "s": 0.48, "v": 0.9}},
 		"lionheart": {"name": "Lionheart", "level": 20, "shell": 1, "ink": Color(1.0, 0.58, 0.12), "ink2": Color(1.0, 0.93, 0.62), "shine": true, "spark": Color(1.0, 0.82, 0.4), "motif": "mane"},
 	},
@@ -225,7 +225,7 @@ const AURAS := {
 	# v729: the Warden's, keys and links and locks.
 	"warden": {
 		"turnkey": {"name": "Turnkey", "level": 8, "shell": 3, "ink": Color(0.95, 0.52, 0.26), "spark": Color(1.0, 0.72, 0.5), "charm": {"form": "key", "pic": "iron_key", "move": "orbit", "n": 3, "r": 0.92, "h": 1.15, "s": 0.46, "v": 0.9, "rock": 0.35}},   # (re-score 2 fix 5: "gold keys sit in coin colour": iron keys with copper bits, a copper glow)
-		"shackle": {"name": "Shackle", "level": 9, "shell": 4, "ink": Color(0.62, 0.4, 1.0), "spark": Color(0.8, 0.68, 1.0), "charm": {"form": "link", "move": "rise", "n": 5, "r": 0.72, "h": 1.9, "s": 0.38, "v": 1.1, "spin": 0.4}},
+		"shackle": {"name": "Shackle", "level": 9, "shell": 4, "ink": Color(0.48, 0.52, 1.0), "spark": Color(0.74, 0.78, 1.0), "charm": {"form": "link", "move": "rise", "n": 5, "r": 0.72, "h": 1.9, "s": 0.38, "v": 1.1, "spin": 0.4}},
 		"lockdown": {"name": "Lockdown", "level": 10, "shell": 1, "ink": Color(0.55, 0.85, 1.0), "ink2": Color(0.85, 0.92, 1.0), "spark": Color(0.8, 0.92, 1.0), "charm": {"form": "padlock", "pic": "steel_lock", "move": "swing", "n": 3, "r": 0.62, "h": 0.75, "s": 0.44, "v": 1.0}},   # (re-score 2 fix 5: steel, not gold)
 		"grapple": {"name": "Grapple", "level": 15, "shell": 2, "ink": Color(0.7, 0.8, 0.92), "ink2": Color(0.25, 0.85, 0.8), "spark": Color(0.85, 0.93, 1.0), "charm": {"form": "hook", "move": "fall", "n": 4, "r": 0.82, "h": 2.2, "s": 0.42, "v": 1.2}},
 		"gaoler": {"name": "Gaoler", "level": 20, "shell": 0, "ink": Color(1.0, 0.66, 0.25), "ink2": Color(1.0, 0.9, 0.6), "shine": true, "spark": Color(1.0, 0.85, 0.5), "motif": "gaol"},
@@ -921,10 +921,35 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 ## (Dec 14 aura re-score fix 3) The ring at the hero's feet, [colour, second colour or null]:
 ## the Glow's, or with no Glow worn, the aura's own. The critics read that ring as the aura's
 ## ("tint the floor ring blue", "green charms on the green ring"), and it was the hero's colour.
+## (Re-score 3 fix 1, the critics: "the ring is the same gold the Knight has with no aura on:
+## it looks like nothing is equipped"; Lucky Clover on the Barbarian's green, Lockdown on the
+## Warden's teal.) An aura's ring whose hue sits within RING_NEAR of the hero's own ring is
+## turned RING_AWAY from it, never into the pinks and reds that mean danger.
+const RING_NEAR := 0.1
+const RING_AWAY := 0.13
 static func feet_ring(d: Dictionary) -> Array:
 	if d.get("ring_aura", false) and d.has("aura"):
-		return [Color(d.aura.get("ring", d.aura.get("ink", d.ring))), null]
+		return [ring_apart(Color(d.aura.get("ring", d.aura.get("ink", d.ring))), Color(d.ring)), null]
 	return [Color(d.ring), d.get("ring2")]
+
+
+static func ring_apart(c: Color, own: Color) -> Color:
+	if c.s < 0.3 or own.s < 0.3:
+		return c
+	var dh := wrapf(c.h - own.h, -0.5, 0.5)
+	if absf(dh) >= RING_NEAR:
+		return c
+	var way := 1.0 if dh >= 0.0 else -1.0
+	if own.h < 0.2 and dh < 0.04:
+		way = -1.0   # (a gold, an orange or a yellow on the Knight's gold: deep orange, not a lime green)
+	var h := fposmod(own.h + RING_AWAY * way, 1.0)
+	if _danger_hue(h):
+		h = 0.05 if own.h < 0.2 else fposmod(own.h - RING_AWAY * way, 1.0)   # (a warm ring goes deep orange)
+	return Color.from_hsv(h, maxf(c.s, 0.75), maxf(c.v, 0.9), c.a)
+
+
+static func _danger_hue(h: float) -> bool:   # (magenta to red)
+	return h > 0.78 or h < 0.04
 
 
 ## An aura's colour right now (`t` in seconds): for the dash trail and the Style screen's

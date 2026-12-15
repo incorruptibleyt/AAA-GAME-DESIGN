@@ -868,6 +868,7 @@ class WispRing extends Node3D:
 ## skull bobbing on its own and facing you, with gold motes rising to it. (Dec 14 fix 4: gold
 ## soul flames at the shoulders now; skulls in a skeleton game read as the enemies.)
 class SkullHalo extends Node3D:
+	var stage := true
 	var _t := 0.0
 	var _gi := 0
 	var _flash: MeshInstance3D
@@ -920,7 +921,12 @@ class SkullHalo extends Node3D:
 				c0.y = 0.0
 				out.y = 0.0
 				if c0.length() > 0.01 and out.length() > 0.01 and float(n.get_meta("gulp", 0.0)) <= 0.0:
-					k *= 1.0 - 0.95 * smoothstep(0.2, 0.7, out.normalized().dot(c0.normalized()))
+					# (re-score 3 fix 1: in a fight they fade half, and ride up over the head, so
+					# all four are seen; gone right out, two of four were "tiny, coin-like")
+					var fr := smoothstep(0.2, 0.7, out.normalized().dot(c0.normalized()))
+					k *= 1.0 - (0.95 if stage else 0.45) * fr
+					if not stage:
+						n.position.y += 0.55 * fr
 				if to.length() > 0.01:
 					n.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis.from_scale(Vector3.ONE * maxf(k, 0.001))
 		if _flash == null:
@@ -940,6 +946,7 @@ class SkullHalo extends Node3D:
 static func skull_halo(ink: Color, ink2: Color, stage := true) -> Node3D:
 	var root := SkullHalo.new()
 	root.name = "SkullHalo"
+	root.stage = stage
 	var n := 5 if stage else 4
 	for i in n:
 		# (re-score 2 fix 5, the critics: "yellow blobs read as coins, the same as Fireflies";
@@ -952,7 +959,7 @@ static func skull_halo(ink: Color, ink2: Color, stage := true) -> Node3D:
 		sk.set_meta("home", sk.position)
 		sk.set_meta("phase", a * 1.7)
 		sk.set_meta("h", h)
-		sk.set_meta("size", 0.8 if stage else 1.15)
+		sk.set_meta("size", 0.8 if stage else 1.45)   # (re-score 3: 1.15 was "tiny")
 		root.add_child(sk)
 	return root
 
