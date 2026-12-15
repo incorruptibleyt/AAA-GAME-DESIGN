@@ -41,6 +41,8 @@ static func make(aura: Dictionary, stage: bool) -> Node3D:
 			return CometRing.make(aura, k, stage, false)
 		"crowned_comet":
 			return CometRing.make(aura, k, stage, true)
+		"grimoire":
+			return grimoire(k, stage)
 	match str(aura.get("motif", "")):
 		"mane":
 			return lion_mane(k, stage)
@@ -74,6 +76,9 @@ class Piece extends Node3D:
 	var tumble: Array[Node3D] = []
 	var pulse := 0.0   # (re-score 2 fix 4: a dash's beat, 1 and dying away: react_in)
 	var lift := 0.0   # (re-score 2 fix 4: a slow rise and fall about its own x, the Crypt King's cape)
+	var pages: Array[Node3D] = []   # (re-score 2 fix 5: the Grimoire's turning pages)
+	var runes: Array = []   # [glow, phase]: lights rising off its pages
+	var _pg := 0.0
 	var _t := 0.0
 	var _y := 0.0
 
@@ -104,6 +109,16 @@ class Piece extends Node3D:
 			var w := wings[i]
 			var beat := flap * (0.5 + 0.5 * sin(_t * 2.4)) + 0.55 * sin(PI * pulse) * pulse
 			w.rotation.z = (1.0 if i == 0 else -1.0) * beat
+		if not pages.is_empty():
+			_pg += delta * (0.32 + 2.6 * pulse)
+			for i in pages.size():
+				var e := smoothstep(0.0, 1.0, clampf(fposmod(_pg + float(i) / pages.size(), 1.0) * 1.6 - 0.3, 0.0, 1.0))
+				pages[i].rotation.y = lerpf(0.3, -PI - 0.3, e)   # (over the front, toward us: right to left)
+		for r in runes:
+			var q := fposmod(_t * 0.42 + float(r[1]), 1.0)
+			var n := r[0] as Node3D
+			n.position = Vector3(0.3 * sin(float(r[1]) * 9.0 + _t * 0.8) * (0.4 + q), 0.05 + 0.75 * q, 0.12 + 0.1 * q)
+			n.scale = Vector3.ONE * maxf(0.13 * sin(PI * q), 0.001)
 		for i in tumble.size():
 			var r := tumble[i]
 			r.rotation.x += delta * (0.9 + 0.3 * i)
@@ -881,7 +896,7 @@ static func react_in(host: Node, kind: String, at := Vector3.ZERO) -> bool:
 			var m := host.find_child("PrizeMane", true, false)
 			if m != null:
 				mane_flare(m.get_parent())
-			for nm in ["PrizeWings", "Hang"]:
+			for nm in ["PrizeWings", "Hang", "PrizeGrimoire"]:   # (the Grimoire's pages riffle)
 				var p := host.find_child(nm, true, false) as Piece
 				if p != null:
 					p.pulse = 1.0
@@ -1506,3 +1521,91 @@ class CometRing extends Node3D:
 				prev_r = r
 				prev_c = col
 		_im.surface_end()
+
+
+# ---------------------------------------------------------------- re-score 2, fix 5
+## Grimoire (the Specialist Feat): the critics, "closed blue books read as UI cards or tiles,
+## the same orbit as the Hourglass"; "one big open tome floating behind the head, its pages
+## flapping, glowing runes rising off it". A great spellbook lies open in the air, blue leather
+## and gold corners, its pages turning over one by one (riffling on a dash), a rune glowing on
+## the page and little lights rising off it.
+static func grimoire(k: float, stage := true) -> Node3D:
+	var root := Piece.new()
+	root.name = "PrizeGrimoire"
+	root.bob = 0.05
+	root.bob_speed = 1.3
+	var frame := Node3D.new()   # (its pages face the frame's +z)
+	root.add_child(frame)
+	if stage:
+		root.face = true
+		root.position.y = 1.5
+		frame.position = Vector3(0.45, 0.12, 0.05)   # (beside the head, up over the shoulder: behind it the head hid it; at 0.6 the Fold cut it)
+		frame.rotation = Vector3(deg_to_rad(-8.0), PI + 0.4, deg_to_rad(-10.0))   # (turned a little: seen square on, it was a white sheet)
+	else:
+		root.position = Vector3(-0.15, 2.45, -0.78)   # (over and behind the head, up the screen)
+		frame.rotation = Vector3(deg_to_rad(-40.0), 0.0, deg_to_rad(8.0))   # (open to the fight camera, a little tipped so it reads as a thick book, not a sheet)
+	frame.scale = Vector3.ONE * k * (0.9 if stage else 1.3)
+	var leather := _mat(Color(0.14, 0.24, 0.62), 0.25, 0.1, 0.6, Color(0.02, 0.03, 0.08), 0.016)
+	var gold := _mat(Color(1.0, 0.8, 0.34), 0.4, 0.8, 0.35, Color(0.2, 0.1, 0.02), 0.01)
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = Color(0.92, 0.84, 0.64)
+	paper.emission_enabled = true
+	paper.emission = Color(0.5, 0.6, 0.72)
+	paper.emission_energy_multiplier = 0.22
+	paper.roughness = 0.9
+	paper.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color = Color(0.12, 0.2, 0.5)
+	var rune := StandardMaterial3D.new()
+	rune.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rune.albedo_color = Color(0.45, 0.88, 1.0)
+	var spine := _mi(frame, _box(Vector3(0.07, 0.58, 0.07)), leather, Vector3(0, 0, -0.02))
+	spine.name = "Spine"
+	for side in [-1.0, 1.0]:
+		var half := Node3D.new()
+		half.rotation.y = 0.38 * side   # (each half lies a little back: open toward us)
+		frame.add_child(half)
+		_mi(half, _box(Vector3(0.44, 0.58, 0.05)), leather, Vector3(0.22 * side, 0, -0.01))   # (a broad blue border round the pages, so it reads as a bound spell book)
+		for cy in [-1.0, 1.0]:   # (gold corners)
+			_mi(half, _box(Vector3(0.09, 0.09, 0.06)), gold, Vector3(0.4 * side, 0.25 * cy, 0.004))
+		_mi(half, _box(Vector3(0.32, 0.44, 0.05)), paper, Vector3(0.17 * side, 0, 0.04))
+		for row in 4:   # (lines of writing)
+			_mi(half, _box(Vector3(0.2 - 0.03 * (row % 2), 0.014, 0.004)), ink, Vector3(0.17 * side, 0.13 - 0.07 * row, 0.067))
+		if side > 0.0:   # (a rune glowing on the right page)
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.07
+			ring.outer_radius = 0.09
+			ring.rings = 18
+			ring.ring_segments = 4
+			var rr := _mi(half, ring, rune, Vector3(0.17, -0.12, 0.07))
+			rr.rotation.x = PI * 0.5
+			var tri := _mi(half, _box(Vector3(0.018, 0.11, 0.004)), rune, Vector3(0.17, -0.12, 0.072))
+			tri.name = "RuneMark"
+	for i in 2:   # (two pages turning over, one after the other)
+		var hinge := Node3D.new()
+		hinge.position = Vector3(0, 0, 0.066)
+		frame.add_child(hinge)
+		_mi(hinge, _box(Vector3(0.3, 0.42, 0.006)), paper, Vector3(0.15, 0, 0))
+		root.pages.append(hinge)
+	var glow := MeshInstance3D.new()   # (the open pages' own light)
+	glow.mesh = AuraThings._soft_quad()
+	glow.material_override = AuraThings._soft_mat(Color(0.4, 0.82, 1.0, 0.45))
+	glow.scale = Vector3.ONE * 1.05
+	glow.position = Vector3(0, 0, 0.1)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	frame.add_child(glow)
+	for i in 5:
+		var mo := MeshInstance3D.new()
+		mo.mesh = AuraThings._soft_quad()
+		mo.material_override = AuraThings._soft_mat(Color(0.65, 0.95, 1.0, 0.95))
+		mo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frame.add_child(mo)
+		root.runes.append([mo, i / 5.0 + 0.07 * i])
+	return root
+
+
+static func _box(sz: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = sz
+	return b

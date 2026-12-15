@@ -23,8 +23,10 @@ const MOTIF_THINGS := {
 	"storm": {"form": "cloud", "move": "orbit", "n": 3, "r": 0.95, "h": 1.75, "s": 0.46, "v": 0.5},
 	"sun": {"form": "sun", "move": "orbit", "n": 4, "r": 0.95, "h": 1.2, "s": 0.38, "v": 0.8, "spin": 0.15},
 	"snow": {"form": "flake", "move": "fall", "n": 8, "r": 0.8, "h": 2.2, "s": 0.3, "v": 0.8, "spin": 0.25},
-	"bubbles": {"form": "bubble", "move": "rise", "n": 8, "r": 0.66, "h": 2.2, "s": 0.32, "v": 0.9},
-	"fireflies": {"form": "firefly", "move": "wander", "n": 7, "r": 0.9, "h": 1.1, "s": 0.3, "v": 0.7},
+	"bubbles": {"form": "bubble", "move": "rise", "n": 6, "run_n": 5, "run_s": 0.62, "r": 0.78, "h": 2.2, "s": 0.5, "v": 0.8},   # (re-score 2 fix 5: bigger, a rainbow skin, and they pop)
+	# (re-score 2 fix 5, the critics: "huge golden winged bells read as coins and loot, the
+	# same as Golden Souls"; "fireflies are small: many tiny blinking points with faint trails")
+	"fireflies": {"form": "glow", "move": "wander", "n": 12, "run_n": 10, "run_s": 0.14, "r": 0.95, "h": 1.15, "s": 0.16, "v": 0.6},
 }
 const MOVES := ["orbit", "fall", "rise", "stand", "wander", "halo", "trail", "circlet", "flip", "pop", "swoop", "swing"]
 ## Dec 14 re-score fix 2 (all 8 critics: "one template: 5-8 flat stickers orbiting at one
@@ -62,12 +64,13 @@ const PICS := ["crescent", "drop", "spike", "feather", "sun", "star4", "sword", 
 		"blood_moon", "horn", "laurel", "clover", "grimoire", "hourglass",
 		"fang",   # (Dec 14 fix 4: Venom's fangs; the drop was the enemies' shot)
 		"nightshade", "silver_moon",   # (Dec 14 fix 5: Nightshade's flowers, Silver Moon's crescent; they shared crescents)
-		"vial", "rift"]   # (re-score 2 repair: Venom's poison vials, Voidweave's tears in the air)
+		"vial", "rift",   # (re-score 2 repair: Venom's poison vials, Voidweave's tears in the air)
+		"glyph", "iron_key", "steel_lock", "starfire"]   # (re-score 2 fix 5: no gold discs, no coin gold)
 ## Each picture fills its square, where a built thing left room round it: sizes evened out
 ## by eye (Dec 9 lab), and the slanted ones stood up.
 const PIC_K := {"flame": 0.72, "crescent": 0.72, "axe": 0.8, "sun": 0.8, "shield": 0.85, "eye": 0.85,
 		"rune": 0.85, "star4": 1.15, "feather": 1.1, "drop": 1.0, "spike": 0.8, "bolt": 0.9, "swirl": 0.9,
-		"blood_moon": 0.82, "horn": 0.95, "laurel": 1.05, "clover": 0.9, "grimoire": 0.92, "hourglass": 0.95, "nightshade": 0.95, "silver_moon": 0.85, "vial": 0.95, "rift": 1.05}
+		"blood_moon": 0.82, "horn": 0.95, "laurel": 1.05, "clover": 0.9, "grimoire": 0.92, "hourglass": 0.95, "nightshade": 0.95, "silver_moon": 0.85, "vial": 0.95, "rift": 1.05, "glyph": 0.95, "iron_key": 1.0, "steel_lock": 1.0, "starfire": 0.9}
 ## (Dec 14 fix 2: the spike's roll had the wrong sign and laid it on its side: Shadow King's
 ## "grey pods" in the re-score. Feathers keep drifting on their sides, as feathers do.)
 const PIC_ROLL := {"spike": 0.75, "feather": -0.6}
@@ -90,9 +93,28 @@ const PAD := 1.5   # (the quad is this much bigger than the picture: room for it
 const IDLE := {"flame": 1, "bolt": 1, "comet": 1,
 		"drop": 2, "vial": 2,
 		"feather": 3, "laurel": 3, "clover": 3, "nightshade": 3, "moon_bat": 3,
-		"sun": 4, "star4": 4, "star5": 4, "swirl": 4, "comet_star": 4,
-		"key": 5, "padlock": 5, "hook": 5, "link": 5, "horn": 5,
+		"sun": 4, "star4": 4, "star5": 4, "swirl": 4, "comet_star": 4, "starfire": 1,
+		"key": 5, "padlock": 5, "iron_key": 5, "steel_lock": 5, "hook": 5, "link": 5, "horn": 5,
 		"eye": 6, "rift": 6}   # (anything else beats: moons, shields, blades, books, runes)
+static var _bubble_shader: Shader
+const BUBBLE_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;
+uniform vec4 tint : source_color = vec4(0.4, 0.9, 1.0, 1.0);
+uniform float seed = 0.0;
+void vertex() {
+	float w = sin(TIME * 4.2 + seed + VERTEX.y * 7.0) * 0.035 + sin(TIME * 3.1 + seed * 2.0 + VERTEX.x * 6.0) * 0.03;
+	VERTEX *= 1.0 + w;
+}
+void fragment() {
+	float f = 1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
+	float hue = fract(f * 1.6 + TIME * 0.12 + seed + NORMAL.y * 0.35);
+	vec3 film = 0.62 + 0.38 * cos(6.2831853 * (hue + vec3(0.0, 0.33, 0.67)));
+	vec3 c = mix(tint.rgb, film, 0.7) * 1.15;
+	ALBEDO = mix(c, vec3(1.0), pow(f, 4.0) * 0.6);
+	ALPHA = clamp(0.18 + 1.1 * pow(f, 1.1), 0.0, 1.0);   // (a brighter, thicker rim: on the dark stand the first skin all but vanished)
+}
+"""
 const PIC_CODE := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
@@ -258,6 +280,11 @@ var _t := 0.0
 var _flap: Array = []   # [wing, side] (fireflies' wings)
 var _blink: Array = []  # [tail, phase] (fireflies' tails)
 var _bolts: Array = []  # [bolt, phase] (the storm clouds' bolts)
+var _twinkle: Array = []   # [light, phase] (re-score 2 fix 5: fireflies, blinking right out)
+var _lights := false   # (fireflies: lights only, which fade in front of the hero on the stand, not sink to the belt)
+var _pops := {}   # (re-score 2 fix 5: item -> 1..0, a bubble popping on a kill and blown again)
+var _popper := false
+var _pop_i := 0
 # (re-score 2 fix 2) what the things answer to: react()
 var _mats: Array = []   # (the painted ones' own materials: their flare)
 var _ks := PackedFloat32Array()   # (each thing's size now, 0 = gone: its trail goes with it)
@@ -344,18 +371,23 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 			height += 0.2
 			_halo_back = HALO_BACK + 0.3
 		else:
-			n = mini(n, int(RUN_N.get(mv, 4)))
+			n = mini(n, int(c.get("run_n", RUN_N.get(mv, 4))))
 			size = clampf(float(c.get("s", 0.3)) * SIZE_K * RUN_K, RUN_SIZE.x, RUN_SIZE.y)
+			if c.has("run_s"):   # (fireflies: many and tiny)
+				size = float(c.run_s)
 			radius = maxf(float(c.get("r", 0.85)) * 1.1, RUN_R) + (size - RUN_SIZE.x)
 	if pic(c) != null:
 		_sway = 0.12
 	_roll_flip = str(c.get("turn", "")) == "roll"
+	_popper = form == "bubble"
+	var lights := form == "glow"
+	_lights = lights
 	var even := _move in [6, 7, 8, 11]   # (formations: evenly placed, no jitter)
 	for i in n:
 		var holder := Node3D.new()
 		add_child(holder)
 		var tex := pic(c)
-		if tex == null:
+		if tex == null and not lights:
 			# (fix 2) a soft glow of the aura's colour behind each built thing, so it is a light
 			# and not a sticker (a painted one glows in its own shape: PIC_CODE)
 			var glow := MeshInstance3D.new()
@@ -386,7 +418,7 @@ func _build(c: Dictionary, ink: Color, ink2: Color, scale: float, run := false) 
 				height * ((1.0 if even else 0.94) + (0.0 if even else 0.12 * fmod(i * 0.37, 1.0))), speed * (0.9 + 0.2 * jitter), size, i, n, tether])
 		# (fix 2) three little motes trailing each thing (circling the things that stand)
 		var mote_mat := _soft_mat(Color(_bright(ink2).lerp(Color.WHITE, 0.35), 0.9))
-		for j in 3:
+		for j in (0 if lights else 3):
 			var mo := MeshInstance3D.new()
 			mo.mesh = _soft_quad()
 			mo.material_override = mote_mat
@@ -425,6 +457,10 @@ func _process(delta: float) -> void:
 	_flare = move_toward(_flare, 0.0, delta * 2.4)
 	_turn = minf(1.0, _turn + delta / 0.5)
 	_shudder = maxf(0.0, _shudder - delta)
+	for i in _pops.keys():
+		_pops[i] = float(_pops[i]) - delta / 1.3
+		if float(_pops[i]) <= 0.0:
+			_pops.erase(i)
 	_place(delta)
 	if absf(_flare - _flared) > 0.01 or (_flare == 0.0 and _flared != 0.0):
 		_flared = _flare
@@ -472,12 +508,43 @@ func react(kind: String) -> void:
 			_flare = 1.0
 			if _turn > 0.6:
 				_turn = 0.0
+			if _popper and not _items.is_empty():
+				var i := _pop_i % _items.size()
+				_pop_i += 1
+				if not _pops.has(i):
+					_pops[i] = 1.0
+					_splash(i)
 		"special":
 			_kick = 1.0
 			_flare = 1.6
 			_turn = 0.0
 		"hit":
 			_shudder = 0.32
+
+
+## A bubble's pop: a few drops of its skin flying out from where it was, fading.
+func _splash(i: int) -> void:
+	var nd: Node3D = _items[i][0]
+	if not is_instance_valid(nd) or not nd.is_inside_tree():
+		return
+	var at := nd.global_position
+	var sz: float = _items[i][5]
+	var m := _soft_mat(Color(0.9, 0.97, 1.0, 0.9))
+	for j in 7:
+		var d := MeshInstance3D.new()
+		d.mesh = _soft_quad()
+		d.material_override = m
+		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		d.top_level = true
+		add_child(d)
+		d.global_position = at
+		d.scale = Vector3.ONE * sz * 0.32
+		var a := TAU * j / 7.0 + 0.4
+		var to := at + Vector3(cos(a), 0.55 * sin(a * 2.0) + 0.2, sin(a)) * sz * 1.6
+		var tw := d.create_tween().set_parallel(true)
+		tw.tween_property(d, "global_position", to, 0.32).set_ease(Tween.EASE_OUT)
+		tw.tween_property(d, "scale", Vector3.ONE * 0.001, 0.32).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(d.queue_free)
 
 
 ## react() on the things `root` wears (a hero, the shop window's fighter), if any.
@@ -488,6 +555,17 @@ static func react_in(root: Node, kind: String) -> void:
 		var th := n.get_node_or_null("AuraThings") as AuraThings
 		if th != null:
 			th.react(kind)
+		# (re-score 2 fix 5) a Golden Soul flies into the hero on a kill; the Phantom leaves
+		# ghosts of the hero where a dash began
+		if kind == "kill":
+			var sh := n.get_node_or_null("SkullHalo") as LookFx.SkullHalo
+			if sh != null:
+				sh.gulp()
+		elif kind == "dash" and n.get_node_or_null("SoulRise") != null:
+			for c in root.get_children():
+				if c is CharacterVisual:
+					LookFx.phantom_echo(c)
+					break
 
 
 ## The ribbons: from each thing back along where it has been (TRAIL_DT apart), thinning and
@@ -586,6 +664,10 @@ func _place(_delta: float) -> void:
 		poses.append(ps)
 		var at: Vector3 = ps[0]
 		var k: float = ps[1]
+		if _pops.has(ii):
+			var e := 1.0 - float(_pops[ii])
+			k *= (1.0 + 4.0 * e) if e < 0.08 else (0.0 if e < 0.55 else smoothstep(0.55, 1.0, e))
+			ps[1] = k
 		if ii < _ks.size():
 			_ks[ii] = k
 		ii += 1
@@ -648,6 +730,9 @@ func _place(_delta: float) -> void:
 		(b[0] as Node3D).scale = Vector3.ONE * (0.6 + 0.5 * on)
 	for b in _bolts:
 		(b[0] as Node3D).visible = fposmod(_t * 0.9 + float(b[1]), 1.0) < 0.16
+	for b in _twinkle:   # (a firefly's light: on, and right out, each in its own time)
+		var on := clampf(sin(_t * 2.3 + float(b[1]) * 17.0) * 1.6 - 0.4, 0.0, 1.0)
+		(b[0] as Node3D).scale = Vector3.ONE * maxf(0.05 + 0.95 * on, 0.001)
 
 
 ## Where item `it` is at time `t`: [position, scale, extra roll, extra yaw, (swing) its chain's top].
@@ -758,7 +843,9 @@ func _pos(it: Array, t: float, tc: Vector3) -> Array:
 	# placed clear of it already.)
 	var front := smoothstep(0.0, 0.7, Vector2(at.x, at.z).normalized().dot(Vector2(tc.x, tc.z)))
 	if front > 0.0 and not _move in [5, 6, 7]:
-		if _move in [1, 2, 9]:
+		if _lights:   # (lights sunk to the belt sat over the robe as one big green glow: they go dark in front instead)
+			k *= 1.0 - 0.95 * smoothstep(0.15, 0.6, front)
+		elif _move in [1, 2, 9]:
 			k *= 1.0 - 0.85 * front * (1.0 - smoothstep(0.3, 0.55, absf(at.y - FACE_Y)))
 		elif _move != 11:   # (down to the belt, whatever its own bob: a firefly sat on Quill's mouth)
 			at.y = lerpf(at.y, minf(at.y, BELT_Y), front * (1.0 - smoothstep(0.45, 0.7, absf(h - FACE_Y))))
@@ -1100,32 +1187,32 @@ func _thing(form: String, ink: Color, ink2: Color) -> Node3D:
 			var lid := _mesh(root, _ball(0.43), _solid(_bright(ink2) * 0.6, 0.2, 0.0, 0.6), Vector3(0, 0.0, 0))
 			lid.scale = Vector3(1.0, 0.45, 1.0)
 			lid.position = Vector3(0, 0.3, -0.02)
-		"bubble":   # (lab: a plain glass ball was a dark dot; a bright rim and two shines make it a bubble)
-			var glass := StandardMaterial3D.new()
-			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			glass.albedo_color = Color(_bright(ink), 0.3)
-			glass.metallic = 0.2
-			glass.roughness = 0.05
-			glass.emission_enabled = true
-			glass.emission = _bright(ink) * 0.8
-			glass.rim_enabled = true
-			glass.rim = 1.0
-			glass.rim_tint = 0.2
-			_mesh(root, _ball(0.5, 20), glass)
-			var edge := _solid(_bright(ink).lerp(Color.WHITE, 0.45), 1.0, 0.0, 0.3)
-			edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			edge.albedo_color.a = 0.8
-			var rim := TorusMesh.new()
-			rim.inner_radius = 0.455
-			rim.outer_radius = 0.51
-			rim.rings = 28
-			rim.ring_segments = 6
-			var rm := _mesh(root, rim, edge)
-			rm.rotation.x = PI * 0.5   # (facing us: each thing is turned to the camera)
-			var shine := _mesh(root, _ball(0.13, 8), _solid(Color.WHITE, 1.6), Vector3(-0.2, 0.2, 0.38))
-			shine.scale = Vector3(1.0, 0.7, 0.5)
-			var shine2 := _mesh(root, _ball(0.06, 8), _solid(Color.WHITE, 1.6), Vector3(0.22, -0.22, 0.4))
-			shine2.scale = Vector3(1.0, 0.7, 0.5)
+		"bubble":
+			# (re-score 2 fix 5, the critics: "faint, tiny, see-through: a rare drop that looks
+			# like nothing, the same round blue as Phantom"; "a rainbow sheen, wobbling, a bright
+			# rim and a white shine"): a soap bubble's skin, its colours running round it
+			if _bubble_shader == null:
+				_bubble_shader = Shader.new()
+				_bubble_shader.code = BUBBLE_CODE
+			var skin := ShaderMaterial.new()
+			skin.shader = _bubble_shader
+			skin.set_shader_parameter("tint", _bright(ink))
+			skin.set_shader_parameter("seed", randf() * 10.0)
+			_mesh(root, _ball(0.5, 20), skin)
+			var shine := _mesh(root, _ball(0.12, 8), _solid(Color.WHITE, 1.6), Vector3(-0.2, 0.22, 0.4))
+			shine.scale = Vector3(1.0, 0.65, 0.4)
+			var shine2 := _mesh(root, _ball(0.05, 8), _solid(Color.WHITE, 1.6), Vector3(0.24, -0.2, 0.42))
+			shine2.scale = Vector3(1.0, 0.7, 0.4)
+		"glow":   # (re-score 2 fix 5: a firefly, only its light: a hot little core in a soft glow)
+			var halo := MeshInstance3D.new()
+			halo.mesh = _soft_quad()
+			halo.material_override = _soft_mat(Color(_bright(ink), 0.55))
+			halo.scale = Vector3.ONE * 1.25
+			halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(halo)
+			var core := _mesh(root, _ball(0.11, 8), _solid(Color(1.0, 1.0, 0.82), 2.4))   # (a sharp hot point, not a second soft blur)
+			core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_twinkle.append([root, fmod(_twinkle.size() * 0.618 + 0.13, 1.0)])
 		"firefly":
 			var body := Node3D.new()
 			root.add_child(body)

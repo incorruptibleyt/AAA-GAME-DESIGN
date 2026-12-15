@@ -453,14 +453,17 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			p.color_ramp = thin
 		"fireflies":
 			# Fireflies: little lights wandering round the hero, blinking.
-			p.amount = 18
+			p.amount = 24
 			p.lifetime = 2.2
 			p.spread = 180.0
 			p.initial_velocity_min = 0.15
 			p.initial_velocity_max = 0.35
 			p.gravity = Vector3.ZERO
-			p.scale_amount_min = 0.3   # (0.2 to 0.32 before version 176: they could hardly be seen)
-			p.scale_amount_max = 0.46
+			# (0.2 to 0.32 before version 176: they could hardly be seen; 0.3 to 0.46 till re-score 2
+			# fix 5, when the critics called them "blurry yellow blobs, the same as Golden Souls":
+			# pin points now, many, beside the AuraThings fireflies' own sharp lights)
+			p.scale_amount_min = 0.08
+			p.scale_amount_max = 0.15
 			p.emission_ring_radius = 1.1
 			p.emission_ring_inner_radius = 0.6
 			p.position = Vector3(0, 0.6, 0)
@@ -508,7 +511,10 @@ static func motif(kind: String, color: Color, size := 1.0) -> CPUParticles3D:
 			# (Dec 14 fix 5, the critics: "the same crescents as Nightshade"; "keep Blood Moon's
 			# structure but in silver": one great silver crescent behind the head, its charm, and
 			# three silver bats edged in night blue flying round it the other way)
-			p.add_child(bats(Color(0.78, 0.84, 0.97), 3, 0.95 * size, 2.05, 0.46 * size, -1.3, Color(0.12, 0.16, 0.42, 1.0)))
+			# (re-score 2 fix 5, all 8 critics: "Blood Moon recoloured: moon, the same bats, the same
+			# ring"; "moths or an owl, a moonbeam"): silver moths fluttering round the crescent,
+			# never in a ring's even step, and a moonbeam falling on the hero (LookFx.moonbeam)
+			p.add_child(bats(Color(0.86, 0.9, 1.0), 4, 0.9 * size, 1.95, 0.42 * size, -0.7, Color(0.14, 0.18, 0.46, 1.0), true))
 		"globe":
 			# Frostfall's Snow Globe (version 244): tiny glints of snow settling round the
 			# hero, and big snowflakes swirling round them as if the globe were shaken (Fx.flakes).
@@ -1737,7 +1743,7 @@ static func wisps(parent: Node3D, color: Color, count: int, half_w: float, half_
 static var _bat_shader: Shader
 
 
-static func bats(color: Color, count: int, radius: float, height: float, size: float, speed := 1.2, edge := Color(0, 0, 0, 0)) -> MultiMeshInstance3D:
+static func bats(color: Color, count: int, radius: float, height: float, size: float, speed := 1.2, edge := Color(0, 0, 0, 0), moth := false) -> MultiMeshInstance3D:
 	if _bat_shader == null:
 		_bat_shader = Shader.new()
 		_bat_shader.code = BAT_CODE
@@ -1746,6 +1752,7 @@ static func bats(color: Color, count: int, radius: float, height: float, size: f
 	m.set_shader_parameter("tint", color)
 	m.set_shader_parameter("size", size)
 	m.set_shader_parameter("edge", edge)
+	m.set_shader_parameter("moth", 1.0 if moth else 0.0)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -2747,15 +2754,17 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform vec4 tint : source_color = vec4(1.0, 0.2, 0.15, 1.0);
 uniform float size = 0.3;
 uniform vec4 edge : source_color = vec4(0.0);   // an outline colour (alpha 0: none)
+uniform float moth = 0.0;   // (re-score 2 fix 5: 1 = a moth, broad soft wings, fluttering this way and that)
 varying float flap;
 void vertex() {
 	vec4 c = INSTANCE_CUSTOM;
 	float ang = TIME * c.w + c.x * 6.2831853;
 	float r = c.y * (1.0 + 0.15 * sin(TIME * 1.3 + c.x * 9.0));
 	vec3 at = MODEL_MATRIX[3].xyz + vec3(cos(ang) * r, c.z + 0.2 * sin(TIME * 2.3 + c.x * 7.0), sin(ang) * r);
-	flap = sin(TIME * 15.0 + c.x * 20.0);
+	at += vec3(sin(TIME * 3.7 + c.x * 11.0), 0.8 * sin(TIME * 4.3 + c.x * 5.0), cos(TIME * 3.1 + c.x * 7.0)) * 0.16 * moth;
+	flap = sin(TIME * mix(15.0, 11.0, moth) + c.x * 20.0) + 0.35 * moth * sin(TIME * 27.0 + c.x * 13.0);
 	vec2 v = VERTEX.xy;
-	v.x *= 2.0 * (0.45 + 0.55 * abs(flap));   // wide wings, beating
+	v.x *= mix(2.0, 1.7, moth) * (0.45 + 0.55 * min(abs(flap), 1.0));   // wide wings, beating
 	vec3 w = at + (INV_VIEW_MATRIX[0].xyz * v.x + INV_VIEW_MATRIX[1].xyz * v.y) * size;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
 }
@@ -2769,11 +2778,26 @@ float bat(vec2 p) {
 	float wing = step(0.08, ax) * step(ax, 0.97) * smoothstep(bottom, bottom + 0.04, p.y) * (1.0 - smoothstep(top - 0.04, top, p.y));
 	return clamp(body + head + ear + wing, 0.0, 1.0);
 }
+// A moth: a furry body, broad round forewings and smaller hind wings, feathery feelers.
+float mothf(vec2 p) {
+	float ax = abs(p.x);
+	float body = 1.0 - smoothstep(0.4, 0.5, length(vec2(p.x * 4.2, (p.y + 0.02) * 1.35)));
+	float fore = 1.0 - smoothstep(0.92, 1.0, length(vec2((ax - 0.47) / 0.5, (p.y - 0.14) / 0.36)));
+	float hind = 1.0 - smoothstep(0.9, 1.0, length(vec2((ax - 0.3) / 0.32, (p.y + 0.3) / 0.26)));
+	float feel = step(0.4, p.y) * step(p.y, 0.8) * (1.0 - smoothstep(0.02, 0.045, abs(ax - 0.05 - 0.45 * (p.y - 0.4))));
+	return clamp(body + step(0.05, ax) * max(fore, hind) + feel, 0.0, 1.0);
+}
 void fragment() {
 	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
-	float m = bat(p);
+	float m = moth > 0.5 ? mothf(p) : bat(p);
 	if (m < 0.05) { discard; }
-	if (edge.a > 0.5) {
+	if (moth > 0.5) {
+		// pale silver wings with a night-blue edge and an eye on each forewing
+		float inner = mothf(p * vec2(1.12, 1.2) + vec2(0.0, 0.01));
+		float eye = 1.0 - smoothstep(0.06, 0.09, length(vec2(abs(p.x) - 0.5, p.y - 0.16)));
+		vec3 c = mix(edge.rgb, tint.rgb * (1.15 + 0.25 * abs(flap)), inner);
+		ALBEDO = mix(c, edge.rgb * 1.4, eye * inner);
+	} else if (edge.a > 0.5) {
 		// A dark bat with a bright edge: the inside is the same bat drawn a little smaller.
 		float inner = bat(p * vec2(1.16, 1.3) + vec2(0.0, 0.02));
 		ALBEDO = mix(edge.rgb * (1.1 + 0.3 * abs(flap)), tint.rgb, inner);

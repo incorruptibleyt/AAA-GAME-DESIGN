@@ -573,7 +573,146 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		root.add_child(wisp_ring(ink, ink2, stage))
 	if str(aura.get("motif", "")) == "skulls":
 		root.add_child(skull_halo(ink, ink2, stage))
+	if str(aura.get("motif", "")) == "moonlight":
+		root.add_child(moonbeam(ink2, stage))   # (re-score 2 fix 5: the Silver Moon's own idea)
 	return root
+
+
+## Re-score 2 fix 5 (all 8 critics: "Silver Moon is Blood Moon recoloured: moon, bats, ring";
+## "a moonbeam spotlight from above that follows the hero"): a cone of moonlight falling on the
+## hero, bright only along its sides (the middle is clear, so the hero is never washed silver),
+## motes of light sliding down it, and nothing at its foot (a ring on the floor is a warning).
+const MOONBEAM_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec4 col : source_color = vec4(0.75, 0.85, 1.0, 1.0);
+uniform float power = 0.5;
+uniform float h = 2.8;
+varying float hy;
+varying float ang;
+void vertex() {
+	hy = VERTEX.y / h + 0.5;
+	ang = atan(VERTEX.z, VERTEX.x);
+}
+void fragment() {
+	float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.6);
+	float fade = smoothstep(0.08, 0.4, hy) * (1.0 - smoothstep(0.72, 1.0, hy));
+	float streak = smoothstep(0.55, 1.0, sin(ang * 9.0 + 1.3) * 0.5 + 0.5);
+	float motes = streak * smoothstep(0.8, 1.0, fract(hy * 2.5 + TIME * 0.3 + ang * 0.7));
+	vec3 c = col.rgb * (0.08 + 0.8 * edge + 0.9 * motes) * fade * power;
+	float a = max(max(c.r, c.g), c.b);
+	ALBEDO = c / max(a, 0.001);
+	ALPHA = clamp(a, 0.0, 1.0);
+}
+"""
+static var _moonbeam_shader: Shader
+static func moonbeam(col: Color, stage := true) -> Node3D:
+	if _moonbeam_shader == null:
+		_moonbeam_shader = Shader.new()
+		_moonbeam_shader.code = MOONBEAM_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _moonbeam_shader
+	m.set_shader_parameter("col", col)
+	m.set_shader_parameter("power", 0.32 if stage else 0.4)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.32
+	cone.bottom_radius = 0.95 if stage else 1.05
+	cone.height = 2.8
+	cone.radial_segments = 28
+	cone.rings = 1
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var mi := MeshInstance3D.new()
+	mi.name = "Moonbeam"
+	mi.mesh = cone
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position.y = 1.4
+	if not stage:
+		mi.rotation.x = deg_to_rad(-14.0)   # (from the moon, up behind the hero on the screen)
+		mi.position.z = -0.3
+	return mi
+
+
+## Re-score 2 fix 5 (7 of 8 critics: "Phantom's phantoms are blue blobs, Bubbles again";
+## "leave a see-through ghost copy of the hero on each dash: that's the phantom"): two
+## after-images of the hero, frozen in the pose they were in, pale and lit at the edges, fading
+## where the dash began. Called on a dash by AuraThings.react_in for a souls aura.
+const ECHO_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
+uniform vec4 col : source_color = vec4(0.6, 0.92, 1.0, 1.0);
+uniform float fade = 1.0;
+void fragment() {
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
+	vec3 c = mix(col.rgb, vec3(1.0), f * 0.6) * (0.32 + 1.1 * f) * fade;
+	float a = max(max(c.r, c.g), c.b);
+	ALBEDO = c / max(a, 0.001);
+	ALPHA = clamp(a, 0.0, 1.0);
+}
+"""
+static var _echo_shader: Shader
+static func phantom_echo(cv: CharacterVisual, col := Color(0.6, 0.92, 1.0)) -> void:
+	_echo_once(cv, col, 0.8)
+	var world := Game.world
+	if world == null:
+		return
+	var tw := world.create_tween()   # (two more along the dash: a string of ghosts behind the hero)
+	tw.tween_interval(0.07)
+	tw.tween_callback(func() -> void: _echo_once(cv, col, 0.72))
+	tw.tween_interval(0.07)
+	tw.tween_callback(func() -> void: _echo_once(cv, col, 0.64))
+
+
+static func _echo_once(cv: CharacterVisual, col: Color, life: float, parent: Node = null, drift := Vector3.ZERO) -> void:
+	var world: Node = parent if parent != null else Game.world
+	if world == null or cv == null or not is_instance_valid(cv) or not cv.is_inside_tree():
+		return
+	if _echo_shader == null:
+		_echo_shader = Shader.new()
+		_echo_shader.code = ECHO_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _echo_shader
+	m.set_shader_parameter("col", col)
+	var root := Node3D.new()
+	root.name = "PhantomEcho"
+	world.add_child(root)
+	var n := 0
+	for g in cv._meshes:
+		var mi := g as MeshInstance3D
+		if mi == null or not is_instance_valid(mi) or mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var mesh: Mesh = null
+		if mi.skin != null:
+			mesh = mi.bake_mesh_from_current_skeleton_pose()
+		elif _on_bone(mi, cv):
+			mesh = mi.mesh   # (what the hero holds: the weapon in the hand)
+		if mesh == null:
+			continue
+		var e := MeshInstance3D.new()
+		e.mesh = mesh
+		e.material_override = m
+		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(e)
+		e.global_transform = mi.global_transform
+		n += 1
+		if n >= 10:
+			break
+	var tw := root.create_tween()
+	if drift != Vector3.ZERO:   # (on the stand: the ghost steps out of the hero, to one side and back)
+		tw.set_parallel(true)
+		tw.tween_property(root, "global_position", root.global_position + drift, life).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 1.0, 0.0, life).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(root.queue_free)
+
+
+static func _on_bone(n: Node, top: Node) -> bool:
+	var p := n.get_parent()
+	while p != null and p != top:
+		if p is BoneAttachment3D:
+			return true
+		p = p.get_parent()
+	return false
 
 
 ## Version 477 (review of 469, fix 9): a souls aura on the pedestal and on its card: ghostly
@@ -584,10 +723,20 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 ## aura's colour, and float out to the hero's sides at chest and shoulder height, never
 ## behind or above the head.
 class SoulRise extends Node3D:
-	func _process(_delta: float) -> void:
+	var auto := false   # (re-score 2 fix 5, on the stand: no dashes there, so a ghost of the hero steps out every few seconds)
+	var col := Color(0.6, 0.92, 1.0)
+	var _next := 0.9
+	var _side := 1.0
+
+	func _process(delta: float) -> void:
 		var cam := get_viewport().get_camera_3d()
 		if cam == null:
 			return
+		if auto:
+			_next -= delta
+			if _next <= 0.0:
+				_next = 2.6
+				_step_out(cam)
 		for c in get_children():
 			var n := c as Node3D
 			var to := cam.global_position - n.global_position
@@ -595,18 +744,38 @@ class SoulRise extends Node3D:
 			if to.length() > 0.01:
 				n.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis(Vector3.BACK, n.get_meta("lean", 0.0)) * Basis.from_scale(Vector3.ONE * float(n.get_meta("size", 0.95)))
 
+	func _step_out(cam: Camera3D) -> void:
+		var p := get_parent()
+		for i in 4:
+			if p == null or p is CharacterVisual:
+				break
+			p = p.get_parent()
+		var cv := p as CharacterVisual
+		if cv == null or not cv.is_visible_in_tree() or cv.get_parent() == null:
+			return
+		var right := cam.global_basis.x
+		right.y = 0.0
+		var away := -cam.global_basis.z
+		away.y = 0.0
+		_side = -_side
+		LookFx._echo_once(cv, col, 1.15, cv.get_parent(), right.normalized() * 0.55 * _side + away.normalized() * 0.35)
+
 
 static func soul_rise(ink: Color, ink2: Color, stage := true) -> Node3D:
 	var root := SoulRise.new()
 	root.name = "SoulRise"
 	# [angle round the hero (0 = the hero's right as seen), out, height, fade]
-	var spots := [[0.25, 1.25, 0.55, 1.0], [2.9, 1.25, 0.75, 1.0], [0.75, 1.15, 1.45, 0.95], [2.45, 1.2, 1.6, 0.95],
-		[0.05, 1.45, 1.05, 0.9], [3.1, 1.45, 1.2, 0.9]]
+	var spots := [[0.25, 1.25, 0.55, 1.0], [2.9, 1.25, 0.75, 1.0], [0.75, 1.15, 1.45, 0.95], [2.45, 1.2, 1.6, 0.95]]
+	if stage:   # (re-score 2 fix 5: four ghosts, not six, and the hero's own ghost stepping out of them)
+		root.auto = true
+		root.col = ink2.lerp(Color(0.6, 0.92, 1.0), 0.5)
 	if not stage:
 		# (Dec 13 aura fix 2: in a run four bigger ghosts, out at the hero's sides, clear of the body)
 		# (Dec 14 fix 4, eight critics: "white skull blobs at the hips, the same as the skull piles
 		# and the skeletons": three bigger see-through wisps trailing behind the hero, at the shoulders and over the head)
-		spots = [[-2.65, 1.05, 1.05, 1.0], [-1.57, 0.95, 1.5, 0.95], [-0.5, 1.05, 1.05, 1.0]]
+		# (re-score 2 fix 5: "blue blobs, Bubbles again": two, smaller; the ghosts of the hero
+		# left on each dash, phantom_echo, are the Phantom now)
+		spots = [[-2.4, 1.0, 1.25, 1.0], [-0.75, 1.0, 1.35, 1.0]]
 	for i in spots.size():
 		var sp: Array = spots[i]
 		var a: float = sp[0]
@@ -614,7 +783,7 @@ static func soul_rise(ink: Color, ink2: Color, stage := true) -> Node3D:
 		var soul := _soul(ink2 if i % 2 == 0 else ink, float(sp[3]))
 		soul.position = Vector3(cos(a) * r, float(sp[2]), sin(a) * r * (0.5 if stage else 1.0))
 		soul.set_meta("lean", 0.25 * sin(a * 3.0))
-		soul.set_meta("size", (0.95 if i < 2 else 0.8) * (1.0 if stage else 1.6))
+		soul.set_meta("size", (0.95 if i < 2 else 0.8) * (1.0 if stage else 1.05))
 		root.add_child(soul)
 		var tw := soul.create_tween().set_loops()
 		tw.tween_property(soul, "position:y", float(sp[2]) + 0.18, 1.1 + 0.2 * i).set_trans(Tween.TRANS_SINE)
@@ -700,23 +869,69 @@ class WispRing extends Node3D:
 ## soul flames at the shoulders now; skulls in a skeleton game read as the enemies.)
 class SkullHalo extends Node3D:
 	var _t := 0.0
+	var _gi := 0
+	var _flash: MeshInstance3D
+	## (re-score 2 fix 5, the critics: "on a kill a soul flies into the hero with a gold flash")
+	func gulp() -> void:
+		var souls := get_children().filter(func(c: Node) -> bool: return c.has_meta("home"))
+		if souls.is_empty():
+			return
+		var n: Node3D = souls[_gi % souls.size()]
+		_gi += 1
+		if float(n.get_meta("gulp", 0.0)) <= 0.0:
+			n.set_meta("gulp", 1.0)
 	func _process(delta: float) -> void:
 		_t += delta
 		rotation.y = _t * 0.7
 		var cam := get_viewport().get_camera_3d()
+		var flash := 0.0
 		for c in get_children():
 			var n := c as Node3D
+			if not n.has_meta("home"):
+				continue
 			var f := float(n.get_meta("phase", 0.0))
-			n.position.y = float(n.get_meta("h", 2.0)) + 0.08 * sin(_t * 2.2 + f)
+			var home: Vector3 = n.get_meta("home")
+			n.position = Vector3(home.x, float(n.get_meta("h", 2.0)) + 0.08 * sin(_t * 2.2 + f), home.z)
 			var k := float(n.get_meta("size", 1.0)) * (1.0 + 0.06 * sin(_t * 3.0 + f))
+			var gl := float(n.get_meta("gulp", 0.0))
+			if gl > 0.0:
+				gl = maxf(0.0, gl - delta / 1.1)
+				n.set_meta("gulp", gl)
+				var e := 1.0 - gl
+				if e < 0.28:   # (in, faster and faster, shrinking)
+					var q := pow(e / 0.28, 2.0)
+					n.position = n.position.lerp(Vector3(0.0, 1.05, 0.0), q)
+					k *= 1.0 - 0.6 * q
+				elif e < 0.5:   # (gone into the hero: the flash)
+					k = 0.001
+					flash = maxf(flash, sin(PI * (e - 0.28) / 0.22))
+				else:   # (a new one gathers where it was)
+					k *= smoothstep(0.5, 1.0, e)
 			var flame := n.get_node_or_null("Flame") as Node3D
 			if flame != null:   # (Dec 14 fix 4: the souls are flames now, and flicker)
 				flame.scale = Vector3(1.0 - 0.06 * sin(_t * 7.0 + f), 1.0 + 0.12 * sin(_t * 9.0 + f), 1.0)
 			if cam:
 				var to := cam.global_position - n.global_position
 				to.y = 0.0
+				# (re-score 2 fix 5: one went round over the face on the stand; they go out as they
+				# pass in front of the hero, and come back behind)
+				var c0 := cam.global_position - global_position
+				var out := n.global_position - global_position
+				c0.y = 0.0
+				out.y = 0.0
+				if c0.length() > 0.01 and out.length() > 0.01 and float(n.get_meta("gulp", 0.0)) <= 0.0:
+					k *= 1.0 - 0.95 * smoothstep(0.2, 0.7, out.normalized().dot(c0.normalized()))
 				if to.length() > 0.01:
-					n.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis.from_scale(Vector3.ONE * k)
+					n.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis.from_scale(Vector3.ONE * maxf(k, 0.001))
+		if _flash == null:
+			_flash = MeshInstance3D.new()
+			_flash.mesh = AuraThings._soft_quad()
+			_flash.material_override = AuraThings._soft_mat(Color(1.0, 0.9, 0.6, 0.85))
+			_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_flash.position = Vector3(0.0, 1.05, 0.0)
+			add_child(_flash)
+		_flash.visible = flash > 0.01
+		_flash.scale = Vector3.ONE * (0.4 + 1.6 * flash)
 
 
 ## (Dec 14 re-score fix 4, eight critics: "skulls in a skeleton game: gold skull balls blend
@@ -727,11 +942,14 @@ static func skull_halo(ink: Color, ink2: Color, stage := true) -> Node3D:
 	root.name = "SkullHalo"
 	var n := 5 if stage else 4
 	for i in n:
-		var sk := _wisp(ink2 if i % 2 == 0 else ink, true, false)
+		# (re-score 2 fix 5, the critics: "yellow blobs read as coins, the same as Fireflies";
+		# "pale white-gold and see-through, with long wispy tails, so they read as ghosts")
+		var sk := _wisp(ink2 if i % 2 == 0 else ink, true, false, true)
 		var a := TAU * i / n
 		var r := 0.85 if stage else 1.1
 		var h := (1.25 + 0.4 * (i % 2)) if stage else (1.35 + 0.35 * (i % 2))
 		sk.position = Vector3(cos(a) * r, h, sin(a) * r)
+		sk.set_meta("home", sk.position)
 		sk.set_meta("phase", a * 1.7)
 		sk.set_meta("h", h)
 		sk.set_meta("size", 0.8 if stage else 1.15)
@@ -758,13 +976,13 @@ static func wisp_ring(ink: Color, ink2: Color, stage := true) -> Node3D:
 	return root
 
 
-static func _wisp(col: Color, eyes := false, lantern := true) -> Node3D:
-	var key := col.to_html()
+static func _wisp(col: Color, eyes := false, lantern := true, tail := false) -> Node3D:
+	var key := col.to_html() + ("t" if tail else "")
 	if not _wisp_mats.has(key):
 		var outer := StandardMaterial3D.new()
 		outer.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		outer.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		outer.albedo_color = Color(col, 0.78)
+		outer.albedo_color = Color(col, 0.55 if tail else 0.78)
 		var heart := StandardMaterial3D.new()
 		heart.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		heart.albedo_color = col.lerp(Color.WHITE, 0.8)
@@ -795,6 +1013,10 @@ static func _wisp(col: Color, eyes := false, lantern := true) -> Node3D:
 		b.scale = Vector3(0.9, 1.3, 0.75)
 	var core := U.sphere(n, 0.09, mats[1], Vector3(0, -0.02, 0.04))
 	core.scale = Vector3(1.0, 1.2, 0.6)
+	if tail:   # (a ghost's tail, thinning and curling away below and behind)
+		for t in 4:
+			var b := U.sphere(n, 0.13 - 0.026 * t, mats[0], Vector3(0.05 * sin(t * 1.3), -0.17 - 0.13 * t, -0.05 * t))
+			b.scale = Vector3(0.9, 1.35, 0.7)
 	if eyes:   # (Dec 14 fix 4: the Golden Souls' only; the faces in the lanterns read as skulls)
 		for sd in [-1.0, 1.0]:
 			var e := U.sphere(n, 0.035, mats[2], Vector3(sd * 0.06, 0.03, 0.13))

@@ -214,19 +214,19 @@ const AURAS := {
 		"worldbreaker": {"name": "Worldbreaker", "level": 20, "shell": 3, "ink": Color(0.3, 0.95, 1.0), "ink2": Color(0.88, 0.96, 1.0), "shine": true, "spark": Color(0.3, 0.95, 1.0), "motif": "lightning"},
 	},
 	"mage": {
-		"starfire": {"name": "Starfire", "level": 8, "shell": 3, "ink": Color(1.0, 0.6, 0.25), "spark": Color(1.0, 0.8, 0.45), "charm": {"form": "star5", "move": "swoop", "n": 3, "r": 0.95, "h": 1.3, "s": 0.42, "v": 1.1, "spin": 0.25}},
+		"starfire": {"name": "Starfire", "level": 8, "shell": 3, "ink": Color(1.0, 0.48, 0.12), "spark": Color(1.0, 0.75, 0.35), "charm": {"form": "star5", "pic": "starfire", "move": "swoop", "n": 3, "r": 0.95, "h": 1.3, "s": 0.34, "v": 1.1, "spin": 0.25}},   # (re-score 2 fix 5: "gold reward stars, pickups": burning stars, white-hot, a size smaller)
 		"arcane_frost": {"name": "Arcane Frost", "level": 9, "shell": 4, "ink": Color(0.28, 0.7, 1.0), "ink2": Color(0.75, 0.94, 1.0), "spark": Color(0.78, 0.95, 1.0), "print": "frost", "charm": {"form": "shard", "move": "pop", "n": 4, "r": 0.95, "h": 1.15, "s": 0.42, "v": 0.9}},   # (Dec 14 fix 5: deeper ice blue, frozen patches where you dash; "no frost touches the ground")
 		# (759 review fix 3: "Archmage = Arcane", both three rune stones going round: hers is a
 		# spell wheel, six runes standing in a ring behind her and turning)
-		"archmage": {"name": "Archmage", "level": 10, "shell": 1, "ink": Color(1.0, 0.78, 0.3), "spark": Color(1.0, 0.9, 0.6), "charm": {"form": "rune", "move": "halo", "n": 6, "r": 0.62, "h": 1.35, "s": 0.3, "v": 0.9}},
+		"archmage": {"name": "Archmage", "level": 10, "shell": 1, "ink": Color(0.78, 0.62, 1.0), "ink2": Color(0.96, 0.93, 1.0), "spark": Color(0.92, 0.86, 1.0), "charm": {"form": "rune", "pic": "glyph", "move": "halo", "n": 6, "r": 0.62, "h": 1.35, "s": 0.3, "v": 0.9}},   # (re-score 2 fix 5, all 8 critics: "the gold rune discs look exactly like the coins that drop": runes drawn in light, white in a violet line, no disc)
 		"voidweave": {"name": "Voidweave", "level": 15, "shell": 0, "ink": Color(0.2, 0.9, 0.45), "ink2": Color(0.6, 1.0, 0.7), "spark": Color(0.55, 1.0, 0.65), "charm": {"form": "eye", "pic": "rift", "move": "stand", "n": 3, "r": 0.95, "h": 1.3, "s": 0.4, "v": 0.8, "breathe": 0.7}},   # (Re-score 2 repair: green eye discs were "Archmage's discs recoloured, poker chips": three tears in the air, an eye in each, opening and closing)
 		"starsage": {"name": "Starsage", "level": 20, "shell": 2, "ink": Color(0.55, 0.75, 1.0), "ink2": Color(1.0, 0.85, 0.4), "shine": true, "spark": Color(1.0, 0.88, 0.5), "motif": "orrery"},
 	},
 	# v729: the Warden's, keys and links and locks.
 	"warden": {
-		"turnkey": {"name": "Turnkey", "level": 8, "shell": 3, "ink": Color(1.0, 0.74, 0.25), "spark": Color(1.0, 0.85, 0.45), "charm": {"form": "key", "move": "orbit", "n": 3, "r": 0.92, "h": 1.15, "s": 0.46, "v": 0.9, "rock": 0.35}},
+		"turnkey": {"name": "Turnkey", "level": 8, "shell": 3, "ink": Color(0.95, 0.52, 0.26), "spark": Color(1.0, 0.72, 0.5), "charm": {"form": "key", "pic": "iron_key", "move": "orbit", "n": 3, "r": 0.92, "h": 1.15, "s": 0.46, "v": 0.9, "rock": 0.35}},   # (re-score 2 fix 5: "gold keys sit in coin colour": iron keys with copper bits, a copper glow)
 		"shackle": {"name": "Shackle", "level": 9, "shell": 4, "ink": Color(0.62, 0.4, 1.0), "spark": Color(0.8, 0.68, 1.0), "charm": {"form": "link", "move": "rise", "n": 5, "r": 0.72, "h": 1.9, "s": 0.38, "v": 1.1, "spin": 0.4}},
-		"lockdown": {"name": "Lockdown", "level": 10, "shell": 1, "ink": Color(0.55, 0.85, 1.0), "ink2": Color(1.0, 0.78, 0.3), "spark": Color(0.8, 0.92, 1.0), "charm": {"form": "padlock", "move": "swing", "n": 3, "r": 0.62, "h": 0.75, "s": 0.44, "v": 1.0}},
+		"lockdown": {"name": "Lockdown", "level": 10, "shell": 1, "ink": Color(0.55, 0.85, 1.0), "ink2": Color(0.85, 0.92, 1.0), "spark": Color(0.8, 0.92, 1.0), "charm": {"form": "padlock", "pic": "steel_lock", "move": "swing", "n": 3, "r": 0.62, "h": 0.75, "s": 0.44, "v": 1.0}},   # (re-score 2 fix 5: steel, not gold)
 		"grapple": {"name": "Grapple", "level": 15, "shell": 2, "ink": Color(0.7, 0.8, 0.92), "ink2": Color(0.25, 0.85, 0.8), "spark": Color(0.85, 0.93, 1.0), "charm": {"form": "hook", "move": "fall", "n": 4, "r": 0.82, "h": 2.2, "s": 0.42, "v": 1.2}},
 		"gaoler": {"name": "Gaoler", "level": 20, "shell": 0, "ink": Color(1.0, 0.66, 0.25), "ink2": Color(1.0, 0.9, 0.6), "shine": true, "spark": Color(1.0, 0.85, 0.5), "motif": "gaol"},
 	},
@@ -345,11 +345,11 @@ const EXTRA := {
 	},
 	"aura": {
 		"quickstep": {"name": "Hourglass", "ink": Color(1.0, 0.88, 0.35), "spark": Color(1.0, 0.95, 0.6), "motif": "quick", "feat": "rusher", "charm": {"form": "shard", "pic": "hourglass", "move": "flip", "turn": "roll", "n": 3, "r": 0.92, "h": 1.25, "s": 0.46, "v": 1.1}},   # (Dec 13 fix 5: was gold feathers, Duskblade's in another colour)
-		"arcane": {"name": "Grimoire", "ink": Color(0.3, 0.75, 1.0), "ink2": Color(0.6, 0.95, 1.0), "spark": Color(0.6, 0.9, 1.0), "motif": "arcane", "feat": "specialist", "charm": {"form": "rune", "pic": "grimoire", "move": "swoop", "n": 3, "r": 0.95, "h": 1.3, "s": 0.46, "v": 0.7, "rock": 0.2}},   # (Dec 13 fix 5: was Arcane, Archmage's rune stones again)
+		"arcane": {"name": "Grimoire", "ink": Color(0.3, 0.75, 1.0), "ink2": Color(0.6, 0.95, 1.0), "spark": Color(0.6, 0.9, 1.0), "motif": "arcane", "feat": "specialist", "piece": "grimoire", "charm": {}},   # (re-score 2 fix 5, the critics: "closed blue books read as UI cards, the same orbit as Hourglass"; "one big open tome floating behind the head, pages flapping, runes rising": PrizePiece.grimoire)   # (Dec 13 fix 5: was Arcane, Archmage's rune stones again)
 		"stormcaller": {"name": "Stormcaller", "ink": Color(0.4, 0.68, 1.0), "ink2": Color(1.0, 0.9, 0.35), "spark": Color(1.0, 0.92, 0.5), "motif": "storm", "feat": "chainlord", "piece": "storm", "charm": {}},   # (Dec 14 fix 5: one dark storm cloud striking the floor with yellow lightning; "no storm in any frame")
 		"phantom": {"name": "Phantom", "ink": Color(0.45, 0.88, 1.0), "ink2": Color(0.3, 0.75, 1.0), "spark": Color(0.75, 0.97, 1.0), "motif": "souls", "feat": "perfectionist"},
 		"sunflare": {"name": "Laurel", "ink": Color(1.0, 0.78, 0.26), "ink2": Color(1.0, 0.92, 0.58), "spark": Color(1.0, 0.88, 0.45), "motif": "laurel", "feat": "dailywin", "piece": "wreath", "charm": {}},   # (Dec 13 fix 5: the Daily winner's laurels; was Sunflare. Dec 14 fix 5: a gold laurel wreath worn round the head; green sprigs "read as wheat")
-		"snowfall": {"name": "Lucky Clover", "ink": Color(0.35, 0.95, 0.45), "spark": Color(0.7, 1.0, 0.6), "motif": "clover", "drop": 3, "charm": {"form": "drop", "pic": "clover", "move": "fall", "n": 5, "r": 0.86, "h": 2.2, "s": 0.4, "v": 0.7, "spin": 0.3}},   # (Dec 13 fix 5: was Snowfall, the Snow Globe's snow again)
+		"snowfall": {"name": "Lucky Clover", "ink": Color(0.35, 0.95, 0.45), "spark": Color(0.7, 1.0, 0.6), "motif": "clover", "drop": 3, "charm": {"form": "drop", "pic": "clover", "move": "fall", "n": 3, "r": 0.86, "h": 2.2, "s": 0.32, "v": 0.7, "spin": 0.3}},   # (re-score 2 fix 5: "almost hero-sized, gaudy": three, smaller)   # (Dec 13 fix 5: was Snowfall, the Snow Globe's snow again)
 		"bubbles": {"name": "Bubbles", "ink": Color(0.35, 0.88, 1.0), "spark": Color(0.6, 0.95, 1.0), "motif": "bubbles", "drop": 3},
 		"fireflies": {"name": "Fireflies", "ink": Color(0.85, 1.0, 0.3), "spark": Color(0.95, 1.0, 0.45), "motif": "fireflies", "drop": 3},
 		# The set's crown jewel: a swarm of little bats circling the hero, and a blood moon on
@@ -364,7 +364,7 @@ const EXTRA := {
 		"snow_globe": {"name": "Snow Globe", "ink": Color(0.78, 0.9, 1.0), "ink2": Color(1.0, 0.82, 0.45), "spark": Color(1.0, 1.0, 1.0), "motif": "globe", "shine": true, "event": "frostfall"},
 		"polar_night": {"name": "Polar Night", "ink": Color(0.3, 1.0, 0.7), "ink2": Color(0.68, 0.45, 1.0), "spark": Color(0.6, 1.0, 0.85), "motif": "aurora", "shine": true, "event": "frostfall", "passroad": true},
 		"wisp": {"name": "Coldfire Lanterns", "ink": Color(0.35, 0.75, 1.0), "ink2": Color(0.6, 1.0, 0.95), "spark": Color(0.6, 0.9, 1.0), "motif": "wisp", "bazaar": 1500},   # (v553: its own flame-spirits, LookFx.wisp_ring; it was the Fireflies drop aura in blue)
-		"golden_souls": {"name": "Golden Souls", "ink": Color(1.0, 0.66, 0.2), "ink2": Color(1.0, 0.9, 0.5), "spark": Color(1.0, 0.86, 0.5), "motif": "skulls", "bazaar": 1500},   # (v582: a halo of gold skulls, LookFx.skull_halo; it was Phantom's souls in gold)
+		"golden_souls": {"name": "Golden Souls", "ink": Color(1.0, 0.6, 0.2), "ink2": Color(1.0, 0.88, 0.5), "spark": Color(1.0, 0.8, 0.45), "motif": "skulls", "bazaar": 1500},   # (v582: a halo of gold skulls, LookFx.skull_halo; it was Phantom's souls in gold. Re-score 2 fix 5: amber soul-flames with ghost tails that gulp a soul on kills; pale cream read as bone skulls)
 		# Crypt Race auras: a comet's tail of teal glints streaming behind the hero, and the Bone
 		# King league's own, violet and gold, with the shine.
 		# Version 660 (12-critic review of 633, fix 6: "Comet and Bone King Comet are the same
