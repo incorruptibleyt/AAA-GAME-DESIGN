@@ -3281,6 +3281,8 @@ func drops_visible() -> bool:
 
 ## Daily Crypt, Curses and the tutorial run, all behind MODES on the title screen.
 ## The screens they open sit on top, so BACK from them lands here again.
+const MODES_TUT_W := 240.0   # "Replay tutorial", in the bottom-right corner
+
 func _build_modes() -> void:
 	_modes_box = overlay(Color(0.03, 0.02, 0.05, 0.95), "gate")
 	add_child(_modes_box)
@@ -3313,12 +3315,20 @@ func _build_modes() -> void:
 	_mode_curses_line = curses[1]
 	_mode_curses_tag = curses[2]
 	_modes_tutorial = button("Replay tutorial", 20, Color(0.1, 0.08, 0.12, 0.9), Color(0.6, 0.55, 0.6, 0.5))
-	_modes_tutorial.custom_minimum_size = Vector2(260, 62)
 	_modes_tutorial.pressed.connect(func(): _guarded(_modes_tutorial, tutorial_pressed))
-	col.add_child(_centered(_modes_tutorial))
 	var back := button("BACK", 26)
 	back.pressed.connect(func(): show_modes(false))
 	_frame(_modes_box, col, back)
+	# Release check (Dec 16 2026): with the Weekly Crypt's fourth card the column no longer fit
+	# a 9:16 phone and BACK sat on top of "Replay tutorial". The button now has the bottom-right
+	# corner, level with BACK (moved clear of a notch with it, in the safe-area pass).
+	_modes_tutorial.custom_minimum_size = Vector2(MODES_TUT_W, 72)
+	_modes_tutorial.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_modes_tutorial.offset_left = -24 - MODES_TUT_W
+	_modes_tutorial.offset_right = -24
+	_modes_tutorial.offset_top = -96
+	_modes_tutorial.offset_bottom = -24
+	_modes_box.add_child(_modes_tutorial)
 
 
 ## A big mode button: a picture (art/ui/pass_<pic>.png), the name, a line about it and a tag.
@@ -6300,6 +6310,12 @@ func _apply_safe_area() -> void:
 		back.offset_right = 204 + left
 		back.offset_top = -96 - bottom
 		back.offset_bottom = -24 - bottom
+	if _modes_tutorial != null:
+		var rt := float(_safe.get_theme_constant("margin_right"))
+		_modes_tutorial.offset_left = -24 - rt - MODES_TUT_W
+		_modes_tutorial.offset_right = -24 - rt
+		_modes_tutorial.offset_top = -96 - bottom
+		_modes_tutorial.offset_bottom = -24 - bottom
 	if _settings_back != null:
 		_settings_back.offset_left = 24 + left
 		_settings_back.offset_right = 204 + left
@@ -7252,6 +7268,10 @@ func banner(text: String, col := Color(1, 0.9, 0.7)) -> void:
 	var outline := _banner.label_settings.outline_size
 	while fs > 22 and font and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline > room:
 		fs -= 2
+	# Release check (Dec 16 2026): a line still too long at 22 ("GOLD CARD: two of your
+	# blessings join into a SYNERGY!") was cut at the strip's edge; it keeps shrinking, to 17.
+	while fs > 17 and font and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline > room:
+		fs -= 1
 	_banner.label_settings.font_size = fs
 	_banner_w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline if font else 0.0
 	# Version 644 (12-critic review of 633, fix 2: "Room 1 · Wave 1/3 is bare text over the

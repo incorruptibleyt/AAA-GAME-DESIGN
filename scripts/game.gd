@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16i"
+const BUILD := "2026-12-16j"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5350,9 +5350,13 @@ func _bank_today(cfg: ConfigFile) -> void:
 	for g: Dictionary in done:
 		print("[today] goal done: %s (+%d coins)%s" % [g.text, Today.GOAL_COINS, "  ALL DONE: chest ready" if all else ""])
 	if state == State.PLAYING or state == State.UPGRADE or state == State.TRANSITION:
-		var line := "TODAY'S GOAL DONE!  %s  +%d coins" % [str(done[0].text), Today.GOAL_COINS]
+		# Release check (Dec 16 2026): "TODAY'S GOAL DONE!  Clear a room without a hit  +100
+		# coins" was cut off at "without a" on every phone (the screen is 540 wide to the game),
+		# and the all-done case put a second line in a one-line strip. One short line now; the
+		# coins show on the counter and the end screen.
+		var line := "GOAL DONE: %s" % str(done[0].text)
 		if all:
-			line += "\nAll 3 done: the Today Chest is waiting in REWARDS"
+			line = "ALL 3 GOALS DONE: Today Chest in REWARDS"
 		hud.banner(line, Color(0.55, 1.0, 0.6))
 		Sfx.play("coin", 1.2)
 
