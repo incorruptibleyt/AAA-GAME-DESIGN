@@ -1480,7 +1480,11 @@ func _own_phase_two(col: Color) -> bool:
 	(hk[0] as Node3D).add_child(geo)
 	geo.position = Vector3(0, 0.55 * k, -0.95 * k)
 	geo.rotation.x = -0.45
-	var mats := [_p2_solid(PALE, 0.6), _p2_solid(col, 0.6), _p2_solid(DEEP.lerp(col, 0.35), 0.6)]
+	# (Boss remake, Dec 16: the new sculpt wears its own crystal crown and shoulder crystals;
+	# the spires stand smaller and in its deep amethyst, so they grow its outline instead of
+	# a pale flat fan behind it.)
+	geo.scale = Vector3.ONE * 0.72
+	var mats := [_p2_solid(col.lerp(PALE, 0.3), 0.6), _p2_solid(col, 0.6), _p2_solid(DEEP.lerp(col, 0.35), 0.6)]
 	for m in mats:   # (crystal: lit from inside as well)
 		(m as StandardMaterial3D).emission = (m as StandardMaterial3D).albedo_color * 0.5
 	var ink := _p2_ink(Color(0.08, 0.03, 0.12))
@@ -1496,7 +1500,6 @@ func _own_phase_two(col: Color) -> bool:
 		if i % 2 == 1:   # (a smaller spire leaning off each big one)
 			var d2 := (dir + Vector3(signf(t + 0.01) * 0.5, -0.1, 0.2)).normalized()
 			BossBodies._shard(geo, root + dir * 0.2 * k, root + dir * 0.2 * k + d2 * tall * 0.45, w * 0.55, mats[(i + 1) % 3], 6, 0.3)
-	_p2_glow(geo, Vector3(0, 1.2 * k, -0.3 * k), Vector2(3.6, 3.0) * k, Color(col, 0.35))
 	_p2_motes(geo, Vector3(0, 1.6 * k, 0), PALE, 9, Vector3(0, 0.9, 0.4), 0.11, -0.2)
 	_p2_reveal(geo, col)
 	return true

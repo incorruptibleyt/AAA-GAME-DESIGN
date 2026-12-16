@@ -363,14 +363,16 @@ func _dress() -> void:
 		_cap.add_child(cap)
 	# (Critic review, Dec 1: the sculpt's own page wings came out as a clump on its head, so
 	# they are cut from the sculpt and the code page wings are back.)
-	if skel and skel.find_bone("chest") >= 0:
+	# (Boss photo shoot, Dec 16: the code wings read as flat paper cards; the new sculpt
+	# carries its own fan of pages and two open books behind its shoulders, so a sculpted
+	# Archivist grows no code wings.)
+	if skel and skel.find_bone("chest") >= 0 and not sculpted:
 		var chest := BoneAttachment3D.new()
 		skel.add_child(chest)
 		chest.bone_name = "chest"
-		if not sculpted:
-			var stole := MeshInstance3D.new()
-			stole.mesh = _stole_mesh()
-			chest.add_child(stole)
+		var stole := MeshInstance3D.new()
+		stole.mesh = _stole_mesh()
+		chest.add_child(stole)
 		_wings = Node3D.new()
 		chest.add_child(_wings)
 		_wing_r = Node3D.new()
@@ -380,8 +382,6 @@ func _dress() -> void:
 		_wing_l.position = Vector3(-0.14, 0.32, -0.22)
 		_wing_l.scale = Vector3(-1, 1, 1)
 		_wings.add_child(_wing_l)
-		if sculpted:   # behind its bigger sculpted skull, not over its face
-			_wings.position = Vector3(0, -0.12, -0.3)
 		for w: Node3D in [_wing_r, _wing_l]:
 			var m := MeshInstance3D.new()
 			m.mesh = _wing_mesh()
@@ -495,15 +495,15 @@ func _own_phase_two(col: Color) -> bool:
 	var k: float = hk[1]
 	var book := Node3D.new()
 	holder.add_child(book)
-	book.position = Vector3(0, 1.05 * k, 0.05 * k)
+	# (Boss remake, Dec 16: the new sculpt stands taller under its cap, so the book floats
+	# higher and further back, clear of its face, and its pages and covers are shaded.)
+	book.position = Vector3(0, 1.45 * k, -0.9 * k)
 	book.rotation.x = 0.55   # (its open pages tipped towards the camera above)
 	var bob := book.create_tween().set_loops()
-	bob.tween_property(book, "position:y", 1.2 * k, 0.9).set_trans(Tween.TRANS_SINE)
-	bob.tween_property(book, "position:y", 1.05 * k, 0.9).set_trans(Tween.TRANS_SINE)
-	var paper := U.unlit(Color(0.97, 0.92, 0.76)).duplicate()
-	(paper as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	var leather := U.unlit(Color(0.16, 0.1, 0.2)).duplicate()
-	(leather as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	bob.tween_property(book, "position:y", 1.6 * k, 0.9).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(book, "position:y", 1.45 * k, 0.9).set_trans(Tween.TRANS_SINE)
+	var paper := _p2_solid(Color(0.97, 0.92, 0.76), 0.15)
+	var leather := _p2_solid(Color(0.42, 0.1, 0.14), 0.4)
 	var line := U.unlit(INK)
 	var slab := BoxMesh.new()
 	slab.size = Vector3(1.0, 1.0, 1.0)
