@@ -847,8 +847,12 @@ func _safe_mark(p: Vector3, warn: float) -> void:
 ## Launch check (Dec 13 2026): `press` is untyped. Its tween can free it a moment before the
 ## warning fires (round-6 fix 3 made presses leave fast), and a typed Node3D argument then
 ## failed the call: that stamp did nothing (no hit, no dust, no sound).
+## Release check (Dec 16 2026): the filter compares instance ids, not the press itself. A
+## lambda that captured a freed press printed "Lambda capture at index 0 was freed" on every
+## such stamp (72 times in one floor-9 robot run at a low frame rate).
 func _stamp(spot: Vector3, press, source: String) -> void:
-	_hung = _hung.filter(func(x): return is_instance_valid(x) and x != press)
+	var pid := (press as Object).get_instance_id() if is_instance_valid(press) else 0
+	_hung = _hung.filter(func(x): return is_instance_valid(x) and x.get_instance_id() != pid)
 	if not _alive():
 		return
 	var h := Game.hero
