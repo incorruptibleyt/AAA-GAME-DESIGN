@@ -91,14 +91,18 @@ static func run(core := false, from := 0) -> bool:
 	# A few things a frame rather than everything at once: on a new install a slow phone can
 	# take many seconds to prepare it all, and one frame that long looks frozen (Android may
 	# even offer to close the app). Between batches a loading bar shows how far it has got.
-	var bar := _Bar.new()
+	# First 30 seconds polish: the launch carries on with the screen the game put up on its
+	# first frame (LoadScreen); a later warm-up makes its own.
+	var shared := is_instance_valid(LoadScreen.current)
+	var bar: LoadScreen = LoadScreen.current if shared else LoadScreen.new()
 	# Version 568 (report check of Dec 2): a phone with little memory (the Nokia G310 with
 	# 4 GB, which closed twice during this loading) lets each batch of skeletons go once it
 	# has been drawn and hit, instead of keeping all of them until the end (and from hard pass
 	# fix 1c, each dressed hero once drawn).
 	var lean := Game.low_memory_phone()
 	busy = true
-	Game.add_child(bar)
+	if not shared:
+		Game.add_child(bar)
 	var steps: Array[Callable] = []
 
 	# Every kind of skeleton (and a golden elite) with its health bar and a damage number,
@@ -554,7 +558,8 @@ static func run(core := false, from := 0) -> bool:
 	for c in made:
 		if is_instance_valid(c):
 			c.queue_free()
-	bar.queue_free()
+	if not shared:
+		bar.queue_free()   # (the launch one is faded into the title by the game)
 	# (hard pass fix 1c: the warmed place dress, see-through copies and centre piece aren't kept
 	# for the title; let go once everything drawn with them is gone, a frame later)
 	await tree.process_frame
@@ -567,51 +572,6 @@ static func run(core := false, from := 0) -> bool:
 	print("[warmup] %d ms%s, graphics %d MB (textures %d MB)" % [last_ms, " (first floor only)" if core else "",
 		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0)])
 	return finished
-
-
-## A thin bone-white bar low on the black launch screen. It stays hidden on a quick launch
-## (most launches take under a second) and appears once the wait passes 0.4 seconds.
-class _Bar extends CanvasLayer:
-	var _fill: ColorRect
-	var _box: Control
-
-	func _init() -> void:
-		layer = 11   # above the HUD's black fade, below the opening animation
-		_box = Control.new()
-		_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_box.visible = false
-		add_child(_box)
-		var label := Label.new()
-		label.text = "Waking the dead..."
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 26)
-		label.add_theme_color_override("font_color", Color(0.93, 0.89, 0.82, 0.85))
-		label.anchor_left = 0.0
-		label.anchor_right = 1.0
-		label.anchor_top = 0.62
-		label.anchor_bottom = 0.62
-		label.offset_top = -50
-		label.offset_bottom = -12
-		_box.add_child(label)
-		var track := ColorRect.new()
-		track.color = Color(1, 1, 1, 0.12)
-		track.anchor_left = 0.25
-		track.anchor_right = 0.75
-		track.anchor_top = 0.62
-		track.anchor_bottom = 0.62
-		track.offset_bottom = 6
-		_box.add_child(track)
-		_fill = ColorRect.new()
-		_fill.color = Color(0.95, 0.72, 0.42)
-		_fill.anchor_bottom = 1.0
-		_fill.anchor_right = 0.0
-		track.add_child(_fill)
-
-	func progress(done: float, ms: int) -> void:
-		if ms > 400:
-			_box.visible = true
-		_fill.anchor_right = clampf(done, 0.0, 1.0)
 
 
 ## What was added under `parent` since the warm-up began (only that is removed afterwards).

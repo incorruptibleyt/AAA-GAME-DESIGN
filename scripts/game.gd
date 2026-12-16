@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16o"
+const BUILD := "2026-12-16p"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1003,6 +1003,9 @@ func _wrap_then_setup() -> void:
 
 func _setup() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# First 30 seconds polish (Dec 16 2026): the launch screen goes up first, so the first frame
+	# the game draws is the logo and a loading chain (not black for 8-12 s on update day).
+	add_child(LoadScreen.new(true))
 	# Hard-pass fix 2: the last day this phone played, read before anything writes the save
 	# (Telemetry's session note, a moment from now, stamps today into it, which hid every
 	# "Welcome back" gift on Play installs).
@@ -1274,6 +1277,8 @@ func _setup() -> void:
 	_check_pass_lost()
 	note_spot()
 	_title_hero_line(hero.hero_id)
+	if is_instance_valid(LoadScreen.current):
+		LoadScreen.current.finish(0.5)
 	_fade(1.0, 0.0, 0.6)
 	var args := OS.get_cmdline_user_args()
 	if not "autoplay" in args or "intro" in args:
@@ -1289,7 +1294,10 @@ func _setup() -> void:
 		# Version 168 (first 5 minutes): a brand-new player goes from the opening straight
 		# into the tutorial. 10 new installs reached the title but only 3 pressed PLAY, and
 		# the ones who did sat on the title for 45-77 s first.
-		elif first_run_pending() and not "autoplay" in args:
+		# First 30 seconds polish (Dec 16 2026): on a slow phone too. A loading over 6 s skips
+		# the opening, and that used to skip this hand-off with it, leaving exactly the
+		# slowest phones' new players on the title to find PLAY.
+		if first_launch and first_run_pending() and not "autoplay" in args:
 			intro.finished.connect(_straight_to_tutorial)
 		intro.finished.connect(_ask_reports_on_title)
 		intro.finished.connect(func(): Telemetry.step("intro_end"))
@@ -5765,6 +5773,15 @@ func _go_to_room(index: int) -> void:
 	# Version 568 (report check of Dec 2): the Nokia G310 closed twice while changing rooms
 	# (floor 1 and 4, into room 6). Each part of the change is noted, so a report from a
 	# closed game says which part it was in.
+	# First 30 seconds polish (Dec 16 2026): a run's first room is built under the launch
+	# screen's look (logo, chain, a tip), faded in over the title, not a cut to black that
+	# stays black while the room and its first frame are made (seconds on a slow phone).
+	var veil: LoadScreen = null
+	if index == 0 and not hand_off:
+		veil = LoadScreen.new(false, "Into the crypt")
+		add_child(veil)
+		await veil.appear(0.18)
+		await get_tree().process_frame   # (drawn before the build holds the frame)
 	if not hand_off:
 		# Hard pass fix 1c: a run's first room (from the title, or a saved run) is built only
 		# once the room before it is gone, under a black screen (see _drop_old_room).
@@ -5786,6 +5803,9 @@ func _go_to_room(index: int) -> void:
 		if not _intro_focus and state != State.TITLE:
 			hud.fade_hud(true)
 	else:
+		if veil:
+			await get_tree().process_frame   # (the room's first frame is done under it)
+			veil.finish(0.4)
 		await _fade(1.0, 0.0, 0.35)
 
 
