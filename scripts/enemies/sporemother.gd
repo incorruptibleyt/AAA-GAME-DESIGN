@@ -704,7 +704,7 @@ func _own_phase_two(col: Color) -> bool:
 	(hk[0] as Node3D).add_child(grove)
 	grove.position = Vector3(0, 0.3 * k, -0.45 * k)
 	var stem_m := _p2_solid(Color(0.95, 0.9, 0.8))
-	var cap_m := _p2_solid(col.lerp(Color(0.85, 0.2, 0.6), 0.25))
+	var cap_m := _p2_solid(col.lerp(Color(0.7, 0.12, 0.45), 0.4), 0.35)
 	var ink := _p2_ink(Color(0.14, 0.03, 0.12))
 	var spot := _p2_solid(Color(1.0, 0.97, 0.9))
 	var rim_m := _p2_solid(LIME)
@@ -732,14 +732,16 @@ func _own_phase_two(col: Color) -> bool:
 	var i := 0
 	# (v686: the middle one taller, smaller and further back: at 1.65 its cap came down over
 	# her face from the game's camera; the side ones stand wider to frame her head)
-	for m in [[-1.0, 1.2, 0.62, 0.0], [0.0, 2.35, 0.76, -0.4], [1.0, 1.2, 0.62, 0.0]]:
+	# (boss photo shoot, Dec 16 2026: smaller caps standing wider and further back, so her
+	# head and body show between them; the v686 caps hid most of her from the game's camera)
+	for m in [[-1.35, 1.25, 0.5, -0.15], [0.0, 2.6, 0.58, -0.75], [1.35, 1.25, 0.5, -0.15]]:
 		var x: float = m[0]
 		var h: float = m[1] * k
 		var r: float = m[2] * k
 		var shroom := Node3D.new()
 		grove.add_child(shroom)
 		shroom.position = Vector3(x * k, 0, float(m[3]) * k)
-		shroom.rotation.z = -x * 0.4   # (leaning out)
+		shroom.rotation.z = -x * 0.38   # (leaning out)
 		var st := MeshInstance3D.new()
 		st.mesh = cyl
 		st.material_override = stem_m

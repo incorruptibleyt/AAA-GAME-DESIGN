@@ -528,8 +528,8 @@ func _own_phase_two(col: Color) -> bool:
 	back.position = Vector3(0, 0.35 * k, -0.45 * k)
 	back.rotation.x = -0.25
 	var rock := U.mat(Color(0.14, 0.1, 0.09), 0.95)
-	var lava := _p2_solid(col.lerp(Color(1.0, 0.82, 0.35), 0.35))
-	var hot := _p2_solid(Color(1.0, 0.95, 0.72))
+	var lava := _p2_flat(col.lerp(Color(1.0, 0.82, 0.35), 0.35))
+	var hot := _p2_flat(Color(1.0, 0.95, 0.72))
 	for i in 3:
 		var t := float(i) - 1.0
 		var mid := i == 1

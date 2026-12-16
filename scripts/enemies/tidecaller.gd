@@ -472,57 +472,88 @@ func _own_phase_two(col: Color) -> bool:
 	(hk[0] as Node3D).add_child(crest)
 	crest.position = Vector3(0, 0.4 * k, -0.6 * k)
 	crest.rotation.x = -0.3
-	var deep := _p2_ink(Color(0.04, 0.16, 0.3))
-	var water := _p2_solid(col.lerp(Color(0.25, 0.65, 0.95), 0.4))
 	var foam := _p2_solid(Color(0.95, 1.0, 1.0))
-	var crest_m := _p2_solid(col.lerp(Color(0.8, 0.97, 1.0), 0.35))
 	_p2_glow(crest, Vector3(0, 1.3 * k, -0.15 * k), Vector2(4.0, 2.6) * k, Color(col, 0.42))
-	# Version 686 (repair): a wave that breaks, not a fan. v685's nine fins radiating from one
-	# point read from the game's camera as a spiky collar, the same shape as the Pharaoh's
-	# sunburst. Now a crescent wall of water behind her, low at the ends and high in the middle,
-	# whose top curls forward into a white lip of foam; a swell runs along it end to end.
-	var n := 15
-	var half := 1.9 * k
-	var w := half * 2.0 / float(n - 1) * 1.25
-	for i in n:
-		var u := (float(i) - float(n - 1) * 0.5) / (float(n - 1) * 0.5)
-		var h := (0.85 + 1.35 * (1.0 - u * u)) * k
-		var cn := Node3D.new()
-		crest.add_child(cn)
-		cn.position = Vector3(u * half, 0, 0.55 * k * u * u)   # (the ends come forward round her)
-		cn.rotation.y = -u * 0.55
-		var p1 := Vector3(0, 0.62 * h, 0)
-		var d2 := Vector3(0, cos(0.55), sin(0.55))
-		var l2 := 0.34 * h
-		var p2 := p1 + d2 * l2
-		var d3 := Vector3(0, cos(1.45), sin(1.45))
-		var l3 := 0.42 * k
-		var p3 := p2 + d3 * l3
-		_p2_box(cn, Vector3(0, p1.y * 0.5, 0), Vector3(w + 0.1 * k, p1.y + 0.1 * k, 0.42 * k), deep)
-		_p2_box(cn, p1 + d2 * l2 * 0.5, Vector3(w + 0.1 * k, l2 + 0.12 * k, 0.4 * k), deep, Vector3(0.55, 0, 0))
-		_p2_box(cn, p2 + d3 * l3 * 0.5, Vector3(w + 0.1 * k, l3 + 0.1 * k, 0.32 * k), deep, Vector3(1.45, 0, 0))
-		_p2_box(cn, Vector3(0, p1.y * 0.5, 0), Vector3(w, p1.y, 0.3 * k), water)
-		_p2_box(cn, p1 + d2 * l2 * 0.5, Vector3(w, l2 + 0.04 * k, 0.28 * k), water, Vector3(0.55, 0, 0))
-		_p2_box(cn, p2 + d3 * l3 * 0.5, Vector3(w, l3, 0.22 * k), crest_m, Vector3(1.45, 0, 0))
+	# Boss photo shoot (Dec 16 2026): one smooth curling wall of water. v686 built the wave
+	# from fifteen columns of boxes, which read from the game's camera as a stack of blue
+	# cubes. Now it is one swept sheet with thickness (deep blue at its foot, bright at the
+	# top, white where it curls over), lit and glinting, with a rolling lip of foam.
+	var sheet := MeshInstance3D.new()
+	sheet.mesh = _wave_mesh(k)
+	var wm := _p2_solid(Color.WHITE, 0.75)
+	wm.vertex_color_use_as_albedo = true
+	wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wm.emission = col.lerp(Color(0.2, 0.6, 0.9), 0.5) * 0.22
+	sheet.material_override = wm
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crest.add_child(sheet)
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 12
+	sm.rings = 6
+	for p in _wave_lip:
 		var lip := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.5
-		sm.height = 1.0
-		sm.radial_segments = 10
-		sm.rings = 5
 		lip.mesh = sm
 		lip.material_override = foam
-		lip.position = p3 + Vector3(0, -0.04 * k, 0)
-		lip.scale = Vector3(w * 1.15, 0.3 * k, 0.32 * k)
-		cn.add_child(lip)
-		_p2_box(cn, p2 + Vector3(0, 0.05 * k, 0.02 * k), Vector3(w * 0.9, 0.09 * k, 0.12 * k), foam, Vector3(1.0, 0, 0))
-		# (the swell: each column rises and leans a beat after the one before it)
-		var ph := -0.5 * float(i)
-		var swell := func(p: float) -> void:
-			if is_instance_valid(cn):
-				cn.scale.y = 1.0 + 0.07 * sin(p + ph)
-				cn.rotation.x = 0.06 * sin(p + ph - 0.8)
-		cn.create_tween().set_loops().tween_method(swell, 0.0, TAU, 1.4)
+		lip.position = p
+		lip.scale = Vector3(0.36, 0.26, 0.3) * k
+		lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crest.add_child(lip)
+	var swell := crest.create_tween().set_loops()
+	swell.tween_property(sheet, "scale", Vector3(1.0, 1.06, 1.04), 0.7).set_trans(Tween.TRANS_SINE)
+	swell.tween_property(sheet, "scale", Vector3.ONE, 0.7).set_trans(Tween.TRANS_SINE)
 	_p2_motes(crest, Vector3(0, 1.9 * k, 0.4 * k), Color(0.85, 1.0, 1.0), 14, Vector3(0, -0.4, 0.7), 0.11, 6.0)
 	_p2_reveal(crest, col)
 	return true
+
+
+var _wave_lip: Array = []   # (where the foam rides on the wave's curled edge)
+
+## The phase-2 wave (boss photo shoot, Dec 16 2026): a crescent wall of water `k` units big,
+## low at its ends and high in the middle, that rises behind the Tidecaller and curls forward
+## over its head. A sheet with a front and a back, coloured from deep blue at the foot to
+## white foam at the lip; `_wave_lip` gets the points along the curled edge.
+func _wave_mesh(k: float) -> ArrayMesh:
+	var cols := 25
+	var steps := 16
+	var half := 1.9 * k
+	_wave_lip.clear()
+	var front: Array = []   # [cols][steps+1] of [pos, normal, colour]
+	for c in cols:
+		var u := (float(c) - float(cols - 1) * 0.5) / (float(cols - 1) * 0.5)
+		var h := (0.85 + 1.35 * (1.0 - u * u)) * k
+		var basis := Basis(Vector3.UP, -u * 0.55)
+		var base := Vector3(u * half, 0, 0.55 * k * u * u)
+		var row: Array = []
+		var y := 0.0
+		var z := 0.0
+		var ln := 1.3 * h / float(steps)
+		for i in steps + 1:
+			var t := float(i) / float(steps)
+			var a := 0.12 + 2.1 * pow(t, 2.2)   # (from upright to curled over, forward)
+			var th := (0.3 - 0.18 * t) * k * (0.6 + 0.4 * (1.0 - u * u))
+			var nrm := Vector3(0, -sin(a), cos(a))
+			var col := Color(0.05, 0.28, 0.55).lerp(Color(0.2, 0.72, 0.95), smoothstep(0.0, 0.6, t)).lerp(Color(0.9, 0.98, 1.0), smoothstep(0.72, 1.0, t))
+			row.append([base + basis * Vector3(0, y, z), basis * nrm, th, col])
+			if i == steps and c % 2 == 0:
+				_wave_lip.append(base + basis * Vector3(0, y, z))
+			y += cos(a) * ln
+			z += sin(a) * ln
+		front.append(row)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [1.0, -1.0]:
+		for c in cols - 1:
+			for i in steps:
+				var quad := [front[c][i], front[c + 1][i], front[c + 1][i + 1], front[c][i + 1]]
+				var pts: Array = []
+				for q in quad:
+					pts.append([(q[0] as Vector3) + (q[1] as Vector3) * float(q[2]) * 0.5 * side, (q[1] as Vector3) * side, (q[3] as Color).darkened(0.0 if side > 0.0 else 0.25)])
+				var order := [0, 2, 1, 0, 3, 2] if side > 0.0 else [0, 1, 2, 0, 2, 3]
+				for j in order:
+					st.set_color(pts[j][2])
+					st.set_normal(pts[j][1])
+					st.add_vertex(pts[j][0])
+	return st.commit()
+

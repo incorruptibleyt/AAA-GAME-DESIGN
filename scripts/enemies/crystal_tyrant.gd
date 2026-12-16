@@ -1471,47 +1471,32 @@ func _own_phase_two(col: Color) -> bool:
 	if hk.is_empty():
 		return false
 	var k: float = hk[1]
+	# Boss photo shoot (Dec 16 2026): a crown of great crystal spires breaks out of his back
+	# and shoulders. v685's open geode was a round disc that, from the game's camera, stood
+	# over his head like a flat sticker and hid his face. Now tall, faceted, glinting spires
+	# fan up behind him, the tallest in the middle, short ones bursting from the shoulders,
+	# so his outline grows and his face stays clear (all of them stand behind his shoulders).
 	var geo := Node3D.new()
 	(hk[0] as Node3D).add_child(geo)
-	geo.position = Vector3(0, 0.75 * k, -0.65 * k)
-	geo.scale = Vector3.ONE * 0.75
-	geo.rotation.x = -0.55   # (its open face tipped up at the camera)
-	var rock := U.mat(Color(0.22, 0.17, 0.22), 0.9)
-	var crust := _p2_solid(Color(0.09, 0.05, 0.11))
-	var mats := [_p2_solid(PALE), _p2_solid(col), _p2_solid(DEEP.lerp(col, 0.35))]
-	var shell := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 1.0
-	cm.bottom_radius = 1.0
-	cm.height = 1.0
-	cm.radial_segments = 24
-	shell.mesh = cm
-	shell.material_override = rock
-	shell.rotation.x = PI * 0.5
-	shell.scale = Vector3(1.4, 0.2, 1.4) * k
-	shell.position.z = -0.1 * k
-	geo.add_child(shell)
-	var rim := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 1.18
-	tm.outer_radius = 1.45
-	tm.rings = 24
-	tm.ring_segments = 6
-	rim.mesh = tm
-	rim.material_override = crust
-	rim.rotation.x = PI * 0.5
-	rim.scale = Vector3.ONE * k
-	geo.add_child(rim)
-	var heart := _p2_glow(geo, Vector3(0, 0, 0.04 * k), Vector2.ONE * 2.4 * k, Color(col.lerp(Color.WHITE, 0.2), 0.85))
-	var hb := heart.create_tween().set_loops()
-	hb.tween_property(heart, "scale", Vector3.ONE * 1.15, 0.45).set_trans(Tween.TRANS_SINE)
-	hb.tween_property(heart, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_SINE)
-	for i in 16:
-		var a := TAU * float(i) / 16.0
-		var d := Vector3(cos(a), sin(a), 0)
-		var inner := 0.4 + 0.14 * float(i % 3)
-		BossBodies._shard(geo, d * 1.15 * k + Vector3(0, 0, 0.02 * k), d * inner * k + Vector3(0, 0, 0.42 * k), (0.21 if i % 2 == 0 else 0.15) * k, mats[i % 3], 6, 0.3)
-	BossBodies._gem(geo, Vector3(0, 0, 0.3 * k), Vector3(0.42, 0.9, 0.42) * k, mats[0], 6, Vector3(PI * 0.5, 0, 0))
-	_p2_motes(geo, Vector3(0, 0, 0.35 * k), PALE, 9, Vector3(0, 0.9, 0.4), 0.11, -0.2)
+	geo.position = Vector3(0, 0.55 * k, -0.95 * k)
+	geo.rotation.x = -0.45
+	var mats := [_p2_solid(PALE, 0.6), _p2_solid(col, 0.6), _p2_solid(DEEP.lerp(col, 0.35), 0.6)]
+	for m in mats:   # (crystal: lit from inside as well)
+		(m as StandardMaterial3D).emission = (m as StandardMaterial3D).albedo_color * 0.5
+	var ink := _p2_ink(Color(0.08, 0.03, 0.12))
+	var n := 9
+	for i in n:
+		var t := (float(i) - float(n - 1) * 0.5) / (float(n - 1) * 0.5)   # -1 .. 1
+		var tall := (1.0 + 1.6 * (1.0 - t * t)) * k
+		var dir := Vector3(t * 0.75, 1.0, -0.25 - 0.15 * (1.0 - absf(t))).normalized()
+		var root := Vector3(t * 0.75 * k, -0.15 * k * absf(t), 0)
+		var w := (0.34 + 0.16 * (1.0 - absf(t))) * k
+		BossBodies._shard(geo, root - dir * 0.05 * k, root + dir * (tall + 0.12 * k), w * 1.18, ink, 6, 0.3)
+		BossBodies._shard(geo, root, root + dir * tall, w, mats[i % 3], 6, 0.3)
+		if i % 2 == 1:   # (a smaller spire leaning off each big one)
+			var d2 := (dir + Vector3(signf(t + 0.01) * 0.5, -0.1, 0.2)).normalized()
+			BossBodies._shard(geo, root + dir * 0.2 * k, root + dir * 0.2 * k + d2 * tall * 0.45, w * 0.55, mats[(i + 1) % 3], 6, 0.3)
+	_p2_glow(geo, Vector3(0, 1.2 * k, -0.3 * k), Vector2(3.6, 3.0) * k, Color(col, 0.35))
+	_p2_motes(geo, Vector3(0, 1.6 * k, 0), PALE, 9, Vector3(0, 0.9, 0.4), 0.11, -0.2)
 	_p2_reveal(geo, col)
 	return true

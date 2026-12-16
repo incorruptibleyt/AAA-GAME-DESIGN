@@ -2283,7 +2283,7 @@ func _phase_burst(col: Color, move_name: String) -> void:
 	Fx.magic(center(), col, 40)
 	Fx.shockwave(global_position, col, 3.5)
 	if visual:
-		visual.enrage(col)
+		visual.enrage(col, head_top() if is_boss else 0.0)
 		# Version 476 (review of 469, fix 7, "a phase you feel"): a boss stands a tenth taller
 		# for the rest of the fight, the floor splits under it in its colour and the room
 		# shakes (it was a caption and a tint).
@@ -2399,9 +2399,29 @@ func _p2_reveal(part: Node3D, col: Color) -> void:
 		_punch_scale(1.08, 0.08, 0.3))
 
 
-## An unlit colour that hides what is behind it (U.unlit is always see-through, which sorts
-## badly on a solid part).
-static func _p2_solid(c: Color) -> StandardMaterial3D:
+## A solid colour for a phase-2 part, lit like the bodies it rides on. Boss photo shoot
+## (Dec 16 2026, "bosses need to be visually stunning"): the parts were unlit, one flat colour
+## from every side, so a fan of steel swords, a toadstool cap or a crystal read as paper cut-outs
+## stuck on a sculpted, lit body. Now they take the room's light and shade (a light top, a
+## darker underside, a glint on steel and crystal: `shine` 0 matte .. 1 polished), with a little
+## of their own colour glowing so they never go muddy in a dark room, and a soft rim on the edge
+## facing away from the light so the outline holds against the floor.
+static func _p2_solid(c: Color, shine := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(c.r, c.g, c.b, 1.0)
+	m.roughness = lerpf(0.68, 0.22, shine)
+	m.metallic = 0.55 * shine
+	m.metallic_specular = lerpf(0.35, 0.75, shine)
+	m.emission_enabled = true
+	m.emission = Color(c.r, c.g, c.b) * 0.3
+	m.rim_enabled = true
+	m.rim = 0.35
+	m.rim_tint = 0.4
+	return m
+
+
+## The old flat unlit colour (only the dark outline layers use it now).
+static func _p2_flat(c: Color) -> StandardMaterial3D:
 	var m := U.unlit(c).duplicate() as StandardMaterial3D
 	m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	return m
@@ -2430,7 +2450,7 @@ func _p2_back(frac: float) -> Array:
 ## A dark outline layer: only its back faces are drawn, so a slightly bigger copy behind a
 ## shape shows as its rim instead of hiding it.
 static func _p2_ink(c: Color) -> StandardMaterial3D:
-	var m := _p2_solid(c)
+	var m := _p2_flat(c)
 	m.cull_mode = BaseMaterial3D.CULL_FRONT
 	return m
 

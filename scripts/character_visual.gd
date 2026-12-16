@@ -1295,6 +1295,7 @@ func set_rim(col: Color, power := 1.6) -> void:
 const PHASE_CRACKS := """shader_type spatial;
 render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;
 uniform vec3 col = vec3(1.0, 0.5, 0.2);
+uniform float face_y = 0.0;   // (boss photo shoot, Dec 16 2026: above this height the cracks fade out)
 varying vec3 opos;
 void vertex() { opos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - MODEL_MATRIX[3].xyz; }
 vec3 h3(vec3 p) {
@@ -1316,7 +1317,12 @@ float cracks(vec3 p) {
 void fragment() {
 	float vein = 1.0 - smoothstep(0.06, 0.15, cracks(opos * 1.25));   // (v561, review of 552 fix 7: thicker and fewer, so they show at play distance; was 0.025-0.08 at x2)
 	float pulse = 0.65 + 0.35 * sin(TIME * 5.0);
-	ALBEDO = col * vein * 1.35 * pulse;
+	// Boss photo shoot (Dec 16 2026): the face stays clear. Gold and white-hot cracks over the
+	// whole body added up to a white-gold glare on the Pharaoh, the Forgemaster and the
+	// Colossus that hid their faces in phase 2; now the cracks run up the body and fade out
+	// below the head, and burn a little lower.
+	float clear = face_y > 0.0 ? 1.0 - smoothstep(face_y * 0.58, face_y * 0.72, opos.y) : 1.0;
+	ALBEDO = col * vein * 1.05 * pulse * clear;
 }
 """
 static var _crack_shader: Shader
@@ -1333,9 +1339,11 @@ static func glow_col(col: Color) -> Color:
 	return g
 
 
-func enrage(col: Color) -> void:
+func enrage(col: Color, face_y := 0.0) -> void:
 	col = glow_col(col)
-	var rim := rim_material(Color(col, 0.7), 2.2)
+	# (boss photo shoot, Dec 16 2026: a boss's phase-2 rim is thinner and softer: with the
+	# cracks it blew warm bosses out to a white-gold glare)
+	var rim := rim_material(Color(col, 0.5 if soft_flash else 0.7), 2.8 if soft_flash else 2.2)
 	if soft_flash:   # (a boss: the cracks of its second phase, then the rim)
 		if _crack_shader == null:
 			_crack_shader = Shader.new()
@@ -1343,6 +1351,7 @@ func enrage(col: Color) -> void:
 		var cm := ShaderMaterial.new()
 		cm.shader = _crack_shader
 		cm.set_shader_parameter("col", Vector3(col.r, col.g, col.b))
+		cm.set_shader_parameter("face_y", face_y)
 		cm.next_pass = rim
 		rim = cm
 	if _tint_mat == null:

@@ -1493,7 +1493,7 @@ func _own_phase_two(col: Color) -> bool:
 	gear.rotation.x = -0.5   # (its face tipped up at the camera)
 	var brass := U.mat(BRASS.darkened(0.2), 0.45)
 	var iron := U.mat(Color(0.24, 0.2, 0.18), 0.6)
-	var hot := _p2_solid(HOT)
+	var hot := _p2_flat(HOT)
 	_p2_glow(gear, Vector3(0, 0, -0.12 * k), Vector2.ONE * 4.2 * k, Color(EMBER, 0.6))
 	var big := _p2_cog(gear, 1.5 * k, 14, brass, hot, iron)
 	var small := _p2_cog(gear, 0.55 * k, 8, iron, hot, brass)

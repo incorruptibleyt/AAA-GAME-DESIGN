@@ -452,9 +452,9 @@ func _own_phase_two(col: Color) -> bool:
 	# grip and pommel, spaced so the hilts stand apart.
 	var ink := _p2_ink(Color(0.1, 0.02, 0.03))
 	var edge := _p2_solid(col.lerp(Color(1.0, 0.55, 0.4), 0.3))
-	var steel := _p2_solid(Color(0.66, 0.7, 0.8))
-	var ridge := _p2_solid(Color(0.95, 0.97, 1.0))
-	var gold := _p2_solid(Color(1.0, 0.76, 0.28))
+	var steel := _p2_solid(Color(0.66, 0.7, 0.8), 1.0)
+	var ridge := _p2_solid(Color(0.95, 0.97, 1.0), 1.0)
+	var gold := _p2_solid(Color(1.0, 0.76, 0.28), 0.8)
 	var grip := _p2_solid(Color(0.32, 0.1, 0.08))
 	_p2_glow(fan, Vector3(0, 1.7 * k, -0.15 * k), Vector2(3.8, 2.8) * k, Color(col, 0.45))
 	for i in 5:

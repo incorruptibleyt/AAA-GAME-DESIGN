@@ -495,7 +495,10 @@ func _own_phase_two(col: Color) -> bool:
 	halo.position = Vector3(0, 0.3 * k, 0)
 	var ring := Node3D.new()
 	halo.add_child(ring)
-	var bone := _p2_solid(Color(0.88, 0.96, 0.94))
+	# (boss photo shoot, Dec 16 2026: old ivory bone, lit, with a nose, teeth and glowing
+	# sockets, so the six read as skulls and not white balls)
+	var bone := _p2_solid(Color(0.8, 0.8, 0.7), 0.3)
+	bone.emission = Color(0.12, 0.16, 0.14)
 	var dark := _p2_solid(Color(0.06, 0.02, 0.1))
 	var eye := _p2_solid(col.lerp(Color.WHITE, 0.35))
 	var trail := U.unlit(Color(col, 0.42), U.soft_circle(), true)
@@ -514,8 +517,12 @@ func _own_phase_two(col: Color) -> bool:
 		sk.position = Vector3(cos(a), 0.0, sin(a)) * rr
 		sk.rotation = Vector3(-0.75, PI * 0.5 - a, 0)   # (facing out, tipped up at the camera)
 		for part in [[bone, Vector3(0, 0, 0), Vector3(0.64, 0.58, 0.64)], [bone, Vector3(0, -0.3, 0.1), Vector3(0.36, 0.16, 0.3)],
-				[dark, Vector3(-0.13, 0.0, 0.25), Vector3(0.17, 0.19, 0.12)], [dark, Vector3(0.13, 0.0, 0.25), Vector3(0.17, 0.19, 0.12)],
-				[eye, Vector3(-0.13, 0.0, 0.3), Vector3(0.08, 0.08, 0.06)], [eye, Vector3(0.13, 0.0, 0.3), Vector3(0.08, 0.08, 0.06)]]:
+				[dark, Vector3(-0.13, 0.0, 0.25), Vector3(0.2, 0.22, 0.12)], [dark, Vector3(0.13, 0.0, 0.25), Vector3(0.2, 0.22, 0.12)],
+				[eye, Vector3(-0.13, 0.0, 0.3), Vector3(0.09, 0.09, 0.06)], [eye, Vector3(0.13, 0.0, 0.3), Vector3(0.09, 0.09, 0.06)],
+				[dark, Vector3(0.0, -0.13, 0.29), Vector3(0.07, 0.09, 0.06)],
+				[dark, Vector3(0.0, -0.27, 0.24), Vector3(0.26, 0.05, 0.08)],
+				[bone, Vector3(-0.07, -0.31, 0.23), Vector3(0.06, 0.09, 0.06)], [bone, Vector3(0.07, -0.31, 0.23), Vector3(0.06, 0.09, 0.06)],
+				[bone, Vector3(0.0, -0.31, 0.25), Vector3(0.06, 0.09, 0.06)]]:
 			var mi := MeshInstance3D.new()
 			mi.mesh = ball
 			mi.material_override = part[0]
