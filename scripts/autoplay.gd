@@ -252,6 +252,9 @@ func _ready() -> void:
 		elif a == "quick":   # version 310: Quick Play (2 rooms and a boss on a reached place)
 			Game._quick_requested = true
 			_skip_first_run()
+		elif a == "rush":   # Dec 16 2026: Boss Rush (every place's boss back to back)
+			Game._rush_requested = true
+			_skip_first_run()
 		elif a == "weekly":   # Dec 16 2026: the Weekly Crypt (the week's hero, place and rooms)
 			Game._weekly_requested = true
 			_skip_first_run()
@@ -867,6 +870,8 @@ func _process(delta: float) -> void:
 				_force_skill()
 				_answering = false
 		Game.State.DEAD, Game.State.VICTORY:
+			if Game.rush and not Game._rush_done and Game.state == Game.State.VICTORY:
+				return   # (Boss Rush: the next boss comes by itself)
 			if _end_back and Game._state_time > 2.5:
 				_back_at_end()
 				return
@@ -876,10 +881,10 @@ func _process(delta: float) -> void:
 				if shots_dir != "":
 					_shot()
 					_share_picture()
-			if Game.weekly and shots_dir != "" and not _weekly_shot and Game.hud.end_visible() and Game._state_time > 2.2:
+			if (Game.weekly or Game._rush_done) and shots_dir != "" and not _weekly_shot and Game.hud.end_visible() and Game._state_time > 2.2:
 				_weekly_shot = true   # Dec 16 2026: the Weekly Crypt's end screen, after the chest
 				_shot()
-			if Game.weekly and shots_dir != "" and not _weekly_shot:
+			if (Game.weekly or Game._rush_done) and shots_dir != "" and not _weekly_shot:
 				return
 			if Game._state_time > 2.5:
 				if Game.hud._end_goal.visible:
@@ -897,6 +902,12 @@ func _process(delta: float) -> void:
 					var before := Game.coins
 					Game.open_today_chest()
 					print("[autoplay] opened the Today Chest: coins %d -> %d, drops waiting %d" % [before, Game.coins, Drops.waiting(Game._load_save())])
+				if Game.rush:
+					var rcfg := Game._load_save()
+					print("[autoplay] boss rush %s: beaten %d of %d in %.1f s, floor %d, best %s, tries %d, drops waiting %d, best_floor %d, saved run '%s'" % [
+						"CLEARED" if Game._rush_done else ("WON" if Game.state == Game.State.VICTORY else "LOST"), Game._rush_beaten, BossRush.last_floor(Store.owned()),
+						Game._run_time, Game.floor_num, BossRush.best_text(rcfg, Store.owned()), BossRush.tries(rcfg), Drops.waiting(rcfg),
+						int(rcfg.get_value("stats", "best_floor", 1)), Game.continue_text()])
 				if Game.weekly:
 					var wcfg := Game._load_save()
 					print("[autoplay] weekly #%d %s: hero %s place %d (%s) rooms %s gifts %s | score %d week best %d tries %d cleared %s drops waiting %d best_floor %d saved run '%s'" % [

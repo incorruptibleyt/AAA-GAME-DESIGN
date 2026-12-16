@@ -1,0 +1,87 @@
+class_name BossRush
+extends RefCounted
+## Dec 16 2026 (Jesse's pick "Boss Rush mode"): MODES > BOSS RUSH. Every place's boss back to
+## back, floor 1's first: the five of the free game, all ten with the Crypt Pass. Four
+## blessings to start, one more after each boss, a little health back between fights. No
+## rooms, no doors: the clock runs from the first boss to the last. Your best is the most
+## bosses beaten, then the fastest time for them. The day's first full clear pays a Bone Drop.
+## A side run (like Quick Play): a saved run, records and the leaderboard stay as they were.
+
+const SECTION := "rush"
+const GIFTS := 4            # blessings to start
+const STRENGTH := 3         # skeletons and bosses at most as strong as floor 3's
+const BOSS_HP := 0.8        # each boss's health (a rush of ten is long enough)
+const HEAL := 0.35          # health back after each boss (and at least half to start the next)
+const OPEN_BOSS := 1        # opens once the floor 1 boss has been beaten in a normal run
+
+
+## The last boss of a rush: floor 5 free, floor 10 with the Pass.
+static func last_floor(owned: bool) -> int:
+	return Game.QUICK_MAX_FLOOR if owned else Store.FREE_FLOORS
+
+
+static func _key(owned: bool) -> String:
+	return "pass" if owned else "free"
+
+
+## Most bosses beaten in one rush (of this length).
+static func best_count(cfg: ConfigFile, owned: bool) -> int:
+	return int(cfg.get_value(SECTION, "count_" + _key(owned), 0))
+
+
+## Fastest time for the best count, in seconds (0 = none yet).
+static func best_time(cfg: ConfigFile, owned: bool) -> float:
+	return float(cfg.get_value(SECTION, "time_" + _key(owned), 0.0))
+
+
+static func tries(cfg: ConfigFile) -> int:
+	return int(cfg.get_value(SECTION, "tries", 0))
+
+
+static func add_try(cfg: ConfigFile) -> void:
+	cfg.set_value(SECTION, "tries", tries(cfg) + 1)
+
+
+## Saves a rush that beat `count` bosses in `secs`. True if it's a new best (more bosses, or
+## the same number faster).
+static func record(cfg: ConfigFile, owned: bool, count: int, secs: float) -> bool:
+	if count <= 0:
+		return false
+	var bc := best_count(cfg, owned)
+	var bt := best_time(cfg, owned)
+	if count > bc or (count == bc and (bt <= 0.0 or secs < bt)):
+		cfg.set_value(SECTION, "count_" + _key(owned), count)
+		cfg.set_value(SECTION, "time_" + _key(owned), snappedf(secs, 0.1))
+		return true
+	return false
+
+
+## The day's first full clear: true once a day (it pays a Bone Drop).
+static func first_clear_today(cfg: ConfigFile) -> bool:
+	var day := Curses.today()
+	if str(cfg.get_value(SECTION, "cleared_day", "")) == day:
+		return false
+	cfg.set_value(SECTION, "cleared_day", day)
+	return true
+
+
+static func clock(secs: float) -> String:
+	var s := roundi(secs)
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+## "Best: 5 of 5 in 4:12" / "Best: 3 of 5".
+static func best_text(cfg: ConfigFile, owned: bool) -> String:
+	var bc := best_count(cfg, owned)
+	if bc <= 0:
+		return ""
+	var n := last_floor(owned)
+	return "Best: %d of %d in %s" % [bc, n, clock(best_time(cfg, owned))]
+
+
+## The Modes card's line.
+static func card_line(cfg: ConfigFile, owned: bool) -> String:
+	var n := last_floor(owned)
+	var best := best_text(cfg, owned)
+	return "All %d bosses back to back, against the clock.\n%s" % [n,
+		best if best != "" else ("Every place's boss, one after another." if owned else "Crypt Pass: all 10 bosses.")]

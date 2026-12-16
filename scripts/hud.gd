@@ -44,6 +44,7 @@ signal retry_pressed
 signal start_floor_pressed   # version 309: the title's start-floor button
 signal quick_pressed   # version 310: the title's QUICK PLAY button
 signal weekly_pressed   # Dec 16 2026: MODES > WEEKLY CRYPT
+signal rush_pressed   # Dec 16 2026: MODES > BOSS RUSH
 signal today_chest_pressed   # version 311: OPEN THE CHEST on TODAY'S GOALS
 signal today_go(id: String)   # round-6 fix 6: GO on the day's mode goal
 signal light_run   # round-6 fix 6: PLAY on a light event's screen
@@ -119,6 +120,7 @@ const ARMORY_ICONS := {
 }
 const GOLD := Color(1.0, 0.8, 0.3)
 const WEEKLY_COL := Color(0.55, 0.85, 1.0)   # the Weekly Crypt's ice blue
+const RUSH_COL := Color(1.0, 0.6, 0.25)   # Boss Rush's forge orange
 ## The chunky cartoon font for titles, buttons and big numbers (fonts/OFL-LilitaOne.txt).
 const UI_FONT := preload("res://fonts/LilitaOne-Regular.ttf")
 ## The dark outline round chunky text and buttons.
@@ -497,6 +499,8 @@ var _mode_daily_text: Label
 var _mode_daily_tag: Label
 var _mode_weekly_line: Label
 var _mode_weekly_tag: Label
+var _mode_rush_line: Label
+var _mode_rush_tag: Label
 var _mode_curses_tag: Label
 var _mode_race_line: Label
 var _mode_race_tag: Label
@@ -3298,20 +3302,34 @@ func _build_modes() -> void:
 	_modes_box.add_child(col)
 	col.add_child(label("MODES", 46, Color(1, 0.85, 0.55)))
 	col.add_child(label("More ways to run the crypt.", 18, Color(0.8, 0.8, 0.85)))
+	# Boss Rush (Dec 16 2026) made it five cards: they sit in a scrolling window, so a 9:16
+	# phone scrolls them instead of squeezing them under BACK; a tall phone still fits all five.
+	var scroll := ScrollContainer.new()
+	col.add_child(scroll_window(scroll))
+	var cards := VBoxContainer.new()
+	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards.add_theme_constant_override("separation", 8)
+	scroll.add_child(cards)
 	var race := _mode_card("race", "CRYPT RACE", RaceScreen.TEAL, func(): race_pressed.emit())
-	col.add_child(race[0])
+	cards.add_child(race[0])
 	_mode_race_line = race[1]
 	_mode_race_tag = race[2]
 	var weekly := _mode_card("weekly", "WEEKLY CRYPT", WEEKLY_COL, func(): weekly_pressed.emit())
-	col.add_child(weekly[0])
+	cards.add_child(weekly[0])
 	_mode_weekly_line = weekly[1]
 	_mode_weekly_tag = weekly[2]
+	var rush := _mode_card("rush", "BOSS RUSH", RUSH_COL, func(): rush_pressed.emit())
+	cards.add_child(rush[0])
+	_mode_rush_line = rush[1]
+	_mode_rush_tag = rush[2]
 	var daily := _mode_card("daily", "DAILY CRYPT", GOLD, func(): daily_pressed.emit())
-	col.add_child(daily[0])
+	cards.add_child(daily[0])
 	_mode_daily_text = daily[1]
 	_mode_daily_tag = daily[2]
 	var curses := _mode_card("curses", "CURSES", Color(0.95, 0.35, 0.4), func(): curses_pressed.emit())
-	col.add_child(curses[0])
+	cards.add_child(curses[0])
 	_mode_curses_line = curses[1]
 	_mode_curses_tag = curses[2]
 	_modes_tutorial = button("Replay tutorial", 20, Color(0.1, 0.08, 0.12, 0.9), Color(0.6, 0.55, 0.6, 0.5))
@@ -3335,7 +3353,7 @@ func _build_modes() -> void:
 ## Returns [button, line, tag].
 func _mode_card(pic: String, title: String, col: Color, on_press: Callable) -> Array:
 	var b := button("", 20, Color(0.12, 0.1, 0.16, 0.98), Color(col, 0.75))
-	b.custom_minimum_size = Vector2(0, 160)   # 228 before the Crypt Race made it three cards, 200 before the Weekly Crypt made it four
+	b.custom_minimum_size = Vector2(0, 160)   # 228 before the Crypt Race made it three cards, 200 before the Weekly Crypt made it four, 160 before Boss Rush made it five
 	# Version 159: on a tall phone the cards share the empty space below them, and the
 	# picture grows with its card, so the heroes' heads are no longer cut off.
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3357,7 +3375,7 @@ func _mode_card(pic: String, title: String, col: Color, on_press: Callable) -> A
 	# are plain gradients"): the whole picture, every hero head to toe, standing on a band
 	# painted for the mode: a race's speed lines and finish flag, the day's sun, a curse's fire.
 	var img := ModeArt.new(pic, col)
-	img.custom_minimum_size = Vector2(0, 64)
+	img.custom_minimum_size = Vector2(0, 48)
 	img.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(img)
 	var h := HBoxContainer.new()
@@ -3420,6 +3438,11 @@ func show_modes(v: bool) -> void:
 	if not Game.quick_open(cfg):
 		_mode_weekly_line.text = "The same crypt for everyone all week.\nOpens after your first run."
 		_mode_weekly_tag.text = "LOCKED"
+	_mode_rush_line.text = BossRush.card_line(cfg, owned)
+	_mode_rush_tag.text = "NEW" if BossRush.tries(cfg) == 0 else ("BEAT IT" if BossRush.best_count(cfg, owned) > 0 else "RUSH!")
+	if not Game.rush_open(cfg):
+		_mode_rush_line.text = "Every boss back to back, against the clock.\nOpens after you beat the floor 1 boss."
+		_mode_rush_tag.text = "LOCKED"
 	var level := Curses.level_of(Curses.chosen(cfg, owned))
 	_mode_curses_tag.text = "NEW" if Game.heroic_new() else ("LEVEL %d" % level if level > 0 else "OFF")
 	if Race.unlocked(cfg):
@@ -13066,7 +13089,7 @@ class ModeArt extends Control:
 		col = c
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		clip_contents = true
-		var path := "res://art/ui/pass_%s.png" % ("floors" if k == "weekly" else k)
+		var path := "res://art/ui/pass_%s.png" % ({"weekly": "floors", "rush": "boss_tyrant"}.get(k, k))
 		if ResourceLoader.exists(path):
 			if _fade == null:
 				_fade = Shader.new()
@@ -13138,6 +13161,21 @@ class ModeArt extends Control:
 					var px := r.size.x * (0.06 + 0.035 * d)
 					draw_circle(Vector2(px, h * 0.86), 4.5, Color(col, 0.95) if d == today else Color(col, 0.25))
 					draw_circle(Vector2(r.size.x - px, h * 0.86), 4.5, Color(col, 0.95) if 6 - d == today else Color(col, 0.25))
+			"rush":
+				# a row of boss skulls marching along the floor, embers rising behind them
+				for i in 12:
+					var ex := r.size.x * fmod(i * 0.37 + 0.05, 1.0)
+					var ey := h - fmod(_t * (30.0 + 9.0 * (i % 4)) + i * 17.0, h)
+					draw_circle(Vector2(ex, ey), 2.0 + (i % 3), Color(1.0, 0.55, 0.2, 0.35))
+				for side in 2:
+					for j in 3:
+						var sx := r.size.x * (0.07 + 0.075 * j) if side == 0 else r.size.x * (0.93 - 0.075 * j)
+						var sy := h * 0.8
+						var sr := h * 0.09
+						draw_circle(Vector2(sx, sy), sr, Color(col, 0.35))
+						draw_rect(Rect2(sx - sr * 0.55, sy + sr * 0.55, sr * 1.1, sr * 0.5), Color(col, 0.35))
+						for ex2 in [-1.0, 1.0]:
+							draw_circle(Vector2(sx + ex2 * sr * 0.38, sy), sr * 0.24, Color(0.1, 0.05, 0.02, 0.8))
 			"weekly":
 				# a podium either side (the week's ranking) and the week's seven days along
 				# the floor, the days gone by lit

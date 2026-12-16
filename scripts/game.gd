@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16j"
+const BUILD := "2026-12-16k"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -261,6 +261,12 @@ var weekly := false
 var _weekly_requested := false
 var _weekly_key := ""
 var _weekly_new_best := false
+## Dec 16 2026 (Jesse's pick): Boss Rush (boss_rush.gd). Each place's boss back to back.
+var rush := false
+var _rush_requested := false
+var _rush_done := false     # the last boss fell: the end screen offers another rush
+var _rush_beaten := 0       # bosses beaten this rush
+var _rush_new_best := false
 const QUICK_GIFTS := 3
 const QUICK_STRENGTH := 2   # skeletons and the boss as strong as floor 2's, on any place
 const QUICK_BOSS_HP := 0.75
@@ -1152,6 +1158,7 @@ func _setup() -> void:
 	hud.continue_pressed.connect(_continue_run)
 	hud.start_floor_pressed.connect(cycle_start_floor)   # version 309
 	hud.quick_pressed.connect(start_quick)   # version 310
+	hud.rush_pressed.connect(start_rush)   # Dec 16 2026: Boss Rush
 	hud.weekly_pressed.connect(start_weekly)   # Dec 16 2026: the Weekly Crypt
 	hud.today_chest_pressed.connect(open_today_chest)   # version 311
 	hud.today_go.connect(_today_go)   # round-6 fix 6: a mode goal's GO
@@ -1724,6 +1731,8 @@ func health_scale() -> float:
 ## 310) is floor 2's strength on every place: three blessings and two picks don't make a
 ## floor-5 hero, and the robot's mage took over a minute on the Sand Pharaoh alone.
 func strength_floor() -> int:
+	if rush:
+		return mini(floor_num, BossRush.STRENGTH)
 	return DIVE_STRENGTH if dive else (mini(floor_num, QUICK_STRENGTH) if quick else floor_num)
 
 
@@ -3996,6 +4005,10 @@ func _build_run() -> void:
 		_run.append(Layouts.BOSS)
 		_run_ids.append("Boss")
 		return
+	if rush:
+		_run.append(Layouts.BOSS)   # Boss Rush: only the place's throne room
+		_run_ids.append("Boss")
+		return
 	if floor_num <= 1 or weekly:
 		_seen_rooms.clear()   # (the Weekly Crypt deals from the full piles, as everyone's does)
 	# The Daily Crypt picks the same rooms for everyone that day.
@@ -4183,7 +4196,7 @@ func _on_screen_tapped() -> void:
 					# bought there, a tap goes back to the title.
 					if Store.owned():
 						_back_to_title(true)
-				elif _quick_done:
+				elif _quick_done or _rush_done:
 					_restart()   # version 310: another Quick Play, on another place
 				elif _daily_done or _event_done:
 					_to_event = _event_done and Events.active()   # v221: BACK TO EVENT
@@ -4224,6 +4237,16 @@ func _start_run() -> void:
 	if weekly:
 		quick = true   # (a Quick Play on the week's own crypt: short, a side run, ends at the boss)
 		_weekly_key = Weekly.key()
+	rush = _rush_requested and not race and not dive and not quick and not first_run_pending()
+	_rush_requested = false
+	_rush_done = false
+	_rush_beaten = 0
+	_rush_new_best = false
+	if rush:
+		var rcfg := _load_save()
+		BossRush.add_try(rcfg)
+		write_save(rcfg)
+		Telemetry.step("rush_start")
 	if not race and not _side_run():   # (a Crypt Race, the Free Dive or Quick Play leaves a saved run alone: CONTINUE is still there after it)
 		var held := RunSave.held()
 		if held > 0:
@@ -4467,6 +4490,8 @@ func _mode_banner() -> void:
 		var others := curses.filter(func(c): return c != "heroic")
 		hud.tip("%sCURSE LEVEL %d  ·  Score x%s\n%s" % ["HEROIC  ·  " if curses.has("heroic") else "", Curses.level_of(curses), _mult_text(_score_mult),
 			Curses.names(others) if others else "Tougher skeletons, +50% coins"], 4.0, 1.8)
+	elif rush:
+		hud.tip("BOSS RUSH  ·  %d bosses back to back\n%d blessings to start, one more after each boss!" % [BossRush.last_floor(Store.owned()), BossRush.GIFTS], 4.5, 1.8)
 	elif weekly:
 		hud.tip("WEEKLY CRYPT #%d  ·  %s\nSame crypt for everyone this week. Best score counts!" % [Weekly.number(_weekly_key),
 			str(Heroes.get_hero(Weekly.hero(_weekly_key)).title).to_upper()], 4.5, 1.8)
@@ -4750,7 +4775,7 @@ func _apply_armory() -> void:
 	# The Queen Hunt starts with a handful of blessings, more on higher tiers.
 	if event == "hunt" or _side_run():
 		var names := []
-		for i in (DIVE_GIFTS if dive else (QUICK_GIFTS if quick else int(Events.tiers()[event_tier - 1].gifts))):
+		for i in (DIVE_GIFTS if dive else (QUICK_GIFTS if quick else (BossRush.GIFTS if rush else int(Events.tiers()[event_tier - 1].gifts)))):
 			var g := Upgrades.roll(_taken, 4, false, "", false, null).filter(func(x: Dictionary):
 				return x.rarity != "synergy" and not str(x.id) in Events.HUNT_NO_GIFT)
 			if g.is_empty():
@@ -4830,6 +4855,14 @@ func _restart() -> void:
 			_daily_date = Weekly.seed_date(_weekly_key)
 			floor_num = Weekly.place(_weekly_key)
 			_begin_weekly()
+	if rush:
+		_rush_done = false
+		_rush_beaten = 0
+		_rush_new_best = false
+		var rcfg := _load_save()
+		BossRush.add_try(rcfg)
+		write_save(rcfg)
+		Telemetry.step("rush_start")
 	record_add("runs", 1)
 	_count_button_names()
 	if event != "" and not Events.active():
@@ -5100,7 +5133,7 @@ func _back_to_title(keep_run := false) -> void:
 ## After beating the king: keep your blessings and go one floor deeper, where it's harder.
 ## Every new floor brings a free reroll; a new loop gives full health and two more.
 func _descend() -> void:
-	if _free_end or _dive_done or _quick_done:
+	if _free_end or _dive_done or _quick_done or _rush_done:
 		return
 	_set_state(State.TRANSITION)
 	await _fade(0.0, 1.0, 0.5)
@@ -5236,12 +5269,46 @@ func _catch_up() -> void:
 ## A run that leaves a saved run, the records and the leaderboard alone: the Free Dive
 ## (version 280) and Quick Play (version 310).
 func _side_run() -> bool:
-	return dive or quick
+	return dive or quick or rush
 
 
 ## Version 310: Quick Play opens with the second run (unlock stage 2), as the Pass row does.
 func quick_open(cfg: ConfigFile = null) -> bool:
 	return not first_run_pending() and unlock_stage(cfg) >= 2
+
+
+## MODES > BOSS RUSH starts one (Dec 16 2026).
+func start_rush() -> void:
+	if state != State.TITLE or not rush_open():
+		return
+	Sfx.play("click")
+	hud.show_modes(false)
+	_rush_requested = true
+	_start_run()
+
+
+func rush_open(cfg: ConfigFile = null) -> bool:
+	if cfg == null:
+		cfg = _load_save()
+	return not first_run_pending() and _best_boss(cfg) >= BossRush.OPEN_BOSS
+
+
+## Between two Boss Rush fights: a little health back, one more blessing, the next place's boss.
+func _rush_next() -> void:
+	await _descend()
+	if not rush or hero == null or hero.dead:
+		return
+	hero.heal(maxf(hero.max_health * BossRush.HEAL, hero.max_health * 0.5 - hero.health))
+	var g := Upgrades.roll(_taken, 4, false, "", false, null).filter(func(x: Dictionary):
+		return x.rarity != "synergy" and not str(x.id) in Events.HUNT_NO_GIFT)
+	var gift := ""
+	if not g.is_empty():
+		var u: Dictionary = g[0]
+		_taken[u.id] = _taken.get(u.id, 0) + 1
+		Upgrades.apply(u.id, hero)
+		gift = Upgrades.title_of(u)
+	hud.tip("BOSS %d OF %d  ·  %s\n%s" % [_rush_beaten + 1, BossRush.last_floor(Store.owned()), BossRush.clock(_run_time),
+		("New blessing: " + gift) if gift != "" else "Keep going!"], 3.0, 0.6)
 
 
 ## MODES > WEEKLY CRYPT starts the week's crypt (fixes 4b + 5, Dec 16 2026).
@@ -5990,6 +6057,9 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	# player who got there has a fair go: the robot won its first dive with 15 health of 100.
 	if dive and is_instance_valid(boss):
 		boss.max_health *= DIVE_BOSS_HP
+		boss.health = boss.max_health
+	if rush and is_instance_valid(boss):
+		boss.max_health *= BossRush.BOSS_HP
 		boss.health = boss.max_health
 	if quick and is_instance_valid(boss):
 		boss.max_health *= QUICK_BOSS_HP   # version 310: a two-minute run's boss
@@ -7290,7 +7360,14 @@ func _win() -> void:
 	# the Hunt casket) pays a Bone Drop; it paid one per 1-2 minute fight with no cap.
 	# Version 310: Quick Play pays one on the day's first QUICK_DROPS wins only (a two-minute
 	# win every time would be the fastest Bone Drops in the game).
-	if weekly:
+	if rush:
+		_rush_beaten += 1
+		_rush_done = floor_num >= BossRush.last_floor(Store.owned())
+		if _rush_done:
+			_rush_new_best = BossRush.record(cfg, Store.owned(), _rush_beaten, _run_time)
+			if BossRush.first_clear_today(cfg):
+				_earn_drop(cfg)   # the day's first full Boss Rush
+	elif weekly:
 		if Weekly.first_clear(cfg, _weekly_key):
 			_earn_drop(cfg)   # the week's first clear
 	elif quick:
@@ -7428,6 +7505,9 @@ func _win() -> void:
 	hud.chest_count(null, 0, 0, {})
 	hud.release_coins()
 	_celebrating = false
+	if rush and not _rush_done and state == State.VICTORY and hero and not hero.dead:
+		_rush_next()
+		return
 	hud.hero_quiet()   # the bubble would show through the end screen
 	var tap := "Tap to return to the title" if _daily_done or _event_done or _dive_done else "Tap to descend to floor %d" % (floor_num + 1)
 	if _quick_done:
@@ -7437,7 +7517,10 @@ func _win() -> void:
 	if shards > 0:
 		extra = "\n%s  +%d" % [Events.word("shards"), shards] + extra
 	var fallen := "%s has fallen." % boss_name if event == "hunt" or quick else "%s of floor %d has fallen." % [boss_name, floor_num]
-	if weekly:
+	if rush:
+		fallen = "BOSS RUSH CLEARED!\n%d bosses in %s%s" % [_rush_beaten, BossRush.clock(_run_time), "  ·  NEW BEST!" if _rush_new_best else "\n" + BossRush.best_text(_load_save(), Store.owned())]
+		tap = "Tap to rush again"
+	elif weekly:
 		fallen = "WEEKLY CRYPT #%d CLEARED!\n%s" % [Weekly.number(_weekly_key), _weekly_best_line()]
 	elif quick:
 		fallen = "QUICK PLAY WON!\n" + fallen
@@ -7474,7 +7557,7 @@ func _win() -> void:
 			pcfg.set_value("shown", "pass_card_win", true)
 			write_save(pcfg)
 			hud.show_pass_card(true, pass_hero_def())
-	hud.show_end_title(not _daily_done and not _free_end and not _event_done and not _dive_done, "TITLE" if quick else "SAVE AND QUIT")   # (v436 copy pass: was "TITLE  (RUN SAVED)")
+	hud.show_end_title(not _daily_done and not _free_end and not _event_done and not _dive_done, "TITLE" if quick or rush else "SAVE AND QUIT")   # (v436 copy pass: was "TITLE  (RUN SAVED)")
 	hud.show_end_loop(_loop_choice, _bank_bonus(), Loops.loop_of(floor_num) + 1)
 	if _daily_done:
 		_ask_end_friends()
@@ -7484,7 +7567,7 @@ func _win() -> void:
 	hud.set_drops(Drops.waiting(_load_save()))
 	_show_share_card()
 	_state_time = 0.0
-	var won := "Beat floor %d%s" % [floor_num, " (end of the free game)" if _free_end else (" (Daily Crypt cleared)" if _daily_done else (" (the Free Dive)" if dive else (" (Weekly Crypt #%d)" % Weekly.number(_weekly_key) if weekly else (" (Quick Play)" if quick else ""))))]
+	var won := "Beat floor %d%s" % [floor_num, " (end of the free game)" if _free_end else (" (Daily Crypt cleared)" if _daily_done else (" (the Free Dive)" if dive else (" (Boss Rush, %d bosses in %s)" % [_rush_beaten, BossRush.clock(_run_time)] if rush else "") + (" (Weekly Crypt #%d)" % Weekly.number(_weekly_key) if weekly else (" (Quick Play)" if quick else ""))))]
 	if event == "hunt":
 		won = "Won the %s %s (event day %d)" % [Events.word("hunt"), str(Events.tiers()[event_tier - 1].name), Events.day()]
 	elif event != "":
@@ -7524,7 +7607,7 @@ func on_hero_died() -> void:
 	# tutorial (its win gives the first one). Never for losing a Queen Hunt (version 218: the
 	# Hunt sets floor_num to its tier's floor, so every quick loss paid a drop).
 	# (Version 280: in the Free Dive only room 3 or further, or a fall in room 1 paid one each time.)
-	if not first_run and event != "hunt" and not quick and (_room_index >= 2 or (floor_num > 1 and not dive)):
+	if not first_run and event != "hunt" and not quick and not rush and (_room_index >= 2 or (floor_num > 1 and not dive)):
 		_earn_drop(cfg)   # (version 310: never for a Quick Play fall, only its wins)
 	var bones := _bank_bones(cfg)
 	var shards := _bank_shards(cfg)
@@ -7550,11 +7633,16 @@ func on_hero_died() -> void:
 	if not tutorial_again:
 		_finish_first_run()
 	var where := "the throne room" if _in_boss_room() else "room %d of %d" % [_room_index + 1, _combat_rooms()]
+	if rush:
+		where = "Boss Rush, boss %d of %d" % [_rush_beaten + 1, BossRush.last_floor(Store.owned())]
+		var rcfg := _load_save()
+		_rush_new_best = BossRush.record(rcfg, Store.owned(), _rush_beaten, _run_time)
+		write_save(rcfg)
 	if quick:
 		where = ("Weekly Crypt #%d, " % Weekly.number(_weekly_key) if weekly else "Quick Play, ") + where
 	if event == "hunt":
 		where = "the %s (%s)" % [Events.word("hunt"), str(Events.tiers()[event_tier - 1].name).capitalize()]
-	elif floor_num > 1:
+	elif floor_num > 1 and not rush:
 		where += " on floor %d" % floor_num
 	# (The brave-try top-up has its own line below, so "Coins kept" is what the run found.)
 	var coin_line := "You earned %s coins.\nSpend them in the Armory!" % Hud.thousands(run_coins) if was_first else "Coins kept  %s%s" % [Hud.thousands(run_coins - brave), _heroic_tag()]
@@ -7570,6 +7658,9 @@ func on_hero_died() -> void:
 	coin_line += _progress_lines()
 	if weekly:
 		coin_line = _weekly_best_line() + "\n" + coin_line
+	if rush:
+		var rbest := BossRush.best_text(_load_save(), Store.owned())
+		coin_line = ("NEW BEST: %d bosses in %s!" % [_rush_beaten, BossRush.clock(_run_time)] if _rush_new_best else (rbest if rbest != "" else "Beat a boss to set your best.")) + "\n" + coin_line
 	if tutorial_again:
 		coin_line = "You keep the %s coins for the Armory,\nwhich opens after the tutorial.\nYou start again in this room." % Hud.thousands(run_coins)
 	# Free players who got deep hear about the Pass once a session, never mid-run.

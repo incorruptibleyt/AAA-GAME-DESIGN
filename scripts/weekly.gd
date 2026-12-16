@@ -121,5 +121,5 @@ static func time_left() -> String:
 ## The Modes card's line: the week's hero and place, and your best.
 static func card_line(cfg: ConfigFile) -> String:
 	var b := best(cfg)
-	var mine := "Your best: %s" % Hud.thousands(b) if b > 0 else "Same crypt for everyone, all week"
+	var mine := "Your best: %s" % Hud.thousands(b) if b > 0 else "Same for everyone"
 	return "%s in the %s.\n%s · %s" % [str(Heroes.get_hero(hero()).title), place_name(), mine, time_left()]
