@@ -1879,6 +1879,10 @@ const SHIELD_TURN := -1.1
 func _turn_shields() -> void:
 	for n in _visual.find_children("*Shield*", "MeshInstance3D", true, false):
 		(n as Node3D).rotate_object_local(Vector3.RIGHT, SHIELD_TURN)
+	# (Dec 16: the Gilded hammer, head down by the floor, read as a gold block; on the
+	# pedestal it rests over his shoulder, head up)
+	for n in _visual.find_children("SunHammerTilt", "Node3D", true, false):
+		(n as Node3D).rotation = Vector3(0, 0, -1.1)
 
 
 func reveal(slot: String, quick := false, turn := true) -> void:

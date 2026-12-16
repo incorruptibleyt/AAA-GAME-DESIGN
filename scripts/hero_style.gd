@@ -1652,6 +1652,9 @@ void fragment() {
 	// depth to it instead of one flat colour.
 	float sheen = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = o * sheen * 0.45 * clamp(ma + mb, 0.0, 1.0);
+	if (pat == 37) {
+		EMISSION *= 0.25;   // (Dec 16 free fix: Yule Knit is wool; the cloth sheen made it read as glossy plastic)
+	}
 	// <fancy>
 	float g = ma * a_gold + mb * b_gold;
 	float k = ma * a_dark + mb * b_dark;

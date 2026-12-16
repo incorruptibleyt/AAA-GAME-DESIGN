@@ -469,7 +469,13 @@ static func _magma_cleaver(root: Node3D) -> void:
 
 ## Gilded (v230): a gold sun hammer. A long haft with gold bands, a great gold hammer head
 ## with sun gems on both faces and a spike on top, and a halo turning round the head.
-static func _sun_hammer(root: Node3D) -> void:
+## (the hammer head's height on its haft)
+const HY := 1.58
+
+static func _sun_hammer(top: Node3D) -> void:
+	var root := Node3D.new()
+	root.name = "SunHammerTilt"   # (HeroStage raises it over his shoulder; in a fight it stays as held)
+	top.add_child(root)
 	var gold := _mat("gold")
 	var still := Node3D.new()
 	root.add_child(still)
@@ -484,10 +490,10 @@ static func _sun_hammer(root: Node3D) -> void:
 		_part(still, band, gold, Vector3(0, y, 0))
 	var head := BoxMesh.new()
 	head.size = Vector3(0.72, 0.4, 0.4)
-	_part(still, head, gold, Vector3(0, 1.58, 0))
+	_part(still, head, gold, Vector3(0, HY, 0))
 	var mid := BoxMesh.new()   # (v668: a lapis band round the head's middle)
 	mid.size = Vector3(0.26, 0.44, 0.44)
-	_part(still, mid, _mat("white gold"), Vector3(0, 1.58, 0))
+	_part(still, mid, _mat("white gold"), Vector3(0, HY, 0))
 	for sd: float in [-1.0, 1.0]:
 		var cap := CylinderMesh.new()
 		cap.top_radius = 0.24
@@ -495,16 +501,16 @@ static func _sun_hammer(root: Node3D) -> void:
 		cap.height = 0.14
 		cap.radial_segments = 12
 		cap.rings = 1
-		var c := _part(still, cap, gold, Vector3(sd * 0.42, 1.58, 0))
+		var c := _part(still, cap, gold, Vector3(sd * 0.42, HY, 0))
 		c.rotation = Vector3(0, 0, PI / 2)
-	_cone(still, Vector3(0, 1.77, 0), Vector3.UP, 0.1, 0.38, gold)
+	_cone(still, Vector3(0, HY + 0.19, 0), Vector3.UP, 0.1, 0.38, gold)
 	# (Dec 9 look-over fix 1: the turning gold halo with four white crystals read as an
 	# editor's rotate tool round the hammer; a crown of short gold rays on the head instead)
 	for sd: float in [-1.0, 1.0]:
 		for j in 6:
 			var a := j / 6.0 * TAU
 			var o := Vector3(0, cos(a), sin(a))
-			_cone(still, Vector3(sd * 0.47, 1.58, 0) + o * 0.17, (o + Vector3(sd * 0.7, 0, 0)).normalized(), 0.04, 0.16, gold)
+			_cone(still, Vector3(sd * 0.47, HY, 0) + o * 0.17, (o + Vector3(sd * 0.7, 0, 0)).normalized(), 0.04, 0.16, gold)
 	FeatHeads.bake(still, "forged sun_hammer")
 	for sd: float in [-1.0, 1.0]:
 		var gem := SphereMesh.new()
@@ -512,8 +518,8 @@ static func _sun_hammer(root: Node3D) -> void:
 		gem.height = 0.22
 		gem.radial_segments = 10
 		gem.rings = 5
-		_part(root, gem, _mat("sun core"), Vector3(0, 1.58, sd * 0.21))
-	_glow(root, Vector3(0, 1.6, 0), 0.65, Color(1.0, 0.75, 0.25, 0.2))
+		_part(root, gem, _mat("sun core"), Vector3(0, HY, sd * 0.21))
+	_glow(root, Vector3(0, HY, 0), 0.65, Color(1.0, 0.75, 0.25, 0.2))
 
 
 ## Voidsteel (v230): a shattered rift blade. The blade is broken into five floating pieces
