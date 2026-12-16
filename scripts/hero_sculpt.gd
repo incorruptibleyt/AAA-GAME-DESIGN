@@ -87,6 +87,10 @@ const OUTFIT_DIR := "res://art/original/heroes/outfit_%s_%s.glb"
 # (Dec 9 pm: Quill's Legend Garb has a sculpt of its own, "Sunfire" ivory and gold; the other
 # heroes have no outfit_<id>_legend file, so has_outfit() keeps theirs a dye)
 const OUTFIT_FILES := {"crypt": "crypt", "polar_night": "polar", "blood_moon": "bloodmoon", "tidecaller": "tide", "legend": "legend", "yule_knit": "yule"}
+## KayKit parts an outfit sculpt goes without (Dec 16: the Yule Knit Mage is a knit coat with
+## no cape; her KayKit cape took the frost-white trim and from the run camera her back read
+## as a white board).
+const OUTFIT_HIDE := {"mage": {"yule_knit": ["Mage_Cape"]}}
 const OUTFIT_PARTS := {
 	"knight": ["Knight_Body"], "barbarian": ["Barbarian_Body"], "mage": ["Mage_Body"],
 	"rogue": ["Rogue_Body", "Rogue_Head_Hooded"], "warden": ["Warden_Body"],
@@ -142,6 +146,17 @@ static func wear(skel: Node, id: String, key: String) -> Array:
 		else:
 			dst.mesh = dst.get_meta("base_mesh")
 			dst.skin = dst.get_meta("base_skin")
+	var hide: Array = OUTFIT_HIDE.get(id, {}).get(key, []) if not worn.is_empty() else []
+	for part: String in OUTFIT_HIDE.get(id, {}).values().reduce(func(acc: Array, l: Array) -> Array: return acc + l, []):
+		var n := skel.find_child(part, true, false) as Node3D
+		if n == null:
+			continue
+		if part in hide and n.visible:
+			n.visible = false
+			n.set_meta("outfit_hid", true)
+		elif not part in hide and n.has_meta("outfit_hid"):
+			n.visible = true
+			n.remove_meta("outfit_hid")
 	return worn
 
 

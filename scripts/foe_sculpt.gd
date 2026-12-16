@@ -27,7 +27,10 @@ const SHADE := {"elite_ward": 0.52,
 	# pale body read as a white blob from the run camera.)
 	"clockwork_skeleton": 0.72, "void_walker": 0.7}
 ## A sculpt's own bone scales (BodyShape), e.g. sturdier legs under a huge iron chest.
-const SHAPE := {"forgemaster": {"scale": {"upperleg.l": Vector3(1.35, 1.0, 1.35), "upperleg.r": Vector3(1.35, 1.0, 1.35)}},
+const SHAPE := {"forgemaster": {"scale": {"upperleg.l": Vector3(1.35, 1.0, 1.35), "upperleg.r": Vector3(1.35, 1.0, 1.35),
+		# (Boss remake, Dec 16: from the run camera the new sculpt's welding mask sank into the
+		# clock gear on its back; a bigger head keeps the glowing visor and jaw in front of it.)
+		"head": Vector3.ONE * 1.25}},
 	# Version 586 (582 review, art ask 6): from the run camera the Pharaoh showed only its
 	# headcloth and the Tyrant's skull sank among its spikes; both heads are bigger now
 	# (and turn further up to the camera, in their own scripts: FACE_TURN).

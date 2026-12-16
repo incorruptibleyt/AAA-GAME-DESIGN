@@ -1489,12 +1489,13 @@ func _own_phase_two(col: Color) -> bool:
 	var k: float = hk[1]
 	var gear := Node3D.new()
 	(hk[0] as Node3D).add_child(gear)
-	gear.position = Vector3(0, 1.25 * k, -0.85 * k)
-	gear.rotation.x = -0.5   # (its face tipped up at the camera)
+	# (Boss remake, Dec 16: the new sculpt has its own clock gear on its back; the phase-2
+	# cogs stand upright behind his back, smaller, with no flat glow card over his head.)
+	gear.position = Vector3(0, 0.95 * k, -1.15 * k)
+	gear.scale = Vector3.ONE * 0.62   # (upright behind his back: the teeth peek out round his shoulders)
 	var brass := U.mat(BRASS.darkened(0.2), 0.45)
 	var iron := U.mat(Color(0.24, 0.2, 0.18), 0.6)
 	var hot := _p2_flat(HOT)
-	_p2_glow(gear, Vector3(0, 0, -0.12 * k), Vector2.ONE * 4.2 * k, Color(EMBER, 0.6))
 	var big := _p2_cog(gear, 1.5 * k, 14, brass, hot, iron)
 	var small := _p2_cog(gear, 0.55 * k, 8, iron, hot, brass)
 	var dir := Vector3(cos(0.55), sin(0.55), 0)

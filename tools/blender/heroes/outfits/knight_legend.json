@@ -1,0 +1,41 @@
+{
+ "kaykit": "Knight",
+ "src": "SCRATCH/knight_legend_raw.glb",
+ "out": "SCRATCH/outfit_knight_legend.glb",
+ "name": "Knight_Body",
+ "chin": 0.69,
+ "head_boost": 1.15,
+ "blend": 0.035,
+ "tris": 40000,
+ "hand_l": [
+  0.557,
+  0.0,
+  0.613
+ ],
+ "hand_r": [
+  -0.557,
+  0.0,
+  0.613
+ ],
+ "head_part": "Knight_Head",
+ "body_part": "Knight_Body",
+ "rules": [
+  [
+   "z>1.205",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.15 and abs(x)<0.22",
+   {
+    "head": 0.5,
+    "chest": 0.5
+   }
+  ]
+ ],
+ "weave": {
+  "concept": "tools/blender/ai_input/knight_legend_concept.png",
+  "note": "Dec 16 2026 remake: Nano Banana 2.1 concept, Rodin V2 20K Triangle PBR TAPose"
+ }
+}
