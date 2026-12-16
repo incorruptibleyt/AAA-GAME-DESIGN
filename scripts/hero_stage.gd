@@ -55,6 +55,9 @@ var _key: DirectionalLight3D
 var _env: Environment
 var _sparks: CPUParticles3D
 var _tall := false
+## (Dec 16 cosmetics fix 6: the Crypt Crown on a hood stands higher than any other crown;
+## its points were cut off by the top of the picture)
+var _taller := false
 var _wide := false   # holding a great two-handed weapon (version 230)
 ## v583 (review of 582: the Bone Emperor's moment ended cut off at the brow): a hero seated
 ## on the Emperor's throne sits higher and wears a tall crown, framed whole.
@@ -293,6 +296,8 @@ func _framing_far() -> Array:
 		return [Vector3(-0.45, 1.65, 6.7), Vector3(-0.45, 1.0, 0)]
 	if _seated:
 		return [Vector3(0, 2.05, 7.4), Vector3(0, 1.5, 0)]
+	if _taller:
+		return [Vector3(0, 1.75, 6.6), Vector3(0, 1.25, 0)]
 	if _tall:
 		return [Vector3(0, 1.6, 6.0), Vector3(0, 1.1, 0)]
 	return [Vector3(0, 1.45, 5.2), Vector3(0, 0.95, 0)]
@@ -309,8 +314,8 @@ func _zoomed(slot: String) -> Array:
 	match slot:
 		"head":
 			# (a crown, horns or a halo reach well above the head: frame those whole)
-			var y := 1.85 if _tall else 1.6
-			return [Vector3(0, y + 0.15, 4.3 if _tall else 3.9), Vector3(0, y, 0)]
+			var y := 2.0 if _taller else (1.85 if _tall else 1.6)
+			return [Vector3(0, y + 0.15, 4.8 if _taller else (4.3 if _tall else 3.9)), Vector3(0, y, 0)]
 		"hold":
 			if fit_weapon:
 				return _framing_far()
@@ -1002,8 +1007,10 @@ func _set_keep(root: Node3D, ring: Color) -> void:
 		U.box(sw, Vector3(0.32, 0.05, 0.06), gold, Vector3(0, 0.12, 0))
 		U.box(sw, Vector3(0.05, 0.2, 0.05), pole, Vector3(0, 0.0, 0))
 	var spear := Node3D.new()
-	spear.position = Vector3(0.45, 0.0, 0.12)
-	spear.rotation.z = -0.08
+	# (Dec 16 cosmetics fix 6: at the rack's inner end its tip stood up over the Knight's bare
+	# head like a white spike; at the outer end it leans away from him)
+	spear.position = Vector3(-0.72, 0.0, 0.12)
+	spear.rotation.z = 0.12
 	rack.add_child(spear)
 	U.cylinder(spear, 0.025, 2.2, pole, Vector3.ZERO)
 	U.cone(spear, 0.07, 0.3, steel, Vector3(0, 2.2, 0))
@@ -1785,10 +1792,12 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		tall = tall or extras.has(x)
 	# (version 332: the Bone Wyrm flies its loop above the hero's shoulder: frame it whole too)
 	tall = tall or str(def.get("style", {}).get("legend", {}).get("pet", "")) == "wyrm"
+	_taller = extras.has("crypt_crown")
 	_visual = CharacterVisual.new()
 	_visual.outline_me = true
 	_pivot.add_child(_visual)
 	_visual.build(Heroes.look(def, true))
+	_turn_shields()
 	# Version 584 (582 review, art ask 4): the edge glow in the hero's colour washed in over
 	# the face up close (the Barbarian's green read as a sickly film on his cheeks and round
 	# his eyes); on the pedestal it only hugs the outline, the back light does the rest.
@@ -1812,6 +1821,8 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		if def.aura.get("sigil", false):
 			CryptSigil.make(_visual, 2.6, 1.2)   # the Crypt King's sigil on the pedestal
 		_visual.add_child(LookFx.aura_fx(def.aura, true))
+	elif def.get("glow_on", false):
+		_visual.add_child(Fx.glow_trail(str(def.get("ring_fx", "flow")), Color(def.ring), def.get("ring2"), int(def.get("ring_tier", 0))))   # (Dec 16 fix 5)
 	_visual.attack(def.id == "mage")
 	if _visual._anim:
 		# (v480, review of 479 fix 1: a hero built in slow motion, the feat reveal straight
@@ -1858,6 +1869,17 @@ var _reveal_turn := true
 ## (v712) false: a reveal keeps the camera where it is (the Bazaar's stall is a short, wide
 ## window; leaning in on a hat there cut the hero off at the chin).
 var reveal_lean := true
+
+## Dec 16 cosmetics hunt, fix 4 ("the Knight's four shields are one grey slab"): on the
+## pedestal the idle pose holds a shield edge-on to the camera, so the Crest, Spiked and Tower
+## shields showed only their rims. Here (not in a run) each shield is turned to show its face.
+const SHIELD_TURN := -1.1
+
+
+func _turn_shields() -> void:
+	for n in _visual.find_children("*Shield*", "MeshInstance3D", true, false):
+		(n as Node3D).rotate_object_local(Vector3.RIGHT, SHIELD_TURN)
+
 
 func reveal(slot: String, quick := false, turn := true) -> void:
 	if _visual == null:

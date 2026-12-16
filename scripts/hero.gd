@@ -333,8 +333,10 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 		h._build_motif()   # a Master aura's own trail of light, instead of the gold sparkles
 		if h._master_aura.get("sigil", false):
 			h._rings.append(CryptSigil.make(h, 1.5, 0.45))   # the Crypt King's turning gold sigil (2.4 m before v142: it hid the hero's feet and nearby shots)
-	elif h._master or HeroStyle.worn(cfg, def.id, "glow") in ["gold", HeroStyle.PASS_KEY]:
-		h._build_sparkles()   # Masters (and the Gold glow) leave a trail of gold sparkles
+	elif def.get("glow_on", false) and HeroStyle.worn(cfg, def.id, "glow") != HeroStyle.PASS_KEY:
+		h._build_glow_trail(def)   # (Dec 16 fix 5: a worn Glow's own light round the hero)
+	elif h._master or HeroStyle.worn(cfg, def.id, "glow") == HeroStyle.PASS_KEY:
+		h._build_sparkles()   # Masters (and the Crypt King's glow) leave a trail of gold sparkles
 	h._build_dash_ring()
 	h._build_find_ring()
 	h._build_you_disc()
@@ -449,6 +451,8 @@ func wear_now(def: Dictionary, slot: String) -> void:
 		if _ring_mat != null:   # (Dec 14 fix 3: the dash ring kept the colour it was made with)
 			var c := _dash_color()
 			_ring_mat.albedo_color = Color(c.r, c.g, c.b, _ring_mat.albedo_color.a)
+	if slot == "glow" or slot == "aura":
+		_build_glow_trail(def)   # (Dec 16 fix 5: the Glow's light, gone while an aura is worn)
 var _key_l: DirectionalLight3D
 var _rim_l: DirectionalLight3D
 ## Version 642 (12-critic review of 633, fix 1: "the hero is not the brightest, clearest thing
@@ -4191,6 +4195,20 @@ func _build_gold_ring(col := Color(1.0, 0.82, 0.32)) -> void:
 
 ## Gold sparkles that drift up from the hero and hang in the air behind them as they
 ## run: a Master can be told apart at a glance. One small emitter, so it costs little.
+## Dec 16 fix 5: a worn Glow's light rising round the hero (Fx.glow_trail), not only its ring.
+func _build_glow_trail(def: Dictionary) -> void:
+	for n in get_children():
+		if n.name.begins_with("GlowTrail"):
+			_rings.erase(n)
+			remove_child(n)
+			n.queue_free()
+	if not def.get("glow_on", false) or not _master_aura.is_empty():
+		return   # (an aura's own trail owns the space round the hero)
+	var p := Fx.glow_trail(str(def.get("ring_fx", "flow")), Color(def.ring), def.get("ring2"), int(def.get("ring_tier", 0)), true)
+	add_child(p)
+	_rings.append(p)
+
+
 func _build_sparkles() -> void:
 	var p := Fx.sparkle_trail(Color(1.0, 0.86, 0.45))
 	p.position = Vector3(0, 0.15, 0)   # rising from the rings at the hero's feet

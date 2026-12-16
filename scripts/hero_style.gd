@@ -813,6 +813,7 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 		d.ring_fx = str(glow.get("fx", "flow")) + ":" + str(glow.get("shape", ""))
 		d.ring_tier = glow_tier(glow)
 		d.bolt_color = glow.bolt
+		d.glow_on = true   # (Dec 16 fix 5: its light rises round the hero too, Fx.glow_trail)
 		# Feat, Bone Drop and Pass glows shine brighter and wider on the hero's edges, so the
 		# player can see what they won (version 119: the Eclipse reveal showed a faint rim).
 		if is_special(glow) or is_pass(p.get("glow", "")):

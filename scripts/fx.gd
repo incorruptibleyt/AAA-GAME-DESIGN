@@ -242,6 +242,95 @@ static func sparkle_trail(color: Color) -> CPUParticles3D:
 	return p
 
 
+## Dec 16 cosmetics fix 5 ("a glow only changes the floor ring"): a worn Glow sends its own
+## light up off its ring and round the hero, in its own movement (`fx`, LookFx.STYLES) and in
+## both its colours (an event or Legend glow's second colour runs through the specks, so
+## Moonlight, Silver Moon and Whiteout no longer look like the plain ring). Rarer glows
+## (`tier`) send more and bigger specks. `run`: the fight camera, far above (bigger, fewer).
+static func glow_trail(style: String, col: Color, col2: Variant, tier := 0, run := false) -> CPUParticles3D:
+	var kind := style.split(":")[0]
+	var p := sparkle_trail(col)
+	p.name = "GlowTrail"
+	var shape := "glint"
+	if kind in ["flame", "storm", "wave"]:
+		shape = "dot"
+	elif kind in ["frost", "snowflake", "whirl"]:
+		shape = "shard"
+	p.mesh = _shaped(shape)
+	var big := (1.0 + 0.18 * tier) * (1.5 if run else 1.0)
+	p.amount = 10 + 4 * tier
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p.emission_ring_axis = Vector3.UP
+	p.emission_ring_radius = 0.82
+	p.emission_ring_inner_radius = 0.6
+	p.emission_ring_height = 0.05
+	p.position = Vector3(0, 0.08, 0)
+	p.direction = Vector3.UP
+	match kind:
+		"flame":
+			# Ember: sparks flicked up off the ring and dropping back.
+			p.lifetime = 0.75
+			p.spread = 30.0
+			p.initial_velocity_min = 1.3
+			p.initial_velocity_max = 2.1
+			p.gravity = Vector3(0, -2.2, 0)
+			p.scale_amount_min = 0.09 * big
+			p.scale_amount_max = 0.16 * big
+		"storm":
+			# Storm: quick sparks crackling out at waist height.
+			p.lifetime = 0.32
+			p.spread = 180.0
+			p.initial_velocity_min = 1.4
+			p.initial_velocity_max = 2.6
+			p.gravity = Vector3.ZERO
+			p.scale_amount_min = 0.22 * big
+			p.scale_amount_max = 0.4 * big
+			p.position = Vector3(0, 0.55, 0)
+		"frost", "snowflake", "whirl":
+			# Frost, Snowbound, Whiteout: ice shards whirling up round the hero.
+			p.lifetime = 1.3
+			p.spread = 10.0
+			p.initial_velocity_min = 0.5
+			p.initial_velocity_max = 0.9
+			p.gravity = Vector3.ZERO
+			p.tangential_accel_min = 1.4 if kind == "whirl" else 0.6
+			p.tangential_accel_max = 2.2 if kind == "whirl" else 1.0
+			p.angular_velocity_min = -180.0
+			p.angular_velocity_max = 180.0
+			p.scale_amount_min = 0.22 * big
+			p.scale_amount_max = 0.36 * big
+		"runes", "aurora", "eclipse":
+			# Runes, Aurora, the moons: glints hanging round the chest, turning slowly.
+			p.lifetime = 1.5
+			p.spread = 180.0
+			p.initial_velocity_min = 0.08
+			p.initial_velocity_max = 0.22
+			p.gravity = Vector3.ZERO
+			p.tangential_accel_min = 0.5
+			p.tangential_accel_max = 0.8
+			p.scale_amount_min = 0.36 * big
+			p.scale_amount_max = 0.56 * big
+			p.emission_ring_radius = 0.95
+			p.emission_ring_inner_radius = 0.85
+			p.position = Vector3(0, 0.75, 0)
+		_:
+			# The rest: glints rising straight up off the ring (stars, rays, beads, flow).
+			p.lifetime = 1.1
+			p.spread = 6.0
+			p.initial_velocity_min = 0.7
+			p.initial_velocity_max = 1.2
+			p.gravity = Vector3.ZERO
+			p.scale_amount_min = 0.3 * big
+			p.scale_amount_max = 0.5 * big
+	if col2 is Color:
+		var g := Gradient.new()
+		g.set_color(0, col)
+		g.set_color(1, col2)
+		p.color = Color.WHITE
+		p.color_initial_ramp = g
+	return p
+
+
 ## A Master aura's trail of light (hero_style.gd), one small emitter like sparkle_trail:
 ## "wisps" (the Rogue: dark sparks left hanging behind as they run), "motes" (the Knight:
 ## specks of light rising straight up round them), "embers" (the Barbarian: sparks flung up

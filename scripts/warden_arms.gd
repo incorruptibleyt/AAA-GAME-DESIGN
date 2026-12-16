@@ -46,6 +46,33 @@ static func dress(skel: Skeleton3D, kind: String, finish: String, glow: Variant,
 		root.scale = Vector3.ONE * size * (0.52 if kind == "twin" else 0.62)
 		att.add_child(root)
 		_build(root, kind if right else "ball", finish, glow)
+		_grow_end(root, END_K_TWIN if kind == "twin" else END_K)
+
+
+## Dec 16 cosmetics hunt, fix 3 ("Hollis's ten weapons are trinkets at his feet": a bell, a
+## cage, a ring you can't see in a fight): the end of his chain is drawn this much bigger, the
+## links as they were, so each weapon reads by its shape on the Style stage and in a run.
+const END_K := 1.75
+const END_K_TWIN := 1.45
+const LIFT := 0.13
+
+
+static func _grow_end(root: Node3D, k: float) -> void:
+	var at := Vector3(0, -0.05 - GAP * LINKS - 0.03, 0.02)
+	var pivot := Node3D.new()
+	pivot.name = "End"
+	pivot.position = at + Vector3(0, LIFT, 0)   # (bigger, it sank into the floor: one link fewer, the end hung higher)
+	var last := root.get_node_or_null("Link%d" % (LINKS - 1))
+	if last:
+		root.remove_child(last)
+		last.free()
+	pivot.scale = Vector3.ONE * k
+	for c in root.get_children():
+		if c is Node3D and not str(c.name).begins_with("Link"):
+			root.remove_child(c)
+			pivot.add_child(c)
+			(c as Node3D).position -= at
+	root.add_child(pivot)
 
 
 ## Dec 9 (Jesse: "warden weapon choices ... look like crap": four tiny teal chains, the same

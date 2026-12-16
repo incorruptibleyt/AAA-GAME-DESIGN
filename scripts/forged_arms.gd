@@ -27,8 +27,10 @@ const SHAPES := {
 	"2H_Crossbow": {"frost": "ice_bow", "gold": "wing_bow", "void": "ring_bow", "crypt": "king_bow"},
 	"Knife": {"ember": "flame_knife"},
 	"Knife_Offhand": {"ember": "flame_knife", "gold": "wing_knife", "void": "void_knife", "crypt": "king_knife"},
-	"1H_Axe": {"frost": "ice_axe", "twin": "hatchet", "tankard": "cleaver"},
-	"1H_Axe_Offhand": {"frost": "ice_axe", "twin": "hatchet"},
+	# (Dec 16 cosmetics hunt, fix 4: Twin axes were two flat grey hatchets, plainer than the
+	# sculpted Classic axe they unlock after; now he holds the sculpted axe in each hand)
+	"1H_Axe": {"frost": "ice_axe", "tankard": "cleaver"},
+	"1H_Axe_Offhand": {"frost": "ice_axe"},
 	"2H_Axe": {"great": "headsman", "ember": "magma_maul", "gold": "ram_mace", "void": "moon_axe", "crypt": "king_axe"},
 }
 ## (Version 253: the Crypt King's arms, finish "crypt", are whole weapons too: CryptArms.)
@@ -39,8 +41,10 @@ const ADD_ONS := ["fire_wand"]
 ## these were sized for, so the big forged weapons drew bigger than the hero on the Style
 ## stage (the Knight's Gilded hammer, Bjorn's Great axe cut off by the frame, Wren's crossbows
 ## over her face). Each shape is drawn this much of its old size, about the grip.
-const SHAPE_SCALE := {"sun_hammer": 0.72, "magma_cleaver": 0.82, "rift_blade": 0.82, "king_blade": 0.82,
-	"headsman": 0.78, "magma_maul": 0.8, "ram_mace": 0.78, "moon_axe": 0.8, "king_axe": 0.8,
+## (Dec 16 cosmetics hunt, fix 1: the coin-shop Gilded and Voidsteel arms still ran off the
+## Style stage: the Knight's hammer and rift blade, the Mage's scythe, Bjorn's moon axe.)
+const SHAPE_SCALE := {"sun_hammer": 0.6, "magma_cleaver": 0.66, "rift_blade": 0.68, "scythe": 0.74, "king_blade": 0.82,
+	"headsman": 0.78, "magma_maul": 0.8, "ram_mace": 0.78, "moon_axe": 0.72, "king_axe": 0.8,
 	"wing_bow": 0.82, "ring_bow": 0.85, "king_bow": 0.8, "cleaver": 0.85, "hatchet": 0.85, "sun_staff": 0.85}
 
 
@@ -601,9 +605,13 @@ static func _wing_bow(root: Node3D) -> void:
 	butt.rings = 5
 	_part(still, butt, gold, Vector3(0, 0.06, -0.3))
 	for sd: float in [-1.0, 1.0]:
-		for k in 5:
-			var ang := deg_to_rad(6.0 + k * 19.0)
-			_feather(still, Vector3(sd * 0.06, 0.1, 0.86), Vector3(sd * cos(ang), sin(ang) * 0.6, -0.3), 0.5 - k * 0.06, 0.12, gold)   # (Dec 9: a fan of wings covered her body)
+		# (Dec 16 fix 1: five feathers a side still made one gold blob over her chest; now a
+		# gold limb arcs out like a crossbow's, two long feathers trailing back from it)
+		var arc := [Vector3(sd * 0.05, 0.09, 0.9), Vector3(sd * 0.34, 0.12, 0.84), Vector3(sd * 0.6, 0.14, 0.66)]
+		for k in arc.size() - 1:
+			_rod(still, arc[k], arc[k + 1], 0.05 - k * 0.012, 0.04 - k * 0.012, gold)
+		for k in 2:
+			_feather(still, arc[1 + k], Vector3(sd * 0.35, 0.08, -1.0), 0.42 - k * 0.1, 0.075, gold)
 	FeatHeads.bake(still, "forged sunwing_bow")
 	for sd: float in [-1.0, 1.0]:
 		_rod(root, Vector3(sd * 0.68, 0.16, 0.66), Vector3(0, 0.12, 0.36), 0.012, 0.012, _mat("sun core"))
@@ -633,7 +641,7 @@ static func _ring_bow(root: Node3D) -> void:
 	gate.axis = Vector3(0, 0, 1)
 	gate.speed = 1.5
 	gate.position = Vector3(0, 0.12, 0.86)
-	gate.scale = Vector3.ONE * 0.55   # (Dec 9: the portal hid Wren's face on the Style stage)
+	gate.scale = Vector3.ONE * 0.3   # (Dec 9: the portal hid Wren's face; Dec 16: still a disc over her chest)
 	root.add_child(gate)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.34
@@ -642,13 +650,15 @@ static func _ring_bow(root: Node3D) -> void:
 	ring.ring_segments = 6
 	var r := _part(gate, ring, _mat("void edge"), Vector3.ZERO)
 	r.rotation = Vector3(PI / 2, 0, 0)
-	var disc := CylinderMesh.new()
-	disc.top_radius = 0.35
-	disc.bottom_radius = 0.35
-	disc.height = 0.02
-	disc.radial_segments = 24
-	var d := _part(gate, disc, _mat("void veil"), Vector3.ZERO)
-	d.rotation = Vector3(PI / 2, 0, 0)
+	# (Dec 16 fix 1: no limbs and a black disc read as a round shield, not a crossbow: black
+	# limbs sweep back from the front now, edged in violet, with a violet string)
+	for sd: float in [-1.0, 1.0]:
+		var arc := [Vector3(sd * 0.05, 0.09, 0.86), Vector3(sd * 0.34, 0.12, 0.8), Vector3(sd * 0.6, 0.14, 0.6)]
+		for k in arc.size() - 1:
+			_rod(root, arc[k], arc[k + 1], 0.06 - k * 0.014, 0.046 - k * 0.014, _mat("void blade"))
+			_rod(root, arc[k] + Vector3(0, 0.04, 0), arc[k + 1] + Vector3(0, 0.04, 0), 0.014, 0.012, _mat("void edge"))
+		_cone(root, arc[2], Vector3(sd * 0.5, 0.1, -1), 0.04, 0.24, _mat("void shard"))
+		_rod(root, arc[2], Vector3(0, 0.12, 0.34), 0.01, 0.01, _mat("void edge"))
 	for i in 4:
 		var a := i / 4.0 * TAU + PI / 4
 		var out := Vector3(sin(a), cos(a), 0)
@@ -743,7 +753,7 @@ static func _void_knife(root: Node3D) -> void:
 		root.add_child(piece)
 		_slab_part(piece, "rift dagger %d" % k, pts, 0.025, _mat("void blade"))
 		var rim := _slab_part(piece, "rift dagger %d" % k, pts, 0.025, _mat("void edge"))
-		rim.scale = Vector3(1.2, 1.12, 0.6)
+		rim.scale = Vector3(1.08, 1.06, 0.6)   # (Dec 16 fix 1: thinner glow, it read as pink blocks)
 		rim.position = Vector3(0, -0.01, 0)
 	_orb(root, Vector3(0, -0.25, 0), 0.07)
 	_glow(root, Vector3(0, 0.55, 0), 0.4, Color(0.6, 0.25, 1.0, 0.3))
@@ -1272,9 +1282,9 @@ static func _mat(kind: String) -> Material:
 			m.emission_enabled = true
 			m.emission = Color(0.35, 0.12, 0.6)
 			m.emission_energy_multiplier = 0.2   # (v668: a black blade under its violet rims, not one violet)
-		"void edge":
+		"void edge":   # (Dec 16 fix 1: violet, not the lavender that bloomed pink, danger's colour)
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.albedo_color = Color(0.82, 0.55, 1.0) * 1.2
+			m.albedo_color = Color(0.52, 0.4, 1.0)
 		"void orb":
 			m.albedo_color = Color(0.03, 0.01, 0.06)
 			m.metallic = 0.4
