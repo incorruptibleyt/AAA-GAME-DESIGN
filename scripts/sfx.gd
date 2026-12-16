@@ -27,13 +27,26 @@ static var _frame := -1
 static var _started := {}
 
 ## Sounds that are the game talking to the player (menus, the announcer) skip the echo.
-const DRY := ["click", "upgrade", "victory", "vo_prepare", "vo_win", "vo_lose", "vo_combo", "voice",
+const DRY := ["click", "play", "whoosh", "upgrade", "victory", "vo_prepare", "vo_win", "vo_lose", "vo_combo", "voice",
 		"chest_rattle", "chest_snap", "chest_lid", "chest_coins", "chest_tick"]
+
+
+## First 30 seconds polish (Dec 16 2026): every button taps on touch (Hud.button), and many
+## screens also play "click" when the press lands, so one tap would sound twice. A menu
+## sound within UI_GAP of the last one is left out.
+const UI := ["click", "play"]
+const UI_GAP := 0.35
+static var _ui_at := -10.0
 
 
 static func play(sound: String, volume := 1.0, pitch := 1.0) -> void:
 	if not enabled or _instance == null:
 		return
+	if sound in UI:
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - _ui_at < UI_GAP:
+			return
+		_ui_at = now
 	if not _instance._clips.has(sound):
 		# Version 251: a skeleton family's own death ("die_frost") or a boss's own roar
 		# ("roar_lich") falls back to the shared one when it has no files.
@@ -197,6 +210,9 @@ func _load_samples() -> void:
 			# Version 281: the Forgemaster: its presses stamping, its saw blades, its conveyor
 			# belts, its pendulum swinging.
 			"press", "saw", "belt", "pendulum",
+			# First 30 seconds polish (Dec 16 2026): menu taps, PLAY and screens opening
+			# (tools/audio/ui.py).
+			"whoosh", "play",
 			"roar_king", "roar_lich", "roar_colossus", "roar_tide", "roar_spore", "roar_queen", "roar_krampus", "roar_star", "roar_pharaoh", "roar_tyrant", "roar_archivist", "roar_forge"]:
 		var found := []
 		for i in 10:

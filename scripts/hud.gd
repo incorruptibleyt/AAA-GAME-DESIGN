@@ -1035,13 +1035,51 @@ static func overlay(dim: Color, theme := "crypt") -> ColorRect:
 	r.visible = false
 	if dim.a > 0.69:   # (not 0.7: colours are stored as 32-bit floats)
 		backdrop(r, theme)
+		# First 30 seconds polish (Dec 16 2026): a full screen (menus, pause, the door
+		# choice) fades in over 0.16 s instead of cutting in, and a menu screen opening or
+		# closing whooshes softly.
+		var menu := dim.a > 0.9
+		r.visibility_changed.connect(func():
+			if menu:
+				_whoosh(r.visible)
+			if r.visible:
+				# (the fade starts a frame later: the frame that builds the screen can be long
+				# on a phone, and it would use up the whole fade at once)
+				r.modulate.a = 0.0
+				await r.get_tree().process_frame
+				if not is_instance_valid(r) or not r.visible:
+					return
+				var tw := r.create_tween()
+				tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+				tw.set_ignore_time_scale(true)
+				tw.tween_property(r, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT))
 	return r
+
+
+static var _whoosh_at := -10.0
+
+
+## A menu screen opening (higher) or closing (lower); several at once sound as one.
+static func _whoosh(opening: bool) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _whoosh_at < 0.3 or Warmup.busy:
+		return
+	_whoosh_at = now
+	Sfx.play("whoosh", 0.8, 1.12 if opening else 0.88)
+
+
+## The buttons that start a run: their tap is the heavier "play".
+const TAP_HEAVY := ["PLAY", "TRY AGAIN", "CONTINUE", "START", "PLAY AGAIN", "RACE", "GO", "FIGHT"]
 
 
 static func button(text: String, size := 28, bg := Color(0.16, 0.12, 0.2, 0.95), border := Color(1, 0.8, 0.45, 0.6)) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
+	# First 30 seconds polish (Dec 16 2026): every button answers the touch itself with a
+	# chunky tap (PLAY and the other ways into a run with a heavier clank), the moment the
+	# finger lands, not only the screens that remembered to play one on release.
+	b.button_down.connect(func(): Sfx.play("play" if b.text.strip_edges().to_upper() in TAP_HEAVY else "click"))
 	b.custom_minimum_size = Vector2(300, 74)
 	b.add_theme_font_size_override("font_size", size)
 	b.add_theme_color_override("font_color", Color(1, 0.93, 0.8))
