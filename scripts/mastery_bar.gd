@@ -96,7 +96,7 @@ func play(info: Dictionary) -> void:
 	_lines.clear()
 	_news.visible = false
 	_show(_from)
-	_shown_level = HeroMastery.level_for(_from)
+	_shown_level = HeroMastery.step_for(_from)
 	_t = -float(info.get("wait", WAIT)) if _to > _from else -1.0
 	set_process(_to > _from)
 
@@ -116,7 +116,7 @@ func set_points(id: String, hero_name: String, col: Color, p: int, header := "")
 	_t = -1.0
 	set_process(false)
 	_show(p)
-	_shown_level = HeroMastery.level_for(p)
+	_shown_level = HeroMastery.step_for(p)
 
 
 func _fit_name() -> void:
@@ -143,9 +143,16 @@ func _show(p: int) -> void:
 	_bar.gold = lv >= HeroMastery.MAX_LEVEL
 	_bar.queue_redraw()
 	if lv >= HeroMastery.MAX_LEVEL:
-		# (Version 582: one wording everywhere; it was "Every reward earned" where it fitted
-		# and "All earned" where it did not, so two heroes side by side said it two ways.)
-		_sub.text = "All %d levels earned" % HeroMastery.MAX_LEVEL   # (v617: the rank is named once, above)
+		# Dec 16 (Legend Stars): past 20 the bar fills star to star.
+		var st := int(pr.stars)
+		var head := "%s  %d / %d  ·  Star %d" % [HeroMastery.star_text(st), pr.into, pr.need, st + 1] if st > 0 \
+			else "%d / %d  ·  Legend Star 1" % [pr.into, pr.need]
+		var tries: Array[String] = [head + ": " + HeroMastery.level_text(HeroMastery.MAX_LEVEL + st + 1, _id), head + " next"]
+		_sub.text = tries[-1]
+		for t in tries:
+			if _fits(t):
+				_sub.text = t
+				break
 	else:
 		# The next level's rewards, shortened until they fit (the Heroes screen's bar is narrow):
 		# "+ 3 new looks" goes first, then the rewards themselves (the LEVELS screen lists them).
@@ -177,7 +184,7 @@ func _process(delta: float) -> void:
 	var p := roundi(lerpf(_from, _to, ease(_t, 0.45)))
 	_bar.glow = 1.0 if _t < 1.0 else 0.0
 	_show(p)
-	var lv := HeroMastery.level_for(p)
+	var lv := HeroMastery.step_for(p)   # (Dec 16: Legend Stars count as steps past 20)
 	while _shown_level < lv:
 		_shown_level += 1
 		_level_up(_shown_level)
@@ -201,7 +208,8 @@ func _level_up(lv: int) -> void:
 	Sfx.play("upgrade", 0.8, 1.0 + 0.04 * lv)
 	if lv >= HeroMastery.MAX_LEVEL:
 		Sfx.play("victory", 0.6)
-	_lines.append("LEVEL %d!  %s" % [lv, HeroMastery.level_text(lv, _id)])
+	var named := "LEGEND STAR %d!" % (lv - HeroMastery.MAX_LEVEL) if lv > HeroMastery.MAX_LEVEL else "LEVEL %d!" % lv
+	_lines.append("%s  %s" % [named, HeroMastery.level_text(lv, _id)])
 	# Two lines at most: a run that climbs three levels says so in the first.
 	var shown := _lines.slice(-2)
 	if _lines.size() > 2:

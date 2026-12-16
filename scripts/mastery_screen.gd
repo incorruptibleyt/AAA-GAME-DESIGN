@@ -172,7 +172,7 @@ func _build_train_row() -> PanelContainer:
 ## The Training row for hero `id` at level `lv`: hidden at level 20, for a hero not owned and
 ## during a run (coins < 0), otherwise how many are left today and whether `coins` pays.
 func _fill_train(cfg: ConfigFile, id: String, lv: int, coins: int) -> void:
-	_train_row.visible = coins >= 0 and lv < HeroMastery.MAX_LEVEL and Heroes.unlocked(cfg, id)
+	_train_row.visible = coins >= 0 and Heroes.unlocked(cfg, id)   # (Dec 16: open past 20, for Legend Stars)
 	if not _train_row.visible:
 		return
 	var left := HeroMastery.train_left(cfg, Curses.today())
@@ -226,7 +226,44 @@ func open_hero(cfg: ConfigFile, id: String, coins := -1, keep_new := false) -> v
 		_list.add_child(row)
 		if l == lv + 1:
 			focus = row
+	var stars := _star_row(id, p)   # (Dec 16: Legend Stars, the road past 20)
+	_list.add_child(stars)
+	if lv >= HeroMastery.MAX_LEVEL:
+		focus = stars
 	_scroll_to(focus)
+
+
+## Dec 16 (fix 4, "something to chase after Mastery 20"): the last row, Legend Stars: how
+## many, how far to the next, and what each gives.
+func _star_row(id: String, p: int) -> Control:
+	var st := HeroMastery.stars_for(p)
+	var open := HeroMastery.level_for(p) >= HeroMastery.MAX_LEVEL
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.2, 0.12, 0.06, 0.97) if open else Color(0.1, 0.08, 0.13, 0.95)
+	sb.border_color = Hud.GOLD if open else Color(0.3, 0.28, 0.36)
+	sb.set_border_width_all(3 if open else 2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 2)
+	panel.add_child(v)
+	var head := "LEGEND STARS  ★%d" % st if open else "LEGEND STARS  (after level 20)"
+	v.add_child(Hud.label(head, 22, Hud.GOLD if open else DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	var pr := HeroMastery.progress(p)
+	var line := "Next star: %d / %d points" % [pr.into, pr.need] if open else "Every %d points past level 20 is a star, with no end" % HeroMastery.STAR_POINTS
+	v.add_child(Hud.label(line, 17, TEXT if open else DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	var gift := Hud.label("Each star: %s. Every %dth: %s." % [HeroMastery.level_text(HeroMastery.MAX_LEVEL + 1, id),
+		HeroMastery.STAR_BIG_EVERY, HeroMastery.level_text(HeroMastery.MAX_LEVEL + HeroMastery.STAR_BIG_EVERY, id)], 15, DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	gift.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(gift)
+	return panel
 
 
 ## Scrolls so the next level sits a third of the way down, once the list is laid out

@@ -71,6 +71,15 @@ const RANKS := [
 ## Training (version 132): TRAIN_COST coins buy TRAIN_POINTS mastery points for one hero,
 ## TRAIN_PER_DAY times a day in all (a good long run is worth about 100 points, so playing
 ## stays the main road; this is where spare coins go).
+## Legend Stars (fix 4 of the Dec 16 list, "something to chase after Mastery 20"): past level
+## 20 every STAR_POINTS more points is a Legend Star for that hero, with no end. Each star
+## gives coins and a Bone Drop; every 5th a bigger prize (STAR_BIG_EVERY). The count shows
+## beside the hero's title ("Crypt Legend ★3"), the bar keeps filling, Training stays open,
+## and the share card says it. A star is about four long runs, or a week of Training.
+const STAR_POINTS := 400
+const STAR_COINS := 150
+const STAR_BIG_EVERY := 5
+
 const TRAIN_COST := 300
 const TRAIN_POINTS := 60
 const TRAIN_PER_DAY := 3
@@ -97,12 +106,46 @@ static func level(cfg: ConfigFile, id: String) -> int:
 	return level_for(points(cfg, id))
 
 
+## Legend Stars earned with `p` points (0 before level 20).
+static func stars_for(p: int) -> int:
+	return maxi(0, (p - int(LEVELS[MAX_LEVEL - 1])) / STAR_POINTS)
+
+
+static func stars(cfg: ConfigFile, id: String) -> int:
+	return stars_for(points(cfg, id))
+
+
+## One number for every step on the road: the level, then 20 + the Legend Stars (21 = star 1).
+static func step_for(p: int) -> int:
+	var lv := level_for(p)
+	return lv + stars_for(p) if lv >= MAX_LEVEL else lv
+
+
+## "MASTERY 12" or, past level 20, "LEGEND STAR 3" (a step from step_for / grant's levels).
+static func step_name(step: int) -> String:
+	return "LEGEND STAR %d" % (step - MAX_LEVEL) if step > MAX_LEVEL else "MASTERY %d" % step
+
+
+## "★3" (or "" before the first star).
+static func star_text(n: int) -> String:
+	return "★%d" % n if n > 0 else ""
+
+
+## Rewards of Legend Star `n`: coins and a Bone Drop; every 5th, 3 Bone Drops and a Lucky Start.
+static func star_rewards(n: int) -> Array:
+	if n % STAR_BIG_EVERY == 0:
+		return [{"kind": "coins", "n": STAR_COINS * 2}, {"kind": "drop", "n": 3}, {"kind": "lucky", "n": 1}]
+	return [{"kind": "coins", "n": STAR_COINS}, {"kind": "drop", "n": 1}]
+
+
 ## How far into a level `p` points are: {level, into, need, frac}; at MAX_LEVEL need is 0
 ## and frac 1.
 static func progress(p: int) -> Dictionary:
 	var lv := level_for(p)
 	if lv >= MAX_LEVEL:
-		return {"level": lv, "into": p - int(LEVELS[MAX_LEVEL - 1]), "need": 0, "frac": 1.0}
+		# (Legend Stars: the bar keeps going, star to star)
+		var into := (p - int(LEVELS[MAX_LEVEL - 1])) % STAR_POINTS
+		return {"level": lv, "into": into, "need": STAR_POINTS, "frac": float(into) / float(STAR_POINTS), "stars": stars_for(p)}
 	var from := int(LEVELS[lv - 1])
 	var to := int(LEVELS[lv])
 	return {"level": lv, "into": p - from, "need": to - from, "frac": clampf(float(p - from) / float(to - from), 0.0, 1.0)}
@@ -116,9 +159,11 @@ static func rank(lv: int) -> Dictionary:
 	return r
 
 
-## The best title the hero has earned ("" before level 4).
+## The best title the hero has earned ("" before level 4), with their Legend Stars.
 static func title(cfg: ConfigFile, id: String) -> String:
-	return title_for(level(cfg, id))
+	var t := title_for(level(cfg, id))
+	var st := stars(cfg, id)
+	return t + " " + star_text(st) if st > 0 else t
 
 
 static func title_for(lv: int) -> String:
@@ -176,6 +221,7 @@ static func grant(cfg: ConfigFile, id: String) -> Dictionary:
 	var given := int(cfg.get_value(SECTION, id + "_given", 1))
 	var lv := level(cfg, id)
 	if lv <= given:
+		_grant_stars(cfg, id, out)
 		return out
 	for l in range(given + 1, lv + 1):
 		var rewards: Array = REWARDS.get(l, [])
@@ -189,7 +235,28 @@ static func grant(cfg: ConfigFile, id: String) -> Dictionary:
 					cfg.set_value(Drops.SECTION, "lucky", Drops.lucky(cfg) + int(r.n))
 		out.levels.append({"level": l, "rewards": rewards})
 	cfg.set_value(SECTION, id + "_given", lv)
+	_grant_stars(cfg, id, out)
 	return out
+
+
+## Legend Stars reached since the last call, given into `cfg` like grant()'s levels.
+static func _grant_stars(cfg: ConfigFile, id: String, out: Dictionary) -> void:
+	var have := stars(cfg, id)
+	var given := int(cfg.get_value(SECTION, id + "_stars_given", 0))
+	if have <= given:
+		return
+	for n in range(given + 1, have + 1):
+		var rewards := star_rewards(n)
+		for r: Dictionary in rewards:
+			match str(r.kind):
+				"coins":
+					out.coins += int(r.n)
+				"drop":
+					Drops.add(cfg, int(r.n))
+				"lucky":
+					cfg.set_value(Drops.SECTION, "lucky", Drops.lucky(cfg) + int(r.n))
+		out.levels.append({"level": MAX_LEVEL + n, "rewards": rewards})
+	cfg.set_value(SECTION, id + "_stars_given", have)
 
 
 static func reward_text(r: Dictionary, id: String) -> String:
@@ -209,6 +276,8 @@ static func reward_text(r: Dictionary, id: String) -> String:
 
 ## All of a level's rewards in one line ("Adept title, 50 coins, 3 new looks").
 static func level_text(lv: int, id: String, with_looks := true) -> String:
+	if lv > MAX_LEVEL:   # (a Legend Star: 21 is star 1)
+		return ", ".join(star_rewards(lv - MAX_LEVEL).map(func(r): return reward_text(r, id)))
 	var bits := []
 	for r: Dictionary in REWARDS.get(lv, []):
 		bits.append(reward_text(r, id))

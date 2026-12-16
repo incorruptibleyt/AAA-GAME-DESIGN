@@ -86,7 +86,8 @@ var _continue := false
 var _trial := ""
 var _daily_menu := false
 var _modes_menu := false
-var _cloud_test := false   # Dec 16 fix 2: `cloudtest` pictures the cloud save offer, then loads it
+var _cloud_test := false
+var _stars_menu := false   # Dec 16 fix 4: `starsmenu` a level-20 hero with 3 Legend Stars to give   # Dec 16 fix 2: `cloudtest` pictures the cloud save offer, then loads it
 var _chains: Array = []
 var _new_foes := false
 var _props := false
@@ -283,6 +284,9 @@ func _ready() -> void:
 			_skip_first_run()
 		elif a == "dailymenu":
 			_daily_menu = true
+			_skip_first_run()
+		elif a == "starsmenu":
+			_stars_menu = true
 			_skip_first_run()
 		elif a == "cloudtest":
 			_cloud_test = true
@@ -652,6 +656,25 @@ func _process(delta: float) -> void:
 				if _t > 1.5 and not _race_started:
 					_race_started = true
 					await _race_start()
+				return
+			if _stars_menu and _t > 1.2 and not _shopped:
+				_shopped = true
+				var id: String = Game.hero.hero_id
+				var cfg := Game._load_save()
+				cfg.set_value(HeroMastery.SECTION, id, 3600 + 3 * HeroMastery.STAR_POINTS + 150)
+				cfg.set_value(HeroMastery.SECTION, id + "_given", 20)
+				var drops_before := Drops.waiting(cfg)
+				var g: Dictionary = Game._give_mastery(cfg, id)
+				Game.write_save(cfg)
+				print("[autoplay] stars: %d, given %s, coins +%d, drops %d -> %d, title '%s'" % [HeroMastery.stars(cfg, id),
+					str(g.levels.map(func(l): return HeroMastery.step_name(l.level))), int(g.coins), drops_before, Drops.waiting(cfg), HeroMastery.title(cfg, id)])
+				Game._open_mastery(id)
+				await get_tree().create_timer(1.0).timeout
+				await _shot()
+				print("[autoplay] stars level text: %s" % HeroMastery.level_text(HeroMastery.MAX_LEVEL + 5, id))
+				get_tree().quit()
+				return
+			if _stars_menu:
 				return
 			if _cloud_test and _t > 1.2 and not _shopped:
 				_shopped = true

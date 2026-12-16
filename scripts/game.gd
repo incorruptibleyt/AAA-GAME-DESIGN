@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16g"
+const BUILD := "2026-12-16h"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8095,11 +8095,11 @@ func _add_mastery(n: int, callout := false) -> void:
 	# A level reached in the middle of a run gets its moment straight away: a gold burst and a
 	# chime as the room ends, then a gold line over the blessing cards (the rewards themselves
 	# come with the end screen). A boss's level-up is the end screen's to show.
-	var lv := HeroMastery.level_for(before + n)
-	if callout and lv > HeroMastery.level_for(before):
-		_mastery_callout = "%s MASTERY %d!\n%s" % [str(Heroes.get_hero(hero.hero_id).title).to_upper(), lv,
+	var lv := HeroMastery.step_for(before + n)   # (Dec 16: a Legend Star past 20 too)
+	if callout and lv > HeroMastery.step_for(before):
+		_mastery_callout = "%s %s!\n%s" % [str(Heroes.get_hero(hero.hero_id).title).to_upper(), HeroMastery.step_name(lv),
 			HeroMastery.level_text(lv, hero.hero_id)]
-		Sfx.play("upgrade", 0.8, 1.0 + 0.04 * lv)
+		Sfx.play("upgrade", 0.8, 1.0 + 0.04 * mini(lv, HeroMastery.MAX_LEVEL))
 		Fx.magic(hero.center(), Color(1.0, 0.82, 0.3), 30)
 
 
@@ -8145,7 +8145,7 @@ func _give_mastery_on_title() -> String:
 		return ""
 	write_save(cfg)
 	var last: Dictionary = g.levels[-1]
-	return "%s MASTERY %d!\n%s" % [Heroes.get_hero(_mastery_hero).title.to_upper(), last.level,
+	return "%s %s!\n%s" % [Heroes.get_hero(_mastery_hero).title.to_upper(), HeroMastery.step_name(last.level),
 		", ".join(g.levels.map(func(l): return HeroMastery.level_text(l.level, _mastery_hero)))]
 
 
@@ -9059,7 +9059,7 @@ func _open_mastery(id: String) -> void:
 func _train_hero(id: String) -> void:
 	var cfg := _load_save()
 	var today := Curses.today()
-	if state != State.TITLE or not Heroes.unlocked(cfg, id) or HeroMastery.level(cfg, id) >= HeroMastery.MAX_LEVEL \
+	if state != State.TITLE or not Heroes.unlocked(cfg, id) \
 			or HeroMastery.train_left(cfg, today) <= 0 or coins < HeroMastery.TRAIN_COST:
 		Sfx.play("hurt")
 		return
@@ -10428,8 +10428,7 @@ func _claim_day_bonus() -> int:
 func _spare_coins_goal(cfg: ConfigFile) -> String:
 	var today := Curses.today()
 	var id := Heroes.selected(cfg)
-	if coins >= HeroMastery.TRAIN_COST and HeroMastery.train_left(cfg, today) > 0 \
-			and HeroMastery.level(cfg, id) < HeroMastery.MAX_LEVEL:
+	if coins >= HeroMastery.TRAIN_COST and HeroMastery.train_left(cfg, today) > 0:   # (Dec 16: past 20, Legend Stars)
 		return "NEXT: train %s on the Heroes screen (%d coins)" % [Heroes.hero_name(Heroes.get_hero(id)), HeroMastery.TRAIN_COST]
 	if coins >= Drops.BUY_COST and Drops.buys_left(cfg, today) > 0 and Drops.waiting(cfg) < Drops.MAX_WAITING:
 		return "NEXT: buy a Bone Drop in the Armory (%d coins)" % Drops.BUY_COST

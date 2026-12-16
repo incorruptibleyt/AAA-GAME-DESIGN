@@ -621,6 +621,9 @@ func _refresh() -> void:
 		_greet.call_deferred(def)
 	var bits := []
 	var title := HeroMastery.title_for(HeroMastery.level_for(int(r.get("points", 0))))
+	var st := HeroMastery.stars_for(int(r.get("points", 0)))   # (Dec 16: Legend Stars)
+	if st > 0:
+		title += " " + HeroMastery.star_text(st)
 	if title != "":
 		bits.append(title)
 	# (hard-pass fix 7a: one line for the hero's Curse rank, its title and how far it goes)
