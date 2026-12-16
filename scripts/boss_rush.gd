@@ -1,7 +1,7 @@
 class_name BossRush
 extends RefCounted
 ## Dec 16 2026 (Jesse's pick "Boss Rush mode"): MODES > BOSS RUSH. Every place's boss back to
-## back, floor 1's first: the five of the free game, all ten with the Crypt Pass. Four
+## back, the King first, the rest in the day's order (order()): the five of the free game, all ten with the Crypt Pass. Four
 ## blessings to start, one more after each boss, a little health back between fights. No
 ## rooms, no doors: the clock runs from the first boss to the last. Your best is the most
 ## bosses beaten, then the fastest time for them. The day's first full clear pays a Bone Drop.
@@ -18,6 +18,35 @@ const OPEN_BOSS := 1        # opens once the floor 1 boss has been beaten in a n
 ## The last boss of a rush: floor 5 free, floor 10 with the Pass.
 static func last_floor(owned: bool) -> int:
 	return Game.QUICK_MAX_FLOOR if owned else Store.FREE_FLOORS
+
+
+## Each floor's boss, for the order line and the between-fights tip.
+const NAMES := ["Skeleton King", "Lich", "Cinder Colossus", "Sporemother", "Sand Pharaoh",
+	"Tidecaller", "Crystal Tyrant", "Archivist", "Forgemaster", "Star Eater"]
+
+
+## Jesse's pick (Dec 16): the King always opens; the others come in a new order each day, the
+## same order for everyone that day (so best times stay fair).
+static func order(owned: bool, day := "") -> Array:
+	var rng := Curses.daily_rng(66, "rush-" + (day if day != "" else Curses.today()))
+	var rest := range(2, last_floor(owned) + 1)
+	for i in range(rest.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = rest[i]
+		rest[i] = rest[j]
+		rest[j] = t
+	return [1] + rest
+
+
+static func boss_name(floor_num: int) -> String:
+	return str(NAMES[clampi(floor_num, 1, NAMES.size()) - 1])
+
+
+## "Today: King, Pharaoh, Lich, ..." (the first few).
+static func order_line(owned: bool) -> String:
+	var o := order(owned)
+	var names := o.slice(0, 3).map(func(f): return boss_name(f).get_slice(" ", boss_name(f).get_slice_count(" ") - 1))
+	return "Today: " + ", ".join(names) + ("..." if o.size() > 3 else "")
 
 
 static func _key(owned: bool) -> String:
@@ -83,5 +112,4 @@ static func best_text(cfg: ConfigFile, owned: bool) -> String:
 static func card_line(cfg: ConfigFile, owned: bool) -> String:
 	var n := last_floor(owned)
 	var best := best_text(cfg, owned)
-	return "All %d bosses back to back, against the clock.\n%s" % [n,
-		best if best != "" else ("Every place's boss, one after another." if owned else "Crypt Pass: all 10 bosses.")]
+	return "%s\n%s" % [order_line(owned), best if best != "" else "All %d bosses, a new order every day." % n]

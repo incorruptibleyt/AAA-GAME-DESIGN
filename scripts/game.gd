@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16k"
+const BUILD := "2026-12-16l"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -267,6 +267,7 @@ var _rush_requested := false
 var _rush_done := false     # the last boss fell: the end screen offers another rush
 var _rush_beaten := 0       # bosses beaten this rush
 var _rush_new_best := false
+var _rush_order: Array = []   # the floors whose bosses come, in today's order (BossRush.order)
 const QUICK_GIFTS := 3
 const QUICK_STRENGTH := 2   # skeletons and the boss as strong as floor 2's, on any place
 const QUICK_BOSS_HP := 0.75
@@ -4006,6 +4007,8 @@ func _build_run() -> void:
 		_run_ids.append("Boss")
 		return
 	if rush:
+		if not _rush_order.is_empty():
+			floor_num = int(_rush_order[mini(_rush_beaten, _rush_order.size() - 1)])   # the day's next boss
 		_run.append(Layouts.BOSS)   # Boss Rush: only the place's throne room
 		_run_ids.append("Boss")
 		return
@@ -4243,6 +4246,7 @@ func _start_run() -> void:
 	_rush_beaten = 0
 	_rush_new_best = false
 	if rush:
+		_rush_order = BossRush.order(Store.owned())
 		var rcfg := _load_save()
 		BossRush.add_try(rcfg)
 		write_save(rcfg)
@@ -4859,6 +4863,7 @@ func _restart() -> void:
 		_rush_done = false
 		_rush_beaten = 0
 		_rush_new_best = false
+		_rush_order = BossRush.order(Store.owned())
 		var rcfg := _load_save()
 		BossRush.add_try(rcfg)
 		write_save(rcfg)
@@ -5142,7 +5147,7 @@ func _descend() -> void:
 	_curse_omen = ""   # a Cursed Door lasts its own floor
 	if _door.get("kind", "") != "path":
 		_door = {}   # a treasure door before the boss paid out in the boss room
-	var new_loop := Loops.loop_end(floor_num - 1)
+	var new_loop := Loops.loop_end(floor_num - 1) and not rush   # (Boss Rush heals its own way)
 	if new_loop:
 		hero.heal(hero.max_health)
 		if not curses.has("narrow"):   # Narrow Path means no rerolls at all
@@ -5307,7 +5312,7 @@ func _rush_next() -> void:
 		_taken[u.id] = _taken.get(u.id, 0) + 1
 		Upgrades.apply(u.id, hero)
 		gift = Upgrades.title_of(u)
-	hud.tip("BOSS %d OF %d  ·  %s\n%s" % [_rush_beaten + 1, BossRush.last_floor(Store.owned()), BossRush.clock(_run_time),
+	hud.tip("BOSS %d OF %d  ·  %s  ·  %s\n%s" % [_rush_beaten + 1, _rush_order.size(), BossRush.boss_name(floor_num).to_upper(), BossRush.clock(_run_time),
 		("New blessing: " + gift) if gift != "" else "Keep going!"], 3.0, 0.6)
 
 
@@ -7362,7 +7367,7 @@ func _win() -> void:
 	# win every time would be the fastest Bone Drops in the game).
 	if rush:
 		_rush_beaten += 1
-		_rush_done = floor_num >= BossRush.last_floor(Store.owned())
+		_rush_done = _rush_beaten >= _rush_order.size()
 		if _rush_done:
 			_rush_new_best = BossRush.record(cfg, Store.owned(), _rush_beaten, _run_time)
 			if BossRush.first_clear_today(cfg):
