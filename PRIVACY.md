@@ -1,6 +1,6 @@
 # Bone Chain privacy policy
 
-_Last updated: December 13, 2026_
+_Last updated: December 16, 2026_
 
 Bone Chain is a dungeon game for Android made by incorruptibleyt. This policy explains what happens to your information when you play it.
 
@@ -16,7 +16,7 @@ If you have turned reports on, then when a run ends, when the game hits an error
 - **The daily opening note:** how many times you've opened the game, whether you've finished the tutorial, your best floor, how many runs you've won, whether you own the Crypt Pass, and which hero you've picked.
 - **Error and crash details:** the error message, where in the game it happened (including how long the game had been open), and the last lines of the game's own log.
 - **A random install number** made on your phone the first time you play. It is not linked to you, your Google account or your phone's advertising ID. It usually changes if you reinstall, but if your phone restores the game from its Google backup, the same number comes back with your save.
-- **Technical details:** the game version, phone model, Android version, graphics chip name, how much memory the phone has, and how much memory the game is using.
+- **Technical details:** the game version, phone model, Android version, graphics chip name, how much memory the phone has and how much of it is free, and how much memory the game is using.
 - **Where the game was installed from:** the name of the app store that installed it (for example Google Play), or "none" if it was installed by hand. It doesn't include your account or anything about your other apps.
 - **A test-phone mark:** whether the copy is a developer test build, runs on an emulator, or is one of the developer's own test phones, so the developer can leave those out of player numbers.
 - **The Crypt Race summary:** at the end of each Crypt Race, a short match report: the race number, the heroes, blessings and Armory levels on both sides, who won, how long it took, health, damage, kills, specials and perfect dodges, how it ended (finished, left, or the game closed), and how long finding a rival took. Today every rival is a computer-controlled racer.
