@@ -176,6 +176,19 @@ for v in me.vertices:
             if wd: setw(v,wd)
             elif not v.groups: setw(v,{"chest":1.0})
             break
+IR=C.get("island_rules")   # [[condition on a whole piece's centre x,y,z, {bone: weight}]]: one bone for the whole
+if IR:                     # piece (the z cut of "rules" split the Forgemaster's clock gear between head and chest)
+    P=np.array([v.co[:] for v in me.vertices]); n=0
+    for ix in _islands(me):
+        x,y,z=P[ix].mean(0)
+        for cond,wd in IR:
+            if eval(cond):
+                for i in ix:
+                    v=me.vertices[i]
+                    for g in list(v.groups): ai.vertex_groups[g.group].remove([i])
+                    setw(v,wd)
+                n+=len(ix); break
+    print("ISLAND_RULES",n)
 DA=C.get("damp_arms",0.0)
 if DA>0:
     armset={g.index for g in ai.vertex_groups if g.name.split(".")[0] in ("upperarm","lowerarm","wrist","hand")}
