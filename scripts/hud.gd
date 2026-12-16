@@ -43,6 +43,7 @@ signal quit_run_pressed
 signal retry_pressed
 signal start_floor_pressed   # version 309: the title's start-floor button
 signal quick_pressed   # version 310: the title's QUICK PLAY button
+signal weekly_pressed   # Dec 16 2026: MODES > WEEKLY CRYPT
 signal today_chest_pressed   # version 311: OPEN THE CHEST on TODAY'S GOALS
 signal today_go(id: String)   # round-6 fix 6: GO on the day's mode goal
 signal light_run   # round-6 fix 6: PLAY on a light event's screen
@@ -117,6 +118,7 @@ const ARMORY_ICONS := {
 	"buy_drop": ["ossuary", Color(0.93, 0.88, 0.76)],
 }
 const GOLD := Color(1.0, 0.8, 0.3)
+const WEEKLY_COL := Color(0.55, 0.85, 1.0)   # the Weekly Crypt's ice blue
 ## The chunky cartoon font for titles, buttons and big numbers (fonts/OFL-LilitaOne.txt).
 const UI_FONT := preload("res://fonts/LilitaOne-Regular.ttf")
 ## The dark outline round chunky text and buttons.
@@ -493,6 +495,8 @@ var _build_tap_ms := 0
 var _road: RoadScreen
 var _mode_daily_text: Label
 var _mode_daily_tag: Label
+var _mode_weekly_line: Label
+var _mode_weekly_tag: Label
 var _mode_curses_tag: Label
 var _mode_race_line: Label
 var _mode_race_tag: Label
@@ -3296,6 +3300,10 @@ func _build_modes() -> void:
 	col.add_child(race[0])
 	_mode_race_line = race[1]
 	_mode_race_tag = race[2]
+	var weekly := _mode_card("weekly", "WEEKLY CRYPT", WEEKLY_COL, func(): weekly_pressed.emit())
+	col.add_child(weekly[0])
+	_mode_weekly_line = weekly[1]
+	_mode_weekly_tag = weekly[2]
 	var daily := _mode_card("daily", "DAILY CRYPT", GOLD, func(): daily_pressed.emit())
 	col.add_child(daily[0])
 	_mode_daily_text = daily[1]
@@ -3317,7 +3325,7 @@ func _build_modes() -> void:
 ## Returns [button, line, tag].
 func _mode_card(pic: String, title: String, col: Color, on_press: Callable) -> Array:
 	var b := button("", 20, Color(0.12, 0.1, 0.16, 0.98), Color(col, 0.75))
-	b.custom_minimum_size = Vector2(0, 200)   # 228 before the Crypt Race made it three cards
+	b.custom_minimum_size = Vector2(0, 160)   # 228 before the Crypt Race made it three cards, 200 before the Weekly Crypt made it four
 	# Version 159: on a tall phone the cards share the empty space below them, and the
 	# picture grows with its card, so the heroes' heads are no longer cut off.
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3339,7 +3347,7 @@ func _mode_card(pic: String, title: String, col: Color, on_press: Callable) -> A
 	# are plain gradients"): the whole picture, every hero head to toe, standing on a band
 	# painted for the mode: a race's speed lines and finish flag, the day's sun, a curse's fire.
 	var img := ModeArt.new(pic, col)
-	img.custom_minimum_size = Vector2(0, 92)
+	img.custom_minimum_size = Vector2(0, 64)
 	img.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(img)
 	var h := HBoxContainer.new()
@@ -3397,6 +3405,11 @@ func show_modes(v: bool) -> void:
 	# (Archero 2 review fix 3) free, the same for everyone, and the Week Chest's days
 	_mode_daily_text.text = day_line if day_line.length() > 48 else day_line + "\nFree, once a day · " + WeekChest.short_line(cfg)
 	_mode_daily_tag.text = "READY" if Curses.official_open(cfg) else "PLAYED"
+	_mode_weekly_line.text = Weekly.card_line(cfg)
+	_mode_weekly_tag.text = "NEW" if Weekly.tries(cfg) == 0 else ("BEAT IT" if Weekly.cleared(cfg) else "CLEAR IT")
+	if not Game.quick_open(cfg):
+		_mode_weekly_line.text = "The same crypt for everyone all week.\nOpens after your first run."
+		_mode_weekly_tag.text = "LOCKED"
 	var level := Curses.level_of(Curses.chosen(cfg, owned))
 	_mode_curses_tag.text = "NEW" if Game.heroic_new() else ("LEVEL %d" % level if level > 0 else "OFF")
 	if Race.unlocked(cfg):
@@ -13033,7 +13046,7 @@ class ModeArt extends Control:
 		col = c
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		clip_contents = true
-		var path := "res://art/ui/pass_%s.png" % k
+		var path := "res://art/ui/pass_%s.png" % ("floors" if k == "weekly" else k)
 		if ResourceLoader.exists(path):
 			if _fade == null:
 				_fade = Shader.new()
@@ -13105,6 +13118,20 @@ class ModeArt extends Control:
 					var px := r.size.x * (0.06 + 0.035 * d)
 					draw_circle(Vector2(px, h * 0.86), 4.5, Color(col, 0.95) if d == today else Color(col, 0.25))
 					draw_circle(Vector2(r.size.x - px, h * 0.86), 4.5, Color(col, 0.95) if 6 - d == today else Color(col, 0.25))
+			"weekly":
+				# a podium either side (the week's ranking) and the week's seven days along
+				# the floor, the days gone by lit
+				var wd := Curses.weekday()
+				for d in 7:
+					var px := r.size.x * (0.5 + 0.045 * (d - 3))
+					draw_circle(Vector2(px, h * 0.9), 4.0, Color(col, 0.95) if d <= wd else Color(col, 0.22))
+				for side in 2:
+					for j in 3:
+						var bh: float = h * [0.42, 0.3, 0.2][j]
+						var bw := r.size.x * 0.045
+						var bx := r.size.x * (0.03 + 0.05 * j) if side == 0 else r.size.x * (0.97 - 0.05 * j) - bw
+						draw_rect(Rect2(bx, h - bh, bw, bh), Color(col, 0.28 - 0.06 * j))
+						draw_rect(Rect2(bx, h - bh, bw, 3.0), Color(col.lightened(0.3), 0.6 - 0.12 * j))
 			"curses":
 				# fire along the floor, flickering, and dim skulls watching from either side
 				for i in 22:

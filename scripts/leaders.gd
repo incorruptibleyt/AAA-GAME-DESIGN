@@ -19,6 +19,9 @@ const PLUGIN := "PlayGames"
 ## android_plugins/PlayGames/app_id.txt.)
 const DAILY := "CgkI4tupibsDEAIQAQ"   # Daily Crypt (made first)
 const BEST := "CgkI4tupibsDEAIQAg"    # Best Run
+## Dec 16 2026: the Weekly Crypt's board (Play Console > Play Games Services > Leaderboards >
+## "Weekly Crypt", higher is better). Empty until it's made: weekly bests then stay on the phone.
+const WEEKLY := ""
 
 ## Version 140: false until the Play Games setup is published in Play Console. Until then
 ## Google only signs in its listed testers, so the leaderboard buttons show only to players
@@ -79,6 +82,8 @@ static func available() -> bool:
 
 
 static func board_for(key: String) -> String:
+	if key == "weekly":
+		return WEEKLY
 	return DAILY if key == "daily" else BEST
 
 
@@ -111,10 +116,14 @@ func submit(key: String, score: int) -> void:
 	var waiting := int(cfg.get_value(SAVE_SECTION, key, 0))
 	if key == "daily" and str(cfg.get_value(SAVE_SECTION, "daily_date", "")) != Curses.today():
 		waiting = 0   # yesterday's: its board has closed
+	if key == "weekly" and str(cfg.get_value(SAVE_SECTION, "weekly_key", "")) != Weekly.key():
+		waiting = 0   # last week's
 	if score > waiting:
 		cfg.set_value(SAVE_SECTION, key, score)
 		if key == "daily":
 			cfg.set_value(SAVE_SECTION, "daily_date", Curses.today())
+		if key == "weekly":
+			cfg.set_value(SAVE_SECTION, "weekly_key", Weekly.key())
 		Game.write_save(cfg)
 	if signed_in:
 		_send_waiting()
@@ -128,7 +137,11 @@ func _send_waiting() -> void:
 			and str(cfg.get_value(SAVE_SECTION, "daily_date", "")) != Curses.today():
 		cfg.set_value(SAVE_SECTION, "daily", 0)   # too late for its day's board
 		Game.write_save(cfg)
-	for key in ["daily", "best"]:
+	if int(cfg.get_value(SAVE_SECTION, "weekly", 0)) > 0 \
+			and str(cfg.get_value(SAVE_SECTION, "weekly_key", "")) != Weekly.key():
+		cfg.set_value(SAVE_SECTION, "weekly", 0)   # last week's: its board has turned over
+		Game.write_save(cfg)
+	for key in ["daily", "best", "weekly"]:
 		var s := int(cfg.get_value(SAVE_SECTION, key, 0))
 		if s > 0 and board_for(key) != "":
 			_pg.submit(board_for(key), s)
@@ -139,7 +152,7 @@ func _on_score_sent(board: String, score: int, ok: int) -> void:
 	print("[leaders] score %d to %s: %s" % [score, board, "sent" if ok == 1 else "not sent, kept for later"])
 	if ok != 1:
 		return
-	var key := "daily" if board == DAILY else "best"
+	var key := "daily" if board == DAILY else ("weekly" if WEEKLY != "" and board == WEEKLY else "best")
 	var cfg := Game._load_save()
 	var s := int(cfg.get_value(SAVE_SECTION, key, 0))
 	if s > 0 and s <= score:

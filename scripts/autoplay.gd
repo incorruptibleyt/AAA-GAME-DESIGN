@@ -87,6 +87,7 @@ var _trial := ""
 var _daily_menu := false
 var _modes_menu := false
 var _cloud_test := false
+var _weekly_shot := false
 var _stars_menu := false   # Dec 16 fix 4: `starsmenu` a level-20 hero with 3 Legend Stars to give   # Dec 16 fix 2: `cloudtest` pictures the cloud save offer, then loads it
 var _chains: Array = []
 var _new_foes := false
@@ -250,6 +251,9 @@ func _ready() -> void:
 				Game._swap_hero.call_deferred(Game.hero.hero_id, true)   # (the title's hero was built already)
 		elif a == "quick":   # version 310: Quick Play (2 rooms and a boss on a reached place)
 			Game._quick_requested = true
+			_skip_first_run()
+		elif a == "weekly":   # Dec 16 2026: the Weekly Crypt (the week's hero, place and rooms)
+			Game._weekly_requested = true
 			_skip_first_run()
 		elif a == "dive":   # version 280: the Free Dive (floor 6 at floor 3's strength)
 			Game._dive_requested = true
@@ -872,6 +876,11 @@ func _process(delta: float) -> void:
 				if shots_dir != "":
 					_shot()
 					_share_picture()
+			if Game.weekly and shots_dir != "" and not _weekly_shot and Game.hud.end_visible() and Game._state_time > 2.2:
+				_weekly_shot = true   # Dec 16 2026: the Weekly Crypt's end screen, after the chest
+				_shot()
+			if Game.weekly and shots_dir != "" and not _weekly_shot:
+				return
 			if Game._state_time > 2.5:
 				if Game.hud._end_goal.visible:
 					print("[autoplay] end goal: " + Game.hud._end_goal.text)
@@ -888,6 +897,13 @@ func _process(delta: float) -> void:
 					var before := Game.coins
 					Game.open_today_chest()
 					print("[autoplay] opened the Today Chest: coins %d -> %d, drops waiting %d" % [before, Game.coins, Drops.waiting(Game._load_save())])
+				if Game.weekly:
+					var wcfg := Game._load_save()
+					print("[autoplay] weekly #%d %s: hero %s place %d (%s) rooms %s gifts %s | score %d week best %d tries %d cleared %s drops waiting %d best_floor %d saved run '%s'" % [
+						Weekly.number(Game._weekly_key), "WON" if Game.state == Game.State.VICTORY else "LOST", Game.hero.hero_id if Game.hero else "?",
+						Game.floor_num, Weekly.place_name(Game._weekly_key), Game._run_ids, Weekly.gifts(Game._weekly_key), Game.score,
+						Weekly.best(wcfg, Game._weekly_key), Weekly.tries(wcfg, Game._weekly_key), Weekly.cleared(wcfg, Game._weekly_key),
+						Drops.waiting(wcfg), int(wcfg.get_value("stats", "best_floor", 1)), Game.continue_text()])
 				if Game.quick:
 					var qcfg := Game._load_save()
 					print("[autoplay] quick play %s on floor %d in %.1f s: quick wins today %d, drops waiting %d, best_floor %d, best_boss %d, saved run '%s'" % ["WON" if Game.state == Game.State.VICTORY else "LOST",
@@ -895,6 +911,7 @@ func _process(delta: float) -> void:
 						int(qcfg.get_value("stats", "best_boss", 0)), Game.continue_text()])
 				print("[autoplay] END objects=%d nodes=%d state=%s floor=%d room=%d kills=%d time=%.1f perfect=%d chain=%.1f" % [Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Game.State.keys()[Game.state], Game.floor_num, Game._room_index + 1, Game._kills, Game._run_time, Game._rep.get("perfect", 0), Game._rep.get("best_chain", 1.0)])
 				runs -= 1
+				_weekly_shot = false
 				if runs <= 0:
 					get_tree().quit()
 				else:

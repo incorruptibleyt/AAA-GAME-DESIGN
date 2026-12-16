@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16h"
+const BUILD := "2026-12-16i"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -255,6 +255,12 @@ var start_floor := 1   # the floor this run began on
 var quick := false
 var _quick_requested := false
 var _quick_done := false   # a Quick Play was won: the end screen offers another
+## Dec 16 2026 (fixes 4b + 5): the Weekly Crypt (weekly.gd). It runs as a Quick Play (quick is
+## true too) on the week's own crypt: the week's hero, place, rooms, blessings, cards and doors.
+var weekly := false
+var _weekly_requested := false
+var _weekly_key := ""
+var _weekly_new_best := false
 const QUICK_GIFTS := 3
 const QUICK_STRENGTH := 2   # skeletons and the boss as strong as floor 2's, on any place
 const QUICK_BOSS_HP := 0.75
@@ -1146,6 +1152,7 @@ func _setup() -> void:
 	hud.continue_pressed.connect(_continue_run)
 	hud.start_floor_pressed.connect(cycle_start_floor)   # version 309
 	hud.quick_pressed.connect(start_quick)   # version 310
+	hud.weekly_pressed.connect(start_weekly)   # Dec 16 2026: the Weekly Crypt
 	hud.today_chest_pressed.connect(open_today_chest)   # version 311
 	hud.today_go.connect(_today_go)   # round-6 fix 6: a mode goal's GO
 	hud.light_run.connect(func():   # round-6 fix 6: PLAY on a light event's screen
@@ -3989,10 +3996,10 @@ func _build_run() -> void:
 		_run.append(Layouts.BOSS)
 		_run_ids.append("Boss")
 		return
-	if floor_num <= 1:
-		_seen_rooms.clear()
+	if floor_num <= 1 or weekly:
+		_seen_rooms.clear()   # (the Weekly Crypt deals from the full piles, as everyone's does)
 	# The Daily Crypt picks the same rooms for everyone that day.
-	var rng := Curses.daily_rng(100 + floor_num, _daily_date) if daily or race else null
+	var rng := Curses.daily_rng(100 + floor_num, _daily_date) if daily or race or weekly else null
 	var piles := [[Layouts.EASY, EASY_ROOMS], [Layouts.MEDIUM, MEDIUM_ROOMS], [Layouts.HARD, HARD_ROOMS]]
 	if race:
 		piles = [[Layouts.EASY, Race.ROOMS[0]], [Layouts.MEDIUM, Race.ROOMS[1]], [Layouts.HARD, Race.ROOMS[2]]]
@@ -4000,6 +4007,8 @@ func _build_run() -> void:
 		# Version 169 (teaching review, change 1): the tutorial is two easy rooms and the boss
 		# (move, dash, boss). Real new players needed 5 to 9 minutes for 5 rooms and a boss.
 		piles = [[Layouts.EASY, TUTORIAL_ROOMS], [Layouts.MEDIUM, 0], [Layouts.HARD, 0]]
+	elif weekly:
+		piles = [[Layouts.EASY, Weekly.ROOMS[0]], [Layouts.MEDIUM, Weekly.ROOMS[1]], [Layouts.HARD, Weekly.ROOMS[2]]]
 	elif quick:
 		piles = [[Layouts.EASY, 1], [Layouts.MEDIUM, 1], [Layouts.HARD, 0]]   # version 310: Quick Play
 	for p in piles.size():
@@ -4210,6 +4219,11 @@ func _start_run() -> void:
 	quick = _quick_requested and not race and not dive and not first_run_pending()
 	_quick_requested = false
 	_quick_done = false
+	weekly = _weekly_requested and not race and not dive and not first_run_pending()
+	_weekly_requested = false
+	if weekly:
+		quick = true   # (a Quick Play on the week's own crypt: short, a side run, ends at the boss)
+		_weekly_key = Weekly.key()
 	if not race and not _side_run():   # (a Crypt Race, the Free Dive or Quick Play leaves a saved run alone: CONTINUE is still there after it)
 		var held := RunSave.held()
 		if held > 0:
@@ -4239,6 +4253,8 @@ func _start_run() -> void:
 	if race:
 		event = ""
 		_daily_date = _race.date   # the race's seed: the same rooms, cards and doors for both
+	if weekly:
+		_daily_date = Weekly.seed_date(_weekly_key)   # the week's seed: the same for everyone
 	var le := LightEvents.current()
 	light = int(le.n) if _light_requested and not le.is_empty() and not first_run and not daily \
 			and event == "" and not race and not _side_run() else -1
@@ -4246,6 +4262,8 @@ func _start_run() -> void:
 	_run_hero_id = ""
 	if daily:
 		_begin_daily()
+	elif weekly:
+		_begin_weekly()
 	elif _trial_hero != "" and not first_run and not race and not _side_run():
 		_run_hero_id = _trial_hero
 		var cfg := _load_save()
@@ -4262,8 +4280,8 @@ func _start_run() -> void:
 		floor_num = DIVE_FLOOR
 		Telemetry.step("dive_start")
 	if quick:
-		floor_num = quick_floor()
-		Telemetry.step("quick_start")
+		floor_num = Weekly.place(_weekly_key) if weekly else quick_floor()
+		Telemetry.step("weekly_start" if weekly else "quick_start")
 	start_floor = chosen_start() if _normal_run() else 1
 	if start_floor > 1:
 		floor_num = start_floor
@@ -4449,6 +4467,9 @@ func _mode_banner() -> void:
 		var others := curses.filter(func(c): return c != "heroic")
 		hud.tip("%sCURSE LEVEL %d  ·  Score x%s\n%s" % ["HEROIC  ·  " if curses.has("heroic") else "", Curses.level_of(curses), _mult_text(_score_mult),
 			Curses.names(others) if others else "Tougher skeletons, +50% coins"], 4.0, 1.8)
+	elif weekly:
+		hud.tip("WEEKLY CRYPT #%d  ·  %s\nSame crypt for everyone this week. Best score counts!" % [Weekly.number(_weekly_key),
+			str(Heroes.get_hero(Weekly.hero(_weekly_key)).title).to_upper()], 4.5, 1.8)
 	elif dive:
 		hud.tip("FREE DIVE  ·  THE DROWNED VAULT\n%d blessings to start. Find the Tidecaller!" % DIVE_GIFTS, 4.5, 1.8)
 	elif quick:
@@ -4699,6 +4720,19 @@ func _apply_armory() -> void:
 			_taken[id] = _taken.get(id, 0) + 1
 			Upgrades.apply(id, hero)
 		return
+	if weekly:
+		# The Weekly Crypt too: everyone starts the same, with the week's three blessings.
+		vault = []
+		heart_bonus = 0.0
+		var names := []
+		for id: String in Weekly.gifts(_weekly_key):
+			_taken[id] = _taken.get(id, 0) + 1
+			Upgrades.apply(id, hero)
+			names.append(Upgrades.title_of(Upgrades.get_def(id)))
+		if not names.is_empty():
+			var line := "Blessed: " + ", ".join(names)
+			get_tree().create_timer(1.4, false).timeout.connect(func(): hud.banner(line, Color(1.0, 0.55, 0.45)))
+		return
 	vault = Armory.vault_owned(cfg)
 	Armory.apply_to_hero(cfg, hero)
 	heart_bonus = Armory.heart_bonus(cfg)
@@ -4787,9 +4821,15 @@ func _restart() -> void:
 		_count_dive_try()
 	if quick:
 		# Version 310: after a fall, the same place again; after a win, another place.
-		floor_num = quick_floor() if _quick_done else again_quick
+		# (The Weekly Crypt: always the week's place, for a better score.)
+		floor_num = Weekly.place(_weekly_key) if weekly else (quick_floor() if _quick_done else again_quick)
 		_quick_done = false
-		Telemetry.step("quick_start")
+		Telemetry.step("weekly_start" if weekly else "quick_start")
+		if weekly:
+			_weekly_key = Weekly.key()   # (a new week began on the end screen: this week's crypt)
+			_daily_date = Weekly.seed_date(_weekly_key)
+			floor_num = Weekly.place(_weekly_key)
+			_begin_weekly()
 	record_add("runs", 1)
 	_count_button_names()
 	if event != "" and not Events.active():
@@ -4813,7 +4853,7 @@ func _restart() -> void:
 	elif daily:
 		_daily_practice = true   # the Official run is used up
 		_daily_done = false
-	else:
+	elif not weekly:
 		_run_hero_id = ""   # a free trial is one run
 	first_run = first_run_pending()   # true only after a first death in the tutorial
 	var again_at := fell_room if first_run and fell_room > 0 and fell_room < fell_run.size() else 0
@@ -5202,6 +5242,33 @@ func _side_run() -> bool:
 ## Version 310: Quick Play opens with the second run (unlock stage 2), as the Pass row does.
 func quick_open(cfg: ConfigFile = null) -> bool:
 	return not first_run_pending() and unlock_stage(cfg) >= 2
+
+
+## MODES > WEEKLY CRYPT starts the week's crypt (fixes 4b + 5, Dec 16 2026).
+func start_weekly() -> void:
+	if state != State.TITLE or not quick_open():
+		return
+	Sfx.play("click")
+	hud.show_modes(false)
+	_weekly_requested = true
+	_start_run()
+
+
+## The week's hero, and one more try counted.
+func _begin_weekly() -> void:
+	_run_hero_id = Weekly.hero(_weekly_key)
+	_weekly_new_best = false
+	var cfg := _load_save()
+	Weekly.add_try(cfg, _weekly_key)
+	write_save(cfg)
+
+
+## "New best this week!" or "Your best this week: 1,240" on the end screen.
+func _weekly_best_line() -> String:
+	var b := Weekly.best(_load_save(), _weekly_key)
+	if _weekly_new_best:
+		return "NEW BEST THIS WEEK!  Share it: can a friend beat it?"
+	return "Your best this week: %s  (try %d)" % [Hud.thousands(b), Weekly.tries(_load_save(), _weekly_key)]
 
 
 ## The title's QUICK PLAY button starts one.
@@ -5682,7 +5749,7 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	_chain_new_room()
 	if spawn_enemies and hero and hero.perks.has("opening_volley"):
 		hero.special_charge = 1.0   # Opening Volley (a Vault card, v219)
-	if daily or race:
+	if daily or race or weekly:
 		_room_rng = Curses.daily_rng(700 + floor_num * 10 + index, _daily_date)
 	else:
 		_room_rng.randomize()
@@ -6833,7 +6900,7 @@ func _room_cleared() -> void:
 			if _mastery_callout == "":
 				_mastery_callout = "DARK ROOM WON: pick two blessings!"
 	_door = {}
-	_pick_rng = Curses.daily_rng(500 + floor_num * 10 + _room_index, _daily_date) if daily or race else null
+	_pick_rng = Curses.daily_rng(500 + floor_num * 10 + _room_index, _daily_date) if daily or race or weekly else null
 	_choices = Upgrades.roll_first(_taken) if step == 1 else Upgrades.roll(_taken, 2 if curses.has("narrow") else 3, step == 4, _pick_family, _pick_better, _pick_rng)
 	var lv_line := _mastery_callout
 	_mastery_callout = ""
@@ -6920,11 +6987,11 @@ func _door_offer() -> Array:
 	if first_run or _room_index + 1 >= _run.size():
 		return []
 	var rng := RandomNumberGenerator.new()
-	if daily or race:
+	if daily or race or weekly:
 		rng = Curses.daily_rng(300 + floor_num * 10 + _room_index, _daily_date)
 	else:
 		rng.randomize()
-	var full := not (daily or race) and hero != null and hero.health >= hero.max_health * 0.9
+	var full := not (daily or race or weekly) and hero != null and hero.health >= hero.max_health * 0.9
 	return Doors.offer(rng, _room_index + 2 >= _run.size(), not curses.has("narrow"), _taken, full)
 
 
@@ -7156,7 +7223,7 @@ func _win() -> void:
 	_boss_feats()
 	_report_room_done("F%d Boss" % floor_num)
 	Today.add("bosses")   # version 311 (banked with the coins just below)
-	if quick:
+	if quick and not weekly:
 		Today.add("quick")
 	_set_state(State.VICTORY)
 	finisher(where, 0.3, 1.4, Color(1, 0.5, 0.3))
@@ -7186,6 +7253,8 @@ func _win() -> void:
 	# unless it's the tutorial.
 	var prev_boss := _best_boss(cfg)
 	_share_reason = "boss" if not daily and event == "" and not first_run and not _side_run() and floor_num > prev_boss else ""
+	if weekly:
+		_share_reason = "weekly"
 	_note_floor_one(cfg, true)
 	if not daily and event == "" and not _side_run() and floor_num > prev_boss:
 		cfg.set_value("stats", "best_boss", floor_num)
@@ -7217,7 +7286,10 @@ func _win() -> void:
 	# the Hunt casket) pays a Bone Drop; it paid one per 1-2 minute fight with no cap.
 	# Version 310: Quick Play pays one on the day's first QUICK_DROPS wins only (a two-minute
 	# win every time would be the fastest Bone Drops in the game).
-	if quick:
+	if weekly:
+		if Weekly.first_clear(cfg, _weekly_key):
+			_earn_drop(cfg)   # the week's first clear
+	elif quick:
 		if _quick_drop(cfg):
 			_earn_drop(cfg)
 	elif event != "hunt" or bool(hunt.get("casket", false)):
@@ -7355,13 +7427,15 @@ func _win() -> void:
 	hud.hero_quiet()   # the bubble would show through the end screen
 	var tap := "Tap to return to the title" if _daily_done or _event_done or _dive_done else "Tap to descend to floor %d" % (floor_num + 1)
 	if _quick_done:
-		tap = "Tap for another Quick Play"
+		tap = "Tap to try for a better score" if weekly else "Tap for another Quick Play"
 	if _event_done and Events.active():
 		tap = Hud.EVENT_TAP   # v221: a green BACK TO EVENT (the road and the next Hunt)
 	if shards > 0:
 		extra = "\n%s  +%d" % [Events.word("shards"), shards] + extra
 	var fallen := "%s has fallen." % boss_name if event == "hunt" or quick else "%s of floor %d has fallen." % [boss_name, floor_num]
-	if quick:
+	if weekly:
+		fallen = "WEEKLY CRYPT #%d CLEARED!\n%s" % [Weekly.number(_weekly_key), _weekly_best_line()]
+	elif quick:
 		fallen = "QUICK PLAY WON!\n" + fallen
 	# Version 213 (hardest review fix #18): at the end of the free game, what the Pass opens
 	# comes first (it was the last line, ~3.6 s after the counts).
@@ -7370,7 +7444,7 @@ func _win() -> void:
 	elif _dive_done:
 		fallen = _dive_text(true)
 	var offer := _free_end or (_dive_done and not Store.owned())
-	hud.end_hide_best = _side_run()
+	hud.end_hide_best = _side_run() and not weekly
 	if hero and is_instance_valid(hero):
 		hud.end_hero_def = HeroStyle.styled(_load_save(), Heroes.get_hero(hero.hero_id))   # v388: the hero cheers on the win screen
 		if str(drop.get("kind", "")) == "look" and str(drop.get("hero", "")) == hero.hero_id:
@@ -7406,7 +7480,7 @@ func _win() -> void:
 	hud.set_drops(Drops.waiting(_load_save()))
 	_show_share_card()
 	_state_time = 0.0
-	var won := "Beat floor %d%s" % [floor_num, " (end of the free game)" if _free_end else (" (Daily Crypt cleared)" if _daily_done else (" (the Free Dive)" if dive else (" (Quick Play)" if quick else "")))]
+	var won := "Beat floor %d%s" % [floor_num, " (end of the free game)" if _free_end else (" (Daily Crypt cleared)" if _daily_done else (" (the Free Dive)" if dive else (" (Weekly Crypt #%d)" % Weekly.number(_weekly_key) if weekly else (" (Quick Play)" if quick else ""))))]
 	if event == "hunt":
 		won = "Won the %s %s (event day %d)" % [Events.word("hunt"), str(Events.tiers()[event_tier - 1].name), Events.day()]
 	elif event != "":
@@ -7465,13 +7539,15 @@ func on_hero_died() -> void:
 	if was_first and not bool(cfg.get_value("stats", "first_run_done", false)):
 		Telemetry.step("died%d_%s" % [int(cfg.get_value("stats", "tutorial_deaths", 0)) + 1, _step_room()])
 	_share_reason = "best" if not daily and event == "" and not _side_run() and not was_first and score > best and score > 0 else ""
+	if weekly:
+		_share_reason = "weekly"   # every Weekly Crypt run can dare a friend
 	var day_bonus := _claim_day_bonus()
 	var tutorial_again := first_run and _tutorial_retry()
 	if not tutorial_again:
 		_finish_first_run()
 	var where := "the throne room" if _in_boss_room() else "room %d of %d" % [_room_index + 1, _combat_rooms()]
 	if quick:
-		where = "Quick Play, " + where
+		where = ("Weekly Crypt #%d, " % Weekly.number(_weekly_key) if weekly else "Quick Play, ") + where
 	if event == "hunt":
 		where = "the %s (%s)" % [Events.word("hunt"), str(Events.tiers()[event_tier - 1].name).capitalize()]
 	elif floor_num > 1:
@@ -7488,6 +7564,8 @@ func on_hero_died() -> void:
 		coin_line += "\n%s  +%d" % [Events.word("shards"), shards]
 	coin_line += _today_lines()
 	coin_line += _progress_lines()
+	if weekly:
+		coin_line = _weekly_best_line() + "\n" + coin_line
 	if tutorial_again:
 		coin_line = "You keep the %s coins for the Armory,\nwhich opens after the tutorial.\nYou start again in this room." % Hud.thousands(run_coins)
 	# Free players who got deep hear about the Pass once a session, never mid-run.
@@ -7510,7 +7588,7 @@ func on_hero_died() -> void:
 	if dive:
 		why = "\n\n" + _dive_text(false) + why
 		again = dive_ready()   # TRY AGAIN only while the Free Dive is still there
-	hud.end_hide_best = _side_run()
+	hud.end_hide_best = _side_run() and not weekly
 	hud.show_end(true, false, "You fell in %s.%s\n\nTime  %s\nSkeletons destroyed  %d%s\n%s" % [where, why, _format_time(_run_time), _kills, _skill_line(), coin_line],
 		"Tap to try again" if again or not dive else "Tap to return to the title", again, score, best)
 	hud.show_mastery(mastery)
@@ -9923,6 +10001,8 @@ static func _daily_place(cfg: ConfigFile) -> Array:
 ## The result to paste anywhere: the result first, then one square per room (coloured by
 ## the chain, a skull per boss), the streak and where to get the game.
 func _share_text() -> String:
+	if weekly:
+		return _weekly_share_text()
 	if not daily:
 		return _run_share_text()
 	var num := Curses.day_number(_daily_date)
@@ -9947,6 +10027,16 @@ func _share_text() -> String:
 		ShareCard.emoji(_share_rows()), " · ".join(about.filter(func(s): return s != "")), dare, PLAY_URL]
 
 
+## The Weekly Crypt's dare: the same crypt is waiting for the friend until Saturday ends.
+func _weekly_share_text() -> String:
+	var num := Weekly.number(_weekly_key)
+	var head := "🏆 Bone Chain Weekly Crypt #%d: cleared!" % num if state == State.VICTORY else "☠️ Bone Chain Weekly Crypt #%d" % num
+	var b := maxi(score, Weekly.best(_load_save(), _weekly_key))
+	return "%s\n%s points (my best this week: %s)\n%s\n%s · %s\nSame crypt and hero for everyone until Saturday. Beat my score: MODES > WEEKLY CRYPT\nPlay: %s" % [
+		head, Hud.thousands(score), Hud.thousands(b), ShareCard.emoji(_share_rows()),
+		str(Heroes.get_hero(Weekly.hero(_weekly_key)).title), Weekly.place_name(_weekly_key), PLAY_URL]
+
+
 ## The hero's name for a share, with their Hero Mastery title ("Master Knight").
 func _share_hero() -> String:
 	if hero == null:
@@ -9968,6 +10058,12 @@ func _run_share_text() -> String:
 
 ## The same result for the share picture: [text, size, colour] lines under the game's name.
 func _share_lines() -> Array:
+	if weekly:
+		var won := state == State.VICTORY
+		return [["Weekly Crypt #%d" % Weekly.number(_weekly_key), 34, Color(0.95, 0.9, 0.8)],
+			["CLEARED!" if won else "Beat my score!", 50, Color(0.55, 1.0, 0.6) if won else Color(1.0, 0.85, 0.45)],
+			["%s points · best chain x%.1f" % [Hud.thousands(score), _rep.get("best_chain", 1.0)], 28, Hud.GOLD],
+			["%s · %s · same crypt for everyone this week" % [str(Heroes.get_hero(Weekly.hero(_weekly_key)).title), Weekly.place_name(_weekly_key)], 22, Color(0.8, 0.78, 0.9)]]
 	if not daily:
 		var hero_name: String = _share_hero()
 		var head := ["Floor %d boss beaten!" % floor_num, 46, Color(1.0, 0.85, 0.45)]
@@ -9997,13 +10093,26 @@ func _share_lines() -> Array:
 func _share() -> void:
 	Sfx.play("click")
 	var picture: Image = await Share.picture(hud, _share_lines(), _share_rows(), _share_caption())
-	hud.share_done(Share.send(_share_text(), picture, "Share your Daily Crypt" if daily else "Share your run"))
+	hud.share_done(Share.send(_share_text(), picture, "Share your Daily Crypt" if daily else ("Dare a friend" if weekly else "Share your run")))
 
 
 ## The run as ShareCard codes: one row per floor, one code per room. The Daily Crypt shows
 ## all its floors; a normal run the last SHARE_FLOORS it reached.
 func _share_rows() -> Array:
 	var per_floor := _run.size()
+	if weekly:
+		# (the Weekly Crypt is one floor, whatever place it's on)
+		var done := _room_index + (1 if state == State.VICTORY else 0)
+		var wch: Array = _rep.get("chains", [])
+		var row := []
+		for r in per_floor:
+			if r < done:
+				row.append(ShareCard.BOSS if r == per_floor - 1 else ShareCard.bucket(wch[r] if r < wch.size() else 1.0, chain_max()))
+			elif r == done and state == State.DEAD:
+				row.append(ShareCard.FELL)
+			else:
+				row.append(ShareCard.DARK)
+		return [row]
 	var cleared := (floor_num - 1) * per_floor + _room_index + (1 if state == State.VICTORY else 0)
 	var chains: Array = _rep.get("chains", [])
 	var first := cleared - chains.size()   # rooms before a continued run have no chain on record
@@ -10031,7 +10140,7 @@ func _show_share_card() -> void:
 		return
 	# v389 (review v388 fix 1): the beige grid of squares is the Daily's result card; on
 	# other wins (new best, boss) only the SHARE button shows.
-	hud.show_share(true, _share_rows() if daily else [], _share_caption())
+	hud.show_share(true, _share_rows() if daily or weekly else [], "Dare a friend: same crypt all week" if weekly else _share_caption())
 
 
 func _share_caption() -> String:
@@ -10342,6 +10451,12 @@ func _save_score(cfg: ConfigFile) -> int:
 		if _daily_date == Curses.today():   # a run that went past midnight missed its day's board
 			_submit_score("daily")
 		return day_best
+	if weekly:
+		var week_best := Weekly.record(cfg, _weekly_key, score)
+		_weekly_new_best = score > week_best and score > 0
+		if _weekly_key == Weekly.key():   # (a run that went past Saturday missed its week's board)
+			_submit_score("weekly")
+		return week_best
 	var best := int(cfg.get_value("stats", "best_score", 0))
 	if _side_run():
 		return best   # version 280: the Free Dive's score is no best and goes on no board (v310: nor Quick Play's)
