@@ -44,7 +44,7 @@ const OUTFITS := {
 	"forest": {"name": "Forest", "a": Color(0.16, 0.46, 0.2), "b": Color(0.85, 0.7, 0.3), "armor": Color(0.28, 0.54, 0.26), "leather": Color(0.5, 0.33, 0.18), "pat": 22},
 	"midnight": {"name": "Midnight", "a": Color(0.11, 0.13, 0.32), "b": Color(0.82, 0.86, 0.95), "armor": Color(0.2, 0.26, 0.62), "pat": 23},
 	"ivory": {"name": "Ivory", "a": Color(0.94, 0.91, 0.83), "b": Color(0.35, 0.6, 0.95), "armor": Color(0.88, 0.88, 0.86), "leather": Color(0.62, 0.45, 0.3), "pat": 24},
-	"shadow": {"name": "Shadow", "a": Color(0.14, 0.12, 0.17), "b": Color(0.6, 0.25, 0.9), "armor": Color(0.2, 0.19, 0.23), "leather": Color(0.16, 0.14, 0.16), "pat": 25},
+	"shadow": {"name": "Shadow", "a": Color(0.08, 0.07, 0.1), "b": Color(0.6, 0.25, 0.9), "armor": Color(0.2, 0.19, 0.23), "leather": Color(0.16, 0.14, 0.16), "pat": 25},
 	"royal": {"name": "Royal", "a": Color(0.44, 0.17, 0.7), "b": Color(1.0, 0.78, 0.3), "armor": Color(0.55, 0.3, 0.85), "pat": 26},
 	"ember": {"name": "Ember Garb", "a": Color(0.17, 0.14, 0.15), "b": Color(1.0, 0.5, 0.12), "armor": Color(0.22, 0.19, 0.2), "pat": 27},
 	"frost": {"name": "Frost Garb", "a": Color(0.55, 0.85, 1.0), "b": Color(0.95, 0.97, 1.0), "armor": Color(0.6, 0.88, 1.0), "pat": 28},
@@ -270,8 +270,8 @@ const EXTRA := {
 		"magma": {"name": "Cinder Ice", "a": Color(0.12, 0.15, 0.22), "b": Color(0.62, 0.84, 1.0), "pat": 2, "feat": "laststand"},
 		"ghostwalk": {"name": "Ghostwalk", "a": Color(0.27, 0.3, 0.33), "b": Color(0.82, 1.0, 0.95), "pat": 1, "feat": "cleankill"},
 		"thunder": {"name": "Thunder Garb", "a": Color(0.32, 0.33, 0.36), "b": Color(1.0, 0.86, 0.3), "pat": 5, "feat": "highscore"},
-		"shadowflame": {"name": "Shadowflame", "a": Color(0.06, 0.07, 0.13), "b": Color(0.25, 0.58, 1.0), "pat": 7, "feat": "faithful"},
-		"starweave": {"name": "Starweave", "a": Color(0.34, 0.38, 0.8), "b": Color(0.95, 0.8, 0.35), "pat": 3, "feat": "flawless"},
+		"shadowflame": {"name": "Shadowflame", "a": Color(0.04, 0.045, 0.06), "b": Color(0.25, 0.58, 1.0), "pat": 7, "feat": "faithful"},
+		"starweave": {"name": "Starweave", "a": Color(0.06, 0.06, 0.12), "b": Color(0.95, 0.8, 0.35), "pat": 3, "feat": "flawless"},
 		"toxic": {"name": "Toxic", "a": Color(0.2, 0.22, 0.17), "b": Color(0.36, 0.12, 0.5), "pat": 8, "drop": 3},   # (v485, review of 479 fix 9: a dark rubber hazmat suit splashed with lime, not a lime body wash)
 		"prism": {"name": "Prism", "a": Color(0.13, 0.12, 0.18), "b": Color(0.85, 0.8, 1.0),   # (Dec 9: the prism light on black cloth; on white it matched Lilac)
 			 "pat": 9, "drop": 3},
@@ -1797,10 +1797,11 @@ void fragment() {
 		} else if (pat == 3) {
 			// Starweave: the night sky woven in: drifting nebula and twinkling stars.
 			float n = fbm(q * 1.2 + vec3(TIME * 0.04, 0.0, 0.0));
-			vec3 neb = mix(mix(vec3(0.25, 0.1, 0.55), own_a * 1.5, own), mix(vec3(0.1, 0.45, 0.8), own_b * 0.8, own), n);
-			float st = twinkle(q * 4.0, 0.22, 3.0) + twinkle(q * 7.0 + 3.1, 0.14, 4.5) * 0.7;
-			al = mix(al, mix(vec3(0.06, 0.05, 0.16), own_a * 0.55, own) + neb * 0.4, 0.9);
-			em = neb * 0.45 + vec3(1.0, 0.95, 0.85) * st * 3.0 + mix(vec3(0.6, 0.5, 1.0), own_b, own) * edge * 0.8;
+			// (Dec 16 lookalike pass: a black night with gold stars, not Midnight's navy)
+			vec3 neb = mix(mix(vec3(0.12, 0.08, 0.3), own_a * 1.5, own), mix(vec3(0.05, 0.2, 0.45), own_b * 0.8, own), n);
+			float st = twinkle(q * 3.2, 0.4, 3.0) + twinkle(q * 6.0 + 3.1, 0.25, 4.5) * 0.7;   // (Dec 16: more, bigger gold stars)
+			al = mix(al, mix(vec3(0.015, 0.015, 0.04), own_a * 0.55, own) + neb * 0.25, 0.95);
+			em = neb * 0.25 + vec3(1.0, 0.82, 0.4) * st * 3.5 + mix(vec3(1.0, 0.8, 0.35), own_b, own) * edge * 0.5;
 		} else if (pat == 4) {
 			// Frostbite: ice crystal facets with sparkles that come and go.
 			vec3 r = q * 4.0;
@@ -1832,7 +1833,8 @@ void fragment() {
 			float n = fbm(vec3(q.x * 2.0, q.y * 1.4 - TIME * 1.6, q.z * 2.0));
 			float fl = smoothstep(0.42, 0.72, n) * (0.8 + 0.2 * sin(TIME * 7.0 + q.x * 5.0));
 			al = mix(al, al * 0.6, 0.6);
-			em = mix(vec3(0.45, 0.15, 0.95), vec3(0.85, 0.6, 1.0), smoothstep(0.65, 0.85, n)) * fl * 1.4 + vec3(0.6, 0.3, 1.0) * edge * 0.7;
+			// (Dec 16 lookalike pass: pale white fire on black, so it is no longer Shadow's violet)
+			em = mix(vec3(0.7, 0.78, 0.95), vec3(1.0, 1.0, 1.0), smoothstep(0.65, 0.85, n)) * fl * 1.5 + vec3(0.75, 0.8, 1.0) * edge * 0.5;
 		} else if (pat == 8) {
 			// Toxic: bubbling slime, bubbles swelling and popping as they rise.
 			vec3 r = q * 3.2 + vec3(0.0, -TIME * 0.6, 0.0);
