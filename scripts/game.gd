@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16e"
+const BUILD := "2026-12-16f"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1009,6 +1009,7 @@ func _setup() -> void:
 	clock.synced.connect(_on_clock_synced)
 	add_child(Telemetry.new())
 	add_child(Leaders.new())   # version 137: Google Play Games leaderboards
+	add_child(CloudSave.new())   # Dec 16 fix 2: the save kept in Play Games (Saved Games)
 	add_child(UpdateGate.new())   # asks Google Play for a newer version straight away
 	get_tree().node_added.connect(_count_added)
 	add_child(Store.new())
@@ -7616,6 +7617,7 @@ static func write_save(cfg: ConfigFile) -> void:
 		DirAccess.rename_absolute(SAVE_PATH, SAVE_BACKUP)
 	DirAccess.rename_absolute(tmp, SAVE_PATH)
 	Store.note_saved(cfg)
+	CloudSave.note_changed()
 
 
 # ---------------------------------------------------------------- records

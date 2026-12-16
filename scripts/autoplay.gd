@@ -86,6 +86,7 @@ var _continue := false
 var _trial := ""
 var _daily_menu := false
 var _modes_menu := false
+var _cloud_test := false   # Dec 16 fix 2: `cloudtest` pictures the cloud save offer, then loads it
 var _chains: Array = []
 var _new_foes := false
 var _props := false
@@ -282,6 +283,9 @@ func _ready() -> void:
 			_skip_first_run()
 		elif a == "dailymenu":
 			_daily_menu = true
+			_skip_first_run()
+		elif a == "cloudtest":
+			_cloud_test = true
 			_skip_first_run()
 		elif a == "share":
 			_share = true
@@ -648,6 +652,23 @@ func _process(delta: float) -> void:
 				if _t > 1.5 and not _race_started:
 					_race_started = true
 					await _race_start()
+				return
+			if _cloud_test and _t > 1.2 and not _shopped:
+				_shopped = true
+				var before := Game._load_save()
+				print("[autoplay] cloud: this phone coins %d, time %d" % [int(before.get_value("stats", "coins", 0)), Game.record(before, "time")])
+				CloudSave.instance.robot_offer()
+				await get_tree().create_timer(0.8).timeout
+				await _shot()
+				print("[autoplay] cloud offer shown: %s" % (CloudSave.instance._box != null))
+				CloudSave.instance._load_offer()
+				await get_tree().create_timer(0.4).timeout
+				await _shot()
+				var after := Game._load_save()
+				print("[autoplay] cloud: after load coins %d, time %d, best floor %d, graphics kept %s" % [int(after.get_value("stats", "coins", 0)),
+					Game.record(after, "time"), int(after.get_value("stats", "best_floor", 0)), str(after.get_value("settings", "graphics", "-"))])
+				return
+			if _cloud_test:
 				return
 			if _daily_menu and _t > 1.2 and not _shopped:
 				_shopped = true
