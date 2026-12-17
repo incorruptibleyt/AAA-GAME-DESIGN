@@ -28,7 +28,7 @@ func _setup() -> void:
 	center_height = 2.3   # (v405: he is taller now; the camera keeps his head under the top bar)
 	knockback_scale = 0.08
 	var key := Art.SKELETON_GOLEM if Art.has_model(Art.SKELETON_GOLEM) else Art.SKELETON_WARRIOR
-	var look := bones(key, 4.7, Color(1.0, 0.25, 0.15))   # (v405: 4.0; he was barely bigger than the hero)
+	var look := bones(key, 5.2 if KingModel.use_ai() else 4.7, Color(1.0, 0.25, 0.15))   # (v405: 4.0; he was barely bigger than the hero) (Dec 17 King remake: a tenth bigger again, the boss of bosses; his radius, so his hit area, stays)
 	look.crown = not KingModel.available()   # (art overhaul: the modelled crown is part of KingModel)
 	look.horns = true
 	# Version 405 (re-review of v400, fix 5): he was the brute grown big with a crown (the
@@ -45,6 +45,16 @@ func _setup() -> void:
 		look.horns = false
 		look.erase("shape")
 	make_visual(look)
+
+
+## (King remake, Dec 17: his raised greatsword and crown made head_top() so high that the
+## phase-2 cracks ran over his skull; they fade out by his chin now, from his sculpt's own height.)
+func crack_face_y() -> float:
+	if visual:
+		for mi in visual.find_children("KingAI*", "MeshInstance3D", true, false):
+			var box := (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			return maxf(box.end.y - global_position.y, 0.5) * 0.86
+	return head_top()
 
 
 func display_name() -> String:

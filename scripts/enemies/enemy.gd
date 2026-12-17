@@ -2283,7 +2283,7 @@ func _phase_burst(col: Color, move_name: String) -> void:
 	Fx.magic(center(), col, 40)
 	Fx.shockwave(global_position, col, 3.5)
 	if visual:
-		visual.enrage(col, head_top() if is_boss else 0.0)
+		visual.enrage(col, crack_face_y() if is_boss else 0.0)
 		# Version 476 (review of 469, fix 7, "a phase you feel"): a boss stands a tenth taller
 		# for the rest of the fight, the floor splits under it in its colour and the room
 		# shakes (it was a caption and a tint).
@@ -2705,6 +2705,12 @@ func _cancel_attacks() -> void:
 ## or rearing boss changes). The camera keeps this point well under the boss bar.
 var _head_top := -1.0
 var _head_at := -10.0
+
+## The height the phase-2 cracks fade out by (CharacterVisual.PHASE_CRACKS face_y): the top of
+## the boss, unless the boss knows better (the Skeleton King: his raised sword set it too high).
+func crack_face_y() -> float:
+	return head_top()
+
 
 func head_top() -> float:
 	var now := Time.get_ticks_msec() * 0.001
