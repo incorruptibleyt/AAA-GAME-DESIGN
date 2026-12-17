@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16z"
+const BUILD := "2026-12-17a"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5168,6 +5168,7 @@ func _descend() -> void:
 	if _free_end or _dive_done or _quick_done or _rush_done:
 		return
 	_set_state(State.TRANSITION)
+	hud.hero_quiet()   # (Dec 17: the last word goes with the room, not into the next floor)
 	await _fade(0.0, 1.0, 0.5)
 	hud.show_end(false)
 	floor_num += 1
@@ -5777,6 +5778,9 @@ func enter_next_room() -> void:
 
 func _go_to_room(index: int) -> void:
 	_set_state(State.TRANSITION)
+	# Dec 17 (Jesse's recordings): the hero's last word ("Should've stayed buried.") rode the
+	# fade into the next room and sat over the next boss's entrance and name card.
+	hud.hero_quiet()
 	# Version 605 (review of 598, fix 7): after a door, the door's light already covers the
 	# screen (no cut to black), and the next room opens under the chain wipe.
 	var hand_off := _hand_off and index > 0
@@ -5860,6 +5864,8 @@ func _drop_old_room() -> void:
 
 func _load_room(index: int, spawn_enemies: bool) -> void:
 	_room_index = index
+	if hud != null:
+		hud.hero_quiet()   # (Dec 17: no bubble carried into a new room)
 	_room_serial += 1
 	_chain_new_room()
 	if spawn_enemies and hero and hero.perks.has("opening_volley"):
