@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16v"
+const BUILD := "2026-12-16w"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -9149,11 +9149,25 @@ static func msaa_ok() -> bool:
 	return not OS.has_feature("mobile")
 
 
+## Dec 17 (Jesse's Fold screenshot: "heroes on home screen look like shit... and bosses in
+## fight too", stair-stepped pixel edges): on a screen wider than SharpScreen.MAX_WIDTH (the
+## Galaxy Z Fold's 1968-wide inner screen) the game draws into a 1080-wide picture first, and
+## High then drew the 3D world at only 0.85 of THAT (918 x 1019 on a 1968 x 2184 screen, every
+## 3D pixel blown up more than twice, with no edge smoothing on phones). There the 3D world now
+## uses the whole pixel budget: drawn bigger than the 1080 picture and shrunk into it
+## (supersampling, which smooths the edges), at the same pixel count an ordinary 1080 x 2400
+## phone already draws on High. Other screens keep the old caps except High's, now 1.0.
+const WRAPPED_CAP_HIGH := 1.25
+const WRAPPED_CAP_MEDIUM := 1.1
+
 func _scale_3d(level: int) -> float:
 	var win := SharpScreen.draw_size(self)
 	var px := maxf(1.0, float(win.x) * float(win.y))
 	var budget: float = [PIXELS_LOWEST, PIXELS_LOW, PIXELS_MEDIUM, PIXELS_HIGH][level]
-	return clampf(sqrt(budget / px), 0.5, [0.64, 0.7, 0.78, 0.85][level])
+	var caps := [0.64, 0.7, 0.78, 1.0]
+	if SharpScreen.view != null:
+		caps = [0.64, 0.7, WRAPPED_CAP_MEDIUM, WRAPPED_CAP_HIGH]
+	return clampf(sqrt(budget / px), 0.5, caps[level])
 
 
 ## The size the 3D world is drawn at, and the screen's, for run reports ("918x1969 of 1080x2316").
