@@ -194,6 +194,15 @@ static func _king_sword(skel: Skeleton3D) -> void:
 	var h := FoeBodies._on(skel, "handslot.r")
 	if h == null:
 		return
+	if KingModel.use_ai() and ResourceLoader.exists(SkeletonKing.SWORD):
+		# (King remake, Dec 17: the sculpted royal greatsword, the same as his phase-2 fan's,
+		# crossguard where the code guard was, guard to point as long as the code blade.)
+		var s := (load(SkeletonKing.SWORD) as PackedScene).instantiate() as Node3D
+		s.name = "Blade"
+		h.add_child(s)
+		s.position = Vector3(0, 0.26, 0)
+		s.scale = Vector3.ONE * 2.0
+		return
 	var blade := U.box(h, Vector3(0.34, 1.8, 0.14), _m("blade"), Vector3(0, 1.17, 0))   # (v405: broad and thick)
 	blade.name = "Blade"
 	U.box(h, Vector3(0.12, 1.5, 0.16), _m("velvet"), Vector3(0, 1.08, 0))   # the fuller

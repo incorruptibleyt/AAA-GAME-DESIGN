@@ -7,6 +7,7 @@ extends Enemy
 const DISPLAY_NAME := "The Skeleton King"
 const KEEP_X := 3.4
 
+const SWORD := "res://art/original/king/king_sword.glb"   # (Dec 17 remake: the sculpted sword of the phase-2 fan)
 var _enraged := false
 var _started := false
 var _busy := false
@@ -450,6 +451,32 @@ func _own_phase_two(col: Color) -> bool:
 	# ring of gold guards read from the game's camera as a sunburst (the Pharaoh's crown):
 	# now five flat steel blades with a bright ridge and a point, each with its own crossguard,
 	# grip and pommel, spaced so the hilts stand apart.
+	if ResourceLoader.exists(SWORD):
+		# (King remake, Dec 17: five sculpted royal greatswords, crown guards and glowing blades,
+		# in place of the flat code blades, and no flat glow card behind them.)
+		var sword: PackedScene = load(SWORD)
+		for i in 5:
+			var t := (float(i) - 2.0) / 2.0
+			var piv := Node3D.new()
+			fan.add_child(piv)
+			piv.rotation.z = -t * 1.0
+			var s := sword.instantiate() as Node3D
+			piv.add_child(s)
+			s.position = Vector3(0, 1.0 * k, 0)
+			s.scale = Vector3.ONE * (1.75 - 0.3 * absf(t)) * k
+			for m in s.find_children("*", "GeometryInstance3D", true, false):
+				(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		_code_swords(fan, k, col)
+	var sway := fan.create_tween().set_loops()
+	sway.tween_property(fan, "rotation:z", 0.07, 1.1).set_trans(Tween.TRANS_SINE)
+	sway.tween_property(fan, "rotation:z", -0.07, 1.1).set_trans(Tween.TRANS_SINE)
+	_p2_reveal(fan, col)
+	return true
+
+
+## The fan's five flat code blades (before the sculpted sword, Dec 17 2026).
+func _code_swords(fan: Node3D, k: float, col: Color) -> void:
 	var ink := _p2_ink(Color(0.1, 0.02, 0.03))
 	var edge := _p2_solid(col.lerp(Color(1.0, 0.55, 0.4), 0.3))
 	var steel := _p2_solid(Color(0.66, 0.7, 0.8), 1.0)
@@ -478,8 +505,3 @@ func _own_phase_two(col: Color) -> bool:
 		_p2_box(piv, Vector3(0, g - 0.02 * k, 0.02 * k), Vector3(0.62 * k, 0.12 * k, 0.16 * k), gold)
 		_p2_box(piv, Vector3(0, g - 0.25 * k, 0.0), Vector3(0.1 * k, 0.36 * k, 0.1 * k), grip)
 		_p2_box(piv, Vector3(0, g - 0.47 * k, 0.0), Vector3(0.18, 0.14, 0.18) * k, gold, Vector3(0, PI / 4.0, 0))
-	var sway := fan.create_tween().set_loops()
-	sway.tween_property(fan, "rotation:z", 0.07, 1.1).set_trans(Tween.TRANS_SINE)
-	sway.tween_property(fan, "rotation:z", -0.07, 1.1).set_trans(Tween.TRANS_SINE)
-	_p2_reveal(fan, col)
-	return true
