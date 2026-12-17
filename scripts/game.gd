@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16y"
+const BUILD := "2026-12-16z"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3119,6 +3119,8 @@ func _cam_distance() -> float:
 	return VIEW_HALF_WIDTH / tan(half_h) * _boss_pull * (1.0 - 0.1 * wide)
 
 
+const WIN_WALL_GAP := 2.6
+
 func _focus_goal() -> Vector3:
 	if hero == null:
 		return Vector3.ZERO
@@ -3135,7 +3137,15 @@ func _focus_goal() -> Vector3:
 		# left edge": a close-up on the hero's own move, a slam at their feet, centres on them;
 		# the 0.6 pull to the room's middle is only for a kill somewhere else)
 		var on_hero := Vector2(_zoom_point.x - hero.global_position.x, _zoom_point.z - hero.global_position.z).length() < 1.5
-		goal = goal.lerp(Vector3(hero.global_position.x if on_hero else _zoom_point.x * 0.6, 0, _zoom_point.z), 1.0 if on_hero else 0.7)
+		var aim := Vector3(hero.global_position.x if on_hero else _zoom_point.x * 0.6, 0, _zoom_point.z)
+		# Dec 17 (Jesse's Boss Rush recording): the boss chest's close-up centred on a hero by
+		# a wall, so half the screen was the flat wall and the black outside the room (after
+		# the Cinder Colossus and the Star Eater). The win's close-up aims no nearer a wall
+		# than WIN_WALL_GAP; _keep_hero still keeps the hero well inside the picture.
+		if state == State.VICTORY:
+			aim.x = clampf(aim.x, -Room.HALF_W + WIN_WALL_GAP, Room.HALF_W - WIN_WALL_GAP)
+			aim.z = clampf(aim.z, -Room.HALF_L + WIN_WALL_GAP, Room.HALF_L - WIN_WALL_GAP)
+		goal = goal.lerp(aim, 1.0 if on_hero else 0.7)
 		goal = _keep_hero(goal, 1.0 - 0.32 * maxf(_zoom, shake_scale))
 	return goal
 
