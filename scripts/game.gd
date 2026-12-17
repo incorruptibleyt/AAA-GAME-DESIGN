@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-16x"
+const BUILD := "2026-12-16y"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1277,32 +1277,41 @@ func _setup() -> void:
 	_check_pass_lost()
 	note_spot()
 	_title_hero_line(hero.hero_id)
-	if is_instance_valid(LoadScreen.current):
-		LoadScreen.current.finish(0.5)
-	_fade(1.0, 0.0, 0.6)
 	var args := OS.get_cmdline_user_args()
+	var plays_intro := (not "autoplay" in args and int(_load_save().get_value("stats", "launches", 1)) <= 1 \
+			and Warmup.last_ms <= 6000) or "intro" in args
+	if is_instance_valid(LoadScreen.current):
+		# (Dec 17: with no opening, its logo glides up onto the title's)
+		LoadScreen.current.finish(0.5, null if plays_intro else hud.title_logo())
+	_fade(1.0, 0.0, 0.6)
 	if not "autoplay" in args or "intro" in args:
-		_play_intro()
-		# Version 164: the whole opening plays on the first launch only; after that it goes
-		# straight to its short glide onto the title.
+		# Version 164: the whole opening plays on the first launch only.
 		var first_launch := int(_load_save().get_value("stats", "launches", 1)) <= 1
-		# Version 568 (report check of Dec 2): first launches took about a minute to reach the
-		# first room. A phone that needed over 6 s to load would play the opening in slow
-		# motion too, so it goes straight to the glide onto the title.
-		if not first_launch or Warmup.last_ms > 6000:
-			intro.skip()
+		var after: Array[Callable] = []
 		# Version 168 (first 5 minutes): a brand-new player goes from the opening straight
-		# into the tutorial. 10 new installs reached the title but only 3 pressed PLAY, and
-		# the ones who did sat on the title for 45-77 s first.
-		# First 30 seconds polish (Dec 16 2026): on a slow phone too. A loading over 6 s skips
-		# the opening, and that used to skip this hand-off with it, leaving exactly the
-		# slowest phones' new players on the title to find PLAY.
+		# into the tutorial. First 30 seconds polish (Dec 16 2026): on a slow phone too.
 		if first_launch and first_run_pending() and not "autoplay" in args:
-			intro.finished.connect(_straight_to_tutorial)
-		intro.finished.connect(_ask_reports_on_title)
-		intro.finished.connect(func(): Telemetry.step("intro_end"))
-		intro.finished.connect(_ask_reminders_on_title)
-		intro.finished.connect(_maybe_event_splash.bind(false))
+			after.append(_straight_to_tutorial)
+		after.append(_ask_reports_on_title)
+		after.append(func(): Telemetry.step("intro_end"))
+		after.append(_ask_reminders_on_title)
+		after.append(_maybe_event_splash.bind(false))
+		# Version 568 (report check of Dec 2): a phone that needed over 6 s to load would play
+		# the opening in slow motion too, so it doesn't play there.
+		if plays_intro:
+			_play_intro()
+			for f: Callable in after:
+				intro.finished.connect(f)
+		else:
+			# Dec 17 (Jesse's Fold recordings): every later launch used to play the opening's
+			# last second (the old crypt with its cartoon skeletons, BONE CHAIN and "Dash.
+			# Chain. Descend.") gliding onto the title, crossfading with the loading screen's
+			# logo: for a moment three logos sat on top of each other. Now the loading screen
+			# fades straight into the title (its logo and music) and that's all.
+			Music.play(title_track())
+			get_tree().create_timer(0.7, true, false, true).timeout.connect(func():
+				for f: Callable in after:
+					f.call())
 	else:
 		Music.play("dungeon")
 	if "speedtest" in args:

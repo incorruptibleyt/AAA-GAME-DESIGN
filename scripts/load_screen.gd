@@ -188,16 +188,36 @@ func appear(seconds := 0.18) -> void:
 	await tw.finished
 
 
-## Fades out over `seconds` (as the title fades in under it) and goes.
-func finish(seconds := 0.45) -> void:
+## Fades out over `seconds` (as the title fades in under it) and goes. Dec 17: given the
+## title's logo (`onto`), this logo glides up onto it while the rest fades, so the player sees
+## one logo move into place, not two crossfading in different spots.
+func finish(seconds := 0.45, onto: Control = null) -> void:
 	if current == self:
 		current = null
 	if not _root.visible:
 		queue_free()
 		return
 	_chain.lit = 1.0
+	if onto != null and is_instance_valid(onto):
+		await get_tree().process_frame   # (the title lays itself out first)
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	if onto != null and is_instance_valid(onto) and onto.is_visible_in_tree():
+		var r := onto.get_global_rect()
+		var keep_a := onto.modulate.a
+		onto.modulate.a = 0.0   # (ours lands on it, then it takes over without a seam)
+		tw.set_parallel(true)
+		for n in _root.get_children():
+			if n != _logo and n is CanvasItem:
+				tw.tween_property(n, "modulate:a", 0.0, seconds).set_ease(Tween.EASE_IN)
+		tw.tween_property(_logo, "position", r.position, seconds * 1.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(_logo, "size", r.size, seconds * 1.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		tw.set_parallel(false)
+		tw.tween_callback(func():
+			if is_instance_valid(onto):
+				onto.modulate.a = keep_a)
+		tw.tween_callback(queue_free)
+		return
 	tw.tween_property(_root, "modulate:a", 0.0, seconds).set_ease(Tween.EASE_IN)
 	tw.tween_callback(queue_free)
 
