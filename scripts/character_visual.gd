@@ -2173,13 +2173,20 @@ uniform float cycle = 0.0;
 uniform float shine = 0.0;
 uniform float width = 0.0026;
 uniform float back = 0.0;
+// Dec 17 (Jesse: "overall sharper bosses and heros"): the whole shell sits this far behind
+// the model (metres, away from the camera). Pushed out on screen but at the model's own depth,
+// the shell poked through every fold in front of it (hair over a face, a hat brim, armour
+// plates) as broken black specks and stair-stepped dashes inside the body; set back, only the
+// rim round the outside shows, as a clean line.
+uniform float sink = 0.05;
 void vertex() {
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 clip = PROJECTION_MATRIX * vp;
 	// (v603: the hero's dark under-line sits a little behind their bright line, so the bright
 	// one wins where both are drawn and only the dark band past it shows)
-	if (back > 0.0) {
-		vec4 cb = PROJECTION_MATRIX * (vp - vec4(0.0, 0.0, back, 0.0));
+	float b = back + sink;
+	if (b > 0.0) {
+		vec4 cb = PROJECTION_MATRIX * (vp - vec4(0.0, 0.0, b, 0.0));
 		clip.z = cb.z / cb.w * clip.w;
 	}
 	vec3 n = mat3(MODELVIEW_MATRIX) * NORMAL;
