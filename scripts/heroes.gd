@@ -21,7 +21,7 @@ const LIST := [
 		"name": "Wren", "about": "Quick, cheeky and never quiet for long.", "voice": 1.32,
 		"pick": ["Quick hands, quicker feet.", "They won't even hear me coming.", "Bones? I'll take the noisy ones."],
 		"hello": ["Stay sharp, stay quiet.", "In and out. Easy.", "Let's see what's down here."],
-		"win": ["Too easy. Next!", "Didn't even break a sweat.", "Who's counting? Me. I'm counting."],
+		"win": ["Too easy. Next!", "Didn't even break a sweat.", "Who's counting? Me. I'm counting.", "Next one's mine too.", "Blink and you missed it.", "Bones down. Loot up.", "Is that all the crypt's got?", "Quick and quiet. My favourite."],
 		# (v709, 12-critic review of 708: "Wren T-poses on the Victory pedestal": mid-jump her arms
 		# fling straight out, which the sculpted body's long arms read as a T-pose; she cheers
 		# with the crossbow raised now, then reloads)
@@ -35,7 +35,7 @@ const LIST := [
 		"name": "Sir Bram", "about": "Steady, kind, and polite to a fault.", "voice": 0.86,
 		"pick": ["Shield up. I've got you.", "No skeleton gets past me.", "For the living!"],
 		"hello": ["Stay behind my shield.", "Steady now. Forward!", "On my honour, we'll clear it."],
-		"win": ["Duty done. Onward!", "A fair fight, fairly won.", "Rest now, old bones."],
+		"win": ["Duty done. Onward!", "A fair fight, fairly won.", "Rest now, old bones.", "Stand down, foul thing.", "For the living!", "The crypt grows quieter.", "Shield up, head high.", "One less tyrant below."],
 		"emote": ["Block", "Cheer"]},
 	{"id": "barbarian", "difficulty": 2, "title": "Barbarian", "text": "Axes fly out and back, cutting both ways. Every kill heals a little.", "cost": 200,
 		"key": "Barbarian", "hide": ["1H_Axe_Offhand", "Barbarian_Round_Shield", "2H_Axe", "Mug"], "attack_anim": "Throw",
@@ -46,7 +46,7 @@ const LIST := [
 		"name": "Bjorn", "about": "Loud, happy, and hungry for a fight.", "voice": 0.72,
 		"pick": ["MORE SKELETONS! MORE! MORE!", "I'll crack every bone in here!", "Axes ready. Belly full. GO!"],
 		"hello": ["Come out, bones! Bjorn is here!", "Smells like a fight. Good!", "Last one down is a skeleton!"],
-		"win": ["HA! Who's next?!", "That one was crunchy!", "Bring me a bigger one!"],
+		"win": ["HA! Who's next?!", "That one was crunchy!", "Bring me a bigger one!", "MORE!", "Smashed it flat!", "Nice crown. Mine now.", "Bones for breakfast!", "Again! AGAIN!"],
 		# (v709, same review: "Bjorn's arms stay out for about 1.5 s": the spin holds both arms
 		# out level; he cheers first now, then chops)
 		"emote": ["Cheer", "2H_Melee_Attack_Chop"]},
@@ -59,7 +59,7 @@ const LIST := [
 		"name": "Quill", "about": "Clever, curious, and fond of showing off.", "voice": 1.12,
 		"pick": ["Bones are just puzzles that walk.", "Stand back. This gets bright.", "This crypt? Badly written."],
 		"hello": ["Let's make this interesting.", "Mind the sparks.", "Fascinating. And smelly."],
-		"win": ["As calculated.", "Was that the boss? Huh.", "Write that one down!"],
+		"win": ["As calculated.", "Was that the boss? Huh.", "Write that one down!", "Textbook.", "Note to self: they burst.", "Science wins again.", "Hm. Shorter than expected.", "Another chapter closed."],
 		"emote": ["Spellcast_Raise", "Spellcast_Long"]},
 	# Version 729 (Jesse, Dec 8 2026): the fifth hero, only with the Crypt Pass ("pass"). He
 	# plays differently, not stronger: his chain lashes a whole line and drags them in
@@ -74,7 +74,7 @@ const LIST := [
 		"name": "Hollis", "about": "Calm, wry, and never lets go.", "voice": 0.94,
 		"pick": ["Nobody gets away from me.", "Come here. All of you.", "Keys, chain, patience. That's the job."],
 		"hello": ["Lock up behind me.", "Every bone in here is under arrest.", "Right. Who's first?"],
-		"win": ["Case closed.", "Should've stayed buried.", "Chained, slammed, done."],
+		"win": ["Case closed.", "Should've stayed buried.", "Chained, slammed, done.", "Under arrest. Permanently.", "One less on the list.", "Locked up for good.", "Time served.", "Nobody slips the chain."],
 		"emote": ["Cheer", "1H_Melee_Attack_Chop"]},
 ]
 
@@ -139,15 +139,24 @@ static func get_hero(id: String) -> Dictionary:
 ## One of a hero's lines ("pick", "hello" or "win"), never the same one twice in a row.
 static var _last_line := {}
 
+## Dec 17 (Jesse's Boss Rush recording: "Case closed." 4 times and "Chained, slammed, done."
+## 3 times in one rush): lines are dealt from a shuffled deck per hero and kind, so every line
+## comes once before any comes again, and never the same one twice in a row.
+static var _decks := {}
+
 static func line(def: Dictionary, kind: String) -> String:
 	var lines: Array = get_hero(str(def.get("id", "rogue"))).get(kind, [])
 	if lines.is_empty():
 		return ""
 	var key: String = str(def.get("id", "")) + "/" + kind
-	var pick: String = lines.pick_random()
-	if lines.size() > 1:
-		while pick == _last_line.get(key, ""):
-			pick = lines.pick_random()
+	var deck: Array = _decks.get(key, [])
+	if deck.is_empty():
+		deck = lines.duplicate()
+		deck.shuffle()
+		if deck.size() > 1 and deck[deck.size() - 1] == _last_line.get(key, ""):
+			deck.reverse()   # (dealt from the back: not the last deck's final line first)
+		_decks[key] = deck
+	var pick: String = deck.pop_back()
 	_last_line[key] = pick
 	return pick
 
