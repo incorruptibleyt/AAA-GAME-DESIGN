@@ -124,11 +124,22 @@ func _exit_tree() -> void:
 		current = null
 
 
+## Dec 17 (Jesse's Fold recordings: the launch logo sat still, then jumped down and changed
+## size when this screen took over): the phone's launch picture (boot_splash.png, 720 x 1600) is
+## drawn by Android to COVER the screen, so on a squarer screen (the Fold's inner one) it is
+## cropped top and bottom and the logo sits higher and bigger. The logo, its glow, the chain
+## and the words are now laid out on the launch picture's own 540 x 1200 page and mapped onto
+## the screen the same way, so they land exactly where the launch picture had them on any
+## shape. (The launch picture itself is this screen's first frame: tools/lab splash shot.)
+const PAGE := Vector2(540, 1200)
+
 func _place() -> void:
 	var s := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(540, 960)
-	var w := minf(s.x * LOGO_W, 640.0)
+	var f := maxf(s.x / PAGE.x, s.y / PAGE.y)
+	var o := s * 0.5 - PAGE * 0.5 * f
+	var w := PAGE.x * LOGO_W * f
 	var h := w * float(Hud.LOGO.get_height()) / float(Hud.LOGO.get_width())
-	var c := Vector2(s.x * 0.5, s.y * LOGO_Y)
+	var c := o + Vector2(PAGE.x * 0.5, PAGE.y * LOGO_Y) * f
 	_logo.position = c - Vector2(w, h) * 0.5
 	_logo.size = Vector2(w, h)
 	var gw := w * 1.5
@@ -136,11 +147,12 @@ func _place() -> void:
 	_glow.size = Vector2(gw, gw * 0.8)
 	_embers.position = Vector2(s.x * 0.5, s.y * 0.8)
 	_embers.emission_rect_extents = Vector2(s.x * 0.45, s.y * 0.12)
-	var cw := minf(s.x * 0.62, 420.0)
-	_chain.position = Vector2((s.x - cw) * 0.5, c.y + h * 0.5 + 70)
-	_chain.size = Vector2(cw, 40)
-	_word.position = Vector2(0, _chain.position.y + 52)
-	_word.size = Vector2(s.x, 36)
+	var cw := PAGE.x * 0.62 * f
+	_chain.position = Vector2(s.x * 0.5 - cw * 0.5, c.y + h * 0.5 + 70.0 * f)
+	_chain.size = Vector2(cw, 40.0 * f)
+	_word.position = Vector2(0, _chain.position.y + 52.0 * f)
+	_word.size = Vector2(s.x, 36.0 * f)
+	_word.add_theme_font_size_override("font_size", roundi(26.0 * f))
 	_tip.position = Vector2(s.x * 0.12, s.y * 0.86)
 	_tip.size = Vector2(s.x * 0.76, 70)
 
