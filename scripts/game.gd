@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-17f"
+const BUILD := "2026-12-17g"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1003,6 +1003,9 @@ func _wrap_then_setup() -> void:
 
 func _setup() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Dec 17: a folding phone opened or closed mid-game changes the picture's size; the 3D
+	# world's scale follows it (it was only worked out when Graphics were set).
+	get_tree().root.size_changed.connect(_rescale_3d.call_deferred)
 	# First 30 seconds polish (Dec 16 2026): the launch screen goes up first, so the first frame
 	# the game draws is the logo and a loading chain (not black for 8-12 s on update day).
 	add_child(LoadScreen.new(true))
@@ -9158,11 +9161,9 @@ static func steady_share(hist: PackedInt32Array) -> float:
 ## Galaxy S23 Ultra at 1440 x 3088 has 4.4 million pixels) would otherwise draw almost twice
 ## as much as at its usual 1080 x 2316, for a difference too small to see on a phone.
 ## Medium sits between: 1.55 million pixels, at most 0.78 of the screen.
-## Dec 17 (Jesse's Fold outer-screen recording, 1080 x 2520): at 1.9 million pixels High drew
-## that screen's 3D world at 0.84 and stretched it, so heroes and bosses still looked soft. High
-## now has room for a full-HD phone screen at its own size (1080 x 2520 = 2.72 million); a
-## phone too slow for it drops to Medium by itself (_watch_frame_rate), and Medium is unchanged.
-const PIXELS_HIGH := 2.75e6
+## (Dec 17: 2.75 million for one build, 17d-17f, so a 1080 x 2520 screen drew at its own size;
+## the Fold's and S23 Ultra's speed tests fell from 57-59 FPS to 41-48, so back to 1.9.)
+const PIXELS_HIGH := 1.9e6
 const PIXELS_MEDIUM := 1.55e6
 const PIXELS_LOW := 1.2e6
 ## Round-6 fix 5: "Low · 30 FPS", the weakest phones' level, draws the world smaller again
@@ -9199,6 +9200,11 @@ const WRAPPED_CAP_MEDIUM := 1.1
 const MENU_PIXELS_HIGH := 4.7e6
 const MENU_CAP_HIGH := 1.4
 const MENU_WRAPPED_CAP_HIGH := 1.6
+
+func _rescale_3d() -> void:
+	if is_inside_tree():
+		get_viewport().scaling_3d_scale = _scale_3d(graphics_level)
+
 
 func _scale_3d(level: int) -> float:
 	var win := SharpScreen.draw_size(self)

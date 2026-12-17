@@ -21,7 +21,20 @@ static var _box: SubViewportContainer
 
 
 static func needed(win: Vector2i) -> bool:
-	return win.x > MAX_WIDTH + SLACK and not "nosharpwrap" in OS.get_cmdline_user_args()
+	if "nosharpwrap" in OS.get_cmdline_user_args():
+		return false
+	# Dec 17 (Jesse's Fold speed tests: "3D 1574x1747 of 1968x2184", 29-49 FPS): the game was
+	# opened on the Fold's outer screen and then unfolded, so it never moved into the 1080-wide
+	# picture and drew the whole inner screen at full size. A folding phone now always moves
+	# in at launch (on the outer screen the picture is the screen's own size, nothing changes),
+	# and _fit follows it when it unfolds.
+	return win.x > MAX_WIDTH + SLACK or (foldable() and win.x >= 700)
+
+
+## A folding phone (Galaxy Z Fold, Pixel Fold, and others that say Fold in their model name).
+static func foldable() -> bool:
+	var m := OS.get_model_name().to_upper()
+	return m.begins_with("SM-F9") or "FOLD" in m or "fakefold" in OS.get_cmdline_user_args()
 
 
 ## Moves `node` (the Game autoload) into a viewport MAX_WIDTH wide. Called deferred, once the
