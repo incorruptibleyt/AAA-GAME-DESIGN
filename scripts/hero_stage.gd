@@ -6,6 +6,7 @@ extends TextureRect
 
 ## Drawn at twice the screen size, so the model stays sharp on big phones.
 const RENDER_SCALE := 2.0
+const RENDER_SCALE_HIGH := 3.0
 ## Facing the camera, turned a little to the side.
 const FRONT := PI - 0.35
 ## Version 388 (visual review of v383, fix 9): looks worn on the back (wings, a grand
@@ -2392,7 +2393,9 @@ func emote(names: Array) -> void:
 ## The picture's size: twice the stage's on High (sharp on big phones), 1.5 times on Low,
 ## and just the stage's own size once a bigger picture has failed on this phone (small).
 func _draw_size() -> Vector2i:
-	var k := 1.0 if small else (RENDER_SCALE if Game._high_graphics else 1.5)
+	# Dec 17: on High the stage is drawn 3x its size in 540-wide units (1.5x a 1080-wide
+	# phone's own pixels) and shrunk in, so the hero's edges come out smooth (was 2x = 1:1).
+	var k := 1.0 if small else ((RENDER_SCALE_HIGH if Game.graphics_level == 3 else RENDER_SCALE) if Game._high_graphics else 1.5)
 	return Vector2i(maxi(2, int(_stage_size.x * k)), maxi(2, int(_stage_size.y * k)))
 
 

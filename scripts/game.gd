@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-17e"
+const BUILD := "2026-12-17f"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -7781,7 +7781,10 @@ func _resume() -> void:
 
 
 func _set_state(s: int) -> void:
+	var was_title := state == State.TITLE
 	state = s
+	if graphics_level == 3 and was_title != (s == State.TITLE) and is_inside_tree():
+		get_viewport().scaling_3d_scale = _scale_3d(graphics_level)   # (title draws bigger, see MENU_PIXELS_HIGH)
 	_state_time = 0.0
 	if hud and (s == State.DEAD or s == State.TITLE):
 		hud.hero_quiet()
@@ -9189,6 +9192,14 @@ static func msaa_ok() -> bool:
 const WRAPPED_CAP_HIGH := 1.25
 const WRAPPED_CAP_MEDIUM := 1.1
 
+## Dec 17 (Jesse: "double check you can't do any better"): the title screen (hero and King
+## close up, nothing else to run) draws its 3D world bigger than the screen on High and shrinks
+## it in (supersampling: smooth edges, the only edge smoothing that works on phones here, as
+## MSAA leaks and FXAA/SMAA do nothing in the Compatibility renderer). Fights keep PIXELS_HIGH.
+const MENU_PIXELS_HIGH := 4.7e6
+const MENU_CAP_HIGH := 1.4
+const MENU_WRAPPED_CAP_HIGH := 1.6
+
 func _scale_3d(level: int) -> float:
 	var win := SharpScreen.draw_size(self)
 	var px := maxf(1.0, float(win.x) * float(win.y))
@@ -9196,6 +9207,9 @@ func _scale_3d(level: int) -> float:
 	var caps := [0.64, 0.7, 0.78, 1.0]
 	if SharpScreen.view != null:
 		caps = [0.64, 0.7, WRAPPED_CAP_MEDIUM, WRAPPED_CAP_HIGH]
+	if level == 3 and state == State.TITLE:
+		budget = MENU_PIXELS_HIGH
+		caps[3] = MENU_WRAPPED_CAP_HIGH if SharpScreen.view != null else MENU_CAP_HIGH
 	return clampf(sqrt(budget / px), 0.5, caps[level])
 
 
