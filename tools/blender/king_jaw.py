@@ -35,7 +35,7 @@ for v in me.vertices:
         g("jaw").add([v.index],1.0,'REPLACE')
 mo=bpy.data.materials.new("kp_mouth"); mo.use_nodes=True; b=mo.node_tree.nodes["Principled BSDF"]
 b.inputs["Base Color"].default_value=(0.06,0,0.01,1); b.inputs["Roughness"].default_value=0.9
-b.inputs["Emission Color"].default_value=(0.5,0.08,0.02,1); b.inputs["Emission Strength"].default_value=0.6
+b.inputs["Emission Color"].default_value=(0.5,0.08,0.02,1); b.inputs["Emission Strength"].default_value=0.35
 bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=12,radius=1,location=(0,min(ys)+MD,JAWZ-0.02)); o=bpy.context.object
 o.scale=(HW*MW,0.08,0.05); bpy.ops.object.transform_apply(scale=True)
 o.data.materials.append(mo); o.vertex_groups.new(name="head").add(list(range(len(o.data.vertices))),1.0,'REPLACE')
