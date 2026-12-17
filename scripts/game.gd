@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-17c"
+const BUILD := "2026-12-17d"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -9155,7 +9155,11 @@ static func steady_share(hist: PackedInt32Array) -> float:
 ## Galaxy S23 Ultra at 1440 x 3088 has 4.4 million pixels) would otherwise draw almost twice
 ## as much as at its usual 1080 x 2316, for a difference too small to see on a phone.
 ## Medium sits between: 1.55 million pixels, at most 0.78 of the screen.
-const PIXELS_HIGH := 1.9e6
+## Dec 17 (Jesse's Fold outer-screen recording, 1080 x 2520): at 1.9 million pixels High drew
+## that screen's 3D world at 0.84 and stretched it, so heroes and bosses still looked soft. High
+## now has room for a full-HD phone screen at its own size (1080 x 2520 = 2.72 million); a
+## phone too slow for it drops to Medium by itself (_watch_frame_rate), and Medium is unchanged.
+const PIXELS_HIGH := 2.75e6
 const PIXELS_MEDIUM := 1.55e6
 const PIXELS_LOW := 1.2e6
 ## Round-6 fix 5: "Low · 30 FPS", the weakest phones' level, draws the world smaller again

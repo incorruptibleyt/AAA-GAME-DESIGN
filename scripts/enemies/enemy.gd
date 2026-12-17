@@ -3122,6 +3122,17 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 				Fx.sparks(center())   # still answers the hit, but holds on to its last health
 				if visual:
 					visual.hit()
+				# Dec 17 (Jesse's outer-screen recording: the King sat at 1% for ~6 s, hits only
+				# sparked and the chain broke, "CHAIN BROKEN x2.5", though the hero never stopped
+				# hitting): a held blow says so over the boss, rings off him in his colour, and
+				# keeps the chain alive like any other blow on a boss.
+				var hold_col := boss_color().lerp(Color.WHITE, 0.3)
+				Fx.hit_burst(center(), 1.2, hold_col)
+				if Time.get_ticks_msec() - _blocked_ms > 1400:
+					_blocked_ms = Time.get_ticks_msec()
+					DamageNumber.word(self, "HOLDING ON!", hold_col)
+				Game.note_progress()
+				Game.hit_keeps_chain(self, 0.0)
 				return
 	# v467 (review of 456, fix 8, "a visible push"): a skeleton is shoved a third further by
 	# a hit (it slid about 20 cm, too little to see).
