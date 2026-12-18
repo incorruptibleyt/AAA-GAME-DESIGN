@@ -185,6 +185,16 @@ static func _add(who: Actor, kind: String, amount: float, col: Color, prefix: St
 		if t > 0:
 			n._hot = t
 			n._size = maxf(n._size, CHAIN_SIZE[t - 1] * (BOSS_SIZE if n._boss else 1.0))
+	if foe and who.max_health > 0.0:
+		# 80-critic review fix 5 ("easy to read"): a number's size says how big the hit was.
+		# A hit taking a big bite of a skeleton (a boss: a smaller share, it has far more
+		# health) shows up to a size bigger; chip hits on a fresh skeleton sit a little smaller,
+		# so the hits that matter stand out of the crowd.
+		var share := n._total / who.max_health * (4.0 if n._boss else 1.0)
+		var big := 1.0 + clampf((share - 0.4) * 0.6, 0.0, 0.35)
+		if share < 0.12 and n._hot == 0 and not n._boss:
+			n._size = 0.88
+		n._size = maxf(n._size, big * (BOSS_SIZE if n._boss else 1.0))
 	if crit:
 		n.modulate = Color(1, 0.8, 0.12)
 		n._crit = true
