@@ -82,6 +82,20 @@ static func get_model(key: String) -> PackedScene:
 	return scene
 
 
+## 80-critic review fix 1 (Dec 18): on a phone with little memory (the Nokia G310, 3.4 GB,
+## which closed at room changes with 339 MB of the phone left), every place's props stayed
+## kept from the first floor of a run to the last. A new floor lets the last floors' go (the
+## heroes and the KayKit skeleton bodies stay: every floor uses them, and the heroes are
+## dressed sculpts that are slow to make).
+const KEEP_MODELS := ["Rogue_Hooded", "Knight", "Barbarian", "Mage", "Warden"]
+
+static func forget_places() -> void:
+	for key in _cache.keys():
+		var k := str(key)
+		if not (k in KEEP_MODELS or k.begins_with("Skeleton")):
+			_cache.erase(key)
+
+
 ## KayKit gives every model file its own copy of its pack's colour texture: the 14 dungeon
 ## props all carry the same 1024 px picture, and so do the 5 skeleton files. Each copy took
 ## about 5 MB of graphics memory (over 90 MB in all), enough to run cheap phones out of

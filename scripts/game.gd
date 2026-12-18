@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-17g"
+const BUILD := "2026-12-18a"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5815,6 +5815,21 @@ func _go_to_room(index: int) -> void:
 		loading = "room change to %d: clearing" % (index + 1)
 		note_spot()
 		_drop_old_room()
+		if index == 0 and low_memory_phone():
+			Art.forget_places()   # (80-critic fix 1: the last floors' props go with them)
+	else:
+		# 80-critic review fix 1 (Dec 18): the Nokia G310 (3.4 GB) still closed on "room change
+		# to N: first frame" (12 times Dec 9-17, nearly all mid-floor, through a door: the last at
+		# 985 MB with 339 MB of the phone free). A door's change only queue_freed the room
+		# before, so for the new room's first frame both rooms (props, skeletons, the batch of
+		# still pieces) were in memory and on the graphics chip together. The door's light
+		# covers the whole screen now, so the old room goes first, as a new floor's does.
+		loading = "room change to %d: clearing" % (index + 1)
+		note_spot()
+		_drop_old_room()
+	# (and one frame for the graphics chip to let go of the old room's meshes and textures,
+	# which it does at a frame's end, before the new room's are made)
+	await get_tree().process_frame
 	loading = "room change to %d: building" % (index + 1)
 	note_spot()
 	_load_room(index, true)
@@ -8987,6 +9002,8 @@ static func ram_text() -> String:
 
 
 static func low_memory_phone() -> bool:
+	if "lowmem" in OS.get_cmdline_user_args():
+		return true   # (the lab: test a 3-4 GB phone's savings on a computer)
 	var gb := ram_gb()
 	return gb > 0.0 and gb < LOW_MEMORY_GB
 
@@ -9216,6 +9233,12 @@ func _scale_3d(level: int) -> float:
 	if level == 3 and state == State.TITLE:
 		budget = MENU_PIXELS_HIGH
 		caps[3] = MENU_WRAPPED_CAP_HIGH if SharpScreen.view != null else MENU_CAP_HIGH
+	if level == 0 and weak_gpu():
+		# 80-critic review fix 1 (Dec 18): the Nokia G310 (Adreno 619) on Low · 30 still ran
+		# real runs at 19-25 frames a second, steady only 15-85% of the time (its speed test 28).
+		# A weak chip on the lowest setting draws the world at 0.56 (a quarter fewer pixels than
+		# 0.64); the menus and the HUD stay full size and sharp.
+		caps[0] = 0.56
 	return clampf(sqrt(budget / px), 0.5, caps[level])
 
 
