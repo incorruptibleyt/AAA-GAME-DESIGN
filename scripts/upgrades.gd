@@ -27,7 +27,7 @@ const RARITIES := {
 }
 
 const LIST := [
-	{"id": "damage", "family": "bolt", "rarity": "common", "title": "Sharpened Shots", "text": "+{0}% damage, bigger shots that shove", "n": [20], "max": 10},
+	{"id": "damage", "family": "bolt", "rarity": "common", "title": "Sharpened Shots", "text": "+{0}% damage, bigger shots", "n": [20], "max": 10},
 	{"id": "speed", "family": "bolt", "rarity": "common", "title": "Quick Draw", "text": "+{0}% attack speed, faster shots", "n": [15], "max": 10},
 	{"id": "crit", "family": "bolt", "rarity": "common", "title": "Keen Eye", "text": "+{0}% chance of a critical hit", "n": [15], "max": 3},
 	{"id": "multishot", "family": "bolt", "rarity": "rare", "title": "Twin Shots", "text": "+{0} shot ahead, +{1}% damage", "n": [1, 40], "max": 3},
