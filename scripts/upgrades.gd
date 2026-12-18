@@ -27,8 +27,8 @@ const RARITIES := {
 }
 
 const LIST := [
-	{"id": "damage", "family": "bolt", "rarity": "common", "title": "Sharpened Shots", "text": "+{0}% damage", "n": [20], "max": 10},
-	{"id": "speed", "family": "bolt", "rarity": "common", "title": "Quick Draw", "text": "+{0}% attack speed", "n": [15], "max": 10},
+	{"id": "damage", "family": "bolt", "rarity": "common", "title": "Sharpened Shots", "text": "+{0}% damage, bigger shots that shove", "n": [20], "max": 10},
+	{"id": "speed", "family": "bolt", "rarity": "common", "title": "Quick Draw", "text": "+{0}% attack speed, faster shots", "n": [15], "max": 10},
 	{"id": "crit", "family": "bolt", "rarity": "common", "title": "Keen Eye", "text": "+{0}% chance of a critical hit", "n": [15], "max": 3},
 	{"id": "multishot", "family": "bolt", "rarity": "rare", "title": "Twin Shots", "text": "+{0} shot ahead, +{1}% damage", "n": [1, 40], "max": 3},
 	{"id": "rear", "family": "bolt", "rarity": "rare", "title": "Eyes in the Back", "text": "+{0} shot behind you", "n": [1], "max": 1},
@@ -43,7 +43,7 @@ const LIST := [
 	{"id": "frostbite", "family": "frost", "rarity": "common", "title": "Frostbite", "text": "{0} hits freeze a chilled foe", "n": [3], "max": 1, "needs": "frost"},
 	{"id": "deepfreeze", "family": "frost", "rarity": "rare", "title": "Deep Freeze", "text": "Chilled foes under {0}% health shatter", "n": [20], "max": 1, "needs": "frost"},
 	{"id": "vitality", "family": "bone", "rarity": "common", "title": "Vitality", "text": "+{0} max health and heal {0}", "n": [30], "max": 12},
-	{"id": "boots", "family": "bone", "rarity": "common", "title": "Swift Boots", "text": "+{0}% move speed", "n": [12], "max": 3},
+	{"id": "boots", "family": "bone", "rarity": "common", "title": "Swift Boots", "text": "+{0}% move speed, dash back sooner", "n": [12], "max": 3},
 	{"id": "magnet", "family": "bone", "rarity": "common", "title": "Treasure Magnet", "text": "Hearts fly to you, heal {0}% more", "n": [30], "max": 1},
 	{"id": "greed", "family": "bone", "rarity": "common", "title": "Golden Touch", "text": "+{0}% coins from skeletons", "n": [30], "max": 2},
 	{"id": "harvest", "family": "bone", "rarity": "rare", "title": "Bone Harvest", "text": "Chain x{0}+ kills heal {1}% (max {2}% a room)", "n": [2, 1, 4], "max": 3},
@@ -261,8 +261,17 @@ static func color(u: Dictionary) -> Color:
 static func apply(id: String, h: Hero) -> void:
 	h.perks[id] = h.perks.get(id, 0) + 1
 	match id:
-		"damage": h.damage *= 1.0 + pct("damage")
-		"speed": h.shots_per_second *= 1.0 + pct("speed")
+		# 80-critic review fix 4 ("blessings you can see"): the common number cards also change
+		# how the shots look and feel, the first 5 picks (so 10 picks don't make giant shots).
+		"damage":
+			h.damage *= 1.0 + pct("damage")
+			if h.perks[id] <= 5:
+				h.bolt_size *= 1.07
+				h.bolt_push += 0.8
+		"speed":
+			h.shots_per_second *= 1.0 + pct("speed")
+			if h.perks[id] <= 5:
+				h.bolt_speed *= 1.07
 		"multishot": h.front_bolts += int(num("multishot"))   # the forward shots share the extra damage (Hero.front_share)
 		"diagonal": h.diagonal_bolts += roundi(num("diagonal") / 2.0)   # (one each side)
 		"rear": h.rear_bolts += int(num("rear"))
@@ -296,7 +305,9 @@ static func apply(id: String, h: Hero) -> void:
 		"deep_stride":
 			h.move_speed += _deep_base(h, "move_speed") * pct("deep_stride")
 			h.damage -= _deep_base(h, "damage") * pct("deep_stride", 1)
-		"boots": h.move_speed *= 1.0 + pct("boots")
+		"boots":
+			h.move_speed *= 1.0 + pct("boots")
+			h.dash_cooldown_time *= 0.9
 		"frost": h.frost = true
 		"magnet": h.magnet = 2.0
 		"greed": h.coin_bonus += pct("greed")
