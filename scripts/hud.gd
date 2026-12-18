@@ -10210,6 +10210,12 @@ func _fill_legends(rows: Array, coins: int) -> void:
 	buy.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.cost) < int(b.cost))
 	# (Dec 14, Jesse: "can u only wear 1 at a time.. is there a tab somewhere for pets?" The
 	# vault never said its looks are worn one of each kind, all five kinds together.)
+	# 80-critic review fix 3 (Dec 18: "the Vault shows a 1,000,000 price to a 57,125 player";
+	# "show 'next goal: Crypt Raven' first"): the next look to save for leads the Vault, with a
+	# bar of how far there the player's coins are.
+	var next := buy.filter(func(r: Dictionary) -> bool: return int(r.cost) > coins)
+	if not next.is_empty():
+		_armory_rows.add_child(_goal_bar(str(next[0].title), coins, int(next[0].cost)))
 	_armory_rows.add_child(_shop_note("Wear one of each kind at once: a pet, wings, footsteps, a finisher and a grand set."))
 	if not buy.is_empty():
 		_armory_rows.add_child(_shop_head("TO BUY", "%d" % buy.size()))
@@ -10223,11 +10229,39 @@ func _fill_legends(rows: Array, coins: int) -> void:
 	_armory_rows.add_child(_shop_note("Save your coins: these are the priciest looks in the crypt."))
 	# (Archero 2 review repairs, Dec 10: "some looks cost 1,000,000 coins, and I can't tell how
 	# many runs that is") how far away the next look is, in runs, from this player's own runs.
-	var goal := buy.filter(func(r: Dictionary) -> bool: return int(r.cost) > coins)
-	if not goal.is_empty():
-		var away := _runs_away(int(goal[0].cost) - coins)
-		if away != "":
-			_armory_rows.add_child(_shop_note("%s: %s" % [str(goal[0].title), away]))
+
+
+
+## 80-critic fix 3: "NEXT GOAL  Crypt Raven", a gold bar filled as far as the coins go, and
+## "38,400 / 60,000 coins · about 12 runs away".
+func _goal_bar(title: String, coins: int, price: int) -> Control:
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 4)
+	v.add_child(_shop_head("NEXT GOAL", title.to_upper()))
+	var bar := ProgressBar.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 22)
+	bar.max_value = float(price)
+	bar.value = clampf(float(coins), 0.0, float(price))
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.1, 0.08, 0.06)
+	bg.border_color = Color(Legends.GOLD, 0.6)
+	bg.set_border_width_all(2)
+	bg.set_corner_radius_all(10)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Legends.GOLD
+	fill.set_corner_radius_all(10)
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fill)
+	v.add_child(bar)
+	var away := _runs_away(price - coins)
+	var words := "%s / %s coins" % [thousands(coins), thousands(price)]
+	if away != "":
+		words += " · " + away
+	v.add_child(label(words, 18, Color(0.95, 0.9, 0.8)))
+	return v
 
 
 ## "about 12 runs away (640 coins a run)", from the player's own records (coins found over runs); ""
