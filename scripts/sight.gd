@@ -9,12 +9,14 @@ static var _tris := {}
 
 
 ## The pieces of a body that can hide something: its meshes, not its floor marks or effects.
-static func body_parts(e: Node3D) -> Array:
+static func body_parts(e: Node3D, reach_only := false) -> Array:
 	var out: Array = []
 	var root: Node = e.get("visual") if e.get("visual") != null else e
 	var stack: Array = [root]
 	while not stack.is_empty():
 		var nd: Node = stack.pop_back()
+		if reach_only and nd.has_meta("no_reach"):
+			continue   # (80-critic fix 2: a phase-2 piece behind a boss, not its body)
 		for c in nd.get_children():
 			stack.append(c)
 		var m := nd as MeshInstance3D
@@ -63,7 +65,7 @@ static func hides(e: Node3D, eye: Vector3, h: Node3D) -> int:
 static func body_reach(e: Node3D) -> float:
 	var ds: PackedFloat32Array = []
 	var base := e.global_position
-	for part: MeshInstance3D in body_parts(e):
+	for part: MeshInstance3D in body_parts(e, true):
 		var faces := part.mesh.get_faces()
 		if faces.is_empty():
 			continue

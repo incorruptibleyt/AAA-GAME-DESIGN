@@ -199,6 +199,7 @@ static func _king_sword(skel: Skeleton3D) -> void:
 		# crossguard where the code guard was, guard to point as long as the code blade.)
 		var s := (load(SkeletonKing.SWORD) as PackedScene).instantiate() as Node3D
 		s.name = "Blade"
+		s.set_meta("no_reach", true)   # (80-critic fix 2: his sword is not his body)
 		h.add_child(s)
 		s.position = Vector3(0, 0.26, 0)
 		s.scale = Vector3.ONE * 2.0
@@ -216,6 +217,7 @@ static func _king_sword(skel: Skeleton3D) -> void:
 	U.cylinder(h, 0.05, 0.36, _m("velvet_dark"), Vector3(0, -0.12, 0))   # grip
 	U.sphere(h, 0.09, _m("ruby"), Vector3(0, -0.16, 0))
 	FeatHeads.bake(h, "boss king sword")
+	h.set_meta("no_reach", true)   # (80-critic fix 2: his sword is not his body)
 
 
 ## The Lich: no legs, floating on a long tattered robe with a soul-light hem; a mantle of

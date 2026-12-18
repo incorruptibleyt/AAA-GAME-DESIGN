@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-18a"
+const BUILD := "2026-12-18b"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -6127,7 +6127,7 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 		boss.max_health *= DIVE_BOSS_HP
 		boss.health = boss.max_health
 	if rush and is_instance_valid(boss):
-		boss.max_health *= BossRush.BOSS_HP
+		boss.max_health *= BossRush.boss_hp(_rush_beaten)
 		boss.health = boss.max_health
 	if quick and is_instance_valid(boss):
 		boss.max_health *= QUICK_BOSS_HP   # version 310: a two-minute run's boss

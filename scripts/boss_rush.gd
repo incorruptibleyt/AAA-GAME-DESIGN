@@ -9,8 +9,16 @@ extends RefCounted
 
 const SECTION := "rush"
 const GIFTS := 4            # blessings to start
-const STRENGTH := 3         # skeletons and bosses at most as strong as floor 3's
-const BOSS_HP := 0.8        # each boss's health (a rush of ten is long enough)
+# 80-critic review fix 2 (Dec 18): Jesse's Fold beat all ten bosses in 2:06 (13-17 s a boss,
+# "no wall to master"). The bosses are as strong as floor 5's now (was 3's), with more health,
+# and each boss beaten adds a little more, as the blessings pile up: about 30-45 s a boss.
+const STRENGTH := 5         # skeletons and bosses at most as strong as floor 5's
+const BOSS_HP := 1.3        # the first boss's health
+const BOSS_HP_STEP := 0.07  # and more for each boss beaten before it
+
+
+static func boss_hp(beaten: int) -> float:
+	return BOSS_HP + BOSS_HP_STEP * beaten
 const HEAL := 0.35          # health back after each boss (and at least half to start the next)
 const OPEN_BOSS := 1        # opens once the floor 1 boss has been beaten in a normal run
 

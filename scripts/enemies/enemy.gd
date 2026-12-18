@@ -2016,6 +2016,8 @@ func fit_body() -> void:
 	var s := visual.scale.x if visual else 1.0
 	if absf(float(get_meta("fit_s", -1.0)) - s) < 0.02:
 		return
+	if _scale_tw != null and _scale_tw.is_valid() and _scale_tw.is_running():
+		return   # (80-critic fix 2: not mid-punch, when the body is drawn bigger for a blink)
 	# (not while it rises out of the floor or before its body is built: tried again in 0.5 s)
 	var now := Time.get_ticks_msec()
 	if now < int(get_meta("fit_t", 0)) or (visual != null and visual.position.y < -0.05):
@@ -2025,7 +2027,11 @@ func fit_body() -> void:
 	if r <= 0.0:
 		return
 	set_meta("fit_s", s)
-	body_extra = clampf(r - radius, body_extra, 2.2)
+	# (80-critic fix 2: the reach follows the body as it is now. It only ever grew before, so
+	# one measure taken mid-swing, sword out, kept the King's reach at the 2.2 m limit.)
+	if not has_meta("extra_base"):
+		set_meta("extra_base", body_extra)
+	body_extra = clampf(r - radius, float(get_meta("extra_base")), 2.2)
 	print("[boss] %s body reach %.2f m (walk circle %.2f, extra %.2f)" % [get_script().get_global_name(), r, radius, body_extra])
 
 
@@ -2440,6 +2446,10 @@ func _p2_back(frac: float) -> Array:
 	var top := head_top()
 	var n := Node3D.new()
 	visual.add_child(n)
+	# 80-critic review fix 2 (Dec 18): a phase-2 piece behind a boss (the King's fan of five
+	# swords, the Tyrant's spires, the Forgemaster's cogs) is not its body. Measured as body,
+	# the King's fan took his reach to the 2.2 m limit, so he hurt from about 3.4 m away.
+	n.set_meta("no_reach", true)
 	n.scale = Vector3.ONE / vs
 	n.rotation.y = PI
 	n.position.y = top * frac / vs
@@ -2556,6 +2566,20 @@ func _punch_scale(k: float, up: float, down: float) -> void:
 	_scale_tw = visual.create_tween()
 	_scale_tw.tween_property(visual, "scale", _vis_scale * k, up).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_scale_tw.tween_property(visual, "scale", _vis_scale, down)
+
+
+## 80-critic review fix 2 (Dec 18): "the Colossus holds one pose for 12 frames, no reaction
+## when hit". A heavy blow (a special, a big crit; 6% of its health, was 8% with less health)
+## rocks a boss back on its heels: its whole body tips about 9 degrees away and comes back.
+var _flinch_tw: Tween
+
+func _boss_flinch() -> void:
+	if visual == null or (_flinch_tw != null and _flinch_tw.is_valid()):
+		return
+	var rx := visual.rotation.x
+	_flinch_tw = visual.create_tween()
+	_flinch_tw.tween_property(visual, "rotation:x", rx + 0.16, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_flinch_tw.tween_property(visual, "rotation:x", rx, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## A boss's brain waits here before choosing a move, so nothing new starts during the roar.
@@ -3254,9 +3278,10 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		_any_pause_ms = Time.get_ticks_msec()
 		_pause_ms = _any_pause_ms
 		Game.hit_stop(clampf(0.042 + 0.08 * amount / maxf(max_health, 1.0), 0.042, 0.075))   # (round-4 fix 5: from 0.035, "tiny freeze on every hit")
-	if not dead and is_boss and amount >= max_health * 0.08 and Time.get_ticks_msec() - _big_hit_at > 400:
+	if not dead and is_boss and amount >= max_health * 0.06 and Time.get_ticks_msec() - _big_hit_at > 400:
 		_big_hit_at = Time.get_ticks_msec()
 		_punch_scale(1.08, 0.06, 0.18)
+		_boss_flinch()
 		Fx.magic(center(), Color(1.0, 0.9, 0.6), 18)
 		Sfx.play("crack", 0.5)
 		Game.shake(0.15)
