@@ -6,13 +6,13 @@ Bone Chain: Dungeon Roguelite
 
 ## Short description (80 characters max)
 
-Dungeon roguelike: 5 heroes, skeleton hordes, 10 bosses. No ads, no energy.
+Action roguelite: dodge bullets, chain skeleton kills. No ads, no energy.
 
 ## Full description (4000 characters max)
 
 Dash through danger. Chain your kills. Break the crypt. Made by one developer: no ads, no energy timers, no gacha, and one optional purchase that is yours forever.
 
-Bone Chain is a fast, one-thumb roguelike dungeon crawler. Drag to move, lift your thumb to fire, and fight down through a crypt full of skeletons one room at a time. Every run is different, and every floor is harder than the last.
+Bone Chain is a fast, one-thumb action roguelite that plays offline. Drag to move, lift your thumb to fire, and fight down through a crypt full of skeletons one room at a time. Every run is different, and every floor is harder than the last.
 
 ★ WHY YOU'LL KEEP PLAYING
 • Short floors that fit any break
@@ -127,6 +127,7 @@ Store page v3 (Dec 13 2026, round-6 fix 7): every picture is the real game, edge
     6. [screenshot-6.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-6.png): A new crypt every day (the Daily Crypt and its Week Chest: play 5 days a week to open it)
     7. [screenshot-7.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-7.png): Face the Star Eater (Quill on floor 10, with the CRYPT PASS ribbon)
     8. [screenshot-8.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-8.png): The Crypt Pass (the Pass page as a poster, no buttons: One purchase. Yours forever.)
+- Dec 18 2026 (80-critic review): replace screenshot 7 with [screenshot-7-dec18.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-0p30i8/store/screenshot-7-dec18.png) (the remade Star Eater) and screenshot 8 with [screenshot-8-dec18.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-0p30i8/store/screenshot-8-dec18.png) (the new King, phase 2). Bigger captions.
 - After Frostfall (from Dec 25): replace screenshot 5 with [screenshot-5-after-frostfall.png](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/screenshot-5-after-frostfall.png): Deadly places (roots grab Bram in the Glowcap Grotto, floor 4). Keep the other 7.
 - Preview video (Dec 13 2026, v3), 15.5 seconds, 1080 x 1920, real game: opens on Wren's PERFECT! dodge, then the chain, all five heroes' specials, and the Cinder Colossus's last hit and its blast, then a short bright card with the logo and "No ads. No energy. No gacha." (no price): [preview-video.mp4](https://github.com/incorruptibleyt/AAA-GAME-DESIGN/raw/claude/project-thread-x40tdp/store/preview-video.mp4). Google Play takes a YouTube link, not a file: upload it on the YouTube app (Public or Unlisted, not Private; no ads on it), copy its link, and paste it in Play Console: Grow users > Store presence > Store listings, open the main listing, Graphics, the Video box. Only the first 30 seconds play by themselves.
 
