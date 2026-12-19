@@ -1,6 +1,8 @@
-Version 357: menus with places of their own
-- The Armory is a forge: iron plates, glowing seams, chains.
-- The Crypt Pass is a gold vault with great vault wheels.
-- The Bone Road is a wall of skulls and bones.
-- Records sit in a library, the Crypt Race under pennants, Mastery under banners.
-- Blessing cards: bigger badges, words centred, rarity colours.
+What's new
+- Crypt Race works again: the 3-2-1, the clock and your rival all start.
+- After Boss Rush or the Weekly Crypt, PLAY starts a normal run again.
+- Hollis is fair on bosses now, and Boss Rush bosses have less health.
+- The Daily Crypt is truly the same for everyone: no Armory power there.
+- If the phone closes the game, your Official Daily goes on once a day.
+- Text: Big now grows the small text on every screen.
+- New boss faces for floors 6-10.

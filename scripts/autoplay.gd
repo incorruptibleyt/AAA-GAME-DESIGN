@@ -398,6 +398,17 @@ func _back_at_end() -> void:
 	print("[autoplay] after back: state=%s, title CONTINUE '%s'" % [Game.State.keys()[Game.state], Game.continue_text()])
 	if shots_dir != "":
 		await _shot()
+	if "thenplay" in OS.get_cmdline_user_args():
+		# Dec 19 2026 (80-critic review bug 1): PLAY from the title after a side mode; the run
+		# must be a normal floor 1 (5 rooms), not the mode's last crypt.
+		Game._on_play_pressed()
+		await get_tree().create_timer(4.0).timeout
+		print("[autoplay] then PLAY: state=%s floor %d, rooms %d, rush %s, weekly %s, quick %s" % [Game.State.keys()[Game.state],
+			Game.floor_num, Game._run.size(), Game.rush, Game.weekly, Game.quick])
+		if shots_dir != "":
+			await _shot()
+		get_tree().quit()
+		return
 	if "remindask" in OS.get_cmdline_user_args():
 		# Version 143: the reminders question comes a moment after the title is back.
 		for i in 30:
@@ -478,9 +489,34 @@ func _skip_first_run() -> void:
 	Game.write_save(cfg)
 
 
+var _quit_played := false
+
+
+## `quitplay` (Dec 19 2026, 80-critic review bug 1): a few seconds into the mode's run, back to
+## the title (as the pause menu's TITLE does), then PLAY: the new run must be a plain floor 1.
+func _quit_then_play() -> void:
+	set_process(false)
+	print("[autoplay] quit to title from: rush %s, weekly %s, quick %s, dive %s, floor %d, rooms %d" % [Game.rush, Game.weekly, Game.quick, Game.dive, Game.floor_num, Game._run.size()])
+	await Game._back_to_title()
+	print("[autoplay] at title: state=%s" % Game.State.keys()[Game.state])
+	await get_tree().create_timer(2.0).timeout
+	Game._on_play_pressed()
+	print("[autoplay] PLAY pressed: state=%s" % Game.State.keys()[Game.state])
+	await get_tree().create_timer(6.0).timeout
+	print("[autoplay] then PLAY: state=%s floor %d, rooms %d, rush %s, weekly %s, quick %s, dive %s" % [Game.State.keys()[Game.state],
+		Game.floor_num, Game._run.size(), Game.rush, Game.weekly, Game.quick, Game.dive])
+	if shots_dir != "":
+		await _shot()
+	get_tree().quit()
+
+
 func _process(delta: float) -> void:
 	if is_instance_valid(Game.intro):
 		_watch_intro()
+		return
+	if not _quit_played and "quitplay" in OS.get_cmdline_user_args() and Game.state == Game.State.PLAYING and Game._run_time > 5.0:
+		_quit_played = true
+		_quit_then_play()
 		return
 	if _intro_seen:
 		_intro_seen = false
