@@ -50,15 +50,96 @@ static func build(parent: Node, layout: Array, label: String) -> Room:
 	room.name = "Room %s" % label
 	parent.add_child(room)
 	current = room
+	var t := Time.get_ticks_usec()
 	room._build_shell()
 	CharacterVisual.foe_rim_place(str(Floors.THEMES[Floors.index(Game.floor_num)].get("name", "")))   # (766 review fix 1)
+	t = _lap("shell", t)
 	room._read_layout(layout)
+	t = _lap("layout", t)
 	Props.dress(room, layout)
+	t = _lap("props", t)
 	NearDress.dress(room, layout)   # (v632: the near half's own things and light, and the frame along the bottom edge)
+	t = _lap("near", t)
 	room._apply_low(not Game._high_graphics)
 	FloorShade.apply(room)   # (v681: the room's real shadows on Medium and Low)
+	t = _lap("shade", t)
 	room.batch = RoomBatch.build(room)   # (round-6 fix 5: the still pieces in a few draws)
+	_lap("batch", t)
 	return room
+
+
+## Dec 19 2026 (80-critic review, fix 2 "cheap phone proof": "the room is built in one frame",
+## about 0.3-0.5 s on a computer, so seconds on a cheap phone, with the screen frozen and the
+## graphics chip handed every new mesh at once): the same build, one part a frame, for room
+## changes under the black screen or the door's light (Game._go_to_room and _descend).
+static func build_staged(parent: Node, layout: Array, label: String) -> Room:
+	var tree := parent.get_tree()
+	if current and is_instance_valid(current):
+		current.queue_free()
+	var room := Room.new()
+	room.name = "Room %s" % label
+	parent.add_child(room)
+	current = room
+	build_ms = {}
+	var t := Time.get_ticks_usec()
+	room._build_shell()
+	CharacterVisual.foe_rim_place(str(Floors.THEMES[Floors.index(Game.floor_num)].get("name", "")))
+	_lap("shell", t)
+	await tree.process_frame
+	if not _still(room):
+		return room
+	t = Time.get_ticks_usec()
+	room._read_layout(layout)
+	_lap("layout", t)
+	await tree.process_frame
+	if not _still(room):
+		return room
+	t = Time.get_ticks_usec()
+	Props.dress(room, layout)
+	_lap("props", t)
+	await tree.process_frame
+	if not _still(room):
+		return room
+	t = Time.get_ticks_usec()
+	NearDress.dress(room, layout)
+	room._apply_low(not Game._high_graphics)
+	FloorShade.apply(room)
+	_lap("near", t)
+	await tree.process_frame
+	if not _still(room):
+		return room
+	t = Time.get_ticks_usec()
+	room.batch = RoomBatch.build(room)
+	_lap("batch", t)
+	return room
+
+
+## The room being built in parts is still the one wanted (not dropped by a quit to the title).
+static func _still(room: Room) -> bool:
+	return is_instance_valid(room) and current == room and not room.is_queued_for_deletion()
+
+
+## Dec 19 2026 (80-critic review, fix 2 "cheap phone proof": "the whole room is built in one
+## frame and nobody knows how long that takes on the Nokia"): each part of the last room's
+## build, in ms, for the run report (Game: "Room build" line) and the lab.
+static var build_ms := {}
+
+static func _lap(part: String, from: int) -> int:
+	var now := Time.get_ticks_usec()
+	build_ms[part] = (now - from) / 1000.0
+	return now
+
+
+## "shell 40, props 180, near 30, batch 55, rest 90 = 395 ms" (each part its own frame but the
+## rest, Game._note_build).
+static func build_text(parts: Dictionary) -> String:
+	var bits := []
+	var total := 0.0
+	for k in ["shell", "layout", "props", "near", "shade", "batch", "rest"]:
+		if parts.has(k):
+			bits.append("%s %d" % [k, roundi(float(parts[k]))])
+			total += float(parts[k])
+	return "%s = %d ms" % [", ".join(bits), roundi(total)]
 
 
 ## The layout cell (column, row) a point stands in: the reverse of cell_to_world.

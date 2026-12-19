@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19b"
+const BUILD := "2026-12-19c"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1464,6 +1464,9 @@ func _process(delta: float) -> void:
 		elif hud.has_rush_clock():
 			hud.set_rush_clock("")
 		record_add("time", delta)
+		_place_t -= delta
+		if _place_t <= 0.0:
+			_note_place()
 		if curses.has("hourglass") and not _hourglass_out and alive_enemies > 0:
 			_hourglass_left -= gdt
 			if _hourglass_left <= 0.0:
@@ -4705,6 +4708,8 @@ func run_report(result: String, was_first := false) -> String:
 		roundi(steady_share(_frame_hist) * 100.0), roundi(_longest_ms),
 		(" (%s%s)" % [_longest_at, "; added " + _longest_new if _longest_new != "" else ""]) if _longest_at != "" else "", Warmup.last_ms])
 	lines.append("Memory: most %d MB (graphics %d MB) | phone RAM %s" % [_mem_peak, _mem_peak_video, ram_text()])
+	if _build_line() != "":
+		lines.append(_build_line())
 	if int(cfg.get_value("stats", "review_n", 0)) > 0:
 		lines.append("Rating card: asked %d time%s, last on build %s | Play said: %s" % [int(cfg.get_value("stats", "review_n", 0)),
 			"" if int(cfg.get_value("stats", "review_n", 0)) == 1 else "s", str(cfg.get_value("stats", "review_build", "before 2026-11-16")),
@@ -4714,6 +4719,7 @@ func run_report(result: String, was_first := false) -> String:
 
 func _reset_run_stats() -> void:
 	_reset_report()
+	_build_worst = {}
 	Upgrades.resting.clear()
 	# Version 218: dying in the Queen's Eclipse left its dark veil up on TRY AGAIN (her move
 	# stops when the hero dies, before it turns the Eclipse off).
@@ -5227,8 +5233,24 @@ func _descend() -> void:
 		if not curses.has("narrow"):
 			rerolls += 1
 	_build_run()
+	loading = "new floor %d: clearing" % floor_num
+	note_spot()
 	_drop_old_room()   # (hard pass fix 1c: the boss room goes before the new floor comes in)
-	_load_room(0, true)
+	# 80-critic review fix 2 (Dec 19): a new floor is the biggest change (all new props, new
+	# skeletons, a new centre piece). On a phone with little memory the last floor's props go
+	# too (they only went when a run began from the title), and the graphics chip gets a frame
+	# to let go of the boss room before the new floor is made, as a door's change does.
+	if low_memory_phone():
+		Art.forget_places()
+	await get_tree().process_frame
+	loading = "new floor %d: building" % floor_num
+	note_spot()
+	var pre: Array = await _build_staged(0)
+	var t0 := Time.get_ticks_usec()
+	_load_room(0, true, pre)
+	_note_build(0, (Time.get_ticks_usec() - t0) / 1000.0)
+	loading = "new floor %d: first frame" % floor_num
+	note_spot()
 	_show_gifts()
 	var loop := Loops.loop_of(floor_num)
 	hud.banner(("Loop %d · " % loop if loop > 1 else "") + "Floor %d: %s" % [floor_num, Floors.current().name], Floors.current().banner)
@@ -5241,6 +5263,8 @@ func _descend() -> void:
 				hud.callout("+ " + str(Floors.DANGER_WORD[partner]).to_upper() + "!", Color(1.0, 0.6, 0.3)))
 	if new_loop and not omens.is_empty():
 		hud.tip("LOOP %d  ·  Score x%s\nOmens: %s" % [loop, _mult_text(_score_mult), Loops.names(omens)], 4.0, 1.8)
+	await get_tree().process_frame
+	loading = ""
 	await _fade(1.0, 0.0, 0.5)
 
 
@@ -5868,7 +5892,13 @@ func _go_to_room(index: int) -> void:
 	await get_tree().process_frame
 	loading = "room change to %d: building" % (index + 1)
 	note_spot()
-	_load_room(index, true)
+	var pre: Array = await _build_staged(index)
+	if state != State.TRANSITION:
+		loading = ""
+		return   # (quit to the title while it was being built: the title has its own room)
+	var t0 := Time.get_ticks_usec()
+	_load_room(index, true, pre)
+	_note_build(index, (Time.get_ticks_usec() - t0) / 1000.0)
 	loading = "room change to %d: first frame" % (index + 1)
 	note_spot()
 	await get_tree().process_frame
@@ -5885,6 +5915,40 @@ func _go_to_room(index: int) -> void:
 			veil.finish(0.4)
 		await _fade(1.0, 0.0, 0.35)
 	room_shown.emit()
+
+
+## Dec 19 2026 (80-critic review, fix 2): the slowest room change of the run, for the run
+## report: "Room build: slowest 420 ms (F4 R6; shell 40, ... = 330 ms)". The rest of the time
+## is the room's lights, air, hero and skeletons (_load_room after Room.build).
+var _build_worst := {}
+
+## `rest`: _load_room's own time after the room was built (lights, air, hero, first wave).
+## The room's parts are each their own frame; the rest is one frame.
+func _note_build(index: int, rest: float) -> void:
+	var parts := Room.build_ms.duplicate()
+	parts["rest"] = rest
+	var ms := 0.0
+	for k in parts:
+		ms += float(parts[k])
+	print("[roomtime] F%d R%d %d ms (%s)" % [floor_num, index + 1, roundi(ms), Room.build_text(parts)])
+	if ms > float(_build_worst.get("ms", -1.0)):
+		_build_worst = {"ms": ms, "at": "F%d R%d" % [floor_num, index + 1], "parts": parts}
+
+
+## The crash note's "In play" (Telemetry.place): floor, room, wave, skeletons up, memory.
+var _place_t := 0.0
+
+func _note_place() -> void:
+	_place_t = 20.0
+	_note_memory()
+	Telemetry.place("F%d R%d%s, wave %d/%d, %d skeletons, %s" % [floor_num, _room_index + 1, " boss" if _in_boss_room() else "",
+		_wave_total - _waves_left, _wave_total, alive_enemies, memory_text()])
+
+
+func _build_line() -> String:
+	if _build_worst.is_empty():
+		return ""
+	return "Room build: slowest %d ms (%s; %s)" % [roundi(float(_build_worst.ms)), _build_worst.at, Room.build_text(_build_worst.parts)]
 
 
 ## Dec 19 2026 (80-critic review, bug 2): a room is built, drawn and faded in. The Crypt Race's
@@ -5926,7 +5990,40 @@ const BOSS_ADDS_PAID := 12   # (bug 10: skeletons killed while a boss stands tha
 var _boss_adds_paid := 0
 
 
-func _load_room(index: int, spawn_enemies: bool) -> void:
+## Dec 19 2026 (fix 2): the room's layout and plan, before it is built (so a room change can
+## build it a part a frame first, then hand it to _load_room).
+func _room_plan(index: int) -> Array:
+	var keep := _room_index
+	_room_index = index
+	var lay: Array = _run[index]
+	var plan := ""
+	if not _in_boss_room() and ftue_room() >= 99:
+		# (v507, review of 499 fix 8: each place its own three plans, a pit, a chasm or a ring)
+		var plans := Room.plan_set()
+		plan = Room.plan_for(index, floor_num)   # (v631: rooms 2 and 4 are the place's own, PlacePlans)
+		if plan == "shrine" and state == State.TITLE:
+			plan = plans[(index + floor_num + 1) % plans.size()]   # (v549: the title hero stands where the shrine's piece would hide him)
+		elif state == State.TITLE and PlacePlans.has_dais(plan):
+			plan = Room.plan_for(index + 1, floor_num)   # (v649: nor a place's own dais room; the next room's plan)
+		lay = Room.plan_layout(lay, plan)
+	elif not _in_boss_room() and ftue_room() == 2:
+		# Version 549 (review of 539, fix 7, "floor 1, the floor every player sees first, has
+		# no standing centre piece"): the tutorial's second room is built round the King's
+		# empty throne on its altar (the shrine plan only takes a free 3 x 3 in the middle).
+		plan = "shrine"
+		lay = Room.plan_layout(lay, plan)
+	_room_index = keep
+	return [lay, plan, "Boss" if index == _run.size() - 1 else str(index + 1)]
+
+
+## Fix 2: the next room built a part a frame (Room.build_staged), for _load_room's `pre`.
+func _build_staged(index: int) -> Array:
+	var lp := _room_plan(index)
+	var room: Room = await Room.build_staged(world, lp[0], lp[2])
+	return [room, lp]
+
+
+func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 	_room_index = index
 	_boss_adds_paid = 0
 	if hud != null:
@@ -5954,24 +6051,12 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	hud.set_timer(_hourglass_left if spawn_enemies and curses.has("hourglass") else -1.0)
 	# Version 425 (re-review of v420, fix 8): each combat room takes one of three plans (an
 	# open hall, an aisle of low walls, a shrine in the middle), so a floor's rooms differ.
-	var lay: Array = _run[index]
-	var plan := ""
-	if not _in_boss_room() and ftue_room() >= 99:
-		# (v507, review of 499 fix 8: each place its own three plans, a pit, a chasm or a ring)
-		var plans := Room.plan_set()
-		plan = Room.plan_for(index, floor_num)   # (v631: rooms 2 and 4 are the place's own, PlacePlans)
-		if plan == "shrine" and state == State.TITLE:
-			plan = plans[(index + floor_num + 1) % plans.size()]   # (v549: the title hero stands where the shrine's piece would hide him)
-		elif state == State.TITLE and PlacePlans.has_dais(plan):
-			plan = Room.plan_for(index + 1, floor_num)   # (v649: nor a place's own dais room; the next room's plan)
-		lay = Room.plan_layout(lay, plan)
-	elif not _in_boss_room() and ftue_room() == 2:
-		# Version 549 (review of 539, fix 7, "floor 1, the floor every player sees first, has
-		# no standing centre piece"): the tutorial's second room is built round the King's
-		# empty throne on its altar (the shrine plan only takes a free 3 x 3 in the middle).
-		plan = "shrine"
-		lay = Room.plan_layout(lay, plan)
-	var room := Room.build(world, lay, "Boss" if _in_boss_room() else str(index + 1))
+	# (fix 2: a room change hands over a room already built a part a frame, with its plan)
+	var built: Room = pre[0] if pre.size() == 2 and is_instance_valid(pre[0]) and pre[0] == Room.current else null
+	var lp: Array = pre[1] if built != null else _room_plan(index)
+	var lay: Array = lp[0]
+	var plan: String = lp[1]
+	var room: Room = built if built != null else Room.build(world, lay, lp[2])
 	if (plan == "hall" or plan == "ring") and state != State.TITLE:
 		room.hall_seal()   # (v427: the open hall's floor seal; not under the title hero)
 	if event != "" and Floors.frostfall():
@@ -6233,6 +6318,7 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 		_use_dive()
 	_checkpoint()
 	note_spot()
+	_place_t = 1.0   # (the crash note's "In play", a second into the room)
 
 
 ## Saves the run as it is at the start of this room (or of the next floor, after a boss),
@@ -6997,6 +7083,7 @@ func _next_wave() -> void:
 	_waves_left -= 1
 	_wave_pending = false
 	hud.set_wave(wave, _wave_total)
+	_note_place()
 
 
 ## Free floor spots at least 4.5 away from the hero, spread around the room.

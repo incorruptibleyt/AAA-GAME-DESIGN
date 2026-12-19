@@ -367,6 +367,12 @@ static var _crumb_from := 0.0
 static var _crumb_done := true
 static var _crumb_away := -1.0
 static var _crumb_screen := "TITLE"
+## Dec 19 2026 (80-critic review, fix 2: "the Nokia's crash notes all say 'room change: first
+## frame', but nothing updates the note once the fight starts, so those may be mid-fight
+## closes"): where in the fight the game is (floor, room, wave, memory), set by the game every
+## wave and every 20 s of play. A change is written even after the first two minutes.
+static var _crumb_place := ""
+static var _crumb_place_t := 0.0
 static var _frames := 0
 static var _longest_ms := 0
 var _crumb_thread: Thread
@@ -380,6 +386,13 @@ func _crumbs_wanted() -> bool:
 
 ## The step the game is in now (Game.loading: "loading 3/44", "room change to 2: building";
 ## "" = that step finished).
+static func place(text: String) -> void:
+	_crumb_lock.lock()
+	_crumb_place = text
+	_crumb_place_t = Time.get_ticks_msec() / 1000.0
+	_crumb_lock.unlock()
+
+
 static func crumb(step: String) -> void:
 	_crumb_lock.lock()
 	if step == "":
@@ -401,6 +414,7 @@ func _crumb_loop() -> void:
 	var seen := -1
 	var stuck := 0
 	var quiet := false
+	var place_seen := ""
 	while not _crumb_quit:
 		for i in 4:
 			if _crumb_quit:
@@ -415,17 +429,22 @@ func _crumb_loop() -> void:
 		var away := _crumb_away
 		var screen := _crumb_screen
 		var longest := _longest_ms
+		var where := _crumb_place
+		var where_t := _crumb_place_t
 		_crumb_lock.unlock()
 		stuck = stuck + 1 if f == seen else 0
 		seen = f
 		var busy := not done or stuck > 0
+		var in_play := "" if where == "" else " In play: %s (at %.0f s)." % [where, where_t]
 		if now > CRUMB_SECS and not busy:
-			if not quiet:
+			if not quiet or where != place_seen:
 				quiet = true
-				_crumb_write(_crumb_text(now, step, from, done, away, screen, longest, stuck) + " Notes paused (they resume while a step runs).")
+				place_seen = where
+				_crumb_write(_crumb_text(now, step, from, done, away, screen, longest, stuck) + in_play + " Notes paused (they resume while a step runs).")
 			continue
 		quiet = false
-		_crumb_write(_crumb_text(now, step, from, done, away, screen, longest, stuck))
+		place_seen = where
+		_crumb_write(_crumb_text(now, step, from, done, away, screen, longest, stuck) + in_play)
 
 
 static func _crumb_text(now: float, step: String, from: float, done: bool, away: float, screen: String, longest: int, stuck: int) -> String:
