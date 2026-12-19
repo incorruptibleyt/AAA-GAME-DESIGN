@@ -21,10 +21,10 @@ const BANDS := [[0, 700], [701, 1100], [1101, 99999]]
 ## (an offer said "Buy it once, keep it for good." whatever it sold).
 const SAYS := {
 	"toxic": "A dark hazmat suit splashed with violet and lime.",
-	"prism": "Black cloth lit with pale prism light. Bram also gets a helmet crest.",
+	"prism": "Black with pale prism light. Bram gets a crest.",
 	"abyssal": "Deep-sea green with a glowing green print.",
 	"tidecaller": "Scallop-shell pauldrons and sea coral growing up your back.",
-	"sunforged": "Molten orange and gold with its own print. Bram also gets a helmet crest.",
+	"sunforged": "Molten orange and gold. Bram gets a crest.",
 	"plaguebone": "Swamp green and sickly yellow with its own print.",
 	"nightbloom": "Leaf green with glowing violet in its print.",
 	"antlers": "Great branching antlers.",
