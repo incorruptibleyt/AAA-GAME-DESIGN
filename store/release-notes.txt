@@ -1,11 +1,11 @@
 What's new
-- 8 new Armory upgrades, from 500 to 30,000 coins.
-- Prizes for first reaching floors 12, 15, 20, 25 and 30.
+- Your chain now carries from room to room. A hit costs some.
+- New Pact cards: more of one card type, none of another.
+- Rooms come in a new order each run.
+- 8 new Armory upgrades, 500 to 30,000 coins.
+- Prizes for first reaching floors 12, 15, 20, 25, 30.
 - Legend Vault looks now cost 15,000 to 250,000.
 - Crypt Race works again.
-- PLAY after Boss Rush or the Weekly Crypt starts a normal run.
-- Hollis is fair on bosses; Boss Rush bosses have less health.
-- The Daily Crypt is the same for everyone.
+- Fairer Boss Rush and Daily Crypt.
 - Big text grows the small text everywhere.
-- New boss faces for floors 6-10.
-- Smoother room changes on small phones.
+- New boss faces, smoother room changes.

@@ -140,11 +140,29 @@ var _race_skill := ""
 var _race_lose := false
 var _race_down := false
 var _race_wins := 0
+var _dealt_said := ""
 var _race_count := 0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if "pacttest" in OS.get_cmdline_user_args():
+		# Dec 19 2026 (80-critic review fix 4): 3,000 picks of three on floor 3, without a Pact
+		# and with each one: how often each family comes, and how often a Pact is offered.
+		Game.floor_num = 3
+		Game.first_run = false
+		for pact in ["", "pact_flame", "pact_frost", "pact_shot", "pact_bone"]:
+			var taken := {} if pact == "" else {pact: 1}
+			var fam := {}
+			var pacts := 0
+			for i in 3000:
+				for u: Dictionary in Upgrades.roll(taken, 3):
+					fam[u.family] = int(fam.get(u.family, 0)) + 1
+					if u.has("pact"):
+						pacts += 1
+			print("[pacttest] %s: families %s, pacts offered %d" % [pact if pact != "" else "none", fam, pacts])
+		get_tree().quit()
+		return
 	if "wordcheck" in OS.get_cmdline_user_args():
 		# Version 675: the word robot (word_check.gd) only, then quit (1 if anything failed).
 		await get_tree().create_timer(0.5).timeout
@@ -835,6 +853,10 @@ func _process(delta: float) -> void:
 				Game._on_reroll()
 				print("[autoplay] rerolled: %s" % ", ".join(Game._choices.map(func(u): return u.title)))
 				Game.hud._cards_age = 0.45
+			var dealt := ", ".join(Game._choices.map(func(u): return "%s (%s)" % [u.title, u.family]))
+			if dealt != _dealt_said:
+				_dealt_said = dealt
+				print("[autoplay] cards: %s" % dealt)
 			Game.hud._on_card(0)
 		Game.State.VICTORY when Game._free_end and _end_back:
 			if Game._state_time > 2.5:

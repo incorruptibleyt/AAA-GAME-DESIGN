@@ -108,6 +108,13 @@ const LIST := [
 	{"id": "last_stand", "vault": true, "family": "bone", "rarity": "rare", "title": "Last Stand", "text": "+{0}% damage under {1}% health", "n": [40, 30], "max": 1},
 	{"id": "blood_rush", "vault": true, "family": "bone", "rarity": "rare", "title": "Blood Rush", "text": "Kills at a full Chain heal you", "max": 1},
 	{"id": "chain_echo", "vault": true, "family": "bolt", "rarity": "epic", "title": "Chain Echo", "text": "Lost Chains keep half their power", "max": 1},
+	# Dec 19 2026 (80-critic review, fix 4 "runs that differ": "no banish, no build-defining
+	# pick; every run is the same pile"): a Pact, one a run, from floor 2: twice the cards of
+	# one family and none of another, for the rest of the run (Upgrades.roll, family_left).
+	{"id": "pact_flame", "family": "flame", "rarity": "rare", "title": "Flame Pact", "text": "More Flame cards, no Frost cards", "max": 1, "pact": ["flame", "frost"]},
+	{"id": "pact_frost", "family": "frost", "rarity": "rare", "title": "Frost Pact", "text": "More Frost cards, no Flame cards", "max": 1, "pact": ["frost", "flame"]},
+	{"id": "pact_shot", "family": "bolt", "rarity": "rare", "title": "Shot Pact", "text": "More Shot cards, no Bone cards", "max": 1, "pact": ["bolt", "bone"]},
+	{"id": "pact_bone", "family": "bone", "rarity": "rare", "title": "Bone Pact", "text": "More Bone cards, no Shot cards", "max": 1, "pact": ["bone", "bolt"]},
 ]
 
 const SYNERGIES := [
@@ -372,8 +379,9 @@ static func roll(taken: Dictionary, count := 3, finish_synergy := false, family 
 			out.append(s)
 			break
 	var pool := []
+	var pact := pact_of(taken)
 	for u in LIST:
-		if taken.get(u.id, 0) < u.max and (not u.has("needs") or taken.has(u.needs)) and fits_hero(u) and unlocked(u):
+		if taken.get(u.id, 0) < u.max and (not u.has("needs") or taken.has(u.needs)) and fits_hero(u) and unlocked(u) and pact_allows(u, pact):
 			pool.append(u)
 	if better:
 		var rarer := pool.filter(func(u): return u.rarity != "common")
@@ -403,9 +411,11 @@ static func roll(taken: Dictionary, count := 3, finish_synergy := false, family 
 			var same := pool.filter(func(x): return x.family == family)
 			if not same.is_empty():
 				from = same
-		var u := _weighted(from, rng)
+		var u := _weighted(from, rng, pact)
 		out.append(u)
 		pool.erase(u)
+		if u.has("pact"):
+			pool = pool.filter(func(x: Dictionary) -> bool: return not x.has("pact"))   # (one Pact a pick)
 	var deep := ENDLESS.filter(func(e: Dictionary) -> bool: return taken.get(e.id, 0) < int(e.max) and not out.has(e))
 	while out.size() < count and not deep.is_empty():
 		var e: Dictionary = deep[(rng.randi() if rng else randi()) % deep.size()]
@@ -427,19 +437,45 @@ static func _deep_base(h: Hero, stat: String) -> float:
 static func family_left(taken: Dictionary, family: String) -> int:
 	var n := 0
 	for u in LIST:
-		if u.family == family and taken.get(u.id, 0) < u.max and (not u.has("needs") or taken.has(u.needs)) and fits_hero(u) and unlocked(u):
+		if u.family == family and taken.get(u.id, 0) < u.max and (not u.has("needs") or taken.has(u.needs)) and fits_hero(u) and unlocked(u) \
+				and pact_allows(u, pact_of(taken)) and not u.has("pact"):
 			n += 1
 	return n
 
 
-## One blessing from `pool`, rarer ones less likely.
-static func _weighted(pool: Array, rng: RandomNumberGenerator = null) -> Dictionary:
+## Fix 4 (Dec 19): the Pact taken this run, [twice family, no family], or [].
+static func pact_of(taken: Dictionary) -> Array:
+	for u: Dictionary in LIST:
+		if u.has("pact") and taken.has(u.id):
+			return u.pact
+	return []
+
+
+## A card a Pact still lets come: none of its banned family, no second Pact, and the Pacts
+## themselves only from floor 2, outside the tutorial and the Crypt Race.
+static func pact_allows(u: Dictionary, pact: Array) -> bool:
+	if u.has("pact"):
+		return pact.is_empty() and Game.floor_num >= 2 and not Game.first_run and not Game.race
+	return pact.is_empty() or str(u.family) != str(pact[1])
+
+
+static func _weight(u: Dictionary, pact: Array) -> int:
+	var w := int(RARITIES[u.rarity].weight)
+	if u.has("pact"):
+		return maxi(1, w / 6)   # (about 6 picks in 100 offer one: about half the runs from floor 2 meet a Pact)
+	if not pact.is_empty() and str(u.family) == str(pact[0]):
+		w *= 2
+	return w
+
+
+## One blessing from `pool`, rarer ones less likely (and, with a Pact, its family twice as likely).
+static func _weighted(pool: Array, rng: RandomNumberGenerator = null, pact: Array = []) -> Dictionary:
 	var total := 0
 	for u in pool:
-		total += RARITIES[u.rarity].weight
-	var r := (rng.randi() if rng else randi()) % total
+		total += _weight(u, pact)
+	var r := (rng.randi() if rng else randi()) % maxi(1, total)
 	for u in pool:
-		r -= RARITIES[u.rarity].weight
+		r -= _weight(u, pact)
 		if r < 0:
 			return u
 	return pool[0]

@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19d"
+const BUILD := "2026-12-19e"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -958,15 +958,41 @@ func _chain_target_up() -> bool:
 ## A new room starts the chain again from x1.0, quietly: the last room's chain ended with
 ## its last kill, not with a slip (it used to run out under the door's light and flash
 ## CHAIN BROKEN as the next room opened).
-func _chain_new_room() -> void:
+## 80-critic review fix 4 (Dec 19, "the game is called Bone Chain but the chain restarts every
+## room and nothing but the clock can break it"): through a floor the chain now comes along
+## into the next room (its clock waits until there is something to hit, then starts full), and
+## a hit taken costs a third of it (chain_hit). A new floor, a run's start, the tutorial and
+## the Crypt Race still start at x1.0, and so does a boss room (bosses already fall fast).
+func _chain_new_room(index := 0) -> void:
 	_combo = 0
-	_combo_left = 0.0
 	_boss_chunk = 0.0
 	_chain_held = false
 	_top_chain_t = 0.0
+	if index > 0 and index < _run.size() - 1 and chain > 1.01 and not first_run and not race and state != State.TITLE:
+		_combo_left = chain_time()
+		_chain_held = true   # (waits for the first skeleton that can be hit, then refills)
+		hud.show_chain(chain)
+		print("[chain] carried into room %d at x%.1f" % [index + 1, chain])
+		return
+	_combo_left = 0.0
 	if chain > 1.01:
 		chain = 1.0
 		hud.show_chain(1.0)
+
+
+## Fix 4: a hit on the hero costs the chain a third of what it has over x1.0 (at least 0.2);
+## down to x1.0 it breaks.
+func chain_hit() -> void:
+	if state != State.PLAYING or chain <= 1.01 or first_run:
+		return
+	var was := chain
+	chain = maxf(1.0, chain - maxf(0.2, (chain - 1.0) / 3.0))
+	if chain <= 1.01:
+		chain = was   # (_break_chain shows the break from where it was)
+		_break_chain()
+		return
+	hud.show_chain(chain)
+	hud.callout_at_hero("CHAIN -%.1f" % (was - chain), Color(1, 0.55, 0.45), false)
 
 
 ## Ends the chain. The spine shatters on screen if it had got anywhere.
@@ -4056,9 +4082,20 @@ func hit_stop(seconds: float) -> void:
 var _seen_rooms: Array = []
 
 
+## Fix 4 (Dec 19, "every floor of a place lays its rooms out in the same order"): the order
+## of a floor's room plans (Room.plan_for) is shuffled by this, new each run and floor; the
+## same for everyone in the Daily, the Weekly and the Race. 0 = the old fixed order.
+var _plan_seed := 0
+
 func _build_run() -> void:
 	_run.clear()
 	_run_ids.clear()
+	if first_run:
+		_plan_seed = 0
+	elif daily or race or weekly:
+		_plan_seed = Curses.daily_rng(300 + floor_num, _daily_date).randi() | 1
+	else:
+		_plan_seed = randi() | 1
 	if event == "hunt":
 		floor_num = int(Events.tiers()[event_tier - 1].floor)
 		_run.append(Layouts.BOSS)
@@ -4593,6 +4630,8 @@ func _reset_report() -> void:
 
 
 func report_damage(amount: float) -> void:
+	if amount > 0.0:
+		chain_hit()   # (fix 4: a hit costs some of the chain)
 	if _rep.is_empty() or amount <= 0.0:
 		return
 	var src := hit_source if hit_source != "" else "Other"
@@ -6084,7 +6123,7 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 	if hud != null:
 		hud.hero_quiet()   # (Dec 17: no bubble carried into a new room)
 	_room_serial += 1
-	_chain_new_room()
+	_chain_new_room(index)
 	if spawn_enemies and hero and hero.perks.has("opening_volley"):
 		hero.special_charge = 1.0   # Opening Volley (a Vault card, v219)
 	elif spawn_enemies and hero and float(_armory_bonus.get("ready_special", 0.0)) > 0.0:
@@ -6409,6 +6448,7 @@ func _checkpoint(next_floor := false, loop_end := false) -> void:
 		"event": event, "event_id": str(Events.current().get("id", "")) if event != "" else "",
 		"light": light,   # round-6 fix 6
 		"start_floor": start_floor,   # (fix 3, Dec 19: Curse Rank counts only runs from floor 1)
+		"plan_seed": _plan_seed,   # (fix 4: this floor's room plans, in their shuffled order)
 		# version 211: the softer floor 2 after the tutorial, and its gifts' banner, survive CONTINUE
 		"after_tutorial": _after_tutorial, "gifts": _gift_names.duplicate(),
 		# hard-pass fix 3a: saved at a floor's end (nothing in it to play again), not inside one
@@ -6551,6 +6591,7 @@ func _continue_run() -> void:
 	var rooms: Array = s.get("rooms", [])
 	if rooms.size() == EASY_ROOMS + MEDIUM_ROOMS + HARD_ROOMS + 1 and int(s.room) < rooms.size():
 		_run = rooms.duplicate(true)
+		_plan_seed = int(s.get("plan_seed", 0))
 	else:
 		_build_run()
 	if s.get("loop_end", false):
@@ -6958,7 +6999,7 @@ func on_enemy_died(e: Enemy) -> void:
 	# (round-4 fix 1: the line comes with the first step up, not at x1.5, and says the new
 	# rule; "chain" was its old key, so players who had it see the new line once too)
 	if chain > 1.05 and chain_unlocked():
-		_teach("chain_keep", "CHAIN: kills grow it. Keep hitting or it breaks!")
+		_teach("chain_carry", "CHAIN: kills grow it, it carries on. A hit costs some!")   # (fix 4: a new key, so everyone hears the new rule once)
 	if chain >= 1.5 and chain_unlocked():
 		if first_run and not _chain_shown:
 			_chain_moment()

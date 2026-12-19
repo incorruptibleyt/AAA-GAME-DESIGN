@@ -2951,6 +2951,15 @@ static func plan_for(index: int, floor_num: int) -> String:
 	var order := [set[floor_num % set.size()], own[0], set[(floor_num + 1) % set.size()], own[1], set[(floor_num + 2) % set.size()]]
 	if big.size() >= 3:
 		order = [big[0], own[0], big[1], own[1], big[2]]
+	# (80-critic review fix 4, Dec 19: the five plans come in a new order each run and floor)
+	if Game._plan_seed != 0 and Game.state != Game.State.TITLE:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = Game._plan_seed + floor_num * 7919
+		for i in range(order.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var t = order[i]
+			order[i] = order[j]
+			order[j] = t
 	return order[index % order.size()]
 
 
