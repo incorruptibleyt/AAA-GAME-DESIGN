@@ -32,16 +32,16 @@ const LIST := [
 	{"id": "crit", "family": "bolt", "rarity": "common", "title": "Keen Eye", "text": "+{0}% chance of a critical hit", "n": [15], "max": 3},
 	{"id": "multishot", "family": "bolt", "rarity": "rare", "title": "Twin Shots", "text": "+{0} shot ahead, +{1}% damage", "n": [1, 40], "max": 3},
 	{"id": "rear", "family": "bolt", "rarity": "rare", "title": "Eyes in the Back", "text": "+{0} shot behind you", "n": [1], "max": 1},
-	{"id": "pierce", "family": "bolt", "rarity": "rare", "title": "Piercing Shot", "text": "Shots go through {0} more foe", "n": [1], "max": 2},
+	{"id": "pierce", "family": "bolt", "rarity": "rare", "title": "Piercing Shot", "text": "Shots go through {0} more enemy", "n": [1], "max": 2},
 	{"id": "diagonal", "family": "bolt", "rarity": "epic", "title": "Fan of Shots", "text": "+{0} shots out at an angle", "n": [2], "max": 2},
-	{"id": "fire", "family": "flame", "rarity": "rare", "title": "Fire Shots", "text": "Hits set foes on fire", "max": 2},
+	{"id": "fire", "family": "flame", "rarity": "rare", "title": "Fire Shots", "text": "Hits set enemies on fire", "max": 2},
 	# Version 307 (player panel fix 2): Kindling, Frostbite and Deep Freeze were number cards
 	# (fire twice as hot, chill twice as long, +30% damage); now each changes what happens.
-	{"id": "kindling", "family": "flame", "rarity": "common", "title": "Kindling", "text": "Burning foes leave fire behind", "max": 1, "needs": "fire"},
-	{"id": "pyre", "family": "flame", "rarity": "epic", "title": "Pyre", "text": "Burning foes explode on death", "max": 1, "needs": "fire"},
-	{"id": "frost", "family": "frost", "rarity": "rare", "title": "Frost Shots", "text": "Hits chill foes, slowing them", "max": 1},
-	{"id": "frostbite", "family": "frost", "rarity": "common", "title": "Frostbite", "text": "{0} hits freeze a chilled foe", "n": [3], "max": 1, "needs": "frost"},
-	{"id": "deepfreeze", "family": "frost", "rarity": "rare", "title": "Deep Freeze", "text": "Chilled foes under {0}% health shatter", "n": [20], "max": 1, "needs": "frost"},
+	{"id": "kindling", "family": "flame", "rarity": "common", "title": "Kindling", "text": "Burning enemies leave fire behind", "max": 1, "needs": "fire"},
+	{"id": "pyre", "family": "flame", "rarity": "epic", "title": "Pyre", "text": "Burning enemies explode on death", "max": 1, "needs": "fire"},
+	{"id": "frost", "family": "frost", "rarity": "rare", "title": "Frost Shots", "text": "Hits chill enemies, slowing them", "max": 1},
+	{"id": "frostbite", "family": "frost", "rarity": "common", "title": "Frostbite", "text": "{0} hits freeze a chilled enemy", "n": [3], "max": 1, "needs": "frost"},
+	{"id": "deepfreeze", "family": "frost", "rarity": "rare", "title": "Deep Freeze", "text": "Chilled enemies below {0}% shatter", "n": [20], "max": 1, "needs": "frost"},
 	{"id": "vitality", "family": "bone", "rarity": "common", "title": "Vitality", "text": "+{0} max health and heal {0}", "n": [30], "max": 12},
 	{"id": "boots", "family": "bone", "rarity": "common", "title": "Swift Boots", "text": "+{0}% move speed, dash back sooner", "n": [12], "max": 3},
 	{"id": "magnet", "family": "bone", "rarity": "common", "title": "Treasure Magnet", "text": "Hearts fly to you, heal {0}% more", "n": [30], "max": 1},
@@ -55,11 +55,11 @@ const LIST := [
 	# the Barbarian's axes, which already come back off walls, have no use for it, and
 	# hard-pass fix 2: nor the Warden, whose lash never flies to a wall).
 	{"id": "bounce", "heroes": ["rogue", "mage"], "family": "bolt", "rarity": "rare", "title": "Bouncing Shots", "text": "Shots bounce off walls once", "max": 1},
-	{"id": "spark", "family": "bolt", "rarity": "rare", "title": "Static Shots", "text": "Hits spark to the nearest foe", "max": 2},
+	{"id": "spark", "family": "bolt", "rarity": "rare", "title": "Static Shots", "text": "Hits spark to the nearest enemy", "max": 2},
 	{"id": "orbit", "family": "bone", "rarity": "rare", "title": "Spinning Bones", "text": "Two bone blades circle you", "max": 2},
 	{"id": "blaze_dash", "family": "flame", "rarity": "rare", "title": "Blazing Dash", "text": "Your dash leaves a trail of fire", "max": 1},
-	{"id": "phantom", "family": "bone", "rarity": "rare", "title": "Phantom Dash", "text": "Dash through foes to cut them", "max": 1},
-	{"id": "cold_snap", "family": "frost", "rarity": "rare", "title": "Cold Snap", "text": "Your special freezes foes nearby", "max": 1},
+	{"id": "phantom", "family": "bone", "rarity": "rare", "title": "Phantom Dash", "text": "Your dash cuts enemies", "max": 1},
+	{"id": "cold_snap", "family": "frost", "rarity": "rare", "title": "Cold Snap", "text": "Your special freezes enemies nearby", "max": 1},
 	# Round-2 review fix 5 ("blessings that feed the chain and the dash"): the dash feeds the
 	# Chain, and the Chain feeds the dash (Game.perfect_dodge, Game.on_enemy_killed).
 	{"id": "chain_step", "family": "bone", "rarity": "rare", "title": "Chain Step", "text": "Perfect dashes give +{0} more Chain", "n": [0.5], "max": 2},
@@ -69,14 +69,14 @@ const LIST := [
 	# Swing, Bloodlust, Heavy Axes, Volatile Orbs, Arcane Flow). Now each one changes how that
 	# hero's own attack works (see hero.gd and projectile.gd).
 	{"id": "shadowstep", "hero": "rogue", "family": "bone", "rarity": "rare", "title": "Shadow Step", "text": "Dash leaves a knife-throwing shadow", "max": 1},
-	{"id": "ricochet", "hero": "rogue", "family": "bolt", "rarity": "rare", "title": "Ricochet", "text": "Your shots hop on to {0} more foe", "n": [1], "max": 2},
+	{"id": "ricochet", "hero": "rogue", "family": "bolt", "rarity": "rare", "title": "Ricochet", "text": "Your shots hop on to {0} more enemy", "n": [1], "max": 2},
 	{"id": "quiver", "hero": "rogue", "family": "bolt", "rarity": "epic", "title": "Shadow Quiver", "text": "Volley knives fly back and cut", "max": 1},
 	{"id": "riposte", "hero": "knight", "family": "bone", "rarity": "rare", "title": "Riposte", "text": "Blocking throws a sword wave", "max": 1},
 	{"id": "cutting_wind", "hero": "knight", "family": "bolt", "rarity": "common", "title": "Cutting Wind", "text": "Each swing throws a wide wave too", "max": 1},
 	{"id": "aftershock", "hero": "knight", "family": "bone", "rarity": "epic", "title": "Aftershock", "text": "Shield Slam hits twice, wider", "max": 1},
 	{"id": "thunder_catch", "hero": "barbarian", "family": "bone", "rarity": "rare", "title": "Thunder Catch", "text": "Catching an axe slams the ground", "max": 1},
 	{"id": "buzzsaw", "hero": "barbarian", "family": "bolt", "rarity": "common", "title": "Buzzsaw", "text": "Axes spin far out, then return", "max": 1},
-	{"id": "whirl", "hero": "barbarian", "family": "bolt", "rarity": "epic", "title": "Endless Whirl", "text": "Longer Whirlwind that pulls foes in", "max": 1},
+	{"id": "whirl", "hero": "barbarian", "family": "bolt", "rarity": "epic", "title": "Endless Whirl", "text": "Longer Whirlwind pulls enemies in", "max": 1},
 	{"id": "burning_ground", "hero": "mage", "family": "flame", "rarity": "rare", "title": "Burning Ground", "text": "Charged orbs leave a pool of fire", "max": 1},
 	{"id": "frost_orbit", "hero": "mage", "family": "frost", "rarity": "common", "title": "Frost Orbit", "text": "Ice orbs circle you as you move", "max": 1},
 	{"id": "meteors", "hero": "mage", "family": "flame", "rarity": "epic", "title": "Meteor Storm", "text": "Meteors leave burning craters", "max": 1},
@@ -94,12 +94,12 @@ const LIST := [
 	{"id": "hearth", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Hearthkeeper", "text": "Bigger fires that heal you", "max": 1},
 	{"id": "furs", "event": "frostfall", "family": "yule", "rarity": "common", "title": "Thick Furs", "text": "The cold builds {0}% slower", "n": [40], "max": 2},
 	{"id": "gifthunter", "event": "frostfall", "family": "yule", "rarity": "rare", "title": "Gift Hunter", "text": "Gift thieves never get away", "max": 1},
-	{"id": "winters_heart", "event": "frostfall", "family": "yule", "rarity": "epic", "title": "Winter's Heart", "text": "Never cold; Blizzards chill foes", "max": 1},
+	{"id": "winters_heart", "event": "frostfall", "family": "yule", "rarity": "epic", "title": "Winter's Heart", "text": "Blizzards chill enemies, not you", "max": 1},
 	# Vault blessings: bought once with coins in the Armory, then they can turn up in runs.
 	{"id": "siphon", "vault": true, "family": "bone", "rarity": "rare", "title": "Soul Siphon", "text": "Perfect dashes heal {0}, {1}% a room max", "badge": "Perfect dashes heal {0}", "n": [10, 12], "max": 2},
-	{"id": "frozen_ground", "vault": true, "family": "frost", "rarity": "rare", "title": "Frozen Ground", "text": "Perfect dashes chill foes nearby", "max": 1},
+	{"id": "frozen_ground", "vault": true, "family": "frost", "rarity": "rare", "title": "Frozen Ground", "text": "Perfect dashes chill enemies", "max": 1},
 	{"id": "executioner", "vault": true, "family": "bolt", "rarity": "rare", "title": "Executioner", "text": "Foes under {1}% health take +{0}%", "n": [50, 30], "max": 1},
-	{"id": "flashfire", "vault": true, "family": "flame", "rarity": "rare", "title": "Flashfire", "text": "Critical hits set foes on fire", "max": 1},
+	{"id": "flashfire", "vault": true, "family": "flame", "rarity": "rare", "title": "Flashfire", "text": "Critical hits set enemies on fire", "max": 1},
 	{"id": "splinters", "vault": true, "family": "bone", "rarity": "epic", "title": "Bone Splinters", "text": "Kills burst into {0} bone shards", "n": [3], "max": 1},
 	{"id": "overcharge", "vault": true, "family": "bolt", "rarity": "epic", "title": "Overcharge", "text": "+{0}% damage at Chain x{1} or more", "n": [25, 2], "max": 1},
 	# Version 219 (review 4 fix 29): more Vault cards that change how a run plays, so coins
@@ -118,16 +118,16 @@ const LIST := [
 ]
 
 const SYNERGIES := [
-	{"id": "shatter", "family": "frost", "rarity": "synergy", "title": "Shatter", "text": "Chilled foes burst when they die", "max": 1, "parts": ["fire", "frost"]},
+	{"id": "shatter", "family": "frost", "rarity": "synergy", "title": "Shatter", "text": "Chilled enemies burst when they die", "max": 1, "parts": ["fire", "frost"]},
 	{"id": "bonestorm", "family": "bolt", "rarity": "synergy", "title": "Bone Storm", "text": "A ring of shards every {0} volleys", "n": [3], "max": 1, "parts": ["diagonal", "pierce"]},
 	{"id": "ossuary", "family": "bone", "rarity": "synergy", "title": "Ossuary", "text": "Reaching Chain x{0} refills your Ward", "n": [2], "max": 1, "parts": ["ward", "vitality"]},
-	{"id": "wildfire", "family": "flame", "rarity": "synergy", "title": "Wildfire", "text": "Fire spreads from foe to foe", "max": 1, "parts": ["fire", "multishot"]},
-	{"id": "glacier", "family": "frost", "rarity": "synergy", "title": "Glacier", "text": "Blocking freezes foes nearby", "max": 1, "parts": ["frost", "ward"]},
-	{"id": "deadeye", "family": "bolt", "rarity": "synergy", "title": "Deadeye", "text": "Critical hits go through every foe", "max": 1, "parts": ["crit", "pierce"]},
+	{"id": "wildfire", "family": "flame", "rarity": "synergy", "title": "Wildfire", "text": "Fire spreads from enemy to enemy", "max": 1, "parts": ["fire", "multishot"]},
+	{"id": "glacier", "family": "frost", "rarity": "synergy", "title": "Glacier", "text": "Blocking freezes enemies nearby", "max": 1, "parts": ["frost", "ward"]},
+	{"id": "deadeye", "family": "bolt", "rarity": "synergy", "title": "Deadeye", "text": "Critical hits pierce every enemy", "max": 1, "parts": ["crit", "pierce"]},
 	# Version 308 (player panel fix 2, part 2): pairs made from version 307's new cards.
-	{"id": "thunder_bones", "family": "bolt", "rarity": "synergy", "title": "Thunder Bones", "text": "Your spinning bones zap foes", "max": 1, "parts": ["spark", "orbit"]},
-	{"id": "frost_ghost", "family": "frost", "rarity": "synergy", "title": "Frost Ghost", "text": "Dashing through foes freezes them", "max": 1, "parts": ["phantom", "cold_snap"]},
-	{"id": "storm_bounce", "family": "bolt", "rarity": "synergy", "title": "Storm Bounce", "text": "Each wall bounce zaps foes nearby", "max": 1, "parts": ["bounce", "spark"]},
+	{"id": "thunder_bones", "family": "bolt", "rarity": "synergy", "title": "Thunder Bones", "text": "Your spinning bones zap enemies", "max": 1, "parts": ["spark", "orbit"]},
+	{"id": "frost_ghost", "family": "frost", "rarity": "synergy", "title": "Frost Ghost", "text": "Dashes freeze enemies you pass", "max": 1, "parts": ["phantom", "cold_snap"]},
+	{"id": "storm_bounce", "family": "bolt", "rarity": "synergy", "title": "Storm Bounce", "text": "Wall bounces zap nearby enemies", "max": 1, "parts": ["bounce", "spark"]},
 ]
 
 
@@ -155,7 +155,7 @@ const ENDLESS := [
 	# Version 219 (review 4 fix 30): deep cards with a choice in them. Three of these are
 	# dealt at random once the blessings run out (they were the same three every time).
 	{"id": "deep_glass", "family": "bolt", "rarity": "common", "title": "Glass Edge", "text": "+{0}% damage, but -{1}% max health", "n": [15, 6], "max": 5, "endless": true},
-	{"id": "deep_pierce", "family": "bolt", "rarity": "common", "title": "Deep Pierce", "text": "Shots go through {0} more foe", "n": [1], "max": 3, "endless": true},
+	{"id": "deep_pierce", "family": "bolt", "rarity": "common", "title": "Deep Pierce", "text": "Shots go through {0} more enemy", "n": [1], "max": 3, "endless": true},
 	{"id": "deep_ward", "family": "bone", "rarity": "common", "title": "Deep Ward", "text": "Block {0} more hit in every room", "n": [1], "max": 3, "endless": true},
 	{"id": "deep_steady", "family": "bone", "rarity": "common", "title": "Steady Chain", "text": "Your Chain lasts {0}% longer", "n": [10], "max": 5, "endless": true},
 	{"id": "deep_stride", "family": "bone", "rarity": "common", "title": "Deep Stride", "text": "+{0}% move speed, but -{1}% damage", "n": [8, 4], "max": 4, "endless": true},

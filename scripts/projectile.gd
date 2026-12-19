@@ -176,7 +176,7 @@ static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd
 		tint = ShotLook.floor_safe(tint)   # (v725: off the floor's own colour)
 	# (Round-2 review fix 5: from Chain x2 a hero's shot flies with a burning wake)
 	var hot := ChainSpine.tier(Game.chain) if hero_shot and style != "volley" else 0
-	var key := "h%s|%s|%s|%.3f|%d" % [style, col.to_html(), tint.to_html(), size, hot] if hero_shot else "u%s|%.3f|%.1f" % [style, size, origin.y]
+	var key := "h%s|%s|%s|%.3f|%d" % [style, col.to_html(), tint.to_html(), size, hot] if hero_shot else "u%s|%.3f|%.1f|%s" % [style, size, origin.y, ShotLook.danger_col().to_html()]   # (fix 6: a colour-blind shot is its own look)
 	if hero_shot and style == "axe" and Game.hero:
 		# (Dec 9: the thrown axe is the one he holds, so a new look's axe is a new shot look)
 		var ha := Game.hero.held_axe()
@@ -203,8 +203,8 @@ static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd
 	if not hero_shot:
 		danger.append(p)
 	p.rotation.y = atan2(-p.dir.x, -p.dir.z)
-	p._col = col if hero_shot else DANGER
-	p._mark_col = ShotLook.hero_sat(tint) if hero_shot else DANGER
+	p._col = col if hero_shot else ShotLook.danger_col()
+	p._mark_col = ShotLook.hero_sat(tint) if hero_shot else ShotLook.danger_col()
 	if fresh:
 		if hero_shot:
 			p._glow = ShotLook.hero(p, style, col, size, origin.y, tint, hot)

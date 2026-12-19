@@ -97,6 +97,33 @@ static func place_shot() -> String:
 ## that throbs, the same pink as every enemy shot.
 static var _danger_edge: ShaderMaterial
 
+## Fix 6 of the 80-critic review (Dec 19, access critic: "Colour-blind changes only the floor
+## warnings; every enemy shot stays pink"): with Colour-blind on, enemy shots, their trails,
+## their floor glow, beam rims and hazard edges take the warnings' colour-blind colour (blue,
+## or amber on the icy and drowned floors), so a shot and the floor warning say the same
+## thing. The Blood Moon's ice rooms keep the pink (warnings there are ice white).
+static var _shown_col := DANGER
+
+static func danger_col() -> Color:
+	if Game.colorblind and not Telegraph._ice():
+		return Telegraph._cb_color()
+	return DANGER
+
+
+## Puts the colour on the shared danger materials (on a Colour-blind switch and each room).
+static func refresh_danger() -> void:
+	var c := danger_col()
+	_shown_col = c
+	var all: Array = _danger_mats.values()
+	all.append(_danger_mat)
+	for m in all:
+		if m is ShaderMaterial:
+			m.set_shader_parameter("col", c)
+			m.set_shader_parameter("glowc", c)
+	for m in [_danger_edge, _rim_mat]:
+		if m != null:
+			m.set_shader_parameter("col", c)
+
 static func danger_edge() -> ShaderMaterial:
 	if _danger_edge == null:
 		var sh := Shader.new()
@@ -114,7 +141,7 @@ void fragment() {
 """
 		_danger_edge = ShaderMaterial.new()
 		_danger_edge.shader = sh
-		_danger_edge.set_shader_parameter("col", DANGER)
+		_danger_edge.set_shader_parameter("col", danger_col())
 	return _danger_edge
 
 
@@ -153,9 +180,10 @@ static func mark_danger(n: Node) -> void:
 ## danger_outline_set (0 hides it; it throbs on its own). `size` is the zone's full width and
 ## depth; `oval` draws an oval instead of a box. Each outline has its own material.
 static func danger_outline(parent: Node3D, size: Vector2, oval := false, width := 0.09, y := 0.05) -> MeshInstance3D:
-	var key := "%s_%.2f_%.2f_%.2f" % ["o" if oval else "r", size.x, size.y, width]
+	var hot := danger_col()   # (fix 6: the colour-blind colour when that is on)
+	var key := "%s_%.2f_%.2f_%.2f_%s" % ["o" if oval else "r", size.x, size.y, width, hot.to_html()]
 	if not _outline_meshes.has(key):
-		_outline_meshes[key] = _outline_mesh(size, oval, width)
+		_outline_meshes[key] = _outline_mesh(size, oval, width, hot)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _outline_meshes[key]
 	var m := StandardMaterial3D.new()
@@ -191,11 +219,11 @@ static func danger_outline_set(mi: MeshInstance3D, a: float) -> void:
 static var _outline_meshes := {}
 
 
-static func _outline_mesh(size: Vector2, oval: bool, width: float) -> ArrayMesh:
+static func _outline_mesh(size: Vector2, oval: bool, width: float, hot := DANGER) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var c := PackedColorArray()
 	var ink := Color(0.08, 0.0, 0.03, 0.85)
-	var pink := Color(DANGER.r * 1.15, DANGER.g * 1.15, DANGER.b * 1.15, 1.0)
+	var pink := Color(hot.r * 1.15, hot.g * 1.15, hot.b * 1.15, 1.0)
 	var hw := size * 0.5
 	# Bands, outside in: dark ink, then the pink line.
 	var bands := [[0.0, width * 0.4, ink], [width * 0.4, width * 1.4, pink]]
@@ -241,7 +269,7 @@ static func danger_mat(style: String) -> ShaderMaterial:
 	if not _danger_mats.has(style):
 		var m := ShaderMaterial.new()
 		m.shader = _danger_shader
-		m.set_shader_parameter("col", DANGER)
+		m.set_shader_parameter("col", danger_col())
 		var sk: String = SKELETON_SHAPE.get(style, style)
 		# v434 (re-review of v428, fix 5): a skeleton's shard or ember is the shared hot
 		# comet now (kind 0), its glow the danger pink; the place's colour is in its trail only.
@@ -249,7 +277,7 @@ static func danger_mat(style: String) -> ShaderMaterial:
 		# same danger language too: its glow is the danger pink (it was the boss's own colour),
 		# and the Colossus's magma, read as orange candy flowers, is the hot comet.
 		m.set_shader_parameter("kind", 0 if sk in ["ice", "moon"] or style in BOSS_COMET else SHOT_KIND[sk])
-		m.set_shader_parameter("glowc", DANGER)
+		m.set_shader_parameter("glowc", danger_col())
 		m.render_priority = 1
 		_danger_mats[style] = m
 	return _danger_mats[style]
@@ -600,7 +628,7 @@ void fragment() {
 """
 	_danger_mat = ShaderMaterial.new()
 	_danger_mat.shader = _danger_shader
-	_danger_mat.set_shader_parameter("col", DANGER)
+	_danger_mat.set_shader_parameter("col", danger_col())
 	_danger_mat.render_priority = 1
 
 
@@ -773,7 +801,7 @@ void fragment() {
 """
 		_rim_mat = ShaderMaterial.new()
 		_rim_mat.shader = sh
-		_rim_mat.set_shader_parameter("col", DANGER)
+		_rim_mat.set_shader_parameter("col", danger_col())
 		_rim_mat.render_priority = -1   # under the beam's own light
 	_shaders()
 	return _put(parent, _flat, _rim_mat, Vector3(width, 1.0, length), pos)
@@ -829,7 +857,8 @@ static func danger(p: Projectile, r: float, height: float, style := "") -> Node3
 	# Archero 2 review, fix 2 ("one hot colour for every enemy shot and warning"): the trail
 	# is the danger pink too, with only a hint of the place's (or the boss's) colour. A green
 	# spore trail on the green grotto, or a teal one in the Drowned Vault, hid the shot.
-	var tail: Color = DANGER.lerp(SHOT_TAIL.get(style, DANGER), TAIL_HINT)
+	var hot_c := danger_col()   # (fix 6: the colour-blind colour when that is on)
+	var tail: Color = hot_c.lerp(SHOT_TAIL.get(style, hot_c), TAIL_HINT)
 	# Version 425 (re-review of v420, fix 6): a skeleton's shot is a small solid thing now, lit
 	# like the room and in the place's own colour, inside a dark shell: an arrow, a shard (bone,
 	# ice, crystal, sand), or a glowing ember. The flat picture with the same pink rim on every
@@ -845,13 +874,13 @@ static func danger(p: Projectile, r: float, height: float, style := "") -> Node3
 		_put(p, _flat, hero_mat(K_TAIL, Color(1.0, 0.72, 0.8, 0.8)), Vector3(r * 1.0, 1.0, r * 6.0), Vector3(0, 0, r * 2.6))   # (fix 2: white-hot pink, was yellow)
 		# (v477, review of 469 fix 8: a boss's fireball glows the danger pink round its head;
 		# an orange glow on the Ember floor's lava turned the whole ball yellow)
-		var hg := Color(DANGER.r, DANGER.g, DANGER.b, 0.55) if style in BOSS_COMET else Color(tail.r, tail.g * 0.8, tail.b, 0.7)
+		var hg := Color(hot_c.r, hot_c.g, hot_c.b, 0.55) if style in BOSS_COMET else Color(tail.r, tail.g * 0.8, tail.b, 0.7)
 		_put(look, _card, hero_mat(K_GLOW, hg, true), Vector3(d * 1.25, d * 1.25, 1.0))
 	else:
 		# a short trail: danger pink at the shot, the place's colour (or the boss's) behind
 		_put(p, _flat, hero_mat(K_TAIL, Color(tail.r, tail.g, tail.b, 0.6)), Vector3(r * 1.7, 1.0, r * 5.0), Vector3(0, 0, r * 3.4))
-		_put(p, _flat, hero_mat(K_TAIL, Color(DANGER.r, DANGER.g, DANGER.b, 0.9)), Vector3(r * 1.3, 1.0, r * 2.8), Vector3(0, 0, r * 1.7))
-	_put(p, _flat, floor_mat(Color(1.0, 0.15, 0.4, 0.55)), Vector3(r * 5.0, 1.0, r * 5.0), Vector3(0, 0.05 - height, 0))
+		_put(p, _flat, hero_mat(K_TAIL, Color(hot_c.r, hot_c.g, hot_c.b, 0.9)), Vector3(r * 1.3, 1.0, r * 2.8), Vector3(0, 0, r * 1.7))
+	_put(p, _flat, floor_mat(Color(1.0, 0.15, 0.4, 0.55) if hot_c == DANGER else Color(hot_c, 0.55)), Vector3(r * 5.0, 1.0, r * 5.0), Vector3(0, 0.05 - height, 0))
 	return look
 
 

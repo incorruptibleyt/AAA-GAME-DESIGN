@@ -286,6 +286,7 @@ var _vignette: TextureRect
 var _edge_shade: Control   # (v633: Low's painted edge shade)
 var _beat_phase := 0.0
 var _hint: Label
+var _hand: HandHint
 var _end_tap: Label
 var _boss_name: Label
 var _boss_flash: ColorRect
@@ -1594,6 +1595,15 @@ func _build_hud() -> void:
 	_hint.set("low", 0.75)   # a lesson must stay readable at every point of the pulse
 	_hint.visible = false
 	root.add_child(_hint)
+	# Fix 6 of the 80-critic review: the moving hand that shows drag and lift (HandHint),
+	# over the floor at the lower left, above the hint, clear of the hero where a run starts.
+	_hand = HandHint.new()
+	_hand.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_hand.offset_left = 8
+	_hand.offset_right = 248
+	_hand.offset_top = -400
+	_hand.offset_bottom = -220
+	root.add_child(_hand)
 
 	_boss_box = Control.new()
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -6475,6 +6485,8 @@ func _input(event: InputEvent) -> void:
 		_explain_away()   # (round 6, fix 2d: a tap after it has been read puts the card away)
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
+		if not t.pressed and _hand != null and _hand.visible and not _button_touches.has(t.index):
+			_hand.lifted()   # (fix 6: a drag and lift by the player; two and the hand goes)
 		if t.pressed:
 			_button_touches.erase(t.index)
 			if _end_box.visible and not _end_buttons.visible and not _end_offer.visible and not _end_loop.visible \
@@ -11338,7 +11350,15 @@ func _shop_chip(text: String, col: Color) -> Label:
 	return l
 
 
+## (fix 6) the moving hand, for a newcomer's first room; show_hint("") puts it away too.
+func show_hand(verb: String) -> void:
+	if _hand != null:
+		_hand.start(verb)
+
+
 func show_hint(text: String) -> void:
+	if text == "" and _hand != null:
+		_hand.stop()
 	_hint.text = text
 	# Version 373: the standing hint is one line too, shrunk until it fits the phone.
 	var font := _hint.label_settings.font if _hint.label_settings.font else _hint.get_theme_font("font")

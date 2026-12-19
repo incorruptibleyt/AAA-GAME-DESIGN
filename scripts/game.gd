@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19f"
+const BUILD := "2026-12-19g"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1286,7 +1286,7 @@ func _setup() -> void:
 	_set_button_size(int(cfg.get_value("settings", "button_size", 0)), false)
 	_set_darkness(bool(cfg.get_value("settings", "darkness_light", false)), false)
 	_set_vibration(bool(cfg.get_value("settings", "vibration", true)), false)
-	_set_colorblind(bool(cfg.get_value("settings", "colorblind", false)), false)
+	_set_colorblind(bool(cfg.get_value("settings", "colorblind", false)) or "colorblind" in OS.get_cmdline_user_args(), false)   # (lab arg colorblind)
 	_set_text_big(bool(cfg.get_value("settings", "text_big", false)) or "textbig" in OS.get_cmdline_user_args(), false)   # (lab arg "textbig")
 	_auto_graphics = (bool(cfg.get_value("settings", "graphics_auto", false)) or not (cfg.has_section_key("settings", "graphics")
 			or cfg.has_section_key("settings", "high_graphics"))) and not "autoplay" in OS.get_cmdline_user_args()
@@ -6147,6 +6147,7 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 	if hud != null:
 		hud.hero_quiet()   # (Dec 17: no bubble carried into a new room)
 	_room_serial += 1
+	ShotLook.refresh_danger()   # (fix 6: the colour-blind shot colour follows the floor)
 	_chain_new_room(index)
 	if spawn_enemies and hero and hero.perks.has("opening_volley"):
 		hero.special_charge = 1.0   # Opening Volley (a Vault card, v219)
@@ -6245,11 +6246,15 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		hud.tip(Doors.room_tip(_door), 3.5, 1.4)
 	if first_run:
 		hud.show_hint(("Drag to move. Lift to %s." % Heroes.verb(hero.hero_id)) if index == 0 else "")
+		if index == 0:
+			hud.show_hand(Heroes.verb(hero.hero_id))   # (fix 6 of the 80-critic review: a moving hand shows it)
 		_ftue_room_intro()
 	else:
 		# Version 148: only in a player's first few runs (it showed on every floor 1 forever).
 		# (759 review fix 5: one wording for the controls everywhere, "Drag to move. Lift to X.")
 		hud.show_hint(("Drag to move. Lift to %s. Flick to dash." % Heroes.verb(hero.hero_id)) if floor_num == 1 and index == 0 and _newcomer else "")
+		if floor_num == 1 and index == 0 and _newcomer:
+			hud.show_hand(Heroes.verb(hero.hero_id))
 	var boss_track := Events.word("music") if event != "" and boss_kind() == str(Events.ev().get("boss", "Q")) else "boss"
 	Music.play((boss_track if Music.TRACKS.has(boss_track) else "boss") if _in_boss_room() else "dungeon")
 	if race and _race and not _race.over and _in_boss_room():
@@ -9078,6 +9083,7 @@ func _set_text_big(on: bool, save := true) -> void:
 func _set_colorblind(on: bool, save := true) -> void:
 	colorblind = on
 	hud.set_colorblind_label(on)
+	ShotLook.refresh_danger()   # (fix 6 of the 80-critic review: enemy shots too)
 	if save:
 		var cfg := _load_save()
 		cfg.set_value("settings", "colorblind", on)
