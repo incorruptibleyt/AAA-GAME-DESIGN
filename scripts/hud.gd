@@ -7537,7 +7537,9 @@ func tip(text: String, seconds := 5.0, delay := 0.0, foe := false, pic := "") ->
 	_tip_pic.visible = _tip_pic.texture != null
 	_fit_tip()
 	# (a line that sends the thumb to a button, "tap DASH", "the big button", stays low by it)
-	_tip_hi = Game.state == Game.State.PLAYING and not Game.first_run \
+	# (Dec 19 2026, 80-critic review: a new skeleton's chip up high sat on the strip where
+	# skeletons walk in, over the very archer it named; it stays low, under the hero's start)
+	_tip_hi = Game.state == Game.State.PLAYING and not Game.first_run and not foe \
 		and not (text.contains("DASH") or text.contains("button"))
 	_tip_see = _tip_up_goal() if _tip_hi else 0.0
 	_tip.offset_top = -198.0 - _tip_see
@@ -7878,6 +7880,11 @@ func _tick_bless_row() -> void:
 		y = _shard_box.position.y + _shard_box.size.y + 2.0
 	if race_bar != null and race_bar.visible:
 		y = maxf(y, race_bar.position.y + race_bar.size.y + 4.0)
+	if _boss_box != null and _boss_box.visible:
+		# (Dec 19 2026, 80-critic review: in a boss fight the chain plate drops to the row's
+		# line from x 158 and hid the 7th badge and its +N; the row goes under the plate, as it
+		# does in rooms since Dec 9. The callout lane follows it down.)
+		y = maxf(y, CHAIN_TOP + CHAIN_BOSS_DROP + CHAIN_H + 6.0)
 	_bless_row.position = Vector2(BLESS_X, y)
 	var sig := str(taken)
 	if sig != _bless_sig:

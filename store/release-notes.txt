@@ -9,4 +9,4 @@ What's new
 - Legend Vault looks now 15,000 to 250,000.
 - Crypt Race works again.
 - Fairer Boss Rush and Daily Crypt.
-- Big text, new boss faces, smoother rooms.
+- Island rooms fixed, clearer tips, new app icon.

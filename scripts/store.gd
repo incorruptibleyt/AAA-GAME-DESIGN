@@ -473,3 +473,7 @@ func _play_failed(text: String) -> void:
 	if _connecting and _play:
 		_connecting = false
 		_play.endConnection()
+		# Dec 19 2026 (80-critic review, billing seat: "store.gd reuses the closed client"):
+		# Google's BillingClient can't start again once ended, so every later tap failed until
+		# a restart. initPlugin builds a fresh client (the plugin's signals stay connected).
+		_play.initPlugin()

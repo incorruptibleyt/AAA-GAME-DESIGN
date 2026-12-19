@@ -20,13 +20,13 @@ const BANDS := [[0, 700], [701, 1100], [1101, 99999]]
 ## Version 454 (review of 446, fix 8): what each look on sale is, in a line, under its name
 ## (an offer said "Buy it once, keep it for good." whatever it sold).
 const SAYS := {
-	"toxic": "Glass tanks of glowing poison, tubes to the shoulders.",
-	"prism": "Tall pastel crystals growing off your shoulders and back.",
-	"abyssal": "Tentacles over the shoulders and a glowing angler's lure.",
+	"toxic": "A dark hazmat suit splashed with violet and lime.",
+	"prism": "Black cloth lit with pale prism light. Bram also gets a helmet crest.",
+	"abyssal": "Deep-sea green with a glowing green print.",
 	"tidecaller": "Scallop-shell pauldrons and sea coral growing up your back.",
-	"sunforged": "Gold-riveted plates, molten seams and a forge hammer.",
-	"plaguebone": "A plague doctor's beaked mask, collar and crow feathers.",
-	"nightbloom": "Vines over the shoulders, night lilies glowing violet.",
+	"sunforged": "Molten orange and gold with its own print. Bram also gets a helmet crest.",
+	"plaguebone": "Swamp green and sickly yellow with its own print.",
+	"nightbloom": "Leaf green with glowing violet in its print.",
 	"antlers": "Great branching antlers.",
 	"phantom_horns": "Ghostly horns curling up from your head.",
 	"bone_crown": "A carved bone mask over your face.",
@@ -39,7 +39,7 @@ const SAYS := {
 	"sapphire": "A blue ring set with gold beads, and blue shots.",
 	"gilded": "A new gold weapon, shaped its own way for each hero.",
 	"voidsteel": "A void steel weapon, shaped its own way for each hero.",
-	"snowfall": "Snow falling round you as you run.",
+	"snowfall": "Little lucky clovers falling round you as you run.",
 	"bubbles": "Green bubbles rising round you as you run.",
 	"fireflies": "Fireflies dancing round you as you run.",
 	"wisp": "Three cold flame-spirits circling you.",
@@ -51,7 +51,11 @@ const SAYS := {
 static func says(slot: String, key: String) -> String:
 	if SAYS.has(key):
 		return str(SAYS[key])
-	return {"outfit": "A new outfit, with shapes of its own.", "head": "A new look for your head.",
+	# (Dec 19 2026, 80-critic review: the outfit line promised shapes; only the sculpted ones
+	# (HeroSculpt.OUTFIT_FILES) have them, the rest are new colours and a print)
+	if slot == "outfit" and not HeroSculpt.OUTFIT_FILES.has(key):
+		return "New colours and a print for your outfit."
+	return {"outfit": "A whole new outfit, made for each hero.", "head": "A new look for your head.",
 		"hold": "A new weapon.", "glow": "A new ring under you, and shots to match.",
 		"aura": "A new trail behind you as you run."}.get(slot, "")
 

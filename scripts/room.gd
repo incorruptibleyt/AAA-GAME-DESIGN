@@ -2942,7 +2942,16 @@ static func _near(out: Array, c: Vector2i, chars: String) -> bool:
 ## Version 649 (12-critic review of 633, fix 3, "rooms 1, 3 and 5 of every place get their own
 ## plan around a big structure; the shared pit and chasm retire"): the first, third and
 ## fifth rooms take the place's three big-structure rooms (PlacePlans.BIG) instead.
+static var _force_plan := "?"   # (lab arg plan=NAME: every room on that plan)
+
 static func plan_for(index: int, floor_num: int) -> String:
+	if _force_plan == "?":
+		_force_plan = ""
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("plan="):
+				_force_plan = a.substr(5)
+	if _force_plan != "" and Game.state != Game.State.TITLE:
+		return _force_plan
 	var set := plan_set()
 	var own := PlacePlans.own()
 	if own.size() < 2:
@@ -3214,7 +3223,13 @@ const PIT_LOOKS := {
 func _build_pits(cells: Array[Vector2i], deck: Array[Vector2i]) -> void:
 	var look := Floors.current()
 	var trim := U.mat(look.trim, 0.85)
-	var groups := _cell_groups(cells)
+	# Dec 19 2026 (80-critic review, rooms seat: "pits drawn as rings turn into one solid
+	# hole"): a group of pit cells whose box is not all pit (a ring round an island, a
+	# horseshoe) is cut into boxes of pit cells only, so the island, its altar and its bridge
+	# stay floor. A full box is one pit, as before.
+	var groups: Array = []
+	for g0 in _cell_groups(cells):
+		groups.append_array(_solid_parts(g0))
 	var rects: Array[Rect2] = []
 	for g in groups:
 		rects.append(_cells_rect(g))
@@ -3282,6 +3297,44 @@ static func _cell_groups(cells: Array[Vector2i]) -> Array:
 					left.erase(c + d)
 					todo.append(c + d)
 		out.append(group)
+	return out
+
+
+## `group` cut into boxes that hold only its own cells: rows of cells side by side, joined
+## with the row above when they span the same columns. A group that fills its box stays whole.
+static func _solid_parts(group: Array) -> Array:
+	var lo := Vector2i(99, 99)
+	var hi := Vector2i(-1, -1)
+	var has := {}
+	for c: Vector2i in group:
+		has[c] = true
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	if group.size() == (hi.x - lo.x + 1) * (hi.y - lo.y + 1):
+		return [group]
+	var out := []
+	var open := {}   # [x0, x1] of a run in the row above -> index in out
+	for y in range(lo.y, hi.y + 1):
+		var now := {}
+		var x := lo.x
+		while x <= hi.x:
+			if not has.has(Vector2i(x, y)):
+				x += 1
+				continue
+			var x0 := x
+			while x <= hi.x and has.has(Vector2i(x, y)):
+				x += 1
+			var key := Vector2i(x0, x - 1)
+			var part: Array[Vector2i] = []
+			if open.has(key):
+				part = out[open[key]]
+				now[key] = open[key]
+			else:
+				out.append(part)
+				now[key] = out.size() - 1
+			for xx in range(x0, x):
+				part.append(Vector2i(xx, y))
+		open = now
 	return out
 
 
