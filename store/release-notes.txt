@@ -1,5 +1,5 @@
 What's new
-- Bosses walk and circle you while they fight.
+- Bosses walk and circle you as they fight.
 - Daily and Weekly show your score and the best to beat.
 - Your chain carries from room to room. A hit costs some.
 - New Pact cards: more of one type, none of another.
