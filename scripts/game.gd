@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-18f"
+const BUILD := "2026-12-19a"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -266,6 +266,8 @@ var rush := false
 var _rush_requested := false
 var _rush_done := false     # the last boss fell: the end screen offers another rush
 var _rush_beaten := 0       # bosses beaten this rush
+var _rush_splits: Array = []   # (Dec 19 2026, re-review: each boss's time this rush, seconds)
+var _rush_clock_t := 0.0
 var _rush_new_best := false
 var _rush_order: Array = []   # the floors whose bosses come, in today's order (BossRush.order)
 const QUICK_GIFTS := 3
@@ -1132,6 +1134,7 @@ func _setup() -> void:
 		_open_pass())
 	hud.vibration_toggled.connect(_set_vibration)
 	hud.colorblind_toggled.connect(_set_colorblind)
+	hud.text_big_toggled.connect(_set_text_big)
 	hud.reports_toggled.connect(_set_reports)
 	hud.dash_flicked.connect(func(d: Vector2): if hero: hero.dash(Vector3(d.x, 0, d.y)))
 	hud.pass_pressed.connect(_open_pass)
@@ -1246,6 +1249,7 @@ func _setup() -> void:
 	_set_darkness(bool(cfg.get_value("settings", "darkness_light", false)), false)
 	_set_vibration(bool(cfg.get_value("settings", "vibration", true)), false)
 	_set_colorblind(bool(cfg.get_value("settings", "colorblind", false)), false)
+	_set_text_big(bool(cfg.get_value("settings", "text_big", false)) or "textbig" in OS.get_cmdline_user_args(), false)   # (lab arg "textbig")
 	_auto_graphics = (bool(cfg.get_value("settings", "graphics_auto", false)) or not (cfg.has_section_key("settings", "graphics")
 			or cfg.has_section_key("settings", "high_graphics"))) and not "autoplay" in OS.get_cmdline_user_args()
 	_auto_rewatch = _auto_graphics
@@ -1450,6 +1454,15 @@ func _process(delta: float) -> void:
 	var gdt := GameClock.step(delta)
 	if state == State.PLAYING:
 		_run_time += delta
+		# Dec 19 2026 (80-critic re-review, modes panel: "Boss Rush says against the clock, but
+		# no clock is on screen"): the room plate shows the boss count and the running clock.
+		if rush and not _rush_done:
+			_rush_clock_t -= delta
+			if _rush_clock_t <= 0.0:
+				_rush_clock_t = 0.25
+				hud.set_rush_clock("BOSS %d/%d · %s" % [_rush_beaten + 1, _rush_order.size(), BossRush.clock(_run_time)])
+		elif hud.has_rush_clock():
+			hud.set_rush_clock("")
 		record_add("time", delta)
 		if curses.has("hourglass") and not _hourglass_out and alive_enemies > 0:
 			_hourglass_left -= gdt
@@ -4274,6 +4287,7 @@ func _start_run() -> void:
 	_rush_requested = false
 	_rush_done = false
 	_rush_beaten = 0
+	_rush_splits = []
 	_rush_new_best = false
 	if rush:
 		_rush_order = BossRush.order(Store.owned())
@@ -4892,6 +4906,7 @@ func _restart() -> void:
 	if rush:
 		_rush_done = false
 		_rush_beaten = 0
+		_rush_splits = []
 		_rush_new_best = false
 		_rush_order = BossRush.order(Store.owned())
 		var rcfg := _load_save()
@@ -7429,6 +7444,10 @@ func _win() -> void:
 	# Version 310: Quick Play pays one on the day's first QUICK_DROPS wins only (a two-minute
 	# win every time would be the fastest Bone Drops in the game).
 	if rush:
+		var before := 0.0
+		for t in _rush_splits:
+			before += float(t)
+		_rush_splits.append(_run_time - before)
 		_rush_beaten += 1
 		_rush_done = _rush_beaten >= _rush_order.size()
 		if _rush_done:
@@ -7587,6 +7606,7 @@ func _win() -> void:
 	var fallen := "%s has fallen." % boss_name if event == "hunt" or quick else "%s of floor %d has fallen." % [boss_name, floor_num]
 	if rush:
 		fallen = "BOSS RUSH CLEARED!\n%d bosses in %s%s" % [_rush_beaten, BossRush.clock(_run_time), "  ·  NEW BEST!" if _rush_new_best else "\n" + BossRush.best_text(_load_save(), Store.owned())]
+		fallen += _rush_split_line()
 		tap = "Tap to rush again"
 	elif weekly:
 		fallen = "WEEKLY CRYPT #%d CLEARED!\n%s" % [Weekly.number(_weekly_key), _weekly_best_line()]
@@ -7728,7 +7748,7 @@ func on_hero_died() -> void:
 		coin_line = _weekly_best_line() + "\n" + coin_line
 	if rush:
 		var rbest := BossRush.best_text(_load_save(), Store.owned())
-		coin_line = ("NEW BEST: %d bosses in %s!" % [_rush_beaten, BossRush.clock(_run_time)] if _rush_new_best else (rbest if rbest != "" else "Beat a boss to set your best.")) + "\n" + coin_line
+		coin_line = ("NEW BEST: %d bosses in %s!" % [_rush_beaten, BossRush.clock(_run_time)] if _rush_new_best else (rbest if rbest != "" else "Beat a boss to set your best.")) + _rush_split_line() + "\n" + coin_line
 	if tutorial_again:
 		coin_line = "You keep the %s coins for the Armory,\nwhich opens after the tutorial.\nYou start again in this room." % Hud.thousands(run_coins)
 	# Free players who got deep hear about the Pass once a session, never mid-run.
@@ -8764,6 +8784,27 @@ func _save_setting(key: String, value: Variant, save: bool) -> void:
 func buzz(ms: int) -> void:
 	if Game.vibration:
 		Input.vibrate_handheld(ms)
+
+
+## Dec 19 2026 (80-critic re-review): the Text size setting (TextSize: Big = 20% bigger
+## small text, nothing under 15 px), on every screen at once.
+## Dec 19 2026: each boss's time this Boss Rush, for the end screen ("Boss times 0:14 · 0:22 ...").
+func _rush_split_line() -> String:
+	if _rush_splits.is_empty():
+		return ""
+	var parts: Array = []
+	for t in _rush_splits:
+		parts.append(BossRush.clock(float(t)))
+	return "\nBoss times  " + " · ".join(parts)
+
+
+func _set_text_big(on: bool, save := true) -> void:
+	TextSize.set_big(on, get_tree())
+	hud.set_text_big_label(on)
+	if save:
+		var cfg := _load_save()
+		cfg.set_value("settings", "text_big", on)
+		write_save(cfg)
 
 
 func _set_colorblind(on: bool, save := true) -> void:

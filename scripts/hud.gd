@@ -61,6 +61,7 @@ signal button_size_changed(level: int)
 signal darkness_toggled(light: bool)
 signal vibration_toggled(on: bool)
 signal colorblind_toggled(on: bool)
+signal text_big_toggled(on: bool)   # (Dec 19 2026: the Text size setting, TextSize)
 signal reports_toggled(on: bool)
 signal dash_flicked(dir: Vector2)
 signal pass_pressed
@@ -339,6 +340,8 @@ var _vibration_button: Button
 var _vibration_on := true
 var _colorblind_button: Button
 var _colorblind_on := false
+var _text_button: Button
+var _text_big := false
 var _reports_button: Button
 var _fb_box: Control
 var _fb_text: TextEdit
@@ -4121,10 +4124,15 @@ func _build_pause() -> void:
 		_pause_more = true
 		_show_pause_rows())
 	sc.add_child(_centered(_more_button))
-	_graphics_button = button("Graphics: High", 26)
+	_graphics_button = button("Graphics: High", 18)
+	_graphics_button.custom_minimum_size = Vector2(250, 66)
 	# High, Medium, Low, Low at a steady 30, then back to High.
 	_graphics_button.pressed.connect(func(): graphics_toggled.emit((_graphics_level + 3) % 4))
-	sc.add_child(_centered(_graphics_button))
+	# 80-critic re-review (Dec 19 2026): Text size beside Graphics (Normal, Big: TextSize).
+	_text_button = button("Text: Normal", 18)
+	_text_button.custom_minimum_size = Vector2(180, 66)
+	_text_button.pressed.connect(func(): text_big_toggled.emit(not _text_big))
+	sc.add_child(_pair(_graphics_button, _text_button))
 	_pause_rows.append(sc.get_child(sc.get_child_count() - 1))
 	# Full, Reduced, Off, then back to Full.
 	_shake_button = button("Shake: Full", 18)
@@ -4815,6 +4823,7 @@ func _shop_tap(b: Button, act: Callable) -> void:
 func _build_pass() -> void:
 	_pass_box = overlay(Color(0.03, 0.02, 0.05, 0.97), "vault")
 	add_child(_pass_box)
+	_pass_box.set_meta("ts_skip", true)   # (TextSize: the poster fits itself to the screen)
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -6779,7 +6788,7 @@ func _process(delta: float) -> void:
 		_room_age += delta
 	# (40-critic review of 766, fix 6: "mid-fight you lose your place: the room pill shows for a
 	# second, then goes"): outside a boss fight the floor, room and wave line stays up.
-	var room_want := 1.0 if _room_age < ROOM_TAG_TIME or Game.state != Game.State.PLAYING or not _room_boss else 0.0
+	var room_want := 1.0 if _room_age < ROOM_TAG_TIME or Game.state != Game.State.PLAYING or not _room_boss or _rush_clock != "" else 0.0
 	if not _room_settled and _room_age >= ROOM_TAG_TIME:
 		_room_line()
 	_room_label.modulate.a = move_toward(_room_label.modulate.a, room_want, delta * (4.0 if room_want > 0.0 else 1.5))
@@ -7135,6 +7144,20 @@ func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 	_boss_box.visible = boss
 
 
+## Dec 19 2026 (80-critic re-review): Boss Rush's "BOSS 3/10 · 1:24" on the room plate.
+var _rush_clock := ""
+
+func set_rush_clock(t: String) -> void:
+	if t == _rush_clock:
+		return
+	_rush_clock = t
+	_room_line()
+
+
+func has_rush_clock() -> bool:
+	return _rush_clock != ""
+
+
 var _room_floor := 1
 var _room_boss := false
 var _room_settled := false   # (the room line has its fighting words: room and wave)
@@ -7145,6 +7168,10 @@ const ROOM_LEFT := 280.0   # (766 review fix 6) the room line keeps right of the
 ## the floor, the room and the wave, sized down (then without the floor) to fit beside the
 ## health bar.
 func _room_line() -> void:
+	if _rush_clock != "":
+		_room_label.text = _rush_clock
+		_room_label.label_settings.font_size = 20
+		return
 	var base := "Boss" if _room_boss else "Room %d/%d" % [_room_at.x, _room_at.y]
 	var wave := "" if _room_boss or _wave_total <= 1 else " · Wave %d/%d" % [clampi(_wave_now, 1, _wave_total), _wave_total]
 	var floor_tag := "F%d · " % _room_floor if _room_floor >= 1 else ""
@@ -9747,6 +9774,13 @@ func _place_fight_buttons() -> void:
 		c.pivot_offset = Vector2(0.0 if _left_on else w, c.offset_bottom - c.offset_top)
 		c.scale = Vector2(k, k)
 		x += w * k + float(spec[2])
+
+
+func set_text_big_label(on: bool) -> void:
+	_text_big = on
+	if _text_button:
+		_text_button.text = "Text: Big" if on else "Text: Normal"
+		_toggle_look(_text_button, on)
 
 
 func set_colorblind_label(on: bool) -> void:
