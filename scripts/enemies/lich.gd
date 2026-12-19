@@ -33,6 +33,8 @@ func _setup() -> void:
 	roar_sound = "roar_lich"
 	init_health(590.0 if _gentle() else 650.0)
 	move_speed = 0.0
+	stride_speed = 0.85   # (fix 5 of the 80-critic review: it glides round the hero while it casts)
+	stride_walks = false
 	contact_damage = 14.0
 	radius = 1.15
 	center_height = 2.2   # (v413: the Lich stood barely taller than the Knight)

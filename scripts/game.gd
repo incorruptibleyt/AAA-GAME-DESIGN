@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19e"
+const BUILD := "2026-12-19f"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1501,6 +1501,14 @@ func _process(delta: float) -> void:
 				hud.set_rush_clock("BOSS %d/%d · %s" % [_rush_beaten + 1, _rush_order.size(), BossRush.clock(_run_time)])
 		elif hud.has_rush_clock():
 			hud.set_rush_clock("")
+		# Fix 5 of the 80-critic review: the Daily and the Weekly show the score and the best to beat.
+		if (daily or weekly) and not race:
+			_race_score_t -= delta
+			if _race_score_t <= 0.0:
+				_race_score_t = 0.25
+				hud.set_score_race(_score_race_text())
+		elif hud.has_score_race():
+			hud.set_score_race("")
 		record_add("time", delta)
 		_place_t -= delta
 		if _place_t <= 0.0:
@@ -4768,7 +4776,23 @@ func run_report(result: String, was_first := false) -> String:
 	return "\n".join(lines)
 
 
+var _race_best := -1      # (fix 5) the best to beat in this Daily or Weekly, read once a run
+var _race_score_t := 0.0
+
+func _score_race_text() -> String:
+	if _race_best < 0:
+		var cfg := _load_save()
+		_race_best = Weekly.best(cfg, _weekly_key) if weekly else Curses.daily_best(cfg, _daily_date)
+	if _race_best <= 0:
+		return "SCORE %s" % Hud.thousands(score)
+	if score > _race_best:
+		return "SCORE %s · NEW BEST!" % Hud.thousands(score)
+	return "SCORE %s · BEST %s" % [Hud.thousands(score), Hud.thousands(_race_best)]
+
+
 func _reset_run_stats() -> void:
+	_race_best = -1
+	_race_score_t = 0.0
 	_reset_report()
 	_build_worst = {}
 	Upgrades.resting.clear()

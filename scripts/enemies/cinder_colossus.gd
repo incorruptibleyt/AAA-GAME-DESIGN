@@ -209,6 +209,7 @@ func _spent() -> void:
 	if not _alive():
 		return
 	var t := SPENT * (0.75 if _enraged else 1.0)
+	hold_still_left = t   # (fix 5 of the 80-critic review: it rests where it stands)
 	visual.play_named("Hit_B")   # (a stagger, where its rig has one; else it just stands)
 	Sfx.play("ignite", 0.35, 0.55)
 	if _flame:   # (its skull fire all but goes out, then roars back; Fx.flame keeps its size in its scale)

@@ -1,11 +1,12 @@
 What's new
-- Your chain now carries from room to room. A hit costs some.
-- New Pact cards: more of one card type, none of another.
+- Bosses walk and circle you while they fight.
+- Daily and Weekly show your score and the best to beat.
+- Your chain carries from room to room. A hit costs some.
+- New Pact cards: more of one type, none of another.
 - Rooms come in a new order each run.
-- 8 new Armory upgrades, 500 to 30,000 coins.
+- 8 new Armory upgrades.
 - Prizes for first reaching floors 12, 15, 20, 25, 30.
-- Legend Vault looks now cost 15,000 to 250,000.
+- Legend Vault looks now 15,000 to 250,000.
 - Crypt Race works again.
 - Fairer Boss Rush and Daily Crypt.
-- Big text grows the small text everywhere.
-- New boss faces, smoother room changes.
+- Big text, new boss faces, smoother rooms.

@@ -2045,6 +2045,8 @@ func can_be_hit() -> bool:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, MAX_STEP)   # v282 (Tweaks report #7): a long frame is a short slow-down, never a jump
+	if is_boss:
+		_note_path()
 	if dead:
 		if visual and visual.rotation.x != 0.0:
 			visual.rotation = Vector3(0.0, visual.rotation.y, 0.0)
@@ -2087,6 +2089,8 @@ func _process(delta: float) -> void:
 		face(_swipe_dir, 20.0, delta)
 	else:
 		_think(hero, delta)
+		if is_boss:
+			_boss_stride(hero, delta)
 	_separate()
 	_touch(hero, delta)
 	_check_reach(delta)
@@ -2920,6 +2924,126 @@ func walk(dir: Vector3, delta: float, speed_scale := 1.0) -> void:
 	move_by(dir * move_speed * speed_scale * delta, delta)
 	face(dir, 10.0, delta)
 	visual.set_moving(true)
+
+
+## Fix 5 of the 80-critic review (Dec 19, "bosses stand still like turrets": ten floors of
+## critics saw every boss plant its feet and fire): a boss walks while it fights. Between its
+## moves, when it would stand at the hero's side, it circles the hero instead; during a move,
+## whenever no floor warning of its own is out and its body is not posed, it steps sideways
+## round the hero at half pace, keeping 3.5 to 6.5 m off, flipping side every 2 s or so or at
+## the edge of the picture (KEEP_X, the same middle strip the King keeps to). It never moves
+## while a warning it cast is on the floor (the danger stays where its body is), while it
+## winds up or poses, while its own attack moves it (a charge, a leap) or while it rests
+## (hold_still_left).
+const STRIDE_BUSY := 0.5     # its pace during a move, times move_speed
+const STRIDE_FREE := 0.9     # its pace between moves
+var hold_still_left := 0.0   # a boss's rest (the Colossus spent) keeps it put this long
+var stride_speed := -1.0     # its stride's own pace, for a boss that never walks (the Lich glides)
+var stride_walks := true     # false: it glides (no walking legs)
+var _stride_side := 1.0
+var _stride_t := 0.0
+var _striding := false
+var _own_move_f := -10
+var _keep_x := -1.0
+var _path_t := 0.0
+var _path_m := 0.0           # (lab) how far it walked in its fight
+var _stride_m := 0.0         # (lab) how much of that was the stride
+var _path_last := Vector3.INF
+var _path_said := false
+
+
+func move_by(delta_move: Vector3, delta: float) -> void:
+	if not _striding and delta_move.length_squared() > 0.000001:
+		_own_move_f = Engine.get_process_frames()
+	super(delta_move, delta)
+
+
+func _stride_keep() -> float:
+	if _keep_x < 0.0:
+		var m: Dictionary = get_script().get_script_constant_map()
+		_keep_x = float(m.get("KEEP_X", Room.HALF_W - 2.6))
+	return _keep_x
+
+
+func _telegraph_out() -> bool:
+	for t in _telegraphs:
+		if is_instance_valid(t) and not t.harmless:
+			return true
+	return false
+
+
+func _boss_stride(hero: Hero, delta: float) -> void:
+	var pace := move_speed if stride_speed < 0.0 else stride_speed
+	if dead or pace <= 0.0 or not is_inside_tree() or visual == null or not visual.visible:
+		return
+	if hold_still_left > 0.0:
+		hold_still_left -= delta
+		return
+	if ("_hidden" in self and get("_hidden")) or ("_under" in self and get("_under")):
+		return   # blinked away or under the water
+	if Engine.get_process_frames() - _own_move_f <= 1:
+		return   # it walked, charged or leapt on its own this frame
+	if _acting or _wind_left > 0.0 or _frozen_left > 0.0 or _telegraph_out():
+		return
+	var busy: bool = bool(get("_busy")) if "_busy" in self else true   # (no brain flag, a caster: it keeps its distance)
+	var to := hero.global_position - global_position
+	to.y = 0.0
+	var d := to.length()
+	if d < 0.05:
+		return
+	var n := to / d
+	_stride_t -= delta
+	if _stride_t <= 0.0:
+		_stride_t = randf_range(1.6, 2.8)
+		_stride_side = -_stride_side
+	var keep := _stride_keep()
+	var side := Vector3(-n.z, 0.0, n.x) * _stride_side
+	if absf(global_position.x) > keep - 0.15 and side.x * signf(global_position.x) > 0.0:
+		_stride_side = -_stride_side   # the edge of the picture: back the other way
+		side = -side
+		_stride_t = randf_range(1.6, 2.8)
+	var near := 2.2 + body_r() * 0.5
+	var lo := (near if not busy else 3.5 + body_r() * 0.4)
+	var hi := (near + 0.6 if not busy else 6.5)
+	var radial := 0.0
+	if d < lo:
+		radial = -clampf((lo - d) / 1.2, 0.3, 1.0)
+	elif d > hi:
+		radial = clampf((d - hi) / 1.2, 0.3, 1.0)
+	var dir := (side + n * radial * 1.4).normalized()
+	if Room.current:
+		dir = Room.current.steer(global_position, dir, radius)
+	var speed := pace * (STRIDE_BUSY if busy else STRIDE_FREE)
+	if _slow_left > 0.0:
+		speed *= 0.55
+	if not IcePatch.all.is_empty() and IcePatch.under(global_position):
+		speed *= IcePatch.FOE_SLOW
+	speed *= Game.surge_mult()
+	var was := global_position
+	_striding = true
+	move_by(dir * speed * delta, delta)
+	_striding = false
+	if absf(global_position.x) > keep:
+		global_position.x = signf(global_position.x) * keep
+	var went := (global_position - was).length()
+	_stride_m += went
+	if went < speed * delta * 0.25:
+		_stride_t = minf(_stride_t, 0.15)   # blocked by a prop: turn about soon
+	if not busy:
+		face(to, 6.0, delta)   # (during a move its own code turns it: a beam, a breath)
+	if stride_walks:
+		visual.set_moving(true)
+
+
+func _note_path() -> void:
+	if _path_last != Vector3.INF and not dead:
+		_path_m += minf((global_position - _path_last).length(), 3.0)
+		if Game.state == Game.State.PLAYING:
+			_path_t += get_process_delta_time()
+	_path_last = global_position
+	if dead and not _path_said:
+		_path_said = true
+		print("[bosswalk] %s walked %.1f m (%.1f m of it stepping round the hero) in %.0f s" % [kind_name(), _path_m, _stride_m, _path_t])
 
 
 func stand(delta: float) -> void:

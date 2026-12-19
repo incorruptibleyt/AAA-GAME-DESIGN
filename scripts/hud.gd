@@ -7150,6 +7150,57 @@ func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 	_wave_total = 0   # (the room's waves come with set_wave)
 	_room_line()
 	_boss_box.visible = boss
+	_place_score_race()
+
+
+## Fix 5 of the 80-critic review (Dec 19, "the Daily and Weekly are score races, but the
+## score is hidden in the fight": CHAIN_ONLY hid it): in the Daily and the Weekly a small plate
+## under the room plate shows the score and the best to beat ("SCORE 1,240 · BEST 3,050", or
+## "NEW BEST!" once past it). In a boss fight it sits under the boss bar, on the right.
+var _score_race: Label
+
+func set_score_race(t: String) -> void:
+	if _score_race == null:
+		if t == "" or _room_label == null:
+			return
+		_score_race = label("", 20, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		chunky(_score_race.label_settings)
+		_score_race.label_settings.outline_size = 5
+		_score_race.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_score_race.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		var pl := HudKit.plate_box(10, 0.8, 2)
+		pl.shadow_size = 2
+		pl.content_margin_left = 12
+		pl.content_margin_right = 12
+		HudKit.trim(_score_race, 6.0, 2.1)
+		_score_race.add_theme_stylebox_override("normal", pl)
+		_score_race.set_meta("ts_skip", true)
+		_room_label.get_parent().add_child(_score_race)
+	if _score_race.text != t:
+		_score_race.text = t
+	_score_race.visible = t != ""
+	_place_score_race()
+
+
+func has_score_race() -> bool:
+	return _score_race != null and _score_race.visible
+
+
+func _place_score_race() -> void:
+	if _score_race == null or not _score_race.visible:
+		return
+	var top := 44.0
+	if _wave_label != null and _wave_label.visible:
+		top = 78.0
+	if _boss_box != null and _boss_box.visible:
+		top = _boss_box.offset_bottom + 6.0
+		_score_race.offset_right = -8
+		_score_race.offset_left = -300
+	else:
+		_score_race.offset_right = -84
+		_score_race.offset_left = -376
+	_score_race.offset_top = top
+	_score_race.offset_bottom = top + 28.0
 
 
 ## Dec 19 2026 (80-critic re-review): Boss Rush's "BOSS 3/10 · 1:24" on the room plate.
