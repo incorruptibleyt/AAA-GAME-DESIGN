@@ -444,7 +444,7 @@ func _fog(spots: Array[Vector3]) -> MeshInstance3D:
 	for i in 3:
 		var c: Vector3 = spots[i] if i < spots.size() else Vector3(999, 0, 999)
 		m.set_shader_parameter("spot%d" % i, Vector3(c.x, c.z, CLEAN_R))
-	m.set_shader_parameter("pink", ShotLook.DANGER)
+	m.set_shader_parameter("pink", ShotLook.danger_col())
 	m.set_shader_parameter("k", 0.0)
 	m.set_shader_parameter("roll", 0.0)
 	m.set_shader_parameter("flash", 0.0)

@@ -7201,16 +7201,15 @@ func has_score_race() -> bool:
 func _place_score_race() -> void:
 	if _score_race == null or not _score_race.visible:
 		return
-	var top := 44.0
-	if _wave_label != null and _wave_label.visible:
-		top = 78.0
+	# Repair 19i (re-review of 19h, seats 30/47/53: the plate lay across the chain's x3.0 in
+	# every Daily and Weekly fight): it sits under the chain plate on the right, as wide as its
+	# words, beside the blessings' row (left) and clear of the pause button (top right).
+	var top := CHAIN_TOP + CHAIN_H + 6.0
 	if _boss_box != null and _boss_box.visible:
-		top = _boss_box.offset_bottom + 6.0
-		_score_race.offset_right = -8
-		_score_race.offset_left = -300
-	else:
-		_score_race.offset_right = -84
-		_score_race.offset_left = -376
+		top = CHAIN_TOP + CHAIN_BOSS_DROP + CHAIN_H + 6.0
+	var w := ceilf(_score_race.get_minimum_size().x) + 4.0
+	_score_race.offset_right = -8
+	_score_race.offset_left = -8 - w
 	_score_race.offset_top = top
 	_score_race.offset_bottom = top + 28.0
 
@@ -11361,6 +11360,11 @@ func _shop_chip(text: String, col: Color) -> Label:
 func show_hand(verb: String) -> void:
 	if _hand != null:
 		_hand.start(verb)
+
+
+## (repair 19i) the hand is still teaching: not yet two lifts.
+func hand_running() -> bool:
+	return _hand != null and _hand.running()
 
 
 func show_hint(text: String) -> void:

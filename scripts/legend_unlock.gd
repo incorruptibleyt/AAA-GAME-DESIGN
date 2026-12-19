@@ -35,7 +35,7 @@ extends Control
 signal finished
 
 ## The looks that open here (the Vault's six dearest).
-const TOP_PRICE := 150000
+const TOP_PRICE := 100000   # (repair 19i: the Vault's six dearest again, Mimic 100k up, after the Dec 19 price cut)
 const LEN := 6.8
 const FADE_AT := 6.25
 const SNAP := 1.8

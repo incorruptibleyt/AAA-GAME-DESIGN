@@ -48,6 +48,8 @@ func _build() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = _shader
 	_mat.set_shader_parameter("col", _col)
+	var dc := ShotLook.danger_col()   # (repair 19i: the colour-blind colour too, seat 78)
+	_mat.set_shader_parameter("pink", Vector3(dc.r, dc.g, dc.b))
 	var q := QuadMesh.new()
 	q.size = Vector2(2.0, 2.0)
 	q.orientation = PlaneMesh.FACE_Y
@@ -92,6 +94,7 @@ const CODE := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
 uniform vec4 col : source_color = vec4(0.55, 0.88, 1.0, 1.0);
+uniform vec3 pink = vec3(1.0, 0.12, 0.38);
 uniform float inner = 0.8;
 uniform float fade = 1.0;
 
@@ -101,7 +104,7 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.0, 0.05, abs(d - 0.96));
 	float ripple = 0.65 + 0.35 * sin(d * 60.0 - TIME * 8.0);
 	// (v452, review of 446 fix 6: its leading edge is the danger pink, as on every harmful zone)
-	ALBEDO = col.rgb * band * ripple * 0.9 + vec3(1.0, 0.12, 0.38) * edge * 1.5;
+	ALBEDO = col.rgb * band * ripple * 0.9 + pink * edge * 1.5;
 	ALPHA = 1.0;
 	ALBEDO *= fade;
 }

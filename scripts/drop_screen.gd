@@ -566,7 +566,7 @@ func _lock_wear(on: bool) -> void:
 ## Version 606: where a look on sale stands. The Legend Vault by price (wings under the
 ## sky); the Bazaar by the look itself; anything else in the treasure cave.
 const TREASURY_PRICE := 60000   # (fix 3, Dec 19: the Vault's prices came down; the same looks in each tier)
-const THRONE_PRICE := 200000
+const THRONE_PRICE := 175000   # (repair 19i: Wyrm, Starfall, Emperor on the dais, as before the price cut)
 const PLACE_OF := {"sunforged": "forge", "tidecaller": "sea", "abyssal": "sea", "nightbloom": "grove",
 	"fireflies": "grove", "toxic": "plague", "plaguebone": "plague", "bubbles": "plague", "prism": "frost",
 	"snowfall": "frost", "antlers": "bone", "phantom_horns": "bone", "bone_crown": "bone",

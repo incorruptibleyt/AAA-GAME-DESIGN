@@ -1,6 +1,6 @@
 What's new
 - Bosses walk and circle you as they fight.
-- Daily and Weekly show your score and the best to beat.
+- Daily and Weekly show your score and best.
 - Your chain carries from room to room. A hit costs some.
 - New Pact cards: more of one type, none of another.
 - Rooms come in a new order each run.
@@ -8,5 +8,5 @@ What's new
 - Prizes for first reaching floors 12, 15, 20, 25, 30.
 - Legend Vault looks now 15,000 to 250,000.
 - Crypt Race works again.
-- Fairer Boss Rush and Daily Crypt.
-- Island rooms fixed, clearer tips, new app icon.
+- Fairer Boss Rush, Daily Crypt and Hollis.
+- Island rooms fixed, clearer tips, small fixes.

@@ -442,7 +442,7 @@ static func new_match(cfg: ConfigFile) -> Match:
 static func kit(date: String) -> Array:
 	var rng := Curses.daily_rng(77, date)
 	var pool: Array = Upgrades.LIST.filter(func(u: Dictionary) -> bool:
-		return u.rarity != "epic" and not u.has("hero") and not u.has("vault") and not u.has("event") and not u.has("needs"))
+		return u.rarity != "epic" and not u.has("hero") and not u.has("vault") and not u.has("event") and not u.has("needs") and not u.has("pact"))
 	var out := []
 	while out.size() < 2 and not pool.is_empty():
 		var u: Dictionary = pool[rng.randi() % pool.size()]

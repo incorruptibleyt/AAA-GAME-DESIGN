@@ -56,7 +56,7 @@ static func gifts(k := "") -> Array:
 	var rng := Curses.daily_rng(88, seed_date(k))
 	var pool: Array = Upgrades.LIST.filter(func(u: Dictionary) -> bool:
 		return u.rarity != "epic" and u.rarity != "synergy" and not u.has("hero") and not u.has("vault") \
-			and not u.has("event") and not u.has("needs"))
+			and not u.has("event") and not u.has("needs") and not u.has("pact"))
 	var out := []
 	while out.size() < GIFTS and not pool.is_empty():
 		var u: Dictionary = pool[rng.randi() % pool.size()]

@@ -213,7 +213,7 @@ func _process(delta: float) -> void:
 		# (review of 446, fix 2): the throbbing danger pink of everything that hurts, not the
 		# yellow-green that matched the hero's own lime ring.
 		var throb := 0.8 + 0.2 * sin(Time.get_ticks_msec() * 0.001 * TAU * 1.5)
-		var rc := ShotLook.DANGER.lerp(FLARE, flare * 0.6)
+		var rc := ShotLook.danger_col().lerp(FLARE, flare * 0.6)
 		rm.albedo_color = Color(rc.r, rc.g, rc.b, 0.9 * throb * k * fade)
 		var puffs: Array = c.puffs
 		for j in puffs.size():

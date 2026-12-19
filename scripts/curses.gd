@@ -389,7 +389,7 @@ static func _pick_rules(date: String, avoid: Array) -> Array:
 static func daily_blessing(date := "") -> Dictionary:
 	var hero := daily_hero(date)
 	var pool := Upgrades.LIST.filter(func(u: Dictionary): return not u.has("needs") and u.id != "vitality" \
-			and u.get("hero", hero) == hero and not u.has("vault"))
+			and u.get("hero", hero) == hero and not u.has("vault") and not u.has("pact"))
 	var rng := daily_rng(2, date)
 	var pick: Dictionary = pool[rng.randi() % pool.size()]
 	var perk: String = theme(date).get("perk", "")

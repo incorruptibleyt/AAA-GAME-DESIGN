@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19h"
+const BUILD := "2026-12-19i"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -557,7 +557,7 @@ func danger_warn(key: String, word: String, lesson: String, col: Color) -> void:
 			hud.tip("", 0.0)   # this matters more than a tip already showing
 		mark_taught("danger_" + key)
 		_tip_shown()   # (a danger is never held back, but the next tip waits after it)
-		hud.tip(lesson, 3.0 if boss_fight_on() else 5.0, 0.0, false, "danger_" + key)   # (v497, fix 8: short in a boss fight, off the boss's feet sooner)
+		hud.tip(lesson, 3.0 if boss_fight_on() else 5.0, 0.0, true, "danger_" + key)   # (repair 19i: low, off the strip where the danger is; seats 40/47)   # (v497, fix 8: short in a boss fight, off the boss's feet sooner)
 		print("[teach] " + lesson)
 	hud.callout_at_hero(word, col)
 
@@ -599,7 +599,10 @@ func _teach(key: String, text: String, seconds := 3.5, pic := "hero") -> bool:
 		return false
 	mark_taught(key)
 	_tip_shown()
-	hud.tip(text, seconds, 0.0, false, pic)
+	# (repair 19i, re-review seats 42/47/59: a tip about a skeleton stays low, as a new
+	# skeleton's does since Dec 19; high, it sat on the very elite it named)
+	var about_foe := key.begins_with("elite_") or key.begins_with("geode") or key == "frostbite"
+	hud.tip(text, seconds, 0.0, about_foe, pic)
 	print("[teach] " + text)
 	return true
 
@@ -967,14 +970,15 @@ func _chain_new_room(index := 0) -> void:
 	_combo = 0
 	_boss_chunk = 0.0
 	_chain_held = false
-	_top_chain_t = 0.0
 	if index > 0 and index < _run.size() - 1 and chain > 1.01 and not first_run and not race and state != State.TITLE:
+		# (repair 19i, seat 17: a carried x3 chain keeps its Iron Chain seconds too)
 		_combo_left = chain_time()
 		_chain_held = true   # (waits for the first skeleton that can be hit, then refills)
 		hud.show_chain(chain)
 		print("[chain] carried into room %d at x%.1f" % [index + 1, chain])
 		return
 	_combo_left = 0.0
+	_top_chain_t = 0.0
 	if chain > 1.01:
 		chain = 1.0
 		hud.show_chain(1.0)
@@ -993,6 +997,7 @@ func chain_hit() -> void:
 		return
 	hud.show_chain(chain)
 	hud.callout_at_hero("CHAIN -%.1f" % (was - chain), Color(1, 0.55, 0.45), false)
+	Sfx.play("crack", 0.22)   # (repair 19i, sound seat 26: the chain's loss was silent; a small crack)
 
 
 ## Ends the chain. The spine shatters on screen if it had got anywhere.
@@ -1612,6 +1617,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		away = true
 		if what == NOTIFICATION_APPLICATION_PAUSED:
+			_keep_daily_health()
 			_report_left()
 			PhoneReminders.refresh(_load_save())
 			if not _feats_unsaved.is_empty() or not _taught_unsaved.is_empty():
@@ -4356,6 +4362,10 @@ func _start_run() -> void:
 		write_save(rcfg)
 		Telemetry.step("rush_start")
 	if not race and not _side_run():   # (a Crypt Race, the Free Dive or Quick Play leaves a saved run alone: CONTINUE is still there after it)
+		var dcfg := _load_save()
+		_end_closed_daily(dcfg, true)   # (a saved Official Daily keeps its score when given up)
+		write_save(dcfg)
+		_closed_note = ""
 		var held := RunSave.held()
 		if held > 0:
 			coins += held   # giving up the saved run gives its held-back coins back
@@ -4514,18 +4524,20 @@ func _daily_credit_pay(cfg: ConfigFile, date: String) -> Array[String]:
 ## inside a floor (the game was closed, or crashed, mid-room) ends here with the score of its
 ## last finished room, which goes to the board, and the title says so. One saved at a floor's
 ## end (SAVE AND QUIT on that end screen) has nothing in it to play again, and still continues.
-func _end_closed_daily(cfg: ConfigFile) -> void:
+## `giving_up` (repair 19i, re-review seat 11): NEW RUN over a saved Official Daily ends it here
+## too, so its score still reaches the day's best (it was cleared with no score kept).
+func _end_closed_daily(cfg: ConfigFile, giving_up := false) -> void:
 	var s := RunSave.read()
 	if s.is_empty() or not bool(s.get("daily", false)) or bool(s.get("practice", true)) or str(s.get("event", "")) != "":
 		return
-	if bool(s.get("floor_end", (s.get("rooms", []) as Array).is_empty())):
+	if not giving_up and bool(s.get("floor_end", (s.get("rooms", []) as Array).is_empty())):
 		return
 	var date := str(s.get("daily_date", ""))
 	var sc := int(s.get("score", 0))
 	# Dec 19 2026 (80-critic review bug 8, commuter and cheap-phone seats): a phone call or the
 	# phone closing the game ended the day's one Official run. Once a day it goes on instead,
 	# from the start of the room it was in (as any saved run does); a second close ends it.
-	if str(cfg.get_value("daily", "closed_back", "")) != date and date == Curses.today():
+	if not giving_up and str(cfg.get_value("daily", "closed_back", "")) != date and date == Curses.today():
 		cfg.set_value("daily", "closed_back", date)
 		_closed_note = "The game closed: your Official Daily goes on from that room (once a day)"
 		print("[daily] closed mid-room: the official run of %s goes on (the day's one return)" % date)
@@ -4551,6 +4563,27 @@ func _end_closed_daily(cfg: ConfigFile) -> void:
 		get_tree().create_timer(2.0).timeout.connect(func():
 			if Leaders.instance:
 				Leaders.instance.submit("daily", sc))
+
+
+## Repair 19i (re-review of 19h, seats 11/12/18/75: closing the app mid-room was a free retry
+## of the Official Daily's room or boss, at the health it started with): when the phone puts the
+## game away mid-room, the saved Official run keeps the hero's health as it is now, if lower. The
+## once-a-day return still plays the room again, but it can't undo the hits taken in it.
+func _keep_daily_health() -> void:
+	if not daily or _daily_practice or event != "" or hero == null or not is_instance_valid(hero) or hero.dead:
+		return
+	if state != State.PLAYING and state != State.PAUSED and state != State.UPGRADE:
+		return
+	var s := RunSave.read()
+	if s.is_empty() or not bool(s.get("daily", false)) or bool(s.get("practice", true)):
+		return
+	var h: Dictionary = s.get("hero", {})
+	if h.is_empty() or hero.health >= float(h.get("health", 0.0)):
+		return
+	h.health = maxf(1.0, hero.health)
+	s.hero = h
+	RunSave.write(s)
+	print("[daily] app put away mid-room: saved health %d" % roundi(hero.health))
 
 
 ## Swaps the hero standing on the title screen for this run's hero, if that's a different one.
@@ -4922,7 +4955,7 @@ func _apply_armory() -> void:
 		var names := []
 		for i in (DIVE_GIFTS if dive else (QUICK_GIFTS if quick else (BossRush.GIFTS if rush else int(Events.tiers()[event_tier - 1].gifts)))):
 			var g := Upgrades.roll(_taken, 4, false, "", false, null).filter(func(x: Dictionary):
-				return x.rarity != "synergy" and not str(x.id) in Events.HUNT_NO_GIFT)
+				return x.rarity != "synergy" and not x.has("pact") and not str(x.id) in Events.HUNT_NO_GIFT)
 			if g.is_empty():
 				continue
 			var u: Dictionary = g[0]
@@ -4935,7 +4968,7 @@ func _apply_armory() -> void:
 	if Armory.level(cfg, "blessed") > 0 and not daily:
 		# (Two rolled, so a synergy the day's gifts complete can't be the start blessing.)
 		var pick := Upgrades.roll(_taken, 2, false, "", false, Curses.daily_rng(499, _daily_date) if daily else null) \
-				.filter(func(x: Dictionary): return x.rarity != "synergy")
+				.filter(func(x: Dictionary): return x.rarity != "synergy" and not x.has("pact"))
 		if not pick.is_empty():
 			var u: Dictionary = pick[0]
 			_taken[u.id] = _taken.get(u.id, 0) + 1
@@ -4944,7 +4977,7 @@ func _apply_armory() -> void:
 	# A Lucky Start from a Bone Drop: one more blessing, in the next normal run.
 	if not daily and not first_run and not _side_run() and Drops.lucky(cfg) > 0:
 		var lucky := Upgrades.roll(_taken, 2, false, "", false, null) \
-				.filter(func(x: Dictionary): return x.rarity != "synergy")
+				.filter(func(x: Dictionary): return x.rarity != "synergy" and not x.has("pact"))
 		if not lucky.is_empty():
 			var u: Dictionary = lucky[0]
 			_taken[u.id] = _taken.get(u.id, 0) + 1
@@ -5060,7 +5093,20 @@ func _restart() -> void:
 				_taken[id] = _taken.get(id, 0) + 1
 				Upgrades.apply(id, hero)
 	_drop_old_room()   # (the room above only put the hero back on its feet)
-	_load_room(again_at, true)
+	# Repair 19i (re-review seats 21/22/72: TRY AGAIN built two rooms in one frame, the worst
+	# room swap left, and the crash note called it "PLAYING, room 1"): a frame for the graphics
+	# chip to let the first room go, then the real room a part a frame, as a door's change does.
+	loading = "try again: clearing"
+	note_spot()
+	await get_tree().process_frame
+	loading = "try again: building"
+	note_spot()
+	var pre: Array = await _build_staged(again_at)
+	_load_room(again_at, true, pre)
+	loading = "try again: first frame"
+	note_spot()
+	await get_tree().process_frame
+	loading = ""
 	await _fade(1.0, 0.0, 0.4)
 	_mode_banner()
 
@@ -5304,7 +5350,7 @@ func _descend() -> void:
 		hero.heal(hero.max_health)
 		if not curses.has("narrow"):   # Narrow Path means no rerolls at all
 			rerolls += Loops.LOOP_REROLLS
-	else:
+	elif not rush:   # (repair 19i, seat 13: Boss Rush heals its own way only, in _rush_next; both gave ~65% back)
 		# 30% back, and never fewer than 60% to start the floor: a hero who scraped past the
 		# boss used to walk into a harder floor's first room on a sliver and die there
 		# (run reports: Rogue 25/100 after the Lich, dead in floor 3's first room).
@@ -5362,8 +5408,14 @@ func _depth_prize() -> void:
 	cfg.set_value(DEPTH_SECTION, str(floor_num), true)
 	var n := int(DEPTH_PRIZES[floor_num])
 	Drops.add(cfg)   # (not _earn_drop: a run's drop limit doesn't take this one away)
+	# Repair 19i (re-review of 19h, seats 9/11/79): straight into the purse, in the same save
+	# write as its "taken" mark. Through add_coins it was run coins, so the Pass bank and the
+	# day bonus paid it again at the run's end, and a crash before the next save lost it.
+	coins += n
+	record_add("coins", n)
+	cfg.set_value("stats", "coins", coins)
 	write_save(cfg)
-	add_coins(n)
+	hud.set_coins(coins)
 	_save_coins()
 	print("[run] depth prize: floor %d, %d coins and a Bone Drop" % [floor_num, n])
 	get_tree().create_timer(3.4, false).timeout.connect(func():
@@ -5459,7 +5511,7 @@ func _catch_up() -> void:
 	var names := []
 	for i in skipped * CATCHUP_GIFTS:
 		var g := Upgrades.roll(_taken, 4, false, "", false, null).filter(func(x: Dictionary) -> bool:
-			return x.rarity != "synergy" and not x.get("endless", false))
+			return x.rarity != "synergy" and not x.has("pact") and not x.get("endless", false))
 		if g.is_empty():
 			break
 		var u: Dictionary = g[0]
@@ -5510,7 +5562,7 @@ func _rush_next() -> void:
 		return
 	hero.heal(maxf(hero.max_health * BossRush.HEAL, hero.max_health * 0.5 - hero.health))
 	var g := Upgrades.roll(_taken, 4, false, "", false, null).filter(func(x: Dictionary):
-		return x.rarity != "synergy" and not str(x.id) in Events.HUNT_NO_GIFT)
+		return x.rarity != "synergy" and not x.has("pact") and not str(x.id) in Events.HUNT_NO_GIFT)
 	var gift := ""
 	if not g.is_empty():
 		var u: Dictionary = g[0]
@@ -6013,6 +6065,12 @@ func _go_to_room(index: int) -> void:
 	var pre: Array = await _build_staged(index)
 	if state != State.TRANSITION:
 		loading = ""
+		if state == State.DEAD:
+			# Repair 19i (re-review seats 22/72): a Crypt Race lost while the room was being
+			# built (the rival finished) left the black fade or the door's light over DEFEAT.
+			hud.set_fade(0.0)
+			hud.door_flood(0.0)
+			hud.chain_wipe(1.0)   # (1 = fully revealed, hidden)
 		return   # (quit to the title while it was being built: the title has its own room)
 	var t0 := Time.get_ticks_usec()
 	_load_room(index, true, pre)
@@ -6252,8 +6310,8 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 	else:
 		# Version 148: only in a player's first few runs (it showed on every floor 1 forever).
 		# (759 review fix 5: one wording for the controls everywhere, "Drag to move. Lift to X.")
-		hud.show_hint(("Drag to move. Lift to %s. Flick to dash." % Heroes.verb(hero.hero_id)) if floor_num == 1 and index == 0 and _newcomer else "")
-		if floor_num == 1 and index == 0 and _newcomer:
+		hud.show_hint(("Drag to move. Lift to %s. Flick to dash." % Heroes.verb(hero.hero_id)) if floor_num == 1 and index == 0 and _newcomer and not _side_run() else "")
+		if floor_num == 1 and index == 0 and _newcomer and not _side_run():
 			hud.show_hand(Heroes.verb(hero.hero_id))
 	var boss_track := Events.word("music") if event != "" and boss_kind() == str(Events.ev().get("boss", "Q")) else "boss"
 	Music.play((boss_track if Music.TRACKS.has(boss_track) else "boss") if _in_boss_room() else "dungeon")
@@ -6963,7 +7021,11 @@ func on_enemy_died(e: Enemy) -> void:
 			Today.add("elites")
 	if _kills == 1 and first_run:
 		Telemetry.step("kill1")
-	hud.show_hint("")
+	# (repair 19i, re-review of 19h: the auto-shot's first kill came ~2 s in and took the
+	# moving hand with it, so it was seen in 0 of 9 frames; the hand and its line stay until
+	# the player has lifted twice or the room ends)
+	if not hud.hand_running():
+		hud.show_hint("")
 	if hero and hero.finisher != "" and not e.is_boss:
 		LegendFinish.play(hero.finisher, e.global_position, world, hero)   # version 314: Legend Vault
 	if state != State.PLAYING:

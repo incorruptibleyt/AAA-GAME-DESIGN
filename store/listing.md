@@ -75,7 +75,7 @@ The first five floors are free, with no ads. The Crypt Pass ($4.99 in the US) is
 
 ★ MADE FOR PHONES
 • One thumb, portrait mode.
-• Close any time and CONTINUE from that room (not the one-try Daily).
+• Close any time and your main run CONTINUEs from that room.
 • High, Medium and Low graphics settings for older phones.
 
 ★ PLAYS ANYWHERE
@@ -97,7 +97,7 @@ How deep can you go?
 
 ## Privacy policy link
 
-https://github.com/incorruptibleyt/AAA-GAME-DESIGN/blob/82e61c96e877489278d1520f600eed4cec3a0543/PRIVACY.md
+https://github.com/incorruptibleyt/AAA-GAME-DESIGN/blob/78ef299680cc3da5273c3361db20ed8720b0893b/PRIVACY.md
 
 This link is pinned to one saved version of the policy, so it keeps working even after this branch is merged or deleted. When the policy changes, this link is updated too.
 

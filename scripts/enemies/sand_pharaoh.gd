@@ -674,7 +674,7 @@ func _dress() -> void:
 	_swarm_floor.top_level = true
 	_swarm_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_swarm_floor.custom_aabb = _swarm.custom_aabb
-	_swarm_floor.material_override = U.unlit(Color(1.0, 0.12, 0.38, 0.55), U.soft_circle())
+	_swarm_floor.material_override = U.unlit(Color(ShotLook.danger_col(), 0.55), U.soft_circle())
 	add_child(_swarm_floor)
 	# The sunbeam: a strip of light on the floor, and a shaft down to it from the sun.
 	_beam = Node3D.new()

@@ -3022,9 +3022,13 @@ func _boss_stride(hero: Hero, delta: float) -> void:
 	var was := global_position
 	_striding = true
 	move_by(dir * speed * delta, delta)
-	_striding = false
 	if absf(global_position.x) > keep:
-		global_position.x = signf(global_position.x) * keep
+		# Repair 19i (re-review seats 4/33/70: outside the middle strip after its own leap or
+		# charge, a boss was set back in one frame, up to 1.45 m through pillars and walls):
+		# it walks back in, a little faster than its stride, through the room's own collision.
+		var back := minf(absf(global_position.x) - keep, speed * 1.5 * delta)
+		move_by(Vector3(-signf(global_position.x) * back, 0.0, 0.0), delta)
+	_striding = false
 	var went := (global_position - was).length()
 	_stride_m += went
 	if went < speed * delta * 0.25:

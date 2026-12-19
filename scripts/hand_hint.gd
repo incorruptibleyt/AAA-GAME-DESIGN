@@ -17,6 +17,8 @@ var verb := "shoot"
 var _t := 0.0
 var _tex: Texture2D
 var _lifts := 0
+var _age := 0.0   # (repair 19i: shown at least MIN_SHOW s, even if the player lifts at once)
+const MIN_SHOW := 2.5
 var _font: Font
 
 
@@ -31,9 +33,14 @@ func start(v: String) -> void:
 	verb = v
 	_t = 0.0
 	_lifts = 0
+	_age = 0.0
 	visible = true
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.4)
+
+
+func running() -> bool:
+	return visible and _lifts < 2
 
 
 func stop() -> void:
@@ -49,13 +56,16 @@ func lifted() -> void:
 	if not visible:
 		return
 	_lifts += 1
-	if _lifts >= 2:
+	if _lifts >= 2 and _age >= MIN_SHOW:
 		stop()
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_age += delta
+	if _lifts >= 2 and _age >= MIN_SHOW and modulate.a >= 0.99:
+		stop()
 	_t = fmod(_t + delta, LOOP)
 	queue_redraw()
 

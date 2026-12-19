@@ -27,11 +27,22 @@ static func hero_sat(c: Color) -> Color:
 ## melts into the floor, so there it flies steel-blue. Other colours stay as they are.
 const STEEL := Color(0.5, 0.74, 1.0)
 static func floor_safe(tint: Color) -> Color:
-	if tint.s < 0.25 or not (Floors.hot() or Floors.blood_moon()):
+	if tint.s >= 0.25 and (Floors.hot() or Floors.blood_moon()) and (tint.h < 0.19 or tint.h > 0.95):
+		tint = STEEL
+	return cb_apart(tint)
+
+
+## Repair 19i (re-review of 19h, access seat 78: with Colour-blind on, the Rogue's blue shots
+## were the danger blue, colour gap 9): with the mode on, a hero shot near the danger colour of
+## this floor flies near-white instead, a light that the deep danger blue or amber never is.
+static func cb_apart(tint: Color) -> Color:
+	if not Game.colorblind or tint.s < 0.25:
 		return tint
-	if tint.h < 0.19 or tint.h > 0.95:
-		return STEEL
-	return tint
+	var d := danger_col()
+	var dh := absf(tint.h - d.h)
+	if minf(dh, 1.0 - dh) >= 0.1:
+		return tint
+	return Color(0.93, 0.96, 1.0).lerp(Color.from_hsv(tint.h, 0.4, 1.0), 0.15)
 
 ## Which hero shot each hero throws.
 const HERO_KIND := {"rogue": "bolt", "knight": "wave", "barbarian": "axe", "mage": "orb", "warden": "bolt"}

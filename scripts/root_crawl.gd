@@ -55,7 +55,8 @@ func _exit_tree() -> void:
 
 
 func _build() -> void:
-	_tip_mat = U.unlit(Color(LIME.r, LIME.g, LIME.b, 0.75), U.soft_circle()).duplicate()
+	var dc := ShotLook.danger_col()   # (repair 19i: the colour-blind colour too, seat 78)
+	_tip_mat = U.unlit(Color(dc.r, dc.g, dc.b, 0.75), U.soft_circle()).duplicate()
 	_tip_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_tip = U.floor_quad(self, Vector2(1.5, 1.5), _tip_mat, Vector3(0, 0.05, 0))
 	# A dark ring under the glow, so the tip reads on the pale Frozen floor and the pink glow.
@@ -139,7 +140,7 @@ static func _burst(at: Vector3, size: float, stay := STAY) -> MeshInstance3D:
 ## Roots wrapping round the hero's feet while they are held; they sink when the hero gets
 ## free (time up or a dash).
 func _cage(hero: Hero) -> void:
-	Fx.magic(hero.center(), LIME, 14)
+	Fx.magic(hero.center(), ShotLook.danger_col(), 14)
 	Sfx.play("roots", 0.8, 0.8)
 	var parent: Node = Room.current if Room.current else Game.world
 	var cage := Node3D.new()

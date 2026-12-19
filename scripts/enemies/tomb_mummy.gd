@@ -146,19 +146,23 @@ static func _mat(key: String) -> Material:
 				sh.code = """
 shader_type spatial;
 render_mode cull_disabled;
+uniform vec3 pink = vec3(1.0, 0.12, 0.38);
 void fragment() {
 	float f = fract(UV.y);
 	float seam = smoothstep(0.8, 0.9, f) * (1.0 - smoothstep(0.92, 1.0, f));
 	float edge = smoothstep(0.34, 0.48, abs(UV.x - 0.5));
 	ALBEDO = mix(vec3(0.9, 0.86, 0.74), vec3(0.3, 0.22, 0.14), seam * 0.75);
 	ROUGHNESS = 0.9;
-	ALBEDO = mix(ALBEDO, vec3(1.0, 0.12, 0.38), edge * 0.8);
-	EMISSION = vec3(1.0, 0.12, 0.38) * (edge * 1.6 + 0.06);
+	ALBEDO = mix(ALBEDO, pink, edge * 0.8);
+	EMISSION = pink * (edge * 1.6 + 0.06);
 }
 """
 				var m := ShaderMaterial.new()
 				m.shader = sh
 				_meshes[k] = m
+	if k == "rope":
+		var dc := ShotLook.danger_col()   # (repair 19i: the colour-blind colour too, seat 78)
+		(_meshes[k] as ShaderMaterial).set_shader_parameter("pink", Vector3(dc.r, dc.g, dc.b))
 	return _meshes[k]
 
 

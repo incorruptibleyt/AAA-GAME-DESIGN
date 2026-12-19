@@ -7,6 +7,11 @@ const MARGIN := 24.0   # (v558: was 30; the arrows sit on the true edge)
 const RED := Color(1.0, 0.18, 0.32)
 
 
+## (repair 19i, seat 78: off-screen arrows take the colour-blind danger colour too)
+static func _red() -> Color:
+	return ShotLook.danger_col() if Game.colorblind else RED
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -163,7 +168,7 @@ func _draw() -> void:
 		var side := Vector2(-n.y, n.x)
 		var tip := at + n * 16.0
 		var tri := PackedVector2Array([tip, at - n * 13.0 + side * 16.0, at - n * 13.0 - side * 16.0])
-		draw_colored_polygon(tri, RED)
+		draw_colored_polygon(tri, _red())
 		tri.append(tip)
 		draw_polyline(tri, Color(0.1, 0, 0.03), 6.0)
 		draw_polyline(tri, Color.WHITE, 3.0)
@@ -182,4 +187,4 @@ func _draw() -> void:
 				var w := 13.0 - 1.5 * j
 				var chev := PackedVector2Array([back - n * 2.0 + side * w, back + n * 8.0, back - n * 2.0 - side * w])
 				draw_polyline(chev, Color(0.1, 0, 0.03), 8.0, true)
-				draw_polyline(chev, RED.lerp(Color.WHITE, 0.25), 4.0, true)
+				draw_polyline(chev, _red().lerp(Color.WHITE, 0.25), 4.0, true)

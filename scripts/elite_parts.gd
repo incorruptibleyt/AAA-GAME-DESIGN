@@ -130,7 +130,7 @@ void fragment() {
 	if key == "burst":
 		# v477 (review of 469, fix 8): the Burst's spikes show where its darts will fly, so
 		# they wear the danger pink (gold read as a pickup or as the hero's own slam).
-		m.set_shader_parameter("col", ShotLook.DANGER)
+		m.set_shader_parameter("col", ShotLook.danger_col())
 	m.set_shader_parameter("hot", 1.0 if move == "fury_hot" else 0.0)
 	_signs[move] = m
 	return m
