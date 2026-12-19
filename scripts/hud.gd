@@ -117,6 +117,14 @@ const ARMORY_ICONS := {
 	"luck": ["marrow", Color(0.52, 0.92, 0.56)],
 	"blessed": ["door_shrine", Color(0.76, 0.58, 1.0)],
 	"second_wind": ["ward", Color(0.6, 0.92, 0.95)],
+	"gold_sense": ["greed", Color(1.0, 0.8, 0.3)],   # (fix 3, Dec 19: the deep upgrades)
+	"quick_dash": ["shadowstep", Color(0.55, 0.75, 1.0)],
+	"iron_hide": ["deep_ward", Color(0.75, 0.78, 0.85)],
+	"long_chain": ["links", Color(1.0, 0.55, 0.35)],
+	"sharp_eye": ["crit", Color(1.0, 0.45, 0.6)],
+	"second_look": ["c_dice", Color(0.7, 0.9, 0.55)],
+	"mender": ["harvest", Color(0.5, 0.95, 0.6)],
+	"ready_special": ["overcharge", Color(0.85, 0.6, 1.0)],
 	"buy_drop": ["ossuary", Color(0.93, 0.88, 0.76)],
 }
 const GOLD := Color(1.0, 0.8, 0.3)
@@ -10006,7 +10014,7 @@ func _fill_shop(rows: Array, coins: int) -> void:
 	var all := buy.size() + have.size()
 	var maxed := not vault and buy.is_empty() and not have.is_empty()
 	if not spare.is_empty() and not maxed:
-		_armory_rows.add_child(_shop_head("SPARE COINS", "Every upgrade is maxed"))
+		_armory_rows.add_child(_shop_head("SPARE COINS", "The first seven are maxed"))   # (fix 3, Dec 19: the deep ones may be left)
 		for r: Dictionary in spare:
 			_armory_rows.add_child(_shop_card(r, coins))
 	if not buy.is_empty():

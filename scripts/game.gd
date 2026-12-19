@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19c"
+const BUILD := "2026-12-19d"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -172,8 +172,20 @@ func chain_max() -> float:
 const CHAIN_FULL := 3.0
 
 
+## Fix 3 (Dec 19): the deep Armory upgrades the game reads (Long Chain, Second Look, Mender,
+## Ready Special): their totals this run, {} in the Daily, Weekly and Race.
+var _armory_bonus := {}
+
+func _read_armory_bonus(cfg: ConfigFile) -> void:
+	_armory_bonus = {}
+	if daily or race or weekly:
+		return
+	for id in ["long_chain", "second_look", "mender", "ready_special"]:
+		_armory_bonus[id] = Armory.total(cfg, id)
+
+
 func chain_time() -> float:
-	var t := 2.5 + (Upgrades.num("links") if hero and hero.perks.has("links") else 0.0)
+	var t := 2.5 + (Upgrades.num("links") if hero and hero.perks.has("links") else 0.0) + float(_armory_bonus.get("long_chain", 0.0))
 	if curses.has("longlinks"):
 		t += Curses.num("longlinks")
 	if curses.has("fragile"):
@@ -4798,6 +4810,7 @@ func _reset_run_stats() -> void:
 ## Gives the hero everything bought in the Armory. Called once at the start of each run.
 func _apply_armory() -> void:
 	var cfg := _load_save()
+	_armory_bonus = {}
 	if race:
 		# The Crypt Race leaves the Armory, the Vault and Lucky Starts at home: both racers start
 		# the same, with the race's two-blessing Race Kit.
@@ -4829,6 +4842,7 @@ func _apply_armory() -> void:
 		vault = Armory.vault_owned(cfg)
 		Armory.apply_to_hero(cfg, hero)
 		heart_bonus = Armory.heart_bonus(cfg)
+	_read_armory_bonus(cfg)
 	# The Daily Crypt's own gifts come first, so the Armory's Blessed Start below can't roll a
 	# blessing the day already gives (Marrow twice on a Marrow Monday was one wasted).
 	if daily:
@@ -4884,6 +4898,7 @@ func _apply_armory() -> void:
 		hero.health = minf(hero.health, hero.max_health)
 	if curses.has("dice"):
 		rerolls = int(Curses.num("dice"))
+	rerolls += int(_armory_bonus.get("second_look", 0.0))   # (fix 3: the Armory's Second Look)
 	if curses.has("narrow"):
 		rerolls = 0
 
@@ -5217,6 +5232,7 @@ func _descend() -> void:
 	await _fade(0.0, 1.0, 0.5)
 	hud.show_end(false)
 	floor_num += 1
+	_depth_prize()
 	_curse_omen = ""   # a Cursed Door lasts its own floor
 	if _door.get("kind", "") != "path":
 		_door = {}   # a treasure door before the boss paid out in the boss room
@@ -5266,6 +5282,41 @@ func _descend() -> void:
 	await get_tree().process_frame
 	loading = ""
 	await _fade(1.0, 0.0, 0.5)
+
+
+## 80-critic review fix 3 (Dec 19, "a long chase": "after floor 10 nothing new is ever
+## earned for going deeper; the day-30 player stops on day 38"): the first time a plain run
+## reaches each of these floors it pays coins and a Bone Drop, with a banner.
+const DEPTH_PRIZES := {12: 2000, 15: 4000, 20: 8000, 25: 15000, 30: 25000}
+const DEPTH_SECTION := "depth"
+
+func _depth_prize() -> void:
+	if not _normal_run() or not DEPTH_PRIZES.has(floor_num):
+		return
+	var cfg := _load_save()
+	if bool(cfg.get_value(DEPTH_SECTION, str(floor_num), false)):
+		return
+	cfg.set_value(DEPTH_SECTION, str(floor_num), true)
+	var n := int(DEPTH_PRIZES[floor_num])
+	Drops.add(cfg)   # (not _earn_drop: a run's drop limit doesn't take this one away)
+	write_save(cfg)
+	add_coins(n)
+	_save_coins()
+	print("[run] depth prize: floor %d, %d coins and a Bone Drop" % [floor_num, n])
+	get_tree().create_timer(3.4, false).timeout.connect(func():
+		if state == State.PLAYING:
+			Sfx.play("chest_rattle", 0.8)
+			hud.banner("DEPTH PRIZE: +%s coins + Bone Drop" % Hud.thousands(n), Hud.GOLD))
+
+
+## The next depth prize this save hasn't taken: [floor, coins], or [] when all are taken.
+static func next_depth_prize(cfg: ConfigFile) -> Array:
+	var keys := DEPTH_PRIZES.keys()
+	keys.sort()
+	for f: int in keys:
+		if not bool(cfg.get_value(DEPTH_SECTION, str(f), false)):
+			return [f, int(DEPTH_PRIZES[f])]
+	return []
 
 
 ## A plain run: not the tutorial, a Daily Crypt, an event, a Crypt Race, the Free Dive or the
@@ -5543,6 +5594,10 @@ func _progress_lines(most := 2) -> String:
 		var b := Feats.best(cfg, str(f.stat))
 		if b > int(_feat_start.get(str(f.stat), b)):
 			rows.append([float(b) / maxf(1.0, float(f.goal)), "%s Feat  %s" % [str(f.name), Feats.progress(cfg, f).trim_prefix("best ")]])
+	# (fix 3, Dec 19: the next depth prize, once a run gets past floor 7)
+	var dp := next_depth_prize(cfg)
+	if not dp.is_empty() and _normal_run() and floor_num >= 8:
+		rows.append([float(floor_num) / float(dp[0]), "Depth prize: reach floor %d for %s coins" % [int(dp[0]), Hud.thousands(int(dp[1]))]])
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	var out := ""
 	for r: Array in rows.slice(0, most):
@@ -6032,6 +6087,8 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 	_chain_new_room()
 	if spawn_enemies and hero and hero.perks.has("opening_volley"):
 		hero.special_charge = 1.0   # Opening Volley (a Vault card, v219)
+	elif spawn_enemies and hero and float(_armory_bonus.get("ready_special", 0.0)) > 0.0:
+		hero.special_charge = maxf(hero.special_charge, float(_armory_bonus.ready_special) / 100.0)   # (fix 3: Ready Special)
 	if daily or race or weekly:
 		_room_rng = Curses.daily_rng(700 + floor_num * 10 + index, _daily_date)
 	else:
@@ -6351,6 +6408,7 @@ func _checkpoint(next_floor := false, loop_end := false) -> void:
 		"curse": "" if next_floor or loop_end else _curse_omen,
 		"event": event, "event_id": str(Events.current().get("id", "")) if event != "" else "",
 		"light": light,   # round-6 fix 6
+		"start_floor": start_floor,   # (fix 3, Dec 19: Curse Rank counts only runs from floor 1)
 		# version 211: the softer floor 2 after the tutorial, and its gifts' banner, survive CONTINUE
 		"after_tutorial": _after_tutorial, "gifts": _gift_names.duplicate(),
 		# hard-pass fix 3a: saved at a floor's end (nothing in it to play again), not inside one
@@ -6458,7 +6516,9 @@ func _continue_run() -> void:
 			omens.erase(id)
 	if _curse_omen != "" and Loops.get_omen(_curse_omen).is_empty():
 		_curse_omen = "blades"
-	vault = Armory.vault_owned(_load_save())
+	vault = [] if daily else Armory.vault_owned(_load_save())   # (bug 10: no Vault in the Daily)
+	start_floor = int(s.get("start_floor", 1))   # (fix 3: Curse Rank counts runs from floor 1 only)
+	_read_armory_bonus(_load_save())   # (fix 3: the deep upgrades the game reads)
 	_update_score_mult()
 	heart_bonus = float(s.get("heart_bonus", Armory.heart_bonus(_load_save())))
 	# (Coins from the room being replayed were held back when the game started: RunSave.hold_replayed.)
@@ -6944,6 +7004,8 @@ func _finish_room(at: Vector3) -> void:
 		_start_dash_drill(at)
 		return
 	_cleared_serial = _room_serial
+	if hero and not hero.dead and float(_armory_bonus.get("mender", 0.0)) > 0.0:
+		hero.heal(float(_armory_bonus.mender))   # (fix 3: the Armory's Mender)
 	finisher(at, 0.25, 0.6)
 	_clear_enemy_attacks()
 	Pickup.collect_all()
@@ -7622,7 +7684,10 @@ func _win() -> void:
 		cfg.set_value(Race.SECTION, "told", true)
 	# Curse mastery: beating the floor 5 boss (or a deeper one) at a Curse Level.
 	var rewards := []
-	if not daily and event == "" and light < 0 and floor_num >= Store.FREE_FLOORS and Curses.level_of(curses) > 0 and hero:
+	# (80-critic review fix 3, Dec 19: "Curse Rank 19 in one floor": a run started at floor 5
+	# beat one boss with every curse on. Only a run from floor 1 counts now.)
+	if not daily and event == "" and light < 0 and floor_num >= Store.FREE_FLOORS and Curses.level_of(curses) > 0 and hero \
+			and start_floor <= 1 and not race and not _side_run():
 		rewards = Curses.record_mastery(cfg, hero.hero_id, Curses.level_of(curses))
 	write_save(cfg)
 	# Version 688 (12-critic review of 686, fix 1: "merge the victory and the drop"): the Bone
@@ -9783,8 +9848,9 @@ func _show_curses() -> void:
 	if not next.is_empty():
 		# (hard-pass fix 7a: "earn the title Crimson Lantern" for a light; a title says title)
 		var prize := ("the title " if str(next.text).begins_with("Title") else "") + str(next.title)
-		goal = ("Turn on a Curse and beat floor %d: earn %s." % [Store.FREE_FLOORS, prize]) if int(next.level) <= 1 \
-				else ("Beat floor %d at Curse Level %d: earn %s." % [Store.FREE_FLOORS, next.level, prize])
+		# (fix 3, Dec 19: only a run from floor 1 counts, and the line says so)
+		goal = ("Turn on a Curse, start at floor 1, beat floor %d: earn %s." % [Store.FREE_FLOORS, prize]) if int(next.level) <= 1 \
+				else ("From floor 1, beat floor %d at Curse Level %d: earn %s." % [Store.FREE_FLOORS, next.level, prize])
 	if m > 0:
 		goal = "%s's best: Curse Level %d.  " % [Heroes.get_hero(hero_id).title, m] + goal
 	# version 227: with none on, the head says how to turn one on (the rows only said OFF)

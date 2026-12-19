@@ -117,8 +117,8 @@ static func odds_text(cfg: ConfigFile) -> String:
 ## True when every Armory upgrade is bought, so coins can buy a drop instead.
 static func armory_full(cfg: ConfigFile) -> bool:
 	for u: Dictionary in Armory.LIST:
-		if Armory.level(cfg, u.id) < int(u.max):
-			return false
+		if not u.get("deep", false) and Armory.level(cfg, u.id) < int(u.max):
+			return false   # (fix 3, Dec 19: the deep upgrades don't hold the drop shop back)
 	return true
 
 

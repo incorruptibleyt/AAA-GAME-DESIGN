@@ -16,6 +16,19 @@ const LIST := [
 	{"id": "luck", "title": "Lucky Bones", "text": "Hearts drop more often", "max": 3, "costs": [25, 70, 140]},
 	{"id": "blessed", "title": "Blessed Start", "text": "Begin each run with a blessing", "max": 1, "costs": [250]},
 	{"id": "second_wind", "title": "Second Wind", "text": "Once per run, survive a killing blow", "max": 1, "costs": [300]},
+	# Dec 19 2026 (80-critic review, fix 3 "a long chase": "the whole Armory is 2,425 coins,
+	# done in two hours, then nothing to buy between 1,500 and 25,000"): eight deep upgrades,
+	# 500 to 30,000 coins, half of them changing how a run plays (a reroll, the dash, the
+	# special, the chain). "deep" ones don't count for the Bone Drop shop (Drops.armory_full)
+	# or a Legendary's free level (Drops.FREE_LEVELS).
+	{"id": "gold_sense", "title": "Gold Sense", "text": "+{0}% coins", "n": [5], "max": 4, "costs": [500, 1500, 4000, 9000], "deep": true},
+	{"id": "quick_dash", "title": "Quick Dash", "text": "Dash comes back {0}% sooner", "n": [8], "max": 3, "costs": [1500, 5000, 14000], "deep": true, "play": true},
+	{"id": "iron_hide", "title": "Iron Hide", "text": "-{0}% damage taken", "n": [3], "max": 3, "costs": [1000, 3500, 9000], "deep": true},
+	{"id": "long_chain", "title": "Long Chain", "text": "Chain waits {0} s longer", "n": [0.25], "max": 3, "costs": [2000, 8000, 30000], "deep": true, "play": true},
+	{"id": "sharp_eye", "title": "Sharp Eye", "text": "+{0}% critical hit chance", "n": [3], "max": 3, "costs": [1200, 4000, 10000], "deep": true},
+	{"id": "second_look", "title": "Second Look", "text": "+{0} card reroll each run", "n": [1], "max": 2, "costs": [2500, 12000], "deep": true, "play": true},
+	{"id": "mender", "title": "Mender", "text": "Heal {0} when a room is clear", "n": [4], "max": 3, "costs": [2000, 6000, 15000], "deep": true},
+	{"id": "ready_special", "title": "Ready Special", "text": "Special {0}% charged each room", "n": [25], "max": 2, "costs": [3000, 15000], "deep": true, "play": true},
 ]
 
 const SAVE_SECTION := "armory"
@@ -52,6 +65,16 @@ static func apply_to_hero(cfg: ConfigFile, h: Hero) -> void:
 	h.shots_per_second *= 1.0 + num("haste") / 100.0 * level(cfg, "haste")
 	h.move_speed *= 1.0 + num("swift") / 100.0 * level(cfg, "swift")
 	h.second_wind = level(cfg, "second_wind") > 0
+	# (fix 3: the deep upgrades the hero carries; the game reads the rest, Game._armory_bonus)
+	h.coin_bonus += num("gold_sense") / 100.0 * level(cfg, "gold_sense")
+	h.dash_cooldown_time *= 1.0 - num("quick_dash") / 100.0 * level(cfg, "quick_dash")
+	h.armor += num("iron_hide") / 100.0 * level(cfg, "iron_hide")
+	h.crit_chance += num("sharp_eye") / 100.0 * level(cfg, "sharp_eye")
+
+
+## What a deep upgrade adds up to now (level x its number): 0 when not bought.
+static func total(cfg: ConfigFile, id: String) -> float:
+	return num(id) * level(cfg, id)
 
 
 ## Version 675 (12-critic review of 662, fix 3): an upgrade's number lives in its "n" list,

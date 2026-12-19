@@ -1,9 +1,11 @@
 What's new
-- Crypt Race works again: the 3-2-1, the clock and your rival all start.
-- After Boss Rush or the Weekly Crypt, PLAY starts a normal run again.
-- Hollis is fair on bosses now, and Boss Rush bosses have less health.
-- The Daily Crypt is the same for everyone: no Armory power there.
-- If the phone closes the game, your Official Daily goes on once a day.
-- Text: Big now grows the small text on every screen.
+- 8 new Armory upgrades, from 500 to 30,000 coins.
+- Prizes for first reaching floors 12, 15, 20, 25 and 30.
+- Legend Vault looks now cost 15,000 to 250,000.
+- Crypt Race works again.
+- PLAY after Boss Rush or the Weekly Crypt starts a normal run.
+- Hollis is fair on bosses; Boss Rush bosses have less health.
+- The Daily Crypt is the same for everyone.
+- Big text grows the small text everywhere.
 - New boss faces for floors 6-10.
 - Smoother room changes on small phones.
