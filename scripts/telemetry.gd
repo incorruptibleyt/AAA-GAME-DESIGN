@@ -181,7 +181,9 @@ func _post(kind: String, body: String) -> void:
 static func header(kind: String, cfg: ConfigFile, phone := true) -> String:
 	var dev := "dev=%d" % (1 if is_dev(cfg) else 0)
 	if not phone:
-		return "%s | build %s | install %s | - | Android - | - | RAM - | src=%s | %s" % [kind, Game.BUILD, install_id(cfg), _installer, dev]
+		# Dec 19 2026 (80-critic review bug 7, parent seat): before the player has said yes to
+		# reports, a first-week step carries no install number either, only the step's name.
+		return "%s | build %s | install - | - | Android - | - | RAM - | src=%s | %s" % [kind, Game.BUILD, _installer, dev]
 	return "%s | build %s | install %s | %s | Android %s | %s | RAM %s | src=%s | %s" % [kind, Game.BUILD, install_id(cfg),
 		OS.get_model_name(), OS.get_version(), RenderingServer.get_video_adapter_name(), Game.ram_text(), _installer, dev]
 

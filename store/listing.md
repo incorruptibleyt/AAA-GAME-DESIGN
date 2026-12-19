@@ -50,7 +50,7 @@ Bone Chain is a fast, one-thumb action roguelite that plays offline. Drag to mov
 ★ 20 FEATS, LOOKS NO ONE CAN BUY
 • Twenty skill challenges: dodge, chain, rush and break bosses.
 • Each Feat wins a look every hero can wear, like the Storm Halo and Skull Helm.
-• Bone Drops hold 12 rare looks found nowhere else, with the odds shown and a new look promised after a dry streak.
+• Bone Drops hold 12 rare looks, with the odds shown and a new look promised after a dry streak.
 
 ★ A CRYPT THAT FIGHTS BACK
 • Skeleton warriors, archers, mages, bombers, spitters, bone spiders and elites with their own moves.
@@ -78,7 +78,7 @@ The first five floors are free, with no ads. The Crypt Pass ($4.99 in the US) is
 • Close any time and CONTINUE from that room (not the one-try Daily).
 • High, Medium and Low graphics settings for older phones.
 
-★ FOR PARENTS
+★ PLAYS ANYWHERE
 • No ads, no chat, no account needed, and it plays offline.
 
 How deep can you go?

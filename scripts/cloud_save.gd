@@ -79,19 +79,21 @@ func _process(delta: float) -> void:
 		return
 	_since_change += delta
 	_since_push += delta
-	if _dirty and _pulled and not _pushing and _since_change >= QUIET and _since_push >= GAP and _signed_in():
+	# (Dec 19 2026, 80-critic review bug 3: never while Google's bigger copy waits for the
+	# player's answer, or a new phone's small save would be sent over it first)
+	if _dirty and _pulled and _offer == null and not _pushing and _since_change >= QUIET and _since_push >= GAP and _signed_in():
 		push()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if _pg and _dirty and _pulled and _signed_in():
+		if _pg and _dirty and _pulled and _offer == null and _signed_in():
 			push()
 
 
 ## Sends this phone's save up now.
 func push() -> void:
-	if _pg == null or not FileAccess.file_exists(Game.SAVE_PATH):
+	if _pg == null or _offer != null or not FileAccess.file_exists(Game.SAVE_PATH):
 		return
 	var text := FileAccess.get_file_as_string(Game.SAVE_PATH)
 	if text == "":

@@ -4462,6 +4462,14 @@ func _end_closed_daily(cfg: ConfigFile) -> void:
 		return
 	var date := str(s.get("daily_date", ""))
 	var sc := int(s.get("score", 0))
+	# Dec 19 2026 (80-critic review bug 8, commuter and cheap-phone seats): a phone call or the
+	# phone closing the game ended the day's one Official run. Once a day it goes on instead,
+	# from the start of the room it was in (as any saved run does); a second close ends it.
+	if str(cfg.get_value("daily", "closed_back", "")) != date and date == Curses.today():
+		cfg.set_value("daily", "closed_back", date)
+		_closed_note = "The game closed: your Official Daily goes on from that room (once a day)"
+		print("[daily] closed mid-room: the official run of %s goes on (the day's one return)" % date)
+		return
 	if not Curses.official_taken(cfg, date):
 		Curses.take_official(cfg, date)
 	if Curses.retry_waiting(cfg, date):
@@ -4806,9 +4814,15 @@ func _apply_armory() -> void:
 			var line := "Blessed: " + ", ".join(names)
 			get_tree().create_timer(1.4, false).timeout.connect(func(): hud.banner(line, Color(1.0, 0.55, 0.45)))
 		return
-	vault = Armory.vault_owned(cfg)
-	Armory.apply_to_hero(cfg, hero)
-	heart_bonus = Armory.heart_bonus(cfg)
+	# Dec 19 2026 (80-critic review bug 10): the Daily Crypt says "the same for everyone", so,
+	# as in the Weekly and the Race, the Armory and the Vault stay at home there.
+	if daily:
+		vault = []
+		heart_bonus = 0.0
+	else:
+		vault = Armory.vault_owned(cfg)
+		Armory.apply_to_hero(cfg, hero)
+		heart_bonus = Armory.heart_bonus(cfg)
 	# The Daily Crypt's own gifts come first, so the Armory's Blessed Start below can't roll a
 	# blessing the day already gives (Marrow twice on a Marrow Monday was one wasted).
 	if daily:
@@ -4835,7 +4849,7 @@ func _apply_armory() -> void:
 		if not names.is_empty():
 			var line := "Blessed: " + ", ".join(names)
 			get_tree().create_timer(1.4, false).timeout.connect(func(): hud.banner(line, Color(1.0, 0.55, 0.45)))
-	if Armory.level(cfg, "blessed") > 0:
+	if Armory.level(cfg, "blessed") > 0 and not daily:
 		# (Two rolled, so a synergy the day's gifts complete can't be the start blessing.)
 		var pick := Upgrades.roll(_taken, 2, false, "", false, Curses.daily_rng(499, _daily_date) if daily else null) \
 				.filter(func(x: Dictionary): return x.rarity != "synergy")
@@ -5124,6 +5138,13 @@ func _back_to_title(keep_run := false) -> void:
 	_dive_done = false
 	quick = false
 	_quick_done = false
+	# Dec 19 2026 (80-critic review, bug 1): Boss Rush and the Weekly Crypt were never switched
+	# off here, so the run built for the title below was still a Boss Rush (one boss room) or the
+	# week's crypt, and the next plain PLAY walked into it.
+	weekly = false
+	rush = false
+	_rush_done = false
+	_rush_beaten = 0
 	_race = null
 	_race_live = false
 	hud.race_bar.visible = false
@@ -5863,6 +5884,12 @@ func _go_to_room(index: int) -> void:
 			await get_tree().process_frame   # (the room's first frame is done under it)
 			veil.finish(0.4)
 		await _fade(1.0, 0.0, 0.35)
+	room_shown.emit()
+
+
+## Dec 19 2026 (80-critic review, bug 2): a room is built, drawn and faded in. The Crypt Race's
+## 3-2-1 waits for it.
+signal room_shown
 
 
 var _hand_off := false   # (v605: the door's light is coming up over the screen)
@@ -5895,8 +5922,13 @@ func _drop_old_room() -> void:
 	old.free()
 
 
+const BOSS_ADDS_PAID := 12   # (bug 10: skeletons killed while a boss stands that still score)
+var _boss_adds_paid := 0
+
+
 func _load_room(index: int, spawn_enemies: bool) -> void:
 	_room_index = index
+	_boss_adds_paid = 0
 	if hud != null:
 		hud.hero_quiet()   # (Dec 17: no bubble carried into a new room)
 	_room_serial += 1
@@ -6174,6 +6206,11 @@ func _load_room(index: int, spawn_enemies: bool) -> void:
 	hud.set_wave(1, _wave_total)
 	if is_instance_valid(boss):
 		_boss_intro()
+	elif race and not _race_live:
+		# (bug 2: the race's first room is built behind the loading screen now, after _race_go
+		# had already said "stand still"; PLAYING here ended the 3-2-1 before GO, so the race
+		# clock and the rival never started. Nobody moves until GO.)
+		_set_state(State.TRANSITION)
 	else:
 		_set_state(State.PLAYING)
 	if alive_enemies == 0:
@@ -6303,6 +6340,10 @@ func _continue_run() -> void:
 	hud.show_pass(false)
 	hud.show_daily(false)
 	hud.show_hud(true)
+	weekly = false   # (Dec 19 2026, bug 1: a saved run is never a side run)
+	rush = false
+	quick = false
+	dive = false
 	event = ev   # before the run's counters reset, so the Moon Shard counter shows
 	event_tier = 1
 	_event_done = false
@@ -6742,7 +6783,14 @@ func on_enemy_died(e: Enemy) -> void:
 	if chain_unlocked() and (not curses.has("gravepact") or (hero and hero.dashed_recently())):
 		# (759 fix 5: the tutorial's first rooms grow it faster, so a new player sees it climb)
 		chain = minf(chain_max(), chain + (0.3 if e.elite else (0.25 if ftue_room() <= TUTORIAL_ROOMS else CHAIN_KILL_STEP)))
-	score += roundi(_kill_points(e) * chain * _score_mult)
+	# Dec 19 2026 (80-critic review bug 10): skeletons a boss calls up paid full points for ever,
+	# so the best Daily or Weekly score came from never killing the boss. The first few still pay.
+	var pts := _kill_points(e)
+	if not e.is_boss and is_instance_valid(boss) and not boss.dead:
+		_boss_adds_paid += 1
+		if _boss_adds_paid > BOSS_ADDS_PAID:
+			pts = 0.0
+	score += roundi(pts * chain * _score_mult)
 	if hero and not hero.dead and hero.perks.has("hot_links") and chain >= Upgrades.num("hot_links") - 0.01:
 		hero.hasten_dash(Upgrades.pct("hot_links", 1))   # Hot Links (round-2 fix 5): the Chain feeds the dash
 	_feat_check()
@@ -7449,6 +7497,7 @@ func _win() -> void:
 			before += float(t)
 		_rush_splits.append(_run_time - before)
 		_rush_beaten += 1
+		print("[rush] boss %d down in %.1f s (hero %s)" % [_rush_beaten, _run_time - before, hero.hero_id if hero else "-"])
 		_rush_done = _rush_beaten >= _rush_order.size()
 		if _rush_done:
 			_rush_new_best = BossRush.record(cfg, Store.owned(), _rush_beaten, _run_time)
@@ -7824,6 +7873,8 @@ func _set_state(s: int) -> void:
 	if graphics_level == 3 and was_title != (s == State.TITLE) and is_inside_tree():
 		get_viewport().scaling_3d_scale = _scale_3d(graphics_level)   # (title draws bigger, see MENU_PIXELS_HIGH)
 	_state_time = 0.0
+	if TextSize.scale != 1.0 and s != State.PLAYING and is_inside_tree():
+		TextSize.refresh.call_deferred(get_tree())   # (Dec 19 2026, bug 6: screens filled while hidden)
 	if hud and (s == State.DEAD or s == State.TITLE):
 		hud.hero_quiet()
 	if s != State.PLAYING:
@@ -9713,6 +9764,8 @@ func _race_go() -> void:
 	write_save(cfg)
 	hud.set_fade(1.0)
 	_race_requested = true
+	_race_live = false
+	var m := _race
 	_start_run()
 	if not race:
 		return
@@ -9720,8 +9773,11 @@ func _race_go() -> void:
 	hud.race_bar.setup(hero.hero_id, _race.rival.hero_id, _race.rival.name)
 	hud.race_bar.visible = true
 	_race_tick(0.0)
-	await _fade(1.0, 0.0, 0.4)
-	var m := _race
+	# (Dec 19 2026, bug 2: the first room is built under the loading screen, a few frames to a
+	# few seconds from here. The count starts once it is on screen.)
+	await room_shown
+	if _race != m or state != State.TRANSITION:
+		return
 	_race_lead = 0
 	_race_lead_t = 0.0
 	Sfx.play("vo_prepare", 0.8)

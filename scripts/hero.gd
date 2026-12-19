@@ -191,7 +191,7 @@ var lashes := 0   # this run
 const LASH_WIDTH := 1.0   # the line the chain sweeps is this wide (plus each body)
 const LASH_MULT := 1.15   # a lash hits a little harder than a hook, and hits the whole line
 const PULL := 1.8         # metres a lash drags a skeleton toward her (never into her)
-const BOSS_LASH := 2.4
+const BOSS_LASH := 1.3   # (Dec 19 2026, 80-critic review bug 4: was 2.4, 2.35x a free Rogue on every boss; 1.3 = about 27.5 a second, level with the others)
 const HOOK_SHARE := 0.75   # a hook thrown past the chain, of a lash's damage
 const GRIP_TIME := 0.6    # Iron Grip: a pulled skeleton stands dazed this long
 const FLAIL_EVERY := 3    # Flail: every third lash swings the chain all the way round her

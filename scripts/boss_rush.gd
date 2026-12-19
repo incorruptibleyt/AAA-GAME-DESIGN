@@ -12,9 +12,12 @@ const GIFTS := 4            # blessings to start
 # 80-critic review fix 2 (Dec 18): Jesse's Fold beat all ten bosses in 2:06 (13-17 s a boss,
 # "no wall to master"). The bosses are as strong as floor 5's now (was 3's), with more health,
 # and each boss beaten adds a little more, as the blessings pile up: about 30-45 s a boss.
-const STRENGTH := 5         # skeletons and bosses at most as strong as floor 5's
-const BOSS_HP := 1.3        # the first boss's health
-const BOSS_HP_STEP := 0.07  # and more for each boss beaten before it
+# Dec 19 2026 (80-critic review bug 4): the 2:06 came from the Warden's chain doing 2.4x on
+# bosses (now 1.3x). Floor 5 strength made each rush boss 5-6x fatter for the free heroes too, so
+# it comes back to floor 4's, with a little less health on top.
+const STRENGTH := 4         # skeletons and bosses at most as strong as floor 4's
+const BOSS_HP := 1.15       # the first boss's health
+const BOSS_HP_STEP := 0.06  # and more for each boss beaten before it
 
 
 static func boss_hp(beaten: int) -> float:

@@ -34,6 +34,13 @@ static func size_for(base: int) -> int:
 	return clampi(roundi(base * scale), BIG_FLOOR, TOP - 1)
 
 
+## A whole new screen (the game calls this when its state changes, with Big on): labels whose
+## text was filled while they were hidden are checked again.
+static func refresh(tree: SceneTree) -> void:
+	if scale != 1.0 and tree != null:
+		_walk(tree.root)
+
+
 static func _walk(n: Node) -> void:
 	if n is Control:
 		_fix(n)
@@ -51,7 +58,18 @@ static func _fix(n: Node) -> void:
 		# Only sentences grow (the small explaining lines): short labels (badges, prices,
 		# names in cards, tabs) sit in boxes sized for them and would spill or push the
 		# screen wider; one-line labels can't wrap to make room.
-		if l.autowrap_mode == TextServer.AUTOWRAP_OFF or l.text.length() < SENTENCE or _skipped(l):
+		if l.autowrap_mode == TextServer.AUTOWRAP_OFF or _skipped(l):
+			return
+		if l.text.length() < SENTENCE:
+			# Dec 19 2026 (80-critic review bug 6: Big grew 3 lines on 9 screens): many sentence
+			# labels are built empty and filled later, so they were checked once while empty and
+			# never again. A wrapping label that is still short is looked at again when it is
+			# shown or its size changes (new text wraps to a new height).
+			if not l.has_meta("ts_watch"):
+				l.set_meta("ts_watch", true)
+				var again := func(): if is_instance_valid(l) and scale != 1.0: _fix.call_deferred(l)
+				l.visibility_changed.connect(again)
+				l.resized.connect(again)
 			return
 		var s := l.label_settings
 		if s != null:
