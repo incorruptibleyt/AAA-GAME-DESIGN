@@ -49,6 +49,7 @@ static func dress(skel: Skeleton3D, kind: String, finish: String, glow: Variant,
 		root.position = Vector3(0, (HAFT + 0.06) * root.scale.x, 0)
 		_build(root, kind if right else "ball", finish, glow, HELD_LINKS)
 		_grow_end(root, END_K_TWIN if kind == "twin" else END_K, HELD_LINKS)
+		_fit(root)
 		_end_fx(root, end_shape(kind if right else "ball", finish), glow)
 		root.reach = _reach(root)
 
@@ -438,7 +439,7 @@ static func _build(root: Node3D, kind: String, finish: String, glow: Variant, n 
 				var bc := top + dn * 0.1
 				_put(root, bow, brass, bc, Basis(Vector3.RIGHT, PI * 0.5).scaled(Vector3.ONE * 1.3))
 				var s0 := bc + dn * 0.1
-				var s1 := s0 + dn * 0.42
+				var s1 := s0 + dn * 0.3   # (Dec 20: 0.42, the ring of keys hung down past his knees)
 				_tube(root, s0, s1, 0.038, brass)
 				var side := Vector3(dn.y, -dn.x, 0).normalized() * -1.0
 				U.box(root, Vector3(0.12, 0.055, 0.05), brass, s1 - dn * 0.03 + side * 0.07).basis = Basis(Vector3.BACK, atan2(dn.x, -dn.y))
@@ -539,8 +540,31 @@ class Rise extends Node3D:
 			out.y = 0.0
 			out = out.normalized() if out.length() > 0.01 else Vector3.ZERO
 		var up := (Vector3.UP + out * 0.4).normalized()
-		var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
-		global_basis = Basis(side, up, side.cross(up)).orthonormalized().scaled(s)
+		# (keeps his facing round the upright, so the chain's end faces the way he does: the
+		# Crypt King's skull showed the back of its head)
+		var fwd := sk.global_basis.z if sk != null else b.z   # (his own facing: the hand's turned the ring of keys edge-on)
+		fwd.y = 0.0
+		fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.BACK
+		var z := (fwd - up * up.dot(fwd)).normalized()
+		global_basis = Basis(up.cross(z), up, z).orthonormalized().scaled(s)
+
+
+## Dec 20 (Jesse: "the way the warden holds each weapon looks weird"): at 1.75x every end
+## hung lower than his haft is high, so the floor guard (Hang) held it out stiffly at a slant,
+## the keys sideways across his legs, the chain flat; and the ends were as big as his chest.
+## Each end is shrunk until the whole chain hangs straight down from the haft with room under
+## it (measured in the lab: the haft's head stands 0.92 of the chain's own size above his
+## feet in a run, more on the Style stage).
+const MAX_REACH := 0.76
+
+static func _fit(root: Node3D) -> void:
+	var end := root.get_node_or_null("End") as Node3D
+	if end == null:
+		return
+	var top := -end.position.y   # (the end's joint, below the haft's head)
+	var reach := _reach(root)
+	if reach > MAX_REACH and reach > top + 0.01:
+		end.scale *= clampf((MAX_REACH - top) / (reach - top), 0.45, 1.0)
 
 
 ## How far below the chain's top its lowest point hangs, in its own space.
