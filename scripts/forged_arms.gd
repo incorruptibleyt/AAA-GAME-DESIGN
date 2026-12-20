@@ -1296,6 +1296,7 @@ static func _mat(kind: String) -> Material:
 			m.emission_enabled = true
 			m.emission = Color(0.35, 0.12, 0.6)
 			m.emission_energy_multiplier = 0.2   # (v668: a black blade under its violet rims, not one violet)
+			_veins(m, 1.1)
 		"void edge":   # (Dec 16 fix 1: violet, not the lavender that bloomed pink, danger's colour)
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.albedo_color = Color(0.52, 0.4, 1.0)
@@ -1306,6 +1307,7 @@ static func _mat(kind: String) -> Material:
 			m.emission_enabled = true
 			m.emission = Color(0.3, 0.05, 0.5)
 			m.emission_energy_multiplier = 0.4
+			_veins(m, 1.4)
 		"iron":
 			m.albedo_color = Color(0.17, 0.15, 0.16)
 			m.metallic = 0.75
@@ -1439,3 +1441,32 @@ class Spin extends Node3D:
 class Upright extends Node3D:
 	func _process(_delta: float) -> void:
 		global_basis = Basis.from_scale(global_basis.get_scale())
+
+
+## Dec 20 review of 19q (outside critic: the Voidsteel weapons are "flat, untextured purple
+## slivers ... unfinished next to the textured axes"): a hammered face (WardenArms' dents)
+## and thin violet veins of light running through the dark steel, laid on by position.
+static var _vein_tex: NoiseTexture2D
+
+static func _veins(m: StandardMaterial3D, energy: float) -> void:
+	if _vein_tex == null:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX
+		n.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+		n.fractal_octaves = 3
+		n.frequency = 0.05
+		n.seed = 11
+		_vein_tex = NoiseTexture2D.new()
+		_vein_tex.width = 128
+		_vein_tex.height = 128
+		_vein_tex.seamless = true
+		_vein_tex.noise = n
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.72, 0.86, 1.0])
+		g.colors = PackedColorArray([Color(0.15, 0.15, 0.15), Color(0.2, 0.2, 0.2), Color(0.9, 0.9, 0.9), Color.WHITE])
+		_vein_tex.color_ramp = g
+	WardenArms._forge(m)
+	m.emission = Color(0.42, 0.24, 1.0)   # (blue-violet: lavender blooms pink, the danger colour)
+	m.emission_texture = _vein_tex
+	m.emission_energy_multiplier = energy * 0.8
+	m.uv1_scale = Vector3.ONE * 3.0

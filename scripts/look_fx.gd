@@ -2198,8 +2198,10 @@ void fragment() {
 		al = mix(al, st, steel);
 		ro = mix(ro, 0.28, steel);
 		me = mix(me, 0.4, steel);
-		em += c * (0.06 + edge * 0.42) * (1.0 - steel * 0.65) + vec3(1.0, 0.97, 0.9) * sweep * 0.25;
-		em += vec3(0.75, 0.85, 1.0) * steel * bevel * bevel * 0.22;
+		// (Dec 20 review of 19q, outside critic: Bjorn's blade and Sir Bram's sword still
+		// "blow out to a shapeless white glow" seen edge-on: the lit edge and bevel are calmer.)
+		em += c * (0.05 + edge * 0.28) * (1.0 - steel * 0.65) + vec3(1.0, 0.97, 0.9) * sweep * 0.25;
+		em += vec3(0.75, 0.85, 1.0) * steel * bevel * bevel * 0.14;
 		}
 	}
 	if (glow.a > 0.5) {
@@ -2211,7 +2213,7 @@ void fragment() {
 		// mint blob over her chest": seen edge-on the whole weapon is edge, and the bloom
 		// blew it out to white. Two thirds as strong: still the Glow's colour, not white.)
 		if (finish == 0) {
-			em += glow.rgb * (0.05 + edge * 0.6 + sweep * 0.6);
+			em += glow.rgb * (0.04 + edge * 0.4 + sweep * 0.5);
 		} else {
 			em += glow.rgb * edge * edge * 0.3;
 		}

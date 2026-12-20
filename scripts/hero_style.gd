@@ -1094,6 +1094,10 @@ static func _arm(skel: Skeleton3D, finish: String, glow: Variant, book: Variant 
 				if not mi.has_meta("big"):
 					mi.set_meta("big", true)
 					mi.scale *= big * (float(WEAPON_RUN_PART.get(str(mi.name), 1.0)) if big > WEAPON_SIZE else 1.0)
+					if big > WEAPON_SIZE and not str(mi.name) in ["Mug", "2H_Staff"]:   # (a staff rests on the floor)
+						var tilt := WeaponTilt.new()
+						tilt.name = "WeaponTilt"
+						mi.add_child(tilt)
 					if str(mi.name) == "Badge_Shield":
 						_crest(mi, book if book is Color and not _reddish(book) else Color(0.18, 0.36, 0.8))
 					elif str(mi.name) == "Mug":
@@ -2133,3 +2137,98 @@ class Upright extends Node3D:
 		fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.BACK
 		var sc := m.global_basis.get_scale()
 		m.global_basis = Basis(Vector3.UP.cross(fwd), Vector3.UP, fwd).orthonormalized().scaled(sc)
+
+
+## Dec 20 review of 19q (outside critic, Jesse: "Fix all four"): in a run the heroes' weapons
+## are drawn 1.5-2x for the far camera, so a weapon held hanging down went into the floor
+## while the hero stood still (Wren's crossbows lay flat under her feet, the Voidsteel axe a
+## stub in the floor ring, Quill's staff through the ring). Shrinking it (tried in 19q) made
+## the Crypt weapons and Quill's staff half size; this keeps the size and swings the weapon
+## about the grip, out the way it already leans (or forward), just far enough that its
+## lowest point stays above the hero's feet. It runs after the pose, every frame.
+class WeaponTilt extends Node3D:
+	var _base := Transform3D.IDENTITY
+	var _last := Transform3D.IDENTITY
+	var _sk: Node3D = null
+	var _box := AABB()
+
+	func _ready() -> void:
+		var mi := get_parent() as MeshInstance3D
+		var p := get_parent()
+		while p != null and not p is Skeleton3D:
+			p = p.get_parent()
+		_sk = p as Node3D
+		if mi == null or mi.mesh == null or _sk == null:
+			set_process(false)
+			return
+		_base = mi.transform
+		_last = _base
+		process_priority = 100
+		_measure.call_deferred()   # (after ForgedArms.dress has built its shape)
+
+	func _measure() -> void:
+		var mi := get_parent() as MeshInstance3D
+		if mi == null:
+			return
+		_box = mi.mesh.get_aabb()
+		var f := mi.get_node_or_null("ForgedArms") as Node3D
+		if f:
+			_box = AABB()   # (the forged weapon is the one drawn; the old one is hidden)
+			for m in f.find_children("*", "MeshInstance3D", true, false):
+				var mm := m as MeshInstance3D
+				if mm.mesh != null and not mm.mesh is QuadMesh:   # (not its glows)
+					var b := _local(mi, mm) * mm.mesh.get_aabb()
+					_box = b if _box.size == Vector3.ZERO else _box.merge(b)
+			if _box.size == Vector3.ZERO:
+				_box = mi.mesh.get_aabb()
+
+	func _process(_delta: float) -> void:
+		var mi := get_parent() as MeshInstance3D
+		if mi == null or not is_instance_valid(_sk):
+			return
+		if not mi.transform.is_equal_approx(_last):
+			_base = mi.transform   # (someone else moved it: that is the new rest)
+		mi.transform = _base
+		_last = _base
+		if not mi.is_visible_in_tree() or _box.size == Vector3.ZERO:
+			return
+		var gt := mi.global_transform
+		var grip := gt.origin
+		var floor_y := _sk.global_position.y + 0.05
+		var low := INF
+		var lowp := grip
+		for i in 8:
+			var q := gt * _box.get_endpoint(i)
+			if q.y < low:
+				low = q.y
+				lowp = q
+		if low >= floor_y:
+			return
+		var v := lowp - grip
+		var r := v.length()
+		if r < 0.05:
+			return
+		var s := clampf(-v.y / r, -1.0, 1.0)
+		var t := clampf((grip.y - floor_y) / r, 0.0, 1.0)
+		var a := asin(s) - asin(t)
+		if a <= 0.001:
+			return
+		var hz := Vector3(v.x, 0.0, v.z)
+		if hz.length() < 0.15 * r:   # (hanging straight down: swing it forward)
+			hz = _sk.global_basis.z
+			hz.y = 0.0
+		if hz.length() < 0.001:
+			return
+		var axis := Vector3.UP.cross(hz.normalized()).normalized()
+		if v.rotated(axis, a).y < v.y:
+			a = -a
+		mi.global_transform = Transform3D(Basis(axis, a) * gt.basis, grip)
+		_last = mi.transform
+
+	static func _local(top: Node3D, n: Node3D) -> Transform3D:
+		var tr := Transform3D.IDENTITY
+		var c: Node = n
+		while c != null and c != top:
+			tr = (c as Node3D).transform * tr
+			c = c.get_parent()
+		return tr
