@@ -3289,6 +3289,9 @@ func _lash(fwd: Vector3) -> void:
 				continue
 			var crit := randf() < crit_chance
 			Fx.impact(a.center(), Color.WHITE.lerp(col, 0.5) if crit else col, 1.5 if crit else 1.05)
+			# (Dec 20, "his weapons should look the best": the lash left no mark of its own, the
+			# Knight's sword and the shooters' hits do; now the links bite, Fx.MARK_KIND 4)
+			Fx.hero_mark("warden", a.center() + Vector3.UP * 0.1, dn, Color(1.0, 0.85, 0.4) if crit else col, 1.7 if crit else 1.4)
 			# the pull: as far as PULL, never into her (a blow's knockback, Enemy.SHOVE)
 			var gap := maxf(0.0, dist - (radius + a.body_r() + 0.5))
 			var pull := minf(PULL, gap)

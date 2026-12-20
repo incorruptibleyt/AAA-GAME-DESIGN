@@ -44,9 +44,13 @@ static func dress(skel: Skeleton3D, kind: String, finish: String, glow: Variant,
 		var root := Hang.new()
 		root.name = "WardenChain"
 		root.scale = Vector3.ONE * size * (0.52 if kind == "twin" else 0.62)
-		att.add_child(root)
-		_build(root, kind if right else "ball", finish, glow)
-		_grow_end(root, END_K_TWIN if kind == "twin" else END_K)
+		var haft := _haft(att, root.scale.x, finish, glow)
+		haft.add_child(root)
+		root.position = Vector3(0, (HAFT + 0.06) * root.scale.x, 0)
+		_build(root, kind if right else "ball", finish, glow, HELD_LINKS)
+		_grow_end(root, END_K_TWIN if kind == "twin" else END_K, HELD_LINKS)
+		_end_fx(root, end_shape(kind if right else "ball", finish), glow)
+		root.reach = _reach(root)
 
 
 ## Dec 16 cosmetics hunt, fix 3 ("Hollis's ten weapons are trinkets at his feet": a bell, a
@@ -55,14 +59,20 @@ static func dress(skel: Skeleton3D, kind: String, finish: String, glow: Variant,
 const END_K := 1.75
 const END_K_TWIN := 1.45
 const LIFT := 0.13
+## Dec 20 (Jesse: "Hollis is a paid hero... his weapons should look the best"): his chain
+## hung so far that its end sank through the floor and his glow ring painted it (the
+## manacle's lock showed teal), and from the fight camera it was a dot under him. Two
+## links hang from his fist now (two more wrap round it), so the end swings at his shins.
+const HELD_LINKS := 3
+const HAFT := 0.42   # how far the flail's haft rises out of his fist
 
 
-static func _grow_end(root: Node3D, k: float) -> void:
-	var at := Vector3(0, -0.05 - GAP * LINKS - 0.03, 0.02)
+static func _grow_end(root: Node3D, k: float, n := LINKS) -> void:
+	var at := Vector3(0, -0.05 - GAP * n - 0.03, 0.02)
 	var pivot := Node3D.new()
 	pivot.name = "End"
 	pivot.position = at + Vector3(0, LIFT, 0)   # (bigger, it sank into the floor: one link fewer, the end hung higher)
-	var last := root.get_node_or_null("Link%d" % (LINKS - 1))
+	var last := root.get_node_or_null("Link%d" % (n - 1))
 	if last:
 		root.remove_child(last)
 		last.free()
@@ -85,6 +95,7 @@ static func _iron(finish: String, glow: Variant) -> StandardMaterial3D:
 	m.roughness = 0.3
 	m.rim_enabled = true
 	m.rim = 0.4
+	_forge(m)
 	var ink: Variant = LookFx.FINISH_SPARK.get(finish)
 	if ink == null and glow is Color:
 		ink = glow
@@ -111,7 +122,35 @@ static func _brass() -> StandardMaterial3D:
 	m.emission_enabled = true
 	m.emission = Color(1.0, 0.65, 0.2)
 	m.emission_energy_multiplier = 0.25
+	_forge(m)
 	return m
+
+
+## Dec 20 (Jesse: "Hollis is a paid hero... should look the best"): the other four heroes'
+## weapons are sculpts with hammer marks and worn edges; his were smooth toy shapes. His iron
+## and brass take a hammered face (a dented normal map, laid on by position so every shape
+## gets it without UVs) and a brighter worn rim.
+static var _dents: ImageTexture
+
+static func _forge(m: StandardMaterial3D) -> void:
+	if _dents == null:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_CELLULAR
+		n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+		n.frequency = 0.07
+		n.seed = 7
+		var img := n.get_seamless_image(128, 128)
+		img.bump_map_to_normal_map(4.0)
+		img.generate_mipmaps()
+		_dents = ImageTexture.create_from_image(img)
+	m.normal_enabled = true
+	m.normal_texture = _dents
+	m.normal_scale = 0.8
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 5.0
+	m.rim_enabled = true
+	m.rim = maxf(m.rim, 0.55)
+	m.rim_tint = 0.3
 
 
 static func _put(root: Node3D, mesh: Mesh, mat: Material, pos: Vector3, basis := Basis.IDENTITY) -> MeshInstance3D:
@@ -184,16 +223,16 @@ static func _glowing(col: Color, energy := 2.4) -> StandardMaterial3D:
 	return m
 
 
-static func _build(root: Node3D, kind: String, finish: String, glow: Variant) -> void:
+static func _build(root: Node3D, kind: String, finish: String, glow: Variant, n := LINKS) -> void:
 	var iron := _iron(finish, glow)
 	var brass := _brass() if finish == "" else iron
 	var links := _steel(finish, glow)
 	# the links hang down from the fist (the hand slot's -y is toward the floor in a stance)
-	for i in LINKS:
+	for i in n:
 		var l := _put(root, _link, links, Vector3(0, -0.05 - GAP * i, 0.02),
 				Basis.from_euler(Vector3(0, PI * 0.5 * (i % 2), PI * 0.5)).scaled(Vector3(1.0, 1.0, 1.5)))
 		l.name = "Link%d" % i
-	var end := Vector3(0, -0.05 - GAP * LINKS - 0.03, 0.02)
+	var end := Vector3(0, -0.05 - GAP * n - 0.03, 0.02)
 	match end_shape(kind, finish):
 		"cuff":
 			# an open iron manacle: a thick ring, its hinge, and a brass lock with a keyhole
@@ -429,23 +468,208 @@ static func _build(root: Node3D, kind: String, finish: String, glow: Variant) ->
 				_put(root, cone, iron, bc + d * 0.24, Basis(Quaternion(Vector3.UP, d)))
 
 
+## Dec 20: a jailer's flail. The other heroes hold a weapon that stands out of the fist; he
+## held a chain hanging from his knuckles, its end down at (and through) the floor. Now an
+## iron haft rises out of his fist (leather-bound grip, a brass collar, an eye at its head)
+## and the chain hangs from its head, so the end swings at knee height and his fist reads
+## as armed from above. The haft stands up out of his fist whatever way the borrowed Rogue
+## hand is turned (Rise); the chain hangs from it. Returns the standing node.
+static func _haft(att: BoneAttachment3D, sc: float, finish: String, glow: Variant) -> Node3D:
+	var rise := Rise.new()
+	rise.name = "WardenChainHaft"
+	att.add_child(rise)
+	var haft := Node3D.new()
+	haft.scale = Vector3.ONE * sc
+	rise.add_child(haft)
+	var iron := _iron(finish, glow)
+	var brass := _brass() if finish == "" else _steel(finish, glow)
+	var leather := StandardMaterial3D.new()
+	leather.albedo_color = Color(0.28, 0.16, 0.1)
+	leather.roughness = 0.75
+	leather.rim_enabled = true
+	leather.rim = 0.3
+	_forge(leather)
+	leather.metallic = 0.0
+	var rod := CylinderMesh.new()
+	rod.top_radius = 0.034
+	rod.bottom_radius = 0.04
+	rod.height = HAFT + 0.12
+	rod.radial_segments = 10
+	rod.rings = 1
+	_put(haft, rod, iron, Vector3(0, (HAFT - 0.12) * 0.5, 0))
+	U.sphere(haft, 0.062, brass, Vector3(0, -0.13, 0))   # (the pommel under his fist)
+	for i in 3:   # (the leather grip, three wound bands round his fist)
+		var band := TorusMesh.new()
+		band.inner_radius = 0.034
+		band.outer_radius = 0.058
+		band.rings = 14
+		band.ring_segments = 6
+		_put(haft, band, leather, Vector3(0, -0.07 + 0.06 * i, 0), Basis(Vector3.RIGHT, 0.25 * (i - 1)))
+	var collar := CylinderMesh.new()
+	collar.top_radius = 0.05
+	collar.bottom_radius = 0.07
+	collar.height = 0.07
+	collar.radial_segments = 12
+	collar.rings = 1
+	_put(haft, collar, brass, Vector3(0, HAFT - 0.06, 0))
+	var eye := TorusMesh.new()
+	eye.inner_radius = 0.03
+	eye.outer_radius = 0.058
+	eye.rings = 14
+	eye.ring_segments = 6
+	_put(haft, eye, iron, Vector3(0, HAFT + 0.03, 0), Basis(Vector3.BACK, PI * 0.5))
+	return rise
+
+
+## The flail's haft stands up out of his fist, leaning a little out from his side (the hand
+## slot of the Rogue's idle that he moves with points back along his forearm, and a haft
+## along it lay flat behind his wrist).
+class Rise extends Node3D:
+	func _process(_delta: float) -> void:
+		var p := get_parent() as Node3D
+		if p == null:
+			return
+		var b := p.global_basis
+		var s := b.get_scale().abs()
+		var att := p as BoneAttachment3D
+		var sk := att.get_skeleton() if att else null
+		var out := Vector3.ZERO
+		if sk != null:   # (leaning out from his side: straight up, it stood in front of his sash)
+			out = global_position - sk.global_position
+			out.y = 0.0
+			out = out.normalized() if out.length() > 0.01 else Vector3.ZERO
+		var up := (Vector3.UP + out * 0.4).normalized()
+		var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+		global_basis = Basis(side, up, side.cross(up)).orthonormalized().scaled(s)
+
+
+## How far below the chain's top its lowest point hangs, in its own space.
+static func _reach(root: Node3D) -> float:
+	var low := 0.0
+	for g in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := g as MeshInstance3D
+		var xf := mi.transform
+		var up := mi.get_parent() as Node3D
+		while up != null and up != root:   # (in the chain's own space: it may not be in the tree yet)
+			xf = up.transform * xf
+			up = up.get_parent() as Node3D
+		low = minf(low, (xf * mi.mesh.get_aabb()).position.y)
+	return -low
+
+
+## Dec 20: each finish's end is alive, a few specks of its own (embers rising off the
+## lantern, frost falling off the ice, void motes round the cage, the skull's violet breath,
+## glints off the bell; a Glow's colour off the plain ends). Left in the world, so a swing
+## draws a short trail of them. Not on a lash's copy (those come and go too fast).
+static func _end_fx(root: Node3D, shape: String, glow: Variant) -> void:
+	var end := root.get_node_or_null("End") as Node3D
+	if end == null:
+		return
+	var col: Variant = {"lantern": Color(1.0, 0.55, 0.15), "crystal": Color(0.72, 0.93, 1.0), "cage": Color(0.72, 0.45, 1.0),
+			"skull": Color(0.78, 0.4, 1.0), "bell": Color(1.0, 0.86, 0.45)}.get(shape, glow if glow is Color else null)
+	if col == null:
+		return
+	var p := Fx.sparkle_trail(col)
+	p.name = "EndFx"
+	p.set_meta("fx", true)   # (CharacterVisual leaves it out of the hero's flash and lines)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.12
+	p.amount = 8
+	p.lifetime = 0.9
+	p.scale_amount_min = 0.07
+	p.scale_amount_max = 0.13
+	p.initial_velocity_min = 0.1
+	p.initial_velocity_max = 0.35
+	p.spread = 35.0
+	match shape:
+		"lantern":
+			p.mesh = Fx._shaped("dot")
+			p.gravity = Vector3(0, 0.9, 0)
+		"crystal":
+			p.direction = Vector3.DOWN
+			p.gravity = Vector3(0, -0.5, 0)
+			p.lifetime = 1.1
+		"cage":
+			p.mesh = Fx._shaped("dot")
+			p.spread = 180.0
+			p.gravity = Vector3(0, 0.15, 0)
+			p.amount = 10
+		"skull":
+			p.mesh = Fx._shaped("soft")
+			p.gravity = Vector3(0, 0.5, 0)
+			p.scale_amount_max = 0.18
+		"bell":
+			p.amount = 5
+			p.lifetime = 1.3
+			p.gravity = Vector3.ZERO
+		_:
+			p.amount = 5
+			p.lifetime = 1.1
+	p.position = Vector3(0, -0.2, 0)
+	end.add_child(p)
+
+
 ## The chain hangs straight down whatever the arm does (the hand slot's own down pointed
 ## sideways in his stance, so the chain stuck out of his fist like a stick).
 class Hang extends Node3D:
 	## (40-critic review of 759, fix 3: a weapon card's camera framed the chain before it had
 	## swung down, so the picture cut its end off; LookShots hangs it first)
 	func hang_now() -> void:
-		var att := get_parent() as BoneAttachment3D
+		var att := _att()
 		if att != null:
 			var sk := att.get_skeleton()
 			if sk != null:
 				sk.force_update_all_bone_transforms()
 			att.on_skeleton_update()
+		var rise := get_parent() as Rise
+		if rise != null:
+			rise._process(0.0)
 		_process(0.0)
 
-	func _process(_delta: float) -> void:
+	func _att() -> BoneAttachment3D:
+		var p := get_parent()
+		while p != null and not p is BoneAttachment3D:
+			p = p.get_parent()
+		return p as BoneAttachment3D
+
+	## Dec 20: it swings. The end lags behind as his hand moves (a spring, so it overshoots
+	## and settles) and sways a little while he stands, so the chain reads as heavy iron on
+	## the Style stage and trails out from him in a fight, where hanging straight down it
+	## was a dot under the camera.
+	var reach := 0.0   # how far the end hangs below the haft's head (WardenArms._reach)
+	var _last := Vector3.INF
+	var _sw := Vector2.ZERO
+	var _sv := Vector2.ZERO
+	var _t := randf() * 10.0
+
+	func _process(delta: float) -> void:
 		var b := global_basis
 		var s := b.get_scale().abs()   # (a mirrored hero gave a negative scale, and the chain stood up)
 		var fwd := Vector3(b.z.x, 0, b.z.z)
 		var yaw := atan2(fwd.x, fwd.z) if fwd.length_squared() > 0.0001 else 0.0
-		global_basis = Basis(Vector3.UP, yaw).scaled(s)
+		var here := global_position
+		if delta > 0.0:
+			_t += delta
+			var vel := Vector2.ZERO
+			if _last != Vector3.INF:
+				vel = Vector2(here.x - _last.x, here.z - _last.z) / delta
+			var aim := (-vel * 0.1).limit_length(0.95) + Vector2(sin(_t * 1.7), cos(_t * 1.3)) * 0.06
+			_sv += ((aim - _sw) * 60.0 - _sv * 7.0) * minf(delta, 0.05)
+			_sw = (_sw + _sv * minf(delta, 0.05)).limit_length(1.1)
+		_last = here
+		# never through the floor: held out at least as far as keeps its end above his feet
+		var att := _att()
+		var sk := att.get_skeleton() if att else null
+		if sk and reach > 0.0:
+			var c := (here.y - sk.global_position.y - 0.04) / (reach * s.y)
+			if c < 1.0:
+				var least := acos(clampf(c, -1.0, 1.0))
+				if _sw.length() < least:
+					var out := Vector2(here.x - sk.global_position.x, here.z - sk.global_position.z)
+					var way := _sw.normalized() if _sw.length() > 0.05 else (out.normalized() if out.length() > 0.01 else Vector2.RIGHT)
+					_sw = way * minf(least, 1.4)
+		var tilt := Basis.IDENTITY
+		if _sw.length() > 0.001:
+			var d := Vector3(_sw.x, 0.0, _sw.y)
+			tilt = Basis(Vector3.DOWN.cross(d.normalized()).normalized(), d.length())
+		global_basis = tilt * Basis(Vector3.UP, yaw).scaled(s)

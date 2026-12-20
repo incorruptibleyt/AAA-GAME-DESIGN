@@ -1235,7 +1235,7 @@ void fragment() {
 ## Rogue's knife a stab with a glint across it. White-hot middle, the shot's colour round it,
 ## a dark ink edge so it reads on any floor. Turned to the way the shot flew (the angle rides
 ## in the quad's unused depth scale, see the shader).
-const MARK_KIND := {"knight": 0, "barbarian": 1, "mage": 2, "rogue": 3, "warden": 1}
+const MARK_KIND := {"knight": 0, "barbarian": 1, "mage": 2, "rogue": 3, "warden": 4}
 static var _mark_sh: Shader
 static var _mark_mats := {}
 static var _marks: Array = []
@@ -1355,6 +1355,15 @@ void fragment() {
 		float tongue = 0.42 + 0.5 * pow(abs(cos(a * 3.0)), 3.0) + 0.05 * sin(a * 11.0);
 		d = r - tongue;
 		core = 1.0 - smoothstep(0.0, 0.62, r / max(tongue, 0.01));
+	} else if (kind == 4) {
+		// the Chain Warden (Dec 20, he shared the Barbarian's crossed chops): two iron links
+		// bitten into the foe along the chain's line, the near one seen flat, the far one on edge
+		vec2 p1 = (q - vec2(-0.36, 0.0)) / vec2(0.6, 0.38);
+		vec2 p2 = (q - vec2(0.42, 0.0)) / vec2(0.56, 0.2);
+		float l1 = abs(length(p1) - 1.0) * 0.38 - 0.1;
+		float l2 = abs(length(p2) - 1.0) * 0.2 - 0.07;
+		d = min(l1, l2);
+		core = 1.0 - smoothstep(-0.07, -0.015, d);
 	} else {
 		// the Rogue: a stab along the knife's path with a short glint across it
 		float a1 = stroke(q, vec2(-0.98, 0.0), vec2(0.9, 0.0), 0.13);

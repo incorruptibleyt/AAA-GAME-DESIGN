@@ -134,6 +134,19 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 	streak.material_override = smat
 	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(streak)
+	# (Dec 20, Jesse: "Hollis is a paid hero... his weapons should look the best": next to
+	# the Knight's white-edged sword arc his lash read as a dim line) a thin white-hot core
+	# down the middle of the trace, gone as the chain reels in
+	var core := MeshInstance3D.new()
+	core.mesh = _streak_mesh
+	var cmat := smat.duplicate() as StandardMaterial3D
+	var hot := glow.lerp(Color.WHITE, 0.65)
+	cmat.albedo_color = Color(hot.r, hot.g, hot.b, 0.45)
+	core.material_override = cmat
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	streak.add_child(core)
+	core.position = Vector3(0, 0.005, 0)
+	core.scale = Vector3(0.22, 1.0, 1.0)
 	# (hard-pass fix 1c: the hero is looked up by id, not held: a lash paused mid-swing and
 	# then Quit, Restart or a hero swap freed the hero, and every step of the tween left
 	# after that was an engine error, "Lambda capture at index 0 was freed")
@@ -154,11 +167,19 @@ static func lash(owner: Node3D, dir: Vector3, reach: float, col: Color, from_up 
 		streak.position = Vector3(0, 0.03 - from_up, -len * 0.5)
 		streak.scale = Vector3(0.42 * thick, 1.0, maxf(len, 0.01))
 	pose.call(0.0)
+	# (Dec 20) the chain snaps taut at full reach: a spray of sparks off its end
+	var tip_id := weight.get_instance_id()
+	var snap := func() -> void:
+		var tip := instance_from_id(tip_id) as Node3D
+		if tip != null and tip.is_inside_tree():
+			Fx.sparks(tip.global_position, glow.lerp(Color.WHITE, 0.4))
 	var tw := root.create_tween()
 	tw.tween_method(pose, 0.0, 1.0, OUT).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(snap)
 	tw.tween_method(pose, 1.0, 1.0, HOLD)
 	tw.tween_method(pose, 1.0, 0.0, BACK).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.parallel().tween_property(smat, "albedo_color:a", 0.0, BACK)
+	tw.parallel().tween_property(cmat, "albedo_color:a", 0.0, BACK * 0.6)
 	tw.tween_callback(root.queue_free)
 
 
