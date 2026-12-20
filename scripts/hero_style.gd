@@ -1094,7 +1094,11 @@ static func _arm(skel: Skeleton3D, finish: String, glow: Variant, book: Variant 
 				if not mi.has_meta("big"):
 					mi.set_meta("big", true)
 					mi.scale *= big * (float(WEAPON_RUN_PART.get(str(mi.name), 1.0)) if big > WEAPON_SIZE else 1.0)
-					if big > WEAPON_SIZE and not str(mi.name) in ["Mug", "2H_Staff"]:   # (a staff rests on the floor)
+					if big > WEAPON_SIZE and str(mi.name) in ["2H_Staff", "1H_Wand"]:
+						var stand := StandUp.new()
+						stand.name = "StandUp"
+						mi.add_child(stand)
+					elif big > WEAPON_SIZE and str(mi.name) != "Mug":
 						var tilt := WeaponTilt.new()
 						tilt.name = "WeaponTilt"
 						mi.add_child(tilt)
@@ -2194,7 +2198,7 @@ class WeaponTilt extends Node3D:
 			return
 		var gt := mi.global_transform
 		var grip := gt.origin
-		var floor_y := _sk.global_position.y + 0.05
+		var floor_y := _sk.global_position.y + 0.14   # (19s: 0.05 left tips on the floor ring)
 		var low := INF
 		var lowp := grip
 		for i in 8:
@@ -2232,3 +2236,53 @@ class WeaponTilt extends Node3D:
 			tr = (c as Node3D).transform * tr
 			c = c.get_parent()
 		return tr
+
+
+## Dec 20 re-review of 19r (outside critic): in a run Quill's staff and wand pointed straight
+## at the camera from her hip, "the glowing staff head covers her whole torso" and from the
+## side "a long flat plank through her hip". The Mage's hand slot points them forward; this
+## stands them up beside her hand (head up, leaning a little out and the way the hand points),
+## so the head sits by her shoulder. It turns from the pose each frame, so a cast still moves it.
+class StandUp extends Node3D:
+	const LEAN_OUT := 0.3
+	const KEEP := 0.35   # (how much of the hand's own direction it keeps)
+	var _base := Transform3D.IDENTITY
+	var _last := Transform3D.IDENTITY
+	var _sk: Node3D = null
+
+	func _ready() -> void:
+		var mi := get_parent() as Node3D
+		var p := get_parent()
+		while p != null and not p is Skeleton3D:
+			p = p.get_parent()
+		_sk = p as Node3D
+		if mi == null or _sk == null:
+			set_process(false)
+			return
+		_base = mi.transform
+		_last = _base
+		process_priority = 100
+
+	func _process(_delta: float) -> void:
+		var mi := get_parent() as Node3D
+		if mi == null or not is_instance_valid(_sk):
+			return
+		if not mi.transform.is_equal_approx(_last):
+			_base = mi.transform
+		mi.transform = _base
+		_last = _base
+		if not mi.is_visible_in_tree():
+			return
+		var gt := mi.global_transform
+		var d := gt.basis.y.normalized()   # (the weapon runs along its +y, head up)
+		var out := gt.origin - _sk.global_position
+		out.y = 0.0
+		out = out.normalized() if out.length() > 0.01 else Vector3.ZERO
+		var hd := Vector3(d.x, 0.0, d.z)
+		var want := (Vector3.UP + out * LEAN_OUT + hd * KEEP).normalized()
+		var axis := d.cross(want)
+		if axis.length() < 0.0001:
+			return
+		var ang := d.angle_to(want)
+		mi.global_transform = Transform3D(Basis(axis.normalized(), ang) * gt.basis, gt.origin)
+		_last = mi.transform

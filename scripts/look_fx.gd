@@ -2194,14 +2194,16 @@ void fragment() {
 		float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
 		float steel = smoothstep(STEEL_FROM, STEEL_FROM + 0.2, lum) * (1.0 - smoothstep(0.08, 0.16, sat));
 		float bevel = smoothstep(0.04, 0.45, edge);
-		vec3 st = vec3(0.74, 0.79, 0.86) * lum * mix(STEEL_FACE, 1.15, bevel) * mix(0.8, 1.1, up);
+		vec3 st = vec3(0.74, 0.79, 0.86) * lum * mix(STEEL_FACE, 0.85, bevel) * mix(0.8, 1.1, up);
 		al = mix(al, st, steel);
 		ro = mix(ro, 0.28, steel);
 		me = mix(me, 0.4, steel);
 		// (Dec 20 review of 19q, outside critic: Bjorn's blade and Sir Bram's sword still
 		// "blow out to a shapeless white glow" seen edge-on: the lit edge and bevel are calmer.)
-		em += c * (0.05 + edge * 0.28) * (1.0 - steel * 0.65) + vec3(1.0, 0.97, 0.9) * sweep * 0.25;
-		em += vec3(0.75, 0.85, 1.0) * steel * bevel * bevel * 0.14;
+		// (19s, re-review: still "a white smear that hides the legs" edge-on: an edge-on blade
+		// is all bevel, so the bevel's light is capped and the lit edge is a thin line.)
+		em += c * (0.04 + edge * edge * 0.2) * (1.0 - steel * 0.65) + vec3(1.0, 0.97, 0.9) * sweep * 0.2;
+		em += vec3(0.75, 0.85, 1.0) * steel * bevel * bevel * 0.06;
 		}
 	}
 	if (glow.a > 0.5) {
@@ -2213,7 +2215,7 @@ void fragment() {
 		// mint blob over her chest": seen edge-on the whole weapon is edge, and the bloom
 		// blew it out to white. Two thirds as strong: still the Glow's colour, not white.)
 		if (finish == 0) {
-			em += glow.rgb * (0.04 + edge * 0.4 + sweep * 0.5);
+			em += glow.rgb * (0.04 + edge * edge * 0.3 + sweep * 0.45);
 		} else {
 			em += glow.rgb * edge * edge * 0.3;
 		}
