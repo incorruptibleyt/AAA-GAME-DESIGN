@@ -24,7 +24,7 @@ const SAYS := {
 	"prism": "Black with pale prism light. Bram gets a crest.",
 	"abyssal": "Deep-sea green with a glowing green print.",
 	"tidecaller": "Scallop-shell pauldrons and sea coral growing up your back.",
-	"sunforged": "Molten orange and gold. Bram gets a crest.",
+	"sunforged": "Sun-gold armour, sculpted for each hero.",
 	"plaguebone": "Swamp green and sickly yellow with its own print.",
 	"nightbloom": "Leaf green with glowing violet in its print.",
 	"antlers": "Great branching antlers.",

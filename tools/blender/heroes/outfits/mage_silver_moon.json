@@ -1,0 +1,41 @@
+{
+ "kaykit": "Mage",
+ "src": "SCRATCH/mage_silver_moon_raw.glb",
+ "out": "SCRATCH/outfit_mage_silvermoon.glb",
+ "name": "Mage_Body",
+ "chin": 0.71,
+ "head_boost": 1.15,
+ "blend": 0.035,
+ "tris": 40000,
+ "hand_l": [
+  0.55,
+  0.0,
+  0.608
+ ],
+ "hand_r": [
+  -0.55,
+  0.0,
+  0.608
+ ],
+ "head_part": "Mage_Head",
+ "body_part": "Mage_Body",
+ "rules": [
+  [
+   "z>1.205",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.15 and abs(x)<0.22",
+   {
+    "head": 0.5,
+    "chest": 0.5
+   }
+  ]
+ ],
+ "weave": {
+  "concept": "tools/blender/ai_input/mage_silver_moon_concept.png",
+  "note": "Dec 20 2026 outfit: Nano Banana 2.1 concept, Rodin V2 20K Triangle PBR TAPose"
+ }
+}

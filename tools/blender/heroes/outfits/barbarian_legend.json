@@ -1,0 +1,41 @@
+{
+ "kaykit": "Barbarian",
+ "src": "SCRATCH/barbarian_legend_raw.glb",
+ "out": "SCRATCH/outfit_barbarian_legend.glb",
+ "name": "Barbarian_Body",
+ "chin": 0.7,
+ "head_boost": 1.15,
+ "blend": 0.035,
+ "tris": 40000,
+ "hand_l": [
+  0.693,
+  0.0,
+  0.561
+ ],
+ "hand_r": [
+  -0.693,
+  0.0,
+  0.561
+ ],
+ "head_part": "Barbarian_Head",
+ "body_part": "Barbarian_Body",
+ "rules": [
+  [
+   "z>1.205",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.15 and abs(x)<0.22",
+   {
+    "head": 0.5,
+    "chest": 0.5
+   }
+  ]
+ ],
+ "weave": {
+  "concept": "tools/blender/ai_input/barbarian_legend_concept.png",
+  "note": "Dec 20 2026 outfit: Nano Banana 2.1 concept, Rodin V2 20K Triangle PBR TAPose"
+ }
+}

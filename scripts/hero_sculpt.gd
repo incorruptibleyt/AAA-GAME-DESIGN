@@ -85,12 +85,14 @@ const HEAD_FIT := {"knight": 0.9, "barbarian": 0.82, "mage": 1.0, "rogue": 0.96,
 ## outfit's); the hero's own head, hair and hat stay. Files outfit_<hero>_<file key>.glb.
 const OUTFIT_DIR := "res://art/original/heroes/outfit_%s_%s.glb"
 # (Dec 9 pm: Quill's Legend Garb has a sculpt of its own, "Sunfire" ivory and gold; the other
-# heroes have no outfit_<id>_legend file, so has_outfit() keeps theirs a dye)
-const OUTFIT_FILES := {"crypt": "crypt", "polar_night": "polar", "blood_moon": "bloodmoon", "tidecaller": "tide", "legend": "legend", "yule_knit": "yule"}
+# heroes have no outfit_<id>_legend file, so has_outfit() keeps theirs a dye. Dec 20: Legend
+# Garb sculpted for all five, and Silver Moon and Sunforged for all five: 13 new sculpts.)
+const OUTFIT_FILES := {"crypt": "crypt", "polar_night": "polar", "blood_moon": "bloodmoon", "tidecaller": "tide", "legend": "legend", "yule_knit": "yule",
+	"silver_moon": "silvermoon", "sunforged": "sunforged"}
 ## KayKit parts an outfit sculpt goes without (Dec 16: the Yule Knit Mage is a knit coat with
 ## no cape; her KayKit cape took the frost-white trim and from the run camera her back read
 ## as a white board).
-const OUTFIT_HIDE := {"mage": {"yule_knit": ["Mage_Cape"]}}
+const OUTFIT_HIDE := {"mage": {"yule_knit": ["Mage_Cape"], "silver_moon": ["Mage_Cape"], "sunforged": ["Mage_Cape"]}}   # (Dec 20: the moon collar and the sun robe go without the cape too)
 const OUTFIT_PARTS := {
 	"knight": ["Knight_Body"], "barbarian": ["Barbarian_Body"], "mage": ["Mage_Body"],
 	"rogue": ["Rogue_Body", "Rogue_Head_Hooded"], "warden": ["Warden_Body"],

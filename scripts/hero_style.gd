@@ -1008,6 +1008,8 @@ static func dress(model: Node3D, style: Dictionary) -> void:
 				dye.erase(k)
 			if SCULPT_DYE.has(okey):
 				dye.merge(SCULPT_DYE[okey], true)
+			if SCULPT_DYE_HERO.get(okey, {}).has(id):
+				dye.merge(SCULPT_DYE_HERO[okey][id], true)
 		_recolour(skel, id, dye)
 	elif HeroSculpt.on(id) and PLAIN_PART_DYE.has(id):
 		# (round-3 fix 4: a KayKit part the sculpt keeps, in the sculpt's own colours)
@@ -1290,6 +1292,18 @@ const SCULPT_DYE := {
 	"crypt": {"a": Color(0.16, 0.1, 0.22), "b": Color(1.0, 0.78, 0.3)},
 	"legend": {"a": Color(0.9, 0.84, 0.7), "b": Color(1.0, 0.76, 0.28)},   # (Quill's Sunfire sculpt: ivory hat, gold band)
 	"yule_knit": {"a": Color(0.06, 0.32, 0.18), "b": Color(0.92, 0.95, 1.0), "plain_hat": ["barbarian"]},   # (Dec 11 Yule Knit sculpts: pine green, frost-white steel; Bjorn keeps his brown bear, as in the design)
+	# (Dec 20 sculpts) night blue and moon silver; sun gold and white-hot gold
+	"silver_moon": {"a": Color(0.07, 0.13, 0.34), "b": Color(0.86, 0.9, 1.0)},
+	"sunforged": {"a": Color(0.86, 0.56, 0.14), "b": Color(1.0, 0.82, 0.4)},
+}
+## (Dec 20) the hat colours of one hero's sculpt where they differ from the outfit's own: the
+## Legend Garb sculpts of Bjorn and the Warden are black and gold, not Quill's ivory.
+const SCULPT_DYE_HERO := {
+	"legend": {
+		"barbarian": {"a": Color(0.12, 0.11, 0.12), "b": Color(1.0, 0.76, 0.28)},
+		"warden": {"a": Color(0.12, 0.11, 0.12), "b": Color(1.0, 0.76, 0.28)},
+		"rogue": {"a": Color(0.08, 0.1, 0.2), "b": Color(1.0, 0.76, 0.28)},
+	},
 }
 
 

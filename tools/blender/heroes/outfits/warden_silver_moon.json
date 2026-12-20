@@ -1,0 +1,41 @@
+{
+ "kaykit": "Rogue_Hooded",
+ "src": "SCRATCH/warden_silver_moon_raw.glb",
+ "out": "SCRATCH/outfit_warden_silvermoon.glb",
+ "name": "Warden_Body",
+ "chin": 0.74,
+ "head_boost": 1.15,
+ "blend": 0.035,
+ "tris": 40000,
+ "hand_l": [
+  0.572,
+  0.0,
+  0.626
+ ],
+ "hand_r": [
+  -0.572,
+  0.0,
+  0.626
+ ],
+ "head_part": "Warden_Head_Hooded",
+ "body_part": "Warden_Body",
+ "rules": [
+  [
+   "z>1.205",
+   {
+    "head": 1.0
+   }
+  ],
+  [
+   "z>1.15 and abs(x)<0.22",
+   {
+    "head": 0.5,
+    "chest": 0.5
+   }
+  ]
+ ],
+ "weave": {
+  "concept": "tools/blender/ai_input/warden_silver_moon_concept.png",
+  "note": "Dec 20 2026 outfit: Nano Banana 2.1 concept, Rodin V2 20K Triangle PBR TAPose"
+ }
+}
