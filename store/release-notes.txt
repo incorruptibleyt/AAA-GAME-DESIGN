@@ -1,12 +1,11 @@
 What's new
+- 13 new sculpted outfits: Legend Garb, Silver Moon and Sunforged.
+- 12 outfit colours are now free for every hero.
 - Bosses walk and circle you as they fight.
+- Your chain carries from room to room.
+- New Pact cards, and rooms come in a new order each run.
+- 8 new Armory upgrades and prizes for reaching deep floors.
 - Daily and Weekly show your score and best.
-- Your chain carries from room to room. A hit costs some.
-- New Pact cards: more of one type, none of another.
-- Rooms come in a new order each run.
-- 8 new Armory upgrades.
-- Prizes for first reaching floors 12, 15, 20, 25, 30.
-- Legend Vault looks now 15,000 to 250,000.
 - Crypt Race works again.
 - Fairer Boss Rush, Daily Crypt and Hollis.
-- Island rooms fixed, clearer tips, small fixes.
+- Legend Vault looks cost less. Small fixes.

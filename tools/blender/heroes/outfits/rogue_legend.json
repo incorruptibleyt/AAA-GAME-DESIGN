@@ -34,6 +34,7 @@
    }
   ]
  ],
+ "drop_head": true,
  "weave": {
   "concept": "tools/blender/ai_input/rogue_legend_concept.png",
   "note": "Dec 20 2026 outfit: Nano Banana 2.1 concept, Rodin V2 20K Triangle PBR TAPose"
