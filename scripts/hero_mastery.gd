@@ -55,6 +55,24 @@ const REWARDS := {
 	20: [{"kind": "title", "text": "Crypt Legend"}, {"kind": "frame", "tier": "Legend"}, {"kind": "drop", "n": 5}],
 }
 const FRAME_LEVEL := 10
+## (Dec 20 2026) coins for each free colour a level used to give (HeroStyle.FREE_COLOURS).
+const COLOUR_COINS := 150
+
+
+## Level `lv`'s rewards for hero `id`: REWARDS, plus coins for the plain colours it gave
+## before they were free.
+static func level_rewards(id: String, lv: int) -> Array:
+	var out: Array = REWARDS.get(lv, []).duplicate()
+	var n := HeroStyle.free_at(id, lv) if id != "" else 0
+	if n > 0:
+		var merged := false
+		for i in out.size():
+			if str(out[i].kind) == "coins":
+				out[i] = {"kind": "coins", "n": int(out[i].n) + n * COLOUR_COINS}
+				merged = true
+		if not merged:
+			out.append({"kind": "coins", "n": n * COLOUR_COINS})
+	return out
 
 ## The rank colors: Bronze (levels 1-3), Silver (4-6), Gold (7-9), Master (10), then the
 ## Legend road: Diamond (11-14), Mythic (15-19) and Legend (20).
@@ -224,7 +242,7 @@ static func grant(cfg: ConfigFile, id: String) -> Dictionary:
 		_grant_stars(cfg, id, out)
 		return out
 	for l in range(given + 1, lv + 1):
-		var rewards: Array = REWARDS.get(l, [])
+		var rewards: Array = level_rewards(id, l)
 		for r: Dictionary in rewards:
 			match str(r.kind):
 				"coins":
@@ -279,7 +297,7 @@ static func level_text(lv: int, id: String, with_looks := true) -> String:
 	if lv > MAX_LEVEL:   # (a Legend Star: 21 is star 1)
 		return ", ".join(star_rewards(lv - MAX_LEVEL).map(func(r): return reward_text(r, id)))
 	var bits := []
-	for r: Dictionary in REWARDS.get(lv, []):
+	for r: Dictionary in level_rewards(id, lv):
 		bits.append(reward_text(r, id))
 	var looks := HeroStyle.level_items(id, lv).size()
 	if looks > 0 and with_looks:

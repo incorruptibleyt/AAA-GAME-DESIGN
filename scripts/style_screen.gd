@@ -525,7 +525,7 @@ func _show_preview() -> void:
 
 ## The line under the hero while nothing is being tried on.
 func _rest_note() -> void:
-	var mastery := HeroStyle.items(_id).filter(func(it: Dictionary) -> bool: return HeroStyle.is_mastery(it))
+	var mastery := HeroStyle.items(_id).filter(func(it: Dictionary) -> bool: return HeroStyle.is_mastery(it) and not HeroStyle.is_free(str(it.slot), str(it.key)))
 	var got := mastery.filter(func(it: Dictionary) -> bool: return it.level <= _level).size()
 	var all := mastery.size()
 	# ("Mastery looks": Feat, Bone Drop, Bazaar and Pass looks are not in this count, and
@@ -629,6 +629,8 @@ func _is_new(it: Dictionary) -> bool:
 
 
 func _got(it: Dictionary) -> bool:
+	if HeroStyle.is_free(str(it.slot), str(it.key)):
+		return true   # (Dec 20: the plain colours are free)
 	if HeroStyle.is_special(it):
 		return _cfg != null and HeroStyle.has_look(_cfg, _id, it.slot, it.key)
 	return _owned if it.get("pass", false) else it.level <= _level
@@ -837,7 +839,7 @@ func _card(it: Dictionary) -> Button:
 ## don't stand out"): an outfit with a shape of its own (a sculpt, HeroSculpt) is a card in a
 ## rarity frame with a SCULPTED ribbon; the hero's own garb in its colours is the dye panel.
 const SCULPT_EDGE := Color(0.86, 0.56, 1.0)
-const DYE_GROUPS := [["level", "MASTERY"], ["feat", "FEATS"], ["drop", "BONE DROP"], ["event", "EVENTS"],
+const DYE_GROUPS := [["free", "FREE COLOURS"], ["level", "MASTERY"], ["feat", "FEATS"], ["drop", "BONE DROP"], ["event", "EVENTS"],
 		["bazaar", "BONE BAZAAR"], ["race", "CRYPT RACE"], ["road", "BONE ROAD"]]
 const DOT := 60.0
 
@@ -850,7 +852,7 @@ func _dye_group(it: Dictionary) -> String:
 	for g: String in ["feat", "drop", "event", "bazaar", "race", "road"]:
 		if it.has(g):
 			return g
-	return "level"
+	return "free" if str(it.key) == "" or HeroStyle.is_free(str(it.slot), str(it.key)) else "level"
 
 
 ## Where look `it` comes from, in a few words, and their colour ("" for a Mastery look owned).

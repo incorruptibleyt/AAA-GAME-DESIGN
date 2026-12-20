@@ -524,10 +524,21 @@ static func is_pass(key: String) -> bool:
 	return key.begins_with(PASS_KEY)
 
 
+## Dec 20 2026 (the outfit fix: "recolours become free colour choices"): the 12 plain
+## Mastery colours are the hero's own garb dyed, not outfits, so every hero may wear them from
+## the start. Their Mastery levels pay coins instead (HeroMastery.level_rewards); the printed
+## prizes (Feats, Diamond and Mythic, Bone Drop, Bazaar, Race) stay earned.
+const FREE_COLOURS := ["crimson", "forest", "midnight", "ivory", "shadow", "royal", "ember", "frost", "rose", "sea", "gold", "bone"]
+
+
+static func is_free(slot: String, key: String) -> bool:
+	return slot == "outfit" and key in FREE_COLOURS
+
+
 ## Whether hero `id` may wear `key` in `slot`: a Mastery look once its level is reached, a
 ## Crypt King look with the Crypt Pass.
 static func has_look(cfg: ConfigFile, id: String, slot: String, key: String) -> bool:
-	if key == "":
+	if key == "" or is_free(slot, key):
 		return true
 	if is_pass(key):
 		return pass_key(slot) == key and Store.owned(cfg)
@@ -551,7 +562,12 @@ static func has_look(cfg: ConfigFile, id: String, slot: String, key: String) -> 
 
 ## The looks hero `id` gets at Mastery level `lv`.
 static func level_items(id: String, lv: int) -> Array:
-	return items(id).filter(func(it: Dictionary) -> bool: return it.level == lv and is_mastery(it))
+	return items(id).filter(func(it: Dictionary) -> bool: return it.level == lv and is_mastery(it) and not is_free(str(it.slot), str(it.key)))
+
+
+## How many free colours hero `id`'s Mastery level `lv` used to give (it pays coins for them).
+static func free_at(id: String, lv: int) -> int:
+	return items(id).filter(func(it: Dictionary) -> bool: return it.level == lv and is_mastery(it) and is_free(str(it.slot), str(it.key))).size()
 
 
 ## v496 (review of 489, fix 7): the weapon looks were named "... arms", which read as
@@ -718,7 +734,7 @@ static func new_looks(cfg: ConfigFile, id: String) -> Array:
 	var seen := _seen(cfg)
 	var out := []
 	for it: Dictionary in items(id):
-		if not is_blank(it) and not seen.has(_seen_id(id, it)) and has_look(cfg, id, it.slot, it.key):
+		if not is_blank(it) and not is_free(str(it.slot), str(it.key)) and not seen.has(_seen_id(id, it)) and has_look(cfg, id, it.slot, it.key):
 			out.append(it)
 	return out
 
@@ -745,7 +761,7 @@ static func new_count_all(cfg: ConfigFile) -> int:
 			continue
 		for it: Dictionary in items(h.id):
 			var k := _seen_id(h.id, it)
-			if not is_blank(it) and not seen.has(k) and has_look(cfg, h.id, it.slot, it.key):
+			if not is_blank(it) and not is_free(str(it.slot), str(it.key)) and not seen.has(k) and has_look(cfg, h.id, it.slot, it.key):
 				# (766 review fix 5: a hero's new dyes are one card on the NEW tab, so one look here)
 				fresh["%s/dyes" % h.id if is_dye(h.id, it.slot, it.key) else k] = true
 	return fresh.size()

@@ -209,7 +209,7 @@ func open_hero(cfg: ConfigFile, id: String, coins := -1, keep_new := false) -> v
 	var rank := HeroMastery.rank(lv)
 	_bar.set_points(id, def.title, def.ring, p, rank_head(lv))
 	# The same count as the Style screen: Mastery looks only. Feat and drop looks have their own lines.
-	var mastery := HeroStyle.items(id).filter(func(it: Dictionary) -> bool: return HeroStyle.is_mastery(it))
+	var mastery := HeroStyle.items(id).filter(func(it: Dictionary) -> bool: return HeroStyle.is_mastery(it) and not HeroStyle.is_free(str(it.slot), str(it.key)))
 	var got := mastery.filter(func(it: Dictionary) -> bool: return it.level <= lv).size()
 	var all := mastery.size()
 	_style_text.text = "%d of %d Mastery looks unlocked\nFeats %d/%d  ·  Bone Drop looks %d/%d" % [got, all,
@@ -293,7 +293,7 @@ static func rank_head(lv: int) -> String:
 ## The level's rewards in short words, the look (named on the first line) left out.
 static func _extras(l: int, id: String, short: bool) -> String:
 	var bits: Array = []
-	for r: Dictionary in HeroMastery.REWARDS.get(l, []):
+	for r: Dictionary in HeroMastery.level_rewards(id, l):
 		match str(r.kind):
 			"title":
 				bits.append("Title" if short else "%s title" % r.text)
