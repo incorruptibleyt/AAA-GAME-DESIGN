@@ -1312,14 +1312,21 @@ const SCULPT_DYE := {
 	"silver_moon": {"a": Color(0.07, 0.13, 0.34), "b": Color(0.86, 0.9, 1.0)},
 	"sunforged": {"a": Color(0.86, 0.56, 0.14), "b": Color(1.0, 0.82, 0.4)},
 }
-## (Dec 20) the hat colours of one hero's sculpt where they differ from the outfit's own: the
-## Legend Garb sculpts of Bjorn and the Warden are black and gold, not Quill's ivory.
+## (Dec 20) the hat (or Wren's hood) colours of one hero's sculpt where they differ from the
+## outfit's own: the Legend Garb sculpts of Bjorn, Wren and the Warden are black and gold, not
+## Quill's ivory.
 const SCULPT_DYE_HERO := {
 	"legend": {
 		"barbarian": {"a": Color(0.12, 0.11, 0.12), "b": Color(1.0, 0.76, 0.28)},
 		"warden": {"a": Color(0.12, 0.11, 0.12), "b": Color(1.0, 0.76, 0.28)},
-		"rogue": {"a": Color(0.08, 0.1, 0.2), "b": Color(1.0, 0.76, 0.28)},
+		"rogue": {"a": Color(0.06, 0.055, 0.065), "b": Color(1.0, 0.76, 0.28)},
 	},
+	# (Dec 20, Jesse: "the hood should be the same colour" as the outfit) Wren keeps her own
+	# hood over the new sculpts, so it takes each sculpt's main cloth colour, measured from its
+	# paint: near-black Legend Garb, dull night blue Silver Moon, bronze-gold Sunforged. (About
+	# half the measured value: the dye scales the hood's own bright blue, Rogue_Body ref 0.36.)
+	"silver_moon": {"rogue": {"a": Color(0.055, 0.065, 0.13), "b": Color(0.86, 0.9, 1.0)}},
+	"sunforged": {"rogue": {"a": Color(0.31, 0.19, 0.07), "b": Color(1.0, 0.82, 0.4)}},
 }
 
 
