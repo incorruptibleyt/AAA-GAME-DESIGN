@@ -542,7 +542,8 @@ func _build_hero() -> void:
 	# In the dark behind the bars until the gate lifts (lab 1: lit bright from the first frame,
 	# the hero gave the reveal away): on a layer of their own that the lamps leave out.
 	for n in _hero.find_children("*", "VisualInstance3D", true, false):
-		(n as VisualInstance3D).layers = HERO_LAYER
+		if (n as VisualInstance3D).layers != 0:   # (Dec 20: a weapon a forged one replaces stays hidden)
+			(n as VisualInstance3D).layers = HERO_LAYER
 	_lamps.append(_lock_light)
 	for l in _lamps:
 		l.light_cull_mask = 0xFFFFF & ~HERO_LAYER

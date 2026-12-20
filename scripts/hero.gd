@@ -413,8 +413,7 @@ func wear_now(def: Dictionary, slot: String) -> void:
 	if old and is_instance_valid(old):
 		visual.transform = old.transform
 		old.queue_free()   # (the old chin goes with it)
-	for gi in visual.find_children("*", "GeometryInstance3D", true, false):
-		(gi as GeometryInstance3D).layers |= HERO_LIGHT_LAYER
+	_light_layer()
 	_add_chin(w)
 	if slot == "glow":
 		# The Glow: the ring at the feet and the shots.
@@ -462,11 +461,20 @@ var _rim_l: DirectionalLight3D
 ## of the head and shoulders in gold, so the hero stands off the floor and the skeletons.
 const HERO_LIGHT_LAYER := 1 << 19
 
+## (Dec 20, the look-over after Hollis's weapons: a weapon a forged one replaces is hidden by
+## render layers 0, ForgedArms.dress; adding the hero light's layer to it made it drawn again
+## in a run, so Bjorn's Gilded, Emberforged and Crypt King axes showed his great axe too, a
+## glowing blade over his face, and the Knight's his greatsword. Hidden parts stay hidden.)
+func _light_layer() -> void:
+	for gi in visual.find_children("*", "GeometryInstance3D", true, false):
+		var g := gi as GeometryInstance3D
+		if g.layers != 0:
+			g.layers |= HERO_LIGHT_LAYER
+
 func _build_key_light() -> void:
 	if visual == null:
 		return
-	for gi in visual.find_children("*", "GeometryInstance3D", true, false):
-		(gi as GeometryInstance3D).layers |= HERO_LIGHT_LAYER
+	_light_layer()
 	var key := DirectionalLight3D.new()
 	key.name = "HeroKey"
 	key.light_color = Color(1.0, 0.94, 0.84)

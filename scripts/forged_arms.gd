@@ -43,9 +43,17 @@ const ADD_ONS := ["fire_wand"]
 ## over her face). Each shape is drawn this much of its old size, about the grip.
 ## (Dec 16 cosmetics hunt, fix 1: the coin-shop Gilded and Voidsteel arms still ran off the
 ## Style stage: the Knight's hammer and rift blade, the Mage's scythe, Bjorn's moon axe.)
-const SHAPE_SCALE := {"sun_hammer": 0.6, "magma_cleaver": 0.66, "rift_blade": 0.68, "scythe": 0.74, "king_blade": 0.82,
-	"headsman": 0.78, "magma_maul": 0.8, "ram_mace": 0.78, "moon_axe": 0.72, "king_axe": 0.8,
-	"wing_bow": 0.82, "ring_bow": 0.85, "king_bow": 0.8, "cleaver": 0.85, "hatchet": 0.85, "sun_staff": 0.85}
+## (Dec 20, Jesse: "look over the entire game for things similar" to Hollis's weapons, whose
+## ends were bigger than his chest: measured against the weapon each shape replaces, Bjorn's
+## icicle axe was 1.8x as wide as his axe, the magma maul 1.6x as long, the Knight's magma
+## cleaver and ice sword 1.7-1.9x as wide, the ice shield and ice crossbow 1.4x, the fire and
+## rift knives 1.3x as long; in a run they hid Bjorn's face. Each is now no longer than the
+## weapon it replaces and at most 1.2x as wide. The Mage's staffs are left tall on purpose.)
+const SHAPE_SCALE := {"sun_hammer": 0.6, "magma_cleaver": 0.46, "rift_blade": 0.68, "scythe": 0.74, "king_blade": 0.82,
+	"headsman": 0.78, "magma_maul": 0.51, "ram_mace": 0.72, "moon_axe": 0.72, "king_axe": 0.66,
+	"wing_bow": 0.82, "ring_bow": 0.79, "king_bow": 0.8, "cleaver": 0.66, "hatchet": 0.85, "sun_staff": 0.85,
+	"ice_axe": 0.66, "ice_sword": 0.62, "ice_shield": 0.76, "ice_bow": 0.71,
+	"flame_knife": 0.78, "void_knife": 0.78, "wing_knife": 0.9, "king_knife": 0.87}
 
 
 ## Puts the shape for `finish` on weapon `mi`, or takes an old one off.
