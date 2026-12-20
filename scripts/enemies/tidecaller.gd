@@ -51,6 +51,11 @@ func _setup() -> void:
 	look.shape = {"scale": {"chest": 1.4, "head": 0.85, "upperarm.l": 1.45, "upperarm.r": 1.45},
 		"turn": {"spine": Vector3(14, 0, 0), "head": Vector3(-12, 0, 0)}, "lift": 0.25}   # (v349: a hulk rising from a whirlpool)
 	look.parts = "tide"
+	if FoeSculpt.has("tidecaller"):
+		# (Dec 20 look-over, outside critic: "a large shell sits across the chest, bigger than
+		# it; with the crown it hides the face". The v349 hulk swell was made for the KayKit
+		# body; on the Dec 16 sculpt it blew up the shell on its shoulder. Gentler here.)
+		look.shape.scale = {"chest": 1.12, "head": 0.95, "upperarm.l": 1.1, "upperarm.r": 1.1}
 	make_visual(look)
 	_dress()
 
@@ -470,10 +475,15 @@ func _own_phase_two(col: Color) -> bool:
 	var k: float = hk[1]
 	var crest := Node3D.new()
 	(hk[0] as Node3D).add_child(crest)
-	crest.position = Vector3(0, 0.4 * k, -0.6 * k)
+	# (Dec 20 look-over, outside critic: "the boss is mostly hidden behind the wave". Further
+	# back and a fifth smaller, so its face shows in front of the curl.)
+	crest.position = Vector3(0, 0.3 * k, -1.0 * k)
 	crest.rotation.x = -0.3
+	var wave := Node3D.new()   # (the reveal tweens the crest's own scale back to 1)
+	crest.add_child(wave)
+	wave.scale = Vector3.ONE * 0.8
 	var foam := _p2_solid(Color(0.95, 1.0, 1.0))
-	_p2_glow(crest, Vector3(0, 1.3 * k, -0.15 * k), Vector2(4.0, 2.6) * k, Color(col, 0.42))
+	_p2_glow(wave, Vector3(0, 1.3 * k, -0.15 * k), Vector2(4.0, 2.6) * k, Color(col, 0.42))
 	# Boss photo shoot (Dec 16 2026): one smooth curling wall of water. v686 built the wave
 	# from fifteen columns of boxes, which read from the game's camera as a stack of blue
 	# cubes. Now it is one swept sheet with thickness (deep blue at its foot, bright at the
@@ -486,7 +496,7 @@ func _own_phase_two(col: Color) -> bool:
 	wm.emission = col.lerp(Color(0.2, 0.6, 0.9), 0.5) * 0.22
 	sheet.material_override = wm
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	crest.add_child(sheet)
+	wave.add_child(sheet)
 	var sm := SphereMesh.new()
 	sm.radius = 0.5
 	sm.height = 1.0
@@ -497,13 +507,13 @@ func _own_phase_two(col: Color) -> bool:
 		lip.mesh = sm
 		lip.material_override = foam
 		lip.position = p
-		lip.scale = Vector3(0.36, 0.26, 0.3) * k
+		lip.scale = Vector3(0.34, 0.17, 0.28) * k   # (Dec 20: flatter, foam, not white balls)
 		lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		crest.add_child(lip)
+		wave.add_child(lip)
 	var swell := crest.create_tween().set_loops()
 	swell.tween_property(sheet, "scale", Vector3(1.0, 1.06, 1.04), 0.7).set_trans(Tween.TRANS_SINE)
 	swell.tween_property(sheet, "scale", Vector3.ONE, 0.7).set_trans(Tween.TRANS_SINE)
-	_p2_motes(crest, Vector3(0, 1.9 * k, 0.4 * k), Color(0.85, 1.0, 1.0), 14, Vector3(0, -0.4, 0.7), 0.11, 6.0)
+	_p2_motes(wave, Vector3(0, 1.9 * k, 0.4 * k), Color(0.85, 1.0, 1.0), 14, Vector3(0, -0.4, 0.7), 0.11, 6.0)
 	_p2_reveal(crest, col)
 	return true
 

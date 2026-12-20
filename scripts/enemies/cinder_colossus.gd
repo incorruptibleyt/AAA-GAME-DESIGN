@@ -526,20 +526,23 @@ func _own_phase_two(col: Color) -> bool:
 	var k: float = hk[1]
 	var back := Node3D.new()
 	(hk[0] as Node3D).add_child(back)
-	back.position = Vector3(0, 0.35 * k, -0.45 * k)
-	back.rotation.x = -0.25
+	# (Dec 20 look-over, outside critic: "three huge dark cones cover the head completely,
+	# the face is gone". From the game's camera, high and in front, a horn rising from the
+	# middle of the back stood over the face. Now two horns break out of the shoulder blades
+	# and splay out wide past the head, and a short one rises low behind it, all leaning back.)
+	back.position = Vector3(0, 0.2 * k, -0.7 * k)
 	var rock := U.mat(Color(0.14, 0.1, 0.09), 0.95)
 	var lava := _p2_flat(col.lerp(Color(1.0, 0.82, 0.35), 0.35))
 	var hot := _p2_flat(Color(1.0, 0.95, 0.72))
 	for i in 3:
 		var t := float(i) - 1.0
 		var mid := i == 1
-		var base := Vector3(t * 0.55 * k, 0, 0)
-		var tip := Vector3(t * 1.35 * k, (2.55 if mid else 1.95) * k, -0.2 * k * absf(t))
-		BossBodies._shard(back, base, base.lerp(tip, 0.8), (0.58 if mid else 0.46) * k, rock, 6, 0.25)
-		BossBodies._shard(back, base.lerp(tip, 0.42), tip, (0.24 if mid else 0.19) * k, lava, 6, 0.3)
+		var base := Vector3(t * 0.8 * k, (-0.1 if mid else 0.15) * k, -0.1 * k if mid else 0.0)
+		var tip := Vector3(t * 2.0 * k, (1.15 if mid else 1.5) * k, (-0.9 if mid else -0.55) * k)
+		BossBodies._shard(back, base, base.lerp(tip, 0.8), (0.34 if mid else 0.4) * k, rock, 8, 0.25)
+		BossBodies._shard(back, base.lerp(tip, 0.42), tip, (0.15 if mid else 0.17) * k, lava, 8, 0.3)
 		BossBodies._shard(back, base.lerp(tip, 0.72), tip + (tip - base).normalized() * 0.06 * k, 0.11 * k, hot, 6, 0.3)
-		var g := _p2_glow(back, tip, Vector2.ONE * (1.2 if mid else 0.9) * k, Color(col, 0.75))
+		var g := _p2_glow(back, tip, Vector2.ONE * (0.7 if mid else 0.85) * k, Color(col, 0.75))
 		g.material_override = U.unlit(Color(col, 0.75), U.soft_circle(), true)
 		var gl := g.create_tween().set_loops()
 		gl.tween_property(g, "scale", Vector3.ONE * 1.3, 0.3 + 0.07 * i).set_trans(Tween.TRANS_SINE)

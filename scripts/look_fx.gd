@@ -2206,8 +2206,12 @@ void fragment() {
 		// The Glow worn: its colour at the weapon's edges and in the gleam.
 		// (A forged or gilded weapon keeps its own colours: the Glow is only a thin line
 		// at its very edge. Version 175: it turned frost weapons white and void ones green.)
+		// (Dec 20 second look-over, outside critic: "Bjorn's axe shows as a white edge-on
+		// blade up to his beard, Sir Bram a white blob over his sword arm, Quill's staff a
+		// mint blob over her chest": seen edge-on the whole weapon is edge, and the bloom
+		// blew it out to white. Two thirds as strong: still the Glow's colour, not white.)
 		if (finish == 0) {
-			em += glow.rgb * (0.07 + edge * 0.95 + sweep * 0.9);
+			em += glow.rgb * (0.05 + edge * 0.6 + sweep * 0.6);
 		} else {
 			em += glow.rgb * edge * edge * 0.3;
 		}

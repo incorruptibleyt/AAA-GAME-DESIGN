@@ -734,14 +734,17 @@ func _own_phase_two(col: Color) -> bool:
 	# her face from the game's camera; the side ones stand wider to frame her head)
 	# (boss photo shoot, Dec 16 2026: smaller caps standing wider and further back, so her
 	# head and body show between them; the v686 caps hid most of her from the game's camera)
-	for m in [[-1.35, 1.25, 0.5, -0.15], [0.0, 2.6, 0.58, -0.75], [1.35, 1.25, 0.5, -0.15]]:
+	# (Dec 20 look-over, outside critic: "two giant pink mushrooms on plain stalks jut out
+	# stiffly at about 45 degrees, bigger than the head": smaller caps on shorter stalks that
+	# lean out less, a third smaller each.)
+	for m in [[-1.15, 1.0, 0.38, -0.2], [0.0, 2.0, 0.42, -0.8], [1.15, 1.0, 0.38, -0.2]]:
 		var x: float = m[0]
 		var h: float = m[1] * k
 		var r: float = m[2] * k
 		var shroom := Node3D.new()
 		grove.add_child(shroom)
 		shroom.position = Vector3(x * k, 0, float(m[3]) * k)
-		shroom.rotation.z = -x * 0.38   # (leaning out)
+		shroom.rotation.z = -x * 0.24   # (leaning out)
 		var st := MeshInstance3D.new()
 		st.mesh = cyl
 		st.material_override = stem_m

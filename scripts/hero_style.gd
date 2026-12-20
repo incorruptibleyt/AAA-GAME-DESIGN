@@ -991,7 +991,12 @@ const WEAPON_SIZE_RUN := {"rogue": 2.0, "knight": 1.5, "barbarian": 1.6, "mage":
 ## Version 181: in a run some weapons need more again (the crossbows sit tight against the
 ## Rogue and the wand under the Mage's hat brim) and the long knives less. (Version 204: the
 ## crossbows no longer get more; see WEAPON_SIZE_RUN.)
-const WEAPON_RUN_PART := {"1H_Crossbow": 1.0, "2H_Crossbow": 1.0, "1H_Wand": 2.0, "Knife": 0.8, "Knife_Offhand": 0.8}
+## (Dec 20 second look-over, outside critic on close pictures in a room: Quill's wand at 4x
+## "longer than she is tall, through her body"; the off-hand pieces "stuck straight out
+## sideways, longer than the torso": Wren's knife, Sir Bram's second sword, Bjorn's second
+## axe and tankard, Quill's books. The off hand now carries less, the wand 2.8x not 4x.)
+const WEAPON_RUN_PART := {"1H_Crossbow": 1.0, "2H_Crossbow": 1.0, "1H_Wand": 1.4, "Knife": 0.8, "Knife_Offhand": 0.6,
+	"1H_Sword_Offhand": 0.75, "1H_Axe_Offhand": 0.8, "Mug": 0.7, "Spellbook": 0.8, "Spellbook_open": 0.72}
 
 static var _shaders := {}
 static var _mats := {}
@@ -1170,6 +1175,12 @@ static func _tankard(mug: MeshInstance3D, skel: Skeleton3D) -> void:
 	foam.position = Vector3(0, box.end.y - 0.02, 0)
 	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mug.add_child(foam)
+	# (Dec 20 second look-over, outside critic: "the tankard lies on its side, mouth out,
+	# like a rolling pin": the left hand's slot points along the forearm. It is held upright.)
+	if mug.get_node_or_null("Upright") == null:
+		var up := Upright.new()
+		up.name = "Upright"
+		mug.add_child(up)
 
 
 ## The Mage's wand (version 176): a star of light at its tip in the Glow's colour. The bare
@@ -2100,3 +2111,25 @@ void fragment() {
 	// </fancy>
 }
 """
+
+
+## Keeps its parent standing up (its +y to the sky), turned the way the hero faces: a
+## tankard carried in a hand whose slot points along the forearm.
+class Upright extends Node3D:
+	var _sk: Node3D = null
+
+	func _ready() -> void:
+		var p := get_parent()
+		while p != null and not p is Skeleton3D:
+			p = p.get_parent()
+		_sk = p as Node3D
+
+	func _process(_delta: float) -> void:
+		var m := get_parent() as Node3D
+		if m == null or not m.is_visible_in_tree():
+			return
+		var fwd := _sk.global_basis.z if is_instance_valid(_sk) else Vector3.BACK
+		fwd.y = 0.0
+		fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.BACK
+		var sc := m.global_basis.get_scale()
+		m.global_basis = Basis(Vector3.UP.cross(fwd), Vector3.UP, fwd).orthonormalized().scaled(sc)

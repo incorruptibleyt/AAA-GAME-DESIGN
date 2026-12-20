@@ -494,7 +494,7 @@ func _own_phase_two(col: Color) -> bool:
 	var k: float = hk[1]
 	var halo := Node3D.new()
 	(hk[0] as Node3D).add_child(halo)
-	halo.position = Vector3(0, 0.3 * k, 0)
+	halo.position = Vector3(0, 0.55 * k, 0)
 	var ring := Node3D.new()
 	halo.add_child(ring)
 	# (boss photo shoot, Dec 16 2026: old ivory bone, lit, with a nose, teeth and glowing
@@ -518,6 +518,9 @@ func _own_phase_two(col: Color) -> bool:
 		ring.add_child(sk)
 		sk.position = Vector3(cos(a), 0.0, sin(a)) * rr
 		sk.rotation = Vector3(-0.75, PI * 0.5 - a, 0)   # (facing out, tipped up at the camera)
+		# (Dec 20 look-over, outside critic: "each about torso size, toy-like"; the one in
+		# front sat over its robe. Two thirds the size, and the ring at shoulder height.)
+		sk.scale = Vector3.ONE * 0.62
 		for part in [[bone, Vector3(0, 0, 0), Vector3(0.64, 0.58, 0.64)], [bone, Vector3(0, -0.3, 0.1), Vector3(0.36, 0.16, 0.3)],
 				[dark, Vector3(-0.13, 0.0, 0.25), Vector3(0.2, 0.22, 0.12)], [dark, Vector3(0.13, 0.0, 0.25), Vector3(0.2, 0.22, 0.12)],
 				[eye, Vector3(-0.13, 0.0, 0.3), Vector3(0.09, 0.09, 0.06)], [eye, Vector3(0.13, 0.0, 0.3), Vector3(0.09, 0.09, 0.06)],
