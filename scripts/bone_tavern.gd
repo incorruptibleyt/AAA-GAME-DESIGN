@@ -470,7 +470,7 @@ func _bar() -> void:
 		_mug(Vector3(-HALF_W + 0.18, 1.98, -3.3 + i * 0.32))
 	_mug(Vector3(x + 0.05, 1.1, -1.6))
 	_mug(Vector3(x - 0.05, 1.1, -2.1))
-	_prop("keg", Vector3(-4.0, 0, BACK + 0.55), 1.0, 0.0)
+	_prop("keg", Vector3(-5.7, 0, BACK + 0.45), 1.0, 0.0)   # (19zd: was under the Tally, in front of the corner view)
 	_prop("barrel_small_stack", Vector3(-4.9, 0, 0.6), 1.1, 0.4)
 	_prop("candle_triple", Vector3(x, 1.1, -3.3), 0.28)
 	var cv := CharacterVisual.new()
@@ -860,8 +860,9 @@ func _furniture() -> void:
 	_table(Vector3(1.75, 0, -2.25))
 	_table(Vector3(-3.3, 0, 1.4))
 	_table(Vector3(3.6, 0, 1.0))
-	_prop("barrel_large", Vector3(-3.6, 0, BACK + 1.0), 0.95, 0.5)
-	_prop("barrel_small", Vector3(-3.1, 0, BACK + 1.4), 0.6, 0.2)
+	# (19zd: off the Tally's line of sight; under the board they stood big and blurred in front of it)
+	_prop("barrel_large", Vector3(-5.15, 0, BACK + 0.95), 0.95, 0.5)
+	_prop("barrel_small", Vector3(-5.35, 0, BACK + 1.75), 0.6, 0.2)
 	_prop("crates_stacked", Vector3(5.3, 0, -0.6), 1.0, 0.2)   # (19zc: out of the way of the Feats cabinet)
 	_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
 	_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
@@ -1285,13 +1286,13 @@ func _alive() -> void:
 # Feats cabinet's, one prize on its shelves for each Feat won.
 
 const CHALK_AT := Vector3(-3.98, 2.48, BACK + 0.27)   # (hung in front of the wall's two posts)
+const CHALK_H := 1.5
 const CABINET_AT := Vector3(4.45, 0.0, BACK + 0.56)   # (in front of the wall's two posts)
 const CABINET_W := 2.4
 const CABINET_H := 2.75
 const FEAT_COLS := 5
 ## A Feat's prize, by the kind of look it gives: a glass orb for a glow, a crystal for an
 ## aura, a folded banner for an outfit, a crown cushion for a headwear.
-const FEAT_KIND_COL := {"glow": Color(0.35, 0.9, 1.0), "aura": Color(0.75, 0.45, 1.0), "outfit": Color(0.95, 0.35, 0.3), "head": Color(1.0, 0.8, 0.3)}
 var _feats := {}   # feat id -> its holder
 
 
@@ -1302,9 +1303,9 @@ const VIEW_FOV := 55.0
 
 func view_pose(side: String, aspect: float) -> Transform3D:
 	var bar := side == "bar"
-	var at := CHALK_AT + Vector3(0.15, -0.05, 0) if bar else CABINET_AT + Vector3(0, CABINET_H * 0.52, 0)
-	var size := Vector2(1.9, 1.4) if bar else Vector2(2.9, 3.2)
-	var dir := (Vector3(0.32, 0.18, 1.0) if bar else Vector3(-0.12, 0.38, 1.0)).normalized()
+	var at := CHALK_AT + Vector3(0.1, -0.02, 0) if bar else CABINET_AT + Vector3(0, CABINET_H * 0.52, 0)
+	var size := Vector2(1.8, 1.8) if bar else Vector2(2.9, 3.2)
+	var dir := (Vector3(0.1, 0.08, 1.0) if bar else Vector3(-0.12, 0.38, 1.0)).normalized()
 	var tv := tan(deg_to_rad(VIEW_FOV * 0.5))
 	var d := maxf(size.x * 0.5 / (tv * aspect), size.y * 0.5 / (tv * 0.68))
 	var from := at + dir * d
@@ -1314,30 +1315,38 @@ func view_pose(side: String, aspect: float) -> Transform3D:
 
 func _chalkboard(cfg: ConfigFile) -> void:
 	var frame := _mat("beam")
-	_box(Vector3(1.62, 1.22, 0.05), CHALK_AT + Vector3(0, 0, -0.01), frame)
-	_box(Vector3(1.5, 1.1, 0.04), CHALK_AT + Vector3(0, 0, 0.01), U.mat(Color(0.07, 0.1, 0.08), 0.95))
-	_box(Vector3(1.6, 0.05, 0.12), CHALK_AT + Vector3(0, -0.62, 0.05), frame)   # (the chalk ledge)
-	_box(Vector3(0.12, 0.03, 0.03), CHALK_AT + Vector3(0.45, -0.585, 0.07), U.mat(Color(0.92, 0.92, 0.88), 0.9))
+	# (19zd: a taller board with bigger chalk, so on a phone it fills the corner view instead
+	# of a strip of board under bare wall)
+	_box(Vector3(1.62, CHALK_H + 0.12, 0.05), CHALK_AT + Vector3(0, 0, -0.01), frame)
+	_box(Vector3(1.5, CHALK_H, 0.04), CHALK_AT + Vector3(0, 0, 0.01), U.mat(Color(0.07, 0.1, 0.08), 0.95))
+	_box(Vector3(1.6, 0.05, 0.12), CHALK_AT + Vector3(0, -CHALK_H * 0.5 - 0.07, 0.05), frame)   # (the chalk ledge)
+	_box(Vector3(0.12, 0.03, 0.03), CHALK_AT + Vector3(0.45, -CHALK_H * 0.5 - 0.035, 0.07), U.mat(Color(0.92, 0.92, 0.88), 0.9))
 	var played := Game.record(cfg, "runs") > 0 or int(cfg.get_value("stats", "wins", 0)) > 0
 	var combo := Game.record_best(cfg, "best_combo")
 	var rows := [
 		["DEEPEST FLOOR", str(int(cfg.get_value("stats", "best_floor", 1))) if played else "-"],
-		["BEST SCORE", Hud.thousands(int(cfg.get_value("stats", "best_score", 0)))],
+		["BEST SCORE", _chalk_n(int(cfg.get_value("stats", "best_score", 0)))],
 		["BOSSES SLAIN", Hud.thousands(int(cfg.get_value("stats", "wins", 0)))],
-		["SKELETONS", Hud.thousands(roundi(Game.record(cfg, "kills")))],
+		["SKELETONS", _chalk_n(roundi(Game.record(cfg, "kills")))],
 		["KILLS IN A ROW", Hud.thousands(combo) if combo > 0 else "-"],
 		["RUNS", Hud.thousands(maxi(roundi(Game.record(cfg, "runs")), int(cfg.get_value("stats", "wins", 0))))],
 	]
 	var chalk := Color(0.93, 0.93, 0.86, 0.92)
-	var head := _chalk_label("THE TALLY", 54, chalk, CHALK_AT + Vector3(0, 0.4, 0.04))
+	var top := CHALK_H * 0.5
+	var head := _chalk_label("THE TALLY", 62, chalk, CHALK_AT + Vector3(0, top - 0.17, 0.04))
 	head.modulate = Color(1.0, 0.86, 0.55, 0.95)
-	_box(Vector3(0.9, 0.012, 0.01), CHALK_AT + Vector3(0, 0.3, 0.035), U.mat(Color(0.85, 0.85, 0.8), 0.9))
+	_box(Vector3(1.0, 0.014, 0.01), CHALK_AT + Vector3(0, top - 0.3, 0.035), U.mat(Color(0.85, 0.85, 0.8), 0.9))
 	for i in rows.size():
-		var y := 0.18 - i * 0.145
-		var l := _chalk_label(str(rows[i][0]), 34, chalk, CHALK_AT + Vector3(-0.66, y, 0.04))
+		var y := top - 0.43 - i * 0.165
+		var l := _chalk_label(str(rows[i][0]), 40, chalk, CHALK_AT + Vector3(-0.66, y, 0.04))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var v := _chalk_label(str(rows[i][1]), 38, Color(1.0, 1.0, 0.95), CHALK_AT + Vector3(0.66, y, 0.04))
+		var v := _chalk_label(str(rows[i][1]), 46, Color(1.0, 1.0, 0.95), CHALK_AT + Vector3(0.66, y, 0.04))
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+## A count on the board: "-" for none yet (like the Records screen, which hides empty rows).
+static func _chalk_n(n: int) -> String:
+	return Hud.thousands(n) if n > 0 else "-"
 
 
 func _chalk_label(text: String, size: int, col: Color, at: Vector3) -> Label3D:
@@ -1408,10 +1417,8 @@ func _feat_items(cfg: ConfigFile) -> void:
 		add_child(holder)
 		_feats[f.id] = holder
 		var won := Feats.done(cfg, f.id)
-		var kind := str((f.look as Array)[0])
-		var col_k: Color = FEAT_KIND_COL.get(kind, Color(1, 0.8, 0.3))
 		if won:
-			_feat_prize(holder, kind, col_k)
+			_feat_prize(holder, str((f.look as Array)[0]), str((f.look as Array)[1]))
 		else:
 			var stand := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
@@ -1445,10 +1452,14 @@ func _feat_items(cfg: ConfigFile) -> void:
 			holder.add_child(q)
 
 
-## One won Feat's prize on a little gold stand.
-func _feat_prize(holder: Node3D, kind: String, c: Color) -> void:
+## One won Feat's prize on a little gold stand: the look it wins itself, not a stand-in
+## (Jesse, Dec 21: "Do it", after the shelf showed every glow as one blue orb and every
+## headwear as one crown). A glow is its own ring of light on a standing plate, an aura its
+## own piece or charm in a column of its light, an outfit its own cloth and woven pattern on
+## a dress form, a headwear the real piece on a linen head form.
+func _feat_prize(holder: Node3D, slot: String, key: String) -> void:
+	var look: Dictionary = (HeroStyle.EXTRA.get(slot, {}) as Dictionary).get(key, {})
 	var gold := U.mat(Color(0.95, 0.72, 0.3), 0.3, 0.12)
-	var glow := U.mat(c, 0.25, 1.6)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cyl := func(r0: float, r1: float, hh: float, y: float) -> void:
@@ -1460,49 +1471,206 @@ func _feat_prize(holder: Node3D, kind: String, c: Color) -> void:
 		cm.rings = 1
 		st.append_from(cm, 0, Transform3D(Basis(), Vector3(0, y + hh * 0.5, 0)))
 	cyl.call(0.11, 0.09, 0.04, 0.0)   # the stand
-	cyl.call(0.025, 0.025, 0.08, 0.04)
+	cyl.call(0.022, 0.022, 0.09, 0.04)
 	var stand := MeshInstance3D.new()
-	var piece := MeshInstance3D.new()
-	match kind:
-		"glow":   # a glass orb in a gold cup
-			cyl.call(0.05, 0.08, 0.05, 0.12)
-			var sm := SphereMesh.new()
-			sm.radius = 0.1
-			sm.height = 0.2
-			piece.mesh = sm
-			piece.position.y = 0.25
-		"aura":   # a standing crystal
-			var pm := PrismMesh.new()
-			pm.size = Vector3(0.14, 0.26, 0.14)
-			piece.mesh = pm
-			piece.position.y = 0.25
-			piece.rotation.y = 0.6
-		"outfit":   # a folded banner on a little gold rod
-			cyl.call(0.012, 0.012, 0.3, 0.12)
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.2, 0.2, 0.02)
-			piece.mesh = bm
-			piece.position = Vector3(0.1, 0.3, 0)
-		_:   # headwear: a small gold crown on a cushion
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.08
-			cm.bottom_radius = 0.1
-			cm.height = 0.06
-			piece.mesh = cm
-			piece.position.y = 0.15
-			for k in 5:
-				var a := TAU * k / 5.0
-				var pm := PrismMesh.new()
-				pm.size = Vector3(0.04, 0.08, 0.02)
-				st.append_from(pm, 0, Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.075, 0.22, sin(a) * 0.075)))
-			cyl.call(0.08, 0.08, 0.035, 0.18)
 	stand.mesh = st.commit()
 	stand.material_override = gold
 	holder.add_child(stand)
-	piece.material_override = glow if kind != "head" else U.mat(c.darkened(0.45), 0.8)
-	holder.add_child(piece)
-	if kind != "head":
-		piece.set_meta("spin", true)
+	const TOP := 0.13
+	match slot:
+		"glow":
+			# The glow's own ring (its colours, outline and flow), on a dark plate turned up
+			# to the room like a medallion, with its strike colour as the jewel at the middle.
+			var tilt := Basis(Vector3.RIGHT, PI * 0.5 - 0.35)
+			var at := Vector3(0, TOP + 0.16, 0)
+			var plate := MeshInstance3D.new()
+			var pm := CylinderMesh.new()
+			pm.top_radius = 0.165
+			pm.bottom_radius = 0.165
+			pm.height = 0.025
+			pm.radial_segments = 24
+			plate.mesh = pm
+			plate.material_override = U.mat(Color(0.05, 0.045, 0.05), 0.6)
+			plate.transform = Transform3D(tilt, at)
+			holder.add_child(plate)
+			var rim := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.16
+			tm.outer_radius = 0.18
+			rim.mesh = tm
+			rim.material_override = gold
+			rim.transform = Transform3D(tilt, at)
+			holder.add_child(rim)
+			var ring := LookFx.ring(look.get("ring", Color.WHITE), look.get("ring2"), str(look.get("fx", "flow")) + ":" + str(look.get("shape", "")),
+					0.16, 0.62, 1.0, HeroStyle.glow_tier(look))
+			ring.transform = Transform3D(tilt, at + tilt.y * 0.014)
+			holder.add_child(ring)
+			var gem := MeshInstance3D.new()
+			var gm := SphereMesh.new()
+			gm.radius = 0.028
+			gm.height = 0.056
+			gem.mesh = gm
+			gem.material_override = U.mat(look.get("bolt", Color.WHITE), 0.2, 1.4)
+			gem.position = at + tilt.y * 0.02
+			holder.add_child(gem)
+		"aura":
+			# The aura's own piece (the Grimoire, the storm cloud, the laurel wreath) or its
+			# charm's picture, in a little column of its own light.
+			var ink: Color = look.get("ink", Color.WHITE)
+			var ink2: Color = look.get("ink2", look.get("spark", ink))
+			holder.add_child(LookFx.shell(ink, ink2, 0.45, 0, 0.13, 0.44))
+			var wrap := Node3D.new()
+			holder.add_child(wrap)
+			if PrizePiece.has_piece(look):
+				var piece := PrizePiece.make(look, true)
+				if piece != null:
+					wrap.add_child(piece)
+					_fit_prize(wrap, TOP + 0.02, 0.3, 0.34)
+			else:
+				var c := AuraThings.spec(look)
+				var tex := AuraThings.pic(c) if not c.is_empty() else null
+				if tex == null:
+					tex = AuraThings.pic({"pic": str(AuraThings.KILL_PIC.get(str(look.get("motif", "")), "star4"))})
+				if tex != null:
+					var thing := AuraThings._pic_thing(tex, ink)
+					thing.scale = Vector3.ONE * 0.15
+					thing.position = Vector3(0, TOP + 0.17, 0.04)
+					wrap.add_child(thing)
+		"outfit":
+			# The outfit itself: its cloth, trim and woven pattern (the heroes' own outfit
+			# shader) on a little dress form, turning so the pattern moves.
+			var form := MeshInstance3D.new()
+			form.mesh = _dress_form()
+			form.material_override = _outfit_cloth(look)
+			var turn := Node3D.new()   # (the form and its neck turn together)
+			turn.position.y = TOP
+			turn.set_meta("spin", true)
+			holder.add_child(turn)
+			form.scale = Vector3.ONE * 0.3
+			turn.add_child(form)
+			var neck := MeshInstance3D.new()
+			var nm := CylinderMesh.new()
+			nm.top_radius = 0.025
+			nm.bottom_radius = 0.035
+			nm.height = 0.07
+			neck.mesh = nm
+			neck.material_override = U.mat(Color(0.62, 0.53, 0.4), 0.85)
+			neck.position.y = 0.3 * 0.84 + 0.03
+			turn.add_child(neck)
+			var knob := MeshInstance3D.new()
+			var km := SphereMesh.new()
+			km.radius = 0.035
+			km.height = 0.07
+			knob.mesh = km
+			knob.material_override = gold
+			knob.position.y = 0.3 * 0.84 + 0.08
+			turn.add_child(knob)
+		"head":
+			# The real headwear (feat_heads.gd, as a hero wears it) on a linen head form.
+			var bust := Node3D.new()
+			holder.add_child(bust)
+			var linen := U.mat(Color(0.62, 0.53, 0.4), 0.85)
+			var neck := MeshInstance3D.new()
+			var nm := CylinderMesh.new()
+			nm.top_radius = 0.2
+			nm.bottom_radius = 0.26
+			nm.height = 0.22
+			neck.mesh = nm
+			neck.material_override = linen
+			neck.position.y = -0.12
+			bust.add_child(neck)
+			if key != "skull_helm":   # (the skull is the head)
+				var hf := MeshInstance3D.new()
+				var hm := SphereMesh.new()
+				hm.radius = 0.52
+				hm.height = 1.04
+				hf.mesh = hm
+				hf.material_override = linen
+				hf.position.y = 0.35
+				hf.scale = Vector3(1.0, 0.9, 1.0)
+				bust.add_child(hf)
+			bust.add_child(FeatHeads.make(key, "rogue", float(HeroStyle.HEAD_TOP.rogue), false, {}))
+			_fit_prize(bust, TOP, 0.27 if key == "skull_helm" else 0.32, 0.32)
+		_:
+			var orb := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.1
+			sm.height = 0.2
+			orb.mesh = sm
+			orb.material_override = U.mat(Color(1.0, 0.8, 0.3), 0.25, 1.6)
+			orb.position.y = TOP + 0.12
+			holder.add_child(orb)
+
+
+## Scales and moves `n` so what it draws stands on `base` (its middle over the stand), at
+## most `h` tall and `w` wide.
+static func _fit_prize(n: Node3D, base: float, h: float, w: float) -> void:
+	var box := AABB()
+	var first := true
+	var todo: Array = [[n, Transform3D()]]
+	while not todo.is_empty():
+		var it: Array = todo.pop_back()
+		for c in (it[0] as Node).get_children():
+			if not c is Node3D:
+				continue
+			var t: Transform3D = (it[1] as Transform3D) * (c as Node3D).transform
+			if c is GeometryInstance3D and not c is Label3D:
+				var bb: AABB = t * (c as GeometryInstance3D).get_aabb()
+				box = bb if first else box.merge(bb)
+				first = false
+			todo.append([c, t])
+	if first or box.size.y <= 0.0:
+		return
+	var k := minf(h / box.size.y, w / maxf(maxf(box.size.x, box.size.z), 0.001))
+	n.scale = Vector3.ONE * k
+	n.position = Vector3(-(box.position.x + box.size.x * 0.5) * k, base - box.position.y * k, -(box.position.z + box.size.z * 0.5) * k)
+
+
+static var _form_mesh: ArrayMesh
+## A dress form, in a hero's own size (the outfit patterns are drawn to it): shoulders, a
+## body narrowing to the waist and a flared hem. UV v runs from the collar (0) to the hem (1).
+static func _dress_form() -> ArrayMesh:
+	if _form_mesh != null:
+		return _form_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# [bottom r, top r, height, middle y]: hips to waist, waist to chest (flattened front to
+	# back, like a body), the shoulders rounding over
+	var parts := [[0.34, 0.27, 0.36, 0.18], [0.27, 0.37, 0.4, 0.56]]
+	for p: Array in parts:
+		var cm := CylinderMesh.new()
+		cm.bottom_radius = p[0]
+		cm.top_radius = p[1]
+		cm.height = p[2]
+		cm.radial_segments = 20
+		cm.rings = 3
+		cm.cap_top = false
+		st.append_from(cm, 0, Transform3D(Basis().scaled(Vector3(1.0, 1.0, 0.72)), Vector3(0, p[3], 0)))
+	var sh := SphereMesh.new()   # the shoulders
+	sh.radius = 0.4
+	sh.height = 0.8
+	sh.is_hemisphere = true
+	sh.radial_segments = 20
+	sh.rings = 6
+	st.append_from(sh, 0, Transform3D(Basis().scaled(Vector3(1.32, 0.42, 0.68)), Vector3(0, 0.76, 0)))
+	st.generate_normals()
+	_form_mesh = st.commit()
+	return _form_mesh
+
+
+## The heroes' outfit shader on a little painted cloth: collar and hem in the trim colour,
+## the body in the cloth colour (the Rogue's dye channels pick them out).
+static func _outfit_cloth(look: Dictionary) -> Material:
+	var img := Image.create(4, 16, false, Image.FORMAT_RGB8)
+	var cloth := Color.from_hsv(0.6, 1.0, 0.55)    # (the Rogue's cloth channel, HeroStyle.CHANNELS)
+	var trim := Color.from_hsv(0.045, 0.6, 0.62)   # (and his trim)
+	for y in 16:
+		for x in 4:
+			img.set_pixel(x, y, trim if y < 2 or y > 13 else cloth)
+	var src := StandardMaterial3D.new()
+	src.albedo_texture = ImageTexture.create_from_image(img)
+	src.roughness = 0.8
+	return HeroStyle._material("rogue", {"a": look.get("a", Color.GRAY), "b": look.get("b", Color.WHITE), "pat": int(look.get("pat", 0))}, src)
 
 
 ## The Feat on the shelf under a tap, or "".
