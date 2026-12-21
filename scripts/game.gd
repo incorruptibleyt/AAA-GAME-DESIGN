@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19u"
+const BUILD := "2026-12-19v"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2227,13 +2227,16 @@ const WIDEST := 0.5625
 ## (hidden) and let go when a run starts, as before; the tavern goes with it.
 var _tavern: BoneTavern
 var _tavern_room: Room
+var _tavern_cam := Vector3.INF   # (the camera's place while the hero walks)
 var _tavern_walking := false
+const TAVERN_HELP := 3   # (visits with the arrow over PLAY and its note)
+const TAVERN_ARRIVE := 3.0   # (metres the hero walks up from the trapdoor, at 3.2 m a second)
 const TAVERN_WALK := 0.45   # (seconds the hero walks toward a door before its screen opens)
 const TAVERN_STEP := 1.5   # (and at most this far)
 const TAVERN_VEIL := 0.3   # (how much of the title's dark veil is left over the room's middle)
-const TAVERN_HERO_WIDE := 0.17   # (on a 4:5 screen: its logo and buttons leave less room between them)
+const TAVERN_HERO_WIDE := 0.2   # (on a 4:5 screen: its logo and buttons leave less room between them)
 const TAVERN_HERO := 0.24   # (the hero at most this share of the screen's height: on a wide screen the camera came so close that the trophy wall stood behind the logo)
-const TAVERN_BACK := 1.3   # (the most a wide screen's camera steps back to show the trophy wall; past it, a step up)
+const TAVERN_BACK := 1.2   # (the most a wide screen's camera steps back to show the trophy wall; past it, a step up)
 
 func _tavern_wanted() -> bool:
 	if _tavern != null and not is_instance_valid(_tavern):
@@ -2257,8 +2260,10 @@ func _tavern_update() -> void:
 				_tavern_room.visible = true
 			_tavern_room = null
 			_moon.visible = true
-			hud.title_veil(1.0)
+			hud.title_veil(1.0, 0.0)
+			hud.set_tavern(false)
 			hud.title_wall = Rect2()
+			_tavern_cam = Vector3.INF
 			_tavern_walking = false
 			if hero != null and is_instance_valid(hero):
 				hero.tavern_walk = false
@@ -2272,18 +2277,66 @@ func _tavern_update() -> void:
 		world.add_child(_tavern)
 		_tavern.global_position = Vector3(hero.global_position.x, 0.0, hero.global_position.z)
 		_tavern.build(cfg, fresh)
-		print("[tavern] built, %d trophies, new %s" % [BoneTavern.count(cfg), str(fresh)])
+		var visits := int(cfg.get_value(BoneTavern.SECTION, "visits", 0)) + 1
+		cfg.set_value(BoneTavern.SECTION, "visits", visits)
+		write_save(cfg)
+		_tavern.show_arrow = visits <= TAVERN_HELP
+		print("[tavern] built, %d trophies, new %s, visit %d" % [BoneTavern.count(cfg), str(fresh), visits])
+		hud.set_tavern(true)
 		if not fresh.is_empty():
 			_tavern_new_trophy(fresh)
+		elif visits <= TAVERN_HELP:
+			_tavern_help()
+		_tavern_arrive()
 	if Room.current != _tavern_room:
 		_tavern_room = Room.current
 		if _tavern_room != null:
 			_tavern_room.visible = false
 		BoneTavern.dress_env(_env)
 	_moon.visible = false
-	hud.title_veil(TAVERN_VEIL)
+	hud.title_veil(TAVERN_VEIL, 1.0)
 	var cam := get_viewport().get_camera_3d()
 	hud.title_wall = _tavern.wall_rect(cam) if cam != null and state == State.TITLE else Rect2()
+	# the title's buttons as signs in the room, over their places (not mid-walk: the camera
+	# holds still then and so do they)
+	if cam != null and state == State.TITLE and not _tavern_walking:
+		_tavern.place_props(cam, hud.title_props())
+		_tavern.set_door_tags({"heroes": hud.title_door_tag("heroes"), "armory": hud.title_door_tag("armory"), "modes": hud.title_door_tag("modes")})
+
+
+## A new player's first visits: where PLAY went (an arrow bobs over its sign too).
+func _tavern_help() -> void:
+	await get_tree().create_timer(1.4).timeout
+	if _tavern == null or state != State.TITLE or not hud.title_visible() or hud.covers_world():
+		return
+	hud.title_note("Tap PLAY by the trapdoor to go down into the crypt!", 4.5)
+
+
+## Back from the crypt (or in from the first launch): the hero climbs up out of the trapdoor
+## and walks to their spot, the camera holding still.
+func _tavern_arrive() -> void:
+	if "autoplay" in OS.get_cmdline_user_args():
+		return
+	await get_tree().create_timer(0.2).timeout
+	if _tavern == null or hero == null or not is_instance_valid(hero) or state != State.TITLE or _tavern_walking:
+		return
+	var home := _tavern.global_position
+	var d := _tavern.door_spot("play") - home
+	d.y = 0.0
+	if d.length() < 0.5:
+		return
+	_tavern_walking = true
+	hero.global_position = home + d.limit_length(TAVERN_ARRIVE)
+	hero.rotation.y = atan2(d.x, d.z)
+	hero.tavern_walk = true
+	var tw := create_tween()
+	tw.tween_property(hero, "global_position", home, TAVERN_ARRIVE / 3.2)
+	await tw.finished
+	if is_instance_valid(hero):
+		hero.tavern_walk = false
+		if state == State.TITLE:
+			hero.global_position = home
+	_tavern_walking = false
 
 
 ## A head hung since the last visit: said once the title is up.
@@ -3647,7 +3700,15 @@ func _place_camera() -> void:
 		# The title screen's lobby: lower and in close, the hero filling the space between
 		# the words at the top and the buttons at the bottom.
 		var lp := deg_to_rad(_lobby_pitch())
-		pos = pos.lerp(_lobby_camera_position(lp), _lobby)
+		var lpos := _lobby_camera_position(lp)
+		# (the Bone Tavern: the camera holds still while the hero walks to a door or up out of
+		# the crypt, so the room's signs stay over their buttons)
+		if _tavern != null:
+			if _tavern_walking and _tavern_cam != Vector3.INF:
+				lpos = _tavern_cam
+			else:
+				_tavern_cam = lpos
+		pos = pos.lerp(lpos, _lobby)
 		_camera.rotation = Vector3(-lerpf(p, lp, _lobby), 0, 0)
 	if _shake > 0.001:
 		pos += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake

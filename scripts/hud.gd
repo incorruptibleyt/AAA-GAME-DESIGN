@@ -3015,11 +3015,13 @@ uniform vec2 hole = vec2(0.4, 0.5);
 uniform vec2 radii = vec2(0.3, 0.15);
 uniform float inner = 1.0;
 uniform float outer = 1.0;
+uniform float low = 0.0;
 void fragment() {
 	float k = smoothstep(0.55, 1.3, length((UV - hole) / max(radii, vec2(0.001))));
 	// (the Bone Tavern: the room round the hero is lit, so the veil thins over its middle band
 	// and stays under the words at the top and the buttons at the bottom)
-	float band = smoothstep(0.12, 0.28, UV.y) * smoothstep(0.86, 0.68, UV.y);
+	// (and, its buttons being signs in the room, down to the bottom too: low 1)
+	float band = smoothstep(0.12, 0.28, UV.y) * max(smoothstep(0.86, 0.68, UV.y), low);
 	COLOR = vec4(COLOR.rgb, COLOR.a * mix(inner, mix(1.0, outer, band), k));
 }
 """
@@ -3039,13 +3041,58 @@ func title_spot(centre: Vector2, radii: Vector2, k: float) -> void:
 
 ## The Bone Tavern (Dec 21 2026): how much of the title's veil is left over the room round the
 ## hero (1 = all of it, as over the crypt room it used to show).
-func title_veil(outer: float) -> void:
+func title_veil(outer: float, low := 0.0) -> void:
 	if _title_spot != null:
 		_title_spot.set_shader_parameter("outer", outer)
+		_title_spot.set_shader_parameter("low", low)
 
 
-## The Bone Tavern: a door in the room was tapped; it does what its title button does (the
-## button's own checks too), or says why it is shut.
+## The Bone Tavern, "doors for everything" (Jesse, Dec 21 2026): the title's buttons are
+## signs standing in the room (bone_tavern.gd draws them over each button's place, from
+## title_props). The buttons stay where they were, unseen, so a tap on a sign is a tap on its
+## button; HEROES, ARMORY and MODES are the doors and the notice board, so theirs take none.
+var tavern_on := false
+var _title_cont_btn: Button
+
+
+func set_tavern(on: bool) -> void:
+	if on == tavern_on or _title_play == null:
+		return
+	tavern_on = on
+	for c: Control in [_title_play, _title_quick, _title_start, _title_cont_btn, _continue_where, _title_pass_row]:
+		c.modulate.a = 0.0 if on else 1.0
+	for c: Control in [_title_heroes, _title_armory, _title_modes_row]:
+		c.modulate.a = 0.0 if on else 1.0
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
+
+
+## The signs to stand in the room: each title button shown now, where it is on the screen,
+## its words and its tag.
+func title_props() -> Array:
+	var out := []
+	if not tavern_on or not _title_box.visible:
+		return out
+	var add := func(id: String, b: Control, text: String, sub: String, tag: Label) -> void:
+		if b.is_visible_in_tree():
+			out.append({"id": id, "rect": b.get_global_rect(), "text": text, "sub": sub,
+					"tag": tag.text if tag != null and tag.visible else ""})
+	add.call("continue", _title_cont_btn, "CONTINUE", _continue_where.text if _continue_where.visible else "", null)
+	var floor_line := _title_play_floor.text if _title_play_floor.visible else ""
+	add.call("play", _title_play, _title_play.text, floor_line, _title_play_badge)
+	add.call("quick", _title_quick, _title_quick.text, "", null)
+	add.call("start", _title_start, _title_start.text, "", null)
+	add.call("pass", _title_pass_row, "PASS", "", _title_pass_badge)
+	return out
+
+
+## A door's tag in the room (UPGRADE, NEW LOOKS, DAILY READY), or "".
+func title_door_tag(id: String) -> String:
+	var l: Label = {"heroes": _title_heroes_badge, "armory": _title_armory_badge, "modes": _title_modes_badge}.get(id)
+	if l == null or not l.visible or not (l.get_parent() as Control).visible:
+		return ""
+	return l.text
+
+
 ## Bone Tavern (Dec 21 2026): a short line in the gold goal line's place over the title, for
 ## a tapped plaque or a new head on the wall (fight tips sit under the title and never show).
 var _note_until := 0.0
@@ -3074,6 +3121,8 @@ func title_note(text: String, seconds := 3.0) -> void:
 	_place_title_band()
 
 
+## The Bone Tavern: a door in the room was tapped; it does what its title button does (the
+## button's own checks too), or says why it is shut.
 func title_door(id: String) -> void:
 	if not _title_box.visible or title_covered() or covers_world():
 		return
@@ -3254,6 +3303,7 @@ func _build_title() -> void:
 	var cont := button("CONTINUE", 36, Color(0.3, 0.2, 0.06, 0.97), GOLD)
 	cont.custom_minimum_size = Vector2(300, 86)
 	cont.pressed.connect(func(): continue_pressed.emit())
+	_title_cont_btn = cont
 	cont_col.add_child(_centered(cont))
 	_continue_where = label("", 17, Color(0.95, 0.85, 0.6))
 	cont_col.add_child(_continue_where)
@@ -9698,6 +9748,13 @@ func _place_title_daily() -> void:
 	var parent_y := (_title_daily.get_parent() as Control).get_global_rect().position.y
 	_title_daily.position = Vector2(16.0 + left, _title_top.get_global_rect().end.y + 6.0 - parent_y)
 	var tile := Rect2(Vector2(16.0 + left, _title_top.get_global_rect().end.y + 6.0), Vector2(_title_daily.size.x, maxf(_title_daily.size.y, 100.0)))
+	# (a wide screen's logo filled the top of the tavern, over the top row of trophies: there
+	# it is smaller, so the camera need not step far back)
+	var vp := get_viewport().get_visible_rect().size
+	var lk := lerpf(1.0, 0.6, clampf((vp.x / vp.y - 0.5) / 0.3, 0.0, 1.0)) if tavern_on else 1.0
+	var want := Hud.logo_size() * lk
+	if _title_logo.custom_minimum_size.distance_to(want) > 0.5:
+		_title_logo.custom_minimum_size = want
 	var off := title_wall.has_area() and tile.grow(-4.0).intersects(title_wall)
 	if off != _daily_off_wall:
 		_daily_off_wall = off

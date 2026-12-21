@@ -26,7 +26,7 @@ const HEAD_FILE := {"K": "", "L": "lich", "C": "cinder_colossus", "S": "sporemot
 	"T": "tidecaller", "M": "crystal_tyrant", "B": "archivist", "F": "forgemaster", "A": "star_eater",
 	"Q": "blood_queen", "Y": "krampus"}
 ## Each head's size on its plaque, by eye (the sculpts' heads differ a lot in size).
-const HEAD_SIZE := {"K": 0.56, "C": 0.48, "S": 0.46, "M": 0.46, "F": 0.48, "Y": 0.5}
+const HEAD_SIZE := {"K": 0.56, "C": 0.48, "S": 0.46, "M": 0.46, "F": 0.42, "Y": 0.5}
 const HEAD_DEFAULT := 0.52
 const FLAG_BEATEN := 1
 const FLAG_CLEAN := 2   # beaten without taking a hit in the fight
@@ -39,11 +39,11 @@ const FLAG_HEROIC := 4
 ## day's other ways to play.
 const DOORS := {
 	"play": {"sign": "THE CRYPT", "at": Vector3(-1.8, 0, -1.0), "walk": Vector3(-1.8, 0, -1.0), "tap": 0.4},
-	"armory": {"sign": "ARMORY", "at": Vector3(-2.0, 0, BACK), "walk": Vector3(-2.0, 0, BACK + 1.0), "tap": 1.0},
-	"heroes": {"sign": "HEROES", "at": Vector3(2.0, 0, BACK), "walk": Vector3(2.0, 0, BACK + 1.0), "tap": 1.0},
+	"armory": {"sign": "ARMORY", "at": Vector3(-1.8, 0, BACK), "walk": Vector3(-1.8, 0, BACK + 1.0), "tap": 1.0},
+	"heroes": {"sign": "HEROES", "at": Vector3(1.8, 0, BACK), "walk": Vector3(1.8, 0, BACK + 1.0), "tap": 1.0},
 	"modes": {"sign": "MODES", "at": Vector3(2.05, 0, -0.5), "walk": Vector3(1.6, 0, -0.2), "tap": 1.0},
 }
-const DOOR_W := 1.0
+const DOOR_W := 0.92
 const DOOR_H := 1.85
 
 static var _shader_surface: Shader
@@ -54,6 +54,13 @@ var _fire_glow: OmniLight3D
 var _candles: Array[OmniLight3D] = []
 var _window_mat: ShaderMaterial
 var _crypt_light: OmniLight3D
+var _crypt: Node3D
+var _floor_parts: Array[MeshInstance3D] = []
+var _hole_set := false
+var _signs := {}   # title button id -> its sign (place_props)
+var _door_tags := {}   # door id -> its gold tag over the sign
+var _arrow: MeshInstance3D
+var show_arrow := false   # (a new player's first visits: an arrow bobs over PLAY)
 var _plaques := {}   # boss letter -> its plaque node
 var _new_spark: Node3D
 var _t := 0.0
@@ -135,13 +142,15 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 	_wood_door("armory")
 	_wood_door("heroes")
 	_board()
-	_trapdoor(DOORS.play.at)
 	_window(Vector3(1.55, 4.15, BACK + 0.02), Vector2(1.0, 1.15))
 	_bar()
 	_furniture()
 	_trophy_wall(cfg, fresh)
 	_lights()
 	_batch()
+	# (not merged: they move to wherever PLAY is on this screen, place_props)
+	_trapdoor()
+	_floor_round_hole()
 
 
 ## The room is a few hundred boxes, beams and rings; drawn one by one they cost a cheap phone
@@ -190,6 +199,10 @@ func _mat(kind: String) -> Material:
 			_paint(m, 3, Color(0.27, 0.16, 0.09), Color(0.13, 0.075, 0.045), 1.0, 0.2)
 		"door":
 			_paint(m, 0, Color(0.45, 0.28, 0.15), Color(0.26, 0.15, 0.08), 1.0, 0.18)
+		"door_armory":
+			_paint(m, 0, Color(0.46, 0.13, 0.08), Color(0.27, 0.07, 0.04), 1.0, 0.18)
+		"door_heroes":
+			_paint(m, 0, Color(0.14, 0.25, 0.46), Color(0.07, 0.12, 0.26), 1.0, 0.18)
 		"table":
 			_paint(m, 0, Color(0.5, 0.32, 0.17), Color(0.3, 0.18, 0.09), 1.0, 0.2)
 		"stone":
@@ -217,16 +230,7 @@ func _box(size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> Me
 
 
 func _floor_and_walls() -> void:
-	var floor_m := _mat("floor")
-	# the floor, round the trapdoor's hole
-	var hole: Vector3 = DOORS.play.at
-	var hw := 0.65
-	var hd := 0.8
 	var zc := (FRONT + BACK) * 0.5
-	_box(Vector3(HALF_W + hole.x - hw, 0.2, FRONT - BACK), Vector3((-HALF_W + hole.x - hw) * 0.5, -0.1, zc), floor_m)
-	_box(Vector3(HALF_W - hole.x - hw, 0.2, FRONT - BACK), Vector3((HALF_W + hole.x + hw) * 0.5, -0.1, zc), floor_m)
-	_box(Vector3(hw * 2.0, 0.2, hole.z - hd - BACK), Vector3(hole.x, -0.1, (hole.z - hd + BACK) * 0.5), floor_m)
-	_box(Vector3(hw * 2.0, 0.2, FRONT - hole.z - hd), Vector3(hole.x, -0.1, (FRONT + hole.z + hd) * 0.5), floor_m)
 	var plaster := _mat("plaster")
 	var panel := _mat("panel")
 	var beam := _mat("beam")
@@ -530,33 +534,39 @@ func _sky() -> void:
 
 ## The crypt stairs (PLAY): a trapdoor in the floor beside the hero, its lid thrown open and
 ## painted with the way down, stone steps going down into a cold glow.
-func _trapdoor(at: Vector3) -> void:
+## The way down: a hole in the floor with steps going down into a cold glow, a chain on two
+## posts round its near side. It is put just in front of the PLAY sign (place_props), so the
+## room's own crypt door is where the PLAY button always was.
+const HOLE_W := 1.3
+const HOLE_D := 1.3
+
+func _trapdoor() -> void:
+	_crypt = Node3D.new()
+	_crypt.name = "Crypt"
+	add_child(_crypt)
 	var dark := _mat("darkstone")
-	var w := 1.3
-	var d := 1.6
-	# the shaft's walls
-	_box(Vector3(w, 2.2, 0.12), at + Vector3(0, -1.1, -d * 0.5 + 0.06), dark)
-	_box(Vector3(w, 2.2, 0.12), at + Vector3(0, -1.1, d * 0.5 - 0.06), dark)
-	_box(Vector3(0.12, 2.2, d), at + Vector3(-w * 0.5 + 0.06, -1.1, 0), dark)
-	_box(Vector3(0.12, 2.2, d), at + Vector3(w * 0.5 - 0.06, -1.1, 0), dark)
-	_box(Vector3(w, 0.1, d), at + Vector3(0, -2.2, 0), U.mat(Color(0.01, 0.015, 0.02), 1.0))
-	# steps going down, away from the hero
-	for i in 7:
-		_box(Vector3(w - 0.24, 0.24, 0.26), at + Vector3(0, -0.14 - 0.24 * i, d * 0.5 - 0.25 - 0.21 * i), _mat("stone"))
-	# a frame of oak round the opening
+	var w := HOLE_W
+	var d := HOLE_D
+	_hbox(_crypt, Vector3(w, 2.2, 0.12), Vector3(0, -1.1, -d * 0.5 + 0.06), dark)
+	_hbox(_crypt, Vector3(w, 2.2, 0.12), Vector3(0, -1.1, d * 0.5 - 0.06), dark)
+	_hbox(_crypt, Vector3(0.12, 2.2, d), Vector3(-w * 0.5 + 0.06, -1.1, 0), dark)
+	_hbox(_crypt, Vector3(0.12, 2.2, d), Vector3(w * 0.5 - 0.06, -1.1, 0), dark)
+	_hbox(_crypt, Vector3(w, 0.1, d), Vector3(0, -2.2, 0), U.mat(Color(0.01, 0.015, 0.02), 1.0))
+	# steps going down, away from the camera, under the PLAY sign
+	for i in 6:
+		_hbox(_crypt, Vector3(w - 0.24, 0.24, 0.24), Vector3(0, -0.14 - 0.24 * i, d * 0.5 - 0.24 - 0.2 * i), _mat("stone"))
 	var oak := _mat("beam")
-	_box(Vector3(w + 0.24, 0.06, 0.12), at + Vector3(0, 0.02, -d * 0.5 - 0.06), oak)
-	_box(Vector3(w + 0.24, 0.06, 0.12), at + Vector3(0, 0.02, d * 0.5 + 0.06), oak)
-	_box(Vector3(0.12, 0.06, d), at + Vector3(-w * 0.5 - 0.06, 0.02, 0), oak)
-	_box(Vector3(0.12, 0.06, d), at + Vector3(w * 0.5 + 0.06, 0.02, 0), oak)
-	# the cold glow from below
+	_hbox(_crypt, Vector3(w + 0.24, 0.06, 0.12), Vector3(0, 0.02, -d * 0.5 - 0.06), oak)
+	_hbox(_crypt, Vector3(w + 0.24, 0.06, 0.12), Vector3(0, 0.02, d * 0.5 + 0.06), oak)
+	_hbox(_crypt, Vector3(0.12, 0.06, d), Vector3(-w * 0.5 - 0.06, 0.02, 0), oak)
+	_hbox(_crypt, Vector3(0.12, 0.06, d), Vector3(w * 0.5 + 0.06, 0.02, 0), oak)
 	_crypt_light = OmniLight3D.new()
 	_crypt_light.light_color = Color(0.25, 0.85, 0.9)
 	_crypt_light.light_energy = 2.4
 	_crypt_light.omni_range = 3.2
 	_crypt_light.shadow_enabled = false
-	_crypt_light.position = at + Vector3(0, -0.6, -0.2)
-	add_child(_crypt_light)
+	_crypt_light.position = Vector3(0, -0.4, 0)
+	_crypt.add_child(_crypt_light)
 	var glow := MeshInstance3D.new()
 	var gq := PlaneMesh.new()
 	gq.size = Vector2(w, d)
@@ -564,39 +574,41 @@ func _trapdoor(at: Vector3) -> void:
 	var gm := U.unlit(Color(0.2, 0.8, 0.85, 0.6), U.soft_circle()).duplicate() as StandardMaterial3D
 	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glow.material_override = gm
-	glow.position = at + Vector3(0, -1.3, -0.1)
+	glow.position = Vector3(0, -1.2, -0.1)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(glow)
-	# the lid, thrown open against its hinges, the way down painted on it
-	var lid := Node3D.new()
-	lid.position = at + Vector3(0, 0, -d * 0.5 - 0.08)
-	lid.rotation.x = -0.22
-	add_child(lid)
-	_hbox(lid, Vector3(w, d, 0.08), Vector3(0, d * 0.5, 0), _mat("door"))
-	var iron := U.mat(Color(0.16, 0.15, 0.16), 0.5)
-	for y in [0.3, d - 0.3]:
-		_hbox(lid, Vector3(w * 0.92, 0.07, 0.03), Vector3(0, y, 0.055), iron)
-	var l := Label3D.new()
-	l.text = str(DOORS.play.sign)
-	l.font = _font
-	l.font_size = 64
-	l.pixel_size = 0.0046
-	l.modulate = Color(0.55, 1.0, 1.0)
-	l.outline_modulate = Color(0.02, 0.08, 0.1)
-	l.outline_size = 14
-	l.position = Vector3(0, d * 0.62, 0.06)
-	l.shaded = false
-	lid.add_child(l)
-	var bone := U.mat(Color(0.9, 0.86, 0.75), 0.7)
-	var sk := U.sphere(lid, 0.15, bone, Vector3(0, d * 0.32, 0.1))
-	sk.scale = Vector3(1.0, 0.95, 0.7)
-	var eye := U.mat(Color(0.2, 0.9, 0.95), 0.4, 3.0)
-	U.sphere(lid, 0.032, eye, Vector3(-0.05, d * 0.33, 0.2))
-	U.sphere(lid, 0.032, eye, Vector3(0.05, d * 0.33, 0.2))
-	# a chain on two posts round the near side, so no one falls in
-	for c in [Vector3(-w * 0.5 - 0.15, 0, d * 0.5 + 0.15), Vector3(w * 0.5 + 0.15, 0, d * 0.5 + 0.15)]:
-		_box(Vector3(0.1, 0.7, 0.1), at + c + Vector3(0, 0.35, 0), oak)
-	_chain(at + Vector3(-w * 0.5 - 0.15, 0.62, d * 0.5 + 0.15), at + Vector3(w * 0.5 + 0.15, 0.62, d * 0.5 + 0.15), 0.18)
+	_crypt.add_child(glow)
+
+
+## The floor: four boards round the trapdoor's hole, moved when the hole moves.
+func _floor_round_hole() -> void:
+	for i in 4:
+		var mi := MeshInstance3D.new()
+		mi.mesh = BoxMesh.new()
+		mi.material_override = _mat("floor")
+		add_child(mi)
+		_floor_parts.append(mi)
+	_set_hole(Vector3(0, 0, 3.0))
+
+
+func _set_hole(at: Vector3) -> void:
+	at.x = clampf(at.x, -HALF_W + 1.0, HALF_W - 1.0)
+	at.z = clampf(at.z, BACK + 2.0, FRONT - 1.0)
+	if _crypt.position.distance_to(at) < 0.02 and _hole_set:
+		return
+	_hole_set = true
+	_crypt.position = at
+	var hw := HOLE_W * 0.5
+	var hd := HOLE_D * 0.5
+	var zc := (FRONT + BACK) * 0.5
+	var parts := [
+		[Vector3(HALF_W + at.x - hw, 0.2, FRONT - BACK), Vector3((-HALF_W + at.x - hw) * 0.5, -0.1, zc)],
+		[Vector3(HALF_W - at.x - hw, 0.2, FRONT - BACK), Vector3((HALF_W + at.x + hw) * 0.5, -0.1, zc)],
+		[Vector3(hw * 2.0, 0.2, at.z - hd - BACK), Vector3(at.x, -0.1, (at.z - hd + BACK) * 0.5)],
+		[Vector3(hw * 2.0, 0.2, FRONT - at.z - hd), Vector3(at.x, -0.1, (FRONT + at.z + hd) * 0.5)],
+	]
+	for i in 4:
+		(_floor_parts[i].mesh as BoxMesh).size = parts[i][0]
+		_floor_parts[i].position = parts[i][1]
 
 
 func _chain(a: Vector3, b: Vector3, sag: float) -> void:
@@ -628,14 +640,40 @@ func _wood_door(id: String) -> void:
 	add_child(holder)
 	var w := DOOR_W
 	var h := DOOR_H
-	var beam := _mat("beam")
-	_hbox(holder, Vector3(0.16, h + 0.08, 0.24), Vector3(-w * 0.5 - 0.08, (h + 0.08) * 0.5, 0.12), beam)
-	_hbox(holder, Vector3(0.16, h + 0.08, 0.24), Vector3(w * 0.5 + 0.08, (h + 0.08) * 0.5, 0.12), beam)
-	_hbox(holder, Vector3(w + 0.4, 0.2, 0.26), Vector3(0, h + 0.08, 0.13), beam)
-	_hbox(holder, Vector3(w, h, 0.08), Vector3(0, h * 0.5, 0.05), _mat("door"))
+	var outer := -1.0 if d.at.x < 0.0 else 1.0
+	# (Dec 21 polish, "the doors read as signs": plank doors on plank walls melted in. Now a
+	# stone arch, a painted door standing open and the room beyond lit: the Armory's forge
+	# orange, the Heroes' hall blue, spilling out over a stone step.)
+	var glow := Color(1.0, 0.52, 0.2) if id == "armory" else Color(0.38, 0.62, 1.0)
+	var stone := _mat("stone")
+	for sx in [-1.0, 1.0]:
+		_hbox(holder, Vector3(0.24, h + 0.12, 0.3), Vector3(sx * (w * 0.5 + 0.12), (h + 0.12) * 0.5, 0.12), stone)
+	_hbox(holder, Vector3(w + 0.62, 0.28, 0.32), Vector3(0, h + 0.14, 0.13), stone)
+	_hbox(holder, Vector3(0.22, 0.36, 0.36), Vector3(0, h + 0.16, 0.15), _mat("darkstone"))
+	_hbox(holder, Vector3(w + 0.34, 0.08, 0.4), Vector3(0, 0.04, 0.3), stone)
+	# the room beyond: bright, with a dark floor and a shelf's edge so it has depth
+	# (in front of the wall's wainscot and its rail, which ran across it)
+	_hbox(holder, Vector3(w, h, 0.02), Vector3(0, h * 0.5, 0.18), U.mat(glow, 0.9, 0.75))
+	var deep := U.mat(glow.darkened(0.82), 0.9)
+	_hbox(holder, Vector3(w, 0.3, 0.03), Vector3(0, 0.15, 0.2), deep)
+	_hbox(holder, Vector3(w * 0.55, 0.05, 0.03), Vector3(outer * w * 0.2, h * 0.62, 0.2), deep)
+	# its light on the floor in front
+	var spill := StandardMaterial3D.new()
+	spill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spill.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spill.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	spill.albedo_color = Color(glow.r, glow.g, glow.b, 0.22)
+	_hbox(holder, Vector3(w * 0.9, 0.01, 1.0), Vector3(-outer * 0.1, 0.09, 0.95), spill)
+	# the door itself, painted, swung right open and back against the wall beside its arch
+	# (half open, seen from the room's middle, it stood over its own doorway and sign)
+	var hinge := Node3D.new()
+	hinge.position = Vector3(outer * (w * 0.5 + 0.24), 0, 0.3)
+	hinge.rotation.y = outer * PI * 0.97
+	holder.add_child(hinge)
+	_hbox(hinge, Vector3(w, h, 0.08), Vector3(-outer * w * 0.5, h * 0.5, 0), _mat("door_" + id))
 	var iron := U.mat(Color(0.16, 0.15, 0.16), 0.5)
 	for y in [0.32, h - 0.25]:
-		_hbox(holder, Vector3(w * 0.9, 0.07, 0.03), Vector3(0, y, 0.1), iron)
+		_hbox(hinge, Vector3(w * 0.9, 0.07, 0.03), Vector3(-outer * w * 0.5, y, -0.05), iron)   # (its face is to the room now)
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.05
@@ -645,11 +683,13 @@ func _wood_door(id: String) -> void:
 	ring.mesh = tm
 	ring.material_override = U.mat(Color(0.75, 0.55, 0.25), 0.35)
 	ring.rotation.x = PI * 0.5
-	ring.position = Vector3(w * 0.32, h * 0.45, 0.12)
-	holder.add_child(ring)
-	_sign(id, Vector3(0, h * 0.7, 0.12), 0.0, holder, w + 0.08)
-	var outer := -1.0 if d.at.x < 0.0 else 1.0
-	_lantern(holder, Vector3(outer * (w * 0.5 + 0.32), 1.55, 0.2))
+	ring.position = Vector3(-outer * w * 0.82, h * 0.45, -0.07)
+	hinge.add_child(ring)
+	# the name hangs from the arch on two short chains, over the lit doorway
+	_sign(id, Vector3(0, 1.4, 0.34), 0.0, holder, w + 0.08)
+	for sx in [-0.4, 0.4]:
+		_hbox(holder, Vector3(0.03, h - 1.55, 0.03), Vector3(sx * w, (h + 1.55) * 0.5, 0.34), iron)
+	_lantern(holder, Vector3(-outer * (w * 0.5 + 0.3), 1.55, 0.3))   # (inner side: the door is on the outer)
 	if id == "armory":
 		var sh := _prop("sword_shield_broken", Vector3.ZERO, 0.55)
 		if sh:
@@ -1030,6 +1070,9 @@ func _process(delta: float) -> void:
 			c.light_energy = (0.9 if c.omni_range < 3.0 else 1.2) * (0.92 + 0.08 * sin(_t * (7.0 + i) + i * 1.7))
 	if _crypt_light:
 		_crypt_light.light_energy = 2.2 * (0.8 + 0.2 * sin(_t * 1.6))
+	for id: String in ["play", "continue"]:
+		if _signs.has(id):
+			(_signs[id].rim_mat as StandardMaterial3D).emission_energy_multiplier = 0.7 + 0.55 * (0.5 + 0.5 * sin(_t * 3.0))
 
 
 ## The env the room asks for (Game applies it while the tavern shows).
@@ -1046,7 +1089,8 @@ func door_at(cam: Camera3D, pos: Vector2) -> String:
 	var best_d := INF
 	for id: String in DOORS:
 		var d: Dictionary = DOORS[id]
-		var c := global_transform * ((d.at as Vector3) + Vector3(0, float(d.tap), 0))
+		var at: Vector3 = _crypt.position if id == "play" and _crypt != null else d.at
+		var c := global_transform * (at + Vector3(0, float(d.tap), 0))
 		if cam.is_position_behind(c):
 			continue
 		var sp := cam.unproject_position(c)
@@ -1058,9 +1102,241 @@ func door_at(cam: Camera3D, pos: Vector2) -> String:
 	return best
 
 
-## Where the hero walks to for door `id`.
+## Where the hero walks to for door `id` (PLAY: the trapdoor's back edge, under its sign).
 func door_spot(id: String) -> Vector3:
+	if id == "play" and _crypt != null:
+		return global_transform * (_crypt.position + Vector3(0, 0, -HOLE_D * 0.5 - 0.3))
 	return global_transform * (DOORS[id].walk as Vector3)
+
+
+## The title buttons as signs standing on the floor (Jesse, Dec 21 2026: "doors for
+## everything"). Each stands just where its button is on the screen (the button, unseen, still
+## takes the tap): its foot on the floor under the button's lower edge, facing the camera, as
+## tall and wide as the button. The trapdoor opens in front of PLAY.
+const SIGN_LOOKS := {
+	"play": [Color(0.18, 0.5, 0.16), Color(0.09, 0.3, 0.08), Color(0.55, 1.0, 0.45)],
+	"continue": [Color(0.62, 0.42, 0.12), Color(0.38, 0.24, 0.06), Color(1.0, 0.8, 0.35)],
+	"quick": [Color(0.32, 0.14, 0.55), Color(0.18, 0.07, 0.32), Color(0.8, 0.6, 1.0)],
+	"start": [Color(0.26, 0.24, 0.27), Color(0.14, 0.13, 0.15), Color(0.75, 0.72, 0.68)],
+	"pass": [Color(0.62, 0.42, 0.12), Color(0.38, 0.24, 0.06), Color(1.0, 0.8, 0.35)],
+}
+
+func place_props(cam: Camera3D, props: Array) -> void:
+	var seen := {}
+	for p: Dictionary in props:
+		var id: String = p.id
+		if not SIGN_LOOKS.has(id):
+			continue
+		var sg: Dictionary = _signs.get(id, {})
+		if sg.is_empty():
+			sg = _make_sign(id)
+			_signs[id] = sg
+		if _fit_sign(cam, sg, p):
+			seen[id] = true
+	for id: String in _signs:
+		(_signs[id].node as Node3D).visible = seen.has(id)
+	# the way down opens in front of PLAY
+	if seen.has("play"):
+		var foot: Vector3 = _signs.play.foot
+		_set_hole(foot - Vector3(0, 0, HOLE_D * 0.5 + 0.1))
+	_crypt.visible = seen.has("play")
+	if _arrow != null:
+		var main := "continue" if seen.has("continue") else "play"
+		# (from the left, where PLAY's row has QUICK, it would cover that sign: then none)
+		_arrow.visible = show_arrow and seen.has(main) and not (main == "play" and seen.has("quick"))
+		if _arrow.visible:
+			var sg: Dictionary = _signs[main]
+			var sz: Vector2 = sg.size
+			_arrow.position = (sg.foot as Vector3) + Vector3(-sz.x * 0.5 - 0.35 - 0.15 * absf(sin(_t * 4.0)), sz.y * 0.5, 0.1)
+
+
+## The gold tags (UPGRADE, NEW LOOKS, DAILY READY) over the doors' and notice board's signs.
+func set_door_tags(tags: Dictionary) -> void:
+	for id: String in ["heroes", "armory", "modes"]:
+		var text: String = tags.get(id, "")
+		var l: Label3D = _door_tags.get(id)
+		if l == null:
+			if text == "":
+				continue
+			var holder := find_child("Sign_" + id, true, false) as Node3D
+			if holder == null:
+				continue
+			l = _tag_label()
+			holder.add_child(l)
+			l.position = Vector3(0, 0.3, 0.08)
+			_door_tags[id] = l
+		l.text = text
+		l.visible = text != ""
+
+
+func _tag_label() -> Label3D:
+	var l := Label3D.new()
+	l.font = _font
+	l.font_size = 48
+	l.pixel_size = 0.0032
+	l.modulate = Color(0.16, 0.09, 0.02)
+	l.outline_modulate = Color(1.0, 0.78, 0.25)
+	l.outline_size = 22
+	l.shaded = false
+	l.no_depth_test = false
+	return l
+
+
+func _make_sign(id: String) -> Dictionary:
+	var node := Node3D.new()
+	node.name = "Sign_" + id
+	add_child(node)
+	var look: Array = SIGN_LOOKS[id]
+	var paint := ShaderMaterial.new()
+	paint.shader = _shader_surface
+	_paint(paint, 0, look[0], look[1], 1.0, 0.16)
+	paint.set_shader_parameter("lit", 0.9)
+	var board := MeshInstance3D.new()
+	board.mesh = BoxMesh.new()
+	board.material_override = paint
+	node.add_child(board)
+	# a glowing rim (it breathes on PLAY and CONTINUE) and the oak legs it stands on
+	var rim := MeshInstance3D.new()
+	rim.mesh = BoxMesh.new()
+	var rm := StandardMaterial3D.new()
+	rm.albedo_color = (look[2] as Color).darkened(0.3)
+	rm.emission_enabled = true
+	rm.emission = look[2]
+	rm.emission_energy_multiplier = 0.6
+	rim.material_override = rm
+	node.add_child(rim)
+	var legs: Array[MeshInstance3D] = []
+	for i in 2:
+		var lg := MeshInstance3D.new()
+		lg.mesh = BoxMesh.new()
+		lg.material_override = _mat("beam")
+		node.add_child(lg)
+		legs.append(lg)
+	var l := Label3D.new()
+	l.font = _font
+	l.font_size = 64
+	l.modulate = Color(1.0, 0.97, 0.88)
+	l.outline_modulate = Color(0.05, 0.03, 0.02)
+	l.outline_size = 16
+	l.shaded = false
+	l.line_spacing = -14
+	node.add_child(l)
+	var sub := Label3D.new()
+	sub.font = _font
+	sub.font_size = 48
+	sub.modulate = Color(1.0, 0.92, 0.7)
+	sub.outline_modulate = Color(0.05, 0.03, 0.02)
+	sub.outline_size = 12
+	sub.shaded = false
+	node.add_child(sub)
+	var tag := _tag_label()
+	node.add_child(tag)
+	var halo: MeshInstance3D = null
+	if id == "play":
+		# (it is the trapdoor's lid, thrown up: the crypt's cold light rises round it)
+		halo = MeshInstance3D.new()
+		halo.mesh = QuadMesh.new()
+		var hm := U.unlit(Color(0.25, 0.85, 0.9, 0.55), U.soft_circle()).duplicate() as StandardMaterial3D
+		hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		halo.material_override = hm
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(halo)
+	if id == "play" and _arrow == null:
+		_arrow = MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.0
+		cm.bottom_radius = 0.26
+		cm.height = 0.42
+		cm.radial_segments = 4
+		_arrow.mesh = cm
+		_arrow.rotation.z = -PI * 0.5   # (points right, at the sign)
+		_arrow.material_override = U.mat(Color(1.0, 0.85, 0.3), 0.4, 2.0)
+		_arrow.visible = false
+		add_child(_arrow)
+	var sg := {"node": node, "board": board, "rim": rim, "rim_mat": rm, "legs": legs, "label": l, "sub": sub, "tag": tag,
+			"foot": Vector3.ZERO, "top": Vector3.ZERO, "size": Vector2.ZERO}
+	if halo != null:
+		sg["halo"] = halo
+	return sg
+
+
+## Puts a sign over its button's place on the screen; false when the floor isn't under it.
+func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
+	var r: Rect2 = p.rect
+	var inv := global_transform.affine_inverse()
+	var foot_g := _floor_hit(cam, Vector2(r.get_center().x, r.end.y))
+	if foot_g == Vector3.INF:
+		return false
+	# (upright, square to the room, not tipped toward the camera: seen from above they have a
+	# top edge and posts, and read as boards standing in the tavern, not buttons)
+	var normal := global_transform.basis.z
+	var top_g := _plane_hit(cam, Vector2(r.get_center().x, r.position.y), foot_g, normal)
+	var side_g := _plane_hit(cam, Vector2(r.end.x, r.end.y), foot_g, normal)
+	if top_g == Vector3.INF or side_g == Vector3.INF:
+		return false
+	var foot := inv * foot_g
+	var h := (inv * top_g - foot).y * 0.94
+	var w := absf((inv * side_g - foot).x) * 2.0 * 0.94
+	if h < 0.05 or w < 0.05:
+		return false
+	var node: Node3D = sg.node
+	node.transform = Transform3D(Basis.IDENTITY, foot + Vector3(0, h * 0.5 + h * 0.03, 0))
+	sg.foot = foot
+	sg.top = foot + Vector3(0, h, 0)
+	if (sg.size as Vector2).distance_to(Vector2(w, h)) > 0.01:
+		sg.size = Vector2(w, h)
+		(sg.board.mesh as BoxMesh).size = Vector3(w - 0.06, h - 0.06, 0.14)
+		(sg.rim.mesh as BoxMesh).size = Vector3(w, h, 0.08)
+		sg.rim.position = Vector3(0, 0, -0.04)
+		for i in 2:
+			var lg: MeshInstance3D = sg.legs[i]
+			(lg.mesh as BoxMesh).size = Vector3(0.1, h * 1.04, 0.1)
+			lg.position = Vector3((-0.5 if i == 0 else 0.5) * (w - 0.2), -h * 0.02, -0.1)
+		if sg.has("halo"):
+			(sg.halo.mesh as QuadMesh).size = Vector2(w * 1.35, h * 1.9)
+			sg.halo.position = Vector3(0, h * 0.3, -0.3)
+	# the words, as big as fit
+	var text: String = p.text
+	var sub: String = p.sub
+	var lines := text.split("\n")
+	var longest := 1
+	for ln in lines:
+		longest = maxi(longest, ln.length())
+	var room_h := h * (0.62 if sub != "" else 0.78)
+	var ps := minf((w * 0.84) / (38.0 * longest), room_h / (74.0 * lines.size()))
+	var l: Label3D = sg.label
+	l.text = text
+	l.pixel_size = ps
+	l.position = Vector3(0, h * 0.1 if sub != "" else 0.0, 0.08)
+	var sl: Label3D = sg.sub
+	sl.text = sub
+	sl.visible = sub != ""
+	sl.pixel_size = minf(ps * 0.62, (w * 0.84) / (30.0 * maxf(1.0, sub.length())))
+	sl.position = Vector3(0, -h * 0.3, 0.08)
+	var tg: Label3D = sg.tag
+	tg.text = p.tag
+	tg.visible = p.tag != ""
+	tg.pixel_size = clampf(h * 0.0045, 0.0022, 0.0042)
+	tg.position = Vector3(w * 0.22, h * 0.5, 0.12)
+	return true
+
+
+func _floor_hit(cam: Camera3D, sp: Vector2) -> Vector3:
+	var o := cam.project_ray_origin(sp)
+	var n := cam.project_ray_normal(sp)
+	var y0 := global_position.y
+	if n.y > -0.02:
+		return Vector3.INF
+	return o + n * ((y0 - o.y) / n.y)
+
+
+func _plane_hit(cam: Camera3D, sp: Vector2, at: Vector3, normal: Vector3) -> Vector3:
+	var o := cam.project_ray_origin(sp)
+	var n := cam.project_ray_normal(sp)
+	var den := n.dot(normal)
+	if absf(den) < 0.0001:
+		return Vector3.INF
+	return o + n * ((at - o).dot(normal) / den)
 
 
 ## The plaque under a tap, or "".
@@ -1082,6 +1358,7 @@ uniform vec3 col : source_color = vec3(0.45, 0.28, 0.15);
 uniform vec3 col2 : source_color = vec3(0.25, 0.14, 0.08);
 uniform float scale = 1.0;
 uniform float plank = 0.22;
+uniform float lit = 0.0;   // (the title's signs: a little of their own light, out in the room's dark front)
 varying vec3 wp;
 varying vec3 wn;
 void vertex() {
@@ -1146,6 +1423,7 @@ void fragment() {
 		r = 0.95;
 	}
 	ALBEDO = c * ao;
+	EMISSION = c * ao * lit;
 	ROUGHNESS = r;
 	SPECULAR = 0.3;
 }
