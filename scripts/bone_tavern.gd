@@ -577,6 +577,27 @@ func _trapdoor() -> void:
 	glow.position = Vector3(0, -1.2, -0.1)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_crypt.add_child(glow)
+	# cold motes drifting up out of it, so the way down shows over the PLAY sign
+	var motes := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.07, 0.07)
+	var mm := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
+	mm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	q.material = mm
+	motes.mesh = q
+	motes.amount = 22
+	motes.lifetime = 2.6
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = Vector3(w * 0.45, 0.05, d * 0.45)
+	motes.direction = Vector3.UP
+	motes.spread = 12.0
+	motes.initial_velocity_min = 0.5
+	motes.initial_velocity_max = 0.9
+	motes.gravity = Vector3.ZERO
+	motes.color = Color(0.45, 1.0, 1.0, 0.9)
+	motes.position = Vector3(0, -0.2, 0)
+	_crypt.add_child(motes)
 
 
 ## The floor: four boards round the trapdoor's hole, moved when the hole moves.
@@ -657,6 +678,27 @@ func _wood_door(id: String) -> void:
 	var deep := U.mat(glow.darkened(0.82), 0.9)
 	_hbox(holder, Vector3(w, 0.3, 0.03), Vector3(0, 0.15, 0.2), deep)
 	_hbox(holder, Vector3(w * 0.55, 0.05, 0.03), Vector3(outer * w * 0.2, h * 0.62, 0.2), deep)
+	# (what is in there, in silhouette against the light: the Armory's anvil and a rack of
+	# blades, the Heroes' hall its banners and a statue on a plinth)
+	var shade := U.mat(glow.darkened(0.88), 0.95)
+	if id == "armory":
+		_hbox(holder, Vector3(0.42, 0.14, 0.03), Vector3(-0.12, 0.66, 0.2), shade)
+		_hbox(holder, Vector3(0.16, 0.36, 0.03), Vector3(-0.12, 0.42, 0.2), shade)
+		_hbox(holder, Vector3(0.3, 0.1, 0.03), Vector3(-0.12, 0.27, 0.2), shade)
+		_hbox(holder, Vector3(0.06, 0.06, 0.03), Vector3(-0.36, 0.7, 0.2), shade)
+		for i in 3:
+			_hbox(holder, Vector3(0.035, 0.62, 0.03), Vector3(0.18 + 0.1 * i, 0.95, 0.2), shade)
+			_hbox(holder, Vector3(0.12, 0.03, 0.03), Vector3(0.18 + 0.1 * i, 0.72, 0.2), shade)
+		_hbox(holder, Vector3(0.36, 0.04, 0.03), Vector3(0.28, 1.28, 0.2), shade)
+	else:
+		for i in 2:
+			var bx := -0.33 + 0.66 * i
+			_hbox(holder, Vector3(0.16, 0.6, 0.03), Vector3(bx, 0.92, 0.2), U.mat([Color(0.5, 0.12, 0.1), Color(0.12, 0.2, 0.5)][i].darkened(0.3), 0.9))
+		_hbox(holder, Vector3(0.3, 0.28, 0.03), Vector3(0, 0.36, 0.2), shade)
+		_hbox(holder, Vector3(0.18, 0.42, 0.03), Vector3(0, 0.71, 0.2), shade)
+		var hd := _hbox(holder, Vector3(0.13, 0.13, 0.03), Vector3(0, 1.0, 0.2), shade)
+		hd.rotation.z = PI * 0.25
+		_hbox(holder, Vector3(0.04, 0.5, 0.03), Vector3(0.14, 0.86, 0.2), shade)
 	# its light on the floor in front
 	var spill := StandardMaterial3D.new()
 	spill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1205,6 +1247,20 @@ func _make_sign(id: String) -> Dictionary:
 	rm.emission_energy_multiplier = 0.6
 	rim.material_override = rm
 	node.add_child(rim)
+	# (Dec 21 "they still read as wooden buttons": an oak cap along the top, iron plates on its
+	# corners, nail heads, and a slight lean, as a board knocked together and stood up)
+	var cap := MeshInstance3D.new()
+	cap.mesh = BoxMesh.new()
+	cap.material_override = _mat("table")
+	node.add_child(cap)
+	var iron := U.mat(Color(0.2, 0.19, 0.2), 0.45)
+	var corners: Array[MeshInstance3D] = []
+	for i in 4:
+		var c := MeshInstance3D.new()
+		c.mesh = BoxMesh.new()
+		c.material_override = iron
+		node.add_child(c)
+		corners.append(c)
 	var legs: Array[MeshInstance3D] = []
 	for i in 2:
 		var lg := MeshInstance3D.new()
@@ -1236,7 +1292,7 @@ func _make_sign(id: String) -> Dictionary:
 		# (it is the trapdoor's lid, thrown up: the crypt's cold light rises round it)
 		halo = MeshInstance3D.new()
 		halo.mesh = QuadMesh.new()
-		var hm := U.unlit(Color(0.25, 0.85, 0.9, 0.55), U.soft_circle()).duplicate() as StandardMaterial3D
+		var hm := U.unlit(Color(0.25, 0.85, 0.9, 0.75), U.soft_circle()).duplicate() as StandardMaterial3D
 		hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		halo.material_override = hm
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1254,6 +1310,7 @@ func _make_sign(id: String) -> Dictionary:
 		_arrow.visible = false
 		add_child(_arrow)
 	var sg := {"node": node, "board": board, "rim": rim, "rim_mat": rm, "legs": legs, "label": l, "sub": sub, "tag": tag,
+			"cap": cap, "corners": corners, "lean": [0.025, -0.02, 0.03, -0.025, 0.018][_signs.size() % 5],
 			"foot": Vector3.ZERO, "top": Vector3.ZERO, "size": Vector2.ZERO}
 	if halo != null:
 		sg["halo"] = halo
@@ -1280,7 +1337,7 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	if h < 0.05 or w < 0.05:
 		return false
 	var node: Node3D = sg.node
-	node.transform = Transform3D(Basis.IDENTITY, foot + Vector3(0, h * 0.5 + h * 0.03, 0))
+	node.transform = Transform3D(Basis(Vector3.BACK, float(sg.lean)), foot + Vector3(0, h * 0.5 + h * 0.03, 0))
 	sg.foot = foot
 	sg.top = foot + Vector3(0, h, 0)
 	if (sg.size as Vector2).distance_to(Vector2(w, h)) > 0.01:
@@ -1288,13 +1345,20 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 		(sg.board.mesh as BoxMesh).size = Vector3(w - 0.06, h - 0.06, 0.14)
 		(sg.rim.mesh as BoxMesh).size = Vector3(w, h, 0.08)
 		sg.rim.position = Vector3(0, 0, -0.04)
+		(sg.cap.mesh as BoxMesh).size = Vector3(w + 0.08, minf(0.07, h * 0.1), 0.14)
+		sg.cap.position = Vector3(0, h * 0.5, 0.0)
+		var plate := minf(0.11, minf(w, h) * 0.14)
+		for i in 4:
+			var c: MeshInstance3D = sg.corners[i]
+			(c.mesh as BoxMesh).size = Vector3(plate, plate, 0.03)
+			c.position = Vector3((w * 0.5 - plate * 0.5 - 0.02) * (-1.0 if i % 2 == 0 else 1.0), (h * 0.5 - plate * 0.5 - 0.02) * (1.0 if i < 2 else -1.0) - (0.06 if i < 2 else 0.0), 0.075)
 		for i in 2:
 			var lg: MeshInstance3D = sg.legs[i]
 			(lg.mesh as BoxMesh).size = Vector3(0.1, h * 1.04, 0.1)
 			lg.position = Vector3((-0.5 if i == 0 else 0.5) * (w - 0.2), -h * 0.02, -0.1)
 		if sg.has("halo"):
-			(sg.halo.mesh as QuadMesh).size = Vector2(w * 1.35, h * 1.9)
-			sg.halo.position = Vector3(0, h * 0.3, -0.3)
+			(sg.halo.mesh as QuadMesh).size = Vector2(w * 1.8, h * 1.6)
+			sg.halo.position = Vector3(0, h * 0.35, -0.4)   # (not up over the sign above it, which it tinted)
 	# the words, as big as fit
 	var text: String = p.text
 	var sub: String = p.sub
@@ -1303,7 +1367,7 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	for ln in lines:
 		longest = maxi(longest, ln.length())
 	var room_h := h * (0.62 if sub != "" else 0.78)
-	var ps := minf((w * 0.84) / (38.0 * longest), room_h / (74.0 * lines.size()))
+	var ps := minf((w * 0.76) / (38.0 * longest), room_h / (74.0 * lines.size()))   # (clear of the iron corners)
 	var l: Label3D = sg.label
 	l.text = text
 	l.pixel_size = ps

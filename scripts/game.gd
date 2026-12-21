@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19v"
+const BUILD := "2026-12-19w"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2297,9 +2297,9 @@ func _tavern_update() -> void:
 	hud.title_veil(TAVERN_VEIL, 1.0)
 	var cam := get_viewport().get_camera_3d()
 	hud.title_wall = _tavern.wall_rect(cam) if cam != null and state == State.TITLE else Rect2()
-	# the title's buttons as signs in the room, over their places (not mid-walk: the camera
-	# holds still then and so do they)
-	if cam != null and state == State.TITLE and not _tavern_walking:
+	# the title's buttons as signs in the room, over their places (the camera holds still
+	# while the hero walks, so they do too)
+	if cam != null and state == State.TITLE:
 		_tavern.place_props(cam, hud.title_props())
 		_tavern.set_door_tags({"heroes": hud.title_door_tag("heroes"), "armory": hud.title_door_tag("armory"), "modes": hud.title_door_tag("modes")})
 
@@ -2317,8 +2317,15 @@ func _tavern_help() -> void:
 func _tavern_arrive() -> void:
 	if "autoplay" in OS.get_cmdline_user_args():
 		return
-	await get_tree().create_timer(0.2).timeout
-	if _tavern == null or hero == null or not is_instance_valid(hero) or state != State.TITLE or _tavern_walking:
+	# (once the loading curtain is gone and the camera has settled on the room: started at
+	# once, it ran under the curtain while the signs stood where the camera was swinging from)
+	var wait := 0.0
+	while wait < 4.0 and (_lobby < 0.97 or is_instance_valid(LoadScreen.current)):
+		await get_tree().create_timer(0.1).timeout
+		wait += 0.1
+	await get_tree().create_timer(0.25).timeout
+	if _tavern == null or hero == null or not is_instance_valid(hero) or state != State.TITLE or _tavern_walking \
+			or not hud.title_visible() or hud.covers_world():
 		return
 	var home := _tavern.global_position
 	var d := _tavern.door_spot("play") - home
