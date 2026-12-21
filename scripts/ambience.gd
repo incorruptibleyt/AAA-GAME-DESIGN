@@ -28,13 +28,16 @@ const FADE := 1.2            # seconds to fade between floors, in and out
 ## 150 Hz, so each loop also has some sound higher up.
 const VOLUME_DB := -19.0
 ## The bed of each theme, then its one-off sound and how often that comes (seconds).
-const EVERY := [Vector2(3.0, 8.0), Vector2(4.0, 9.0), Vector2(1.2, 3.5), Vector2(2.0, 5.5), Vector2(3.5, 8.0), Vector2(2.5, 5.0), Vector2(5.0, 11.0), Vector2(3.0, 7.0), Vector2(4.0, 9.0), Vector2(4.0, 10.0), Vector2(3.5, 8.0), Vector2(4.0, 9.0)]
+const EVERY := [Vector2(3.0, 8.0), Vector2(4.0, 9.0), Vector2(1.2, 3.5), Vector2(2.0, 5.5), Vector2(3.5, 8.0), Vector2(2.5, 5.0), Vector2(5.0, 11.0), Vector2(3.0, 7.0), Vector2(4.0, 9.0), Vector2(4.0, 10.0), Vector2(3.5, 8.0), Vector2(4.0, 9.0), Vector2(2.0, 5.0)]
 
 static var _instance: Ambience
 ## Version 243: Frostfall's Blizzard turns the storm up (0..1, blizzard.gd).
 static var gust := 0.0
-var _beds: Array = [null, null, null, null, null, null, null, null, null, null, null, null]
-var _ones: Array = [null, null, null, null, null, null, null, null, null, null, null, null]
+var _beds: Array = [null, null, null, null, null, null, null, null, null, null, null, null, null]
+var _ones: Array = [null, null, null, null, null, null, null, null, null, null, null, null, null]
+## The Bone Tavern (Dec 21 2026, five critics: "nothing moves, no sound but the music"): its
+## hearth crackling and a soft wind at the window, under the title's music.
+const TAVERN := 12
 var _task := -1
 var _player: AudioStreamPlayer
 var _theme := -1
@@ -67,6 +70,8 @@ func _process(delta: float) -> void:
 	var want := -1
 	if _task == -1 and Sfx.enabled and Game.state != Game.State.TITLE and Game.floor_num >= 1:
 		want = Floors.index(Game.floor_num)
+	elif _task == -1 and Sfx.enabled and Game.state == Game.State.TITLE and Game._tavern != null:
+		want = TAVERN
 	if want != _theme:
 		# Fade the old one out first, then start the new one somewhere in its loop.
 		_level = move_toward(_level, 0.0, delta / FADE)
@@ -80,7 +85,7 @@ func _process(delta: float) -> void:
 		_level = move_toward(_level, 1.0 if _theme >= 0 else 0.0, delta / FADE)
 	_player.volume_db = VOLUME_DB + linear_to_db(maxf(_level, 0.0001)) + 12.0 * gust
 	# Now and then a drip, a tick of ice, a popping ember or a bubble, but only while fighting.
-	if Game.state == Game.State.PLAYING and _theme >= 0 and _level > 0.5:
+	if (Game.state == Game.State.PLAYING or _theme == TAVERN) and _theme >= 0 and _level > 0.5:
 		_next_one -= delta
 		if _next_one <= 0.0:
 			var every: Vector2 = EVERY[_theme]
@@ -118,6 +123,8 @@ func _build_all() -> void:
 	# The Starfall Abyss (version 255): the hum of the void and a star falling.
 	_beds[11] = _loop(_abyss_bed)
 	_ones[11] = _one(1.5, _falling_star)
+	_beds[TAVERN] = _loop(_tavern_bed)
+	_ones[TAVERN] = _one(0.35, _pop)
 
 
 ## A seamless loop: makes a little more than LOOP_SECONDS and fades the extra into the start.
@@ -201,6 +208,20 @@ func _ember_bed(n: int) -> PackedFloat32Array:
 			crackle = rng.randf_range(0.08, 0.25) * (1.0 if rng.randf() < 0.5 else -1.0)
 		x[i] += crackle * (rng.randf() * 2.0 - 1.0)
 		crackle *= 0.86
+	return x
+
+
+## The Bone Tavern: a hearth crackling close by and a soft wind at the window.
+func _tavern_bed(n: int) -> PackedFloat32Array:
+	var x := _wind(n, 90.0, 260.0, 5.0, 1.3, 41)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var crackle := 0.0
+	for i in n:
+		if rng.randf() < 0.0016:
+			crackle = rng.randf_range(0.1, 0.32) * (1.0 if rng.randf() < 0.5 else -1.0)
+		x[i] += crackle * (rng.randf() * 2.0 - 1.0)
+		crackle *= 0.84
 	return x
 
 

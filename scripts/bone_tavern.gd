@@ -59,6 +59,16 @@ var _floor_parts: Array[MeshInstance3D] = []
 var _hole_set := false
 var _hole_size := Vector2(HOLE_W, HOLE_D)
 var _main := ""   # (the main sign: CONTINUE, or PLAY; the trapdoor opens in front of it)
+var _keeper: Node3D   # the skeleton barkeep
+var _cat: Node3D
+var _cat_body: Node3D
+var _cat_head: Node3D
+var _cat_ears: Array[Node3D] = []
+var _cat_awake := 0.0   # (seconds left awake after a tap)
+var _next_z := 2.0
+var _flare := 0.0   # (the fire, tapped: 1 and dying down)
+var _said := {}   # speaker -> their bubble
+var _keeper_line := -1
 var _signs := {}   # title button id -> its sign (place_props)
 var _door_tags := {}   # door id -> its gold tag over the sign
 var _arrow: MeshInstance3D
@@ -153,6 +163,7 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 	# (not merged: they move to wherever PLAY is on this screen, place_props)
 	_trapdoor()
 	_floor_round_hole()
+	_alive()
 
 
 ## The room is a few hundred boxes, beams and rings; drawn one by one they cost a cheap phone
@@ -461,6 +472,7 @@ func _bar() -> void:
 	_prop("candle_triple", Vector3(x, 1.1, -3.3), 0.28)
 	var cv := CharacterVisual.new()
 	add_child(cv)
+	_keeper = cv
 	cv.build(Enemy.bones(Art.SKELETON_MINION, 1.5, Color(1.0, 0.7, 0.3)))
 	# (Dec 21, five critics: "a skull blocks the HEROES door": he works at the bar's end now, by
 	# the Armory side)
@@ -1132,16 +1144,280 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _fire_light:
 		var f := 0.85 + 0.1 * sin(_t * 9.1) + 0.06 * sin(_t * 23.0 + 1.3) + 0.05 * sin(_t * 3.7)
-		_fire_light.light_energy = 3.2 * f
+		_flare = maxf(0.0, _flare - delta * 0.9)
+		_fire_light.light_energy = 3.2 * f * (1.0 + 3.0 * _flare)
 	for i in _candles.size():
 		var c := _candles[i]
 		if is_instance_valid(c):
 			c.light_energy = (0.9 if c.omni_range < 3.0 else 1.2) * (0.92 + 0.08 * sin(_t * (7.0 + i) + i * 1.7))
 	if _crypt_light:
 		_crypt_light.light_energy = 2.2 * (0.8 + 0.2 * sin(_t * 1.6))
+	_cat_tick(delta)
 	for id: String in ["play", "continue"]:
 		if _signs.has(id):
 			(_signs[id].rim_mat as StandardMaterial3D).emission_energy_multiplier = 0.7 + 0.55 * (0.5 + 0.5 * sin(_t * 3.0))
+
+
+# ---------------------------------------------------------------- life (five critics on 19w:
+# "a stage set with nobody in it"; "nothing moves except the fire"): a cat asleep by the hearth,
+# moonlight in from the window, dust in the firelight, and the cat, the barkeep, the fire and the
+# hero all answer a tap (Game._tavern_tapped).
+
+func _alive() -> void:
+	_make_cat(Vector3(-1.3, 0, BACK + 1.35))   # (on the hearth's left: on its right the hero and the notice board hid it)
+	# cool moonlight in through the window, against the fire's orange
+	var moon := OmniLight3D.new()
+	moon.light_color = Color(0.5, 0.65, 1.0)
+	moon.light_energy = 1.3
+	moon.omni_range = 3.8
+	moon.shadow_enabled = false
+	moon.position = Vector3(1.55, 3.7, BACK + 0.9)
+	add_child(moon)
+	# dust drifting in the firelight
+	var dust := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.035, 0.035)
+	var dm := U.unlit(Color(1.0, 0.85, 0.6, 0.55), U.soft_circle()).duplicate() as StandardMaterial3D
+	dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	q.material = dm
+	dust.mesh = q
+	dust.amount = 36
+	dust.lifetime = 9.0
+	dust.preprocess = 9.0
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(3.2, 1.6, 2.0)
+	dust.direction = Vector3(0.3, 1.0, 0.1)
+	dust.spread = 80.0
+	dust.initial_velocity_min = 0.02
+	dust.initial_velocity_max = 0.08
+	dust.gravity = Vector3(0, 0.01, 0)
+	dust.color = Color(1.0, 0.85, 0.6, 0.6)
+	dust.position = Vector3(0, 1.9, -2.3)
+	dust.visibility_aabb = AABB(Vector3(-4, -2, -3), Vector3(8, 4, 6))
+	add_child(dust)
+
+
+## A ginger cat asleep curled up by the hearth: round shapes like the rest of the room's
+## people, its side rising and falling, a "z" drifting up now and then.
+func _make_cat(at: Vector3) -> void:
+	_cat = Node3D.new()
+	_cat.name = "Cat"
+	_cat.position = at
+	_cat.rotation.y = 0.4
+	_cat.scale = Vector3.ONE * 1.6
+	add_child(_cat)
+	var fur := U.mat(Color(0.9, 0.52, 0.2), 0.85)
+	var stripe := U.mat(Color(0.6, 0.3, 0.1), 0.85)
+	var pale := U.mat(Color(1.0, 0.88, 0.72), 0.85)
+	var ink := U.mat(Color(0.12, 0.07, 0.05), 0.6)
+	_cat_body = Node3D.new()
+	_cat.add_child(_cat_body)
+	_ball(_cat_body, Vector3(0.4, 0.22, 0.3), Vector3(0, 0.11, 0), fur)
+	for i in 3:
+		var sb := _ball(_cat_body, Vector3(0.06, 0.05, 0.26), Vector3(-0.12 + i * 0.1, 0.2, -0.01), stripe)
+		sb.rotation.y = 0.1 * (i - 1)
+	# the tail wrapped round its front
+	for i in 6:
+		var a := -2.2 + i * 0.5
+		var r := 0.035 - i * 0.003
+		_ball(_cat, Vector3(r, r, r) * 2.0, Vector3(cos(a) * 0.22, 0.04, -sin(a) * 0.17), stripe if i % 2 == 0 else fur)
+	_ball(_cat, Vector3(0.08, 0.05, 0.08), Vector3(0.13, 0.03, 0.13), pale)   # (its front paws)
+	_ball(_cat, Vector3(0.08, 0.05, 0.08), Vector3(0.21, 0.03, 0.09), pale)
+	_cat_head = Node3D.new()
+	_cat_head.position = Vector3(0.17, 0.12, 0.08)
+	_cat.add_child(_cat_head)
+	_ball(_cat_head, Vector3(0.18, 0.15, 0.16), Vector3.ZERO, fur)
+	_ball(_cat_head, Vector3(0.08, 0.05, 0.05), Vector3(0.0, -0.03, 0.07), pale)   # (its muzzle)
+	_ball(_cat_head, Vector3(0.02, 0.015, 0.015), Vector3(0.0, -0.01, 0.097), U.mat(Color(0.9, 0.45, 0.45), 0.6))
+	for sx in [-1.0, 1.0]:
+		var eye := MeshInstance3D.new()
+		var em := BoxMesh.new()
+		em.size = Vector3(0.035, 0.007, 0.005)
+		eye.mesh = em
+		eye.material_override = ink
+		eye.position = Vector3(sx * 0.04, 0.015, 0.078)
+		eye.name = "Eye"
+		_cat_head.add_child(eye)
+		var ear := Node3D.new()
+		ear.position = Vector3(sx * 0.05, 0.06, -0.005)
+		ear.rotation.z = -sx * 0.35
+		_cat_head.add_child(ear)
+		var cone := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.0
+		cm.bottom_radius = 0.035
+		cm.height = 0.07
+		cm.radial_segments = 4
+		cone.mesh = cm
+		cone.material_override = fur
+		cone.position = Vector3(0, 0.03, 0)
+		ear.add_child(cone)
+		_cat_ears.append(ear)
+	_cat_head.rotation = Vector3(0.25, 0.3, 0.15)   # (resting on its paws)
+
+
+func _ball(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 14
+	sm.rings = 7
+	mi.mesh = sm
+	mi.material_override = mat
+	mi.scale = size
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+func _cat_tick(delta: float) -> void:
+	if _cat == null:
+		return
+	var awake := _cat_awake > 0.0
+	_cat_awake = maxf(0.0, _cat_awake - delta)
+	_cat_body.scale = Vector3(1.0, 1.0 + 0.06 * sin(_t * 2.1), 1.0 + 0.03 * sin(_t * 2.1))
+	var want := Vector3(-0.35, 0.7, 0.0) if awake else Vector3(0.25, 0.3, 0.15)
+	_cat_head.rotation = _cat_head.rotation.lerp(want, 1.0 - exp(-8.0 * delta))
+	for e in _cat_head.get_children():
+		if e.name.begins_with("Eye"):
+			(e as Node3D).scale.y = lerpf((e as Node3D).scale.y, 2.6 if awake else 1.0, 1.0 - exp(-10.0 * delta))
+	for i in _cat_ears.size():
+		var tw := 0.25 * sin(_t * 18.0) if awake and fmod(_t, 1.6) < 0.25 else 0.0
+		_cat_ears[i].rotation.x = tw
+	if not awake:
+		_next_z -= delta
+		if _next_z <= 0.0:
+			_next_z = randf_range(2.6, 4.0)
+			_float_word(_cat_head.global_position + Vector3(0.05, 0.15, 0), "z", Color(0.85, 0.9, 1.0), 0.004, 1.6)
+
+
+## A word drifting up and fading out (the cat's z, a pop of the fire).
+func _float_word(at: Vector3, text: String, col: Color, px: float, life: float) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.font = _font
+	l.font_size = 64
+	l.pixel_size = px
+	l.modulate = col
+	l.outline_modulate = Color(0.08, 0.05, 0.04)
+	l.outline_size = 14
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.shaded = false
+	add_child(l)
+	l.global_position = at
+	var tw := l.create_tween().set_parallel()
+	tw.tween_property(l, "global_position", at + Vector3(0.15, 0.55, 0), life)
+	tw.tween_property(l, "modulate:a", 0.0, life).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(l.queue_free)
+
+
+## A speech bubble over a speaker (its words in white on a dark outline), gone after a while;
+## a new line from the same speaker replaces the old one.
+func say(who: String, at: Vector3, text: String) -> void:
+	# (one at a time: the barkeep's and the hero's lines ran over each other)
+	for k in _said:
+		if is_instance_valid(_said[k]):
+			(_said[k] as Label3D).queue_free()
+	_said.clear()
+	var l := Label3D.new()
+	l.text = text
+	l.font = _font
+	l.font_size = 64
+	l.pixel_size = 0.0042
+	l.modulate = Color(1.0, 0.97, 0.88)
+	l.outline_modulate = Color(0.1, 0.06, 0.04)
+	l.outline_size = 22
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.render_priority = 6
+	l.outline_render_priority = 5   # (over the door signs' words, which showed through its outline)
+	l.shaded = false
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.width = 420.0
+	add_child(l)
+	l.global_position = at
+	l.scale = Vector3.ONE * 0.6
+	_said[who] = l
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.2)
+	tw.tween_property(l, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(l.queue_free)
+
+
+const KEEPER_LINES := ["Another round?", "Mind the trapdoor, hero.", "We don't serve the living. Usually.",
+		"Wipe your boots. Bones everywhere.", "Heads on the wall? Bring me more.", "The cat bites. I don't."]
+
+## What's under a tap in the room (not a door or a plaque): "cat", "keeper", "fire" or "".
+func thing_at(cam: Camera3D, pos: Vector2) -> String:
+	var spots := {}
+	if _cat != null:
+		spots["cat"] = [_cat.global_position + Vector3(0, 0.2, 0), 0.5]
+	if is_instance_valid(_keeper):
+		spots["keeper"] = [_keeper.global_position + Vector3(0, 1.0, 0), 0.7]
+	spots["fire"] = [global_transform * Vector3(0, 0.5, BACK + 0.6), 0.6]
+	var best := ""
+	var best_d := INF
+	for k: String in spots:
+		var c: Vector3 = spots[k][0]
+		if cam.is_position_behind(c):
+			continue
+		var sp := cam.unproject_position(c)
+		var r := maxf(cam.unproject_position(c + cam.global_transform.basis.x * float(spots[k][1])).distance_to(sp), 22.0)
+		var d := sp.distance_to(pos)
+		if d < r and d < best_d:
+			best_d = d
+			best = k
+	return best
+
+
+## A tapped thing answers.
+func poke(id: String) -> void:
+	match id:
+		"cat":
+			var was_awake := _cat_awake > 0.0
+			_cat_awake = 2.6
+			_float_word(_cat_head.global_position + Vector3(0, 0.2, 0), ["mrrp?", "prrr...", "mew!"][randi() % 3] if not was_awake else "HSS!", Color(1.0, 0.9, 0.7), 0.0035, 1.4)
+		"keeper":
+			_keeper_line = (_keeper_line + 1 + randi() % 2) % KEEPER_LINES.size()
+			# (over him but in toward the room's middle: at the screen's edge the line was cut)
+			var kp := _keeper.global_position
+			say("keeper", Vector3(lerpf(kp.x, global_position.x, 0.5), kp.y + 1.3, kp.z + 0.4), KEEPER_LINES[_keeper_line])
+			Sfx.play("clink", 0.6)
+			var tw := _keeper.create_tween()
+			var r := _keeper.rotation.y
+			tw.tween_property(_keeper, "rotation:y", r - 0.5, 0.15)
+			tw.tween_interval(1.6)
+			tw.tween_property(_keeper, "rotation:y", r, 0.4)
+		"fire":
+			_flare = 1.0
+			Sfx.play("ignite", 0.45, randf_range(0.9, 1.1))
+			var sp := CPUParticles3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2(0.1, 0.1)
+			var m := U.unlit(Color(1.0, 0.6, 0.2), U.soft_circle()).duplicate() as StandardMaterial3D
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			q.material = m
+			sp.mesh = q
+			sp.amount = 60
+			sp.lifetime = 1.3
+			sp.one_shot = true
+			sp.explosiveness = 0.9
+			sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+			sp.emission_box_extents = Vector3(0.35, 0.05, 0.1)
+			sp.direction = Vector3(0, 1, 0.4)
+			sp.spread = 35.0
+			sp.initial_velocity_min = 1.5
+			sp.initial_velocity_max = 3.2
+			sp.gravity = Vector3(0, -1.5, 0)
+			sp.color = Color(1.0, 0.7, 0.3)
+			sp.position = Vector3(0, 0.3, BACK + 0.45)
+			add_child(sp)
+			sp.emitting = true
+			get_tree().create_timer(1.6).timeout.connect(sp.queue_free)
 
 
 ## The env the room asks for (Game applies it while the tavern shows).

@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19x"
+const BUILD := "2026-12-19y"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2438,6 +2438,39 @@ func _tavern_tapped(pos: Vector2) -> void:
 			var i := BoneTavern.TROPHIES.find(k)
 			hud.title_note("Empty plaque: beat %s%s" % [title, " on floor %d" % (i + 1) if i < 10 else " in its event"], 3.0)
 		Sfx.play("click")
+		return
+	# (five critics on 19w: "tapping the hero should get a quip"; "a thing in the room that
+	# reacts when tapped"): the hero, then the cat, the barkeep and the fire
+	var hc := hero.global_position + Vector3(0, 0.95, 0)
+	if not cam.is_position_behind(hc):
+		var sp := cam.unproject_position(hc)
+		var r := cam.unproject_position(hc + cam.global_transform.basis.x * 0.6).distance_to(sp)
+		if sp.distance_to(pos) < maxf(r, 30.0):
+			_tavern_hero_poke()
+			return
+	var thing := _tavern.thing_at(cam, pos)
+	if thing != "":
+		_tavern.poke(thing)
+
+
+## The hero, tapped in the tavern: a line of theirs over their head and a little hop.
+func _tavern_hero_poke() -> void:
+	var h := Heroes.get_hero(hero.hero_id)
+	var lines: Array = h.get("pick", []) + h.get("hello", [])
+	if not lines.is_empty():
+		_tavern.say("hero", hero.global_position + Vector3(0, HERO_HEAD + 0.55, 0), str(lines[randi() % lines.size()]))
+		Sfx.play("voice", 0.7, float(h.get("voice", 1.0)))
+	if _tavern_walking:
+		return
+	_tavern_walking = true
+	var home := hero.global_position
+	var tw := create_tween()
+	tw.tween_property(hero, "global_position", home + Vector3(0, 0.35, 0), 0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(hero, "global_position", home, 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	await tw.finished
+	if is_instance_valid(hero) and state == State.TITLE:
+		hero.global_position = home
+	_tavern_walking = false
 
 
 ## A boss beaten: its trophy for the tavern (any mode but the race; the tutorial's King too).
