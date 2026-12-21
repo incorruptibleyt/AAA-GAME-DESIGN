@@ -42,7 +42,7 @@ const DOORS := {
 	"play": {"sign": "THE CRYPT", "at": Vector3(-1.8, 0, -1.0), "walk": Vector3(-1.8, 0, -1.0), "tap": 0.4},
 	"armory": {"sign": "ARMORY", "at": Vector3(-1.8, 0, BACK), "walk": Vector3(-1.8, 0, BACK + 1.0), "tap": 1.0},
 	"heroes": {"sign": "HEROES", "at": Vector3(1.8, 0, BACK), "walk": Vector3(1.8, 0, BACK + 1.0), "tap": 1.0},
-	"modes": {"sign": "MODES", "at": Vector3(1.82, 0, -0.45), "walk": Vector3(1.4, 0, -0.15), "tap": 1.0},
+	"modes": {"sign": "MODES", "at": Vector3(2.12, 0, -0.3), "walk": Vector3(1.7, 0, 0.0), "tap": 1.0},   # (19zj: was 1.82, -0.45, over the Heroes' doorway)
 }
 const DOOR_W := 0.92
 const DOOR_H := 1.85
@@ -330,7 +330,7 @@ func _hearth(at: Vector3) -> void:
 	_prop("candle_triple", Vector3(cw * 0.5 + 0.02, 1.25, z + 0.74), 0.26)
 	_candle_light(Vector3(-cw * 0.5, 1.6, z + 0.85))
 	_candle_light(Vector3(cw * 0.5, 1.6, z + 0.85))
-	for x in [-0.45, -0.3, 0.4]:
+	for x in [-0.5, -0.36, 0.56]:   # (19zj: room for the cat between them)
 		_mug(Vector3(x, 1.25, z + 0.78))
 	_fire_light = OmniLight3D.new()
 	_fire_light.light_color = Color(1.0, 0.55, 0.22)
@@ -481,7 +481,7 @@ func _bar() -> void:
 	light_person(cv)
 	# (Dec 21, five critics: "a skull blocks the HEROES door": he works at the bar's end now, by
 	# the Armory side)
-	cv.position = Vector3(-2.35, 0, -2.7)
+	cv.position = Vector3(-2.9, 0, -3.0)   # (19zj: was -2.35, -2.7, in front of the Armory's door with a resting hero)
 	cv.rotation.y = PI + 0.6
 	_pool(cv.position, 1.1)
 	if cv.has_method("set_run_marks"):
@@ -846,6 +846,7 @@ func _sign(id: String, at: Vector3, turn: float, parent: Node3D = null, width :=
 	p.add_child(holder)
 	var text := str(DOORS[id].sign)
 	var w := width if width > 0.0 else 0.24 + 0.17 * text.length()
+	holder.set_meta("w", w)
 	var ps := minf(0.0042, (w - 0.1) / (40.0 * text.length()))   # (letters about 40 px wide at size 64)
 	_hbox(holder, Vector3(w, 0.36, 0.06), Vector3.ZERO, _mat("table"))
 	var iron := U.mat(Color(0.14, 0.13, 0.13), 0.5)
@@ -1353,8 +1354,11 @@ func _process(delta: float) -> void:
 # hero all answer a tap (Game._tavern_tapped).
 
 func _alive() -> void:
-	_make_cat(Vector3(-1.3, 0, BACK + 1.35))   # (on the hearth's left: on its right the hero and the notice board hid it)
-	_pool(Vector3(-1.3, 0, BACK + 1.35), 0.8)
+	# (19zj, five critics on 19zh: "the knight hides most of the cat"; on the floor by the hearth
+	# the resting heroes and the barkeep stood in front of it) up on the warm mantel, over the
+	# fire, where nothing stands in front of it
+	_make_cat(Vector3(0.06, 1.25, BACK + 0.74))
+	_cat.rotation.y = 0.12
 	light_person(_cat)
 	# cool moonlight in through the window, against the fire's orange
 	var moon := OmniLight3D.new()
@@ -1870,7 +1874,7 @@ const GUEST_SPOTS := [
 	# (19zf, the critics on 19zd: "crowded middle: the knight under TALLY, the warden behind
 	# MODES, sitting on nothing". Back toward the fire and out from the hero's ring, on
 	# cushions; the fourth at the front table, off a phone's screen.)
-	{"at": Vector3(-1.42, 0, -1.85), "rot": PI + 0.7, "anim": "Sit_Floor_Idle", "cushion": true},   # on a cushion left of the hero, by the fire
+	{"at": Vector3(-1.62, 0, -1.3), "rot": PI + 0.7, "anim": "Sit_Floor_Idle", "cushion": true},   # (19zj: was -1.42, -1.85, over the Armory's doorway)   # on a cushion left of the hero, by the fire
 	{"at": Vector3(1.32, 0, 1.78), "rot": PI - 0.75, "anim": "Sit_Floor_Idle", "cushion": true},      # on a cushion in front of the notice board, under the FEATS tab
 	{"at": Vector3(-4.0, 0, -1.55), "rot": -PI * 0.5 - 0.5, "anim": "Idle"},              # back to the bar, facing the room
 	{"at": Vector3(4.55, 0.02, 0.9), "rot": -PI * 0.5 + 0.55, "anim": "Sit_Chair_Idle"},   # on the far stool at the front table (seen on wide screens)
@@ -2185,6 +2189,38 @@ func say(who: String, head: Vector3, text: String) -> void:
 			var top := c_px.y - body.y * 0.5 * px * ppm
 			if top < vp.y * 0.12:   # (not under the logo and the top bar)
 				centre -= cb.y * ((vp.y * 0.12 - top) / ppm)
+			# (19zj, five critics on 19zh: "the bubbles cover ARMORY and MODES") moved off the
+			# doors' and the notice board's names and off the hero's face: the nearest place,
+			# sideways or up, that covers none of them (the tail still points at the speaker)
+			var c2 := cam.unproject_position(centre)
+			var hh := body.y * 0.5 * px * ppm
+			var keep := _sign_rects(cam)
+			if who != "hero" and Game.hero != null:
+				var hr := _head_rect(cam, Game.hero.global_position)
+				if hr.size.x > 0.0:
+					keep.append(hr)
+			var b0 := Rect2(c2.x + shift * ppm - half, c2.y - hh, half * 2.0, hh * 2.0)
+			var tries: Array = [Vector2.ZERO]
+			for r: Rect2 in keep:
+				var lx := r.position.x - 6.0 - b0.end.x
+				var rx := r.end.x + 6.0 - b0.position.x
+				var uy := r.position.y - 6.0 - b0.end.y
+				tries.append_array([Vector2(lx, 0), Vector2(rx, 0), Vector2(0, uy), Vector2(lx, uy), Vector2(rx, uy)])
+			var best := Vector2.ZERO
+			var best_cost := INF
+			for t: Vector2 in tries:
+				var b := Rect2(b0.position + t, b0.size)
+				if b.position.x < margin - 0.5 or b.end.x > vp.x - margin + 0.5 or b.position.y < vp.y * 0.12 - 0.5:
+					continue
+				var over := 0.0
+				for r: Rect2 in keep:
+					over += b.intersection(r).get_area()
+				var cost := over * 100.0 + absf(t.x) * 1.6 + absf(t.y)   # (up keeps the tail on its speaker better than far sideways)
+				if cost < best_cost:
+					best_cost = cost
+					best = t
+			shift += best.x / ppm
+			centre -= cb.y * (best.y / ppm)
 	root.global_transform = Transform3D(cb, centre + cb.x * shift)
 	var tail_x := clampf(-shift / px, -body.x * 0.5 + 26.0, body.x * 0.5 - 26.0)
 	var pic := Sprite3D.new()
@@ -2219,6 +2255,43 @@ func say(who: String, head: Vector3, text: String) -> void:
 	tw.tween_property(pic, "modulate:a", 0.0, 0.35)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(root.queue_free)
+
+
+## The screen box of a hero's head and shoulders standing at `foot`.
+func _head_rect(cam: Camera3D, foot: Vector3) -> Rect2:
+	var cb := cam.global_transform.basis
+	var r := Rect2()
+	var first := true
+	for p: Vector3 in [foot + Vector3(0, 1.55, 0) - cb.x * 0.38, foot + Vector3(0, 1.55, 0) + cb.x * 0.38, foot + Vector3(0, 0.7, 0)]:
+		if cam.is_position_behind(p):
+			return Rect2()
+		var sp := cam.unproject_position(p)
+		r = Rect2(sp, Vector2.ZERO) if first else r.expand(sp)
+		first = false
+	return r
+
+
+## The screen boxes of the doors' and the notice board's names (and their tags over them).
+func _sign_rects(cam: Camera3D) -> Array:
+	var out := []
+	for id in ["heroes", "armory", "modes"]:
+		var h := find_child("Sign_" + id, true, false) as Node3D
+		if h == null or not h.is_visible_in_tree():
+			continue
+		var w := float(h.get_meta("w", 1.0))
+		var r := Rect2()
+		var first := true
+		for cx in [-0.5, 0.5]:
+			for cy in [-0.2, 0.42]:
+				var p := h.global_transform * Vector3(cx * w, cy, 0.0)
+				if cam.is_position_behind(p):
+					continue
+				var sp := cam.unproject_position(p)
+				r = Rect2(sp, Vector2.ZERO) if first else r.expand(sp)
+				first = false
+		if not first:
+			out.append(r)
+	return out
 
 
 ## The bubble's picture at half size: a parchment box `body` (pixels) with a dark rim and
