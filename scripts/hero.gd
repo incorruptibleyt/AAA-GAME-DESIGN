@@ -580,6 +580,10 @@ const LANTERN_RANGE := 8.0
 var lantern: OmniLight3D
 
 
+## The Bone Tavern (Dec 21 2026): walking to a door on the title (Game moves them; this shows the walk).
+var tavern_walk := false
+
+
 func place_at(pos: Vector3) -> void:
 	visible = true   # hidden on the VICTORY screen
 	global_position = pos
@@ -2925,7 +2929,7 @@ func _process(delta: float) -> void:
 		stick = stick.limit_length(1.0)
 	var move := Vector3(stick.x, 0, stick.y)
 	_moving = move.length_squared() > 0.02
-	visual.set_moving(_moving)
+	visual.set_moving(_moving or tavern_walk)
 
 	if chill_left > 0.0:
 		chill_left -= delta

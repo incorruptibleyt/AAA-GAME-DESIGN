@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19t"
+const BUILD := "2026-12-19u"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1210,6 +1210,8 @@ func _setup() -> void:
 	hud.pass_dive.connect(_start_dive)   # version 280: the Free Dive
 	hud.continue_pressed.connect(_continue_run)
 	hud.start_floor_pressed.connect(cycle_start_floor)   # version 309
+	hud.modes_pressed.connect(func(): _tavern_go("modes", func(): hud.show_modes(true)))   # (Dec 21: the Bone Tavern's Modes door)
+	hud.title_world_tapped.connect(_tavern_tapped)
 	hud.quick_pressed.connect(start_quick)   # version 310
 	hud.rush_pressed.connect(start_rush)   # Dec 16 2026: Boss Rush
 	hud.weekly_pressed.connect(start_weekly)   # Dec 16 2026: the Weekly Crypt
@@ -2119,7 +2121,7 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 	# height"; "push the camera in so the hero is about a third of the screen tall"): the King
 	# stands behind them now, looming over them, not beside them, so the width cap is looser.
 	var cap := float(OS.get_environment("LOBBY_CAP")) if OS.has_environment("LOBBY_CAP") else LOBBY_CAP
-	var px := clampf(minf(space.size.y * LOBBY_FILL, vp.x * cap), vp.y * 0.16, vp.y * 0.38)
+	var px := clampf(minf(space.size.y * LOBBY_FILL, vp.x * cap), vp.y * 0.16, vp.y * (0.38 if _tavern == null else TAVERN_HERO))
 	var d := 1.9 * cos(pitch) * vp.y / (2.0 * tan_half * px)
 	var b := Basis.from_euler(Vector3(-pitch, 0, 0))
 	var centre := hero.global_position + Vector3(_lobby_shift(), 0.95, 0)
@@ -2173,10 +2175,200 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 			if dx != 0.0:
 				pos += b.x * (dx / vp.y * 2.0 * d * tan_half)
 			break
+	# The Bone Tavern (Dec 21 2026): the room is half the picture, so the hero is never taller
+	# than TAVERN_HERO of the screen; on a wide screen the camera steps back (about the hero's
+	# middle, which stays where it was on the screen) until the trophy wall is under the logo.
+	if _tavern != null:
+		var tall := _lobby_extent(PackedVector3Array([Vector3.ZERO, Vector3.UP * HERO_HEAD]), pos, b, vp, tan_half)
+		var want := vp.y * lerpf(TAVERN_HERO, TAVERN_HERO_WIDE, clampf((vp.x / vp.y - 0.45) / 0.35, 0.0, 1.0))
+		if tall.size.y > want:
+			pos = centre + (pos - centre) * (tall.size.y / want)
+		# (and on a wide screen, where the logo is big, further back until the plaques' top
+		# row is under it: the 5:6 screen had the top row behind the words)
+		var logo := hud.title_logo()
+		if logo != null and logo.is_visible_in_tree():
+			var top := logo.get_global_rect().end.y + vp.y * 0.01
+			var wall := PackedVector3Array([_tavern.global_position + Vector3(0, BoneTavern.WALL_TOP, BoneTavern.BACK + BoneTavern.CHIMNEY_DEEP) - hero.global_position])
+			var mid := PackedVector3Array([centre - hero.global_position])
+			var back := 1.0
+			for i in 3:
+				var w := _lobby_extent(wall, pos, b, vp, tan_half)
+				var c := _lobby_extent(mid, pos, b, vp, tan_half)
+				if w.position == Vector2.ZERO or c.position == Vector2.ZERO or w.position.y >= top or c.position.y <= top + 1.0:
+					break
+				var k := clampf((c.position.y - w.position.y) / (c.position.y - top), 1.0, TAVERN_BACK / back)
+				if k <= 1.001:
+					break
+				back *= k
+				pos = centre + (pos - centre) * k
+			# (no further back than TAVERN_BACK, or the hero is a speck: the rest is a step up,
+			# which lowers the room on the screen, as far as the floor of the hero's space)
+			var w2 := _lobby_extent(wall, pos, b, vp, tan_half)
+			if w2.position != Vector2.ZERO and w2.position.y < top:
+				var depth := -(b.transposed() * (hero.global_position + wall[0] - pos)).z
+				var up := (top - w2.position.y) / vp.y * 2.0 * depth * tan_half
+				var feet := _lobby_extent(PackedVector3Array([Vector3.ZERO]), pos + b.y * up, b, vp, tan_half)
+				var floor_y := space.end.y - space.size.y * 0.03
+				if feet.position != Vector2.ZERO and feet.position.y > floor_y:
+					var hd := -(b.transposed() * (hero.global_position - pos)).z
+					up = maxf(0.0, up - (feet.position.y - floor_y) / vp.y * 2.0 * hd * tan_half)
+				pos += b.y * up
 	return pos
 
 
 const WIDEST := 0.5625
+
+
+# ---------------------------------------------------------------- the Bone Tavern
+
+## Dec 21 2026 (Jesse: a "hero sanctuary or home world, a place to chill and look at trophies",
+## that "takes over the menu too"): the title shows the Bone Tavern round the hero (bone_tavern.gd)
+## in place of the crypt room and the Skeleton King. The title's room is still built under it
+## (hidden) and let go when a run starts, as before; the tavern goes with it.
+var _tavern: BoneTavern
+var _tavern_room: Room
+var _tavern_walking := false
+const TAVERN_WALK := 0.45   # (seconds the hero walks toward a door before its screen opens)
+const TAVERN_STEP := 1.5   # (and at most this far)
+const TAVERN_VEIL := 0.3   # (how much of the title's dark veil is left over the room's middle)
+const TAVERN_HERO_WIDE := 0.17   # (on a 4:5 screen: its logo and buttons leave less room between them)
+const TAVERN_HERO := 0.24   # (the hero at most this share of the screen's height: on a wide screen the camera came so close that the trophy wall stood behind the logo)
+const TAVERN_BACK := 1.3   # (the most a wide screen's camera steps back to show the trophy wall; past it, a step up)
+
+func _tavern_wanted() -> bool:
+	if _tavern != null and not is_instance_valid(_tavern):
+		_tavern = null   # (let go with the world's other nodes)
+	if hero == null or not is_instance_valid(hero) or "notavern" in OS.get_cmdline_user_args():
+		return false
+	if Warmup.busy:
+		return false   # (the launch's warm-up builds and lets go of everything; the tavern comes after it)
+	if state == State.TITLE:
+		return true
+	# (after PLAY it stays up under the loading curtain until the title's room is let go)
+	return _tavern != null and Room.current != null and Room.current == _tavern_room
+
+
+func _tavern_update() -> void:
+	if not _tavern_wanted():
+		if _tavern != null:
+			_tavern.queue_free()
+			_tavern = null
+			if is_instance_valid(_tavern_room):
+				_tavern_room.visible = true
+			_tavern_room = null
+			_moon.visible = true
+			hud.title_veil(1.0)
+			hud.title_wall = Rect2()
+			_tavern_walking = false
+			if hero != null and is_instance_valid(hero):
+				hero.tavern_walk = false
+		return
+	if _tavern == null:
+		var cfg := _load_save()
+		BoneTavern.fill_old(cfg)
+		var fresh := BoneTavern.take_new(cfg)
+		write_save(cfg)
+		_tavern = BoneTavern.new()
+		world.add_child(_tavern)
+		_tavern.global_position = Vector3(hero.global_position.x, 0.0, hero.global_position.z)
+		_tavern.build(cfg, fresh)
+		print("[tavern] built, %d trophies, new %s" % [BoneTavern.count(cfg), str(fresh)])
+		if not fresh.is_empty():
+			_tavern_new_trophy(fresh)
+	if Room.current != _tavern_room:
+		_tavern_room = Room.current
+		if _tavern_room != null:
+			_tavern_room.visible = false
+		BoneTavern.dress_env(_env)
+	_moon.visible = false
+	hud.title_veil(TAVERN_VEIL)
+	var cam := get_viewport().get_camera_3d()
+	hud.title_wall = _tavern.wall_rect(cam) if cam != null and state == State.TITLE else Rect2()
+
+
+## A head hung since the last visit: said once the title is up.
+func _tavern_new_trophy(fresh: Array) -> void:
+	await get_tree().create_timer(1.6).timeout
+	if _tavern == null or state != State.TITLE or not hud.title_visible() or hud.covers_world():
+		return
+	var names := []
+	for k: String in fresh:
+		names.append(DoorHall.boss_title(str(k)))
+	var who := " and ".join(names) if names.size() <= 2 else "%d new heads" % names.size()
+	hud.title_note("New trophy on the wall: %s!" % who, 4.0)
+	Sfx.play("coin")
+
+
+## A button or its door: the hero walks toward the door, then its screen opens (Jesse's pick,
+## "doors and buttons both"). Straight away for the robot, or without the tavern.
+func _tavern_go(id: String, f: Callable) -> void:
+	if _tavern == null or state != State.TITLE or _tavern_walking or not hud.title_visible() \
+			or "autoplay" in OS.get_cmdline_user_args():
+		f.call()
+		return
+	_tavern_walking = true
+	var home := hero.global_position
+	var spot := _tavern.door_spot(id)
+	var d := spot - home
+	d.y = 0.0
+	var to := home + d.limit_length(TAVERN_STEP)
+	if d.length_squared() > 0.01:
+		hero.rotation.y = atan2(-d.x, -d.z)
+	hero.tavern_walk = true
+	var tw := create_tween()
+	tw.tween_property(hero, "global_position", to, TAVERN_WALK)
+	await tw.finished
+	if not is_instance_valid(hero):
+		_tavern_walking = false
+		return
+	hero.tavern_walk = false
+	if state == State.TITLE:
+		f.call()
+	# (back at their spot behind the screen it opened; a run places them itself)
+	await get_tree().create_timer(0.3).timeout
+	if is_instance_valid(hero) and state == State.TITLE:
+		hero.global_position = home
+	_tavern_walking = false
+
+
+## A tap on the room round the title's buttons: a door does what its button does; a plaque
+## says whose head it is or what it waits for.
+func _tavern_tapped(pos: Vector2) -> void:
+	if _tavern == null or state != State.TITLE or _tavern_walking:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var door := _tavern.door_at(cam, pos)
+	if door != "":
+		hud.title_door(door)
+		return
+	var k := _tavern.plaque_at(cam, pos)
+	if k != "":
+		var cfg := _load_save()
+		var f := BoneTavern.flags(cfg, k)
+		var title := DoorHall.boss_title(k)
+		if f & BoneTavern.FLAG_BEATEN:
+			var by := str(cfg.get_value(BoneTavern.SECTION, "by_" + k, ""))
+			var line := title + (", slain by " + Heroes.hero_name(Heroes.get_hero(by)) if by != "" and not Heroes.get_hero(by).is_empty() else "")
+			if f & BoneTavern.FLAG_CLEAN:
+				line += " (gold: no hit)"
+			hud.title_note(line, 3.0)
+		else:
+			var i := BoneTavern.TROPHIES.find(k)
+			hud.title_note("Empty plaque: beat %s%s" % [title, " on floor %d" % (i + 1) if i < 10 else " in its event"], 3.0)
+		Sfx.play("click")
+
+
+## A boss beaten: its trophy for the tavern (any mode but the race; the tutorial's King too).
+func _boss_trophy() -> void:
+	if race or hero == null:
+		return
+	var cfg := _load_save()
+	var clean := not _rep.is_empty() and int(_rep.hits) == _room_hits
+	if BoneTavern.record_win(cfg, boss_kind(), clean, curses.has("heroic"), hero.hero_id):
+		print("[tavern] new trophy: %s" % boss_kind())
+	write_save(cfg)
 
 
 ## The Skeleton King behind the title hero (see _lobby_boss), made the first time.
@@ -2224,7 +2416,7 @@ func _lobby_looming(on: bool) -> void:
 	# Version 540 (review of 539): he shows once the title camera has nearly arrived (0.9, was
 	# 0.5) and is fitted at once; in between he stood unfitted, huge, cut by the screen's edge
 	# and through the logo, the first thing a new player saw on a 3:4 phone.
-	var vis := _lobby > 0.9 and state == State.TITLE and not daily and event == ""
+	var vis := _lobby > 0.9 and state == State.TITLE and not daily and event == "" and _tavern == null   # (the Bone Tavern has its own wall of beaten bosses)
 	var first_show := vis and not _lobby_boss.visible
 	_lobby_boss.visible = vis
 	_lobby_red.visible = vis
@@ -2737,7 +2929,7 @@ func _lobby_glamour(k: float) -> void:
 		world.add_child(_lobby_embers)
 	var on := k > 0.0 and hero != null
 	_lobby_edge.visible = on
-	_lobby_embers.visible = on and k > 0.5
+	_lobby_embers.visible = on and k > 0.5 and _tavern == null   # (no embers on the tavern's planks)
 	_lobby_embers.emitting = _lobby_embers.visible
 	_lobby_haze(k if on and _lobby_boss != null and _lobby_boss.visible else 0.0)
 	if not on:
@@ -3610,6 +3802,7 @@ func _update_camera(real_delta: float) -> void:
 		_cam_focus = _focus_goal()
 	_hero_boss_size(real_delta)
 	var lobby := state == State.TITLE and hud.title_visible() and hero != null
+	_tavern_update()
 	_lobby = lerpf(_lobby, 1.0 if lobby else 0.0, 1.0 - exp(-5.0 * real_delta))
 	if _lobby < 0.002:
 		_lobby = 0.0
@@ -3641,7 +3834,8 @@ func _update_camera(real_delta: float) -> void:
 		# King on the title the hero turns three-quarters toward him, into the face-off.
 		var king_up := _lobby_boss != null and _lobby_boss.visible
 		var turn := _lobby_back() if king_up else LOBBY_TURN
-		hero.rotation.y = lerp_angle(hero.rotation.y, PI + turn, 1.0 - exp(-6.0 * real_delta))   # turned to face us
+		if not _tavern_walking:
+			hero.rotation.y = lerp_angle(hero.rotation.y, PI + turn, 1.0 - exp(-6.0 * real_delta))   # turned to face us
 		# Version 557 (review of 552, fix 3): and on guard against him, in their own stance.
 		if is_instance_valid(hero.visual) and hero.visual.has_method("set_guard"):
 			hero.visual.set_guard(str(LOBBY_GUARD.get(hero.hero_id, "")) if king_up else "")
@@ -4322,7 +4516,7 @@ func _on_screen_tapped() -> void:
 func _on_play_pressed() -> void:
 	if state == State.TITLE:
 		Sfx.play("click")
-		_start_run()
+		_tavern_go("play", _start_run)
 
 
 ## The title's music: the Blood Moon's while the event is on.
@@ -5606,7 +5800,7 @@ func start_quick() -> void:
 		return
 	Sfx.play("click")
 	_quick_requested = true
-	_start_run()
+	_tavern_go("play", _start_run)
 
 
 ## A place already reached (the ten places at most; the Crypt Pass's floors with the Pass),
@@ -8933,6 +9127,7 @@ func _feat_check() -> void:
 
 ## Feats for a boss beaten (called before anything else in _win).
 func _boss_feats() -> void:
+	_boss_trophy()
 	if first_run or _rep.is_empty() or not hero:
 		return
 	var cfg := _load_save()
@@ -9695,14 +9890,14 @@ func _open_armory() -> void:
 	if state != State.TITLE and state != State.DEAD:
 		return
 	Sfx.play("click")
-	hud.show_armory(true, _armory_rows(), coins)
+	_tavern_go("armory", func(): hud.show_armory(true, _armory_rows(), coins))
 
 
 func _open_heroes() -> void:
 	if state != State.TITLE and state != State.DEAD:
 		return
 	Sfx.play("click")
-	hud.show_heroes(true, _hero_rows(), coins)
+	_tavern_go("heroes", func(): hud.show_heroes(true, _hero_rows(), coins))
 
 
 func _hero_rows() -> Array:

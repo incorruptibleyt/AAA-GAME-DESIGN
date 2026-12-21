@@ -1,0 +1,1239 @@
+class_name BoneTavern
+extends Node3D
+## The Bone Tavern (Dec 21 2026, Jesse: "a hero sanctuary or home world that's interactive and
+## like a place to chill, look at trophies"; "this room shouldn't be like the crypt floors, I
+## want more immersion"; "it takes over the menu too"): a warm wooden inn at the top of the
+## crypt stairs, where the title screen used to show a crypt room and the Skeleton King.
+## Timber walls and plank floor, a stone hearth with a live fire, a bar with a skeleton barkeep,
+## a window onto a night village in falling snow or rain, its sky following the phone's clock.
+## Over the hearth hangs the trophy wall: one plaque for each boss, with the boss's own
+## sculpted head on it once beaten (gold-rimmed if beaten without a hit, glowing if on Heroic)
+## and an empty plaque, a goal, before. Each title button has its own door in the room (Jesse
+## picked "doors and buttons both"): the crypt stairs for PLAY, the Heroes' and Armory's doors
+## and the Modes door; tapping a door or its button sends the hero walking to it.
+## Built round the hero's title spot (its origin), freed when a run starts (its sculpted heads
+## hold textures a cheap phone needs in the crypt), built again back at the title.
+
+const BACK := -5.0      # the back wall (the hero stands at the origin, the camera looks at -z)
+const HALF_W := 6.2     # the side walls
+const FRONT := 10.0
+const HIGH := 7.8       # the walls (the title camera stands about 7 m up: there is no ceiling over it)
+
+## The trophy wall: every boss in the order the crypt meets them, then the two event bosses.
+const TROPHIES := ["K", "L", "C", "S", "P", "T", "M", "B", "F", "A", "Q", "Y"]
+const SECTION := "trophies"
+const HEAD_FILE := {"K": "", "L": "lich", "C": "cinder_colossus", "S": "sporemother", "P": "sand_pharaoh",
+	"T": "tidecaller", "M": "crystal_tyrant", "B": "archivist", "F": "forgemaster", "A": "star_eater",
+	"Q": "blood_queen", "Y": "krampus"}
+## Each head's size on its plaque, by eye (the sculpts' heads differ a lot in size).
+const HEAD_SIZE := {"K": 0.56, "C": 0.48, "S": 0.46, "M": 0.46, "F": 0.48, "Y": 0.5}
+const HEAD_DEFAULT := 0.52
+const FLAG_BEATEN := 1
+const FLAG_CLEAN := 2   # beaten without taking a hit in the fight
+const FLAG_HEROIC := 4
+
+## The doors: what each opens (Game reads `door_at`), where it stands, where the hero walks to.
+## On a phone only about 5 m of the back wall is seen, so the Armory's and the Heroes' doors
+## stand either side of the hearth, the crypt stairs (PLAY) are a trapdoor in the floor on the
+## hero's left and the Modes are the notice board on their right, where the tavern pins up the
+## day's other ways to play.
+const DOORS := {
+	"play": {"sign": "THE CRYPT", "at": Vector3(-1.8, 0, -1.0), "walk": Vector3(-1.8, 0, -1.0), "tap": 0.4},
+	"armory": {"sign": "ARMORY", "at": Vector3(-2.0, 0, BACK), "walk": Vector3(-2.0, 0, BACK + 1.0), "tap": 1.0},
+	"heroes": {"sign": "HEROES", "at": Vector3(2.0, 0, BACK), "walk": Vector3(2.0, 0, BACK + 1.0), "tap": 1.0},
+	"modes": {"sign": "MODES", "at": Vector3(2.05, 0, -0.5), "walk": Vector3(1.6, 0, -0.2), "tap": 1.0},
+}
+const DOOR_W := 1.0
+const DOOR_H := 1.85
+
+static var _shader_surface: Shader
+static var _shader_window: Shader
+
+var _fire_light: OmniLight3D
+var _fire_glow: OmniLight3D
+var _candles: Array[OmniLight3D] = []
+var _window_mat: ShaderMaterial
+var _crypt_light: OmniLight3D
+var _plaques := {}   # boss letter -> its plaque node
+var _new_spark: Node3D
+var _t := 0.0
+var _mats := {}
+var _font: Font
+var _seed := 0.0
+
+
+# ---------------------------------------------------------------- the save
+
+## The trophy flags for boss `kind` (FLAG_*), 0 if never beaten.
+static func flags(cfg: ConfigFile, kind: String) -> int:
+	return int(cfg.get_value(SECTION, kind, 0))
+
+
+## A boss beaten: its trophy (and the gold or Heroic touch, kept once earned). True the first
+## time, when it is also put on the "new" list the tavern shows next.
+static func record_win(cfg: ConfigFile, kind: String, clean: bool, heroic: bool, hero_id: String) -> bool:
+	if not kind in TROPHIES:
+		return false
+	fill_old(cfg)
+	var f := flags(cfg, kind)
+	var first := f & FLAG_BEATEN == 0
+	f |= FLAG_BEATEN
+	if clean:
+		f |= FLAG_CLEAN
+	if heroic:
+		f |= FLAG_HEROIC
+	cfg.set_value(SECTION, kind, f)
+	if first:
+		cfg.set_value(SECTION, "by_" + kind, hero_id)
+		var fresh: Array = cfg.get_value(SECTION, "new", [])
+		if not kind in fresh:
+			fresh.append(kind)
+		cfg.set_value(SECTION, "new", fresh)
+	return first
+
+
+## Saves from before the tavern have no trophies: the bosses of every floor already beaten
+## (the deepest boss beaten, Game._best_boss) and the event bosses already felled go up at once
+## (not as new ones: no fanfare for a wall of old wins).
+static func fill_old(cfg: ConfigFile) -> void:
+	if cfg.has_section_key(SECTION, "filled"):
+		return
+	cfg.set_value(SECTION, "filled", true)
+	var best := Game._best_boss(cfg)
+	for f in range(1, mini(best, 10) + 1):
+		var k: String = TROPHIES[f - 1]
+		cfg.set_value(SECTION, k, flags(cfg, k) | FLAG_BEATEN)
+	for e: Dictionary in Events.LIST:
+		if Events.queen_kills(cfg, e) > 0:
+			var k := str(e.get("boss", ""))
+			if k in TROPHIES:
+				cfg.set_value(SECTION, k, flags(cfg, k) | FLAG_BEATEN)
+
+
+static func count(cfg: ConfigFile) -> int:
+	var n := 0
+	for k: String in TROPHIES:
+		if flags(cfg, k) & FLAG_BEATEN:
+			n += 1
+	return n
+
+
+## The heads hung since the tavern was last seen (and clears the list).
+static func take_new(cfg: ConfigFile) -> Array:
+	var fresh: Array = cfg.get_value(SECTION, "new", [])
+	if not fresh.is_empty():
+		cfg.set_value(SECTION, "new", [])
+	return fresh
+
+
+# ---------------------------------------------------------------- building
+
+func build(cfg: ConfigFile, fresh: Array) -> void:
+	_font = load("res://fonts/LilitaOne-Regular.ttf") as Font
+	_floor_and_walls()
+	_hearth(Vector3(0, 0, BACK))
+	_wood_door("armory")
+	_wood_door("heroes")
+	_board()
+	_trapdoor(DOORS.play.at)
+	_window(Vector3(1.55, 4.15, BACK + 0.02), Vector2(1.0, 1.15))
+	_bar()
+	_furniture()
+	_trophy_wall(cfg, fresh)
+	_lights()
+	_batch()
+
+
+## The room is a few hundred boxes, beams and rings; drawn one by one they cost a cheap phone
+## about 150 more draws a frame than the old title. Every plain shape is merged into one mesh
+## per material (the surfaces' shader works in world space, so nothing changes to the eye).
+func _batch() -> void:
+	var groups := {}
+	var inv := global_transform.affine_inverse()
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var m := mi.mesh
+		if not (m is BoxMesh or m is CylinderMesh or m is TorusMesh or m is SphereMesh) or mi.material_override == null or not mi.is_visible_in_tree():
+			continue
+		if mi.material_override is StandardMaterial3D and (mi.material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		var mat := mi.material_override
+		if not groups.has(mat):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			groups[mat] = st
+		(groups[mat] as SurfaceTool).append_from(m, 0, inv * mi.global_transform)
+		mi.get_parent().remove_child(mi)
+		mi.queue_free()
+	for mat: Material in groups:
+		var out := MeshInstance3D.new()
+		out.mesh = (groups[mat] as SurfaceTool).commit()
+		out.material_override = mat
+		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(out)
+
+
+func _mat(kind: String) -> Material:
+	if _mats.has(kind):
+		return _mats[kind]
+	if _shader_surface == null:
+		_shader_surface = Shader.new()
+		_shader_surface.code = SURFACE_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _shader_surface
+	match kind:
+		"floor":
+			_paint(m, 0, Color(0.42, 0.26, 0.14), Color(0.24, 0.13, 0.07), 1.0, 0.24)
+		"panel":
+			_paint(m, 0, Color(0.36, 0.21, 0.11), Color(0.2, 0.11, 0.06), 1.0, 0.16)
+		"beam":
+			_paint(m, 3, Color(0.27, 0.16, 0.09), Color(0.13, 0.075, 0.045), 1.0, 0.2)
+		"door":
+			_paint(m, 0, Color(0.45, 0.28, 0.15), Color(0.26, 0.15, 0.08), 1.0, 0.18)
+		"table":
+			_paint(m, 0, Color(0.5, 0.32, 0.17), Color(0.3, 0.18, 0.09), 1.0, 0.2)
+		"stone":
+			_paint(m, 1, Color(0.5, 0.46, 0.42), Color(0.3, 0.27, 0.25), 1.0, 0.3)
+		"darkstone":
+			_paint(m, 1, Color(0.3, 0.28, 0.27), Color(0.16, 0.15, 0.15), 1.0, 0.3)
+		"plaster":
+			_paint(m, 2, Color(0.72, 0.6, 0.45), Color(0.55, 0.43, 0.3), 1.0, 0.2)
+	_mats[kind] = m
+	return m
+
+
+func _paint(m: ShaderMaterial, kind: int, a: Color, b: Color, scale: float, w: float) -> void:
+	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("col", a)
+	m.set_shader_parameter("col2", b)
+	m.set_shader_parameter("scale", scale)
+	m.set_shader_parameter("plank", w)
+
+
+func _box(size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := U.box(self, size, mat, pos)
+	mi.rotation = rot
+	return mi
+
+
+func _floor_and_walls() -> void:
+	var floor_m := _mat("floor")
+	# the floor, round the trapdoor's hole
+	var hole: Vector3 = DOORS.play.at
+	var hw := 0.65
+	var hd := 0.8
+	var zc := (FRONT + BACK) * 0.5
+	_box(Vector3(HALF_W + hole.x - hw, 0.2, FRONT - BACK), Vector3((-HALF_W + hole.x - hw) * 0.5, -0.1, zc), floor_m)
+	_box(Vector3(HALF_W - hole.x - hw, 0.2, FRONT - BACK), Vector3((HALF_W + hole.x + hw) * 0.5, -0.1, zc), floor_m)
+	_box(Vector3(hw * 2.0, 0.2, hole.z - hd - BACK), Vector3(hole.x, -0.1, (hole.z - hd + BACK) * 0.5), floor_m)
+	_box(Vector3(hw * 2.0, 0.2, FRONT - hole.z - hd), Vector3(hole.x, -0.1, (FRONT + hole.z + hd) * 0.5), floor_m)
+	var plaster := _mat("plaster")
+	var panel := _mat("panel")
+	var beam := _mat("beam")
+	# the back wall: wainscot below, plaster above, framed by dark beams
+	_box(Vector3(HALF_W * 2.0, HIGH, 0.3), Vector3(0, HIGH * 0.5, BACK - 0.15), plaster)
+	_box(Vector3(HALF_W * 2.0, 1.0, 0.08), Vector3(0, 0.5, BACK + 0.04), panel)
+	_box(Vector3(HALF_W * 2.0, 0.16, 0.16), Vector3(0, 1.05, BACK + 0.08), beam)
+	_box(Vector3(HALF_W * 2.0, 0.3, 0.3), Vector3(0, 5.7, BACK + 0.15), beam)
+	for x in [-4.4, -2.9, 2.9, 4.4]:
+		_box(Vector3(0.24, HIGH, 0.22), Vector3(x, HIGH * 0.5, BACK + 0.11), beam)
+	# the side walls
+	for s in [-1.0, 1.0]:
+		var x: float = s * HALF_W
+		_box(Vector3(0.3, HIGH, FRONT - BACK), Vector3(x + s * 0.15, HIGH * 0.5, zc), plaster)
+		_box(Vector3(0.08, 1.0, FRONT - BACK), Vector3(x - s * 0.04, 0.5, zc), panel)
+		_box(Vector3(0.16, 0.16, FRONT - BACK), Vector3(x - s * 0.08, 1.05, zc), beam)
+		for z in [BACK + 0.1, 0.6, 5.0]:
+			_box(Vector3(0.22, HIGH, 0.26), Vector3(x - s * 0.11, HIGH * 0.5, z), beam)
+	# the roof's tie beams, high over the room
+	for z in [BACK + 1.0, -1.6]:
+		_box(Vector3(HALF_W * 2.0, 0.36, 0.34), Vector3(0, 6.2, z), beam)
+	# a rug in front of the hearth, under the hero
+	var rug := MeshInstance3D.new()
+	var rq := PlaneMesh.new()
+	rq.size = Vector2(2.6, 3.4)
+	rug.mesh = rq
+	var rm := ShaderMaterial.new()
+	rm.shader = _rug_shader()
+	rug.material_override = rm
+	rug.position = Vector3(0.35, 0.012, -1.4)
+	rug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rug)
+
+
+static var _shader_rug: Shader
+
+func _rug_shader() -> Shader:
+	if _shader_rug == null:
+		_shader_rug = Shader.new()
+		_shader_rug.code = RUG_CODE
+	return _shader_rug
+
+
+func _hearth(at: Vector3) -> void:
+	var stone := _mat("stone")
+	var dark := _mat("darkstone")
+	var z := at.z
+	var cw := CHIMNEY_W
+	var ow := 1.1   # the fire's opening, 1.05 high
+	var jw := (cw - ow) * 0.5
+	_box(Vector3(jw, 1.05, 0.6), Vector3(-(ow + jw) * 0.5, 0.525, z + 0.3), stone)
+	_box(Vector3(jw, 1.05, 0.6), Vector3((ow + jw) * 0.5, 0.525, z + 0.3), stone)
+	_box(Vector3(cw, HIGH - 1.05, 0.55), Vector3(0, 1.05 + (HIGH - 1.05) * 0.5, z + 0.275), stone)
+	_box(Vector3(ow, 1.05, 0.1), Vector3(0, 0.525, z + 0.05), U.mat(Color(0.03, 0.02, 0.02), 1.0))   # (the soot at the back)
+	_box(Vector3(cw + 0.4, 0.1, 1.1), Vector3(0, 0.05, z + 0.6), dark)   # the hearthstone
+	# the mantel: a thick oak beam on two corbels
+	var oak := _mat("beam")
+	_box(Vector3(cw + 0.3, 0.16, 0.36), Vector3(0, 1.17, z + 0.72), oak)
+	for x in [-cw * 0.42, cw * 0.42]:
+		_box(Vector3(0.16, 0.24, 0.22), Vector3(x, 0.98, z + 0.66), oak)
+	# logs and the glowing bed under them
+	var log_m := U.mat(Color(0.2, 0.11, 0.06), 0.95)
+	for i in 3:
+		var lg := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.08
+		cm.bottom_radius = 0.09
+		cm.height = 0.85
+		cm.radial_segments = 8
+		lg.mesh = cm
+		lg.material_override = log_m
+		lg.rotation = Vector3(0, [0.3, -0.35, 0.05][i], PI * 0.5)
+		lg.position = Vector3([-0.1, 0.08, 0.0][i], 0.18 + 0.11 * float(i == 2), z + 0.35 + [0.0, 0.08, 0.02][i])
+		add_child(lg)
+	var bed := _box(Vector3(0.9, 0.05, 0.4), Vector3(0, 0.13, z + 0.35), U.mat(Color(1.0, 0.35, 0.08), 0.6, 3.0))
+	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flames(Vector3(0, 0.22, z + 0.38))
+	# candles and mugs on the mantel
+	_prop("candle_triple", Vector3(-cw * 0.5 - 0.02, 1.25, z + 0.74), 0.26)
+	_prop("candle_triple", Vector3(cw * 0.5 + 0.02, 1.25, z + 0.74), 0.26)
+	_candle_light(Vector3(-cw * 0.5, 1.6, z + 0.85))
+	_candle_light(Vector3(cw * 0.5, 1.6, z + 0.85))
+	for x in [-0.45, -0.3, 0.4]:
+		_mug(Vector3(x, 1.25, z + 0.78))
+	_fire_light = OmniLight3D.new()
+	_fire_light.light_color = Color(1.0, 0.55, 0.22)
+	_fire_light.omni_range = 9.0
+	_fire_light.omni_attenuation = 1.2
+	_fire_light.light_energy = 3.2
+	_fire_light.shadow_enabled = false
+	_fire_light.position = Vector3(0, 0.7, z + 1.2)
+	add_child(_fire_light)
+
+
+const CHIMNEY_W := 1.8
+
+
+func _flames(at: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.42, 0.55)
+	var m := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	q.material = m
+	p.mesh = q
+	p.amount = 26
+	p.lifetime = 0.8
+	p.preprocess = 1.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.38, 0.02, 0.1)
+	p.direction = Vector3.UP
+	p.spread = 10.0
+	p.gravity = Vector3(0, 0.9, 0)
+	p.initial_velocity_min = 0.35
+	p.initial_velocity_max = 0.7
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.2
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.6))
+	curve.add_point(Vector2(0.3, 1.0))
+	curve.add_point(Vector2(1, 0.1))
+	p.scale_amount_curve = curve
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.9, 0.5, 0.9))
+	ramp.set_color(1, Color(0.8, 0.1, 0.02, 0.0))
+	ramp.add_point(0.35, Color(1.0, 0.55, 0.12, 0.85))
+	p.color_ramp = ramp
+	p.position = at
+	add_child(p)
+	# sparks rising from it
+	var s := CPUParticles3D.new()
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.035, 0.035)
+	var sm := m.duplicate() as StandardMaterial3D
+	sq.material = sm
+	s.mesh = sq
+	s.amount = 10
+	s.lifetime = 1.6
+	s.preprocess = 1.6
+	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	s.emission_box_extents = Vector3(0.4, 0.05, 0.1)
+	s.direction = Vector3.UP
+	s.spread = 25.0
+	s.gravity = Vector3(0, 0.4, 0)
+	s.initial_velocity_min = 0.4
+	s.initial_velocity_max = 1.0
+	var sr := Gradient.new()
+	sr.set_color(0, Color(1.0, 0.8, 0.4, 1.0))
+	sr.set_color(1, Color(1.0, 0.3, 0.05, 0.0))
+	s.color_ramp = sr
+	s.position = at + Vector3(0, 0.2, 0)
+	add_child(s)
+
+
+func _prop(key: String, at: Vector3, height: float, turn := 0.0) -> Node3D:
+	var sc := Art.get_model(key)
+	if sc == null:
+		return null
+	var n := Art.place_prop(sc, self, height)
+	n.position += at
+	n.rotation.y = turn
+	return n
+
+
+func _mug(at: Vector3) -> void:
+	var pewter := U.mat(Color(0.55, 0.5, 0.45), 0.45)
+	var body := U.cylinder(self, 0.06, 0.15, pewter, at)
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var h := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.03
+	tm.outer_radius = 0.05
+	tm.rings = 8
+	tm.ring_segments = 6
+	h.mesh = tm
+	h.material_override = pewter
+	h.rotation.x = PI * 0.5
+	h.position = at + Vector3(0.07, 0.08, 0)
+	add_child(h)
+	U.cylinder(self, 0.052, 0.012, U.mat(Color(0.95, 0.88, 0.7), 0.9), at + Vector3(0, 0.15, 0))   # (the head on the ale)
+
+
+func _candle_light(at: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.7, 0.4)
+	l.light_energy = 0.9
+	l.omni_range = 2.6
+	l.shadow_enabled = false
+	l.position = at
+	add_child(l)
+	_candles.append(l)
+	var f := Sprite3D.new()
+	f.texture = U.soft_circle()
+	f.modulate = Color(1.0, 0.72, 0.35)
+	f.pixel_size = 0.0045
+	f.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	f.shaded = false
+	f.position = at + Vector3(0, -0.12, -0.05)
+	add_child(f)
+
+
+## The bar along the left-hand wall (seen on a wider screen): a counter, shelves of bottles and
+## kegs; the barkeep, a skeleton of course, is out on the floor wiping a table.
+func _bar() -> void:
+	var table := _mat("table")
+	var panel := _mat("panel")
+	var beam := _mat("beam")
+	var x := -4.9
+	_box(Vector3(0.6, 1.0, 3.0), Vector3(x, 0.5, -2.4), panel)
+	_box(Vector3(0.78, 0.1, 3.2), Vector3(x + 0.04, 1.05, -2.4), table)
+	for y in [1.45, 1.95]:
+		_box(Vector3(0.3, 0.06, 2.4), Vector3(-HALF_W + 0.17, y, -2.4), beam)
+	var bottles := ["bottle_A_green", "bottle_B_brown"]
+	for i in 7:
+		var b := _prop(bottles[i % 2], Vector3(-HALF_W + 0.18, 1.48, -3.4 + i * 0.3), 0.28 + 0.04 * (i % 3))
+		if b:
+			b.rotation.y = i * 0.7
+	for i in 6:
+		_mug(Vector3(-HALF_W + 0.18, 1.98, -3.3 + i * 0.32))
+	_mug(Vector3(x + 0.05, 1.1, -1.6))
+	_mug(Vector3(x - 0.05, 1.1, -2.1))
+	_prop("keg", Vector3(-4.0, 0, BACK + 0.55), 1.0, 0.0)
+	_prop("barrel_small_stack", Vector3(-4.9, 0, 0.6), 1.1, 0.4)
+	_prop("candle_triple", Vector3(x, 1.1, -3.3), 0.28)
+	var cv := CharacterVisual.new()
+	add_child(cv)
+	cv.build(Enemy.bones(Art.SKELETON_MINION, 1.5, Color(1.0, 0.7, 0.3)))
+	cv.position = Vector3(1.55, 0, -3.15)
+	cv.rotation.y = PI - 0.5
+	if cv.has_method("set_run_marks"):
+		cv.set_run_marks(false)
+
+
+## A window: its frame, mullions and glass showing the village outside.
+func _window(at: Vector3, size: Vector2, turn := 0.0) -> void:
+	var holder := Node3D.new()
+	holder.position = at
+	holder.rotation.y = turn
+	add_child(holder)
+	if _window_mat == null:
+		if _shader_window == null:
+			_shader_window = Shader.new()
+			_shader_window.code = WINDOW_CODE
+		_window_mat = ShaderMaterial.new()
+		_window_mat.shader = _shader_window
+		_sky()
+	var glass := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = size
+	glass.mesh = q
+	glass.material_override = _window_mat
+	glass.position = Vector3(0, size.y * 0.5, 0.02)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(glass)
+	var beam := _mat("beam")
+	var t := 0.12
+	_hbox(holder, Vector3(size.x + t * 2.0, t, 0.2), Vector3(0, -t * 0.5, 0.08), beam)
+	_hbox(holder, Vector3(size.x + t * 2.6, t * 1.2, 0.3), Vector3(0, -t * 1.1, 0.14), beam)   # (the sill)
+	_hbox(holder, Vector3(size.x + t * 2.0, t, 0.2), Vector3(0, size.y + t * 0.5, 0.08), beam)
+	_hbox(holder, Vector3(t, size.y, 0.2), Vector3(-size.x * 0.5 - t * 0.5, size.y * 0.5, 0.08), beam)
+	_hbox(holder, Vector3(t, size.y, 0.2), Vector3(size.x * 0.5 + t * 0.5, size.y * 0.5, 0.08), beam)
+	_hbox(holder, Vector3(0.05, size.y, 0.06), Vector3(0, size.y * 0.5, 0.05), beam)
+	_hbox(holder, Vector3(size.x, 0.05, 0.06), Vector3(0, size.y * 0.55, 0.05), beam)
+	# a cold light from it
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.5, 0.6, 0.95)
+	l.light_energy = 0.7
+	l.omni_range = 3.2
+	l.shadow_enabled = false
+	l.position = Vector3(0, size.y * 0.5, 0.7)
+	holder.add_child(l)
+
+
+func _hbox(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := U.box(parent, size, mat, pos)
+	return mi
+
+
+## The sky outside follows the phone's clock: night, dawn and dusk, day; snow in winter,
+## rain the rest of the year.
+func _sky() -> void:
+	var now := Time.get_datetime_dict_from_system()
+	var h := float(now.hour) + float(now.minute) / 60.0
+	if OS.has_environment("TAVERN_HOUR"):
+		h = float(OS.get_environment("TAVERN_HOUR"))   # (lab)
+	var day := clampf(1.0 - absf(h - 13.0) / 6.5, 0.0, 1.0)   # 0 at night, 1 at midday
+	var dusk := clampf(1.0 - absf(absf(h - 13.0) - 6.5) / 1.6, 0.0, 1.0)   # around 6:30 am and 7:30 pm
+	var top := Color(0.03, 0.04, 0.1).lerp(Color(0.32, 0.5, 0.78), day)
+	var low := Color(0.08, 0.08, 0.16).lerp(Color(0.6, 0.72, 0.85), day).lerp(Color(0.95, 0.5, 0.3), dusk * 0.8)
+	_window_mat.set_shader_parameter("sky_top", top)
+	_window_mat.set_shader_parameter("sky_low", low)
+	_window_mat.set_shader_parameter("night", 1.0 - day)
+	var month := int(now.month)
+	var snow := month == 12 or month <= 2
+	if OS.has_environment("TAVERN_RAIN"):
+		snow = false
+	_window_mat.set_shader_parameter("snow", 1.0 if snow else 0.0)
+
+
+## The crypt stairs (PLAY): a trapdoor in the floor beside the hero, its lid thrown open and
+## painted with the way down, stone steps going down into a cold glow.
+func _trapdoor(at: Vector3) -> void:
+	var dark := _mat("darkstone")
+	var w := 1.3
+	var d := 1.6
+	# the shaft's walls
+	_box(Vector3(w, 2.2, 0.12), at + Vector3(0, -1.1, -d * 0.5 + 0.06), dark)
+	_box(Vector3(w, 2.2, 0.12), at + Vector3(0, -1.1, d * 0.5 - 0.06), dark)
+	_box(Vector3(0.12, 2.2, d), at + Vector3(-w * 0.5 + 0.06, -1.1, 0), dark)
+	_box(Vector3(0.12, 2.2, d), at + Vector3(w * 0.5 - 0.06, -1.1, 0), dark)
+	_box(Vector3(w, 0.1, d), at + Vector3(0, -2.2, 0), U.mat(Color(0.01, 0.015, 0.02), 1.0))
+	# steps going down, away from the hero
+	for i in 7:
+		_box(Vector3(w - 0.24, 0.24, 0.26), at + Vector3(0, -0.14 - 0.24 * i, d * 0.5 - 0.25 - 0.21 * i), _mat("stone"))
+	# a frame of oak round the opening
+	var oak := _mat("beam")
+	_box(Vector3(w + 0.24, 0.06, 0.12), at + Vector3(0, 0.02, -d * 0.5 - 0.06), oak)
+	_box(Vector3(w + 0.24, 0.06, 0.12), at + Vector3(0, 0.02, d * 0.5 + 0.06), oak)
+	_box(Vector3(0.12, 0.06, d), at + Vector3(-w * 0.5 - 0.06, 0.02, 0), oak)
+	_box(Vector3(0.12, 0.06, d), at + Vector3(w * 0.5 + 0.06, 0.02, 0), oak)
+	# the cold glow from below
+	_crypt_light = OmniLight3D.new()
+	_crypt_light.light_color = Color(0.25, 0.85, 0.9)
+	_crypt_light.light_energy = 2.4
+	_crypt_light.omni_range = 3.2
+	_crypt_light.shadow_enabled = false
+	_crypt_light.position = at + Vector3(0, -0.6, -0.2)
+	add_child(_crypt_light)
+	var glow := MeshInstance3D.new()
+	var gq := PlaneMesh.new()
+	gq.size = Vector2(w, d)
+	glow.mesh = gq
+	var gm := U.unlit(Color(0.2, 0.8, 0.85, 0.6), U.soft_circle()).duplicate() as StandardMaterial3D
+	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.material_override = gm
+	glow.position = at + Vector3(0, -1.3, -0.1)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(glow)
+	# the lid, thrown open against its hinges, the way down painted on it
+	var lid := Node3D.new()
+	lid.position = at + Vector3(0, 0, -d * 0.5 - 0.08)
+	lid.rotation.x = -0.22
+	add_child(lid)
+	_hbox(lid, Vector3(w, d, 0.08), Vector3(0, d * 0.5, 0), _mat("door"))
+	var iron := U.mat(Color(0.16, 0.15, 0.16), 0.5)
+	for y in [0.3, d - 0.3]:
+		_hbox(lid, Vector3(w * 0.92, 0.07, 0.03), Vector3(0, y, 0.055), iron)
+	var l := Label3D.new()
+	l.text = str(DOORS.play.sign)
+	l.font = _font
+	l.font_size = 64
+	l.pixel_size = 0.0046
+	l.modulate = Color(0.55, 1.0, 1.0)
+	l.outline_modulate = Color(0.02, 0.08, 0.1)
+	l.outline_size = 14
+	l.position = Vector3(0, d * 0.62, 0.06)
+	l.shaded = false
+	lid.add_child(l)
+	var bone := U.mat(Color(0.9, 0.86, 0.75), 0.7)
+	var sk := U.sphere(lid, 0.15, bone, Vector3(0, d * 0.32, 0.1))
+	sk.scale = Vector3(1.0, 0.95, 0.7)
+	var eye := U.mat(Color(0.2, 0.9, 0.95), 0.4, 3.0)
+	U.sphere(lid, 0.032, eye, Vector3(-0.05, d * 0.33, 0.2))
+	U.sphere(lid, 0.032, eye, Vector3(0.05, d * 0.33, 0.2))
+	# a chain on two posts round the near side, so no one falls in
+	for c in [Vector3(-w * 0.5 - 0.15, 0, d * 0.5 + 0.15), Vector3(w * 0.5 + 0.15, 0, d * 0.5 + 0.15)]:
+		_box(Vector3(0.1, 0.7, 0.1), at + c + Vector3(0, 0.35, 0), oak)
+	_chain(at + Vector3(-w * 0.5 - 0.15, 0.62, d * 0.5 + 0.15), at + Vector3(w * 0.5 + 0.15, 0.62, d * 0.5 + 0.15), 0.18)
+
+
+func _chain(a: Vector3, b: Vector3, sag: float) -> void:
+	var iron := U.mat(Color(0.25, 0.24, 0.26), 0.45)
+	var n := 12
+	for i in n:
+		var t := (float(i) + 0.5) / float(n)
+		var p := a.lerp(b, t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
+		var lk := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.035
+		tm.outer_radius = 0.06
+		tm.rings = 8
+		tm.ring_segments = 5
+		lk.mesh = tm
+		lk.material_override = iron
+		lk.position = p
+		lk.rotation = Vector3(PI * 0.5 if i % 2 == 0 else 0.0, 0, PI * 0.5)
+		lk.scale = Vector3(1.0, 1.0, 1.5)
+		add_child(lk)
+
+
+## A plank door with iron bands and a ring in a timber frame, its name painted on a board on it,
+## a lantern beside it and a sign of its trade over it.
+func _wood_door(id: String) -> void:
+	var d: Dictionary = DOORS[id]
+	var holder := Node3D.new()
+	holder.position = d.at
+	add_child(holder)
+	var w := DOOR_W
+	var h := DOOR_H
+	var beam := _mat("beam")
+	_hbox(holder, Vector3(0.16, h + 0.08, 0.24), Vector3(-w * 0.5 - 0.08, (h + 0.08) * 0.5, 0.12), beam)
+	_hbox(holder, Vector3(0.16, h + 0.08, 0.24), Vector3(w * 0.5 + 0.08, (h + 0.08) * 0.5, 0.12), beam)
+	_hbox(holder, Vector3(w + 0.4, 0.2, 0.26), Vector3(0, h + 0.08, 0.13), beam)
+	_hbox(holder, Vector3(w, h, 0.08), Vector3(0, h * 0.5, 0.05), _mat("door"))
+	var iron := U.mat(Color(0.16, 0.15, 0.16), 0.5)
+	for y in [0.32, h - 0.25]:
+		_hbox(holder, Vector3(w * 0.9, 0.07, 0.03), Vector3(0, y, 0.1), iron)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.05
+	tm.outer_radius = 0.075
+	tm.rings = 12
+	tm.ring_segments = 6
+	ring.mesh = tm
+	ring.material_override = U.mat(Color(0.75, 0.55, 0.25), 0.35)
+	ring.rotation.x = PI * 0.5
+	ring.position = Vector3(w * 0.32, h * 0.45, 0.12)
+	holder.add_child(ring)
+	_sign(id, Vector3(0, h * 0.7, 0.12), 0.0, holder, w + 0.08)
+	var outer := -1.0 if d.at.x < 0.0 else 1.0
+	_lantern(holder, Vector3(outer * (w * 0.5 + 0.32), 1.55, 0.2))
+	if id == "armory":
+		var sh := _prop("sword_shield_broken", Vector3.ZERO, 0.55)
+		if sh:
+			remove_child(sh)
+			holder.add_child(sh)
+			sh.position = Vector3(0, h + 0.5, 0.2)
+			sh.rotation = Vector3(PI * 0.5, 0, 0)
+	else:
+		# a row of hero banners over the Heroes' door
+		for i in 3:
+			var col: Color = [Color(0.2, 0.35, 0.8), Color(0.75, 0.2, 0.15), Color(0.25, 0.6, 0.3)][i]
+			var bn := _hbox(holder, Vector3(0.22, 0.42, 0.02), Vector3(-0.3 + 0.3 * i, h + 0.45, 0.2), U.mat(col, 0.9))
+			bn.rotation.z = 0.0
+
+
+## MODES: the notice board, on two posts, pinned with the day's other ways to play.
+func _board() -> void:
+	var d: Dictionary = DOORS.modes
+	var holder := Node3D.new()
+	holder.position = d.at
+	holder.rotation.y = -0.25
+	add_child(holder)
+	var oak := _mat("beam")
+	var w := 1.15
+	# (low, so the Heroes' door behind it still shows over it)
+	for x in [-w * 0.5 - 0.05, w * 0.5 + 0.05]:
+		_hbox(holder, Vector3(0.1, 1.3, 0.1), Vector3(x, 0.65, 0), oak)
+	_hbox(holder, Vector3(w, 0.62, 0.06), Vector3(0, 0.88, 0), _mat("door"))
+	_hbox(holder, Vector3(w + 0.3, 0.07, 0.3), Vector3(0, 1.3, 0), oak)   # (its little roof)
+	var paper := U.mat(Color(0.9, 0.84, 0.68), 0.95)
+	var pins := [Vector3(-0.32, 0.98, 0.04), Vector3(0.05, 1.02, 0.04), Vector3(0.36, 0.95, 0.04), Vector3(-0.15, 0.74, 0.04), Vector3(0.28, 0.72, 0.04)]
+	for i in pins.size():
+		var pg := _hbox(holder, Vector3(0.24, 0.24, 0.01), pins[i], paper)
+		pg.rotation.z = [0.1, -0.08, 0.14, -0.05, 0.07][i]
+		U.sphere(holder, 0.02, U.mat(Color(0.8, 0.15, 0.1), 0.4), pins[i] + Vector3(0, 0.09, 0.01))
+	_sign("modes", Vector3(0, 1.55, 0.02), 0.0, holder)
+
+
+func _lantern(parent: Node3D, at: Vector3) -> void:
+	var iron := U.mat(Color(0.12, 0.11, 0.1), 0.5)
+	_hbox(parent, Vector3(0.05, 0.05, 0.25), at + Vector3(0, 0.22, -0.1), iron)
+	_hbox(parent, Vector3(0.16, 0.24, 0.16), at, U.mat(Color(1.0, 0.7, 0.35), 0.5, 2.2))
+	_hbox(parent, Vector3(0.2, 0.04, 0.2), at + Vector3(0, 0.14, 0), iron)
+	_hbox(parent, Vector3(0.2, 0.04, 0.2), at + Vector3(0, -0.14, 0), iron)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.68, 0.36)
+	l.light_energy = 0.8
+	l.omni_range = 2.4
+	l.shadow_enabled = false
+	l.position = at + Vector3(0, 0, 0.15)
+	parent.add_child(l)
+	_candles.append(l)
+
+
+## A hanging wooden sign with the door's name carved and painted on it.
+func _sign(id: String, at: Vector3, turn: float, parent: Node3D = null, width := 0.0) -> void:
+	var p: Node3D = parent if parent != null else self
+	var holder := Node3D.new()
+	holder.position = at
+	holder.rotation.y = turn
+	holder.name = "Sign_" + id
+	p.add_child(holder)
+	var text := str(DOORS[id].sign)
+	var w := width if width > 0.0 else 0.24 + 0.17 * text.length()
+	var ps := minf(0.0042, (w - 0.1) / (40.0 * text.length()))   # (letters about 40 px wide at size 64)
+	_hbox(holder, Vector3(w, 0.36, 0.06), Vector3.ZERO, _mat("table"))
+	var iron := U.mat(Color(0.14, 0.13, 0.13), 0.5)
+	_hbox(holder, Vector3(w + 0.04, 0.035, 0.08), Vector3(0, 0.18, 0), iron)
+	_hbox(holder, Vector3(w + 0.04, 0.035, 0.08), Vector3(0, -0.18, 0), iron)
+	var l := Label3D.new()
+	l.text = text
+	l.font = _font
+	l.font_size = 64
+	l.pixel_size = ps
+	l.modulate = Color(1.0, 0.86, 0.5)
+	l.outline_modulate = Color(0.12, 0.06, 0.02)
+	l.outline_size = 14
+	l.position = Vector3(0, 0, 0.045)
+	l.shaded = false
+	l.double_sided = false
+	holder.add_child(l)
+
+
+## Tables, stools and barrels round the room.
+func _furniture() -> void:
+	_table(Vector3(1.75, 0, -2.25))
+	_table(Vector3(-3.3, 0, 1.4))
+	_table(Vector3(3.6, 0, 1.0))
+	_prop("barrel_large", Vector3(-3.6, 0, BACK + 1.0), 0.95, 0.5)
+	_prop("barrel_small", Vector3(-3.1, 0, BACK + 1.4), 0.6, 0.2)
+	_prop("crates_stacked", Vector3(4.2, 0, -1.6), 1.0, 0.2)
+	_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
+	_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
+
+
+func _table(at: Vector3) -> void:
+	var wood := _mat("table")
+	var beam := _mat("beam")
+	_box(Vector3(1.3, 0.09, 0.85), at + Vector3(0, 0.78, 0), wood)
+	for sx in [-0.5, 0.5]:
+		for sz in [-0.3, 0.3]:
+			_box(Vector3(0.09, 0.76, 0.09), at + Vector3(sx, 0.38, sz), beam)
+	for s in [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, -0.1)]:
+		U.cylinder(self, 0.2, 0.06, wood, at + s + Vector3(0, 0.46, 0))
+		for k in 3:
+			var a := TAU * k / 3.0
+			_box(Vector3(0.05, 0.46, 0.05), at + s + Vector3(cos(a) * 0.13, 0.23, sin(a) * 0.13), beam)
+	_mug(at + Vector3(-0.25, 0.83, 0.1))
+	_prop("candle_triple", at + Vector3(0.25, 0.83, -0.05), 0.24)
+
+
+# ---------------------------------------------------------------- the trophy wall
+
+## Two rows of six across the wall over the doors and the fire, on a great oak board: the floor
+## bosses in the order the crypt meets them, then the two event bosses.
+func _trophy_wall(cfg: ConfigFile, fresh: Array) -> void:
+	var z := BACK + CHIMNEY_DEEP
+	_box(Vector3(5.5, 2.0, 0.06), Vector3(0, 3.0, z + 0.03), _mat("panel"))
+	_box(Vector3(5.7, 0.14, 0.12), Vector3(0, 4.0, z + 0.06), _mat("beam"))
+	_box(Vector3(5.7, 0.14, 0.12), Vector3(0, 2.0, z + 0.06), _mat("beam"))
+	for i in TROPHIES.size():
+		var k: String = TROPHIES[i]
+		var row := i / 6
+		var col := i % 6
+		var p := _plaque(k, flags(cfg, k), str(cfg.get_value(SECTION, "by_" + k, "")), Vector3(-2.2 + col * 0.88, 3.48 - row * 0.94, z + 0.07), k in fresh)
+		_plaques[k] = p
+
+
+const CHIMNEY_DEEP := 0.55
+const WALL_TOP := 3.92   # (the top row's top edge: the camera keeps it under the logo)
+
+
+## Where the plaques are on screen (the HUD keeps the Daily tile off them).
+func wall_rect(cam: Camera3D) -> Rect2:
+	var z := BACK + CHIMNEY_DEEP + 0.07
+	var r := Rect2()
+	for i in 4:
+		var c := global_transform * Vector3(-2.55 if i % 2 == 0 else 2.55, 2.0 if i < 2 else WALL_TOP, z)
+		if cam.is_position_behind(c):
+			return Rect2()
+		var p := cam.unproject_position(c)
+		r = Rect2(p, Vector2.ZERO) if i == 0 else r.expand(p)
+	return r
+
+
+func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool) -> Node3D:
+	var holder := Node3D.new()
+	holder.position = at
+	holder.name = "Plaque_" + kind
+	add_child(holder)
+	var beaten := f & FLAG_BEATEN != 0
+	var clean := f & FLAG_CLEAN != 0
+	var heroic := f & FLAG_HEROIC != 0
+	var wood := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.3
+	cm.bottom_radius = 0.3
+	cm.height = 0.06
+	cm.radial_segments = 24
+	wood.mesh = cm
+	wood.material_override = _mat("table") if beaten else _mat("beam")
+	wood.rotation.x = PI * 0.5
+	wood.scale = Vector3(1.0, 1.0, 1.2)
+	wood.position = Vector3(0, 0, 0.03)
+	holder.add_child(wood)
+	var rim := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.28
+	tm.outer_radius = 0.33
+	tm.rings = 24
+	tm.ring_segments = 6
+	rim.mesh = tm
+	var rim_col := Color(1.0, 0.78, 0.3) if clean else Color(0.55, 0.4, 0.25)
+	rim.material_override = U.mat(rim_col, 0.35, 0.9 if clean else 0.0)
+	rim.rotation.x = PI * 0.5
+	rim.scale = Vector3(1.0, 1.0, 1.2)
+	rim.position = Vector3(0, 0, 0.06)
+	holder.add_child(rim)
+	if heroic:
+		var hg := MeshInstance3D.new()
+		var ht := TorusMesh.new()
+		ht.inner_radius = 0.33
+		ht.outer_radius = 0.37
+		ht.rings = 24
+		ht.ring_segments = 4
+		hg.mesh = ht
+		hg.material_override = U.mat(Color(0.75, 0.35, 1.0), 0.4, 2.2)
+		hg.rotation.x = PI * 0.5
+		hg.scale = Vector3(1.0, 1.0, 1.2)
+		hg.position = Vector3(0, 0, 0.05)
+		holder.add_child(hg)
+	# the brass nameplate under it
+	_hbox(holder, Vector3(0.6, 0.12, 0.03), Vector3(0, -0.43, 0.03), U.mat(Color(0.72, 0.55, 0.28) if beaten else Color(0.3, 0.25, 0.2), 0.4))
+	var name_l := Label3D.new()
+	var title := DoorHall.boss_title(kind)
+	name_l.text = (title.get_slice(" ", title.get_slice_count(" ") - 1) if beaten else _goal_text(kind)).to_upper()
+	name_l.font = _font
+	name_l.font_size = 48
+	name_l.pixel_size = minf(0.0022, 0.54 / (30.0 * maxf(name_l.text.length(), 1.0)))
+	name_l.modulate = Color(0.16, 0.08, 0.03) if beaten else Color(0.75, 0.68, 0.58)
+	name_l.outline_size = 0
+	name_l.shaded = false
+	name_l.position = Vector3(0, -0.43, 0.05)
+	holder.add_child(name_l)
+	if beaten:
+		var head := _portrait(kind) if Game.low_memory_phone() or "tavernpics" in OS.get_cmdline_user_args() else _head(kind)
+		if head:
+			holder.add_child(head)
+	else:
+		var q := Label3D.new()
+		q.text = "?"
+		q.font = _font
+		q.font_size = 96
+		q.pixel_size = 0.004
+		q.modulate = Color(0.55, 0.45, 0.35, 0.6)
+		q.outline_size = 0
+		q.shaded = false
+		q.position = Vector3(0, 0, 0.08)
+		holder.add_child(q)
+	if fresh:
+		_new_spark = holder
+		_spark(holder)
+	return holder
+
+
+func _goal_text(kind: String) -> String:
+	var i := TROPHIES.find(kind)
+	if i >= 0 and i < 10:
+		return "FLOOR %d" % (i + 1)
+	return "EVENT"
+
+
+## A boss's sculpted head, cut at the neck: its own sculpt with every bone below the head
+## squeezed to nothing (so the body vanishes into the plaque) and the head kept full size.
+func _head(kind: String) -> Node3D:
+	var path := KingModel.AI if kind == "K" else FoeSculpt.path(str(HEAD_FILE.get(kind, "")))
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var sc := load(path) as PackedScene
+	if sc == null:
+		return null
+	var root := sc.instantiate() as Node3D
+	var sk: Skeleton3D = null
+	for n in root.find_children("*", "Skeleton3D", true, false):
+		sk = n
+		break
+	var hb := sk.find_bone("head") if sk else -1
+	var hips := sk.find_bone("hips") if sk else -1
+	if hb < 0 or hips < 0:
+		root.free()
+		return null
+	var mount := Node3D.new()
+	mount.add_child(root)
+	sk.set_bone_pose_scale(hips, Vector3.ONE * 0.001)
+	sk.set_bone_pose_scale(hb, Vector3.ONE * 1000.0)
+	var top := 0.0
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		top = maxf(top, m.get_aabb().end.y)
+		for i in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(i)
+			if mat is StandardMaterial3D:
+				var sm := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+				sm.metallic = minf(sm.metallic, 0.2)
+				if kind != "K":
+					FoeSculpt.polish(sm, path.get_basename() + "_glow.webp", path.get_file().get_basename())
+				m.set_surface_override_material(i, sm)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var neck := sk.get_bone_global_rest(hb).origin
+	var tall := clampf(top - neck.y, 0.45, 0.9)   # (a raised arm or a tall hat made the Forgemaster's head tiny)
+	var want := float(HEAD_SIZE.get(kind, HEAD_DEFAULT))
+	var s := want / tall
+	root.scale = Vector3.ONE * s
+	# the head's neck (where the squeezed body sits: the hips) at the plaque's lower middle
+	var low := sk.get_bone_global_rest(hips).origin
+	root.position = -low * s + Vector3(0, -want * 0.42, 0.06)
+	mount.rotation.x = 0.12   # (looking a little down into the room)
+	return mount
+
+
+## On a phone short of memory the heads are the bosses' painted portraits (each sculpt brings
+## its textures, about 5 MB a head).
+func _portrait(kind: String) -> Node3D:
+	var info: Array = DoorHall.BOSS_INFO.get(kind, ["", ""])
+	var pic := "res://art/ui/bosses/%s.png" % str(info[0])
+	if not ResourceLoader.exists(pic):
+		return null
+	var face := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.5, 0.6)
+	face.mesh = q
+	if _shader_oval == null:
+		_shader_oval = Shader.new()
+		_shader_oval.code = OVAL_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _shader_oval
+	m.set_shader_parameter("pic", load(pic) as Texture2D)
+	face.material_override = m
+	face.position = Vector3(0, 0.0, 0.07)
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return face
+
+
+static var _shader_oval: Shader
+const OVAL_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_back;
+uniform sampler2D pic : source_color, filter_linear_mipmap;
+void fragment() {
+	vec2 p = (UV - 0.5) * 2.0;
+	if (dot(p, p) > 1.0) {
+		discard;
+	}
+	vec2 uv = vec2(0.5 + (UV.x - 0.5) * 0.84, 0.08 + UV.y * 0.84);
+	ALBEDO = texture(pic, uv).rgb * 0.85;
+}
+"""
+
+
+## Sparkles round a head hung since the tavern was last seen, and a light on it.
+func _spark(holder: Node3D) -> void:
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.09, 0.09)
+	var m := U.unlit(Color.WHITE, U.glint()).duplicate() as StandardMaterial3D
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	q.material = m
+	p.mesh = q
+	p.amount = 16
+	p.lifetime = 1.4
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.45
+	p.gravity = Vector3(0, 0.15, 0)
+	p.color = Color(1.0, 0.85, 0.4)
+	p.position = Vector3(0, 0, 0.2)
+	holder.add_child(p)
+	var l := SpotLight3D.new()
+	l.light_color = Color(1.0, 0.85, 0.55)
+	l.light_energy = 6.0
+	l.spot_range = 4.0
+	l.spot_angle = 14.0
+	l.shadow_enabled = false
+	l.position = Vector3(0, 0.9, 2.2)
+	holder.add_child(l)
+	l.look_at(holder.global_position if holder.is_inside_tree() else Vector3.ZERO)
+
+
+func _lights() -> void:
+	# a warm fill from over the bar and the room's middle, so the corners aren't black
+	var fill := OmniLight3D.new()
+	fill.light_color = Color(1.0, 0.72, 0.45)
+	fill.light_energy = 1.0
+	fill.omni_range = 9.0
+	fill.shadow_enabled = false
+	fill.position = Vector3(0, 4.2, 1.5)
+	add_child(fill)
+	var cl := OmniLight3D.new()
+	cl.light_color = Color(1.0, 0.75, 0.45)
+	cl.light_energy = 1.2
+	cl.omni_range = 5.0
+	cl.shadow_enabled = false
+	cl.position = Vector3(0, 3.6, -1.0)
+	add_child(cl)
+	_candles.append(cl)
+
+
+# ---------------------------------------------------------------- alive
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _fire_light:
+		var f := 0.85 + 0.1 * sin(_t * 9.1) + 0.06 * sin(_t * 23.0 + 1.3) + 0.05 * sin(_t * 3.7)
+		_fire_light.light_energy = 3.2 * f
+	for i in _candles.size():
+		var c := _candles[i]
+		if is_instance_valid(c):
+			c.light_energy = (0.9 if c.omni_range < 3.0 else 1.2) * (0.92 + 0.08 * sin(_t * (7.0 + i) + i * 1.7))
+	if _crypt_light:
+		_crypt_light.light_energy = 2.2 * (0.8 + 0.2 * sin(_t * 1.6))
+
+
+## The env the room asks for (Game applies it while the tavern shows).
+static func dress_env(env: Environment) -> void:
+	env.background_color = Color(0.02, 0.015, 0.01)
+	env.ambient_light_color = Color(0.5, 0.36, 0.26)
+	env.ambient_light_energy = 0.55
+	env.fog_light_color = Color(0.08, 0.05, 0.03)
+
+
+## The door (play/heroes/armory/modes) under a tap at screen point `pos`, "" for none.
+func door_at(cam: Camera3D, pos: Vector2) -> String:
+	var best := ""
+	var best_d := INF
+	for id: String in DOORS:
+		var d: Dictionary = DOORS[id]
+		var c := global_transform * ((d.at as Vector3) + Vector3(0, float(d.tap), 0))
+		if cam.is_position_behind(c):
+			continue
+		var sp := cam.unproject_position(c)
+		var r := maxf(cam.unproject_position(c + cam.global_transform.basis.x * 0.75).distance_to(sp), 24.0)
+		var dist := sp.distance_to(pos)
+		if dist < r * 1.3 and dist < best_d:
+			best_d = dist
+			best = id
+	return best
+
+
+## Where the hero walks to for door `id`.
+func door_spot(id: String) -> Vector3:
+	return global_transform * (DOORS[id].walk as Vector3)
+
+
+## The plaque under a tap, or "".
+func plaque_at(cam: Camera3D, pos: Vector2) -> String:
+	for k: String in _plaques:
+		var p: Node3D = _plaques[k]
+		var sp := cam.unproject_position(p.global_position)
+		var r := cam.unproject_position(p.global_position + cam.global_transform.basis.x * 0.36).distance_to(sp)
+		if sp.distance_to(pos) < maxf(r, 18.0):
+			return k
+	return ""
+
+
+const SURFACE_CODE := """
+shader_type spatial;
+render_mode cull_back;
+uniform int kind = 0;
+uniform vec3 col : source_color = vec3(0.45, 0.28, 0.15);
+uniform vec3 col2 : source_color = vec3(0.25, 0.14, 0.08);
+uniform float scale = 1.0;
+uniform float plank = 0.22;
+varying vec3 wp;
+varying vec3 wn;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+float hsh(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+float vn(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hsh(i), hsh(i + vec2(1.0, 0.0)), f.x), mix(hsh(i + vec2(0.0, 1.0)), hsh(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void fragment() {
+	vec3 an = abs(wn);
+	vec2 uv = an.y > 0.6 ? wp.xz : (an.x > an.z ? wp.zy : wp.xy);
+	uv /= scale;
+	vec3 c;
+	float ao = 1.0;
+	float r = 0.85;
+	if (kind == 0) {
+		float row = floor(uv.y / plank);
+		float fy = fract(uv.y / plank);
+		float len = 2.2;
+		float off = hsh(vec2(row, 3.0)) * len;
+		float seg = floor((uv.x + off) / len);
+		float fx = fract((uv.x + off) / len);
+		float id = hsh(vec2(row, seg));
+		float grain = vn(vec2(uv.x * 1.6 + id * 20.0, uv.y * 42.0)) * 0.55 + vn(vec2(uv.x * 0.6, uv.y * 11.0 + id * 7.0)) * 0.45;
+		float knot = smoothstep(0.1, 0.0, length((vec2(fx * len, fy * plank) - vec2(hsh(vec2(seg, row)) * len, plank * 0.5)) * vec2(1.0, 2.5)));
+		c = mix(col2, col, grain) * (0.8 + 0.4 * id);
+		c = mix(c, col2 * 0.6, knot * 0.8);
+		float seam = smoothstep(0.0, 0.07, fy) * smoothstep(1.0, 0.93, fy) * smoothstep(0.0, 0.006, fx) * smoothstep(1.0, 0.994, fx);
+		ao = mix(0.3, 1.0, seam);
+		r = 0.7 + 0.2 * grain;
+	} else if (kind == 3) {
+		float grain = vn(vec2(uv.x * 1.2, uv.y * 30.0)) * 0.6 + vn(uv * vec2(0.5, 7.0)) * 0.4;
+		c = mix(col2, col, grain);
+		r = 0.8;
+	} else if (kind == 1) {
+		vec2 s = vec2(0.5, 0.28);
+		float row = floor(uv.y / s.y);
+		float ox = mod(row, 2.0) * 0.5;
+		vec2 cell = vec2(floor(uv.x / s.x + ox), row);
+		vec2 f = vec2(fract(uv.x / s.x + ox), fract(uv.y / s.y));
+		float id = hsh(cell);
+		float edge = min(min(f.x, 1.0 - f.x) * s.x, min(f.y, 1.0 - f.y) * s.y) + (vn(uv * 9.0) - 0.5) * 0.025;
+		float m = smoothstep(0.008, 0.03, edge);
+		float n = vn(uv * 6.0) * 0.5 + vn(uv * 19.0) * 0.5;
+		c = mix(col2, col, id * 0.55 + n * 0.45);
+		c *= 0.85 + 0.3 * smoothstep(0.03, 0.12, edge);
+		c = mix(col2 * 0.35, c, m);
+		ao = mix(0.5, 1.0, m);
+		r = 0.9;
+	} else {
+		float n = vn(uv * 2.5) * 0.5 + vn(uv * 9.0) * 0.3 + vn(uv * 27.0) * 0.2;
+		c = mix(col2, col, n);
+		r = 0.95;
+	}
+	ALBEDO = c * ao;
+	ROUGHNESS = r;
+	SPECULAR = 0.3;
+}
+"""
+
+const RUG_CODE := """
+shader_type spatial;
+render_mode cull_back;
+void fragment() {
+	vec2 p = abs(UV - 0.5) * 2.0;
+	float edge = max(p.x, p.y);
+	vec3 red = vec3(0.42, 0.07, 0.05);
+	vec3 gold = vec3(0.75, 0.5, 0.18);
+	vec3 navy = vec3(0.08, 0.1, 0.2);
+	vec3 c = red;
+	c = mix(c, gold, step(0.84, edge) * step(edge, 0.88));
+	c = mix(c, navy, step(0.88, edge));
+	float dia = abs(p.x * 0.7) + abs(p.y);
+	c = mix(c, gold, step(0.5, dia) * step(dia, 0.54));
+	c = mix(c, navy, step(dia, 0.3));
+	c = mix(c, gold, step(dia, 0.1));
+	float weave = 0.9 + 0.1 * sin(UV.x * 400.0) * sin(UV.y * 300.0);
+	ALBEDO = c * weave;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.1;
+}
+"""
+
+const WINDOW_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_back;
+uniform vec3 sky_top : source_color = vec3(0.03, 0.04, 0.1);
+uniform vec3 sky_low : source_color = vec3(0.08, 0.08, 0.16);
+uniform float night = 1.0;
+uniform float snow = 1.0;
+float hsh(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+void fragment() {
+	vec2 uv = vec2(UV.x, 1.0 - UV.y);
+	vec3 c = mix(sky_low, sky_top, smoothstep(0.25, 1.0, uv.y));
+	float st = step(0.975, hsh(floor(uv * vec2(70.0, 50.0)))) * night * smoothstep(0.5, 0.85, uv.y);
+	c += st * 0.7 * (0.7 + 0.3 * sin(TIME * 3.0 + uv.x * 50.0));
+	float md = length((uv - vec2(0.74, 0.82)) * vec2(1.3, 1.0));
+	c += (smoothstep(0.075, 0.06, md) * vec3(0.95, 0.95, 0.85) + smoothstep(0.35, 0.0, md) * vec3(0.12, 0.14, 0.2)) * night;
+	float hill = 0.36 + 0.05 * sin(uv.x * 6.0 + 1.0) + 0.025 * sin(uv.x * 19.0);
+	c = mix(c, sky_low * 0.45 + vec3(0.01), step(uv.y, hill));
+	float hx = uv.x * 3.2 + 0.3;
+	float hi = floor(hx);
+	float hf = fract(hx);
+	float hh = 0.17 + 0.12 * hsh(vec2(hi, 1.0));
+	float roof = hh + 0.13 * (1.0 - abs(hf - 0.5) * 2.0);
+	float house = step(0.06, hf) * step(hf, 0.94) * step(uv.y, roof);
+	vec3 hc = mix(vec3(0.03, 0.03, 0.05), vec3(0.25, 0.2, 0.18), 1.0 - night);
+	hc = mix(hc, vec3(0.85, 0.88, 0.95) * (0.25 + 0.5 * (1.0 - night)), snow * step(roof - 0.025, uv.y) * step(hh + 0.01, uv.y));
+	vec2 wq = vec2(fract(hf * 3.0), fract(uv.y * 16.0));
+	vec2 wi = vec2(floor(hf * 3.0), floor(uv.y * 16.0));
+	float lit = step(0.55, hsh(wi + hi * 7.0)) * step(0.3, wq.x) * step(wq.x, 0.7) * step(0.3, wq.y) * step(wq.y, 0.8);
+	lit *= step(uv.y, hh - 0.03) * step(0.05, uv.y) * step(0.15, hf) * step(hf, 0.85);
+	hc += lit * vec3(1.0, 0.62, 0.25) * (0.85 + 0.15 * sin(TIME * 1.3 + hi * 4.0)) * (0.3 + 0.7 * night);
+	c = mix(c, hc, house);
+	c = mix(c, vec3(0.65, 0.7, 0.8) * (0.25 + 0.55 * (1.0 - night)), snow * step(uv.y, 0.05 + 0.01 * sin(uv.x * 30.0)));
+	float fall = 0.0;
+	for (int i = 0; i < 3; i++) {
+		float L = float(i);
+		vec2 p = uv * vec2(14.0, 10.0) * (1.0 + L * 0.7);
+		if (snow > 0.5) {
+			p.y += TIME * (0.5 + L * 0.25);
+			p.x += sin(TIME * 0.6 + L * 2.0 + p.y * 0.5) * 0.35;
+		} else {
+			p.y += TIME * (5.0 + L * 2.0);
+			p.x += p.y * 0.12;
+		}
+		vec2 cell = floor(p);
+		vec2 f = fract(p) - 0.5;
+		float rr = hsh(cell + L * 17.0);
+		vec2 o = (vec2(rr, fract(rr * 13.7)) - 0.5) * 0.6;
+		if (snow > 0.5) {
+			fall += smoothstep(0.11 - L * 0.025, 0.02, length(f - o)) * step(0.45, rr) * (1.0 - L * 0.25);
+		} else {
+			fall += step(abs(f.x - o.x), 0.025) * step(abs(f.y - o.y), 0.35) * step(0.5, rr) * 0.35;
+		}
+	}
+	c += fall * mix(vec3(0.7, 0.75, 0.85), vec3(0.95), 1.0 - night) * 0.8;
+	float edge = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y));
+	c = mix(c, vec3(0.7, 0.76, 0.86) * (0.4 + 0.5 * (1.0 - night)), snow * smoothstep(0.1, 0.0, edge) * 0.6);
+	ALBEDO = c;
+}
+"""

@@ -43,6 +43,8 @@ signal quit_run_pressed
 signal retry_pressed
 signal start_floor_pressed   # version 309: the title's start-floor button
 signal quick_pressed   # version 310: the title's QUICK PLAY button
+signal title_world_tapped(pos: Vector2)   # Dec 21 2026: a tap on the Bone Tavern round the title's buttons
+signal modes_pressed   # Dec 21 2026: the title's MODES button (the Bone Tavern walks the hero to its door)
 signal weekly_pressed   # Dec 16 2026: MODES > WEEKLY CRYPT
 signal rush_pressed   # Dec 16 2026: MODES > BOSS RUSH
 signal today_chest_pressed   # version 311: OPEN THE CHEST on TODAY'S GOALS
@@ -3012,9 +3014,13 @@ const TITLE_SPOT_CODE := """shader_type canvas_item;
 uniform vec2 hole = vec2(0.4, 0.5);
 uniform vec2 radii = vec2(0.3, 0.15);
 uniform float inner = 1.0;
+uniform float outer = 1.0;
 void fragment() {
 	float k = smoothstep(0.55, 1.3, length((UV - hole) / max(radii, vec2(0.001))));
-	COLOR = vec4(COLOR.rgb, COLOR.a * mix(inner, 1.0, k));
+	// (the Bone Tavern: the room round the hero is lit, so the veil thins over its middle band
+	// and stays under the words at the top and the buttons at the bottom)
+	float band = smoothstep(0.12, 0.28, UV.y) * smoothstep(0.86, 0.68, UV.y);
+	COLOR = vec4(COLOR.rgb, COLOR.a * mix(inner, mix(1.0, outer, band), k));
 }
 """
 const TITLE_SPOT_OPEN := 0.2   # (how much of the veil is left over the hero)
@@ -3031,9 +3037,61 @@ func title_spot(centre: Vector2, radii: Vector2, k: float) -> void:
 	_title_spot.set_shader_parameter("inner", lerpf(1.0, TITLE_SPOT_OPEN, clampf(k, 0.0, 1.0)))
 
 
+## The Bone Tavern (Dec 21 2026): how much of the title's veil is left over the room round the
+## hero (1 = all of it, as over the crypt room it used to show).
+func title_veil(outer: float) -> void:
+	if _title_spot != null:
+		_title_spot.set_shader_parameter("outer", outer)
+
+
+## The Bone Tavern: a door in the room was tapped; it does what its title button does (the
+## button's own checks too), or says why it is shut.
+## Bone Tavern (Dec 21 2026): a short line in the gold goal line's place over the title, for
+## a tapped plaque or a new head on the wall (fight tips sit under the title and never show).
+var _note_until := 0.0
+var _note_keep := ""
+
+
+func title_note(text: String, seconds := 3.0) -> void:
+	if _title_goal == null or not _title_box.visible:
+		return
+	if _note_until <= 0.0:
+		_note_keep = _title_goal.text
+	_title_goal.text = text
+	_title_goal.visible = true
+	_title_goal.modulate = Color(1.6, 1.5, 1.2)
+	var tw := create_tween()
+	tw.tween_property(_title_goal, "modulate", Color.WHITE, 0.45)
+	var until := Time.get_ticks_msec() / 1000.0 + seconds
+	_note_until = until
+	_place_title_band()
+	await get_tree().create_timer(seconds).timeout
+	if _note_until != until:
+		return
+	_note_until = 0.0
+	_title_goal.text = _note_keep
+	_title_goal.visible = _note_keep != ""
+	_place_title_band()
+
+
+func title_door(id: String) -> void:
+	if not _title_box.visible or title_covered() or covers_world():
+		return
+	var b: Button = {"play": _title_play, "heroes": _title_heroes, "armory": _title_armory, "modes": _title_modes_row}.get(id)
+	if b != null and b.is_visible_in_tree() and not b.disabled:
+		b.pressed.emit()
+	elif id == "heroes" or id == "armory":
+		title_note("Finish the tutorial to open Heroes and the Armory", 3.0)
+	elif id == "modes":
+		title_note("Finish the tutorial to open the other ways to play", 3.0)
+
+
 func _build_title() -> void:
 	_title_box = overlay(Color(0.01, 0.01, 0.03, 0.55))
 	add_child(_title_box)
+	_title_box.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:   # (a touch arrives as this too)
+			title_world_tapped.emit(_title_box.get_global_transform() * (e.position as Vector2)))
 	var spot := Shader.new()
 	spot.code = TITLE_SPOT_CODE
 	_title_spot = ShaderMaterial.new()
@@ -3278,7 +3336,7 @@ func _build_title() -> void:
 	# MODES holds the Daily Crypt, Curses and the tutorial run; then the Crypt Pass.
 	var modes := button("MODES", 21)
 	modes.custom_minimum_size = Vector2(152, 72)
-	modes.pressed.connect(func(): show_modes(true))
+	modes.pressed.connect(func(): modes_pressed.emit())   # (the Bone Tavern: the hero walks to its door first)
 	# A little gold tag when today's Daily Crypt is waiting.
 	_title_modes_badge = _badge_pill("DAILY READY")
 	modes.add_child(_title_modes_badge)
@@ -9485,15 +9543,8 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 		var ni := BoneRoad.next_index(cfg)
 		_title_road.set_road(BoneRoad.bones(cfg), int(BoneRoad.STEPS[ni].at) if ni < BoneRoad.STEPS.size() else 0,
 				BoneRoad.progress(cfg), BoneRoad.ready_count(cfg))
-	var heroic_new := Curses.unlocked("heroic", tcfg) and not bool(tcfg.get_value(Curses.SAVE_SECTION, "heroic_seen", false))
-	var race_new := Race.unlocked(tcfg) and Race.stat(tcfg, "races") == 0
-	# (Archero 2 review fix 3: the free Daily is the day's habit) today's Daily first; the one-time
-	# news of Heroic and the Race shows once it is played
-	# (round-2 review fix 3) the Daily has its own tile on the lobby now, so MODES only tells news
 	refresh_title_daily()
-	var daily_left := Curses.official_open(tcfg) and not _title_daily.visible
-	_title_modes_badge.text = "DAILY READY" if daily_left else ("HEROIC!" if heroic_new else ("NEW: RACE" if race_new else "DAILY READY"))
-	_tb(_title_modes_badge, heroic_new or race_new or daily_left)
+	_modes_news(tcfg)
 	refresh_looks_badge()
 	_title_lock.visible = locked
 	if not v:
@@ -9527,8 +9578,11 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	var view := get_viewport().get_visible_rect().size
 	if _title_continue.visible and view.y < view.x * 1.9:
 		goal = goal.get_slice("\n", 0).trim_suffix(",")
-	_title_goal.text = goal
-	_title_goal.visible = goal != ""
+	if _note_until > 0.0:
+		_note_keep = goal   # (a tavern note is up: its line comes back when it ends)
+	else:
+		_title_goal.text = goal
+		_title_goal.visible = goal != ""
 	# Short screens: the how-to line makes room for the Bone Road row, so the hero shows.
 	var tight := view.y < view.x * 1.9 and _title_rewards_row.visible
 	# Version 463 (review of 456, fix 4): not on a wide screen, where it ran across the King's
@@ -9617,13 +9671,38 @@ func _place_title_chip() -> void:
 	_title_event.size = Vector2(w, 66)
 
 
+## MODES' badge: today's Daily first when its tile is not on the lobby; the one-time news of
+## Heroic and the Race shows once it is played.
+## (Archero 2 review fix 3: the free Daily is the day's habit)
+## (round-2 review fix 3) the Daily has its own tile on the lobby now, so MODES only tells news
+func _modes_news(tcfg: ConfigFile) -> void:
+	var heroic_new := Curses.unlocked("heroic", tcfg) and not bool(tcfg.get_value(Curses.SAVE_SECTION, "heroic_seen", false))
+	var race_new := Race.unlocked(tcfg) and Race.stat(tcfg, "races") == 0
+	var daily_left := Curses.official_open(tcfg) and not _title_daily.visible
+	_title_modes_badge.text = "DAILY READY" if daily_left else ("HEROIC!" if heroic_new else ("NEW: RACE" if race_new else "DAILY READY"))
+	_tb(_title_modes_badge, heroic_new or race_new or daily_left)
+
+
+## Bone Tavern (Dec 21 2026): where the trophy wall is on screen (game.gd, each frame; empty
+## without the tavern). On a narrow phone the Daily tile stood over four plaques, so there it
+## steps aside and MODES says DAILY READY instead.
+var title_wall := Rect2()
+var _daily_off_wall := false
+
+
 ## (round-2 review fix 3) the Daily tile: at the screen's left edge, under the words at the top.
 func _place_title_daily() -> void:
-	if _title_daily == null or not _title_daily.visible or not _title_box.visible:
+	if _title_daily == null or not _title_box.visible:
 		return
 	var left := float(_safe.get_theme_constant("margin_left"))
 	var parent_y := (_title_daily.get_parent() as Control).get_global_rect().position.y
 	_title_daily.position = Vector2(16.0 + left, _title_top.get_global_rect().end.y + 6.0 - parent_y)
+	var tile := Rect2(Vector2(16.0 + left, _title_top.get_global_rect().end.y + 6.0), Vector2(_title_daily.size.x, maxf(_title_daily.size.y, 100.0)))
+	var off := title_wall.has_area() and tile.grow(-4.0).intersects(title_wall)
+	if off != _daily_off_wall:
+		_daily_off_wall = off
+		refresh_title_daily()
+		_modes_news(Game._load_save())
 
 
 ## The Daily tile's day, week and tag: PLAY while today's Official run waits (or its second
@@ -9633,7 +9712,7 @@ func refresh_title_daily() -> void:
 		return
 	var cfg := Game._load_save()
 	var on := not Game.first_run_pending() and (Game.unlock_stage(cfg) >= 3 or Store.owned())
-	_title_daily.visible = on
+	_title_daily.visible = on and not _daily_off_wall
 	if not on:
 		return
 	var state := "chest" if WeekChest.reveal_waiting(cfg) else ("ready" if Curses.official_open(cfg) else "done")
