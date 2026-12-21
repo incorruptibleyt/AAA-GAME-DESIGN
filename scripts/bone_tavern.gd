@@ -966,7 +966,9 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 	if not beaten and not goal:
 		_hbox(holder, Vector3(0.05, 0.05, 0.06), Vector3(0, 0.22, 0.03), U.mat(Color(0.22, 0.2, 0.2), 0.5))
 		_hbox(holder, Vector3(0.025, 0.09, 0.025), Vector3(0, 0.17, 0.06), U.mat(Color(0.22, 0.2, 0.2), 0.5))
-		var ghost := _shield(holder, 1.0, 0.01, U.mat(Color(0.14, 0.085, 0.055), 1.0))
+		# (19zk, five critics on 19zh: "on a new player's wall the empty places are black blobs
+		# that look broken") a paler, plainly empty board where a shield will hang
+		var ghost := _shield(holder, 1.0, 0.01, U.mat(Color(0.3, 0.2, 0.13), 1.0))
 		ghost.position.z = 0.005
 		holder.set_meta("hook", true)
 	else:
@@ -986,8 +988,10 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 		face.position.z = 0.03
 	# (Dec 21, five critics: the new trophy's ring covered its name, and names were ~6 px: the
 	# plate sits under the rim now, wider, with bigger letters)
-	_hbox(holder, Vector3(0.76, 0.13, 0.03), Vector3(0, -0.475, 0.07), U.mat(Color(0.72, 0.55, 0.28) if beaten else Color(0.3, 0.25, 0.2), 0.4))
-	for sx in [-0.33, 0.33]:   # (two brass pins)
+	# (19zk, five critics on 19zh: "SPOREMOTHER, TIDECALLER, FORGEMASTER unreadable") the plate
+	# as wide and tall as the gap to the next shield allows, the letters as big as fit it
+	_hbox(holder, Vector3(0.84, 0.145, 0.03), Vector3(0, -0.475, 0.07), U.mat(Color(0.72, 0.55, 0.28) if beaten else Color(0.3, 0.25, 0.2), 0.4))
+	for sx in [-0.385, 0.385]:   # (two brass pins)
 		_hbox(holder, Vector3(0.025, 0.025, 0.02), Vector3(sx, -0.475, 0.09), U.mat(Color(0.9, 0.72, 0.4), 0.3))
 	var name_l := Label3D.new()
 	var title := DoorHall.boss_title(kind)
@@ -997,7 +1001,7 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 	# (19ze: fitted to the plate by the words' real width; SPOREMOTHER and FORGEMASTER were cut
 	# at both ends. Big text makes the short names bigger where they fit.)
 	var nw := maxf(_font.get_string_size(name_l.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 48).x, 1.0)
-	_grow(name_l, 0.0027, 0.6 / nw)
+	_grow(name_l, 0.003, minf(0.7 / nw, 0.0032))   # (0.0032: as tall as the plate holds, Big text or not)
 	name_l.modulate = Color(0.16, 0.08, 0.03) if beaten else Color(0.75, 0.68, 0.58)
 	name_l.outline_size = 0
 	name_l.shaded = false
@@ -1551,19 +1555,22 @@ func _feat_items(cfg: ConfigFile) -> void:
 		name_l.font_size = 40
 		# (19ze: one size for every name, long ones on two lines, hung from the shelf's edge;
 		# they ran from huge to unreadable, and sat over the prizes on the shelf below)
-		var longest := 1.0
-		for wd in name_l.text.split(" "):
-			longest = maxf(longest, _font.get_string_size(wd, HORIZONTAL_ALIGNMENT_CENTER, -1, 40).x)
-		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name_l.set_meta("wrap_w", 0.42)
-		_grow(name_l, FEAT_NAME_PX, 0.42 / longest)
-		name_l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		name_l.line_spacing = -6.0
+		# (19zk, five critics on 19zh: "the prizes on the shelf below poke through the names")
+		# one line on a dark plate along the shelf's front edge, never hanging below it
+		var nw := maxf(_font.get_string_size(name_l.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 40).x, 1.0)
+		_grow(name_l, FEAT_NAME_PX * 1.15, 0.385 / nw)
+		var plate := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(0.41, 0.062, 0.012)
+		plate.mesh = pb
+		plate.material_override = U.mat(Color(0.1, 0.06, 0.035), 0.8) if won else U.mat(Color(0.08, 0.055, 0.04), 0.9)
+		plate.position = Vector3(0, -0.05, 0.258)
+		holder.add_child(plate)
 		name_l.modulate = Color(1.0, 0.9, 0.65) if won else Color(0.6, 0.52, 0.42)
 		name_l.outline_modulate = Color(0.1, 0.05, 0.02)
 		name_l.outline_size = 8
 		name_l.shaded = false
-		name_l.position = Vector3(0, -0.03, 0.27)
+		name_l.position = Vector3(0, -0.05, 0.266)
 		holder.add_child(name_l)
 		_corner_words.feats.append(name_l)
 		if not won:
