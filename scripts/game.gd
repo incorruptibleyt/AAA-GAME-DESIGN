@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zd"
+const BUILD := "2026-12-19ze"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2547,7 +2547,7 @@ func _tavern_hero_poke() -> void:
 	var h := Heroes.get_hero(hero.hero_id)
 	var lines: Array = h.get("pick", []) + h.get("hello", [])
 	if not lines.is_empty():
-		_tavern.say("hero", hero.global_position + Vector3(0, HERO_HEAD + 0.55, 0), str(lines[randi() % lines.size()]))
+		_tavern.say("hero", hero.global_position + Vector3(0, HERO_HEAD, 0), str(lines[randi() % lines.size()]))
 		Sfx.play("voice", 0.7, float(h.get("voice", 1.0)))
 	if _tavern_walking:
 		return

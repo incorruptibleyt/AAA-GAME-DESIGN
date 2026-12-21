@@ -983,7 +983,10 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 	name_l.text = (title.get_slice(" ", title.get_slice_count(" ") - 1) if beaten else _goal_text(kind)).to_upper()
 	name_l.font = _font
 	name_l.font_size = 48
-	name_l.pixel_size = minf(0.0027, 0.7 / (29.0 * maxf(name_l.text.length(), 1.0)))
+	# (19ze: fitted to the plate by the words' real width; SPOREMOTHER and FORGEMASTER were cut
+	# at both ends. Big text makes the short names bigger where they fit.)
+	var nw := maxf(_font.get_string_size(name_l.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 48).x, 1.0)
+	name_l.pixel_size = minf(0.0027 * TextSize.scale, 0.6 / nw)
 	name_l.modulate = Color(0.16, 0.08, 0.03) if beaten else Color(0.75, 0.68, 0.58)
 	name_l.outline_size = 0
 	name_l.shaded = false
@@ -1291,6 +1294,7 @@ const CABINET_AT := Vector3(4.45, 0.0, BACK + 0.56)   # (in front of the wall's 
 const CABINET_W := 2.4
 const CABINET_H := 2.75
 const FEAT_COLS := 5
+const FEAT_NAME_PX := 0.0016
 ## A Feat's prize, by the kind of look it gives: a glass orb for a glow, a crystal for an
 ## aura, a folded banner for an outfit, a crown cushion for a headwear.
 var _feats := {}   # feat id -> its holder
@@ -1433,12 +1437,21 @@ func _feat_items(cfg: ConfigFile) -> void:
 		name_l.text = str(f.name).to_upper()
 		name_l.font = _font
 		name_l.font_size = 40
-		name_l.pixel_size = minf(0.0024, 0.4 / (24.0 * maxf(name_l.text.length(), 1.0)))
+		# (19ze: one size for every name, long ones on two lines, hung from the shelf's edge;
+		# they ran from huge to unreadable, and sat over the prizes on the shelf below)
+		var longest := 1.0
+		for wd in name_l.text.split(" "):
+			longest = maxf(longest, _font.get_string_size(wd, HORIZONTAL_ALIGNMENT_CENTER, -1, 40).x)
+		name_l.pixel_size = minf(FEAT_NAME_PX * TextSize.scale, 0.42 / longest)
+		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_l.width = 0.42 / name_l.pixel_size
+		name_l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		name_l.line_spacing = -6.0
 		name_l.modulate = Color(1.0, 0.9, 0.65) if won else Color(0.6, 0.52, 0.42)
 		name_l.outline_modulate = Color(0.1, 0.05, 0.02)
 		name_l.outline_size = 8
 		name_l.shaded = false
-		name_l.position = Vector3(0, -0.06, 0.27)
+		name_l.position = Vector3(0, -0.03, 0.27)
 		holder.add_child(name_l)
 		if not won:
 			var q := Label3D.new()
@@ -1482,11 +1495,11 @@ func _feat_prize(holder: Node3D, slot: String, key: String) -> void:
 			# The glow's own ring (its colours, outline and flow), on a dark plate turned up
 			# to the room like a medallion, with its strike colour as the jewel at the middle.
 			var tilt := Basis(Vector3.RIGHT, PI * 0.5 - 0.35)
-			var at := Vector3(0, TOP + 0.16, 0)
+			var at := Vector3(0, TOP + 0.14, 0)
 			var plate := MeshInstance3D.new()
 			var pm := CylinderMesh.new()
-			pm.top_radius = 0.165
-			pm.bottom_radius = 0.165
+			pm.top_radius = 0.145
+			pm.bottom_radius = 0.145
 			pm.height = 0.025
 			pm.radial_segments = 24
 			plate.mesh = pm
@@ -1495,14 +1508,14 @@ func _feat_prize(holder: Node3D, slot: String, key: String) -> void:
 			holder.add_child(plate)
 			var rim := MeshInstance3D.new()
 			var tm := TorusMesh.new()
-			tm.inner_radius = 0.16
-			tm.outer_radius = 0.18
+			tm.inner_radius = 0.14
+			tm.outer_radius = 0.16
 			rim.mesh = tm
 			rim.material_override = gold
 			rim.transform = Transform3D(tilt, at)
 			holder.add_child(rim)
 			var ring := LookFx.ring(look.get("ring", Color.WHITE), look.get("ring2"), str(look.get("fx", "flow")) + ":" + str(look.get("shape", "")),
-					0.16, 0.62, 1.0, HeroStyle.glow_tier(look))
+					0.14, 0.62, 1.0, HeroStyle.glow_tier(look))
 			ring.transform = Transform3D(tilt, at + tilt.y * 0.014)
 			holder.add_child(ring)
 			var gem := MeshInstance3D.new()
@@ -1518,14 +1531,19 @@ func _feat_prize(holder: Node3D, slot: String, key: String) -> void:
 			# charm's picture, in a little column of its own light.
 			var ink: Color = look.get("ink", Color.WHITE)
 			var ink2: Color = look.get("ink2", look.get("spark", ink))
-			holder.add_child(LookFx.shell(ink, ink2, 0.45, 0, 0.13, 0.44))
+			holder.add_child(LookFx.shell(ink, ink2, 0.45, 0, 0.12, 0.38))
 			var wrap := Node3D.new()
 			holder.add_child(wrap)
 			if PrizePiece.has_piece(look):
 				var piece := PrizePiece.make(look, true)
 				if piece != null:
 					wrap.add_child(piece)
-					_fit_prize(wrap, TOP + 0.02, 0.3, 0.34)
+					# (19ze: the storm cloud's lightning falls a hero's height to the floor and
+					# out to the sides; on the shelf it struck across the other prizes like
+					# broken glass, so the cloud stands there without it)
+					for n in piece.find_children("*", "MultiMeshInstance3D", true, false):
+						(n as Node3D).visible = false
+					_fit_prize(wrap, TOP + 0.02, 0.26, 0.3)
 			else:
 				var c := AuraThings.spec(look)
 				var tex := AuraThings.pic(c) if not c.is_empty() else null
@@ -1533,8 +1551,8 @@ func _feat_prize(holder: Node3D, slot: String, key: String) -> void:
 					tex = AuraThings.pic({"pic": str(AuraThings.KILL_PIC.get(str(look.get("motif", "")), "star4"))})
 				if tex != null:
 					var thing := AuraThings._pic_thing(tex, ink)
-					thing.scale = Vector3.ONE * 0.15
-					thing.position = Vector3(0, TOP + 0.17, 0.04)
+					thing.scale = Vector3.ONE * 0.13
+					thing.position = Vector3(0, TOP + 0.15, 0.04)
 					wrap.add_child(thing)
 		"outfit":
 			# The outfit itself: its cloth, trim and woven pattern (the heroes' own outfit
@@ -1546,7 +1564,7 @@ func _feat_prize(holder: Node3D, slot: String, key: String) -> void:
 			turn.position.y = TOP
 			turn.set_meta("spin", true)
 			holder.add_child(turn)
-			form.scale = Vector3.ONE * 0.3
+			form.scale = Vector3.ONE * 0.27
 			turn.add_child(form)
 			var neck := MeshInstance3D.new()
 			var nm := CylinderMesh.new()
@@ -1555,7 +1573,7 @@ func _feat_prize(holder: Node3D, slot: String, key: String) -> void:
 			nm.height = 0.07
 			neck.mesh = nm
 			neck.material_override = U.mat(Color(0.62, 0.53, 0.4), 0.85)
-			neck.position.y = 0.3 * 0.84 + 0.03
+			neck.position.y = 0.27 * 0.84 + 0.03
 			turn.add_child(neck)
 			var knob := MeshInstance3D.new()
 			var km := SphereMesh.new()
@@ -1563,7 +1581,7 @@ func _feat_prize(holder: Node3D, slot: String, key: String) -> void:
 			km.height = 0.07
 			knob.mesh = km
 			knob.material_override = gold
-			knob.position.y = 0.3 * 0.84 + 0.08
+			knob.position.y = 0.27 * 0.84 + 0.08
 			turn.add_child(knob)
 		"head":
 			# The real headwear (feat_heads.gd, as a hero wears it) on a linen head form.
@@ -1590,7 +1608,7 @@ func _feat_prize(holder: Node3D, slot: String, key: String) -> void:
 				hf.scale = Vector3(1.0, 0.9, 1.0)
 				bust.add_child(hf)
 			bust.add_child(FeatHeads.make(key, "rogue", float(HeroStyle.HEAD_TOP.rogue), false, {}))
-			_fit_prize(bust, TOP, 0.27 if key == "skull_helm" else 0.32, 0.32)
+			_fit_prize(bust, TOP, 0.24 if key == "skull_helm" else 0.28, 0.3)
 		_:
 			var orb := MeshInstance3D.new()
 			var sm := SphereMesh.new()
@@ -1806,8 +1824,7 @@ func _guest_tick(delta: float) -> void:
 	if lines.is_empty():
 		return
 	var standing := not str(GUEST_SPOTS[gi].anim).begins_with("Sit")
-	var head := gv.global_position + Vector3(0, (2.0 if standing else 1.35) * GUEST_SCALE + 0.2, 0)
-	head.x = lerpf(head.x, global_position.x, 0.3)   # (a little in from the screen's edge)
+	var head := gv.global_position + Vector3(0, (2.0 if standing else 1.35) * GUEST_SCALE, 0)
 	say(g.id, head, str(lines[randi() % lines.size()]))
 	Sfx.play("voice", 0.45, float(Heroes.get_hero(g.id).get("voice", 1.0)))
 	var rest := float(GUEST_SPOTS[gi].rot)
@@ -1964,38 +1981,117 @@ func _float_word(at: Vector3, text: String, col: Color, px: float, life: float) 
 	tw.chain().tween_callback(l.queue_free)
 
 
-## A speech bubble over a speaker (its words in white on a dark outline), gone after a while;
-## a new line from the same speaker replaces the old one.
-func say(who: String, at: Vector3, text: String) -> void:
+## A speech bubble over a speaker: dark words on a parchment bubble whose tail points down
+## at `head` (the top of the speaker's head), kept on screen (the tail still finds the
+## speaker), gone after a while. One at a time.
+## (19ze, the 5 critics on 19zd: "lines float with no bubble or tail: who is talking?")
+const SAY_PX := 0.0042   # (m per pixel of the words at their font size)
+const SAY_FONT := 60
+const SAY_WRAP := 400.0
+const SAY_PAD := Vector2(30, 20)
+const SAY_TAIL := 34.0
+
+
+func say(who: String, head: Vector3, text: String) -> void:
 	# (one at a time: the barkeep's and the hero's lines ran over each other)
 	for k in _said:
 		if is_instance_valid(_said[k]):
-			(_said[k] as Label3D).queue_free()
+			(_said[k] as Node3D).queue_free()
 	_said.clear()
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var sz := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, SAY_WRAP, SAY_FONT)
+	var body := sz + SAY_PAD * 2.0   # (pixels of the words' size)
+	var px := SAY_PX * TextSize.scale   # (the Text size setting makes the bubbles bigger too)
+	var cb := cam.global_transform.basis
+	var root := Node3D.new()
+	add_child(root)
+	var centre := head + cb.y * ((body.y * 0.5 + SAY_TAIL) * px)
+	# Kept on screen: the body slides in from the edge, the tail stays over the speaker.
+	var vp := get_viewport().get_visible_rect().size
+	var shift := 0.0
+	if not cam.is_position_behind(centre):
+		var c_px := cam.unproject_position(centre)
+		var ppm := cam.unproject_position(centre + cb.x).distance_to(c_px)
+		if ppm > 1.0:
+			var half := body.x * 0.5 * px * ppm
+			var margin := vp.x * 0.03
+			if c_px.x - half < margin:
+				shift = (margin - (c_px.x - half)) / ppm
+			elif c_px.x + half > vp.x - margin:
+				shift = (vp.x - margin - (c_px.x + half)) / ppm
+			var top := c_px.y - body.y * 0.5 * px * ppm
+			if top < vp.y * 0.12:   # (not under the logo and the top bar)
+				centre -= cb.y * ((vp.y * 0.12 - top) / ppm)
+	root.global_transform = Transform3D(cb, centre + cb.x * shift)
+	var tail_x := clampf(-shift / px, -body.x * 0.5 + 26.0, body.x * 0.5 - 26.0)
+	var pic := Sprite3D.new()
+	pic.texture = _bubble_pic(body, tail_x)
+	pic.pixel_size = px * 2.0   # (the picture is drawn at half size)
+	pic.position = Vector3(0, -SAY_TAIL * 0.5 * px, 0)
+	pic.no_depth_test = true
+	pic.render_priority = 5
+	pic.shaded = false
+	pic.double_sided = false
+	root.add_child(pic)
 	var l := Label3D.new()
 	l.text = text
 	l.font = _font
-	l.font_size = 64
-	l.pixel_size = 0.0042
-	l.modulate = Color(1.0, 0.97, 0.88)
-	l.outline_modulate = Color(0.1, 0.06, 0.04)
-	l.outline_size = 22
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.font_size = SAY_FONT
+	l.pixel_size = px
+	l.modulate = Color(0.2, 0.11, 0.05)
+	l.outline_size = 0
 	l.no_depth_test = true
 	l.render_priority = 6
-	l.outline_render_priority = 5   # (over the door signs' words, which showed through its outline)
 	l.shaded = false
+	l.double_sided = false
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.width = 420.0
-	add_child(l)
-	l.global_position = at
-	l.scale = Vector3.ONE * 0.6
-	_said[who] = l
-	var tw := l.create_tween()
-	tw.tween_property(l, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(2.2)
-	tw.tween_property(l, "modulate:a", 0.0, 0.4)
-	tw.tween_callback(l.queue_free)
+	l.width = SAY_WRAP
+	l.position = Vector3(0, 0, 0.002)
+	root.add_child(l)
+	root.scale = Vector3.ONE * 0.6
+	_said[who] = root
+	var tw := root.create_tween()
+	tw.tween_property(root, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.4)
+	tw.tween_property(pic, "modulate:a", 0.0, 0.35)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(root.queue_free)
+
+
+## The bubble's picture at half size: a parchment box `body` (pixels) with a dark rim and
+## rounded corners, and a tail under it `tail_x` pixels from its middle.
+static func _bubble_pic(body: Vector2, tail_x: float) -> ImageTexture:
+	var w := int(ceil(body.x * 0.5)) + 4
+	var bh := int(ceil(body.y * 0.5)) + 4
+	var h := bh + int(SAY_TAIL * 0.5)
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var fill := Color(0.97, 0.91, 0.76)
+	var rim := Color(0.24, 0.13, 0.06)
+	var r := 11.0
+	var edge := 2.5
+	var tx := w * 0.5 + tail_x * 0.5
+	var tip := Vector2(tx - 6.0, h - 1.0)
+	for y in h:
+		for x in w:
+			var p := Vector2(x + 0.5, y + 0.5)
+			# the box: distance outside a rounded rectangle
+			var q := Vector2(absf(p.x - w * 0.5) - (w * 0.5 - 2.0 - r), absf(p.y - bh * 0.5) - (bh * 0.5 - 2.0 - r))
+			var d := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - r
+			# the tail: a triangle from the box's bottom to the tip
+			var t := 1.0
+			if p.y > bh - 14.0:
+				var k := clampf((p.y - (bh - 8.0)) / (tip.y - (bh - 8.0)), 0.0, 1.0)
+				var cx := lerpf(tx, tip.x, k)
+				var half := lerpf(11.0, 0.0, k)
+				t = absf(p.x - cx) - half
+			var dd := minf(d, t) if p.y > bh - 14.0 else d
+			if dd < 0.5:
+				var a := clampf(0.5 - dd, 0.0, 1.0)
+				var c := rim if dd > -edge else fill
+				img.set_pixel(x, y, Color(c, a))
+	return ImageTexture.create_from_image(img)
 
 
 const KEEPER_LINES := ["Another round?", "Mind the trapdoor, hero.", "We don't serve the living. Usually.",
@@ -2030,12 +2126,10 @@ func poke(id: String) -> void:
 		"cat":
 			var was_awake := _cat_awake > 0.0
 			_cat_awake = 2.6
-			_float_word(_cat_head.global_position + Vector3(0, 0.2, 0), ["mrrp?", "prrr...", "mew!"][randi() % 3] if not was_awake else "HSS!", Color(1.0, 0.9, 0.7), 0.0035, 1.4)
+			say("cat", _cat_head.global_position + Vector3(0, 0.25, 0), ["mrrp?", "prrr...", "mew!"][randi() % 3] if not was_awake else "HSS!")
 		"keeper":
 			_keeper_line = (_keeper_line + 1 + randi() % 2) % KEEPER_LINES.size()
-			# (over him but in toward the room's middle: at the screen's edge the line was cut)
-			var kp := _keeper.global_position
-			say("keeper", Vector3(lerpf(kp.x, global_position.x, 0.5), kp.y + 1.3, kp.z + 0.4), KEEPER_LINES[_keeper_line])
+			say("keeper", _keeper.global_position + Vector3(0, 1.95, 0), KEEPER_LINES[_keeper_line])   # (say() keeps it on screen)
 			Sfx.play("clink", 0.6)
 			var tw := _keeper.create_tween()
 			var r := _keeper.rotation.y
