@@ -3194,9 +3194,12 @@ func title_props() -> Array:
 	add.call("play", _title_play, _title_play.text, floor_line, _title_play_badge)
 	add.call("quick", _title_quick, _title_quick.text, "", null)
 	add.call("start", _title_start, _title_start.text, "", null)
-	add.call("pass", _title_pass_row, "PASS", "", _title_pass_badge)
+	# (19zg, the critics on 19zd: "PASS reads like skip"; its tag was too small to read)
+	add.call("pass", _title_pass_row, "CRYPT\nPASS", "", _title_pass_badge)
 	for e: Dictionary in out:
 		e["look"] = e.id
+		if e.id == "pass" and str(e.tag).begins_with("TRY "):
+			e.tag = str(e.tag).substr(4)   # ("FLOOR 6 FREE")
 		if e.id == "play":
 			# (five critics on 19w: "NEW RUN is the biggest green slab and it throws the saved
 			# run away"; "the second-tap warning is tiny"): beside CONTINUE it is plain oak, and
@@ -3204,9 +3207,13 @@ func title_props() -> Array:
 			if _title_play.has_meta("armed"):
 				e["look"] = "armed"
 				e.text = "ABANDON RUN?"
-				e.sub = "Tap again to start over"
+				e.sub = "Tap again"   # (19zg: short enough to be big; "to start over" made it unreadable)
 			elif _title_continue.visible:
 				e["look"] = "plain"
+				var t := str(e.text)
+				if ": " in t and str(e.sub) == "":   # (19zg: "NEW RUN: FLOOR 3" was a line of small words)
+					e.text = t.get_slice(": ", 0)
+					e.sub = t.get_slice(": ", 1).capitalize()
 	return out
 
 
@@ -3224,6 +3231,7 @@ func title_hatch() -> Rect2:
 ## the doors' unseen buttons), CONTINUE is bigger and NEW RUN smaller.
 var _hatch_gap_a: Control
 var _hatch_gap_b: Control
+var _title_foot: Control
 var _shop_open := false
 const HATCH_GAP := 84.0
 
@@ -3246,7 +3254,7 @@ func _tavern_layout() -> void:
 		want.add_child(_title_pass_row)
 		want.move_child(_title_pass_row, _title_rpad.get_index() if in_row else 0)
 	_title_cont_btn.custom_minimum_size = Vector2(340, 96) if tavern_on else Vector2(300, 86)
-	var row_h := 72.0 if tavern_on and cont else 92.0
+	var row_h := 82.0 if tavern_on and cont else 92.0   # (19zg: 72 with a run saved: "squashed at the bottom edge")
 	for b: Control in [_title_quick, _title_start]:
 		b.custom_minimum_size.y = row_h
 	_title_play.custom_minimum_size.y = row_h
@@ -3255,10 +3263,11 @@ func _tavern_layout() -> void:
 	if not tavern_on:
 		_hatch_gap_a.visible = false
 		_hatch_gap_b.visible = false
+		_title_foot.visible = false
 		_title_shop_row.visible = _shop_open
 		return
 	if cont:
-		_title_play.custom_minimum_size.x = 210.0
+		_title_play.custom_minimum_size.x = 226.0
 	if in_row:
 		_title_rpad.visible = false
 		_title_lpad.visible = not _title_quick.visible
@@ -3268,6 +3277,7 @@ func _tavern_layout() -> void:
 	_title_shop_row.visible = _shop_open and _title_pass_row.get_parent() == _title_shop_row and _title_pass_row.visible
 	_hatch_gap_a.visible = cont
 	_hatch_gap_b.visible = not cont
+	_title_foot.visible = cont   # (the row off the screen's bottom edge)
 
 
 ## A door's tag in the room (UPGRADE, NEW LOOKS, DAILY READY), or "".
@@ -3573,6 +3583,11 @@ func _build_title() -> void:
 	col.add_child(prow)
 	_hatch_gap_b = _hatch_gap()
 	col.add_child(_hatch_gap_b)
+	_title_foot = Control.new()
+	_title_foot.custom_minimum_size = Vector2(0, 26)
+	_title_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_foot.visible = false
+	col.add_child(_title_foot)
 	# Version 342: HEROES, ARMORY and MODES in one row (two rows of big buttons covered the
 	# hero's feet; the Pass moved to the top bar).
 	var heroes := button("HEROES", 21)

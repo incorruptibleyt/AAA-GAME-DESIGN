@@ -2515,7 +2515,7 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	var sl: Label3D = sg.sub
 	sl.text = sub
 	sl.visible = sub != ""
-	sl.pixel_size = minf(ps * 0.62, (w * 0.84) / (30.0 * maxf(1.0, sub.length())))
+	sl.pixel_size = minf(maxf(ps * 0.8, h * 0.26 / 74.0), (w * 0.84) / (30.0 * maxf(1.0, sub.length())))   # (19zg: was ps * 0.62, "Tap again" too small to read under a long main line)
 	sl.position = Vector3(0, -h * 0.3, 0.08)
 	var tg: Label3D = sg.tag
 	tg.text = p.tag
