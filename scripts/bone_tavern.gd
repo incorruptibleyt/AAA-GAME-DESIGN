@@ -28,6 +28,7 @@ const HEAD_FILE := {"K": "", "L": "lich", "C": "cinder_colossus", "S": "sporemot
 ## Each head's size on its plaque, by eye (the sculpts' heads differ a lot in size).
 const HEAD_SIZE := {"K": 0.56, "C": 0.48, "S": 0.46, "M": 0.46, "F": 0.42, "Y": 0.5}
 const HEAD_DEFAULT := 0.52
+const HEAD_REACH := 0.36   # (the lower row: the name plate of the shield above starts at about 0.4)
 const FLAG_BEATEN := 1
 const FLAG_CLEAN := 2   # beaten without taking a hit in the fight
 const FLAG_HEROIC := 4
@@ -993,14 +994,14 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 	# (19ze: fitted to the plate by the words' real width; SPOREMOTHER and FORGEMASTER were cut
 	# at both ends. Big text makes the short names bigger where they fit.)
 	var nw := maxf(_font.get_string_size(name_l.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 48).x, 1.0)
-	name_l.pixel_size = minf(0.0027 * TextSize.scale, 0.6 / nw)
+	_grow(name_l, 0.0027, 0.6 / nw)
 	name_l.modulate = Color(0.16, 0.08, 0.03) if beaten else Color(0.75, 0.68, 0.58)
 	name_l.outline_size = 0
 	name_l.shaded = false
 	name_l.position = Vector3(0, -0.475, 0.09)
 	holder.add_child(name_l)
 	if beaten:
-		var head := _portrait(kind) if Game.low_memory_phone() or "tavernpics" in OS.get_cmdline_user_args() else _head(kind)
+		var head := _portrait(kind) if Game.low_memory_phone() or "tavernpics" in OS.get_cmdline_user_args() else _head(kind, HEAD_REACH if at.y < 3.0 else 0.7)
 		if head:
 			holder.add_child(head)
 	elif goal:
@@ -1095,7 +1096,7 @@ func _goal_text(kind: String) -> String:
 
 ## A boss's sculpted head, cut at the neck: its own sculpt with every bone below the head
 ## squeezed to nothing (so the body vanishes into the plaque) and the head kept full size.
-func _head(kind: String) -> Node3D:
+func _head(kind: String, reach := 0.7) -> Node3D:
 	var path := KingModel.AI if kind == "K" else FoeSculpt.path(str(HEAD_FILE.get(kind, "")))
 	if path == "" or not ResourceLoader.exists(path):
 		return null
@@ -1133,6 +1134,10 @@ func _head(kind: String) -> Node3D:
 	var tall := clampf(top - neck.y, 0.45, 0.9)   # (a raised arm or a tall hat made the Forgemaster's head tiny)
 	var want := float(HEAD_SIZE.get(kind, HEAD_DEFAULT))
 	var s := want / tall
+	# (19zh, five critics on 19zd: the Tyrant's crown rose over the KING name above it) no head
+	# reaches higher than `reach` over its shield's middle: the neck sits at -want*0.42 and the
+	# head stands (top - neck) above it
+	s = minf(s, (reach + want * 0.42) / maxf(top - neck.y, 0.01))
 	root.scale = Vector3.ONE * s
 	# the head's neck (where the squeezed body sits: the hips) at the plaque's lower middle
 	var low := sk.get_bone_global_rest(hips).origin
@@ -1253,6 +1258,8 @@ var _corner_words := {"bar": [], "feats": []}
 
 
 func _process(delta: float) -> void:
+	if TextSize.scale != _grown_at:
+		_regrow()
 	_t += delta
 	var vr := get_viewport().get_visible_rect().size
 	var wide := vr.x > vr.y * 0.75   # (a wide screen sees the whole board: its rows read there)
@@ -1395,7 +1402,7 @@ func _chalk_label(text: String, size: int, col: Color, at: Vector3) -> Label3D:
 	l.text = text
 	l.font = _font
 	l.font_size = size
-	l.pixel_size = 0.0034
+	_grow(l, 0.0034, 0.0034 * 1.1)   # (Big text: a little; the board is only so wide)
 	l.modulate = col
 	l.outline_size = 0
 	l.shaded = false
@@ -1479,9 +1486,9 @@ func _feat_items(cfg: ConfigFile) -> void:
 		var longest := 1.0
 		for wd in name_l.text.split(" "):
 			longest = maxf(longest, _font.get_string_size(wd, HORIZONTAL_ALIGNMENT_CENTER, -1, 40).x)
-		name_l.pixel_size = minf(FEAT_NAME_PX * TextSize.scale, 0.42 / longest)
 		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name_l.width = 0.42 / name_l.pixel_size
+		name_l.set_meta("wrap_w", 0.42)
+		_grow(name_l, FEAT_NAME_PX, 0.42 / longest)
 		name_l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		name_l.line_spacing = -6.0
 		name_l.modulate = Color(1.0, 0.9, 0.65) if won else Color(0.6, 0.52, 0.42)
@@ -1753,6 +1760,34 @@ func poke_feat(id: String) -> void:
 	var tw := p.create_tween()
 	tw.tween_property(p, "scale", Vector3.ONE * 1.3, 0.09).set_ease(Tween.EASE_OUT)
 	tw.tween_property(p, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	# (19zh) a soft gold glow behind the tapped prize while its line is up
+	if is_instance_valid(_feat_glow):
+		_feat_glow.queue_free()
+	var g := Sprite3D.new()
+	g.texture = U.soft_circle()
+	g.modulate = Color(1.0, 0.78, 0.32, 0.0)
+	g.shaded = false
+	g.pixel_size = 0.9 / maxf(float(g.texture.get_width()), 1.0)
+	g.position = Vector3(0, 0.22, -0.1)
+	p.add_child(g)
+	_feat_glow = g
+	var l := OmniLight3D.new()   # (and a warm light on it from the front)
+	l.light_color = Color(1.0, 0.8, 0.45)
+	l.light_energy = 0.0
+	l.omni_range = 0.75
+	l.shadow_enabled = false
+	l.position = Vector3(0, 0.3, 0.35)
+	g.add_child(l)
+	var gt := g.create_tween().set_parallel()
+	gt.tween_property(g, "modulate:a", 1.0, 0.12)
+	gt.tween_property(l, "light_energy", 2.2, 0.12)
+	gt.chain().tween_interval(2.2)
+	gt.chain().tween_property(g, "modulate:a", 0.0, 0.5)
+	gt.tween_property(l, "light_energy", 0.0, 0.5)
+	gt.chain().tween_callback(g.queue_free)
+
+
+var _feat_glow: Sprite3D
 
 
 func _feat_tick(delta: float) -> void:
@@ -2317,6 +2352,34 @@ func place_props(cam: Camera3D, props: Array, hatch := Rect2()) -> void:
 			_arrow.position = (sg.foot as Vector3) + Vector3(-sz.x * 0.5 - 0.35 - 0.15 * absf(sin(_t * 4.0)), sz.y * 0.5, 0.1)
 
 
+## (19zh, five critics on 19zd: "the Big text setting doesn't reach the room's words") the
+## room's small words (shield and Feat names, the Tally, the doors' tags) are `base` pixel size
+## times TextSize.scale, never over `cap`; turning Big text on or off sets them again.
+var _grow_labels: Array = []   # [Label3D, base, cap]
+var _grown_at := -1.0
+
+
+func _grow(l: Label3D, base: float, cap := INF) -> void:
+	_grow_labels.append([l, base, cap])
+	_size_grown(l, base, cap)
+
+
+func _size_grown(l: Label3D, base: float, cap: float) -> void:
+	l.pixel_size = minf(base * TextSize.scale, cap)
+	if l.has_meta("wrap_w"):
+		l.width = float(l.get_meta("wrap_w")) / l.pixel_size
+
+
+func _regrow() -> void:
+	_grown_at = TextSize.scale
+	var keep := []
+	for e: Array in _grow_labels:
+		if is_instance_valid(e[0]):
+			_size_grown(e[0], e[1], e[2])
+			keep.append(e)
+	_grow_labels = keep
+
+
 ## The gold tags (UPGRADE, NEW LOOKS, DAILY READY) over the doors' and notice board's signs.
 func set_door_tags(tags: Dictionary) -> void:
 	for id: String in ["heroes", "armory", "modes"]:
@@ -2340,7 +2403,7 @@ func _tag_label() -> Label3D:
 	var l := Label3D.new()
 	l.font = _font
 	l.font_size = 48
-	l.pixel_size = 0.0032
+	_grow(l, 0.0032)
 	l.modulate = Color(0.16, 0.09, 0.02)
 	l.outline_modulate = Color(1.0, 0.78, 0.25)
 	l.outline_size = 22
@@ -2521,7 +2584,7 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	tg.text = p.tag
 	tg.visible = p.tag != ""
 	# (centred over the top, never wider than the sign: "TRY FLOOR 6 FREE" hung past PASS)
-	tg.pixel_size = minf(clampf(h * 0.0045, 0.0022, 0.0042), (w * 1.05) / (34.0 * maxf(1.0, str(p.tag).length())))
+	tg.pixel_size = minf(clampf(h * 0.0045, 0.0022, 0.0042) * TextSize.scale, (w * 1.05) / (34.0 * maxf(1.0, str(p.tag).length())))
 	tg.position = Vector3(0, h * 0.5 + 0.02, 0.12)
 	return true
 
@@ -2564,6 +2627,27 @@ func poke_plaque(k: String) -> void:
 	var lt := l.create_tween()
 	lt.tween_property(l, "light_energy", 0.0, 0.9).set_delay(0.25)
 	lt.tween_callback(l.queue_free)
+	# (19zh, five critics on 19zd: "a tapped shield shows nothing at the shield, only the line
+	# up top") a gold glow round the tapped shield stays while its line is up
+	if is_instance_valid(_picked):
+		_picked.queue_free()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1.0, 0.8, 0.3, 0.0)
+	_picked = _shield(p, 1.28, 0.01, m)
+	_picked.remove_meta("batch")
+	_picked.position.z = 0.0   # (in front of the wall board, behind the shield)
+	var gt := _picked.create_tween()
+	gt.tween_property(m, "albedo_color:a", 0.95, 0.12)
+	for i in 3:
+		gt.tween_property(m, "albedo_color:a", 0.55, 0.45).set_trans(Tween.TRANS_SINE)
+		gt.tween_property(m, "albedo_color:a", 0.95, 0.45).set_trans(Tween.TRANS_SINE)
+	gt.tween_property(m, "albedo_color:a", 0.0, 0.4)
+	gt.tween_callback(_picked.queue_free)
+
+
+var _picked: MeshInstance3D   # (the tapped shield's glow)
 
 
 ## The way back up for the hero (_tavern_arrive): from down the trapdoor's steps up out of it

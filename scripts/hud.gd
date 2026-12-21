@@ -3162,6 +3162,87 @@ func _make_corners() -> void:
 	_corner_box.add_child(back)
 
 
+## (19zh, five critics on 19zd: "the NEXT line looks like a button but isn't one") in the
+## tavern the gold NEXT line sits on a dark gold-rimmed chip with an arrow, and a tap on it goes
+## where it says: the Armory, the Heroes screen, the Bone Drops, MODES (Curses, the Daily) or
+## down the crypt. A tavern note over it (a tapped shield) is no chip.
+var _goal_chip: Panel
+
+
+func _goal_target() -> String:
+	if not tavern_on or _note_until > 0.0 or _title_goal == null:
+		return ""
+	if not _title_goal.is_visible_in_tree() or _title_goal.text == "":
+		return ""
+	for line in _title_goal.text.split("\n"):
+		if "Armory" in line:
+			return "armory"
+		if "Heroes screen" in line:
+			return "heroes"
+		if "Bone Drop" in line:
+			return "drops"
+		if "Curse" in line or line.begins_with("Daily streak"):
+			return "modes"
+		if line.begins_with("NEXT: beat") or line.begins_with("Today's first run"):
+			return "play"
+	return ""
+
+
+func _place_goal_chip() -> void:
+	var tgt := _goal_target()
+	if _goal_chip == null:
+		if tgt == "":
+			return
+		_make_goal_chip()
+	_goal_chip.visible = tgt != ""
+	if tgt == "":
+		return
+	var ls := _title_goal.label_settings
+	var font: Font = ls.font if ls.font != null else _title_goal.get_theme_font("font")
+	var wide := 0.0
+	for line in _title_goal.text.split("\n"):
+		wide = maxf(wide, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x)
+	var r := _title_goal.get_global_rect()
+	wide = minf(wide, r.size.x)
+	var cx := r.get_center().x
+	var left := cx - wide * 0.5 - 16.0
+	var right := cx + wide * 0.5 + 34.0   # (room for the arrow)
+	var view := get_viewport().get_visible_rect().size.x
+	if right > view - 4.0:
+		left -= right - (view - 4.0)
+		right = view - 4.0
+	var par := (_goal_chip.get_parent() as Control).get_global_rect().position
+	_goal_chip.position = Vector2(maxf(left, 4.0), r.position.y - 4.0) - par
+	_goal_chip.size = Vector2(right - maxf(left, 4.0), r.size.y + 8.0)
+
+
+func _make_goal_chip() -> void:
+	var col := _title_goal.get_parent()
+	var hp := col.get_parent()
+	_goal_chip = Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.04, 0.02, 0.84)
+	sb.border_color = Color(1.0, 0.76, 0.3, 0.9)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(18)
+	_goal_chip.add_theme_stylebox_override("panel", sb)
+	_goal_chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	hp.add_child(_goal_chip)
+	hp.move_child(_goal_chip, col.get_index())   # (behind the words)
+	_goal_chip.draw.connect(func():   # (an arrow at its right end: it goes somewhere)
+		var y := _goal_chip.size.y * 0.5
+		var x := _goal_chip.size.x - 18.0
+		_goal_chip.draw_colored_polygon(PackedVector2Array([Vector2(x + 6.0, y), Vector2(x - 3.0, y - 8.0), Vector2(x - 3.0, y + 8.0)]), Color(1.0, 0.82, 0.42)))
+	_goal_chip.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			var tgt := _goal_target()
+			if tgt == "drops":
+				drops_pressed.emit()
+			elif tgt != "":
+				title_door(tgt)
+			_goal_chip.accept_event())
+
+
 ## Shows corner `side` ("bar", "feats") or, with "", the room's middle and its title again.
 func tavern_corner(side: String) -> void:
 	corner = side
@@ -3171,6 +3252,9 @@ func tavern_corner(side: String) -> void:
 	holder.visible = side == ""
 	_corner_box.visible = side != ""
 	_corner_head.text = {"bar": "THE TALLY", "feats": "FEATS"}.get(side, "")
+	# (19zh, five critics on 19zd: "the corner's name shows twice", here and on the board's own
+	# sign in the room) the room's sign says it; the line about it stays
+	_corner_head.visible = false
 	_corner_note.text = {"bar": "Your records, chalked up by the barkeep.", "feats": "One prize for every Feat you win. Tap one."}.get(side, "")
 
 
@@ -7092,6 +7176,7 @@ func _process(delta: float) -> void:
 			_title_pass_row.z_index = 0 if covers_world() or race_screen.visible else 1
 	_place_title_band()
 	_place_corner_tabs()
+	_place_goal_chip()
 	_place_title_chip()
 	_place_title_daily()
 	# The OPEN BONE DROP buttons glow gently, so a drop waiting isn't missed.
