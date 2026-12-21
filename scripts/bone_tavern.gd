@@ -478,10 +478,12 @@ func _bar() -> void:
 	add_child(cv)
 	_keeper = cv
 	cv.build(Enemy.bones(Art.SKELETON_MINION, 1.5, Color(1.0, 0.7, 0.3)))
+	light_person(cv)
 	# (Dec 21, five critics: "a skull blocks the HEROES door": he works at the bar's end now, by
 	# the Armory side)
 	cv.position = Vector3(-2.35, 0, -2.7)
 	cv.rotation.y = PI + 0.6
+	_pool(cv.position, 1.1)
 	if cv.has_method("set_run_marks"):
 		cv.set_run_marks(false)
 
@@ -1214,11 +1216,70 @@ func _spark(holder: Node3D) -> void:
 	l.look_at(holder.global_position if holder.is_inside_tree() else Vector3.ZERO)
 
 
+## (19zi, five critics on 19zh: "warm pools of light on the resting heroes, cat and barkeep")
+## a soft warm pool on the floor under someone, as if a lamp hung over them: a flat glow (a
+## real light each would pass the phone's per-object light limit on the merged floor).
+func _pool(at: Vector3, size: float) -> MeshInstance3D:
+	if _pool_mat == null:
+		_pool_mat = StandardMaterial3D.new()
+		_pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_pool_mat.albedo_texture = U.soft_circle()
+		_pool_mat.albedo_color = Color(1.0, 0.64, 0.32, 0.55)
+	var q := QuadMesh.new()
+	q.size = Vector2(size * 2.0, size * 2.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = _pool_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.rotation.x = -PI * 0.5
+	mi.position = at + Vector3(0, 0.025, 0)
+	add_child(mi)
+	return mi
+
+
+static var _pool_mat: StandardMaterial3D
+
+
+## (19zi, five critics on 19zh: "a warm key and rim light on the hero and the interactables")
+## the room's people (the hero, the resting heroes, the barkeep, the cat) stand in two lights of
+## their own that touch nothing else: a warm lamp from the room's front and the fire's edge from
+## behind. Directional, so they cost no per-object light places on the floor.
+const PEOPLE_LAYER := 1 << 17
+
+
+func light_person(n: Node) -> void:
+	if n == null:
+		return
+	for gi in n.find_children("*", "GeometryInstance3D", true, false):
+		var g := gi as GeometryInstance3D
+		if g.layers != 0:
+			g.layers |= PEOPLE_LAYER
+
+
+func _people_lights() -> void:
+	var key := DirectionalLight3D.new()
+	key.light_color = Color(1.0, 0.85, 0.64)
+	key.light_energy = 0.8
+	key.light_cull_mask = PEOPLE_LAYER
+	key.shadow_enabled = false
+	key.rotation = Vector3(-0.85, 0.3, 0.0)   # (from the camera's side, down onto their fronts)
+	add_child(key)
+	var edge := DirectionalLight3D.new()
+	edge.light_color = Color(1.0, 0.68, 0.36)
+	edge.light_energy = 1.0
+	edge.light_cull_mask = PEOPLE_LAYER
+	edge.shadow_enabled = false
+	edge.rotation = Vector3(-0.45, PI, 0.0)   # (from the hearth behind them)
+	add_child(edge)
+
+
 func _lights() -> void:
 	# a warm fill from over the bar and the room's middle, so the corners aren't black
 	var fill := OmniLight3D.new()
 	fill.light_color = Color(1.0, 0.72, 0.45)
-	fill.light_energy = 1.0
+	fill.light_energy = 0.75   # (19zi: less of the flat wash, more pools)
 	fill.omni_range = 9.0
 	fill.shadow_enabled = false
 	fill.position = Vector3(0, 4.2, 1.5)
@@ -1241,11 +1302,12 @@ func _lights() -> void:
 	add_child(rim)
 	var front := OmniLight3D.new()   # and the near floor out of the black
 	front.light_color = Color(1.0, 0.8, 0.6)
-	front.light_energy = 0.55
-	front.omni_range = 6.0
+	front.light_energy = 0.85   # (19zi: the bottom of the screen was dead black)
+	front.omni_range = 7.0
 	front.shadow_enabled = false
 	front.position = Vector3(0, 3.0, 3.6)
 	add_child(front)
+	_people_lights()
 
 
 # ---------------------------------------------------------------- alive
@@ -1292,6 +1354,8 @@ func _process(delta: float) -> void:
 
 func _alive() -> void:
 	_make_cat(Vector3(-1.3, 0, BACK + 1.35))   # (on the hearth's left: on its right the hero and the notice board hid it)
+	_pool(Vector3(-1.3, 0, BACK + 1.35), 0.8)
+	light_person(_cat)
 	# cool moonlight in through the window, against the fire's orange
 	var moon := OmniLight3D.new()
 	moon.light_color = Color(0.5, 0.65, 1.0)
@@ -1821,8 +1885,9 @@ func set_guests(defs: Array, for_hero: String) -> void:
 	guests_for = for_hero
 	for g: Dictionary in _guests:
 		if is_instance_valid(g.node):
-			if (g.node as Node).has_meta("cushion"):
-				((g.node as Node).get_meta("cushion") as Node).queue_free()
+			for m in ["cushion", "pool"]:
+				if (g.node as Node).has_meta(m):
+					((g.node as Node).get_meta(m) as Node).queue_free()
 			(g.node as Node).queue_free()
 	_guests.clear()
 	for i in mini(defs.size(), GUEST_SPOTS.size()):
@@ -1832,6 +1897,7 @@ func set_guests(defs: Array, for_hero: String) -> void:
 		v.name = "Guest_" + str(def.id)
 		add_child(v)
 		v.build(Heroes.look(def, true))
+		light_person(v)
 		v.position = sp.at
 		v.rotation.y = sp.rot
 		v.scale = Vector3.ONE * GUEST_SCALE
@@ -1849,12 +1915,15 @@ func set_guests(defs: Array, for_hero: String) -> void:
 			add_child(cu)
 			v.set_meta("cushion", cu)
 			v.position.y += 0.08
+		v.set_meta("pool", _pool(sp.at, 1.15))
 		# (the pedestal's strong edge light made a resting hero glow like a ghost: a faint one)
 		var rim := v._tint_mat as ShaderMaterial
 		if rim and rim.get_shader_parameter("power") != null:
 			var rc: Color = rim.get_shader_parameter("rim")
-			rim.set_shader_parameter("rim", Color(rc, rc.a * 0.3))
-			rim.set_shader_parameter("power", 4.0)
+			# (19zi, the critics on 19zh: "the resting heroes melt into the brown floor") a warm
+			# firelit edge, half the pedestal's
+			rim.set_shader_parameter("rim", Color(1.0, 0.78, 0.5, rc.a * 0.55))
+			rim.set_shader_parameter("power", 3.0)
 		if str(sp.anim).begins_with("Sit_Floor"):
 			# (sat on the floor, a drawn sword pointed at the hero and a crossbow lay in a lap:
 			# their arms are put down beside them, out of sight)
@@ -2260,8 +2329,10 @@ func poke(id: String) -> void:
 ## The env the room asks for (Game applies it while the tavern shows).
 static func dress_env(env: Environment) -> void:
 	env.background_color = Color(0.02, 0.015, 0.01)
-	env.ambient_light_color = Color(0.5, 0.36, 0.26)
-	env.ambient_light_energy = 0.55
+	# (19zi, five critics on 19zh: "one brown-orange value covers everything") the shadows a
+	# cool dusk blue, so the fire, candles and lamps read warm against them
+	env.ambient_light_color = Color(0.36, 0.37, 0.5)
+	env.ambient_light_energy = 0.6
 	env.fog_light_color = Color(0.08, 0.05, 0.03)
 
 

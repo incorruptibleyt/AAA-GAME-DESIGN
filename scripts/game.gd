@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zh"
+const BUILD := "2026-12-19zi"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2238,7 +2238,7 @@ const TAVERN_RISE := 0.45   # (s up the trapdoor's steps)
 const TAVERN_HOP := 0.5   # (s for the hop back over the main sign)   # (metres the hero walks up from the trapdoor, at 3.2 m a second)
 const TAVERN_WALK := 0.45   # (seconds the hero walks toward a door before its screen opens)
 const TAVERN_STEP := 1.5   # (and at most this far)
-const TAVERN_VEIL := 0.3   # (how much of the title's dark veil is left over the room's middle)
+const TAVERN_VEIL := 0.14   # (how much of the title's dark veil is left over the room's middle)
 const TAVERN_HERO_WIDE := 0.2   # (on a 4:5 screen: its logo and buttons leave less room between them)
 const TAVERN_HERO := 0.24   # (the hero at most this share of the screen's height: on a wide screen the camera came so close that the trophy wall stood behind the logo)
 const TAVERN_BACK := 1.2   # (the most a wide screen's camera steps back to show the trophy wall; past it, a step up)
@@ -2517,6 +2517,8 @@ func _tavern_seat_guests() -> void:
 			if h.id != hero.hero_id and Heroes.unlocked(cfg, h.id):
 				defs.append(HeroStyle.dressed(h, HeroStyle.picks(cfg, h.id)))
 	_tavern.set_guests(defs, hero.hero_id)
+	if hero.visual != null:
+		_tavern.light_person(hero.visual)   # (19zi: the room's people lights, on the hero too)
 
 
 ## A resting hero tapped: they become the hero (as picking them on HEROES does); the one who
