@@ -1229,6 +1229,7 @@ func _process(delta: float) -> void:
 	if _crypt_light:
 		_crypt_light.light_energy = 2.2 * (0.8 + 0.2 * sin(_t * 1.6))
 	_cat_tick(delta)
+	_guest_tick(delta)
 	for id: String in ["play", "continue"]:
 		if _signs.has(id):
 			(_signs[id].rim_mat as StandardMaterial3D).emission_energy_multiplier = 0.7 + 0.55 * (0.5 + 0.5 * sin(_t * 3.0))
@@ -1281,7 +1282,7 @@ func _alive() -> void:
 ## them. The best-seen places come first (a narrow phone shows the first two).
 const GUEST_SPOTS := [
 	{"at": Vector3(-1.62, 0, -1.0), "rot": PI + 0.6, "anim": "Sit_Floor_Idle"},          # on the floor left of the hero, by the fire
-	{"at": Vector3(1.42, 0, 0.95), "rot": PI - 0.55, "anim": "Sit_Floor_Idle"},             # on the floor at the foot of the notice board
+	{"at": Vector3(1.25, 0, 1.05), "rot": PI - 0.55, "anim": "Sit_Floor_Idle"},             # on the floor at the foot of the notice board
 	{"at": Vector3(-4.0, 0, -1.55), "rot": -PI * 0.5 - 0.5, "anim": "Idle"},              # back to the bar, facing the room
 	{"at": Vector3(2.62, 0.02, -2.33), "rot": PI * 0.5 + 0.45, "anim": "Sit_Chair_Idle"},  # on a stool at the table behind MODES
 ]
@@ -1327,6 +1328,66 @@ func set_guests(defs: Array, for_hero: String) -> void:
 			a.play(n, 0.0)
 			a.seek(randf() * a.get_animation(n).length, true)
 		_guests.append({"id": str(def.id), "node": v})
+
+
+## (19zb: the resting heroes sat in one loop like dolls) now and then one of them says
+## something to the room, turning a little as they talk; the one at the bar does a move too.
+const GUEST_LINES := {
+	"rogue": ["Anyone seen my other knife?", "Floor six is all traps. Love it.", "I counted the King's teeth. Twice."],
+	"knight": ["A fine night for a rest.", "My shield needs a polish.", "Who left mud on my cape?"],
+	"barbarian": ["Another mug! For the axe!", "I hit one so hard it said sorry.", "Can I pet the cat?"],
+	"mage": ["Shh. I'm reading.", "That fire could use a spell.", "The Archivist owes me a book."],
+	"warden": ["The chain stays on.", "Quiet tonight. Too quiet.", "I've hauled worse up those stairs."],
+}
+var _next_chat := 6.0
+var _last_chatter := ""
+
+func _guest_tick(delta: float) -> void:
+	if _guests.is_empty():
+		return
+	_next_chat -= delta
+	if _next_chat > 0.0:
+		return
+	for k in _said:
+		if is_instance_valid(_said[k]):
+			_next_chat = 1.5
+			return   # (someone is talking already: a little later)
+	_next_chat = randf_range(7.0, 12.0)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var seen := []
+	for i in _guests.size():
+		var v := _guests[i].node as Node3D
+		if not is_instance_valid(v) or _guests[i].id == _last_chatter or cam.is_position_behind(v.global_position):
+			continue
+		var sp := cam.unproject_position(v.global_position + Vector3(0, 0.8, 0))
+		if sp.x > vp.x * 0.06 and sp.x < vp.x * 0.94 and sp.y > vp.y * 0.25 and sp.y < vp.y * 0.8:
+			seen.append(i)
+	if seen.is_empty():
+		return
+	var gi: int = seen[randi() % seen.size()]
+	var g: Dictionary = _guests[gi]
+	var gv := g.node as CharacterVisual
+	_last_chatter = g.id
+	var lines: Array = GUEST_LINES.get(g.id, [])
+	if lines.is_empty():
+		return
+	var standing := not str(GUEST_SPOTS[gi].anim).begins_with("Sit")
+	var head := gv.global_position + Vector3(0, (2.0 if standing else 1.35) * GUEST_SCALE + 0.2, 0)
+	head.x = lerpf(head.x, global_position.x, 0.3)   # (a little in from the screen's edge)
+	say(g.id, head, str(lines[randi() % lines.size()]))
+	Sfx.play("voice", 0.45, float(Heroes.get_hero(g.id).get("voice", 1.0)))
+	var rest := float(GUEST_SPOTS[gi].rot)
+	var tw := gv.create_tween()
+	tw.tween_property(gv, "rotation:y", rest - 0.3, 0.35).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(gv, "scale", Vector3(1.0, 1.05, 1.0) * GUEST_SCALE, 0.15)
+	tw.tween_property(gv, "scale", Vector3.ONE * GUEST_SCALE, 0.2)
+	tw.tween_interval(1.6)
+	tw.tween_property(gv, "rotation:y", rest, 0.5).set_trans(Tween.TRANS_SINE)
+	if standing:
+		gv.emote(["Interact", "Cheer"].slice(randi() % 2, 2))
 
 
 ## The guest hero under a tap, or "".

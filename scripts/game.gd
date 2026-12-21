@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19za"
+const BUILD := "2026-12-19zb"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2486,6 +2486,8 @@ func _tavern_guest(id: String) -> void:
 	if not Heroes.unlocked(cfg, id):
 		return
 	var was := _tavern.guest_pos(id)
+	_tavern_walking = true   # (the camera holds still while the new hero settles)
+	get_tree().create_timer(0.8).timeout.connect(func(): _tavern_walking = false)
 	cfg.set_value(Heroes.SAVE_SECTION, "selected", id)
 	write_save(cfg)
 	_trial_hero = ""
@@ -2494,6 +2496,7 @@ func _tavern_guest(id: String) -> void:
 	if was != Vector3.INF:
 		Fx.magic(was + Vector3(0, 0.7, 0), Heroes.get_hero(id).bolt_color, 18)
 	if _swap_hero(id):
+		hero.rotation.y = PI + LOBBY_TURN   # (a new hero stood back to us for a moment, then turned)
 		Fx.magic(hero.center(), hero.bolt_color, 30)
 		_tavern_hero_poke.call_deferred()
 
@@ -3810,6 +3813,11 @@ func _place_camera() -> void:
 		# the crypt, so the room's signs stay over their buttons)
 		if _tavern != null:
 			if _tavern_walking and _tavern_cam != Vector3.INF:
+				lpos = _tavern_cam
+			elif _tavern_cam != Vector3.INF and _tavern_cam.distance_to(lpos) < 3.0:
+				# (19zb: a hero swapped in the room framed for a few frames before their pose
+				# settled, and the whole room jumped: the camera glides to its place instead)
+				_tavern_cam = _tavern_cam.lerp(lpos, minf(1.0, get_process_delta_time() * 5.0))
 				lpos = _tavern_cam
 			else:
 				_tavern_cam = lpos
