@@ -175,7 +175,7 @@ func _batch() -> void:
 	for n in find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var m := mi.mesh
-		if not (m is BoxMesh or m is CylinderMesh or m is TorusMesh or m is SphereMesh) or mi.material_override == null or not mi.is_visible_in_tree():
+		if not (m is BoxMesh or m is CylinderMesh or m is TorusMesh or m is SphereMesh or mi.has_meta("batch")) or mi.material_override == null or not mi.is_visible_in_tree():
 			continue
 		if mi.material_override is StandardMaterial3D and (mi.material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 			continue
@@ -889,12 +889,34 @@ func _trophy_wall(cfg: ConfigFile, fresh: Array) -> void:
 	_box(Vector3(5.5, 2.0, 0.06), Vector3(0, 3.0, z + 0.03), _mat("panel"))
 	_box(Vector3(5.7, 0.14, 0.12), Vector3(0, 4.0, z + 0.06), _mat("beam"))
 	_box(Vector3(5.7, 0.14, 0.12), Vector3(0, 2.0, z + 0.06), _mat("beam"))
+	var goals := 0   # (only the next three empty places ask "?"; twelve looked unfinished)
 	for i in TROPHIES.size():
 		var k: String = TROPHIES[i]
 		var row := i / 6
 		var col := i % 6
-		var p := _plaque(k, flags(cfg, k), str(cfg.get_value(SECTION, "by_" + k, "")), Vector3(-2.2 + col * 0.88, 3.48 - row * 0.94, z + 0.07), k in fresh)
+		var f := flags(cfg, k)
+		var goal := f & FLAG_BEATEN == 0 and goals < 3
+		if goal:
+			goals += 1
+		var p := _plaque(k, f, str(cfg.get_value(SECTION, "by_" + k, "")), Vector3(-2.2 + col * 0.88, 3.48 - row * 0.94, z + 0.07), k in fresh, goal)
 		_plaques[k] = p
+	# (five critics: "one flat orange light", "picture lamps over the wall"): two brass hooded
+	# lamps on the top beam pour warm pools down over the shields; the gaps between stay dim
+	var brass := U.mat(Color(0.7, 0.52, 0.26), 0.35)
+	for x in [-1.32, 1.32]:
+		_box(Vector3(0.05, 0.05, 0.3), Vector3(x, 4.07, z + 0.24), brass)
+		_box(Vector3(1.1, 0.07, 0.14), Vector3(x, 4.07, z + 0.42), brass, Vector3(-0.5, 0, 0))
+		_box(Vector3(1.0, 0.025, 0.04), Vector3(x, 4.02, z + 0.44), U.mat(Color(1.0, 0.86, 0.55), 0.5, 3.0))
+		var l := SpotLight3D.new()
+		l.light_color = Color(1.0, 0.82, 0.55)
+		l.light_energy = 2.2
+		l.spot_range = 3.2
+		l.spot_angle = 42.0
+		l.spot_attenuation = 0.8
+		l.shadow_enabled = false
+		var lp := Vector3(x, 4.15, z + 0.75)
+		l.transform = Transform3D(Basis.looking_at(Vector3(x, 2.75, z) - lp, Vector3.UP), lp)
+		add_child(l)
 
 
 const CHIMNEY_DEEP := 0.55
@@ -914,7 +936,7 @@ func wall_rect(cam: Camera3D) -> Rect2:
 	return r
 
 
-func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool) -> Node3D:
+func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal := true) -> Node3D:
 	var holder := Node3D.new()
 	holder.position = at
 	holder.name = "Plaque_" + kind
@@ -922,48 +944,36 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool) -> Node
 	var beaten := f & FLAG_BEATEN != 0
 	var clean := f & FLAG_CLEAN != 0
 	var heroic := f & FLAG_HEROIC != 0
-	var wood := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.3
-	cm.bottom_radius = 0.3
-	cm.height = 0.06
-	cm.radial_segments = 24
-	wood.mesh = cm
-	wood.material_override = _mat("table") if beaten else _mat("beam")
-	wood.rotation.x = PI * 0.5
-	wood.scale = Vector3(1.0, 1.0, 1.12)
-	wood.position = Vector3(0, 0, 0.03)
-	holder.add_child(wood)
-	var rim := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.28
-	tm.outer_radius = 0.33
-	tm.rings = 24
-	tm.ring_segments = 6
-	rim.mesh = tm
-	var rim_col := Color(1.0, 0.78, 0.3) if clean else Color(0.55, 0.4, 0.25)
-	rim.material_override = U.mat(rim_col, 0.35, 0.9 if clean else 0.0)
-	rim.rotation.x = PI * 0.5
-	rim.scale = Vector3(1.0, 1.0, 1.12)
-	rim.position = Vector3(0, 0, 0.06)
-	holder.add_child(rim)
-	if heroic:
-		var hg := MeshInstance3D.new()
-		var ht := TorusMesh.new()
-		ht.inner_radius = 0.33
-		ht.outer_radius = 0.37
-		ht.rings = 24
-		ht.ring_segments = 4
-		hg.mesh = ht
-		hg.material_override = U.mat(Color(0.75, 0.35, 1.0), 0.4, 2.2)
-		hg.rotation.x = PI * 0.5
-		hg.scale = Vector3(1.0, 1.0, 1.12)
-		hg.position = Vector3(0, 0, 0.05)
-		holder.add_child(hg)
-	# the brass nameplate under it
+	# (five critics on 19x/19w: "flat ovals that look like stickers"; "extrude the plaques into
+	# shield-shaped mounts"): a carved oak shield on a wider backing board, gold-edged for a win
+	# without a hit, with a purple edge outside it for a Heroic one. An empty place that is not
+	# one of the next goals is a bare iron hook and a paler patch of wall, waiting.
+	if not beaten and not goal:
+		_hbox(holder, Vector3(0.05, 0.05, 0.06), Vector3(0, 0.22, 0.03), U.mat(Color(0.22, 0.2, 0.2), 0.5))
+		_hbox(holder, Vector3(0.025, 0.09, 0.025), Vector3(0, 0.17, 0.06), U.mat(Color(0.22, 0.2, 0.2), 0.5))
+		var ghost := _shield(holder, 1.0, 0.01, U.mat(Color(0.14, 0.085, 0.055), 1.0))
+		ghost.position.z = 0.005
+		holder.set_meta("hook", true)
+	else:
+		# (the room's own wood vanished into the plank wall: a near-black walnut face on an iron
+		# rim reads at a glance, gold rim for no-hit, purple outside it for Heroic)
+		var rim := U.mat(Color(0.42, 0.4, 0.38), 0.45)
+		if clean:
+			rim = U.mat(Color(0.95, 0.72, 0.3), 0.3, 0.18)
+		elif not beaten:
+			rim = U.mat(Color(0.25, 0.23, 0.22), 0.6)
+		var back := _shield(holder, 1.12, 0.05, rim)
+		back.position.z = 0.0
+		if heroic:
+			var hg := _shield(holder, 1.22, 0.04, U.mat(Color(0.62, 0.3, 0.9), 0.4, 0.6))
+			hg.position.z = -0.01
+		var face := _shield(holder, 1.0, 0.07, U.mat(Color(0.13, 0.065, 0.04), 0.7) if beaten else U.mat(Color(0.09, 0.065, 0.05), 0.9))
+		face.position.z = 0.03
 	# (Dec 21, five critics: the new trophy's ring covered its name, and names were ~6 px: the
 	# plate sits under the rim now, wider, with bigger letters)
 	_hbox(holder, Vector3(0.76, 0.13, 0.03), Vector3(0, -0.475, 0.07), U.mat(Color(0.72, 0.55, 0.28) if beaten else Color(0.3, 0.25, 0.2), 0.4))
+	for sx in [-0.33, 0.33]:   # (two brass pins)
+		_hbox(holder, Vector3(0.025, 0.025, 0.02), Vector3(sx, -0.475, 0.09), U.mat(Color(0.9, 0.72, 0.4), 0.3))
 	var name_l := Label3D.new()
 	var title := DoorHall.boss_title(kind)
 	name_l.text = (title.get_slice(" ", title.get_slice_count(" ") - 1) if beaten else _goal_text(kind)).to_upper()
@@ -979,7 +989,7 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool) -> Node
 		var head := _portrait(kind) if Game.low_memory_phone() or "tavernpics" in OS.get_cmdline_user_args() else _head(kind)
 		if head:
 			holder.add_child(head)
-	else:
+	elif goal:
 		var q := Label3D.new()
 		q.text = "?"
 		q.font = _font
@@ -994,6 +1004,72 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool) -> Node
 		_new_spark = holder
 		_spark(holder)
 	return holder
+
+
+static var _shield_mesh: ArrayMesh
+
+## A heater shield's outline, extruded `deep` (front face, sides, back): the trophy mounts.
+func _shield(parent: Node3D, k: float, deep: float, mat: Material) -> MeshInstance3D:
+	if _shield_mesh == null:
+		var pts := PackedVector2Array()
+		pts.append(Vector2(-0.31, 0.29))
+		pts.append(Vector2(-0.27, 0.345))
+		pts.append(Vector2(0.0, 0.32))
+		pts.append(Vector2(0.27, 0.345))
+		pts.append(Vector2(0.31, 0.29))
+		var n := 8
+		for i in n + 1:   # (the right side curving down to the point)
+			var t := float(i) / n
+			var a := Vector2(0.31, 0.0)
+			var c := Vector2(0.3, -0.27)
+			var b := Vector2(0.0, -0.385)
+			pts.append(a.lerp(c, t).lerp(c.lerp(b, t), t))
+		for i in range(n - 1, -1, -1):
+			var t := float(i) / n
+			var a := Vector2(-0.31, 0.0)
+			var c := Vector2(-0.3, -0.27)
+			var b := Vector2(0.0, -0.385)
+			pts.append(a.lerp(c, t).lerp(c.lerp(b, t), t))
+		var tris := Geometry2D.triangulate_polygon(pts)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# (Godot draws clockwise faces: each triangle is put in the order that faces its normal)
+		var tri := func(a: Vector3, b: Vector3, c: Vector3, nn: Vector3) -> void:
+			var order := [a, b, c] if (b - a).cross(c - a).dot(nn) < 0.0 else [a, c, b]
+			for v: Vector3 in order:
+				st.set_normal(nn)
+				st.add_vertex(v)
+		for z in [0.5, -0.5]:
+			for i in range(0, tris.size(), 3):
+				var pa := pts[tris[i]]
+				var pb := pts[tris[i + 1]]
+				var pc := pts[tris[i + 2]]
+				tri.call(Vector3(pa.x, pa.y, z), Vector3(pb.x, pb.y, z), Vector3(pc.x, pc.y, z), Vector3(0, 0, signf(z)))
+		var mid := Vector2.ZERO
+		for p in pts:
+			mid += p
+		mid /= pts.size()
+		for i in pts.size():
+			var p0 := pts[i]
+			var p1 := pts[(i + 1) % pts.size()]
+			var e := p1 - p0
+			var nn := Vector3(e.y, -e.x, 0).normalized()
+			if Vector2(nn.x, nn.y).dot((p0 + p1) * 0.5 - mid) < 0.0:
+				nn = -nn
+			var q0 := Vector3(p0.x, p0.y, 0.5)
+			var q1 := Vector3(p1.x, p1.y, 0.5)
+			var q2 := Vector3(p1.x, p1.y, -0.5)
+			var q3 := Vector3(p0.x, p0.y, -0.5)
+			tri.call(q0, q1, q2, nn)
+			tri.call(q0, q2, q3, nn)
+		_shield_mesh = st.commit()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _shield_mesh
+	mi.material_override = mat
+	mi.scale = Vector3(k, k, deep)
+	mi.set_meta("batch", true)
+	parent.add_child(mi)
+	return mi
 
 
 func _goal_text(kind: String) -> String:

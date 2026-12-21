@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19y"
+const BUILD := "2026-12-19z"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2430,9 +2430,15 @@ func _tavern_tapped(pos: Vector2) -> void:
 		var title := DoorHall.boss_title(k)
 		if f & BoneTavern.FLAG_BEATEN:
 			var by := str(cfg.get_value(BoneTavern.SECTION, "by_" + k, ""))
-			var line := title + (", slain by " + Heroes.hero_name(Heroes.get_hero(by)) if by != "" and not Heroes.get_hero(by).is_empty() else "")
+			# (five critics: "tapping a trophy should tell me more"): where, who, and how
+			var i := BoneTavern.TROPHIES.find(k)
+			var line := title + (" · floor %d" % (i + 1) if i >= 0 and i < 10 else " · event")
+			if by != "" and not Heroes.get_hero(by).is_empty():
+				line += " · slain by " + Heroes.hero_name(Heroes.get_hero(by))
 			if f & BoneTavern.FLAG_CLEAN:
-				line += " (gold: no hit)"
+				line += " · gold rim: no hit"
+			if f & BoneTavern.FLAG_HEROIC:
+				line += " · Heroic"
 			hud.title_note(line, 3.0)
 		else:
 			var i := BoneTavern.TROPHIES.find(k)

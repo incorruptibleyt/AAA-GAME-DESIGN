@@ -3232,7 +3232,9 @@ func _build_title() -> void:
 	# Sound, screen shake, vibration and reports can be set before the first run too.
 	# Version 342 (visual review fix 6): a gear, not a word, so the top bar has room for the
 	# Crypt Pass and the middle of the screen stays the hero's.
-	var settings := button(" ", 18)
+	# (Dec 21, five critics on 19w: "the top bar is four styles"): the gear is gold like
+	# REWARDS beside it, and the coins sit on a dark plate with the same gold rim
+	var settings := button(" ", 18, Color(0.3, 0.2, 0.06, 0.97), GOLD)
 	settings.custom_minimum_size = Vector2(66, 66)
 	settings.position = Vector2(20, 20)
 	settings.draw.connect(func(): _draw_gear(settings))
@@ -3279,7 +3281,24 @@ func _build_title() -> void:
 	top.offset_top = 30
 	top.add_theme_constant_override("separation", 10)
 	holder.add_child(top)
-	_title_coins = coin_row(24, top)
+	var coin_end := HBoxContainer.new()
+	coin_end.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin_end.alignment = BoxContainer.ALIGNMENT_END
+	top.add_child(coin_end)
+	var coin_plate := PanelContainer.new()
+	coin_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cp := StyleBoxFlat.new()
+	cp.bg_color = Color(0.12, 0.08, 0.04, 0.88)
+	cp.border_color = GOLD.darkened(0.15)
+	cp.set_border_width_all(3)
+	cp.set_corner_radius_all(18)
+	cp.content_margin_left = 14
+	cp.content_margin_right = 16
+	cp.content_margin_top = 6
+	cp.content_margin_bottom = 6
+	coin_plate.add_theme_stylebox_override("panel", cp)
+	coin_end.add_child(coin_plate)
+	_title_coins = coin_row(24, coin_plate)
 	(_title_coins.get_parent() as HBoxContainer).alignment = BoxContainer.ALIGNMENT_END
 	# Version 623 (12-critic review of 609, fix 4: "a dev 'Build 2026-12-03zo' string shows
 	# on every title: it reads as a menu, not key art"): the build line is in Settings now,
@@ -9727,7 +9746,7 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	# Version 520: 28, not 8, with the strip, so it clears the build line under the coins.
 	# Version 623: the event is in the top row and the build line in Settings, so the logo
 	# sits just under the top row, and the hero has the room.
-	_title_gap.custom_minimum_size.y = 12.0
+	_title_gap.custom_minimum_size.y = 2.0   # (19z: the coins' plate is 12 taller)
 	_continue_where.text = where
 	_title_spacer.visible = not _title_continue.visible
 	_title_play.text = "NEW RUN" if _title_continue.visible else "PLAY"
@@ -9840,7 +9859,7 @@ func _place_title_daily() -> void:
 	var want := Hud.logo_size() * lk
 	if _title_logo.custom_minimum_size.distance_to(want) > 0.5:
 		_title_logo.custom_minimum_size = want
-	var off := title_wall.has_area() and tile.grow(-4.0).intersects(title_wall)
+	var off := title_wall.has_area() and tile.intersects(title_wall.grow(8.0))   # (19z: a margin, it touched the King)
 	if off != _daily_off_wall:
 		_daily_off_wall = off
 		refresh_title_daily()
