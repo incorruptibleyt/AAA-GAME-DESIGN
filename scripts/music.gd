@@ -11,6 +11,9 @@ extends Node
 ## about 30 MB, on a Nokia G310 that Android closes when it runs short).
 const TRACKS := {
 	"title": ["res://audio/music/bc_title.ogg"],
+	# The Bone Tavern (Dec 2026): the title's room. The tune as an inn band plays it: a fiddle
+	# and a tin whistle, an accordion, a nylon guitar, an upright bass and a hand drum.
+	"tavern": ["res://audio/music/bc_tavern.ogg"],
 	"crypt": ["res://audio/music/bc_crypt.ogg", "res://audio/music/bc_crypt_fight.ogg"],
 	"ice": ["res://audio/music/bc_ice.ogg", "res://audio/music/bc_ice_fight.ogg"],
 	"ember": ["res://audio/music/bc_ember.ogg", "res://audio/music/bc_ember_fight.ogg"],
@@ -75,7 +78,7 @@ var _fight := 0.0
 ## "dungeon" plays the current floor's track, "boss" the boss theme, "title" the title theme.
 static func play(track: String) -> void:
 	if _instance:
-		_instance._play_list(track if track in ["boss", "title", "moon", "queen", "frost", "krampus"] else THEMES[Floors.index(Game.floor_num) % THEMES.size()])
+		_instance._play_list(track if track in ["boss", "title", "tavern", "moon", "queen", "frost", "krampus"] else THEMES[Floors.index(Game.floor_num) % THEMES.size()])
 
 
 static func set_enabled(on: bool) -> void:

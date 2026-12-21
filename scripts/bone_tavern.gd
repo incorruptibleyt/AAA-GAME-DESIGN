@@ -158,8 +158,11 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 	_bar()
 	_furniture()
 	_trophy_wall(cfg, fresh)
+	_chalkboard(cfg)
+	_feat_cabinet()
 	_lights()
 	_batch()
+	_feat_items(cfg)   # (not merged: each answers a tap)
 	# (not merged: they move to wherever PLAY is on this screen, place_props)
 	_trapdoor()
 	_floor_round_hole()
@@ -859,7 +862,7 @@ func _furniture() -> void:
 	_table(Vector3(3.6, 0, 1.0))
 	_prop("barrel_large", Vector3(-3.6, 0, BACK + 1.0), 0.95, 0.5)
 	_prop("barrel_small", Vector3(-3.1, 0, BACK + 1.4), 0.6, 0.2)
-	_prop("crates_stacked", Vector3(4.2, 0, -1.6), 1.0, 0.2)
+	_prop("crates_stacked", Vector3(5.3, 0, -0.6), 1.0, 0.2)   # (19zc: out of the way of the Feats cabinet)
 	_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
 	_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
 
@@ -1230,6 +1233,7 @@ func _process(delta: float) -> void:
 		_crypt_light.light_energy = 2.2 * (0.8 + 0.2 * sin(_t * 1.6))
 	_cat_tick(delta)
 	_guest_tick(delta)
+	_feat_tick(delta)
 	for id: String in ["play", "continue"]:
 		if _signs.has(id):
 			(_signs[id].rim_mat as StandardMaterial3D).emission_energy_multiplier = 0.7 + 0.55 * (0.5 + 0.5 * sin(_t * 3.0))
@@ -1273,6 +1277,265 @@ func _alive() -> void:
 	dust.position = Vector3(0, 1.9, -2.3)
 	dust.visibility_aabb = AABB(Vector3(-4, -2, -3), Vector3(8, 4, 6))
 	add_child(dust)
+
+
+# ---------------------------------------------------------------- corners (step 3)
+# The phone's picture is the room's middle; its two back corners are a look away (game.gd
+# _tavern_look): the bar's corner with the chalkboard of the player's records, and the
+# Feats cabinet's, one prize on its shelves for each Feat won.
+
+const CHALK_AT := Vector3(-3.98, 2.48, BACK + 0.27)   # (hung in front of the wall's two posts)
+const CABINET_AT := Vector3(4.45, 0.0, BACK + 0.56)   # (in front of the wall's two posts)
+const CABINET_W := 2.4
+const CABINET_H := 2.75
+const FEAT_COLS := 5
+## A Feat's prize, by the kind of look it gives: a glass orb for a glow, a crystal for an
+## aura, a folded banner for an outfit, a crown cushion for a headwear.
+const FEAT_KIND_COL := {"glow": Color(0.35, 0.9, 1.0), "aura": Color(0.75, 0.45, 1.0), "outfit": Color(0.95, 0.35, 0.3), "head": Color(1.0, 0.8, 0.3)}
+var _feats := {}   # feat id -> its holder
+
+
+## Where the camera stands to look at a corner: back from the corner's middle along a slant
+## into the room, as far as it takes for the whole of it to fit a screen of `aspect` (width
+## over height) at `fov` degrees, with room left at the top and bottom for the words and BACK.
+const VIEW_FOV := 55.0
+
+func view_pose(side: String, aspect: float) -> Transform3D:
+	var bar := side == "bar"
+	var at := CHALK_AT + Vector3(0.15, -0.05, 0) if bar else CABINET_AT + Vector3(0, CABINET_H * 0.52, 0)
+	var size := Vector2(1.9, 1.4) if bar else Vector2(2.9, 3.2)
+	var dir := (Vector3(0.32, 0.18, 1.0) if bar else Vector3(-0.12, 0.38, 1.0)).normalized()
+	var tv := tan(deg_to_rad(VIEW_FOV * 0.5))
+	var d := maxf(size.x * 0.5 / (tv * aspect), size.y * 0.5 / (tv * 0.68))
+	var from := at + dir * d
+	from.y -= d * tv * 0.05   # (the corner a little above the middle: BACK sits low)
+	return global_transform * Transform3D(Basis.looking_at(at - from, Vector3.UP), from)
+
+
+func _chalkboard(cfg: ConfigFile) -> void:
+	var frame := _mat("beam")
+	_box(Vector3(1.62, 1.22, 0.05), CHALK_AT + Vector3(0, 0, -0.01), frame)
+	_box(Vector3(1.5, 1.1, 0.04), CHALK_AT + Vector3(0, 0, 0.01), U.mat(Color(0.07, 0.1, 0.08), 0.95))
+	_box(Vector3(1.6, 0.05, 0.12), CHALK_AT + Vector3(0, -0.62, 0.05), frame)   # (the chalk ledge)
+	_box(Vector3(0.12, 0.03, 0.03), CHALK_AT + Vector3(0.45, -0.585, 0.07), U.mat(Color(0.92, 0.92, 0.88), 0.9))
+	var played := Game.record(cfg, "runs") > 0 or int(cfg.get_value("stats", "wins", 0)) > 0
+	var combo := Game.record_best(cfg, "best_combo")
+	var rows := [
+		["DEEPEST FLOOR", str(int(cfg.get_value("stats", "best_floor", 1))) if played else "-"],
+		["BEST SCORE", Hud.thousands(int(cfg.get_value("stats", "best_score", 0)))],
+		["BOSSES SLAIN", Hud.thousands(int(cfg.get_value("stats", "wins", 0)))],
+		["SKELETONS", Hud.thousands(roundi(Game.record(cfg, "kills")))],
+		["KILLS IN A ROW", Hud.thousands(combo) if combo > 0 else "-"],
+		["RUNS", Hud.thousands(maxi(roundi(Game.record(cfg, "runs")), int(cfg.get_value("stats", "wins", 0))))],
+	]
+	var chalk := Color(0.93, 0.93, 0.86, 0.92)
+	var head := _chalk_label("THE TALLY", 54, chalk, CHALK_AT + Vector3(0, 0.4, 0.04))
+	head.modulate = Color(1.0, 0.86, 0.55, 0.95)
+	_box(Vector3(0.9, 0.012, 0.01), CHALK_AT + Vector3(0, 0.3, 0.035), U.mat(Color(0.85, 0.85, 0.8), 0.9))
+	for i in rows.size():
+		var y := 0.18 - i * 0.145
+		var l := _chalk_label(str(rows[i][0]), 34, chalk, CHALK_AT + Vector3(-0.66, y, 0.04))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var v := _chalk_label(str(rows[i][1]), 38, Color(1.0, 1.0, 0.95), CHALK_AT + Vector3(0.66, y, 0.04))
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+func _chalk_label(text: String, size: int, col: Color, at: Vector3) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font = _font
+	l.font_size = size
+	l.pixel_size = 0.0034
+	l.modulate = col
+	l.outline_size = 0
+	l.shaded = false
+	l.double_sided = false
+	l.position = at
+	add_child(l)
+	return l
+
+
+## A tall oak cabinet against the back wall, right of the HEROES door: four shelves of five.
+func _feat_cabinet() -> void:
+	var oak := _mat("table")
+	var beam := _mat("beam")
+	var c := CABINET_AT
+	var w := CABINET_W
+	var h := CABINET_H
+	_box(Vector3(w, h, 0.04), c + Vector3(0, h * 0.5, -0.26), _mat("panel"))   # back
+	for sx in [-1.0, 1.0]:
+		_box(Vector3(0.09, h, 0.56), c + Vector3(sx * (w * 0.5 - 0.045), h * 0.5, 0.0), beam)
+	_box(Vector3(w + 0.16, 0.12, 0.64), c + Vector3(0, h + 0.06, 0.0), beam)   # crown
+	_box(Vector3(w + 0.1, 0.16, 0.6), c + Vector3(0, 0.08, 0.0), beam)        # plinth
+	for r in 4:
+		_box(Vector3(w - 0.1, 0.05, 0.5), c + Vector3(0, _shelf_y(r), 0.0), oak)
+	var brass := U.mat(Color(0.7, 0.52, 0.26), 0.35)
+	_box(Vector3(w * 0.5, 0.07, 0.025), c + Vector3(0, h + 0.2, 0.3), brass)
+	var title := Label3D.new()
+	title.text = "FEATS"
+	title.font = _font
+	title.font_size = 64
+	title.pixel_size = 0.0042
+	title.modulate = Color(1.0, 0.86, 0.5)
+	title.outline_modulate = Color(0.12, 0.06, 0.02)
+	title.outline_size = 12
+	title.shaded = false
+	title.position = c + Vector3(0, h + 0.2, 0.33)
+	add_child(title)
+	# a warm lamp inside, over the top shelf
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.8, 0.5)
+	l.light_energy = 1.4
+	l.omni_range = 2.6
+	l.shadow_enabled = false
+	l.position = c + Vector3(0, h - 0.2, 0.55)
+	add_child(l)
+
+
+static func _shelf_y(row: int) -> float:
+	return 0.32 + row * 0.6
+
+
+func _feat_items(cfg: ConfigFile) -> void:
+	for i in Feats.LIST.size():
+		var f: Dictionary = Feats.LIST[i]
+		var row := 3 - i / FEAT_COLS   # (the first Feats on the top shelf, at eye height)
+		var col := i % FEAT_COLS
+		var at := CABINET_AT + Vector3((col - (FEAT_COLS - 1) * 0.5) * 0.44, _shelf_y(row) + 0.025, 0.02)
+		var holder := Node3D.new()
+		holder.name = "Feat_" + str(f.id)
+		holder.position = at
+		add_child(holder)
+		_feats[f.id] = holder
+		var won := Feats.done(cfg, f.id)
+		var kind := str((f.look as Array)[0])
+		var col_k: Color = FEAT_KIND_COL.get(kind, Color(1, 0.8, 0.3))
+		if won:
+			_feat_prize(holder, kind, col_k)
+		else:
+			var stand := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.09
+			cm.bottom_radius = 0.11
+			cm.height = 0.04
+			stand.mesh = cm
+			stand.material_override = U.mat(Color(0.16, 0.11, 0.07), 0.9)
+			stand.position.y = 0.02
+			holder.add_child(stand)
+		var name_l := Label3D.new()
+		name_l.text = str(f.name).to_upper()
+		name_l.font = _font
+		name_l.font_size = 40
+		name_l.pixel_size = minf(0.0024, 0.4 / (24.0 * maxf(name_l.text.length(), 1.0)))
+		name_l.modulate = Color(1.0, 0.9, 0.65) if won else Color(0.6, 0.52, 0.42)
+		name_l.outline_modulate = Color(0.1, 0.05, 0.02)
+		name_l.outline_size = 8
+		name_l.shaded = false
+		name_l.position = Vector3(0, -0.06, 0.27)
+		holder.add_child(name_l)
+		if not won:
+			var q := Label3D.new()
+			q.text = "?"
+			q.font = _font
+			q.font_size = 64
+			q.pixel_size = 0.0035
+			q.modulate = Color(0.55, 0.45, 0.35, 0.7)
+			q.shaded = false
+			q.position = Vector3(0, 0.2, 0.05)
+			holder.add_child(q)
+
+
+## One won Feat's prize on a little gold stand.
+func _feat_prize(holder: Node3D, kind: String, c: Color) -> void:
+	var gold := U.mat(Color(0.95, 0.72, 0.3), 0.3, 0.12)
+	var glow := U.mat(c, 0.25, 1.6)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cyl := func(r0: float, r1: float, hh: float, y: float) -> void:
+		var cm := CylinderMesh.new()
+		cm.top_radius = r1
+		cm.bottom_radius = r0
+		cm.height = hh
+		cm.radial_segments = 14
+		cm.rings = 1
+		st.append_from(cm, 0, Transform3D(Basis(), Vector3(0, y + hh * 0.5, 0)))
+	cyl.call(0.11, 0.09, 0.04, 0.0)   # the stand
+	cyl.call(0.025, 0.025, 0.08, 0.04)
+	var stand := MeshInstance3D.new()
+	var piece := MeshInstance3D.new()
+	match kind:
+		"glow":   # a glass orb in a gold cup
+			cyl.call(0.05, 0.08, 0.05, 0.12)
+			var sm := SphereMesh.new()
+			sm.radius = 0.1
+			sm.height = 0.2
+			piece.mesh = sm
+			piece.position.y = 0.25
+		"aura":   # a standing crystal
+			var pm := PrismMesh.new()
+			pm.size = Vector3(0.14, 0.26, 0.14)
+			piece.mesh = pm
+			piece.position.y = 0.25
+			piece.rotation.y = 0.6
+		"outfit":   # a folded banner on a little gold rod
+			cyl.call(0.012, 0.012, 0.3, 0.12)
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.2, 0.2, 0.02)
+			piece.mesh = bm
+			piece.position = Vector3(0.1, 0.3, 0)
+		_:   # headwear: a small gold crown on a cushion
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.08
+			cm.bottom_radius = 0.1
+			cm.height = 0.06
+			piece.mesh = cm
+			piece.position.y = 0.15
+			for k in 5:
+				var a := TAU * k / 5.0
+				var pm := PrismMesh.new()
+				pm.size = Vector3(0.04, 0.08, 0.02)
+				st.append_from(pm, 0, Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.075, 0.22, sin(a) * 0.075)))
+			cyl.call(0.08, 0.08, 0.035, 0.18)
+	stand.mesh = st.commit()
+	stand.material_override = gold
+	holder.add_child(stand)
+	piece.material_override = glow if kind != "head" else U.mat(c.darkened(0.45), 0.8)
+	holder.add_child(piece)
+	if kind != "head":
+		piece.set_meta("spin", true)
+
+
+## The Feat on the shelf under a tap, or "".
+func feat_at(cam: Camera3D, pos: Vector2) -> String:
+	var best := ""
+	var best_d := INF
+	for id: String in _feats:
+		var c := (_feats[id] as Node3D).global_position + Vector3(0, 0.2, 0)
+		if cam.is_position_behind(c):
+			continue
+		var sp := cam.unproject_position(c)
+		var r := maxf(cam.unproject_position(c + cam.global_transform.basis.x * 0.2).distance_to(sp), 20.0)
+		var d := sp.distance_to(pos)
+		if d < r and d < best_d:
+			best_d = d
+			best = id
+	return best
+
+
+func poke_feat(id: String) -> void:
+	var p: Node3D = _feats.get(id)
+	if p == null:
+		return
+	var tw := p.create_tween()
+	tw.tween_property(p, "scale", Vector3.ONE * 1.3, 0.09).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func _feat_tick(delta: float) -> void:
+	for id: String in _feats:
+		for c in (_feats[id] as Node3D).get_children():
+			if c.has_meta("spin"):
+				(c as Node3D).rotation.y += delta * 0.8
 
 
 # ---------------------------------------------------------------- guests

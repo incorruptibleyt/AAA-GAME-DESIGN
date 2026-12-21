@@ -156,6 +156,14 @@ def perc(s, style, b, d, sec):
             if pos == 2 and t % 8 == 2: s.note("perc", t, 81, 2, 46)
             if sec in ("B", "A2") and k % 2 == 1: s.note("perc", t, 82, .2, 30)
             if pos == 0 and t % 16 == 0: s.note("perc", t, 53, 1, 40)
+        elif style == "tavern":
+            # The Bone Tavern (Dec 2026): a hand drum's low beat on one and three with a
+            # lighter tap before each, a tambourine on the off-beats in the busier sections,
+            # and a bright clink like two mugs every four bars.
+            if pos in (0, 2): s.note("perc", t, 41, .3, 58 if pos == 0 else 48)
+            if pos in (1.5, 3.5): s.note("perc", t, 45, .2, 38)
+            if sec in ("B", "A2") and k % 2 == 1: s.note("perc", t, 54, .2, 34)
+            if pos == 0 and t % 16 == 0: s.note("perc", t, 81, .3, 40)
         elif style == "grotto":
             if pos in (0, 2.5): s.note("perc", t, 77, .2, 64)
             if pos in (1, 3): s.note("perc", t, 76, .2, 50)
@@ -230,6 +238,11 @@ TRACKS = {
                              bass_style="soft", spark=14, seed=12)),
     "grotto": ("calm", dict(bpm=100, tr=-5, lead=108, dbl=79, pad=88, arp=12, ctr=70, perc="grotto", seed=10)),
     "boss": ("boss", dict(bpm=126, tr=0)),
+    # The Bone Tavern (Dec 2026, the title's room): the tune as an inn band plays it, a fiddle
+    # doubled by a tin whistle, an accordion for the pad, a nylon guitar for the broken
+    # chords, an upright bass, harp sparkles and a hand drum. Warm and quiet: no fight layer.
+    "tavern": ("calm", dict(bpm=100, tr=0, lead=40, dbl=78, pad=21, arp=24, ctr=32, bass=32, perc="tavern",
+                            spark=46, form=["intro", "A", "B", "A2"], seed=61)),
     # The Blood Moon event (version 134): the tune slower and lower, a choir for the pad, a
     # heartbeat for the drums; and the Blood Moon Queen's theme on a church organ.
     "moon": ("calm", dict(bpm=88, tr=-1, lead=10, dbl=73, pad=52, arp=46, ctr=42, perc="moon",
@@ -303,7 +316,7 @@ def build(name, out):
     kind, cfg = TRACKS[name]
     s, L = (calm if kind == "calm" else boss)(cfg)
     base = stem(s, L, os.path.join(out, name))
-    if kind == "calm" and name != "title":
+    if kind == "calm" and name not in ("title", "tavern"):
         fl, _ = fight(cfg)
         layer = stem(fl, L, os.path.join(out, name + "_fight")) * 0.7   # sits under the tune, not on top
         # One gain for both layers so the balance between them stays as written: together
@@ -313,7 +326,7 @@ def build(name, out):
         write(layer, os.path.join(out, name + "_fight.ogg"))
         write(soft_clip(base + layer), os.path.join(out, name + "_both.mp3"))
     else:
-        g = 10 ** (((-21.0 if name == "title" else -19.0) - mean_db(base)) / 20)
+        g = 10 ** (((-21.0 if name in ("title", "tavern") else -19.0) - mean_db(base)) / 20)
         base = soft_clip(base * g)
     write(base, os.path.join(out, name + ".ogg"))
     write(base, os.path.join(out, name + ".mp3"))

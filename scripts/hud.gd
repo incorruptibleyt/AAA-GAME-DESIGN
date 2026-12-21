@@ -3059,12 +3059,106 @@ func set_tavern(on: bool) -> void:
 	if on == tavern_on or _title_play == null:
 		return
 	tavern_on = on
+	if on and _corner_l == null:
+		_make_corners()
+	if _corner_l != null:
+		_corner_l.visible = on
+		_corner_r.visible = on
+	if not on:
+		tavern_corner("")
 	for c: Control in [_title_play, _title_quick, _title_start, _title_cont_btn, _continue_where, _title_pass_row]:
 		c.modulate.a = 0.0 if on else 1.0
 	for c: Control in [_title_heroes, _title_armory, _title_modes_row]:
 		c.modulate.a = 0.0 if on else 1.0
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
 	_tavern_layout()
+
+
+## Bone Tavern step 3: the room's two back corners, a look away (game.gd _tavern_look): the
+## bar's chalkboard of records (TALLY) and the Feats cabinet (FEATS). Two small gold tabs at
+## the screen's sides go there; in a corner the title's words and signs give way to the
+## corner's name, a line about what was tapped, and BACK.
+signal tavern_corner_pressed(side: String)
+var _corner_l: Button
+var _corner_r: Button
+var _corner_box: Control
+var _corner_head: Label
+var _corner_note: Label
+var corner := ""
+
+
+func _make_corners() -> void:
+	var holder := _title_box.get_child(0) as Control
+	for side: String in ["bar", "feats"]:
+		var b := button("TALLY" if side == "bar" else "FEATS", 15, Color(0.3, 0.2, 0.06, 0.97), GOLD)
+		b.custom_minimum_size = Vector2(86, 58)
+		b.size = b.custom_minimum_size
+		var left := side == "bar"
+		b.anchor_left = 0.0 if left else 1.0
+		b.anchor_right = b.anchor_left
+		b.anchor_top = 0.6
+		b.anchor_bottom = 0.6
+		b.offset_left = 6.0 if left else -92.0
+		b.offset_right = b.offset_left + 86.0
+		b.offset_top = -29.0
+		b.offset_bottom = 29.0
+		b.pressed.connect(func(): tavern_corner_pressed.emit(side))
+		b.draw.connect(func():   # (a small arrow on the screen's side of the tab)
+			var y := b.size.y * 0.5 - 3.0
+			var x := 9.0 if left else b.size.x - 9.0
+			var d := -1.0 if left else 1.0
+			b.draw_colored_polygon(PackedVector2Array([Vector2(x + d * 5.0, y), Vector2(x - d * 3.0, y - 8.0), Vector2(x - d * 3.0, y + 8.0)]), Color.WHITE))
+		holder.add_child(b)
+		if left:
+			_corner_l = b
+		else:
+			_corner_r = b
+	_corner_box = Control.new()
+	_corner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	full(_corner_box)
+	_corner_box.visible = false
+	_title_box.add_child(_corner_box)
+	var top := VBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top.offset_top = 40
+	top.offset_left = 24
+	top.offset_right = -24
+	top.add_theme_constant_override("separation", 6)
+	_corner_box.add_child(top)
+	_corner_head = label("", 40, GOLD)
+	top.add_child(_corner_head)
+	_corner_note = label("", 20, Color(1.0, 0.93, 0.8))
+	top.add_child(_corner_note)
+	var back := button("BACK", 26, Color(0.3, 0.2, 0.06, 0.97), GOLD)
+	back.custom_minimum_size = Vector2(220, 76)
+	back.anchor_left = 0.5
+	back.anchor_right = 0.5
+	back.anchor_top = 1.0
+	back.anchor_bottom = 1.0
+	back.offset_left = -110
+	back.offset_right = 110
+	back.offset_top = -150
+	back.offset_bottom = -74
+	back.pressed.connect(func(): tavern_corner_pressed.emit(""))
+	_corner_box.add_child(back)
+
+
+## Shows corner `side` ("bar", "feats") or, with "", the room's middle and its title again.
+func tavern_corner(side: String) -> void:
+	corner = side
+	if _corner_box == null:
+		return
+	var holder := _title_box.get_child(0) as Control
+	holder.visible = side == ""
+	_corner_box.visible = side != ""
+	_corner_head.text = {"bar": "THE TALLY", "feats": "FEATS"}.get(side, "")
+	_corner_note.text = {"bar": "Your records, chalked up by the barkeep.", "feats": "One prize for every Feat you win. Tap one."}.get(side, "")
+
+
+func corner_note(text: String) -> void:
+	if _corner_note != null:
+		_corner_note.text = text
 
 
 ## The signs to stand in the room: each title button shown now, where it is on the screen,
@@ -6955,7 +7049,7 @@ func _process(delta: float) -> void:
 	_doors_age += delta
 	# The title's words and buttons would show faintly through the screens opened over it.
 	if _title_box.visible:
-		_title_box.get_child(0).visible = not (_modes_box.visible or _daily_box.visible or _armory_box.visible \
+		_title_box.get_child(0).visible = corner == "" and not (_modes_box.visible or _daily_box.visible or _armory_box.visible \
 			or _pass_box.visible or _heroes_box.visible or _records_box.visible or _omen_box.visible or _drops.visible or _road.visible \
 			or _event.visible or _splash.visible or _leaders.visible or light_visible() or (_settings_only and _pause_box.visible))
 		# v375: the PASS button is lifted over the event strip (z 1), which also lifted it

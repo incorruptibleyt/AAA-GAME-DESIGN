@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zb"
+const BUILD := "2026-12-19zc"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1212,6 +1212,7 @@ func _setup() -> void:
 	hud.start_floor_pressed.connect(cycle_start_floor)   # version 309
 	hud.modes_pressed.connect(func(): _tavern_go("modes", func(): hud.show_modes(true)))   # (Dec 21: the Bone Tavern's Modes door)
 	hud.title_world_tapped.connect(_tavern_tapped)
+	hud.tavern_corner_pressed.connect(_tavern_look)
 	hud.quick_pressed.connect(start_quick)   # version 310
 	hud.rush_pressed.connect(start_rush)   # Dec 16 2026: Boss Rush
 	hud.weekly_pressed.connect(start_weekly)   # Dec 16 2026: the Weekly Crypt
@@ -1646,6 +1647,8 @@ func _notification(what: int) -> void:
 		PhoneReminders.refresh(_load_save())
 		if Telemetry.instance:
 			Telemetry.instance.session_open(false)
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and _tavern_view != "":
+		_tavern_look("")   # (Bone Tavern: back from a corner to the room's middle)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Android's back button pauses the game and resumes it again; from the end screens it
 		# goes to the title, and from the title it leaves.
@@ -2267,6 +2270,8 @@ func _tavern_update() -> void:
 			hud.title_wall = Rect2()
 			_tavern_cam = Vector3.INF
 			_tavern_walking = false
+			_tavern_view = ""
+			_view_k = 0.0
 			if hero != null and is_instance_valid(hero):
 				hero.tavern_walk = false
 		return
@@ -2303,7 +2308,9 @@ func _tavern_update() -> void:
 	hud.title_wall = _tavern.wall_rect(cam) if cam != null and state == State.TITLE else Rect2()
 	# the title's buttons as signs in the room, over their places (the camera holds still
 	# while the hero walks, so they do too)
-	if cam != null and state == State.TITLE:
+	if _tavern_view != "" and (state != State.TITLE or hud.covers_world()):
+		_tavern_look("")   # (a screen opened, or a run began, from a corner: back to the middle)
+	if cam != null and state == State.TITLE and _view_k <= 0.0:
 		_tavern.place_props(cam, hud.title_props(), hud.title_hatch())
 		_tavern.set_door_tags({"heroes": hud.title_door_tag("heroes"), "armory": hud.title_door_tag("armory"), "modes": hud.title_door_tag("modes")})
 
@@ -2420,6 +2427,22 @@ func _tavern_tapped(pos: Vector2) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
+	if _tavern_view != "":
+		if _view_k < 0.95:
+			return   # (still turning)
+		var fid := _tavern.feat_at(cam, pos) if _tavern_view == "feats" else ""
+		if fid != "":
+			_tavern.poke_feat(fid)
+			var f := Feats.get_feat(fid)
+			var cfg := _load_save()
+			var won := Feats.done(cfg, fid)
+			hud.corner_note("%s: %s.  %s" % [str(f.name), str(f.text), "WON! Its look: " + HeroStyle.item_name(Heroes.selected(cfg), str(f.look[0]), str(f.look[1])) if won else Feats.progress(cfg, f)])
+			Sfx.play("click")
+			return
+		var th := _tavern.thing_at(cam, pos)
+		if th != "":
+			_tavern.poke(th)
+		return
 	var door := _tavern.door_at(cam, pos)
 	if door != "":
 		hud.title_door(door)
@@ -2463,6 +2486,24 @@ func _tavern_tapped(pos: Vector2) -> void:
 	var thing := _tavern.thing_at(cam, pos)
 	if thing != "":
 		_tavern.poke(thing)
+
+
+## Bone Tavern step 3: the camera turns to one of the room's back corners ("bar": the
+## chalkboard of records; "feats": the Feats cabinet), or back to the middle with "".
+var _tavern_view := ""
+var _view_side := "bar"   # (the corner being looked at, kept while the camera turns back)
+var _view_k := 0.0
+
+func _tavern_look(side: String) -> void:
+	if _tavern == null or (side != "" and (state != State.TITLE or _tavern_walking)):
+		side = ""
+	if side == _tavern_view:
+		return
+	_tavern_view = side
+	if side != "":
+		_view_side = side
+	hud.tavern_corner(side)
+	Sfx.play("click")
 
 
 ## Bone Tavern step 2: the player's other heroes, in their own looks, resting round the room
@@ -3823,6 +3864,16 @@ func _place_camera() -> void:
 				_tavern_cam = lpos
 		pos = pos.lerp(lpos, _lobby)
 		_camera.rotation = Vector3(-lerpf(p, lp, _lobby), 0, 0)
+		if _tavern != null:
+			_view_k = move_toward(_view_k, 1.0 if _tavern_view != "" else 0.0, get_process_delta_time() * 1.6)
+			if _view_k > 0.0:
+				var k := smoothstep(0.0, 1.0, _view_k)
+				var vp := get_viewport().get_visible_rect().size
+				var t := Transform3D(Basis.from_euler(_camera.rotation), pos).interpolate_with(_tavern.view_pose(_view_side, vp.x / maxf(vp.y, 1.0)), k)
+				_camera.global_transform = t
+				_camera.fov = lerpf(CAMERA_FOV, BoneTavern.VIEW_FOV, k)
+				return
+			_camera.fov = CAMERA_FOV
 	if _shake > 0.001:
 		pos += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake
 	_camera.global_position = pos
@@ -4697,7 +4748,9 @@ func _on_play_pressed() -> void:
 func title_track() -> String:
 	if Floors.lobby:
 		return "frost" if Events.frost() else "moon"
-	return "title"
+	# (Bone Tavern step 3: the title is the tavern, so its band plays; not under the first
+	# launch's film or a lab run without the room)
+	return "tavern" if not first_run_pending() and not "notavern" in OS.get_cmdline_user_args() else "title"
 
 
 func _start_run() -> void:

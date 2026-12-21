@@ -13,6 +13,7 @@ by Frank Wen), so there is nothing to credit beyond that.
 | bc_ember.ogg | Ember crypt: faster and lower, marimba tune, plucked strings, low toms |
 | bc_drowned.ogg | Drowned Vault: slowest, vibraphone, choir pad, glassy bells |
 | bc_grotto.ogg | Glowcap Grotto: kalimba tune with ocarina, marimba, wood blocks |
+| bc_tavern.ogg | The Bone Tavern (the menu room): the tune as an inn band plays it, fiddle and tin whistle over accordion, nylon guitar, upright bass, harp and a hand drum |
 | bc_boss.ogg | Boss: the tune over war drums, timpani, choir, cellos and brass |
 | bc_moon.ogg | Blood Moon event (crypt and title): music box and flute over a choir, cello counter line, heartbeat drum |
 | bc_queen.ogg | The Blood Moon Queen: the boss arrangement led by a church organ |
