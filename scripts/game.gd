@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19z"
+const BUILD := "2026-12-19za"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2297,6 +2297,8 @@ func _tavern_update() -> void:
 		BoneTavern.dress_env(_env)
 	_moon.visible = false
 	hud.title_veil(TAVERN_VEIL, 1.0)
+	if _tavern.guests_for != hero.hero_id:
+		_tavern_seat_guests()
 	var cam := get_viewport().get_camera_3d()
 	hud.title_wall = _tavern.wall_rect(cam) if cam != null and state == State.TITLE else Rect2()
 	# the title's buttons as signs in the room, over their places (the camera holds still
@@ -2454,9 +2456,46 @@ func _tavern_tapped(pos: Vector2) -> void:
 		if sp.distance_to(pos) < maxf(r, 30.0):
 			_tavern_hero_poke()
 			return
+	var guest := _tavern.guest_at(cam, pos)
+	if guest != "":
+		_tavern_guest(guest)
+		return
 	var thing := _tavern.thing_at(cam, pos)
 	if thing != "":
 		_tavern.poke(thing)
+
+
+## Bone Tavern step 2: the player's other heroes, in their own looks, resting round the room
+## (none on a phone short of memory: each is a whole dressed model).
+func _tavern_seat_guests() -> void:
+	var defs := []
+	if not low_memory_phone() or "tavernguests" in OS.get_cmdline_user_args():
+		var cfg := _load_save()
+		for h: Dictionary in Heroes.LIST:
+			if h.id != hero.hero_id and Heroes.unlocked(cfg, h.id):
+				defs.append(HeroStyle.dressed(h, HeroStyle.picks(cfg, h.id)))
+	_tavern.set_guests(defs, hero.hero_id)
+
+
+## A resting hero tapped: they become the hero (as picking them on HEROES does); the one who
+## stood ready takes a seat, and the new one says hello.
+func _tavern_guest(id: String) -> void:
+	if _tavern_walking or hero == null or state != State.TITLE:
+		return
+	var cfg := _load_save()
+	if not Heroes.unlocked(cfg, id):
+		return
+	var was := _tavern.guest_pos(id)
+	cfg.set_value(Heroes.SAVE_SECTION, "selected", id)
+	write_save(cfg)
+	_trial_hero = ""
+	_title_hero_line(id)
+	Sfx.play("upgrade")
+	if was != Vector3.INF:
+		Fx.magic(was + Vector3(0, 0.7, 0), Heroes.get_hero(id).bolt_color, 18)
+	if _swap_hero(id):
+		Fx.magic(hero.center(), hero.bolt_color, 30)
+		_tavern_hero_poke.call_deferred()
 
 
 ## The hero, tapped in the tavern: a line of theirs over their head and a little hop.

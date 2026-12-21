@@ -1274,6 +1274,89 @@ func _alive() -> void:
 	add_child(dust)
 
 
+# ---------------------------------------------------------------- guests
+
+## Bone Tavern step 2 (Jesse, Dec 21: "a hero sanctuary ... to chill in"): the player's other
+## heroes rest round the room in their own looks while one stands ready; tap one to play as
+## them. The best-seen places come first (a narrow phone shows the first two).
+const GUEST_SPOTS := [
+	{"at": Vector3(-1.62, 0, -1.0), "rot": PI + 0.6, "anim": "Sit_Floor_Idle"},          # on the floor left of the hero, by the fire
+	{"at": Vector3(1.42, 0, 0.95), "rot": PI - 0.55, "anim": "Sit_Floor_Idle"},             # on the floor at the foot of the notice board
+	{"at": Vector3(-4.0, 0, -1.55), "rot": -PI * 0.5 - 0.5, "anim": "Idle"},              # back to the bar, facing the room
+	{"at": Vector3(2.62, 0.02, -2.33), "rot": PI * 0.5 + 0.45, "anim": "Sit_Chair_Idle"},  # on a stool at the table behind MODES
+]
+const GUEST_SCALE := 0.84
+var guests_for := "?"   # (the hero standing ready when the guests were seated: game.gd seats them again when it changes)
+var _guests: Array = []   # [{id, node}]
+
+
+## Seats `defs` (dressed hero defs, best first) in GUEST_SPOTS, letting go of the ones there.
+func set_guests(defs: Array, for_hero: String) -> void:
+	guests_for = for_hero
+	for g: Dictionary in _guests:
+		if is_instance_valid(g.node):
+			(g.node as Node).queue_free()
+	_guests.clear()
+	for i in mini(defs.size(), GUEST_SPOTS.size()):
+		var sp: Dictionary = GUEST_SPOTS[i]
+		var def: Dictionary = defs[i]
+		var v := CharacterVisual.new()
+		v.name = "Guest_" + str(def.id)
+		add_child(v)
+		v.build(Heroes.look(def, true))
+		v.position = sp.at
+		v.rotation.y = sp.rot
+		v.scale = Vector3.ONE * GUEST_SCALE
+		# (the pedestal's strong edge light made a resting hero glow like a ghost: a faint one)
+		var rim := v._tint_mat as ShaderMaterial
+		if rim and rim.get_shader_parameter("power") != null:
+			var rc: Color = rim.get_shader_parameter("rim")
+			rim.set_shader_parameter("rim", Color(rc, rc.a * 0.3))
+			rim.set_shader_parameter("power", 4.0)
+		if str(sp.anim).begins_with("Sit_Floor"):
+			# (sat on the floor, a drawn sword pointed at the hero and a crossbow lay in a lap:
+			# their arms are put down beside them, out of sight)
+			for att in v.find_children("*", "BoneAttachment3D", true, false):
+				if str((att as BoneAttachment3D).bone_name).begins_with("handslot"):
+					(att as Node3D).visible = false
+		var a := v._anim
+		var n := str(sp.anim)
+		if a and a.has_animation(n):
+			a.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+			v._anim_names["idle"] = n
+			a.play(n, 0.0)
+			a.seek(randf() * a.get_animation(n).length, true)
+		_guests.append({"id": str(def.id), "node": v})
+
+
+## The guest hero under a tap, or "".
+func guest_at(cam: Camera3D, pos: Vector2) -> String:
+	var best := ""
+	var best_d := INF
+	for g: Dictionary in _guests:
+		var v := g.node as Node3D
+		if not is_instance_valid(v):
+			continue
+		var c := v.global_position + Vector3(0, 0.75, 0)
+		if cam.is_position_behind(c):
+			continue
+		var sp := cam.unproject_position(c)
+		var r := maxf(cam.unproject_position(c + cam.global_transform.basis.x * 0.55).distance_to(sp), 26.0)
+		var d := sp.distance_to(pos)
+		if d < r and d < best_d:
+			best_d = d
+			best = str(g.id)
+	return best
+
+
+## Where guest `id` sits (for the swap's puff), or Vector3.INF.
+func guest_pos(id: String) -> Vector3:
+	for g: Dictionary in _guests:
+		if g.id == id and is_instance_valid(g.node):
+			return (g.node as Node3D).global_position
+	return Vector3.INF
+
+
 ## A ginger cat asleep curled up by the hearth: round shapes like the rest of the room's
 ## people, its side rising and falling, a "z" drifting up now and then.
 func _make_cat(at: Vector3) -> void:
