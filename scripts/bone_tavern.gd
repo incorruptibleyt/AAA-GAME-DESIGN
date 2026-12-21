@@ -41,7 +41,7 @@ const DOORS := {
 	"play": {"sign": "THE CRYPT", "at": Vector3(-1.8, 0, -1.0), "walk": Vector3(-1.8, 0, -1.0), "tap": 0.4},
 	"armory": {"sign": "ARMORY", "at": Vector3(-1.8, 0, BACK), "walk": Vector3(-1.8, 0, BACK + 1.0), "tap": 1.0},
 	"heroes": {"sign": "HEROES", "at": Vector3(1.8, 0, BACK), "walk": Vector3(1.8, 0, BACK + 1.0), "tap": 1.0},
-	"modes": {"sign": "MODES", "at": Vector3(2.05, 0, -0.5), "walk": Vector3(1.6, 0, -0.2), "tap": 1.0},
+	"modes": {"sign": "MODES", "at": Vector3(1.82, 0, -0.45), "walk": Vector3(1.4, 0, -0.15), "tap": 1.0},
 }
 const DOOR_W := 0.92
 const DOOR_H := 1.85
@@ -57,6 +57,8 @@ var _crypt_light: OmniLight3D
 var _crypt: Node3D
 var _floor_parts: Array[MeshInstance3D] = []
 var _hole_set := false
+var _hole_size := Vector2(HOLE_W, HOLE_D)
+var _main := ""   # (the main sign: CONTINUE, or PLAY; the trapdoor opens in front of it)
 var _signs := {}   # title button id -> its sign (place_props)
 var _door_tags := {}   # door id -> its gold tag over the sign
 var _arrow: MeshInstance3D
@@ -460,8 +462,10 @@ func _bar() -> void:
 	var cv := CharacterVisual.new()
 	add_child(cv)
 	cv.build(Enemy.bones(Art.SKELETON_MINION, 1.5, Color(1.0, 0.7, 0.3)))
-	cv.position = Vector3(1.55, 0, -3.15)
-	cv.rotation.y = PI - 0.5
+	# (Dec 21, five critics: "a skull blocks the HEROES door": he works at the bar's end now, by
+	# the Armory side)
+	cv.position = Vector3(-2.35, 0, -2.7)
+	cv.rotation.y = PI + 0.6
 	if cv.has_method("set_run_marks"):
 		cv.set_run_marks(false)
 
@@ -560,18 +564,37 @@ func _trapdoor() -> void:
 	_hbox(_crypt, Vector3(w + 0.24, 0.06, 0.12), Vector3(0, 0.02, d * 0.5 + 0.06), oak)
 	_hbox(_crypt, Vector3(0.12, 0.06, d), Vector3(-w * 0.5 - 0.06, 0.02, 0), oak)
 	_hbox(_crypt, Vector3(0.12, 0.06, d), Vector3(w * 0.5 + 0.06, 0.02, 0), oak)
+	# (five critics on 19w: "the trapdoor is a cyan smear hidden behind the signs": it opens in
+	# front of the main sign now, its plank lid thrown back flat on the floor beside it, iron
+	# straps and ring up, and its cold light rises onto the sign's face)
+	var lid := Node3D.new()
+	lid.position = Vector3(-w * 0.5 - 0.06, 0.05, 0)
+	lid.rotation.z = PI * 0.95
+	_crypt.add_child(lid)
+	_hbox(lid, Vector3(w, 0.07, d), Vector3(w * 0.5, 0, 0), _mat("door"))
+	var strap := U.mat(Color(0.3, 0.28, 0.27), 0.45)
+	for zz in [-d * 0.28, d * 0.28]:
+		_hbox(lid, Vector3(w * 0.96, 0.03, 0.08), Vector3(w * 0.5, -0.05, zz), strap)
+	var ring := MeshInstance3D.new()
+	var rt := TorusMesh.new()
+	rt.inner_radius = 0.07
+	rt.outer_radius = 0.1
+	ring.mesh = rt
+	ring.material_override = strap
+	ring.position = Vector3(w * 0.82, -0.07, 0)
+	lid.add_child(ring)
 	_crypt_light = OmniLight3D.new()
 	_crypt_light.light_color = Color(0.25, 0.85, 0.9)
 	_crypt_light.light_energy = 2.4
-	_crypt_light.omni_range = 3.2
+	_crypt_light.omni_range = 3.4
 	_crypt_light.shadow_enabled = false
-	_crypt_light.position = Vector3(0, -0.4, 0)
+	_crypt_light.position = Vector3(0, 0.15, 0.2)
 	_crypt.add_child(_crypt_light)
 	var glow := MeshInstance3D.new()
 	var gq := PlaneMesh.new()
 	gq.size = Vector2(w, d)
 	glow.mesh = gq
-	var gm := U.unlit(Color(0.2, 0.8, 0.85, 0.6), U.soft_circle()).duplicate() as StandardMaterial3D
+	var gm := U.unlit(Color(0.25, 0.9, 0.95, 0.9), U.soft_circle()).duplicate() as StandardMaterial3D
 	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glow.material_override = gm
 	glow.position = Vector3(0, -1.2, -0.1)
@@ -586,7 +609,7 @@ func _trapdoor() -> void:
 	mm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	q.material = mm
 	motes.mesh = q
-	motes.amount = 22
+	motes.amount = 30
 	motes.lifetime = 2.6
 	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	motes.emission_box_extents = Vector3(w * 0.45, 0.05, d * 0.45)
@@ -611,15 +634,17 @@ func _floor_round_hole() -> void:
 	_set_hole(Vector3(0, 0, 3.0))
 
 
-func _set_hole(at: Vector3) -> void:
+func _set_hole(at: Vector3, size := Vector2(HOLE_W, HOLE_D)) -> void:
 	at.x = clampf(at.x, -HALF_W + 1.0, HALF_W - 1.0)
 	at.z = clampf(at.z, BACK + 2.0, FRONT - 1.0)
-	if _crypt.position.distance_to(at) < 0.02 and _hole_set:
+	if _crypt.position.distance_to(at) < 0.02 and _hole_set and _hole_size.distance_to(size) < 0.02:
 		return
 	_hole_set = true
+	_hole_size = size
 	_crypt.position = at
-	var hw := HOLE_W * 0.5
-	var hd := HOLE_D * 0.5
+	_crypt.scale = Vector3(size.x / HOLE_W, 1.0, size.y / HOLE_D)
+	var hw := size.x * 0.5
+	var hd := size.y * 0.5
 	var zc := (FRONT + BACK) * 0.5
 	var parts := [
 		[Vector3(HALF_W + at.x - hw, 0.2, FRONT - BACK), Vector3((-HALF_W + at.x - hw) * 0.5, -0.1, zc)],
@@ -752,7 +777,7 @@ func _board() -> void:
 	var d: Dictionary = DOORS.modes
 	var holder := Node3D.new()
 	holder.position = d.at
-	holder.rotation.y = -0.25
+	holder.rotation.y = -0.38   # (Dec 21: turned more our way and in from the edge: its right end and DAILY READY were cut on phones)
 	add_child(holder)
 	var oak := _mat("beam")
 	var w := 1.15
@@ -894,7 +919,7 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool) -> Node
 	wood.mesh = cm
 	wood.material_override = _mat("table") if beaten else _mat("beam")
 	wood.rotation.x = PI * 0.5
-	wood.scale = Vector3(1.0, 1.0, 1.2)
+	wood.scale = Vector3(1.0, 1.0, 1.12)
 	wood.position = Vector3(0, 0, 0.03)
 	holder.add_child(wood)
 	var rim := MeshInstance3D.new()
@@ -907,7 +932,7 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool) -> Node
 	var rim_col := Color(1.0, 0.78, 0.3) if clean else Color(0.55, 0.4, 0.25)
 	rim.material_override = U.mat(rim_col, 0.35, 0.9 if clean else 0.0)
 	rim.rotation.x = PI * 0.5
-	rim.scale = Vector3(1.0, 1.0, 1.2)
+	rim.scale = Vector3(1.0, 1.0, 1.12)
 	rim.position = Vector3(0, 0, 0.06)
 	holder.add_child(rim)
 	if heroic:
@@ -920,21 +945,23 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool) -> Node
 		hg.mesh = ht
 		hg.material_override = U.mat(Color(0.75, 0.35, 1.0), 0.4, 2.2)
 		hg.rotation.x = PI * 0.5
-		hg.scale = Vector3(1.0, 1.0, 1.2)
+		hg.scale = Vector3(1.0, 1.0, 1.12)
 		hg.position = Vector3(0, 0, 0.05)
 		holder.add_child(hg)
 	# the brass nameplate under it
-	_hbox(holder, Vector3(0.6, 0.12, 0.03), Vector3(0, -0.43, 0.03), U.mat(Color(0.72, 0.55, 0.28) if beaten else Color(0.3, 0.25, 0.2), 0.4))
+	# (Dec 21, five critics: the new trophy's ring covered its name, and names were ~6 px: the
+	# plate sits under the rim now, wider, with bigger letters)
+	_hbox(holder, Vector3(0.76, 0.13, 0.03), Vector3(0, -0.475, 0.07), U.mat(Color(0.72, 0.55, 0.28) if beaten else Color(0.3, 0.25, 0.2), 0.4))
 	var name_l := Label3D.new()
 	var title := DoorHall.boss_title(kind)
 	name_l.text = (title.get_slice(" ", title.get_slice_count(" ") - 1) if beaten else _goal_text(kind)).to_upper()
 	name_l.font = _font
 	name_l.font_size = 48
-	name_l.pixel_size = minf(0.0022, 0.54 / (30.0 * maxf(name_l.text.length(), 1.0)))
+	name_l.pixel_size = minf(0.0027, 0.7 / (29.0 * maxf(name_l.text.length(), 1.0)))
 	name_l.modulate = Color(0.16, 0.08, 0.03) if beaten else Color(0.75, 0.68, 0.58)
 	name_l.outline_size = 0
 	name_l.shaded = false
-	name_l.position = Vector3(0, -0.43, 0.05)
+	name_l.position = Vector3(0, -0.475, 0.09)
 	holder.add_child(name_l)
 	if beaten:
 		var head := _portrait(kind) if Game.low_memory_phone() or "tavernpics" in OS.get_cmdline_user_args() else _head(kind)
@@ -1146,6 +1173,8 @@ func door_at(cam: Camera3D, pos: Vector2) -> String:
 
 ## Where the hero walks to for door `id` (PLAY: the trapdoor's back edge, under its sign).
 func door_spot(id: String) -> Vector3:
+	if id == "play" and _main != "" and _signs.has(_main):
+		return global_transform * ((_signs[_main].foot as Vector3) + Vector3(0, 0, -0.45))
 	if id == "play" and _crypt != null:
 		return global_transform * (_crypt.position + Vector3(0, 0, -HOLE_D * 0.5 - 0.3))
 	return global_transform * (DOORS[id].walk as Vector3)
@@ -1161,9 +1190,11 @@ const SIGN_LOOKS := {
 	"quick": [Color(0.32, 0.14, 0.55), Color(0.18, 0.07, 0.32), Color(0.8, 0.6, 1.0)],
 	"start": [Color(0.26, 0.24, 0.27), Color(0.14, 0.13, 0.15), Color(0.75, 0.72, 0.68)],
 	"pass": [Color(0.62, 0.42, 0.12), Color(0.38, 0.24, 0.06), Color(1.0, 0.8, 0.35)],
+	"plain": [Color(0.4, 0.27, 0.15), Color(0.24, 0.15, 0.08), Color(0.85, 0.66, 0.42)],   # (NEW RUN beside CONTINUE)
+	"armed": [Color(0.66, 0.14, 0.1), Color(0.38, 0.06, 0.04), Color(1.0, 0.45, 0.35)],   # (its second tap)
 }
 
-func place_props(cam: Camera3D, props: Array) -> void:
+func place_props(cam: Camera3D, props: Array, hatch := Rect2()) -> void:
 	var seen := {}
 	for p: Dictionary in props:
 		var id: String = p.id
@@ -1173,19 +1204,35 @@ func place_props(cam: Camera3D, props: Array) -> void:
 		if sg.is_empty():
 			sg = _make_sign(id)
 			_signs[id] = sg
+		_sign_look(sg, str(p.get("look", id)))
 		if _fit_sign(cam, sg, p):
 			seen[id] = true
 	for id: String in _signs:
 		(_signs[id].node as Node3D).visible = seen.has(id)
-	# the way down opens in front of PLAY
-	if seen.has("play"):
+	var main := "continue" if seen.has("continue") else "play"
+	_main = main if seen.has(main) else ""
+	# the way down opens in the gap in front of the main sign (or, with none, behind PLAY)
+	var placed := false
+	if _main != "" and hatch.has_area():
+		var inv := global_transform.affine_inverse()
+		var c := _floor_hit(cam, hatch.get_center())
+		var near := _floor_hit(cam, Vector2(hatch.get_center().x, hatch.end.y))
+		var far := _floor_hit(cam, Vector2(hatch.get_center().x, hatch.position.y))
+		if c != Vector3.INF and near != Vector3.INF and far != Vector3.INF:
+			var deep := clampf(absf((inv * near).z - (inv * far).z) * 0.9, 0.55, 1.3)
+			var wide := clampf((_signs[_main].size as Vector2).x * 0.5, 0.9, 1.5)
+			var at := inv * c
+			at.y = 0.0
+			_set_hole(at, Vector2(wide, deep))
+			placed = true
+	if not placed and seen.has("play"):
 		var foot: Vector3 = _signs.play.foot
 		_set_hole(foot - Vector3(0, 0, HOLE_D * 0.5 + 0.1))
-	_crypt.visible = seen.has("play")
+	_crypt.visible = _main != ""
 	if _arrow != null:
-		var main := "continue" if seen.has("continue") else "play"
-		# (from the left, where PLAY's row has QUICK, it would cover that sign: then none)
-		_arrow.visible = show_arrow and seen.has(main) and not (main == "play" and seen.has("quick"))
+		# (only to a new player, at PLAY: beside a veteran's CONTINUE it "looked like a leftover
+		# video play button"; from the left, where PLAY's row has QUICK, it would cover that sign)
+		_arrow.visible = show_arrow and main == "play" and seen.has(main) and not seen.has("quick")
 		if _arrow.visible:
 			var sg: Dictionary = _signs[main]
 			var sz: Vector2 = sg.size
@@ -1253,7 +1300,8 @@ func _make_sign(id: String) -> Dictionary:
 	cap.mesh = BoxMesh.new()
 	cap.material_override = _mat("table")
 	node.add_child(cap)
-	var iron := U.mat(Color(0.2, 0.19, 0.2), 0.45)
+	# (five critics on 19w: "flat pure-black squares, placeholders": hammered brass, lit)
+	var iron := U.mat(Color(0.62, 0.46, 0.24), 0.38, 0.25)
 	var corners: Array[MeshInstance3D] = []
 	for i in 4:
 		var c := MeshInstance3D.new()
@@ -1288,7 +1336,7 @@ func _make_sign(id: String) -> Dictionary:
 	var tag := _tag_label()
 	node.add_child(tag)
 	var halo: MeshInstance3D = null
-	if id == "play":
+	if false:   # (Dec 21: the halo was for the sign as the lid; the trapdoor shows itself now)
 		# (it is the trapdoor's lid, thrown up: the crypt's cold light rises round it)
 		halo = MeshInstance3D.new()
 		halo.mesh = QuadMesh.new()
@@ -1309,12 +1357,24 @@ func _make_sign(id: String) -> Dictionary:
 		_arrow.material_override = U.mat(Color(1.0, 0.85, 0.3), 0.4, 2.0)
 		_arrow.visible = false
 		add_child(_arrow)
-	var sg := {"node": node, "board": board, "rim": rim, "rim_mat": rm, "legs": legs, "label": l, "sub": sub, "tag": tag,
+	var sg := {"node": node, "board": board, "rim": rim, "rim_mat": rm, "paint": paint, "look": id, "legs": legs, "label": l, "sub": sub, "tag": tag,
 			"cap": cap, "corners": corners, "lean": [0.025, -0.02, 0.03, -0.025, 0.018][_signs.size() % 5],
 			"foot": Vector3.ZERO, "top": Vector3.ZERO, "size": Vector2.ZERO}
 	if halo != null:
 		sg["halo"] = halo
 	return sg
+
+
+## A sign's paint (SIGN_LOOKS key): NEW RUN turns plain oak beside CONTINUE, red when armed.
+func _sign_look(sg: Dictionary, key: String) -> void:
+	if not SIGN_LOOKS.has(key) or sg.look == key:
+		return
+	sg.look = key
+	var look: Array = SIGN_LOOKS[key]
+	_paint(sg.paint as ShaderMaterial, 0, look[0], look[1], 1.0, 0.16)
+	var rm: StandardMaterial3D = sg.rim_mat
+	rm.albedo_color = (look[2] as Color).darkened(0.3)
+	rm.emission = look[2]
 
 
 ## Puts a sign over its button's place on the screen; false when the floor isn't under it.
@@ -1347,7 +1407,7 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 		sg.rim.position = Vector3(0, 0, -0.04)
 		(sg.cap.mesh as BoxMesh).size = Vector3(w + 0.08, minf(0.07, h * 0.1), 0.14)
 		sg.cap.position = Vector3(0, h * 0.5, 0.0)
-		var plate := minf(0.11, minf(w, h) * 0.14)
+		var plate := minf(0.08, minf(w, h) * 0.1)
 		for i in 4:
 			var c: MeshInstance3D = sg.corners[i]
 			(c.mesh as BoxMesh).size = Vector3(plate, plate, 0.03)
@@ -1366,12 +1426,14 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	var longest := 1
 	for ln in lines:
 		longest = maxi(longest, ln.length())
-	var room_h := h * (0.62 if sub != "" else 0.78)
+	# (five critics on 19w: QUICK's top was cut by the oak cap: two lines get less room and sit
+	# a little low, under the cap)
+	var room_h := h * (0.6 if sub != "" else (0.78 if lines.size() == 1 else 0.66))
 	var ps := minf((w * 0.76) / (38.0 * longest), room_h / (74.0 * lines.size()))   # (clear of the iron corners)
 	var l: Label3D = sg.label
 	l.text = text
 	l.pixel_size = ps
-	l.position = Vector3(0, h * 0.1 if sub != "" else 0.0, 0.08)
+	l.position = Vector3(0, h * 0.1 if sub != "" else (-h * 0.04 if lines.size() > 1 else 0.0), 0.08)
 	var sl: Label3D = sg.sub
 	sl.text = sub
 	sl.visible = sub != ""
@@ -1380,8 +1442,9 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	var tg: Label3D = sg.tag
 	tg.text = p.tag
 	tg.visible = p.tag != ""
-	tg.pixel_size = clampf(h * 0.0045, 0.0022, 0.0042)
-	tg.position = Vector3(w * 0.22, h * 0.5, 0.12)
+	# (centred over the top, never wider than the sign: "TRY FLOOR 6 FREE" hung past PASS)
+	tg.pixel_size = minf(clampf(h * 0.0045, 0.0022, 0.0042), (w * 1.05) / (34.0 * maxf(1.0, str(p.tag).length())))
+	tg.position = Vector3(0, h * 0.5 + 0.02, 0.12)
 	return true
 
 
@@ -1404,6 +1467,51 @@ func _plane_hit(cam: Camera3D, sp: Vector2, at: Vector3, normal: Vector3) -> Vec
 
 
 ## The plaque under a tap, or "".
+## A tapped plaque answers: it swells and glows a moment (five critics: "the tapped plaque
+## gets no feedback, the ring stays on the Forgemaster").
+func poke_plaque(k: String) -> void:
+	var p: Node3D = _plaques.get(k)
+	if p == null:
+		return
+	var tw := p.create_tween()
+	tw.tween_property(p, "scale", Vector3.ONE * 1.22, 0.09).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.82, 0.5)
+	l.light_energy = 3.0
+	l.omni_range = 1.1
+	l.shadow_enabled = false
+	l.position = Vector3(0, 0, 0.5)
+	p.add_child(l)
+	var lt := l.create_tween()
+	lt.tween_property(l, "light_energy", 0.0, 0.9).set_delay(0.25)
+	lt.tween_callback(l.queue_free)
+
+
+## The way back up for the hero (_tavern_arrive): from down the trapdoor's steps up out of it
+## (global points; the first is under the floor). From there they hop back over the main sign
+## to their spot (hop_height); walking round its end took them off the screen's side.
+func climb_path() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if _crypt == null or not _crypt.visible:
+		return out
+	var c := _crypt.position
+	var hd := _hole_size.y * 0.5
+	out.append(to_global(c + Vector3(0, -1.1, -hd * 0.7)))
+	out.append(to_global(c + Vector3(0, 0, hd * 0.1)))
+	return out
+
+
+## How high the hop back over the main sign goes (0 with no sign in the way).
+func hop_height() -> float:
+	if _main == "" or not _signs.has(_main) or _crypt == null:
+		return 0.0
+	var sg: Dictionary = _signs[_main]
+	if (sg.foot as Vector3).z >= _crypt.position.z:
+		return 0.0
+	return (sg.size as Vector2).y + 0.45
+
+
 func plaque_at(cam: Camera3D, pos: Vector2) -> String:
 	for k: String in _plaques:
 		var p: Node3D = _plaques[k]

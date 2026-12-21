@@ -3064,6 +3064,7 @@ func set_tavern(on: bool) -> void:
 	for c: Control in [_title_heroes, _title_armory, _title_modes_row]:
 		c.modulate.a = 0.0 if on else 1.0
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
+	_tavern_layout()
 
 
 ## The signs to stand in the room: each title button shown now, where it is on the screen,
@@ -3082,7 +3083,79 @@ func title_props() -> Array:
 	add.call("quick", _title_quick, _title_quick.text, "", null)
 	add.call("start", _title_start, _title_start.text, "", null)
 	add.call("pass", _title_pass_row, "PASS", "", _title_pass_badge)
+	for e: Dictionary in out:
+		e["look"] = e.id
+		if e.id == "play":
+			# (five critics on 19w: "NEW RUN is the biggest green slab and it throws the saved
+			# run away"; "the second-tap warning is tiny"): beside CONTINUE it is plain oak, and
+			# armed it turns red and says what it does
+			if _title_play.has_meta("armed"):
+				e["look"] = "armed"
+				e.text = "ABANDON RUN?"
+				e.sub = "Tap again to start over"
+			elif _title_continue.visible:
+				e["look"] = "plain"
 	return out
+
+
+## Where the trapdoor opens: the gap left for it in front of the main sign, or none.
+func title_hatch() -> Rect2:
+	for g: Control in [_hatch_gap_a, _hatch_gap_b]:
+		if g != null and g.is_visible_in_tree():
+			return g.get_global_rect()
+	return Rect2()
+
+
+## Five critics on the tavern (Dec 21 2026, build 19w): one big sign, the rest small and in one
+## row, and a gap in front of the main sign where the trapdoor opens (they "could not find the
+## trapdoor behind the signs"). PASS joins PLAY's row (its own row under it is folded away with
+## the doors' unseen buttons), CONTINUE is bigger and NEW RUN smaller.
+var _hatch_gap_a: Control
+var _hatch_gap_b: Control
+var _shop_open := false
+const HATCH_GAP := 84.0
+
+func _hatch_gap() -> Control:
+	var g := Control.new()
+	g.custom_minimum_size = Vector2(0, HATCH_GAP)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.visible = false
+	return g
+
+
+func _tavern_layout() -> void:
+	if _title_play == null or _hatch_gap_a == null:
+		return
+	var cont := _title_continue.visible
+	var in_row := tavern_on and _title_pass_row.visible and not _title_start.visible
+	var want: Control = _title_small_row if in_row else _title_shop_row
+	if _title_pass_row.get_parent() != want:
+		_title_pass_row.get_parent().remove_child(_title_pass_row)
+		want.add_child(_title_pass_row)
+		want.move_child(_title_pass_row, _title_rpad.get_index() if in_row else 0)
+	_title_cont_btn.custom_minimum_size = Vector2(340, 96) if tavern_on else Vector2(300, 86)
+	var row_h := 72.0 if tavern_on and cont else 92.0
+	for b: Control in [_title_quick, _title_start]:
+		b.custom_minimum_size.y = row_h
+	_title_play.custom_minimum_size.y = row_h
+	_title_play.size_flags_vertical = Control.SIZE_SHRINK_CENTER if tavern_on else Control.SIZE_FILL
+	_title_pass_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER if in_row else Control.SIZE_FILL
+	if not tavern_on:
+		_hatch_gap_a.visible = false
+		_hatch_gap_b.visible = false
+		_title_shop_row.visible = _shop_open
+		return
+	if cont:
+		_title_play.custom_minimum_size.x = 210.0
+	if in_row:
+		_title_rpad.visible = false
+		_title_lpad.visible = not _title_quick.visible
+		if not cont:
+			_title_play.custom_minimum_size.x = 250.0
+		_title_spacer.visible = false
+	_title_shop_row.visible = _shop_open and _title_pass_row.get_parent() == _title_shop_row and _title_pass_row.visible
+	_hatch_gap_a.visible = cont
+	_hatch_gap_b.visible = not cont
 
 
 ## A door's tag in the room (UPGRADE, NEW LOOKS, DAILY READY), or "".
@@ -3127,7 +3200,11 @@ func title_door(id: String) -> void:
 	if not _title_box.visible or title_covered() or covers_world():
 		return
 	var b: Button = {"play": _title_play, "heroes": _title_heroes, "armory": _title_armory, "modes": _title_modes_row}.get(id)
-	if b != null and b.is_visible_in_tree() and not b.disabled:
+	if id == "play" and tavern_on and _title_continue.visible:
+		b = _title_cont_btn   # (the trapdoor opens in front of CONTINUE: down it is the saved run)
+	# (in the tavern the row of HEROES, ARMORY and MODES is folded away: the doors are theirs)
+	var shown := b != null and (b.is_visible_in_tree() or (tavern_on and b != _title_play and b.visible and _shop_open))
+	if shown and not b.disabled:
 		b.pressed.emit()
 	elif id == "heroes" or id == "armory":
 		title_note("Finish the tutorial to open Heroes and the Armory", 3.0)
@@ -3309,6 +3386,8 @@ func _build_title() -> void:
 	cont_col.add_child(_continue_where)
 	_title_continue = cont_col
 	col.add_child(cont_col)
+	_hatch_gap_a = _hatch_gap()
+	col.add_child(_hatch_gap_a)
 	var play := button("PLAY", 38, Color(0.45, 0.16, 0.12, 0.97), Color(1, 0.75, 0.4))
 	play.custom_minimum_size = Vector2(300, 92)
 	play.pressed.connect(func(): _guarded(play, play_pressed))
@@ -3361,6 +3440,8 @@ func _build_title() -> void:
 	prow.add_child(start)
 	_title_small_row = prow
 	col.add_child(prow)
+	_hatch_gap_b = _hatch_gap()
+	col.add_child(_hatch_gap_b)
 	# Version 342: HEROES, ARMORY and MODES in one row (two rows of big buttons covered the
 	# hero's feet; the Pass moved to the top bar).
 	var heroes := button("HEROES", 21)
@@ -9568,7 +9649,8 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	var stage := Game.unlock_stage(tcfg)
 	if v:
 		print("[title] open stage %d, note '%s'" % [stage, Game.unlock_note(tcfg)])
-	_title_shop_row.visible = stage >= 1
+	_shop_open = stage >= 1
+	_title_shop_row.visible = _shop_open
 	# Version 218 (review 4): the Pass shows from the second run (it hid until the fourth),
 	# and a Pass owner always reaches the Daily Crypt and Curses they bought (MODES).
 	_title_pass_row.visible = stage >= 2 and not has_pass
@@ -9678,6 +9760,7 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 		if sb:
 			sb.content_margin_bottom = 22.0 if show_start else -1.0
 	_title_play.remove_meta("armed")
+	_tavern_layout()
 
 
 func title_visible() -> bool:
@@ -9751,7 +9834,9 @@ func _place_title_daily() -> void:
 	# (a wide screen's logo filled the top of the tavern, over the top row of trophies: there
 	# it is smaller, so the camera need not step far back)
 	var vp := get_viewport().get_visible_rect().size
-	var lk := lerpf(1.0, 0.6, clampf((vp.x / vp.y - 0.5) / 0.3, 0.0, 1.0)) if tavern_on else 1.0
+	# (Dec 21, five critics on 19w: "the logo takes a tenth of the screen on every visit and
+	# hides the window and banners": in the tavern it is smaller on every phone too)
+	var lk := lerpf(0.8, 0.56, clampf((vp.x / vp.y - 0.45) / 0.35, 0.0, 1.0)) if tavern_on else 1.0
 	var want := Hud.logo_size() * lk
 	if _title_logo.custom_minimum_size.distance_to(want) > 0.5:
 		_title_logo.custom_minimum_size = want

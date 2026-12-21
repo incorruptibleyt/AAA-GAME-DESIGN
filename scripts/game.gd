@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19w"
+const BUILD := "2026-12-19x"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2230,7 +2230,9 @@ var _tavern_room: Room
 var _tavern_cam := Vector3.INF   # (the camera's place while the hero walks)
 var _tavern_walking := false
 const TAVERN_HELP := 3   # (visits with the arrow over PLAY and its note)
-const TAVERN_ARRIVE := 3.0   # (metres the hero walks up from the trapdoor, at 3.2 m a second)
+const TAVERN_ARRIVE := 3.0
+const TAVERN_RISE := 0.45   # (s up the trapdoor's steps)
+const TAVERN_HOP := 0.5   # (s for the hop back over the main sign)   # (metres the hero walks up from the trapdoor, at 3.2 m a second)
 const TAVERN_WALK := 0.45   # (seconds the hero walks toward a door before its screen opens)
 const TAVERN_STEP := 1.5   # (and at most this far)
 const TAVERN_VEIL := 0.3   # (how much of the title's dark veil is left over the room's middle)
@@ -2300,7 +2302,7 @@ func _tavern_update() -> void:
 	# the title's buttons as signs in the room, over their places (the camera holds still
 	# while the hero walks, so they do too)
 	if cam != null and state == State.TITLE:
-		_tavern.place_props(cam, hud.title_props())
+		_tavern.place_props(cam, hud.title_props(), hud.title_hatch())
 		_tavern.set_door_tags({"heroes": hud.title_door_tag("heroes"), "armory": hud.title_door_tag("armory"), "modes": hud.title_door_tag("modes")})
 
 
@@ -2327,18 +2329,35 @@ func _tavern_arrive() -> void:
 	if _tavern == null or hero == null or not is_instance_valid(hero) or state != State.TITLE or _tavern_walking \
 			or not hud.title_visible() or hud.covers_world():
 		return
+	# (five critics on 19w: "he appears as a back-turned blob on the rug, then flips round in one
+	# frame; the trapdoor is hidden": he climbs the steps up out of the open trapdoor facing us,
+	# walks round the end of the sign, turning as he goes, and turns to face us at his spot)
 	var home := _tavern.global_position
-	var d := _tavern.door_spot("play") - home
-	d.y = 0.0
-	if d.length() < 0.5:
+	var path := _tavern.climb_path()
+	if path.size() < 2:
 		return
+	var hop := _tavern.hop_height()
 	_tavern_walking = true
-	hero.global_position = home + d.limit_length(TAVERN_ARRIVE)
-	hero.rotation.y = atan2(d.x, d.z)
+	hero.global_position = path[0]
+	hero.rotation.y = PI
 	hero.tavern_walk = true
+	var face := PI + LOBBY_TURN
+	# up the steps, facing us
 	var tw := create_tween()
-	tw.tween_property(hero, "global_position", home, TAVERN_ARRIVE / 3.2)
+	tw.tween_property(hero, "global_position", path[1], TAVERN_RISE).set_ease(Tween.EASE_OUT)
 	await tw.finished
+	# and a hop back over the sign to their spot, turning to their pose on the way
+	var from := path[1] if is_instance_valid(hero) else home
+	var t := 0.0
+	while t < TAVERN_HOP and is_instance_valid(hero) and _tavern != null and state == State.TITLE:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t = minf(t + dt, TAVERN_HOP)
+		var k := t / TAVERN_HOP
+		var p := from.lerp(home, k)
+		p.y = home.y + hop * 4.0 * k * (1.0 - k)
+		hero.global_position = p
+		hero.rotation.y = lerp_angle(PI, face, k)
 	if is_instance_valid(hero):
 		hero.tavern_walk = false
 		if state == State.TITLE:
@@ -2405,6 +2424,7 @@ func _tavern_tapped(pos: Vector2) -> void:
 		return
 	var k := _tavern.plaque_at(cam, pos)
 	if k != "":
+		_tavern.poke_plaque(k)
 		var cfg := _load_save()
 		var f := BoneTavern.flags(cfg, k)
 		var title := DoorHall.boss_title(k)
