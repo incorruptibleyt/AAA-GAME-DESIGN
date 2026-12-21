@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19ze"
+const BUILD := "2026-12-19zf"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2502,6 +2502,7 @@ func _tavern_look(side: String) -> void:
 	_tavern_view = side
 	if side != "":
 		_view_side = side
+	_tavern.looking = side
 	hud.tavern_corner(side)
 	Sfx.play("click")
 

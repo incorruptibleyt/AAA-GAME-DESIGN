@@ -712,6 +712,13 @@ func _wood_door(id: String) -> void:
 	_hbox(holder, Vector3(w + 0.62, 0.28, 0.32), Vector3(0, h + 0.14, 0.13), stone)
 	_hbox(holder, Vector3(0.22, 0.36, 0.36), Vector3(0, h + 0.16, 0.15), _mat("darkstone"))
 	_hbox(holder, Vector3(w + 0.34, 0.08, 0.4), Vector3(0, 0.04, 0.3), stone)
+	# (19zf) heavy oak jambs and a lintel inside the stone, and a dark reveal round the light:
+	# the opening reads as a way through, not a painted panel
+	var oak := _mat("beam")
+	for sx in [-1.0, 1.0]:
+		_hbox(holder, Vector3(0.1, h, 0.34), Vector3(sx * (w * 0.5 - 0.02), h * 0.5, 0.2), oak)
+		_hbox(holder, Vector3(0.06, h - 0.1, 0.03), Vector3(sx * (w * 0.5 - 0.1), (h - 0.1) * 0.5, 0.2), U.mat(glow.darkened(0.7), 0.9))
+	_hbox(holder, Vector3(w + 0.04, 0.12, 0.36), Vector3(0, h - 0.04, 0.2), oak)
 	# the room beyond: bright, with a dark floor and a shelf's edge so it has depth
 	# (in front of the wall's wainscot and its rail, which ran across it)
 	_hbox(holder, Vector3(w, h, 0.02), Vector3(0, h * 0.5, 0.18), U.mat(glow, 0.9, 0.75))
@@ -750,7 +757,7 @@ func _wood_door(id: String) -> void:
 	# (half open, seen from the room's middle, it stood over its own doorway and sign)
 	var hinge := Node3D.new()
 	hinge.position = Vector3(outer * (w * 0.5 + 0.24), 0, 0.3)
-	hinge.rotation.y = outer * PI * 0.97
+	hinge.rotation.y = outer * PI * 0.62   # (19zf: standing open into the room, so it reads as a door; flat on the wall it read as a banner)
 	holder.add_child(hinge)
 	_hbox(hinge, Vector3(w, h, 0.08), Vector3(-outer * w * 0.5, h * 0.5, 0), _mat("door_" + id))
 	var iron := U.mat(Color(0.16, 0.15, 0.16), 0.5)
@@ -1219,12 +1226,40 @@ func _lights() -> void:
 	cl.position = Vector3(0, 3.6, -1.0)
 	add_child(cl)
 	_candles.append(cl)
+	# (19zf, the critics: "one muddy brown: rim-light the characters, cool the shadows") a
+	# faint moonlight from behind and above: a cool edge on the heroes, props and signs
+	var rim := DirectionalLight3D.new()
+	rim.light_color = Color(0.55, 0.68, 1.0)
+	rim.light_energy = 0.55
+	rim.shadow_enabled = false
+	rim.rotation = Vector3(-0.75, PI + 0.35, 0.0)   # (from behind the back wall, down toward the camera)
+	add_child(rim)
+	var front := OmniLight3D.new()   # and the near floor out of the black
+	front.light_color = Color(1.0, 0.8, 0.6)
+	front.light_energy = 0.55
+	front.omni_range = 6.0
+	front.shadow_enabled = false
+	front.position = Vector3(0, 3.0, 3.6)
+	add_child(front)
 
 
 # ---------------------------------------------------------------- alive
 
+## The corner the camera is turned to ("bar", "feats" or ""): game.gd _tavern_look.
+## (19zf, the critics: "the cabinet's names are mush from the room; slivers of the board's
+## numbers at the screen's edge") the small words show only when you look at their corner.
+var looking := ""
+var _corner_words := {"bar": [], "feats": []}
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	var vr := get_viewport().get_visible_rect().size
+	var wide := vr.x > vr.y * 0.75   # (a wide screen sees the whole board: its rows read there)
+	for side: String in _corner_words:
+		for l in _corner_words[side]:
+			if is_instance_valid(l):
+				(l as Node3D).visible = looking == side or (wide and side == "bar")
 	if _fire_light:
 		var f := 0.85 + 0.1 * sin(_t * 9.1) + 0.06 * sin(_t * 23.0 + 1.3) + 0.05 * sin(_t * 3.7)
 		_flare = maxf(0.0, _flare - delta * 0.9)
@@ -1339,12 +1374,14 @@ func _chalkboard(cfg: ConfigFile) -> void:
 	var top := CHALK_H * 0.5
 	var head := _chalk_label("THE TALLY", 62, chalk, CHALK_AT + Vector3(0, top - 0.17, 0.04))
 	head.modulate = Color(1.0, 0.86, 0.55, 0.95)
+	_corner_words.bar.append(head)
 	_box(Vector3(1.0, 0.014, 0.01), CHALK_AT + Vector3(0, top - 0.3, 0.035), U.mat(Color(0.85, 0.85, 0.8), 0.9))
 	for i in rows.size():
 		var y := top - 0.43 - i * 0.165
 		var l := _chalk_label(str(rows[i][0]), 40, chalk, CHALK_AT + Vector3(-0.66, y, 0.04))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var v := _chalk_label(str(rows[i][1]), 46, Color(1.0, 1.0, 0.95), CHALK_AT + Vector3(0.66, y, 0.04))
+		_corner_words.bar.append_array([l, v])
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
@@ -1453,6 +1490,7 @@ func _feat_items(cfg: ConfigFile) -> void:
 		name_l.shaded = false
 		name_l.position = Vector3(0, -0.03, 0.27)
 		holder.add_child(name_l)
+		_corner_words.feats.append(name_l)
 		if not won:
 			var q := Label3D.new()
 			q.text = "?"
@@ -1730,10 +1768,13 @@ func _feat_tick(delta: float) -> void:
 ## heroes rest round the room in their own looks while one stands ready; tap one to play as
 ## them. The best-seen places come first (a narrow phone shows the first two).
 const GUEST_SPOTS := [
-	{"at": Vector3(-1.62, 0, -1.0), "rot": PI + 0.6, "anim": "Sit_Floor_Idle"},          # on the floor left of the hero, by the fire
-	{"at": Vector3(1.25, 0, 1.05), "rot": PI - 0.55, "anim": "Sit_Floor_Idle"},             # on the floor at the foot of the notice board
+	# (19zf, the critics on 19zd: "crowded middle: the knight under TALLY, the warden behind
+	# MODES, sitting on nothing". Back toward the fire and out from the hero's ring, on
+	# cushions; the fourth at the front table, off a phone's screen.)
+	{"at": Vector3(-1.42, 0, -1.85), "rot": PI + 0.7, "anim": "Sit_Floor_Idle", "cushion": true},   # on a cushion left of the hero, by the fire
+	{"at": Vector3(1.32, 0, 1.78), "rot": PI - 0.75, "anim": "Sit_Floor_Idle", "cushion": true},      # on a cushion in front of the notice board, under the FEATS tab
 	{"at": Vector3(-4.0, 0, -1.55), "rot": -PI * 0.5 - 0.5, "anim": "Idle"},              # back to the bar, facing the room
-	{"at": Vector3(2.62, 0.02, -2.33), "rot": PI * 0.5 + 0.45, "anim": "Sit_Chair_Idle"},  # on a stool at the table behind MODES
+	{"at": Vector3(4.55, 0.02, 0.9), "rot": -PI * 0.5 + 0.55, "anim": "Sit_Chair_Idle"},   # on the far stool at the front table (seen on wide screens)
 ]
 const GUEST_SCALE := 0.84
 var guests_for := "?"   # (the hero standing ready when the guests were seated: game.gd seats them again when it changes)
@@ -1745,6 +1786,8 @@ func set_guests(defs: Array, for_hero: String) -> void:
 	guests_for = for_hero
 	for g: Dictionary in _guests:
 		if is_instance_valid(g.node):
+			if (g.node as Node).has_meta("cushion"):
+				((g.node as Node).get_meta("cushion") as Node).queue_free()
 			(g.node as Node).queue_free()
 	_guests.clear()
 	for i in mini(defs.size(), GUEST_SPOTS.size()):
@@ -1757,6 +1800,20 @@ func set_guests(defs: Array, for_hero: String) -> void:
 		v.position = sp.at
 		v.rotation.y = sp.rot
 		v.scale = Vector3.ONE * GUEST_SCALE
+		if sp.get("cushion", false):
+			var cu := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.36
+			cm.bottom_radius = 0.4
+			cm.height = 0.1
+			cm.radial_segments = 16
+			cu.mesh = cm
+			cu.material_override = U.mat(Color(0.42, 0.1, 0.08), 0.85)
+			cu.position = sp.at + Vector3(0, 0.05, 0)
+			cu.scale = Vector3(1.0, 1.0, 0.85)
+			add_child(cu)
+			v.set_meta("cushion", cu)
+			v.position.y += 0.08
 		# (the pedestal's strong edge light made a resting hero glow like a ghost: a faint one)
 		var rim := v._tint_mat as ShaderMaterial
 		if rim and rim.get_shader_parameter("power") != null:

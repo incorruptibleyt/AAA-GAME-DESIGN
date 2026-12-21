@@ -3087,6 +3087,24 @@ var _corner_note: Label
 var corner := ""
 
 
+## (19zf) the TALLY / FEATS tabs sit low beside the hero, but always over the gold goal line
+## (with a run saved the play signs grow and the line rises: the tabs sat on its words).
+func _place_corner_tabs() -> void:
+	if not is_instance_valid(_corner_l) or not _corner_l.is_visible_in_tree():
+		return
+	var par := _corner_l.get_parent() as Control
+	var h := par.size.y
+	if h <= 0.0:
+		return
+	var y := h * 0.645
+	if _title_goal and _title_goal.is_visible_in_tree() and _title_goal.text != "":
+		var top := _title_goal.get_global_rect().position.y - par.global_position.y
+		y = clampf(top - 36.0, h * 0.5, y)
+	for b: Control in [_corner_l, _corner_r]:
+		b.anchor_top = y / h
+		b.anchor_bottom = y / h
+
+
 func _make_corners() -> void:
 	var holder := _title_box.get_child(0) as Control
 	for side: String in ["bar", "feats"]:
@@ -3096,8 +3114,8 @@ func _make_corners() -> void:
 		var left := side == "bar"
 		b.anchor_left = 0.0 if left else 1.0
 		b.anchor_right = b.anchor_left
-		b.anchor_top = 0.6
-		b.anchor_bottom = 0.6
+		b.anchor_top = 0.645   # (19zf: lower, off the resting hero by the fire; critics: "TALLY covers the knight")
+		b.anchor_bottom = 0.645
 		b.offset_left = 6.0 if left else -92.0
 		b.offset_right = b.offset_left + 86.0
 		b.offset_top = -29.0
@@ -7058,6 +7076,7 @@ func _process(delta: float) -> void:
 			# (v408: and over the Crypt Race lobby, which isn't one of covers_world's screens)
 			_title_pass_row.z_index = 0 if covers_world() or race_screen.visible else 1
 	_place_title_band()
+	_place_corner_tabs()
 	_place_title_chip()
 	_place_title_daily()
 	# The OPEN BONE DROP buttons glow gently, so a drop waiting isn't missed.
