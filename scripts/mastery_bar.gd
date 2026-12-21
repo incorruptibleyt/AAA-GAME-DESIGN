@@ -147,7 +147,11 @@ func _show(p: int) -> void:
 		var st := int(pr.stars)
 		var head := "%s  %d / %d  ·  Star %d" % [HeroMastery.star_text(st), pr.into, pr.need, st + 1] if st > 0 \
 			else "%d / %d  ·  Legend Star 1" % [pr.into, pr.need]
-		var tries: Array[String] = [head + ": " + HeroMastery.level_text(HeroMastery.MAX_LEVEL + st + 1, _id), head + " next"]
+		# (Dec 20 glitch hunt: with big text "★240  399 / 400  ·  Star 241 n..." was cut; it
+		# drops words until it fits, down to the bare count)
+		var tries: Array[String] = [head + ": " + HeroMastery.level_text(HeroMastery.MAX_LEVEL + st + 1, _id), head + " next", head,
+			"%s  %d / %d" % [HeroMastery.star_text(st), pr.into, pr.need] if st > 0 else "%d / %d  ·  Star 1" % [pr.into, pr.need],
+			"%d / %d" % [pr.into, pr.need]]
 		_sub.text = tries[-1]
 		for t in tries:
 			if _fits(t):
@@ -158,7 +162,7 @@ func _show(p: int) -> void:
 		# "+ 3 new looks" goes first, then the rewards themselves (the LEVELS screen lists them).
 		var head := "%d / %d  ·  Level %d" % [pr.into, pr.need, lv + 1]
 		var tries: Array[String] = [head + ": " + HeroMastery.level_text(lv + 1, _id),
-			head + ": " + HeroMastery.level_text(lv + 1, _id, false), head + " next"]
+			head + ": " + HeroMastery.level_text(lv + 1, _id, false), head + " next", head, "%d / %d" % [pr.into, pr.need]]
 		_sub.text = tries[-1]
 		for t in tries:
 			if _fits(t):

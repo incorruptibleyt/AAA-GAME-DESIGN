@@ -39,8 +39,9 @@ const SIDE := Vector3(1.3, 0.0, 0.3)
 ## On a pedestal (in the hero's own space: their front faces the camera there).
 const STAGE_SIDE := Vector3(-0.85, 0.0, -0.35)
 ## Where some pets stand on a pedestal instead: the Mimic out from behind a knight's sword
-## (version 323), the Lantern Wisp closer in so its lantern stays inside the frame (325).
-const STAGE_SPOT := {"mimic": Vector3(-0.74, 0.0, -0.4), "wisp": Vector3(-0.64, 0.0, -0.55)}
+## (version 323), the Lantern Wisp closer in so its lantern stays inside the frame (325;
+## 19t: out a little again, at -0.64 its hood sat over the hero's arm and cheek).
+const STAGE_SPOT := {"mimic": Vector3(-0.74, 0.0, -0.4), "wisp": Vector3(-0.8, 0.0, -0.5)}
 
 var _anchor: Node3D
 var _staged := false

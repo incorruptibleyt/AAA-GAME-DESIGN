@@ -6809,6 +6809,10 @@ func _process(delta: float) -> void:
 	# (40-critic review of 766, fix 6: "mid-fight you lose your place: the room pill shows for a
 	# second, then goes"): outside a boss fight the floor, room and wave line stays up.
 	var room_want := 1.0 if _room_age < ROOM_TAG_TIME or Game.state != Game.State.PLAYING or not _room_boss or _rush_clock != "" else 0.0
+	# (19t glitch hunt: "F1 · Boss" came back over the boss's fall; a beaten boss's room keeps
+	# it down until the next floor's room line.)
+	if Game.state == Game.State.VICTORY and _room_boss and _rush_clock == "":
+		room_want = 0.0
 	if not _room_settled and _room_age >= ROOM_TAG_TIME:
 		_room_line()
 	_room_label.modulate.a = move_toward(_room_label.modulate.a, room_want, delta * (4.0 if room_want > 0.0 else 1.5))
@@ -6837,6 +6841,10 @@ func _process(delta: float) -> void:
 	# Version 471 (review of 469, fix 2): gone at once under the PHASE banner (they overlapped
 	# on the King's half-health). (766 review fix 6: no longer hidden before the first score.)
 	if _phase_showing():
+		_chain_vis = 0.0
+	# (19t glitch hunt: a faded "x1.5" hung on over the boss's slow-motion fall: the fade runs
+	# on game time; the plate goes at once when the boss is beaten.)
+	if Game.state == Game.State.VICTORY:
 		_chain_vis = 0.0
 	_chain_vis = move_toward(_chain_vis, want, delta * (8.0 if want > 0.0 else 5.0))   # (Dec 9: leaves in 0.2 s, was 0.33)
 	# (v717: the fight's words in the plate; see _slot_lbl)

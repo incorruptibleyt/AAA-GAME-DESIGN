@@ -2683,7 +2683,10 @@ func _stuck_watch(hero: Hero, delta: float) -> void:
 	var freed := false
 	# Version 568 (report check of Dec 2): an elite (the big ones that got stuck in the same
 	# spots run after run) climbs out after 4 seconds instead of 8.
-	if _stuck_count >= (1 if elite else 2) and not is_boss:
+	# 19t glitch hunt (floor 5: two warriors pressed on a low wall for 8 s, 0.1 m moved, the
+	# hero 15 m off): one chasing that hasn't moved at all climbs out after 4 seconds too.
+	var pinned := moved < STUCK_MOVE * 0.4
+	if _stuck_count >= (1 if elite or pinned else 2) and not is_boss:
 		# Stuck for about 8 seconds: climb out a few steps nearer the hero.
 		var toward := global_position + (hero.global_position - global_position) * 0.5
 		var spot: Vector3 = Game.rescue_spot(toward)
@@ -3479,6 +3482,8 @@ static var _pause_ms := -100000   # (v453: the last close hit's blink of a pause
 static var _deaths_n := 0
 
 func _on_death() -> void:
+	if is_boss:
+		DamageNumber.drop_word(self)
 	if _ice_block:
 		_ice_block.visible = false
 	if _p2_look:   # (v547: the phase-2 crown and ring go with it)

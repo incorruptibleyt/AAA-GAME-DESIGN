@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19s"
+const BUILD := "2026-12-19t"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -6035,6 +6035,7 @@ func _go_to_room(index: int) -> void:
 	var veil: LoadScreen = null
 	if index == 0 and not hand_off:
 		veil = LoadScreen.new(false, "Into the crypt")
+		_room_veil = veil
 		add_child(veil)
 		await veil.appear(0.18)
 		await get_tree().process_frame   # (drawn before the build holds the frame)
@@ -6090,6 +6091,7 @@ func _go_to_room(index: int) -> void:
 			await get_tree().process_frame   # (the room's first frame is done under it)
 			veil.finish(0.4)
 		await _fade(1.0, 0.0, 0.35)
+	_room_veil = null
 	room_shown.emit()
 
 
@@ -6786,6 +6788,8 @@ var _intro_stage := 0   # 1 the ground shakes, 2 it bursts out, 3 it lands (the 
 ## INTRO_PACE=k runs the entrance k times slower, so the robot's slow frames can picture it.
 var _intro_pace := maxf(1.0, float(OS.get_environment("INTRO_PACE")))
 
+var _room_veil: LoadScreen = null   # (the launch-screen look a run's first room is built under)
+
 func _boss_intro() -> void:
 	_set_state(State.TRANSITION)
 	_intro_focus = true
@@ -6797,6 +6801,15 @@ func _boss_intro() -> void:
 		if is_instance_valid(e):
 			e.hold_under()
 	hud.fade_hud(false)
+	# Dec 20 glitch hunt (Boss Rush): a run whose first room is a boss room built under the
+	# launch screen's look; the entrance ran on its own clock while the room's first frames
+	# were made, so on a slow phone the boss's name card came up under the fading logo, chain
+	# and tip, unreadable. The entrance waits for the room to be shown.
+	if is_instance_valid(_room_veil):
+		await room_shown
+		await get_tree().create_timer(0.2, true, false, true).timeout
+		if not is_instance_valid(b) or state != State.TRANSITION:
+			return
 	_intro_stage = 1
 	var sigil := _intro_sigil(spot, col)
 	Sfx.play("slam", 0.55, 0.55)

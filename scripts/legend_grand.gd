@@ -721,8 +721,10 @@ static func starfall_crown(id: String, y: float) -> Node3D:
 	for i in 5:
 		var a := TAU * i / 5.0
 		# (tall enough to rise well above the dome; leaning out, so the camera above sees them)
-		var tall := 0.68 if i == 0 else 0.56
-		var lean := 0.22
+		# (19t glitch hunt: the tall front point leaned out over the face, a cage over it from
+		# the run camera above; it stands up straight now, a little shorter.)
+		var tall := 0.56 if i == 0 else 0.52
+		var lean := 0.04 if i == 0 else 0.18
 		var arm := Node3D.new()
 		arm.position = Vector3(sin(a) * r, band_y + 0.06, cos(a) * r)
 		arm.rotation.y = a

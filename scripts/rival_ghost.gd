@@ -91,7 +91,13 @@ func _build() -> void:
 	if Hud.UI_FONT:
 		_name.font = Hud.UI_FONT
 	_name.position.y = 2.6
+	_name.visible = _tag_shown()
 	add_child(_name)
+	# (the blessing cards pause the game, so the ghost's own _process stops under them: a
+	# watcher that runs through the pause hides the tag there)
+	var watch := TagWatch.new()
+	watch.tag = _name
+	add_child(watch)
 	_apply_alpha()
 
 
@@ -129,6 +135,22 @@ func _apply_alpha() -> void:
 	_name.outline_modulate.a = _alpha
 
 
+class TagWatch extends Node:
+	var tag: Label3D
+
+	func _init() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func _process(_delta: float) -> void:
+		if is_instance_valid(tag):
+			tag.visible = RivalGhost._tag_shown()
+
+
+static func _tag_shown() -> bool:
+	return (Game.state == Game.State.PLAYING or Game.state == Game.State.TRANSITION) \
+			and not (Game.hud != null and Game.hud.picking())
+
+
 func _process(delta: float) -> void:
 	if rival == null or not is_instance_valid(visual):
 		queue_free()
@@ -137,6 +159,9 @@ func _process(delta: float) -> void:
 	_alpha = move_toward(_alpha, 0.0 if (_leaving and position.z < -Room.HALF_L + 0.5) else 1.0, dt * 2.5)
 	_apply_alpha()
 	_keep_name_on_screen()
+	# (Dec 20 glitch hunt: the tag draws through everything, so it showed through the blessing
+	# picker as garbled text over "YOUR BLESSINGS"; it hides while a menu is over the room.)
+	_name.visible = _tag_shown()
 	if _leaving and _alpha <= 0.0:
 		queue_free()
 		return

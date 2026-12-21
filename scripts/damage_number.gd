@@ -95,6 +95,14 @@ static func word(who: Actor, text: String, col: Color) -> void:
 		(n as DamageNumber)._off = OFFSET + Vector3(-0.75, 1.3, 0)   # (over the skeleton, above its numbers)
 
 
+## 19t glitch hunt ("HOLDING ON!" stayed over the King's face through his fall): a word over
+## `who` goes at once (a boss's death calls it).
+static func drop_word(who: Actor) -> void:
+	var n: Variant = _live.get("%dword" % who.get_instance_id())
+	if is_instance_valid(n):
+		(n as DamageNumber)._done()
+
+
 static func healed(who: Actor, amount: float) -> void:
 	_add(who, "heal", amount, Color(0.45, 0.95, 1.0), "+", false)   # cyan (was green: red/green pair)
 

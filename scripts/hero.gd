@@ -621,8 +621,16 @@ func is_dashing() -> bool:
 ## aside, so the hero is never seen standing inside the Colossus or the Star Eater. A dash
 ## still goes through (that is what it is for), and a hero who ends a dash inside is pushed
 ## out at once.
+## Dec 20 glitch hunt: against a side wall the hero's floor ring and feet were drawn over the
+## foot of the wall (on most floors); the hero keeps this far from the side walls instead of
+## a body's width. (Skeletons still go right up to them.)
+const SIDE_PAD := 0.3
+
 func move_by(delta_move: Vector3, delta: float) -> void:
 	super.move_by(delta_move, delta)
+	if Room.current:
+		var lim := Room.HALF_W - radius - SIDE_PAD
+		global_position.x = clampf(global_position.x, -lim, lim)
 	if _dash_left > 0.0 or fling_left > 0.0 or dead:
 		return
 	for b in Game._bosses:

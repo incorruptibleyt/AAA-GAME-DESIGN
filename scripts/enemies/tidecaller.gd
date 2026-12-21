@@ -284,7 +284,21 @@ func _sweep(lane: float, gap: float) -> void:
 		var width := absf(outer - inner)
 		if width < 0.1:
 			continue
-		var mi := U.box(wave, Vector3(width, 1.3, 0.7), foam, Vector3((inner + outer) * 0.5, 0.65, 0))
+		# (19t glitch hunt: "the wave's foam is a flat pale slab from above, blocky streaks":
+		# a rolling tube of water now, round from every side, its crest catching the light.)
+		var mi := MeshInstance3D.new()
+		var tube := CylinderMesh.new()
+		tube.top_radius = 0.62
+		tube.bottom_radius = 0.62
+		tube.height = width
+		tube.radial_segments = 20
+		tube.rings = maxi(4, int(width * 5.0))
+		mi.mesh = _lumpy(tube, side)
+		mi.material_override = foam
+		mi.rotation.z = PI / 2.0
+		mi.scale = Vector3(1.05, 1.0, 0.62)   # (taller than deep, as a wave's face is)
+		mi.position = Vector3((inner + outer) * 0.5, 0.62, 0)
+		wave.add_child(mi)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Version 698 (12-critic review of 686, fix 3: "the Tidecaller's moving foam walls are
 		# pale cyan with no danger edge"; "every moving harmful body carries the pink edge"):
@@ -322,6 +336,22 @@ func _sweep(lane: float, gap: float) -> void:
 	wave.queue_free()
 
 
+## (19t) The tube swells and dips along its length, so the wave reads as heaped water, not a
+## glass bar (the danger edge follows the same shape, as it is the same mesh).
+static func _lumpy(tube: CylinderMesh, seed: float) -> ArrayMesh:
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tube.get_mesh_arrays())
+	var mdt := MeshDataTool.new()
+	mdt.create_from_surface(am, 0)
+	for i in mdt.get_vertex_count():
+		var v := mdt.get_vertex(i)
+		var k := 1.0 + 0.2 * sin(v.y * 2.7 + seed * 1.3) + 0.12 * sin(v.y * 6.1 + seed)
+		mdt.set_vertex(i, Vector3(v.x * k, v.y, v.z * k))
+	am.clear_surfaces()
+	mdt.commit_to_surface(am)
+	return am
+
+
 static var _foam: ShaderMaterial
 
 ## Running white water: streaks rolling over the top of the wave.
@@ -331,23 +361,23 @@ static func _foam_material() -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
 uniform vec4 col : source_color = vec4(0.45, 0.95, 0.9, 1.0);
 varying vec3 wp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
-float h(float x) {
-	return fract(sin(x * 127.1) * 43758.5453);
-}
 void fragment() {
-	float lane = floor(wp.x * 6.0);
-	float s = fract(wp.y * 1.2 + wp.z * 0.8 - TIME * (2.5 + h(lane)) + h(lane + 5.0));
-	float top = smoothstep(0.6, 1.3, wp.y);
-	// (745 review fix 5: "flat white slabs": seen from above the top face added up to white;
-	// it is streaked water now, a little brighter than the sides, never paper white)
-	float ripple = 0.75 + 0.25 * sin(wp.x * 9.0 + wp.z * 4.0 + TIME * 5.0);
-	ALBEDO = col.rgb * (0.28 + 0.4 * smoothstep(0.2, 0.9, s) + 0.22 * top) * ripple;
+	// (19t glitch hunt: the streaks were cut into hard lanes, floor(x * 6), blocky from above;
+	// smooth flowing water now, rolling over the crest, brightest at the tube's rim.)
+	float flow = sin(wp.x * 4.3 + sin(wp.x * 1.3 + TIME * 0.7) * 2.2 + wp.y * 3.0 - TIME * 5.5)
+			* 0.5 + 0.5;
+	float flow2 = sin(wp.x * 9.1 - wp.y * 5.0 + wp.z * 3.0 - TIME * 8.0 + sin(wp.x * 2.3) * 1.5)
+			* 0.5 + 0.5;
+	float foam = smoothstep(0.55, 0.95, flow * 0.6 + flow2 * 0.5);
+	float rim = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0);
+	float top = smoothstep(0.7, 1.2, wp.y);
+	ALBEDO = mix(col.rgb, vec3(0.9, 1.0, 1.0), 0.45 * foam * top) * (0.14 + 0.32 * foam + 0.42 * rim + 0.16 * top);
 }
 """
 	_foam = ShaderMaterial.new()
