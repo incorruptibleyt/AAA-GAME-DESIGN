@@ -1306,7 +1306,7 @@ func _process(delta: float) -> void:
 	_guest_tick(delta)
 	_feat_tick(delta)
 	for id: String in ["play", "continue"]:
-		if _signs.has(id):
+		if _signs.has(id) and SIGN_GLOW.has(_signs[id].look):
 			(_signs[id].rim_mat as StandardMaterial3D).emission_energy_multiplier = 0.7 + 0.55 * (0.5 + 0.5 * sin(_t * 3.0))
 
 
@@ -2396,15 +2396,19 @@ func door_spot(id: String) -> Vector3:
 ## everything"). Each stands just where its button is on the screen (the button, unseen, still
 ## takes the tap): its foot on the floor under the button's lower edge, facing the camera, as
 ## tall and wide as the button. The trapdoor opens in front of PLAY.
+## (19zr, critics: "too much competing") only the way down is bright: PLAY and CONTINUE share
+## the green; the small signs are plain dark oak, told apart by their words' colour (SMALL_INK).
 const SIGN_LOOKS := {
 	"play": [Color(0.18, 0.5, 0.16), Color(0.09, 0.3, 0.08), Color(0.55, 1.0, 0.45)],
-	"continue": [Color(0.74, 0.4, 0.1), Color(0.44, 0.2, 0.05), Color(1.0, 0.86, 0.5)],   # (19zl: warmer; the old gold read "muddy olive" under the warm lights)
-	"quick": [Color(0.32, 0.14, 0.55), Color(0.18, 0.07, 0.32), Color(0.8, 0.6, 1.0)],
-	"start": [Color(0.26, 0.24, 0.27), Color(0.14, 0.13, 0.15), Color(0.75, 0.72, 0.68)],
-	"pass": [Color(0.62, 0.42, 0.12), Color(0.38, 0.24, 0.06), Color(1.0, 0.8, 0.35)],
-	"plain": [Color(0.5, 0.34, 0.19), Color(0.3, 0.19, 0.1), Color(1.0, 0.84, 0.58)],   # (NEW RUN beside CONTINUE; 19zl: lighter, it was brown on the brown floor)
+	"continue": [Color(0.18, 0.5, 0.16), Color(0.09, 0.3, 0.08), Color(0.55, 1.0, 0.45)],
+	"quick": [Color(0.42, 0.285, 0.165), Color(0.24, 0.155, 0.085), Color(0.62, 0.46, 0.28)],
+	"start": [Color(0.42, 0.285, 0.165), Color(0.24, 0.155, 0.085), Color(0.62, 0.46, 0.28)],
+	"pass": [Color(0.42, 0.285, 0.165), Color(0.24, 0.155, 0.085), Color(0.9, 0.66, 0.3)],
+	"plain": [Color(0.42, 0.285, 0.165), Color(0.24, 0.155, 0.085), Color(0.62, 0.46, 0.28)],   # (NEW RUN beside CONTINUE)
 	"armed": [Color(0.66, 0.14, 0.1), Color(0.38, 0.06, 0.04), Color(1.0, 0.45, 0.35)],   # (its second tap)
 }
+const SMALL_INK := {"quick": Color(0.86, 0.76, 1.0), "pass": Color(1.0, 0.82, 0.42)}
+const SIGN_GLOW := {"play": 0.6, "continue": 0.6, "armed": 0.6}   # (the rest: a faint edge)
 
 func place_props(cam: Camera3D, props: Array, hatch := Rect2()) -> void:
 	var seen := {}
@@ -2532,7 +2536,7 @@ func _make_sign(id: String) -> Dictionary:
 	rm.albedo_color = (look[2] as Color).darkened(0.3)
 	rm.emission_enabled = true
 	rm.emission = look[2]
-	rm.emission_energy_multiplier = 0.6
+	rm.emission_energy_multiplier = SIGN_GLOW.get(id, 0.25)
 	rim.material_override = rm
 	node.add_child(rim)
 	# (Dec 21 "they still read as wooden buttons": an oak cap along the top, iron plates on its
@@ -2560,7 +2564,7 @@ func _make_sign(id: String) -> Dictionary:
 	var l := Label3D.new()
 	l.font = _font
 	l.font_size = 64
-	l.modulate = Color(1.0, 0.97, 0.88)
+	l.modulate = SMALL_INK.get(id, Color(1.0, 0.97, 0.88))
 	l.outline_modulate = Color(0.05, 0.03, 0.02)
 	l.outline_size = 16
 	l.shaded = false
@@ -2616,6 +2620,7 @@ func _sign_look(sg: Dictionary, key: String) -> void:
 	var rm: StandardMaterial3D = sg.rim_mat
 	rm.albedo_color = (look[2] as Color).darkened(0.3)
 	rm.emission = look[2]
+	rm.emission_energy_multiplier = SIGN_GLOW.get(key, 0.25)
 
 
 ## Puts a sign over its button's place on the screen; false when the floor isn't under it.

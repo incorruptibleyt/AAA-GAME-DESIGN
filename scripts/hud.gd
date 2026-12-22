@@ -3087,45 +3087,64 @@ var _corner_note: Label
 var corner := ""
 
 
-## (19zf) the TALLY / FEATS tabs sit low beside the hero, but always over the gold goal line
-## (with a run saved the play signs grow and the line rises: the tabs sat on its words).
+## (19zr, "calmer buttons": the bright orange tabs lay over the resting heroes) TALLY and FEATS
+## are small dark tabs up at the back wall, over the trophies' top corners, where the bar and the
+## cabinet they look at are; on a short screen that is beside the logo.
+const TAB_SIZE := Vector2(78, 46)
+
 func _place_corner_tabs() -> void:
 	if not is_instance_valid(_corner_l) or not _corner_l.is_visible_in_tree():
 		return
 	var par := _corner_l.get_parent() as Control
 	var h := par.size.y
-	if h <= 0.0:
+	if h <= 0.0 or not title_wall.has_area():
 		return
-	var y := h * 0.645
-	if _title_goal and _title_goal.is_visible_in_tree() and _title_goal.text != "":
-		var top := _title_goal.get_global_rect().position.y - par.global_position.y
-		y = clampf(top - 36.0, h * 0.5, y)
+	var y := title_wall.position.y - par.global_position.y - TAB_SIZE.y * 0.5 - 12.0
+	y = clampf(y, 118.0, h * 0.5)   # (under the top row's buttons and their tags)
 	for b: Control in [_corner_l, _corner_r]:
 		b.anchor_top = y / h
 		b.anchor_bottom = y / h
 
 
+## A dark plate with a thin gold edge, like the NEXT chip.
+func _quiet_tab(b: Button) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.04, 0.02, 0.84)
+	sb.border_color = Color(1.0, 0.76, 0.3, 0.6)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(12)
+	var down := sb.duplicate() as StyleBoxFlat
+	down.bg_color = Color(0.25, 0.15, 0.05, 0.95)
+	for st in ["normal", "hover", "focus"]:
+		b.add_theme_stylebox_override(st, sb)
+	for st in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, down)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(c, Color(1.0, 0.9, 0.68))
+
+
 func _make_corners() -> void:
 	var holder := _title_box.get_child(0) as Control
 	for side: String in ["bar", "feats"]:
-		var b := button("TALLY" if side == "bar" else "FEATS", 15, Color(0.3, 0.2, 0.06, 0.97), GOLD)
-		b.custom_minimum_size = Vector2(86, 58)
+		var b := button("TALLY" if side == "bar" else "FEATS", 14, Color(0.3, 0.2, 0.06, 0.97), GOLD)
+		_quiet_tab(b)
+		b.custom_minimum_size = TAB_SIZE
 		b.size = b.custom_minimum_size
 		var left := side == "bar"
 		b.anchor_left = 0.0 if left else 1.0
 		b.anchor_right = b.anchor_left
-		b.anchor_top = 0.645   # (19zf: lower, off the resting hero by the fire; critics: "TALLY covers the knight")
-		b.anchor_bottom = 0.645
-		b.offset_left = 6.0 if left else -92.0
-		b.offset_right = b.offset_left + 86.0
-		b.offset_top = -29.0
-		b.offset_bottom = 29.0
+		b.anchor_top = 0.2   # (_place_corner_tabs)
+		b.anchor_bottom = 0.2
+		b.offset_left = 6.0 if left else -6.0 - TAB_SIZE.x
+		b.offset_right = b.offset_left + TAB_SIZE.x
+		b.offset_top = -TAB_SIZE.y * 0.5
+		b.offset_bottom = TAB_SIZE.y * 0.5
 		b.pressed.connect(func(): tavern_corner_pressed.emit(side))
 		b.draw.connect(func():   # (a small arrow on the screen's side of the tab)
 			var y := b.size.y * 0.5 - 3.0
 			var x := 9.0 if left else b.size.x - 9.0
 			var d := -1.0 if left else 1.0
-			b.draw_colored_polygon(PackedVector2Array([Vector2(x + d * 5.0, y), Vector2(x - d * 3.0, y - 8.0), Vector2(x - d * 3.0, y + 8.0)]), Color.WHITE))
+			b.draw_colored_polygon(PackedVector2Array([Vector2(x + d * 5.0, y), Vector2(x - d * 3.0, y - 8.0), Vector2(x - d * 3.0, y + 8.0)]), Color(1.0, 0.82, 0.42)))
 		holder.add_child(b)
 		if left:
 			_corner_l = b
@@ -3273,7 +3292,7 @@ func title_props() -> Array:
 		if b.is_visible_in_tree():
 			out.append({"id": id, "rect": b.get_global_rect(), "text": text, "sub": sub,
 					"tag": tag.text if tag != null and tag.visible else ""})
-	add.call("continue", _title_cont_btn, "CONTINUE", _continue_where.text if _continue_where.visible else "", null)
+	add.call("continue", _title_cont_btn, "CONTINUE", _continue_where.text, null)
 	var floor_line := _title_play_floor.text if _title_play_floor.visible else ""
 	add.call("play", _title_play, _title_play.text, floor_line, _title_play_badge)
 	add.call("quick", _title_quick, _title_quick.text, "", null)
@@ -3290,78 +3309,83 @@ func title_props() -> Array:
 			# armed it turns red and says what it does
 			if _title_play.has_meta("armed"):
 				e["look"] = "armed"
-				e.text = "ABANDON RUN?"
+				e.text = "ABANDON\nRUN?"   # (19zr: NEW RUN is a small sign now; two short lines, and the gold line says it in full)
 				e.sub = "Tap again"   # (19zg: short enough to be big; "to start over" made it unreadable)
 			elif _title_continue.visible:
 				e["look"] = "plain"
 				var t := str(e.text)
+				e.text = "NEW\nRUN"
 				if ": " in t and str(e.sub) == "":   # (19zg: "NEW RUN: FLOOR 3" was a line of small words)
-					e.text = t.get_slice(": ", 0)
 					e.sub = t.get_slice(": ", 1).capitalize()
 	return out
 
 
 ## Where the trapdoor opens: the gap left for it in front of the main sign, or none.
 func title_hatch() -> Rect2:
-	for g: Control in [_hatch_gap_a, _hatch_gap_b]:
-		if g != null and g.is_visible_in_tree():
-			return g.get_global_rect()
+	if _hatch_gap != null and _hatch_gap.is_visible_in_tree():
+		return _hatch_gap.get_global_rect()
 	return Rect2()
 
 
-## Five critics on the tavern (Dec 21 2026, build 19w): one big sign, the rest small and in one
-## row, and a gap in front of the main sign where the trapdoor opens (they "could not find the
-## trapdoor behind the signs"). PASS joins PLAY's row (its own row under it is folded away with
-## the doors' unseen buttons), CONTINUE is bigger and NEW RUN smaller.
-var _hatch_gap_a: Control
-var _hatch_gap_b: Control
-var _title_foot: Control
+## Five critics on the tavern (Dec 21 2026, build 19w): one big sign, the rest small, and a gap in
+## front of the main sign where the trapdoor opens (they "could not find the trapdoor behind the
+## signs"). 19zr (Jesse: "Calmer button layout"; critics: "one fixed play block for PLAY and
+## CONTINUE"): one arrangement, with a run saved or not. The big sign in the middle is PLAY or
+## CONTINUE, at one place and size; QUICK is on its left, CHANGE FLOOR or NEW RUN on its right;
+## the trapdoor under it, with CRYPT PASS (while there is one) standing beside the hole.
+var _hatch_gap: Control
 var _shop_open := false
 const HATCH_GAP := 84.0
-
-func _hatch_gap() -> Control:
-	var g := Control.new()
-	g.custom_minimum_size = Vector2(0, HATCH_GAP)
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	g.visible = false
-	return g
+const MAIN_SIGN := Vector2(288, 96)
+const SIDE_SIGN := Vector2(98, 78)
 
 
 func _tavern_layout() -> void:
-	if _title_play == null or _hatch_gap_a == null:
+	if _title_play == null or _hatch_gap == null:
 		return
 	var cont := _title_continue.visible
-	var in_row := tavern_on and _title_pass_row.visible and not _title_start.visible
-	var want: Control = _title_small_row if in_row else _title_shop_row
+	# CONTINUE stands in PLAY's place in the row; out of the tavern it is over the row
+	var cont_home: Control = _title_small_row if tavern_on else _title_bottom
+	if _title_continue.get_parent() != cont_home:
+		_title_continue.get_parent().remove_child(_title_continue)
+		cont_home.add_child(_title_continue)
+		cont_home.move_child(_title_continue, (_title_play if tavern_on else _title_small_row).get_index())
+	_continue_where.visible = not tavern_on   # (on the sign)
+	var by_hole := tavern_on and _title_pass_row.visible and not _title_start.visible
+	var want: Control = _hatch_gap if by_hole else _title_shop_row
 	if _title_pass_row.get_parent() != want:
 		_title_pass_row.get_parent().remove_child(_title_pass_row)
 		want.add_child(_title_pass_row)
-		want.move_child(_title_pass_row, _title_rpad.get_index() if in_row else 0)
-	_title_cont_btn.custom_minimum_size = Vector2(340, 96) if tavern_on else Vector2(300, 86)
-	var row_h := 82.0 if tavern_on and cont else 92.0   # (19zg: 72 with a run saved: "squashed at the bottom edge")
+		if not by_hole:
+			want.move_child(_title_pass_row, 0)
+	_hatch_gap.visible = tavern_on
+	_title_play.clip_text = tavern_on and cont   # (unseen: its long words must not widen NEW RUN's sign)
+	_title_cont_btn.custom_minimum_size = MAIN_SIGN if tavern_on else Vector2(300, 86)
+	var side := SIDE_SIGN if tavern_on else Vector2(104, 92)
 	for b: Control in [_title_quick, _title_start]:
-		b.custom_minimum_size.y = row_h
-	_title_play.custom_minimum_size.y = row_h
+		b.custom_minimum_size = side
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER if tavern_on else Control.SIZE_FILL
+	_title_lpad.custom_minimum_size.x = side.x
+	_title_rpad.custom_minimum_size.x = side.x
 	_title_play.size_flags_vertical = Control.SIZE_SHRINK_CENTER if tavern_on else Control.SIZE_FILL
-	_title_pass_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER if in_row else Control.SIZE_FILL
 	if not tavern_on:
-		_hatch_gap_a.visible = false
-		_hatch_gap_b.visible = false
-		_title_foot.visible = false
+		_title_play.custom_minimum_size.y = 92.0
 		_title_shop_row.visible = _shop_open
 		return
-	if cont:
-		_title_play.custom_minimum_size.x = 226.0
-	if in_row:
-		_title_rpad.visible = false
-		_title_lpad.visible = not _title_quick.visible
-		if not cont:
-			_title_play.custom_minimum_size.x = 250.0
-		_title_spacer.visible = false
-	_title_shop_row.visible = _shop_open and _title_pass_row.get_parent() == _title_shop_row and _title_pass_row.visible
-	_hatch_gap_a.visible = cont
-	_hatch_gap_b.visible = not cont
-	_title_foot.visible = cont   # (the row off the screen's bottom edge)
+	_title_play.custom_minimum_size = side if cont else MAIN_SIGN
+	_title_lpad.visible = not _title_quick.visible
+	_title_rpad.visible = not cont and not _title_start.visible
+	_title_spacer.visible = false
+	if by_hole:
+		_title_pass_row.anchor_left = 0.5
+		_title_pass_row.anchor_right = 0.5
+		_title_pass_row.anchor_top = 1.0
+		_title_pass_row.anchor_bottom = 1.0
+		_title_pass_row.offset_left = MAIN_SIGN.x * 0.5 - 4.0   # (clear of the screen's edge: it stands nearer than the row)
+		_title_pass_row.offset_right = _title_pass_row.offset_left + side.x
+		_title_pass_row.offset_top = -70.0
+		_title_pass_row.offset_bottom = 0.0
+	_title_shop_row.visible = _shop_open and not by_hole and _title_pass_row.visible
 
 
 ## A door's tag in the room (UPGRADE, NEW LOOKS, DAILY READY), or "".
@@ -3611,8 +3635,6 @@ func _build_title() -> void:
 	cont_col.add_child(_continue_where)
 	_title_continue = cont_col
 	col.add_child(cont_col)
-	_hatch_gap_a = _hatch_gap()
-	col.add_child(_hatch_gap_a)
 	var play := button("PLAY", 38, Color(0.45, 0.16, 0.12, 0.97), Color(1, 0.75, 0.4))
 	play.custom_minimum_size = Vector2(300, 92)
 	play.pressed.connect(func(): _guarded(play, play_pressed))
@@ -3665,13 +3687,11 @@ func _build_title() -> void:
 	prow.add_child(start)
 	_title_small_row = prow
 	col.add_child(prow)
-	_hatch_gap_b = _hatch_gap()
-	col.add_child(_hatch_gap_b)
-	_title_foot = Control.new()
-	_title_foot.custom_minimum_size = Vector2(0, 26)
-	_title_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_foot.visible = false
-	col.add_child(_title_foot)
+	_hatch_gap = Control.new()
+	_hatch_gap.custom_minimum_size = Vector2(0, HATCH_GAP)
+	_hatch_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hatch_gap.visible = false
+	col.add_child(_hatch_gap)
 	# Version 342: HEROES, ARMORY and MODES in one row (two rows of big buttons covered the
 	# hero's feet; the Pass moved to the top bar).
 	var heroes := button("HEROES", 21)
@@ -4262,6 +4282,8 @@ func _guarded(b: Button, sig: Signal) -> void:
 		sig.emit()
 		return
 	b.set_meta("armed", [b.text, b.get_theme_font_size("font_size")])
+	if tavern_on and b == _title_play:
+		title_note("Tap NEW RUN again to give up your saved run", 3.0)
 	b.text = "Tap again: new run"
 	b.add_theme_font_size_override("font_size", 20)
 	get_tree().create_timer(3.0, true, false, true).timeout.connect(_disarm.bind(b))
