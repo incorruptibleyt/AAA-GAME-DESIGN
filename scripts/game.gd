@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zr"
+const BUILD := "2026-12-19zs"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2216,6 +2216,14 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 					var hd := -(b.transposed() * (hero.global_position - pos)).z
 					up = maxf(0.0, up - (feet.position.y - floor_y) / vp.y * 2.0 * hd * tan_half)
 				pos += b.y * up
+		# (19zs, five critics on build 934: "the barkeep and the hero on the left are cut by the
+		# screen's edge" with Sir Bram, whose camera stood nearer than Wren's) and back until the
+		# barkeep is whole at the left edge
+		var side := _lobby_extent(PackedVector3Array([_tavern.global_position + BoneTavern.LEFT_EDGE - hero.global_position]), pos, b, vp, tan_half)
+		if side.position != Vector2.ZERO and side.position.x < 0.0:
+			var half := vp.x * 0.5
+			var k := clampf((half - side.position.x) / half, 1.0, 1.2)
+			pos = centre + (pos - centre) * k
 	return pos
 
 
@@ -2312,6 +2320,8 @@ func _tavern_update() -> void:
 		_tavern_look("")   # (a screen opened, or a run began, from a corner: back to the middle)
 	if cam != null and state == State.TITLE and _view_k <= 0.0:
 		_tavern.place_props(cam, hud.title_props(), hud.title_hatch())
+		if not _tavern_walking:
+			_tavern.frame_guests(cam)
 		_tavern.set_door_tags({"heroes": hud.title_door_tag("heroes"), "armory": hud.title_door_tag("armory"), "modes": hud.title_door_tag("modes")})
 
 
@@ -2443,6 +2453,7 @@ func _tavern_tapped(pos: Vector2) -> void:
 		if th != "":
 			_tavern.poke(th)
 		return
+	hud.end_title_note()
 	if _tavern.keeper_at(cam, pos):
 		_tavern.poke("keeper")
 		return

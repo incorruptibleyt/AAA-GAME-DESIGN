@@ -515,8 +515,17 @@ class Banner extends Button:
 		_badge.label_settings.font_size = 12
 		_chip = true
 		resized.connect(func():
-			_name.size.x = maxf(size.x - 62.0, 40.0)
-			_sub.size.x = maxf(size.x - 62.0, 40.0)
+			# (19zs: in a narrow top row the picture is smaller, for the words)
+			var pic := 58.0 if size.x >= 160.0 else 44.0
+			_moon.size = Vector2(pic, pic)
+			_moon.position = Vector2(-4.0, 33.0 - pic * 0.5)
+			if _icon != null:
+				_icon.zoom = pic / 64.0 * 0.86
+				_icon.position = _moon.position + _moon.size * 0.07
+			_name.position.x = pic - 4.0
+			_sub.position.x = pic - 3.0
+			_name.size.x = maxf(size.x - pic - 4.0, 40.0)
+			_sub.size.x = maxf(size.x - pic - 4.0, 40.0)
 			_badge.position.x = size.x - _badge.size.x + 6.0
 			_fit_chip())
 
@@ -538,6 +547,10 @@ class Banner extends Button:
 			while fs > int(pair[2]) and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
 				fs -= 1
 			l.label_settings.font_size = fs
+			# (19zs: with a million coins the row has no room for the line under the name)
+			if l == _sub:
+				_sub.visible = f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w + 2.0
+				_name.position.y = 9.0 if _sub.visible else 21.0
 
 	## `sub`: the line under the name ("Ends in 6d 4h"); `badge`: a gold tag ("CLAIM!", "2X").
 	## Round-6 fix 6: the chip of a light event (its colour, one of its rules' pictures in

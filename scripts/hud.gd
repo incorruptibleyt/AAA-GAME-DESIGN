@@ -3338,6 +3338,7 @@ var _shop_open := false
 const HATCH_GAP := 84.0
 const MAIN_SIGN := Vector2(288, 96)
 const SIDE_SIGN := Vector2(98, 78)
+const SIDE_SIGN_BIG := Vector2(110, 90)   # (the Big text setting)
 
 
 func _tavern_layout() -> void:
@@ -3361,7 +3362,7 @@ func _tavern_layout() -> void:
 	_hatch_gap.visible = tavern_on
 	_title_play.clip_text = tavern_on and cont   # (unseen: its long words must not widen NEW RUN's sign)
 	_title_cont_btn.custom_minimum_size = MAIN_SIGN if tavern_on else Vector2(300, 86)
-	var side := SIDE_SIGN if tavern_on else Vector2(104, 92)
+	var side := (SIDE_SIGN if TextSize.scale <= 1.0 else SIDE_SIGN_BIG) if tavern_on else Vector2(104, 92)
 	for b: Control in [_title_quick, _title_start]:
 		b.custom_minimum_size = side
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER if tavern_on else Control.SIZE_FILL
@@ -3381,7 +3382,7 @@ func _tavern_layout() -> void:
 		_title_pass_row.anchor_right = 0.5
 		_title_pass_row.anchor_top = 1.0
 		_title_pass_row.anchor_bottom = 1.0
-		_title_pass_row.offset_left = MAIN_SIGN.x * 0.5 - 4.0   # (clear of the screen's edge: it stands nearer than the row)
+		_title_pass_row.offset_left = MAIN_SIGN.x * 0.5 - 16.0   # (clear of the screen's edge: it stands nearer than the row)
 		_title_pass_row.offset_right = _title_pass_row.offset_left + side.x
 		_title_pass_row.offset_top = -70.0
 		_title_pass_row.offset_bottom = 0.0
@@ -3400,6 +3401,16 @@ func title_door_tag(id: String) -> String:
 ## a tapped plaque or a new head on the wall (fight tips sit under the title and never show).
 var _note_until := 0.0
 var _note_keep := ""
+
+
+## (19zs: "Empty plaque: beat Krampus" stayed up while the cat, the barkeep and the fire
+## answered) the next tap in the room ends a note early.
+func end_title_note() -> void:
+	if _note_until <= 0.0 or _title_goal == null:
+		return
+	_note_until = 0.0
+	_title_goal.text = _note_keep
+	_title_goal.visible = _note_keep != ""
 
 
 func title_note(text: String, seconds := 3.0) -> void:
@@ -10048,13 +10059,17 @@ func _place_title_chip() -> void:
 	var top := float(_safe.get_theme_constant("margin_top"))
 	var x := (_title_records.position.x + _title_records.size.x + 8.0) if _title_records.visible else 96.0 + left
 	var right := get_viewport().get_visible_rect().size.x - 20.0
-	for c in (_title_coins.get_parent() as Control).get_children():
-		if c is Control and (c as Control).visible and (c as Control).size.x > 0.0:
-			right = minf(right, (c as Control).global_position.x - 12.0)
+	# (19zs, five critics on build 934: "Frostfall covers the coin counter's end") to the edge of
+	# the coins' plate, not of the coin in it
+	var plate := (_title_coins.get_parent() as Control).get_parent() as Control
+	if plate != null and plate.size.x > 0.0:
+		right = minf(right, plate.global_position.x - 8.0)
 	# (745 review fix 3: on a wide phone the chip ran the whole top bar, its words small in an
 	# empty pill with SOON far off at the end; it stops at 340 wide, centred in its room)
-	var w := clampf(right - x, 150.0, 340.0)
+	# (19zs: 340 was still "mostly empty blue")
+	var w := clampf(right - x, 96.0, 240.0)
 	_title_event.position = Vector2(x + maxf(0.0, (right - x - w) * 0.5), 20 + top)
+	_title_event.custom_minimum_size.x = w
 	_title_event.size = Vector2(w, 66)
 
 

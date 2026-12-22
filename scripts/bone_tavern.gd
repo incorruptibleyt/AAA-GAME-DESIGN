@@ -830,8 +830,18 @@ func _wood_door(id: String) -> void:
 	spill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	spill.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	spill.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	spill.albedo_color = Color(glow.r, glow.g, glow.b, 0.22)
-	_hbox(holder, Vector3(w * 0.9, 0.01, 1.0), Vector3(-outer * 0.1, 0.09, 0.95), spill)
+	# (19zs, a critic: "a pale rectangle on the floor outside the ARMORY door"; it was a box)
+	spill.albedo_texture = U.soft_circle()
+	spill.albedo_color = Color(glow.r, glow.g, glow.b, 0.5)
+	var sq := QuadMesh.new()
+	sq.size = Vector2(w * 1.7, 2.4)
+	var sm := MeshInstance3D.new()
+	sm.mesh = sq
+	sm.material_override = spill
+	sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sm.rotation.x = -PI * 0.5
+	sm.position = Vector3(-outer * 0.1, 0.095, 0.75)
+	holder.add_child(sm)
 	# the name hangs from the arch on two short chains, over the lit doorway
 	_sign(id, Vector3(0, SIGN_Y, 0.42), 0.0, holder, mat)
 	var iron := U.mat(Color(0.16, 0.15, 0.16), 0.5)
@@ -1839,12 +1849,52 @@ const GUEST_SPOTS := [
 	# (19zf, the critics on 19zd: "crowded middle: the knight under TALLY, the warden behind
 	# MODES, sitting on nothing". Back toward the fire and out from the hero's ring, on
 	# cushions; the fourth at the front table, off a phone's screen.)
-	{"at": Vector3(-2.1, 0, -1.25), "rot": PI + 0.75, "anim": "Sit_Floor_Idle", "cushion": true},   # (19zl: -1.62 sat in the hero's crossbow; -1.42, -1.85 over the Armory's doorway)   # on a cushion left of the hero, by the fire
-	{"at": Vector3(1.6, 0, 1.15), "rot": PI - 0.75, "anim": "Sit_Floor_Idle", "cushion": true},   # (19zl: was 1.32, 1.78, buried under the NEXT line and the FEATS tab)      # on a cushion in front of the notice board, under the FEATS tab
+	{"at": Vector3(-2.1, 0, -1.6), "slide": 0.5, "rot": PI + 0.75, "anim": "Sit_Floor_Idle", "cushion": true},   # (19zl: -1.62 sat in the hero's crossbow; -1.42, -1.85 over the Armory's doorway)   # on a cushion left of the hero, by the fire
+	{"at": Vector3(3.1, 0, -0.75), "rot": PI - 0.75, "anim": "Sit_Floor_Idle", "cushion": true},   # (19zs, all five critics on build 934: at 1.6 "the barbarian covers the MODES board", his legs under the NEXT line) right of the notice board: wide screens
 	{"at": Vector3(-4.0, 0, -1.55), "rot": -PI * 0.5 - 0.5, "anim": "Idle"},              # back to the bar, facing the room
 	{"at": Vector3(4.55, 0.02, 0.9), "rot": -PI * 0.5 + 0.55, "anim": "Sit_Chair_Idle"},   # on the far stool at the front table (seen on wide screens)
 ]
 const GUEST_SCALE := 0.84
+const LEFT_EDGE := Vector3(-2.92, 1.0, -3.75)   # (the barkeep's far elbow: the title's camera keeps it on the screen)
+
+
+## (19zs, the critics: "keep every character fully in or fully out of the frame") the first
+## resting hero slides in from the screen's edge as far as `slide`; one the edge would still
+## cut is not shown.
+func frame_guests(cam: Camera3D) -> void:
+	var vw := get_viewport().get_visible_rect().size.x
+	var right := cam.global_transform.basis.x
+	for i in _guests.size():
+		var v := _guests[i].node as Node3D
+		if not is_instance_valid(v):
+			continue
+		var sp: Dictionary = GUEST_SPOTS[i]
+		var mid := global_transform * ((sp.at as Vector3) + Vector3(0, 0.6, 0))
+		if cam.is_position_behind(mid):
+			continue
+		var c := cam.unproject_position(mid)
+		var ppm := cam.unproject_position(mid + right).distance_to(c)
+		var half := ppm * 0.56
+		if sp.has("slide"):
+			var dx := clampf((vw * 0.012 - (c.x - half)) / maxf(ppm, 1.0), 0.0, float(sp.slide))
+			c.x += dx * ppm
+			var x := (sp.at as Vector3).x + dx
+			if absf(v.position.x - x) > 0.01:
+				v.position.x = x
+				for m in ["cushion", "pool"]:
+					if v.has_meta(m):
+						(v.get_meta(m) as Node3D).position.x = x
+		var slack := 10.0 if v.visible else 0.0   # (no blinking at the very edge)
+		_show_guest(v, c.x - half > -slack and c.x + half < vw + slack)
+
+
+func _show_guest(v: Node3D, on: bool) -> void:
+	if v.visible == on:
+		return
+	v.visible = on
+	for m in ["cushion", "pool"]:
+		if v.has_meta(m):
+			(v.get_meta(m) as Node3D).visible = on
 var guests_for := "?"   # (the hero standing ready when the guests were seated: game.gd seats them again when it changes)
 var _guests: Array = []   # [{id, node}]
 
@@ -1939,7 +1989,7 @@ func _guest_tick(delta: float) -> void:
 	var seen := []
 	for i in _guests.size():
 		var v := _guests[i].node as Node3D
-		if not is_instance_valid(v) or _guests[i].id == _last_chatter or cam.is_position_behind(v.global_position):
+		if not is_instance_valid(v) or not v.visible or _guests[i].id == _last_chatter or cam.is_position_behind(v.global_position):
 			continue
 		var sp := cam.unproject_position(v.global_position + Vector3(0, 0.8, 0))
 		if sp.x > vp.x * 0.06 and sp.x < vp.x * 0.94 and sp.y > vp.y * 0.25 and sp.y < vp.y * 0.8:
@@ -1974,7 +2024,7 @@ func guest_at(cam: Camera3D, pos: Vector2) -> String:
 	var best_d := INF
 	for g: Dictionary in _guests:
 		var v := g.node as Node3D
-		if not is_instance_valid(v):
+		if not is_instance_valid(v) or not v.visible:
 			continue
 		var c := v.global_position + Vector3(0, 0.75, 0)
 		if cam.is_position_behind(c):
@@ -2092,7 +2142,9 @@ const SAY_PAD := Vector2(30, 20)
 const SAY_TAIL := 34.0
 
 
-func say(who: String, head: Vector3, text: String) -> void:
+## (19zs, the critics on build 934: "the barkeep's bubble hides two trophies, its tail points at
+## TYRANT") `beside`: the bubble stands to the right of the head, its tail pointing left at it.
+func say(who: String, head: Vector3, text: String, beside := false) -> void:
 	# (one at a time: the barkeep's and the hero's lines ran over each other)
 	for k in _said:
 		if is_instance_valid(_said[k]):
@@ -2111,7 +2163,17 @@ func say(who: String, head: Vector3, text: String) -> void:
 	# Kept on screen: the body slides in from the edge, the tail stays over the speaker.
 	var vp := get_viewport().get_visible_rect().size
 	var shift := 0.0
-	if not cam.is_position_behind(centre):
+	var tail_y := 0.0
+	if beside:
+		var at := head + cb.x * ((body.x * 0.5 + SAY_TAIL) * px)
+		var spot := _beside(cam, at, body * 0.5 * px)
+		beside = spot != Vector3.INF
+		if beside:
+			centre = spot
+			tail_y = (spot - at).dot(cb.y) / px   # (less than 0: the bubble hangs lower than the head)
+	if beside:
+		pass
+	elif not cam.is_position_behind(centre):
 		var c_px := cam.unproject_position(centre)
 		var ppm := cam.unproject_position(centre + cb.x).distance_to(c_px)
 		if ppm > 1.0:
@@ -2170,9 +2232,9 @@ func say(who: String, head: Vector3, text: String) -> void:
 	root.global_transform = Transform3D(cb, centre + cb.x * shift)
 	var tail_x := clampf(-shift / px, -body.x * 0.5 + 26.0, body.x * 0.5 - 26.0)
 	var pic := Sprite3D.new()
-	pic.texture = _bubble_pic(body, tail_x)
+	pic.texture = _bubble_pic(body, tail_x) if not beside else _bubble_side_pic(body, clampf(tail_y, -body.y * 0.5 + 24.0, body.y * 0.5 - 24.0))
 	pic.pixel_size = px * 2.0   # (the picture is drawn at half size)
-	pic.position = Vector3(0, -SAY_TAIL * 0.5 * px, 0)
+	pic.position = Vector3(0, -SAY_TAIL * 0.5 * px, 0) if not beside else Vector3(-SAY_TAIL * 0.5 * px, 0, 0)
 	pic.no_depth_test = true
 	pic.render_priority = 5
 	pic.shaded = false
@@ -2201,6 +2263,29 @@ func say(who: String, head: Vector3, text: String) -> void:
 	tw.tween_property(pic, "modulate:a", 0.0, 0.35)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(root.queue_free)
+
+
+## Where a bubble of half size `half` (metres) centred at `at` clears the doors' names: there or
+## a little lower; Vector3.INF where it would leave the screen's side or still cover one.
+func _beside(cam: Camera3D, at: Vector3, half: Vector2) -> Vector3:
+	if cam.is_position_behind(at):
+		return Vector3.INF
+	var cb := cam.global_transform.basis
+	var c := cam.unproject_position(at)
+	var ppm := cam.unproject_position(at + cb.x).distance_to(c)
+	var hs := half * ppm
+	if ppm < 1.0 or c.x + hs.x > get_viewport().get_visible_rect().size.x * 0.97:
+		return Vector3.INF
+	var keep := _sign_rects(cam)
+	for k in 7:
+		var dy := hs.y * 0.22 * k
+		var box := Rect2(c - hs + Vector2(0, dy), hs * 2.0)
+		var hit := false
+		for r: Rect2 in keep:
+			hit = hit or box.intersects(r)
+		if not hit:
+			return at - cb.y * (dy / ppm)
+	return Vector3.INF
 
 
 ## The screen box of a hero's head and shoulders standing at `foot`.
@@ -2274,6 +2359,14 @@ static func _bubble_pic(body: Vector2, tail_x: float) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## The bubble with its tail on the left, `tail_y` pixels under its middle (less than 0: over it).
+static func _bubble_side_pic(body: Vector2, tail_y: float) -> ImageTexture:
+	# (the bubble of the turned size with its tail below, turned a quarter: the tail goes left)
+	var img := _bubble_pic(Vector2(body.y, body.x), tail_y).get_image()
+	img.rotate_90(CLOCKWISE)
+	return ImageTexture.create_from_image(img)
+
+
 const KEEPER_LINES := ["Another round?", "Mind the trapdoor, hero.", "We don't serve the living. Usually.",
 		"Wipe your boots. Bones everywhere.", "Heads on the wall? Bring me more.", "The cat bites. I don't."]
 
@@ -2319,13 +2412,17 @@ func poke(id: String) -> void:
 		"cat":
 			var was_awake := _cat_awake > 0.0
 			_cat_awake = 2.6
-			say("cat", _cat_head.global_position + Vector3(0, 0.25, 0), ["mrrp?", "prrr...", "mew!"][randi() % 3] if not was_awake else "HSS!")
+			say("cat", _cat_head.global_position + Vector3(0.2, 0.1, 0), ["mrrp?", "prrr...", "mew!"][randi() % 3] if not was_awake else "HSS!", true)
 		"keeper":
 			_keeper_line = (_keeper_line + 1 + randi() % 2) % KEEPER_LINES.size()
-			say("keeper", _keeper.global_position + Vector3(0, 1.72, 0), KEEPER_LINES[_keeper_line])   # (say() keeps it on screen)
+			say("keeper", _keeper.global_position + Vector3(0.3, 1.25, 0), KEEPER_LINES[_keeper_line], true)   # (say() keeps it on screen)
 			Sfx.play("clink", 0.6)
 			_keep_look = 1.9   # (_keeper_tick: he looks up from his tankard)
 		"fire":
+			for k in _said:   # (its flare is the answer: the last speaker's bubble goes)
+				if is_instance_valid(_said[k]):
+					(_said[k] as Node3D).queue_free()
+			_said.clear()
 			_flare = 1.0
 			Sfx.play("ignite", 0.45, randf_range(0.9, 1.1))
 			var sp := CPUParticles3D.new()
@@ -2401,13 +2498,15 @@ func door_spot(id: String) -> Vector3:
 const SIGN_LOOKS := {
 	"play": [Color(0.18, 0.5, 0.16), Color(0.09, 0.3, 0.08), Color(0.55, 1.0, 0.45)],
 	"continue": [Color(0.18, 0.5, 0.16), Color(0.09, 0.3, 0.08), Color(0.55, 1.0, 0.45)],
-	"quick": [Color(0.42, 0.285, 0.165), Color(0.24, 0.155, 0.085), Color(0.62, 0.46, 0.28)],
-	"start": [Color(0.42, 0.285, 0.165), Color(0.24, 0.155, 0.085), Color(0.62, 0.46, 0.28)],
-	"pass": [Color(0.42, 0.285, 0.165), Color(0.24, 0.155, 0.085), Color(0.9, 0.66, 0.3)],
-	"plain": [Color(0.42, 0.285, 0.165), Color(0.24, 0.155, 0.085), Color(0.62, 0.46, 0.28)],   # (NEW RUN beside CONTINUE)
+	"quick": [Color(0.6, 0.41, 0.235), Color(0.36, 0.235, 0.13), Color(0.62, 0.46, 0.28)],
+	"start": [Color(0.6, 0.41, 0.235), Color(0.36, 0.235, 0.13), Color(0.62, 0.46, 0.28)],
+	"pass": [Color(0.6, 0.41, 0.235), Color(0.36, 0.235, 0.13), Color(0.9, 0.66, 0.3)],
+	"plain": [Color(0.6, 0.41, 0.235), Color(0.36, 0.235, 0.13), Color(0.62, 0.46, 0.28)],   # (NEW RUN beside CONTINUE)
 	"armed": [Color(0.66, 0.14, 0.1), Color(0.38, 0.06, 0.04), Color(1.0, 0.45, 0.35)],   # (its second tap)
 }
-const SMALL_INK := {"quick": Color(0.86, 0.76, 1.0), "pass": Color(1.0, 0.82, 0.42)}
+# (19zs, four critics on build 934: "QUICK is dull lilac on brown, CRYPT PASS dim yellow on
+# brown": lighter boards, cream words on all, gold on the Pass)
+const SMALL_INK := {"pass": Color(1.0, 0.88, 0.5)}
 const SIGN_GLOW := {"play": 0.6, "continue": 0.6, "armed": 0.6}   # (the rest: a faint edge)
 
 func place_props(cam: Camera3D, props: Array, hatch := Rect2()) -> void:
@@ -2536,7 +2635,7 @@ func _make_sign(id: String) -> Dictionary:
 	rm.albedo_color = (look[2] as Color).darkened(0.3)
 	rm.emission_enabled = true
 	rm.emission = look[2]
-	rm.emission_energy_multiplier = SIGN_GLOW.get(id, 0.25)
+	rm.emission_energy_multiplier = SIGN_GLOW.get(id, 0.4)
 	rim.material_override = rm
 	node.add_child(rim)
 	# (Dec 21 "they still read as wooden buttons": an oak cap along the top, iron plates on its
@@ -2620,7 +2719,7 @@ func _sign_look(sg: Dictionary, key: String) -> void:
 	var rm: StandardMaterial3D = sg.rim_mat
 	rm.albedo_color = (look[2] as Color).darkened(0.3)
 	rm.emission = look[2]
-	rm.emission_energy_multiplier = SIGN_GLOW.get(key, 0.25)
+	rm.emission_energy_multiplier = SIGN_GLOW.get(key, 0.4)
 
 
 ## Puts a sign over its button's place on the screen; false when the floor isn't under it.
@@ -2690,7 +2789,7 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	tg.visible = p.tag != ""
 	# (centred over the top, never wider than the sign: "TRY FLOOR 6 FREE" hung past PASS)
 	tg.pixel_size = minf(clampf(h * 0.0045, 0.0022, 0.0042) * TextSize.scale, (w * 1.05) / (34.0 * maxf(1.0, str(p.tag).length())))
-	tg.position = Vector3(0, h * 0.5 + 0.02, 0.12)
+	tg.position = Vector3(0, h * 0.5 + 0.075, 0.12)   # (19zs: clear of the oak cap; it "straddled the roof lip")
 	return true
 
 

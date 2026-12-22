@@ -2370,11 +2370,21 @@ func _fx_knives(fx: Node3D, at: Vector3, c: Color) -> void:
 	if not is_instance_valid(fx):
 		return   # (the showcase was cut short: another hero stepped up)
 	for i in 5:
-		var b := BoxMesh.new()
-		b.size = Vector3(0.05, 0.035, 0.42)
-		var mi := MeshInstance3D.new()
-		mi.mesh = b
-		mi.material_override = _fx_mat(c.lightened(0.35 * float(i % 2)))
+		# (19zs, a critic: "a flat see-through purple slab on the platform": a thrown knife was
+		# a plain box, seen end on as it passed) a slim blade with a point, gone before it is near
+		var b := CylinderMesh.new()
+		b.top_radius = 0.0
+		b.bottom_radius = 0.05
+		b.height = 0.42
+		b.radial_segments = 4
+		b.rings = 1
+		var mi := Node3D.new()
+		var blade := MeshInstance3D.new()
+		blade.mesh = b
+		blade.rotation.x = -PI * 0.5   # (its point ahead)
+		blade.scale = Vector3(1.0, 1.0, 0.35)
+		blade.material_override = _fx_mat(c.lightened(0.35 * float(i % 2)))
+		mi.add_child(blade)
 		fx.add_child(mi)
 		var to := at + Vector3(-1.5 + 0.75 * i, -0.15 + 0.08 * (i % 2), 3.2)
 		mi.position = at
@@ -2382,7 +2392,8 @@ func _fx_knives(fx: Node3D, at: Vector3, c: Color) -> void:
 		var tw := mi.create_tween()
 		tw.tween_interval(0.03 * i)
 		tw.tween_property(mi, "position", to, 0.38).set_ease(Tween.EASE_IN)
-		tw.parallel().tween_property(mi.material_override, "albedo_color:a", 0.0, 0.38).set_delay(0.2)
+		tw.parallel().tween_property(blade.material_override, "albedo_color:a", 0.0, 0.16).set_delay(0.2)
+		tw.tween_callback(mi.hide)
 
 
 func emote(names: Array) -> void:
