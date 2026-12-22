@@ -253,8 +253,11 @@ func _floor_and_walls() -> void:
 		var wide: float = run[1] - x0
 		var mid := x0 + wide * 0.5
 		_box(Vector3(wide, GAP_H, 0.3), Vector3(mid, GAP_H * 0.5, BACK - 0.15), plaster)
-		_box(Vector3(wide, 1.0, 0.08), Vector3(mid, 0.5, BACK + 0.04), panel)
-		_box(Vector3(wide, 0.16, 0.16), Vector3(mid, 1.05, BACK + 0.08), beam)
+		# (not behind the fireplace, whose back is the wall itself)
+		for part in [[x0, run[1]]] if absf(mid) > 0.1 else [[x0, -CHIMNEY_W * 0.5 + 0.02], [CHIMNEY_W * 0.5 - 0.02, run[1]]]:
+			var pw: float = part[1] - part[0]
+			_box(Vector3(pw, 1.0, 0.08), Vector3(part[0] + pw * 0.5, 0.5, BACK + 0.04), panel)
+			_box(Vector3(pw, 0.16, 0.16), Vector3(part[0] + pw * 0.5, 1.05, BACK + 0.08), beam)
 	_box(Vector3(HALF_W * 2.0, 0.3, 0.3), Vector3(0, 5.7, BACK + 0.15), beam)
 	for x in [-4.4, -2.9, 2.9, 4.4]:
 		_box(Vector3(0.24, HIGH, 0.22), Vector3(x, HIGH * 0.5, BACK + 0.11), beam)
@@ -291,47 +294,29 @@ func _rug_shader() -> Shader:
 	return _shader_rug
 
 
+## The fireplace (19zq, a code sculpt: art/original/tavern/hearth.glb): a stone surround with a
+## skull and bones cut in it, an oak mantel with a brass chain, and logs on their irons over a
+## bed of embers. What stands in the fire is drawn with its own painted light.
 func _hearth(at: Vector3) -> void:
-	var stone := _mat("stone")
-	var dark := _mat("darkstone")
 	var z := at.z
-	var cw := CHIMNEY_W
-	var ow := 1.1   # the fire's opening, 1.05 high
-	var jw := (cw - ow) * 0.5
-	_box(Vector3(jw, 1.05, 0.6), Vector3(-(ow + jw) * 0.5, 0.525, z + 0.3), stone)
-	_box(Vector3(jw, 1.05, 0.6), Vector3((ow + jw) * 0.5, 0.525, z + 0.3), stone)
-	_box(Vector3(cw, HIGH - 1.05, 0.55), Vector3(0, 1.05 + (HIGH - 1.05) * 0.5, z + 0.275), stone)
-	_box(Vector3(ow, 1.05, 0.1), Vector3(0, 0.525, z + 0.05), U.mat(Color(0.03, 0.02, 0.02), 1.0))   # (the soot at the back)
-	_box(Vector3(cw + 0.4, 0.1, 1.1), Vector3(0, 0.05, z + 0.6), dark)   # the hearthstone
-	# the mantel: a thick oak beam on two corbels
-	var oak := _mat("beam")
-	_box(Vector3(cw + 0.3, 0.16, 0.36), Vector3(0, 1.17, z + 0.72), oak)
-	for x in [-cw * 0.42, cw * 0.42]:
-		_box(Vector3(0.16, 0.24, 0.22), Vector3(x, 0.98, z + 0.66), oak)
-	# logs and the glowing bed under them
-	var log_m := U.mat(Color(0.2, 0.11, 0.06), 0.95)
-	for i in 3:
-		var lg := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.08
-		cm.bottom_radius = 0.09
-		cm.height = 0.85
-		cm.radial_segments = 8
-		lg.mesh = cm
-		lg.material_override = log_m
-		lg.rotation = Vector3(0, [0.3, -0.35, 0.05][i], PI * 0.5)
-		lg.position = Vector3([-0.1, 0.08, 0.0][i], 0.18 + 0.11 * float(i == 2), z + 0.35 + [0.0, 0.08, 0.02][i])
-		add_child(lg)
-	var bed := _box(Vector3(0.9, 0.05, 0.4), Vector3(0, 0.13, z + 0.35), U.mat(Color(1.0, 0.35, 0.08), 0.6, 3.0))
-	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flames(Vector3(0, 0.22, z + 0.38))
-	# candles and mugs on the mantel
-	_prop("candle_triple", Vector3(-cw * 0.5 - 0.02, 1.25, z + 0.74), 0.26)
-	_prop("candle_triple", Vector3(cw * 0.5 + 0.02, 1.25, z + 0.74), 0.26)
-	_candle_light(Vector3(-cw * 0.5, 1.6, z + 0.85))
-	_candle_light(Vector3(cw * 0.5, 1.6, z + 0.85))
-	for x in [-0.08, 0.06, 0.56]:   # (19zj/19zl: room for the cat at the left end)
-		_mug(Vector3(x, 1.25, z + 0.78))
+	var stone := _sheet("hearth", true, 0.2)
+	for k in ["surround", "mantel", "corbels", "slab"]:
+		_piece(self, "hearth", k, stone, at)
+	_piece(self, "hearth", "breast", _sheet("hearth", true, 0.2), at + Vector3(0, 4.04, 0))   # (over the trophy wall: its own mesh, it has other lights)
+	_box(Vector3(CHIMNEY_W, HIGH - 5.76, CHIMNEY_DEEP), Vector3(0, (HIGH + 5.76) * 0.5, z + CHIMNEY_DEEP * 0.5), _mat("stone"))
+	_fire_mat = _sheet("hearth", false)
+	for k in ["nook", "embers", "logs", "dogs"]:
+		_piece(self, "hearth", k, _fire_mat, at)
+	_flames(Vector3(0, 0.16, z + 0.2), Vector2(0.98, 0.72), 0.0)
+	_flames(Vector3(0.03, 0.13, z + 0.40), Vector2(0.78, 0.42), 5.3)
+	_sparks(Vector3(0, 0.45, z + 0.36))
+	# candles and tankards on the mantel
+	_prop("candle_triple", Vector3(-0.92, 1.25, z + 0.74), 0.26)
+	_prop("candle_triple", Vector3(0.92, 1.25, z + 0.74), 0.26)
+	_candle_light(Vector3(-0.9, 1.6, z + 0.85))
+	_candle_light(Vector3(0.9, 1.6, z + 0.85))
+	_mug(Vector3(0.36, 1.25, z + 0.72), 0.5)   # (19zj/19zl: room for the cat at the left end)
+	_mug(Vector3(0.60, 1.25, z + 0.76), -0.4)
 	_fire_light = OmniLight3D.new()
 	_fire_light.light_color = Color(1.0, 0.55, 0.22)
 	_fire_light.omni_range = 9.0
@@ -344,46 +329,69 @@ func _hearth(at: Vector3) -> void:
 
 const CHIMNEY_W := 1.8
 
+static var _shader_fire: Shader
+var _fire_mat: StandardMaterial3D   # (the fire's place, its light breathing with the flames)
+var _flame_mats: Array[ShaderMaterial] = []
 
-func _flames(at: Vector3) -> void:
-	var p := CPUParticles3D.new()
+## Painted flames: tongues in three flat tones, licking up from `at`.
+const FIRE_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
+uniform float seed = 0.0;
+uniform float flare = 0.0;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 4375.85); }
+float vn(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void fragment() {
+	float x = UV.x * 2.0 - 1.0;
+	float y = 1.0 - UV.y;
+	float t = mod(TIME, 600.0);
+	float sway = (vn(vec2(y * 2.6 - t * 1.5, seed + 3.0)) - 0.5) * 0.5 * y;
+	float u = x + sway;
+	float n = vn(vec2(u * 3.4 + seed, y * 2.2 - t * 2.1)) * 0.65 + vn(vec2(u * 7.0 - seed, y * 4.4 - t * 3.3)) * 0.35;
+	float tongue = 0.40 + 0.60 * vn(vec2(u * 2.9 + seed * 1.7, t * 0.9));
+	float top = (1.0 - u * u) * tongue * (0.92 + 0.6 * flare) + (n - 0.5) * 0.42;
+	float d = top - y;
+	float a = smoothstep(0.0, 0.05, d) * smoothstep(1.0, 0.86, abs(x)) * smoothstep(1.0, 0.9, y);
+	vec3 c = mix(vec3(0.93, 0.20, 0.03), vec3(1.0, 0.47, 0.06), smoothstep(0.07, 0.12, d));
+	c = mix(c, vec3(1.0, 0.76, 0.20), smoothstep(0.25, 0.31, d));
+	c = mix(c, vec3(1.0, 0.95, 0.66), smoothstep(0.46, 0.53, d));
+	ALBEDO = c * (1.0 + 0.4 * flare);
+	ALPHA = a * 0.94;
+}
+"""
+
+func _flames(at: Vector3, size: Vector2, own_seed: float) -> void:
+	if _shader_fire == null:
+		_shader_fire = Shader.new()
+		_shader_fire.code = FIRE_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _shader_fire
+	m.set_shader_parameter("seed", own_seed)
+	_flame_mats.append(m)
+	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.42, 0.55)
-	var m := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.vertex_color_use_as_albedo = true
-	q.material = m
-	p.mesh = q
-	p.amount = 26
-	p.lifetime = 0.8
-	p.preprocess = 1.0
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(0.38, 0.02, 0.1)
-	p.direction = Vector3.UP
-	p.spread = 10.0
-	p.gravity = Vector3(0, 0.9, 0)
-	p.initial_velocity_min = 0.35
-	p.initial_velocity_max = 0.7
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.2
-	var curve := Curve.new()
-	curve.add_point(Vector2(0, 0.6))
-	curve.add_point(Vector2(0.3, 1.0))
-	curve.add_point(Vector2(1, 0.1))
-	p.scale_amount_curve = curve
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1.0, 0.9, 0.5, 0.9))
-	ramp.set_color(1, Color(0.8, 0.1, 0.02, 0.0))
-	ramp.add_point(0.35, Color(1.0, 0.55, 0.12, 0.85))
-	p.color_ramp = ramp
-	p.position = at
-	add_child(p)
-	# sparks rising from it
+	q.size = size
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = at + Vector3(0, size.y * 0.5, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## Sparks rising from the fire.
+func _sparks(at: Vector3) -> void:
 	var s := CPUParticles3D.new()
 	var sq := QuadMesh.new()
 	sq.size = Vector2(0.035, 0.035)
-	var sm := m.duplicate() as StandardMaterial3D
+	var sm := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.vertex_color_use_as_albedo = true
 	sq.material = sm
 	s.mesh = sq
 	s.amount = 10
@@ -400,7 +408,7 @@ func _flames(at: Vector3) -> void:
 	sr.set_color(0, Color(1.0, 0.8, 0.4, 1.0))
 	sr.set_color(1, Color(1.0, 0.3, 0.05, 0.0))
 	s.color_ramp = sr
-	s.position = at + Vector3(0, 0.2, 0)
+	s.position = at
 	add_child(s)
 
 
@@ -414,22 +422,18 @@ func _prop(key: String, at: Vector3, height: float, turn := 0.0) -> Node3D:
 	return n
 
 
-func _mug(at: Vector3) -> void:
-	var pewter := U.mat(Color(0.55, 0.5, 0.45), 0.45)
-	var body := U.cylinder(self, 0.06, 0.15, pewter, at)
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var h := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.03
-	tm.outer_radius = 0.05
-	tm.rings = 8
-	tm.ring_segments = 6
-	h.mesh = tm
-	h.material_override = pewter
-	h.rotation.x = PI * 0.5
-	h.position = at + Vector3(0.07, 0.08, 0)
-	add_child(h)
-	U.cylinder(self, 0.052, 0.012, U.mat(Color(0.95, 0.88, 0.7), 0.9), at + Vector3(0, 0.15, 0))   # (the head on the ale)
+## A tankard of ale, standing at `at`.
+func _mug(at: Vector3, turn := 0.0) -> void:
+	_piece(self, "bar", "mug", _bar_sheet(at), at, turn)
+
+
+## The bar's sheet for what stands near `at`: one material for each part of the room, so that
+## `_batch` does not join things from all over it (a mesh takes only its nearest few lights).
+func _bar_sheet(at: Vector3) -> StandardMaterial3D:
+	var key := "bar%d_%d" % [roundi(at.x / 2.6), roundi(at.z / 2.6)]
+	if not _mats.has(key):
+		_mats[key] = _sheet("bar", true, 0.24)
+	return _mats[key]
 
 
 func _candle_light(at: Vector3) -> void:
@@ -451,41 +455,98 @@ func _candle_light(at: Vector3) -> void:
 	add_child(f)
 
 
-## The bar along the left-hand wall (seen on a wider screen): a counter, shelves of bottles and
-## kegs; the barkeep, a skeleton of course, is out on the floor wiping a table.
+## The bar, in the back left corner under the Tally (19zq, code sculpts: art/original/tavern/
+## bar.glb and keeper.glb): a counter with a brass foot rail, kegs on their cradles behind it,
+## shelves of bottles, and the barkeep at its end, where a phone sees him. (It stood along the
+## left-hand wall before, out of every phone's picture.)
+const BAR_END := -2.42   # where the counter's last piece stops and its end post begins
+const BAR_Z := -3.2
+const BAR_TOP := 0.90
+
 func _bar() -> void:
-	var table := _mat("table")
-	var panel := _mat("panel")
-	var beam := _mat("beam")
-	var x := -4.9
-	_box(Vector3(0.6, 1.0, 3.0), Vector3(x, 0.5, -2.4), panel)
-	_box(Vector3(0.78, 0.1, 3.2), Vector3(x + 0.04, 1.05, -2.4), table)
-	for y in [1.45, 1.95]:
-		_box(Vector3(0.3, 0.06, 2.4), Vector3(-HALF_W + 0.17, y, -2.4), beam)
-	var bottles := ["bottle_A_green", "bottle_B_brown"]
-	for i in 7:
-		var b := _prop(bottles[i % 2], Vector3(-HALF_W + 0.18, 1.48, -3.4 + i * 0.3), 0.28 + 0.04 * (i % 3))
-		if b:
-			b.rotation.y = i * 0.7
-	for i in 6:
-		_mug(Vector3(-HALF_W + 0.18, 1.98, -3.3 + i * 0.32))
-	_mug(Vector3(x + 0.05, 1.1, -1.6))
-	_mug(Vector3(x - 0.05, 1.1, -2.1))
-	_prop("keg", Vector3(-5.7, 0, BACK + 0.45), 1.0, 0.0)   # (19zd: was under the Tally, in front of the corner view)
+	var mat := _sheet("bar", true, 0.24)
+	var counter := Node3D.new()
+	counter.position = Vector3(BAR_END, 0, BAR_Z)
+	counter.scale = Vector3(1.0, BAR_TOP / 0.98, 1.0)
+	add_child(counter)
+	for i in 3:
+		_piece(counter, "bar", "counter", mat, Vector3(-0.55 - 1.1 * i, 0, 0))
+	_piece(counter, "bar", "post", mat, Vector3(-0.004, 0, 0))
+	_piece(counter, "bar", "pskull", mat, Vector3(0.09, 0.52, 0.27))
+	var back := _sheet("bar", true, 0.24)
+	for x in [-3.52, -4.34]:
+		for k in ["keg", "tap"]:
+			_piece(self, "bar", k, back, Vector3(x, 0, BACK + 0.62))
+	_bottle_shelf(Vector3(-5.5, 0.42, BACK + 0.09), 0.0, back)
+	_box(Vector3(1.2, 0.42, 0.36), Vector3(-5.5, 0.21, BACK + 0.27), _mat("panel"))
+	_bottle_shelf(Vector3(-HALF_W + 0.09, 0.42, -1.3), PI * 0.5, _sheet("bar", true, 0.24))
+	_box(Vector3(0.36, 0.42, 1.2), Vector3(-HALF_W + 0.27, 0.21, -1.3), _mat("panel"))
+	# what stands on it
+	_piece(self, "bar", "mug", mat, Vector3(-2.86, BAR_TOP, -3.04), 0.7)
+	_piece(self, "bar", "mug", mat, Vector3(-3.5, BAR_TOP, -3.12), -0.5)
+	_piece(self, "bar", "mug", mat, Vector3(-3.72, BAR_TOP, -3.02), 0.3)
+	_piece(self, "bar", "bottle_a", mat, Vector3(-3.08, BAR_TOP, -3.3), 0.2)
+	_piece(self, "bar", "bottle_b", mat, Vector3(-3.24, BAR_TOP, -3.24), -0.1)
+	_piece(self, "bar", "bottle_c", mat, Vector3(-4.75, BAR_TOP, -3.2))
+	_prop("candle_triple", Vector3(-4.2, BAR_TOP, -3.2), 0.28)
+	_candle_light(Vector3(-4.2, BAR_TOP + 0.36, -3.1))
 	_prop("barrel_small_stack", Vector3(-4.9, 0, 0.6), 1.1, 0.4)
-	_prop("candle_triple", Vector3(x, 1.1, -3.3), 0.28)
-	var cv := CharacterVisual.new()
-	add_child(cv)
-	_keeper = cv
-	cv.build(Enemy.bones(Art.SKELETON_MINION, 1.5, Color(1.0, 0.7, 0.3)))
-	light_person(cv)
-	# (Dec 21, five critics: "a skull blocks the HEROES door": he works at the bar's end now, by
-	# the Armory side)
-	cv.position = Vector3(-2.5, 0, -3.75)   # (19zl: -2.9 was cut by a phone's left edge; -2.35, -2.7 stood in front of the Armory's door)
-	cv.rotation.y = PI + 0.6
-	_pool(cv.position, 1.1)
-	if cv.has_method("set_run_marks"):
-		cv.set_run_marks(false)
+	_make_keeper(Vector3(-2.5, 0.1, -3.75))   # (19zl: -2.9 was cut by a phone's left edge; -2.35, -2.7 stood in front of the Armory's door)
+
+
+## Shelves of bottles and tankards, their back at `at`.
+func _bottle_shelf(at: Vector3, turn: float, mat: Material) -> void:
+	var h := Node3D.new()
+	h.position = at
+	h.rotation.y = turn
+	add_child(h)
+	_piece(h, "bar", "shelf", mat)
+	var row := ["bottle_a", "bottle_b", "bottle_c", "mug", "bottle_b", "bottle_a", "bottle_c", "mug", "bottle_b"]
+	for i in 15:
+		var y: float = [0.325, 0.705, 1.065][i / 5]
+		var x := -0.40 + 0.2 * (i % 5) + 0.02 * sin(i * 2.3)
+		_piece(h, "bar", row[(i * 4 + i / 5) % row.size()], mat, Vector3(x, y, 0.15 + 0.03 * sin(i * 1.7)), 0.35 * sin(i * 3.1))
+
+
+var _keep := {}   # the barkeep's moving parts: Head, ArmL, ArmR, Body
+var _keep_look := 0.0   # (seconds left looking up at the player, after a tap)
+
+## The barkeep: a skeleton in a bowler hat, polishing a tankard that is never clean.
+func _make_keeper(at: Vector3) -> void:
+	_keeper = Node3D.new()
+	_keeper.position = at
+	_keeper.rotation.y = 0.3
+	_keeper.scale = Vector3.ONE * 0.8
+	add_child(_keeper)
+	var mat := _sheet("keeper", true, 0.3)
+	var pivots := {"Body": Vector3.ZERO, "Head": Vector3(0, 1.27, 0), "ArmL": Vector3(0.235, 1.135, 0), "ArmR": Vector3(-0.235, 1.135, 0)}
+	for k: String in pivots:
+		var n := Node3D.new()
+		n.position = pivots[k]
+		_keeper.add_child(n)
+		_keep[k] = n
+		_piece(n, "keeper", k, mat, -(pivots[k] as Vector3))
+	_piece(_keep.Head, "keeper", "Eyes", _sheet("keeper", false), -(pivots.Head as Vector3))
+	for mi in _keeper.find_children("*", "MeshInstance3D", true, false):
+		mi.remove_meta("batch")   # (he moves)
+	light_person(_keeper)
+
+
+func _keeper_tick(delta: float) -> void:
+	if not is_instance_valid(_keeper):
+		return
+	_keep_look = maxf(0.0, _keep_look - delta)
+	var up := clampf(_keep_look * 3.0, 0.0, 1.0)
+	# he polishes for a while, then holds the tankard up and has a look at it
+	var spell := fmod(_t, 9.0)
+	var rub := smoothstep(0.0, 0.5, spell) * (1.0 - smoothstep(6.0, 6.5, spell)) * (1.0 - up)
+	var admire := smoothstep(6.3, 6.9, spell) * (1.0 - smoothstep(8.4, 9.0, spell)) * (1.0 - up)
+	var head := _keep.Head as Node3D
+	head.rotation = Vector3(lerpf(0.16, -0.12, up) - 0.05 * admire + 0.02 * sin(_t * 7.0) * rub, 0.05 * sin(_t * 0.7) + 0.12 * admire, 0.05 * sin(_t * 1.1) + 0.12 * up * sin(_t * 9.0) * _keep_look * 0.4)
+	head.position.y = 1.27 + 0.008 * sin(_t * 1.9)
+	(_keep.ArmR as Node3D).rotation = Vector3(0.07 * sin(_t * 7.0) * rub + 0.10 * admire, 0.09 * cos(_t * 7.0) * rub - 0.30 * admire, 0.0)
+	(_keep.ArmL as Node3D).rotation = Vector3(-0.22 * admire + 0.015 * sin(_t * 7.0) * rub, 0.10 * admire, 0.0)
+	(_keep.Body as Node3D).scale = Vector3(1.0, 1.0 + 0.006 * sin(_t * 1.9), 1.0)
 
 
 ## A window: its frame, mullions and glass showing the village outside.
@@ -835,9 +896,6 @@ func _furniture() -> void:
 	_table(Vector3(1.75, 0, -2.25))
 	_table(Vector3(-3.3, 0, 1.4))
 	_table(Vector3(3.6, 0, 1.0))
-	# (19zd: off the Tally's line of sight; under the board they stood big and blurred in front of it)
-	_prop("barrel_large", Vector3(-5.15, 0, BACK + 0.95), 0.95, 0.5)
-	_prop("barrel_small", Vector3(-5.35, 0, BACK + 1.75), 0.6, 0.2)
 	_prop("crates_stacked", Vector3(5.3, 0, -0.6), 1.0, 0.2)   # (19zc: out of the way of the Feats cabinet)
 	_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
 	_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
@@ -1229,6 +1287,11 @@ func _process(delta: float) -> void:
 		var f := 0.85 + 0.1 * sin(_t * 9.1) + 0.06 * sin(_t * 23.0 + 1.3) + 0.05 * sin(_t * 3.7)
 		_flare = maxf(0.0, _flare - delta * 0.9)
 		_fire_light.light_energy = 3.2 * f * (1.0 + 3.0 * _flare)
+		if _fire_mat:
+			var fg := minf(0.92 + 0.12 * f + 0.4 * _flare, 1.4)
+			_fire_mat.albedo_color = Color(fg, fg, fg)
+		for fm in _flame_mats:
+			fm.set_shader_parameter("flare", _flare)
 	if _forge_mat:
 		var g := 0.95 + 0.06 * sin(_t * 7.3 + 1.0) + 0.04 * sin(_t * 17.0)
 		_forge_mat.albedo_color = Color(g, g, g)
@@ -1239,6 +1302,7 @@ func _process(delta: float) -> void:
 	if _crypt_light:
 		_crypt_light.light_energy = 2.2 * (0.8 + 0.2 * sin(_t * 1.6))
 	_cat_tick(delta)
+	_keeper_tick(delta)
 	_guest_tick(delta)
 	_feat_tick(delta)
 	for id: String in ["play", "continue"]:
@@ -1994,7 +2058,7 @@ func _cat_tick(delta: float) -> void:
 		_next_z -= delta
 		if _next_z <= 0.0:
 			_next_z = randf_range(2.6, 4.0)
-			_float_word(_cat_head.global_position + Vector3(0.05, 0.15, 0), "z", Color(0.85, 0.9, 1.0), 0.004, 1.6)
+			_float_word(_cat_head.global_position + Vector3(-0.28, 0.2, 0), "z", Color(0.85, 0.9, 1.0), 0.004, 1.6)
 
 
 ## A word drifting up and fading out (the cat's z, a pop of the fire).
@@ -2258,13 +2322,9 @@ func poke(id: String) -> void:
 			say("cat", _cat_head.global_position + Vector3(0, 0.25, 0), ["mrrp?", "prrr...", "mew!"][randi() % 3] if not was_awake else "HSS!")
 		"keeper":
 			_keeper_line = (_keeper_line + 1 + randi() % 2) % KEEPER_LINES.size()
-			say("keeper", _keeper.global_position + Vector3(0, 1.95, 0), KEEPER_LINES[_keeper_line])   # (say() keeps it on screen)
+			say("keeper", _keeper.global_position + Vector3(0, 1.72, 0), KEEPER_LINES[_keeper_line])   # (say() keeps it on screen)
 			Sfx.play("clink", 0.6)
-			var tw := _keeper.create_tween()
-			var r := _keeper.rotation.y
-			tw.tween_property(_keeper, "rotation:y", r - 0.5, 0.15)
-			tw.tween_interval(1.6)
-			tw.tween_property(_keeper, "rotation:y", r, 0.4)
+			_keep_look = 1.9   # (_keeper_tick: he looks up from his tankard)
 		"fire":
 			_flare = 1.0
 			Sfx.play("ignite", 0.45, randf_range(0.9, 1.1))
