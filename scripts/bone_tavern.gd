@@ -42,10 +42,12 @@ const DOORS := {
 	"play": {"sign": "THE CRYPT", "at": Vector3(-1.8, 0, -1.0), "walk": Vector3(-1.8, 0, -1.0), "tap": 0.4},
 	"armory": {"sign": "ARMORY", "at": Vector3(-1.8, 0, BACK), "walk": Vector3(-1.8, 0, BACK + 1.0), "tap": 1.0},
 	"heroes": {"sign": "HEROES", "at": Vector3(1.8, 0, BACK), "walk": Vector3(1.8, 0, BACK + 1.0), "tap": 1.0},
-	"modes": {"sign": "MODES", "at": Vector3(2.12, 0, -0.3), "walk": Vector3(1.7, 0, 0.0), "tap": 1.0},   # (19zj: was 1.82, -0.45, over the Heroes' doorway)
+	"modes": {"sign": "MODES", "at": Vector3(1.86, 0, -0.38), "walk": Vector3(1.7, 0, 0.0), "tap": 1.0},   # (19zj: was 1.82, -0.45, over the Heroes' doorway)
 }
 const DOOR_W := 0.92
 const DOOR_H := 1.85
+const GAP_W := 0.58   # (half the hole in the wall behind each stone arch, and its height)
+const GAP_H := 1.95
 
 static var _shader_surface: Shader
 static var _shader_window: Shader
@@ -216,10 +218,6 @@ func _mat(kind: String) -> Material:
 			_paint(m, 3, Color(0.27, 0.16, 0.09), Color(0.13, 0.075, 0.045), 1.0, 0.2)
 		"door":
 			_paint(m, 0, Color(0.45, 0.28, 0.15), Color(0.26, 0.15, 0.08), 1.0, 0.18)
-		"door_armory":
-			_paint(m, 0, Color(0.46, 0.13, 0.08), Color(0.27, 0.07, 0.04), 1.0, 0.18)
-		"door_heroes":
-			_paint(m, 0, Color(0.14, 0.25, 0.46), Color(0.07, 0.12, 0.26), 1.0, 0.18)
 		"table":
 			_paint(m, 0, Color(0.5, 0.32, 0.17), Color(0.3, 0.18, 0.09), 1.0, 0.2)
 		"stone":
@@ -252,9 +250,17 @@ func _floor_and_walls() -> void:
 	var panel := _mat("panel")
 	var beam := _mat("beam")
 	# the back wall: wainscot below, plaster above, framed by dark beams
-	_box(Vector3(HALF_W * 2.0, HIGH, 0.3), Vector3(0, HIGH * 0.5, BACK - 0.15), plaster)
-	_box(Vector3(HALF_W * 2.0, 1.0, 0.08), Vector3(0, 0.5, BACK + 0.04), panel)
-	_box(Vector3(HALF_W * 2.0, 0.16, 0.16), Vector3(0, 1.05, BACK + 0.08), beam)
+	# (19zo: with two real openings in it, the Armory's and the Heroes'; their stone arches cover
+	# the cut edges and the rooms beyond stand behind it)
+	_box(Vector3(HALF_W * 2.0, HIGH - GAP_H, 0.3), Vector3(0, (HIGH + GAP_H) * 0.5, BACK - 0.15), plaster)
+	var ax: float = absf((DOORS.armory.at as Vector3).x)
+	for run in [[-HALF_W, -ax - GAP_W], [-ax + GAP_W, ax - GAP_W], [ax + GAP_W, HALF_W]]:
+		var x0: float = run[0]
+		var wide: float = run[1] - x0
+		var mid := x0 + wide * 0.5
+		_box(Vector3(wide, GAP_H, 0.3), Vector3(mid, GAP_H * 0.5, BACK - 0.15), plaster)
+		_box(Vector3(wide, 1.0, 0.08), Vector3(mid, 0.5, BACK + 0.04), panel)
+		_box(Vector3(wide, 0.16, 0.16), Vector3(mid, 1.05, BACK + 0.08), beam)
 	_box(Vector3(HALF_W * 2.0, 0.3, 0.3), Vector3(0, 5.7, BACK + 0.15), beam)
 	for x in [-4.4, -2.9, 2.9, 4.4]:
 		_box(Vector3(0.24, HIGH, 0.22), Vector3(x, HIGH * 0.5, BACK + 0.11), beam)
@@ -481,7 +487,7 @@ func _bar() -> void:
 	light_person(cv)
 	# (Dec 21, five critics: "a skull blocks the HEROES door": he works at the bar's end now, by
 	# the Armory side)
-	cv.position = Vector3(-2.25, 0, -3.75)   # (19zl: -2.9 was cut by a phone's left edge; -2.35, -2.7 stood in front of the Armory's door)
+	cv.position = Vector3(-2.5, 0, -3.75)   # (19zl: -2.9 was cut by a phone's left edge; -2.35, -2.7 stood in front of the Armory's door)
 	cv.rotation.y = PI + 0.6
 	_pool(cv.position, 1.1)
 	if cv.has_method("set_run_marks"):
@@ -695,8 +701,58 @@ func _chain(a: Vector3, b: Vector3, sag: float) -> void:
 		add_child(lk)
 
 
-## A plank door with iron bands and a ring in a timber frame, its name painted on a board on it,
-## a lantern beside it and a sign of its trade over it.
+## The tavern's own sculpts (art/original/tavern, 19zo): the two stone doorways, their oak
+## leaves and name signs, the rooms seen through them and the MODES notice board. Each file is
+## one texture sheet; `_piece` hangs one of its parts, `_batch` merges them again.
+const SCULPTS := "res://art/original/tavern/%s"
+static var _sculpts := {}   # file -> {part -> Mesh}
+var _forge_mat: StandardMaterial3D   # (the Armory's room: its light breathes with the forge)
+
+func _piece(parent: Node3D, file: String, part: String, mat: Material, at := Vector3.ZERO, turn := 0.0) -> void:
+	if not _sculpts.has(file):
+		var found := {}
+		var sc := load(SCULPTS % (file + ".glb")) as PackedScene
+		if sc != null:
+			var root := sc.instantiate()
+			for n in root.find_children("*", "MeshInstance3D", true, false):
+				found[str(n.name)] = (n as MeshInstance3D).mesh
+			root.free()
+		_sculpts[file] = found
+	for k: String in _sculpts[file]:
+		if part != "" and k != part:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = _sculpts[file][k]
+		mi.material_override = mat
+		mi.position = at
+		mi.rotation.y = turn
+		mi.set_meta("batch", true)
+		parent.add_child(mi)
+
+
+## The sheet of sculpt `file` as a material. `lit`: it takes the room's light and keeps a
+## little of its own colour in the dark; otherwise its light is painted in.
+func _sheet(file: String, lit: bool, own := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(SCULPTS % (file + "_diffuse.webp"))
+	if not lit:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.disable_fog = true
+		return m
+	m.normal_enabled = true
+	m.normal_texture = load(SCULPTS % (file + "_normal.webp"))
+	m.roughness = 0.8
+	m.metallic_specular = 0.3
+	m.emission_enabled = true
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.emission = Color.WHITE
+	m.emission_texture = m.albedo_texture
+	m.emission_energy_multiplier = own
+	return m
+
+
+## A stone arch in the wall with its painted oak door standing open, a real room behind it (the
+## Armory's forge, the Heroes' hall with its armour) and its name on a gold-rimmed sign.
 func _wood_door(id: String) -> void:
 	var d: Dictionary = DOORS[id]
 	var holder := Node3D.new()
@@ -705,50 +761,15 @@ func _wood_door(id: String) -> void:
 	var w := DOOR_W
 	var h := DOOR_H
 	var outer := -1.0 if d.at.x < 0.0 else 1.0
-	# (Dec 21 polish, "the doors read as signs": plank doors on plank walls melted in. Now a
-	# stone arch, a painted door standing open and the room beyond lit: the Armory's forge
-	# orange, the Heroes' hall blue, spilling out over a stone step.)
 	var glow := Color(1.0, 0.52, 0.2) if id == "armory" else Color(0.38, 0.62, 1.0)
-	var stone := _mat("stone")
-	for sx in [-1.0, 1.0]:
-		_hbox(holder, Vector3(0.24, h + 0.12, 0.3), Vector3(sx * (w * 0.5 + 0.12), (h + 0.12) * 0.5, 0.12), stone)
-	_hbox(holder, Vector3(w + 0.62, 0.28, 0.32), Vector3(0, h + 0.14, 0.13), stone)
-	_hbox(holder, Vector3(0.22, 0.36, 0.36), Vector3(0, h + 0.16, 0.15), _mat("darkstone"))
-	_hbox(holder, Vector3(w + 0.34, 0.08, 0.4), Vector3(0, 0.04, 0.3), stone)
-	# (19zf) heavy oak jambs and a lintel inside the stone, and a dark reveal round the light:
-	# the opening reads as a way through, not a painted panel
-	var oak := _mat("beam")
-	for sx in [-1.0, 1.0]:
-		_hbox(holder, Vector3(0.1, h, 0.34), Vector3(sx * (w * 0.5 - 0.02), h * 0.5, 0.2), oak)
-		_hbox(holder, Vector3(0.06, h - 0.1, 0.03), Vector3(sx * (w * 0.5 - 0.1), (h - 0.1) * 0.5, 0.2), U.mat(glow.darkened(0.7), 0.9))
-	_hbox(holder, Vector3(w + 0.04, 0.12, 0.36), Vector3(0, h - 0.04, 0.2), oak)
-	# the room beyond: bright, with a dark floor and a shelf's edge so it has depth
-	# (in front of the wall's wainscot and its rail, which ran across it)
-	_hbox(holder, Vector3(w, h, 0.02), Vector3(0, h * 0.5, 0.18), U.mat(glow, 0.9, 0.75))
-	var deep := U.mat(glow.darkened(0.82), 0.9)
-	_hbox(holder, Vector3(w, 0.3, 0.03), Vector3(0, 0.15, 0.2), deep)
-	_hbox(holder, Vector3(w * 0.55, 0.05, 0.03), Vector3(outer * w * 0.2, h * 0.62, 0.2), deep)
-	# (what is in there, in silhouette against the light: the Armory's anvil and a rack of
-	# blades, the Heroes' hall its banners and a statue on a plinth)
-	var shade := U.mat(glow.darkened(0.88), 0.95)
+	var room := _sheet("room_" + id, false)
 	if id == "armory":
-		_hbox(holder, Vector3(0.42, 0.14, 0.03), Vector3(-0.12, 0.66, 0.2), shade)
-		_hbox(holder, Vector3(0.16, 0.36, 0.03), Vector3(-0.12, 0.42, 0.2), shade)
-		_hbox(holder, Vector3(0.3, 0.1, 0.03), Vector3(-0.12, 0.27, 0.2), shade)
-		_hbox(holder, Vector3(0.06, 0.06, 0.03), Vector3(-0.36, 0.7, 0.2), shade)
-		for i in 3:
-			_hbox(holder, Vector3(0.035, 0.62, 0.03), Vector3(0.18 + 0.1 * i, 0.95, 0.2), shade)
-			_hbox(holder, Vector3(0.12, 0.03, 0.03), Vector3(0.18 + 0.1 * i, 0.72, 0.2), shade)
-		_hbox(holder, Vector3(0.36, 0.04, 0.03), Vector3(0.28, 1.28, 0.2), shade)
-	else:
-		for i in 2:
-			var bx := -0.33 + 0.66 * i
-			_hbox(holder, Vector3(0.16, 0.6, 0.03), Vector3(bx, 0.92, 0.2), U.mat([Color(0.5, 0.12, 0.1), Color(0.12, 0.2, 0.5)][i].darkened(0.3), 0.9))
-		_hbox(holder, Vector3(0.3, 0.28, 0.03), Vector3(0, 0.36, 0.2), shade)
-		_hbox(holder, Vector3(0.18, 0.42, 0.03), Vector3(0, 0.71, 0.2), shade)
-		var hd := _hbox(holder, Vector3(0.13, 0.13, 0.03), Vector3(0, 1.0, 0.2), shade)
-		hd.rotation.z = PI * 0.25
-		_hbox(holder, Vector3(0.04, 0.5, 0.03), Vector3(0.14, 0.86, 0.2), shade)
+		_forge_mat = room
+	_piece(holder, "room_" + id, "", room)
+	var mat := _sheet("doors", true, 0.22)   # (one for each door: merged, each stays small enough for its lights)
+	_piece(holder, "doors", "arch", mat)
+	# (its painted face to the room; flat on the wall a door reads as a banner)
+	_piece(holder, "doors", "leaf_" + id, mat, Vector3(outer * 0.62, 0.0, 0.36), -outer * PI * 0.34)
 	# its light on the floor in front
 	var spill := StandardMaterial3D.new()
 	spill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -756,111 +777,60 @@ func _wood_door(id: String) -> void:
 	spill.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	spill.albedo_color = Color(glow.r, glow.g, glow.b, 0.22)
 	_hbox(holder, Vector3(w * 0.9, 0.01, 1.0), Vector3(-outer * 0.1, 0.09, 0.95), spill)
-	# the door itself, painted, swung right open and back against the wall beside its arch
-	# (half open, seen from the room's middle, it stood over its own doorway and sign)
-	var hinge := Node3D.new()
-	hinge.position = Vector3(outer * (w * 0.5 + 0.24), 0, 0.3)
-	hinge.rotation.y = outer * PI * 0.62   # (19zf: standing open into the room, so it reads as a door; flat on the wall it read as a banner)
-	holder.add_child(hinge)
-	_hbox(hinge, Vector3(w, h, 0.08), Vector3(-outer * w * 0.5, h * 0.5, 0), _mat("door_" + id))
-	var iron := U.mat(Color(0.16, 0.15, 0.16), 0.5)
-	for y in [0.32, h - 0.25]:
-		_hbox(hinge, Vector3(w * 0.9, 0.07, 0.03), Vector3(-outer * w * 0.5, y, -0.05), iron)   # (its face is to the room now)
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.05
-	tm.outer_radius = 0.075
-	tm.rings = 12
-	tm.ring_segments = 6
-	ring.mesh = tm
-	ring.material_override = U.mat(Color(0.75, 0.55, 0.25), 0.35)
-	ring.rotation.x = PI * 0.5
-	ring.position = Vector3(-outer * w * 0.82, h * 0.45, -0.07)
-	hinge.add_child(ring)
 	# the name hangs from the arch on two short chains, over the lit doorway
-	_sign(id, Vector3(0, 1.4, 0.34), 0.0, holder, w + 0.08)
+	_sign(id, Vector3(0, SIGN_Y, 0.42), 0.0, holder, mat)
+	var iron := U.mat(Color(0.16, 0.15, 0.16), 0.5)
 	for sx in [-0.4, 0.4]:
-		_hbox(holder, Vector3(0.03, h - 1.55, 0.03), Vector3(sx * w, (h + 1.55) * 0.5, 0.34), iron)
-	_lantern(holder, Vector3(-outer * (w * 0.5 + 0.3), 1.55, 0.3))   # (inner side: the door is on the outer)
-	if id == "armory":
-		var sh := _prop("sword_shield_broken", Vector3.ZERO, 0.55)
-		if sh:
-			remove_child(sh)
-			holder.add_child(sh)
-			sh.position = Vector3(0, h + 0.5, 0.2)
-			sh.rotation = Vector3(PI * 0.5, 0, 0)
-	else:
-		# a row of hero banners over the Heroes' door
-		for i in 3:
-			var col: Color = [Color(0.2, 0.35, 0.8), Color(0.75, 0.2, 0.15), Color(0.25, 0.6, 0.3)][i]
-			var bn := _hbox(holder, Vector3(0.22, 0.42, 0.02), Vector3(-0.3 + 0.3 * i, h + 0.45, 0.2), U.mat(col, 0.9))
-			bn.rotation.z = 0.0
+		_hbox(holder, Vector3(0.03, h + 0.1 - SIGN_Y, 0.03), Vector3(sx * w, (h + 0.1 + SIGN_Y) * 0.5, 0.38), iron)
+	# (a warm light on the arch and the sign, as from the candles on the mantel's end beside it)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.68, 0.36)
+	l.light_energy = 0.8
+	l.omni_range = 2.4
+	l.shadow_enabled = false
+	l.position = Vector3(-outer * (w * 0.5 + 0.42), 1.3, 0.57)
+	holder.add_child(l)
+	_candles.append(l)
 
 
-## MODES: the notice board, on two posts, pinned with the day's other ways to play.
+const SIGN_Y := 1.66
+
+
+## MODES: the notice board under its shingled roof, a painted poster for each way to play.
 func _board() -> void:
 	var d: Dictionary = DOORS.modes
 	var holder := Node3D.new()
 	holder.position = d.at
 	holder.rotation.y = -0.38   # (Dec 21: turned more our way and in from the edge: its right end and DAILY READY were cut on phones)
 	add_child(holder)
-	var oak := _mat("beam")
-	var w := 1.15
-	# (low, so the Heroes' door behind it still shows over it)
-	for x in [-w * 0.5 - 0.05, w * 0.5 + 0.05]:
-		_hbox(holder, Vector3(0.1, 1.3, 0.1), Vector3(x, 0.65, 0), oak)
-	_hbox(holder, Vector3(w, 0.62, 0.06), Vector3(0, 0.88, 0), _mat("door"))
-	_hbox(holder, Vector3(w + 0.3, 0.07, 0.3), Vector3(0, 1.3, 0), oak)   # (its little roof)
-	var paper := U.mat(Color(0.9, 0.84, 0.68), 0.95)
-	var pins := [Vector3(-0.32, 0.98, 0.04), Vector3(0.05, 1.02, 0.04), Vector3(0.36, 0.95, 0.04), Vector3(-0.15, 0.74, 0.04), Vector3(0.28, 0.72, 0.04)]
-	for i in pins.size():
-		var pg := _hbox(holder, Vector3(0.24, 0.24, 0.01), pins[i], paper)
-		pg.rotation.z = [0.1, -0.08, 0.14, -0.05, 0.07][i]
-		U.sphere(holder, 0.02, U.mat(Color(0.8, 0.15, 0.1), 0.4), pins[i] + Vector3(0, 0.09, 0.01))
-	_sign("modes", Vector3(0, 1.55, 0.02), 0.0, holder)
+	_piece(holder, "board", "", _sheet("board", true, 0.25))
+	_sign("modes", Vector3(0, 1.62, 0.16), 0.0, holder, _sheet("doors", true, 0.22))
 
 
-func _lantern(parent: Node3D, at: Vector3) -> void:
-	var iron := U.mat(Color(0.12, 0.11, 0.1), 0.5)
-	_hbox(parent, Vector3(0.05, 0.05, 0.25), at + Vector3(0, 0.22, -0.1), iron)
-	_hbox(parent, Vector3(0.16, 0.24, 0.16), at, U.mat(Color(1.0, 0.7, 0.35), 0.5, 2.2))
-	_hbox(parent, Vector3(0.2, 0.04, 0.2), at + Vector3(0, 0.14, 0), iron)
-	_hbox(parent, Vector3(0.2, 0.04, 0.2), at + Vector3(0, -0.14, 0), iron)
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.68, 0.36)
-	l.light_energy = 0.8
-	l.omni_range = 2.4
-	l.shadow_enabled = false
-	l.position = at + Vector3(0, 0, 0.15)
-	parent.add_child(l)
-	_candles.append(l)
+## A gold-rimmed sign (sculpt "sign_<id>": an icon at its left end) with the door's name on it.
+const SIGN_W := {"armory": 1.3, "heroes": 1.3, "modes": 1.18}
+const SIGN_ICON := 0.36   # (the width its icon takes)
 
-
-## A hanging wooden sign with the door's name carved and painted on it.
-func _sign(id: String, at: Vector3, turn: float, parent: Node3D = null, width := 0.0) -> void:
-	var p: Node3D = parent if parent != null else self
+func _sign(id: String, at: Vector3, turn: float, parent: Node3D, mat: Material) -> void:
 	var holder := Node3D.new()
 	holder.position = at
 	holder.rotation.y = turn
 	holder.name = "Sign_" + id
-	p.add_child(holder)
+	parent.add_child(holder)
 	var text := str(DOORS[id].sign)
-	var w := width if width > 0.0 else 0.24 + 0.17 * text.length()
+	var w: float = SIGN_W[id]
 	holder.set_meta("w", w)
-	var ps := minf(0.0042, (w - 0.1) / (40.0 * text.length()))   # (letters about 40 px wide at size 64)
-	_hbox(holder, Vector3(w, 0.36, 0.06), Vector3.ZERO, _mat("table"))
-	var iron := U.mat(Color(0.14, 0.13, 0.13), 0.5)
-	_hbox(holder, Vector3(w + 0.04, 0.035, 0.08), Vector3(0, 0.18, 0), iron)
-	_hbox(holder, Vector3(w + 0.04, 0.035, 0.08), Vector3(0, -0.18, 0), iron)
+	_piece(holder, "doors", "sign_" + id, mat)
+	var room := w - SIGN_ICON - 0.09
 	var l := Label3D.new()
 	l.text = text
 	l.font = _font
 	l.font_size = 64
-	l.pixel_size = ps
-	l.modulate = Color(1.0, 0.86, 0.5)
+	l.pixel_size = minf(0.0042, room / _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x)
+	l.modulate = Color(1.0, 0.92, 0.66)
 	l.outline_modulate = Color(0.12, 0.06, 0.02)
 	l.outline_size = 14
-	l.position = Vector3(0, 0, 0.045)
+	l.position = Vector3(-w * 0.5 + SIGN_ICON + room * 0.5, 0, 0.055)
 	l.shaded = false
 	l.double_sided = false
 	holder.add_child(l)
@@ -1338,6 +1308,9 @@ func _process(delta: float) -> void:
 		var f := 0.85 + 0.1 * sin(_t * 9.1) + 0.06 * sin(_t * 23.0 + 1.3) + 0.05 * sin(_t * 3.7)
 		_flare = maxf(0.0, _flare - delta * 0.9)
 		_fire_light.light_energy = 3.2 * f * (1.0 + 3.0 * _flare)
+	if _forge_mat:
+		var g := 0.95 + 0.06 * sin(_t * 7.3 + 1.0) + 0.04 * sin(_t * 17.0)
+		_forge_mat.albedo_color = Color(g, g, g)
 	for i in _candles.size():
 		var c := _candles[i]
 		if is_instance_valid(c):
@@ -2555,7 +2528,7 @@ func _regrow() -> void:
 	_grow_labels = keep
 
 
-## The gold tags (UPGRADE, NEW LOOKS, DAILY READY) over the doors' and notice board's signs.
+## The gold tags (UPGRADE, NEW LOOKS, DAILY READY) by the doors' and notice board's signs.
 func set_door_tags(tags: Dictionary) -> void:
 	for id: String in ["heroes", "armory", "modes"]:
 		var text: String = tags.get(id, "")
@@ -2568,7 +2541,8 @@ func set_door_tags(tags: Dictionary) -> void:
 				continue
 			l = _tag_label()
 			holder.add_child(l)
-			l.position = Vector3(0, 0.3, 0.08)
+			# (19zo: the doors' tags hang under their signs; over them they ran into the trophies' names)
+			l.position = Vector3(0, 0.3, 0.08) if id == "modes" else Vector3(0.14, -0.22, 0.1)
 			_door_tags[id] = l
 		l.text = text
 		l.visible = text != ""

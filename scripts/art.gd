@@ -27,7 +27,7 @@ const ALIASES := {
 }
 
 ## Folders of sculpts that load by path, never by name (see _scan).
-const SCULPT_DIRS := ["res://art/original/foes", "res://art/original/king", "res://art/original/heroes"]
+const SCULPT_DIRS := ["res://art/original/foes", "res://art/original/king", "res://art/original/heroes", "res://art/original/tavern"]
 
 static var _index := {}       # lower-case file name (no extension) -> res path
 static var _scanned := false
