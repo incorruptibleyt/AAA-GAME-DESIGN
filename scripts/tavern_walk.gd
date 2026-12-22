@@ -11,10 +11,15 @@ extends Node
 
 const EYE := 1.32               # the eyes over the floor (a person here is about 1.6 m)
 const SPEED := 2.6              # m/s
-const TURN := 2.1               # rad/s with the stick right over
-const LOOK := 0.0046            # rad a pixel (at the menu's own scale)
+const TURN := 1.5               # rad/s with the stick right over
+const SPIN := 4.4               # rad/s, the fastest the eyes turn by themselves (a quicker whip round is sickening)
+const LOOK := 0.0027            # rad a pixel (at the menu's own scale; .0046 threw five first-time players past what they wanted)
 const START := Vector3(0.0, 0, 3.8)
 const BODY := 0.32
+# how far the feet may go (the doors' signs and the walls stay whole)
+const WALL_X := BoneTavern.HALF_W - 0.5
+const WALL_BACK := BoneTavern.BACK + 1.55
+const WALL_FRONT := BoneTavern.FRONT_IN - 0.7
 const HANDS_AT := {"r": Vector3(0.27, -0.6, -0.8), "l": Vector3(-0.27, -0.66, -0.8)}
 
 var room: BoneTavern
@@ -122,33 +127,43 @@ func _steer(delta: float) -> void:
 
 # what is walked round: [x, z, half width, half depth]
 const SOLID := [
-	[0.0, -4.0, 1.0, 1.05], [2.05, -1.9, 0.55, 0.16], [-4.35, -3.2, 2.0, 0.35], [4.45, -4.6, 1.25, 0.4],
+	[0.0, -4.0, 1.0, 1.05], [1.62, -1.9, 0.42, 0.13], [-4.35, -3.2, 2.0, 0.35], [4.45, -4.6, 1.25, 0.4],
 	[-1.0, -0.6, 0.62, 0.5], [-1.0, -1.3, 0.85, 0.08], [-2.02, -0.55, 0.2, 0.12], [0.02, -0.95, 0.2, 0.12],
 	[-3.3, 1.2, 0.68, 0.46], [3.3, 1.0, 0.68, 0.46], [3.9, 3.5, 0.68, 0.46],
-	[-5.4, -0.35, 0.5, 0.5], [-5.1, 4.55, 0.8, 0.45], [5.2, 4.45, 0.75, 0.5], [5.55, 0.35, 0.35, 0.5], [-6.0, -1.3, 0.25, 0.6],
+	[1.0, -0.3, 0.2, 0.12], [-5.4, -0.35, 0.5, 0.5], [-5.1, 4.55, 0.8, 0.45], [5.2, 4.45, 0.75, 0.5], [5.55, 0.35, 0.35, 0.5], [-6.0, -1.3, 0.25, 0.6],
 ]
 
 ## `p` moved out of the walls, the furniture and the people.
 func clear(p: Vector3) -> Vector3:
-	p.x = clampf(p.x, -BoneTavern.HALF_W + 0.5, BoneTavern.HALF_W - 0.5)
-	p.z = clampf(p.z, BoneTavern.BACK + 1.55, BoneTavern.FRONT_IN - 0.7)   # (the doors' signs and the wall stay whole)
 	p.y = 0.0
-	for c: Vector3 in room.people():
-		var d := Vector2(p.x - c.x, p.z - c.z)
-		if d.length() < 0.62:
-			d = (d if d.length() > 0.01 else Vector2(0, 1)).normalized() * 0.62
-			p.x = c.x + d.x
-			p.z = c.z + d.y
-	for b: Array in SOLID:
-		var dx: float = p.x - b[0]
-		var dz: float = p.z - b[1]
-		var ox: float = b[2] + BODY - absf(dx)
-		var oz: float = b[3] + BODY - absf(dz)
-		if ox > 0.0 and oz > 0.0:
-			if ox < oz:
-				p.x += ox * (1.0 if dx >= 0.0 else -1.0)
-			else:
-				p.z += oz * (1.0 if dz >= 0.0 else -1.0)
+	# (twice: what pushes off one thing can push into the next)
+	for pass_n in 2:
+		for c: Vector3 in room.people():
+			var d := Vector2(p.x - c.x, p.z - c.z)
+			if d.length() < 0.62:
+				d = (d if d.length() > 0.01 else Vector2(0, 1)).normalized() * 0.62
+				p.x = c.x + d.x
+				p.z = c.z + d.y
+		for b: Array in SOLID:
+			var dx: float = p.x - b[0]
+			var dz: float = p.z - b[1]
+			var ox: float = b[2] + BODY - absf(dx)
+			var oz: float = b[3] + BODY - absf(dz)
+			if ox <= 0.0 or oz <= 0.0:
+				continue
+			var to_x: float = p.x + ox * (1.0 if dx >= 0.0 else -1.0)
+			var to_z: float = p.z + oz * (1.0 if dz >= 0.0 else -1.0)
+			# (never out through the wall it stands against: a barrel in the corner did that)
+			var x_ok := absf(to_x) <= WALL_X
+			var z_ok := to_z >= WALL_BACK and to_z <= WALL_FRONT
+			if x_ok and (ox < oz or not z_ok):
+				p.x = to_x
+			elif z_ok:
+				p.z = to_z
+			else:   # (a corner piece, come at from behind: out toward the middle)
+				p.x = b[0] - signf(b[0]) * (b[2] + BODY)
+		p.x = clampf(p.x, -WALL_X, WALL_X)
+		p.z = clampf(p.z, WALL_BACK, WALL_FRONT)
 	return p
 
 
@@ -171,7 +186,10 @@ func _list_spots() -> void:
 		add.call(id, at if not main else BoneTavern.CRYPT_IN + Vector3(0, 0.2, -0.3), foot + Vector3(sin(room.sign_turn(id)), 0, cos(room.sign_turn(id))) * 1.7 if not main else BoneTavern.CRYPT_IN + Vector3(0.1, 0, 1.75), title, verb, 2.6 if main else 2.3, 0.7 if main else 0.34)
 	add.call("armory", Vector3(-1.8, 1.15, -4.9), Vector3(-1.62, 0, -2.2), "ARMORY", "GO IN", 3.2, 0.62)
 	add.call("heroes", Vector3(1.8, 1.15, -4.9), Vector3(1.95, 0, -2.4), "HEROES", "GO IN", 3.1, 0.62)
-	add.call("modes", BoneTavern.MODES_IN + Vector3(0, 1.2, 0.1), BoneTavern.MODES_IN + Vector3(-0.25, 0, 2.1), "OTHER WAYS TO PLAY", "READ", 2.8, 0.6)
+	# (their hanging signs take a tap too: they are what is seen of a door from across the room)
+	_spots.armory.sign = Vector3(-1.8, BoneTavern.SIGN_Y, -4.55)
+	_spots.heroes.sign = Vector3(1.8, BoneTavern.SIGN_Y, -4.55)
+	add.call("modes", BoneTavern.MODES_IN + Vector3(0, 0.9, 0.1), BoneTavern.MODES_IN + Vector3(-0.15, 0, 1.75), "OTHER WAYS TO PLAY", "READ", 2.6, 0.5)
 	add.call("fire", Vector3(0, 0.5, -4.5), Vector3(-0.4, 0, -1.85), "THE FIRE", "STOKE", 3.1, 0.6)
 	add.call("cat", Vector3(-0.45, 1.5, -4.25), Vector3(-0.2, 0, -2.45), "THE CAT", "PET", 2.8, 0.42)
 	add.call("keeper", Vector3(-2.5, 1.15, -3.75), Vector3(-2.2, 0, -1.65), "BARKEEP", "TALK", 2.8, 0.5)
@@ -185,6 +203,8 @@ func _list_spots() -> void:
 	for id: String in room.feat_places():
 		var c: Vector3 = room.feat_places()[id]
 		add.call("feat_" + id, c, Vector3(clampf(c.x, 4.1, 4.8), 0, -2.1), str(Feats.get_feat(id).name).to_upper(), "LOOK", 3.2, 0.2)
+	# (the whole cabinet: only for a tap from across the room, never faced)
+	add.call("feats", BoneTavern.CABINET_AT + Vector3(0, 1.35, 0), Vector3(4.4, 0, -2.1), "FEATS", "LOOK", -1.0, 1.0)
 	for g: Array in room.guest_places():
 		add.call("guest_" + str(g[0]), g[1] + Vector3(0, 0.85, 0), g[1] + _toward(g[1]) * 1.65, Heroes.hero_name(Heroes.get_hero(str(g[0]))).to_upper(), "PLAY AS", 2.5, 0.45)
 
@@ -251,11 +271,20 @@ func _on_tap(p: Vector2) -> void:
 	for id: String in _spots:
 		var s: Dictionary = _spots[id]
 		var at := room.global_transform * (s.at as Vector3)
-		if cam.is_position_behind(at) or cam.global_position.distance_to(at) > (12.0 if not id.begins_with("feat_") else 4.5):
+		var far := cam.global_position.distance_to(at)
+		if cam.is_position_behind(at) or far > (12.0 if not id.begins_with("feat_") else 4.5) or (id == "feats" and far < 3.4):
 			continue
 		var sp := cam.unproject_position(at)
 		var r := maxf(cam.unproject_position(at + cam.global_transform.basis.x * float(s.wide)).distance_to(sp), 24.0)
 		var c := sp.distance_to(p) / r
+		if s.has("sign"):
+			var sg := room.global_transform * (s.sign as Vector3)
+			if not cam.is_position_behind(sg):
+				var q := cam.unproject_position(sg)
+				var half := Vector2(cam.unproject_position(sg + cam.global_transform.basis.x * 0.78).distance_to(q), 0.0)
+				half.y = maxf(half.x * 0.36, 22.0)
+				if absf(p.x - q.x) < half.x and absf(p.y - q.y) < half.y:
+					c = 0.0
 		if c < 1.0:
 			c += cam.global_position.distance_to(at) * 0.03   # (the nearer of two)
 			if c < best_c:
@@ -297,7 +326,11 @@ func go(id: String, quick := false) -> void:
 	var up := clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.5, 0.75)
 	if id in ["armory", "heroes", "modes", "keeper"]:
 		up *= 0.6
-	await _walk(to, atan2(-d.x, -d.z), up, clampf(pos.distance_to(to) / (7.0 if quick else 4.2), 0.2, 0.6 if quick else 0.95))
+	var way := pos.distance_to(to)
+	var turn := atan2(-d.x, -d.z)
+	# (a tap walked there already: the door opens at once)
+	if not quick or way > 0.12 or absf(wrapf(turn - yaw, -PI, PI)) > 0.12:
+		await _walk(to, turn, up, clampf(way / (7.0 if quick else 5.2), 0.2, 0.6 if quick else 0.8))
 	if not busy:
 		faced = id   # (of two side by side, the one asked for)
 
@@ -311,6 +344,7 @@ func _walk(to: Vector3, to_yaw: float, to_pitch: float, secs: float) -> void:
 	var from := pos
 	var y0 := yaw
 	var y1 := yaw + wrapf(to_yaw - yaw, -PI, PI)
+	secs = maxf(secs, absf(y1 - y0) * 1.875 / SPIN)   # (1.875: how much faster than its average the turn is at its fastest)
 	var p0 := pitch
 	var t := 0.0
 	var last := from
@@ -351,7 +385,7 @@ func come_in(from_crypt: bool) -> void:
 		var tw := create_tween().set_parallel()
 		_rise = tw
 		tw.tween_property(self, "lift", 0.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		tw.tween_property(self, "pos", BoneTavern.CRYPT_IN + Vector3(1.2, 0, 1.2), 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(self, "pos", START, 1.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tw.tween_property(self, "yaw", 0.0, 0.8).set_delay(0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tw.tween_property(self, "pitch", 0.02, 0.9).set_trans(Tween.TRANS_SINE)
 		await tw.finished
@@ -394,21 +428,29 @@ func step_back(id: String) -> void:
 		pos = BoneTavern.CRYPT_IN + Vector3(0.1, 0, 1.75)
 		busy = false
 		return
-	if not id in ["armory", "heroes", "modes", "mirror", "tally"]:
-		return
-	var s: Dictionary = _spots.get(id, {})
-	if s.is_empty():
-		return
-	if id == "armory" or id == "heroes":   # (back in the middle of the room, both doors in view)
-		pos = clear(Vector3(0.45 if id == "heroes" else 0.75, 0, 0.6))
-		yaw = 0.16 if id == "armory" else -0.12
-		pitch = 0.0
-		return
-	var away: Vector3 = (s.stand - s.at) * Vector3(1, 0, 1)
-	pos = clear((s.stand as Vector3) + away.normalized() * 0.8 + Vector3(-signf(s.stand.x) * 0.5, 0, 0))
-	var d: Vector3 = s.at - pos
-	yaw = atan2(-d.x, -d.z) * 0.7
+	# (always the same view to come back to, with every sign in it: five of five first-time
+	# players lost HEROES when a shut door left them somewhere new)
+	if id in ["armory", "heroes", "modes", "mirror", "tally"]:
+		home()
+
+
+## Where the game opens: just in from the door, the whole room ahead.
+func home() -> void:
+	pos = clear(START)
+	yaw = 0.0
 	pitch = -0.03
+
+
+func at_home() -> bool:
+	return pos.distance_to(START) < 0.7 and absf(wrapf(yaw, -PI, PI)) < 0.3
+
+
+## The phone's Back button, away from the door: back to that view. False when already there.
+func go_home() -> bool:
+	if busy or not arrived or at_home():
+		return false
+	_walk(clear(START), 0.0, -0.03, clampf(pos.distance_to(START) / 5.2, 0.3, 0.8))
+	return true
 
 
 # ---------------------------------------------------------------- the hero you are
@@ -455,7 +497,9 @@ func _carry() -> void:
 						n.position = h[0]
 						n.rotation = h[1]
 						n.scale = Vector3.ONE * float(h[2])
-						n.add_child(c.duplicate(0))
+						var copy: Node3D = c.duplicate(0)
+						copy.transform = _rest_of(c)
+						n.add_child(copy)
 		if hold.has("arm"):
 			_arm(hold.arm)
 	_hands.visible = lift > -0.4 and not Game.hud.covers_world() and Game.state == Game.State.TITLE
@@ -463,6 +507,16 @@ func _carry() -> void:
 	# (they sink out of the way while something is looked at)
 	_rest = move_toward(_rest, 1.0 if faced != "" else 0.0, get_process_delta_time() * 3.0)
 	_hands.position = Vector3(sin(_bob) * sway, absf(cos(_bob)) * sway - 0.55 * smoothstep(0.0, 1.0, _rest), 0)
+
+
+## A held weapon's own place in the hand: in the room a helper swings it up off the floor
+## (HeroStyle.WeaponTilt, StandUp), so where it is just now depends on the moment.
+func _rest_of(weapon: Node3D) -> Transform3D:
+	for k in weapon.get_children():
+		var b: Variant = k.get("_base")
+		if b is Transform3D:
+			return b
+	return weapon.transform
 
 
 ## A gloved fist and a sleeve down out of the view, for what would hang in the air without
@@ -508,10 +562,10 @@ func _arm(a: Array) -> void:
 ## How each hero's arms are held: where, turned how, how big ("r" and "l" hand).
 const HOLD := {
 	"knight": {"r": [Vector3(0.31, -0.62, -0.8), Vector3(-0.55, 0.6, 0.12), 0.22], "l": [Vector3(-0.27, -0.66, -0.8), Vector3(-0.2, 2.9, -0.1), 0.3]},
-	"rogue": {"r": [Vector3(0.17, -0.37, -0.8), Vector3(0, PI * 0.5 + 0.14, 0.1), 0.24], "l": [],
-		"arm": [Vector3(0.185, -0.43, -0.68), Vector3(0.36, -0.86, -0.5), Color(0.42, 0.25, 0.14), Color(0.2, 0.3, 0.55)]},
+	"rogue": {"r": [Vector3(0.235, -0.45, -0.8), Vector3(0, PI * 0.5 + 0.2, 0.1), 0.2], "l": [],
+		"arm": [Vector3(0.25, -0.5, -0.7), Vector3(0.42, -0.93, -0.5), Color(0.42, 0.25, 0.14), Color(0.2, 0.3, 0.55)]},
 	"barbarian": {"r": [Vector3(0.32, -0.62, -0.8), Vector3(-0.45, 0.6, 0.12), 0.21], "l": [Vector3(-0.32, -0.66, -0.8), Vector3(-0.45, -0.6, -0.12), 0.21]},
-	"mage": {"r": [Vector3(0.25, -0.5, -0.8), Vector3(-0.3, 0.4, 0.1), 0.24], "l": []},
+	"mage": {"r": [Vector3(0.27, -0.64, -0.8), Vector3(-0.3, 0.4, 0.1), 0.24], "l": []},
 	"warden": {"r": [Vector3(0.21, -0.41, -0.8), Vector3(-0.1, 0.35, 0.12), 0.32], "l": [],
 		"arm": [Vector3(0.235, -0.345, -0.86), Vector3(0.52, -0.85, -0.98), Color(0.45, 0.3, 0.17), Color(0.13, 0.42, 0.33)]},
 }

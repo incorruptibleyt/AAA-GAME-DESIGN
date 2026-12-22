@@ -40,6 +40,7 @@ var _note_l: Label
 var _note_until := 0.0
 var _hint: Label
 var _hints := false
+var _uses := 0                  # (things used: after two, the hints have nothing left to teach)
 var _t := 0.0
 
 
@@ -87,6 +88,12 @@ func _ready() -> void:
 
 func hints(on: bool) -> void:
 	_hints = on
+
+
+func used_one() -> void:
+	_uses += 1
+	if _uses >= 2:
+		_hints = false
 
 
 ## The gold button: what is faced (its name over the button) and what using it does; "" for none.
@@ -254,7 +261,7 @@ func _input(event: InputEvent) -> void:
 				return
 			_touches[t.index] = [t.position, Time.get_ticks_msec(), true]
 			var side := t.position.x < size.x * 0.46 if not lefty else t.position.x > size.x * 0.54
-			if _stick_id == -1 and side and t.position.y > size.y * 0.52:
+			if _stick_id == -1 and side and t.position.y > size.y * 0.68:
 				_stick_id = t.index
 				_origin = t.position
 				_knob = Vector2.ZERO

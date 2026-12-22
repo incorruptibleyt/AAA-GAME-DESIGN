@@ -45,10 +45,10 @@ const DOORS := {
 ## the room as the hero walks it (tavern_walk.gd; Settings > Tavern: Walk). The crypt stairs have a
 ## place of their own with PLAY's sign behind them, the MODES board stands off the path, and the
 ## front half, which the picture view never sees, is a room too (tavern_front.gd).
-static var walk_in := true
+static var walk_in := false
 const CRYPT_IN := Vector3(-1.0, 0, -0.6)
 const CRYPT_IN_SIZE := Vector2(1.3, 1.05)
-const MODES_IN := Vector3(2.05, 0, -1.9)
+const MODES_IN := Vector3(1.62, 0, -1.9)   # (all of it in sight from the door on a tall phone, and low enough that HEROES shows over it)
 const FRONT_IN := 5.2
 const ROOF_IN := 6.45
 const MIRROR_Z := -1.35        # (on the right-hand wall)
@@ -946,7 +946,9 @@ const SIGN_Y := 1.66
 func _board() -> void:
 	var holder := Node3D.new()
 	holder.position = door_place("modes")
-	holder.rotation.y = -0.38   # (Dec 21: turned more our way and in from the edge: its right end and DAILY READY were cut on phones)
+	if walk_in:
+		holder.scale = Vector3.ONE * 0.72
+	holder.rotation.y = -0.38 if not walk_in else -0.2   # (Dec 21: turned more our way and in from the edge: its right end and DAILY READY were cut on phones)
 	add_child(holder)
 	_piece(holder, "board", "", _sheet("board", true, 0.25))
 	_sign("modes", Vector3(0, 1.62, 0.16), 0.0, holder, _sheet("doors", true, 0.22))
@@ -1502,6 +1504,8 @@ var _feats := {}   # feat id -> its holder
 const VIEW_FOV := 55.0
 
 func view_pose(side: String, aspect: float) -> Transform3D:
+	if is_close(side) or side == "stairs":
+		return _close_pose(side, aspect)
 	var bar := side == "bar"
 	var at := CHALK_AT + Vector3(0.1, -0.02, 0) if bar else CABINET_AT + Vector3(0, CABINET_H * 0.52, 0)
 	var size := Vector2(1.8, 1.8) if bar else Vector2(2.9, 3.2)
@@ -1510,6 +1514,42 @@ func view_pose(side: String, aspect: float) -> Transform3D:
 	var d := maxf(size.x * 0.5 / (tv * aspect), size.y * 0.5 / (tv * 0.68))
 	var from := at + dir * d
 	from.y -= d * tv * 0.05   # (the corner a little above the middle: BACK sits low)
+	return global_transform * Transform3D(Basis.looking_at(at - from, Vector3.UP), from)
+
+
+## Dec 22 2026, ten critics played the still tavern against walking round it: all ten would hand
+## a stranger the still one, and what they loved in the walk was going right up to the cat, the
+## barkeep and the trophies. So a tap on one of those takes the still picture's camera to it.
+static func is_close(side: String) -> bool:
+	return side in ["cat", "keeper", "fire"] or side.begins_with("plaque_")
+
+
+func _close_pose(side: String, aspect: float) -> Transform3D:
+	var at := Vector3.ZERO
+	var size := Vector2(1.3, 1.3)
+	var dir := Vector3(0.1, 0.08, 1.0)
+	match side:
+		"cat":
+			at = to_local(_cat.global_position) + Vector3(0.12, 0.1, 0) if _cat != null else Vector3(-0.4, 1.6, BACK + 0.7)
+		"keeper":
+			at = (to_local(_keeper.global_position) if is_instance_valid(_keeper) else Vector3(-2.5, 0, -3.75)) + Vector3(0.12, 1.08, 0)
+			size = Vector2(1.2, 1.3)
+			dir = Vector3(0.5, 0.08, 1.0)   # (from the right: a resting hero sits in front of the bar)
+		"fire":
+			at = Vector3(0, 0.95, BACK + 0.5)
+			size = Vector2(1.75, 1.9)
+			dir = Vector3(0.0, 0.1, 1.0)
+		"stairs":   # (PLAY: the hero jumps down the steps, the way down in the middle of the screen)
+			var c := _crypt.position if _crypt != null else Vector3.ZERO
+			var eye := c + Vector3(0, 3.0, 2.9)
+			return global_transform * Transform3D(Basis.looking_at(c + Vector3(0, 0.1, 0) - eye, Vector3.UP), eye)
+		_:
+			at = plaque_place(side.trim_prefix("plaque_")) + Vector3(0, -0.06, 0)
+			size = Vector2(1.12, 1.2)
+			dir = Vector3(0.0, -0.1, 1.0)
+	var tv := tan(deg_to_rad(VIEW_FOV * 0.5))
+	var d := maxf(size.x * 0.5 / (tv * aspect), size.y * 0.5 / (tv * 0.6))
+	var from := at + dir.normalized() * d
 	return global_transform * Transform3D(Basis.looking_at(at - from, Vector3.UP), from)
 
 
@@ -2293,15 +2333,17 @@ func _cat_tick(delta: float) -> void:
 	if _next_stretch <= 0.0 and not awake:   # (now and then it wakes and has a look round)
 		_next_stretch = randf_range(14.0, 22.0)
 		_cat_awake = 2.2
+	if awake and is_instance_valid(_z_word):
+		_z_word.queue_free()   # (no snore over open eyes)
 	if not awake:
 		_next_z -= delta
 		if _next_z <= 0.0:
 			_next_z = randf_range(2.6, 4.0)
-			_float_word(_cat_head.global_position + Vector3(-0.28, 0.2, 0), "z", Color(0.85, 0.9, 1.0), 0.0036, 1.6, 0.26)   # (0.26: it fades under the trophies' names; it sat on FORGEMASTER)
+			_z_word = _float_word(_cat_head.global_position + Vector3(-0.28, 0.2, 0), "z", Color(0.85, 0.9, 1.0), 0.0036, 1.6, 0.26)   # (0.26: it fades under the trophies' names; it sat on FORGEMASTER)
 
 
 ## A word drifting up and fading out (the cat's z, a pop of the fire).
-func _float_word(at: Vector3, text: String, col: Color, px: float, life: float, rise := 0.55) -> void:
+func _float_word(at: Vector3, text: String, col: Color, px: float, life: float, rise := 0.55) -> Label3D:
 	var l := Label3D.new()
 	l.text = text
 	l.font = _font
@@ -2318,6 +2360,17 @@ func _float_word(at: Vector3, text: String, col: Color, px: float, life: float, 
 	tw.tween_property(l, "global_position", at + Vector3(0.15, rise, 0), life)
 	tw.tween_property(l, "modulate:a", 0.0, life).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(l.queue_free)
+	return l
+
+var _z_word: Label3D
+
+
+## Whatever was being said is over (the eyes moved on).
+func hush() -> void:
+	for k in _said:
+		if is_instance_valid(_said[k]):
+			(_said[k] as Node3D).queue_free()
+	_said.clear()
 
 
 ## A speech bubble over a speaker: dark words on a parchment bubble whose tail points down
@@ -2347,6 +2400,8 @@ func say(who: String, head: Vector3, text: String, beside := false) -> void:
 	var px := SAY_PX * TextSize.scale   # (the Text size setting makes the bubbles bigger too)
 	if walk_in:   # (the same size on the screen from across the room or face to face)
 		px *= clampf(cam.global_position.distance_to(head) / 5.6, 0.2, 1.6)
+	elif is_close(looking):
+		px *= clampf(cam.global_position.distance_to(head) / 7.2, 0.2, 1.0)
 	var cb := cam.global_transform.basis
 	var root := Node3D.new()
 	add_child(root)
@@ -2448,23 +2503,20 @@ func say(who: String, head: Vector3, text: String, beside := false) -> void:
 	root.add_child(l)
 	root.scale = Vector3.ONE * 0.6
 	_said[who] = root
-	if walk_in:
-		root.set_meta("head", head)
-		root.set_meta("off", cb.inverse() * (centre + cb.x * shift - head))
-		root.set_meta("far", cam.global_position.distance_to(head))
+	root.set_meta("head", head)
+	root.set_meta("off", cb.inverse() * (centre + cb.x * shift - head))
+	root.set_meta("far", cam.global_position.distance_to(head))
 	var tw := root.create_tween()
-	if walk_in:   # (turn_bubbles sets the size every frame: the pop is one part of it)
-		root.set_meta("pop", 0.6)
-		tw.tween_method(func(v: float): root.set_meta("pop", v), 0.6, 1.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	else:
-		tw.tween_property(root, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# (turn_bubbles sets the size every frame: the pop is one part of it)
+	root.set_meta("pop", 0.6)
+	tw.tween_method(func(v: float): root.set_meta("pop", v), 0.6, 1.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(2.4)
 	tw.tween_property(pic, "modulate:a", 0.0, 0.35)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(root.queue_free)
 
 
-## Walking about, the bubbles keep turned to the eyes and the same size to them.
+## As the eyes move, the bubbles keep turned to them and the same size to them.
 func turn_bubbles(cam: Camera3D) -> void:
 	for k in _said:
 		if not is_instance_valid(_said[k]) or not (_said[k] as Node3D).has_meta("far"):
@@ -2628,7 +2680,8 @@ func poke(id: String) -> void:
 			say("cat", _cat_head.global_position + Vector3(0.2, 0.1, 0), ["mrrp?", "prrr...", "mew!"][randi() % 3] if not was_awake else "HSS!", true)
 		"keeper":
 			_keeper_line = (_keeper_line + 1 + randi() % 2) % KEEPER_LINES.size()
-			say("keeper", _keeper.global_position + Vector3(0.3, 1.25, 0), KEEPER_LINES[_keeper_line], true)   # (say() keeps it on screen)
+			var up_close := looking == "keeper"
+			say("keeper", _keeper.global_position + (Vector3(0.05, 1.72, 0) if up_close else Vector3(0.3, 1.25, 0)), KEEPER_LINES[_keeper_line], not up_close)   # (say() keeps it on screen)
 			Sfx.play("clink", 0.6)
 			_keep_look = KEEP_TOAST   # (_keeper_tick: he looks up from his tankard)
 		"fire":
@@ -2709,7 +2762,7 @@ const SIGNS_IN := {   # foot, size, turn
 	"main": [Vector3(-1.0, 0, -1.3), Vector2(1.72, 0.66), 0.0],
 	"quick": [Vector3(-2.02, 0, -0.55), Vector2(0.62, 0.56), 0.32],
 	"right": [Vector3(0.02, 0, -0.95), Vector2(0.62, 0.56), -0.22],
-	"pass": [Vector3(-2.95, 0, -0.3), Vector2(0.62, 0.56), 0.55],
+	"pass": [Vector3(1.0, 0, -0.3), Vector2(0.62, 0.56), -0.2],   # (right of the way down: at the far left it was out of sight from the door)
 }
 var stood := {}   # title button id -> where its sign stands (its foot)
 var _turned := {}

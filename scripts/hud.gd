@@ -1058,7 +1058,7 @@ static func overlay(dim: Color, theme := "crypt") -> ColorRect:
 		r.visibility_changed.connect(func():
 			if menu:
 				_whoosh(r.visible)
-			if r.visible:
+			if r.visible and r.is_inside_tree():   # (a card shown before it is added fades as it is added)
 				# (the fade starts a frame later: the frame that builds the screen can be long
 				# on a phone, and it would use up the whole fade at once)
 				r.modulate.a = 0.0
@@ -3154,6 +3154,7 @@ var _corner_r: Button
 var _corner_box: Control
 var _corner_head: Label
 var _corner_note: Label
+var _close_note: Label
 var corner := ""
 
 
@@ -3250,6 +3251,30 @@ func _make_corners() -> void:
 	back.offset_bottom = -74
 	back.pressed.connect(func(): tavern_corner_pressed.emit(""))
 	_corner_box.add_child(back)
+	# (up close to a trophy or the barkeep the line about them is on a plate over BACK: at the
+	# screen's top it was small words over a boss's face)
+	_close_note = label("", 24, Color(1.0, 0.93, 0.8))
+	_close_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_close_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.07, 0.04, 0.02, 0.88)
+	plate.border_color = Color(1.0, 0.76, 0.3, 0.9)
+	plate.set_border_width_all(2)
+	plate.set_corner_radius_all(16)
+	plate.content_margin_left = 18
+	plate.content_margin_right = 18
+	plate.content_margin_top = 8
+	plate.content_margin_bottom = 10
+	_close_note.add_theme_stylebox_override("normal", plate)
+	_close_note.anchor_left = 0.5
+	_close_note.anchor_right = 0.5
+	_close_note.anchor_top = 1.0
+	_close_note.anchor_bottom = 1.0
+	_close_note.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_close_note.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_close_note.offset_bottom = -166
+	_close_note.offset_top = -166
+	_corner_box.add_child(_close_note)
 
 
 ## (19zh, five critics on 19zd: "the NEXT line looks like a button but isn't one") in the
@@ -3340,17 +3365,36 @@ func tavern_corner(side: String) -> void:
 		return
 	var holder := _title_box.get_child(0) as Control
 	holder.visible = side == ""
+	if side == "" and not _corner_box.visible:
+		return
 	_corner_box.visible = side != ""
+	if side == "":   # (the title's words come back once the eyes are nearly home)
+		holder.modulate.a = 0.0
+		var tw := holder.create_tween()
+		tw.tween_interval(0.25)
+		tw.tween_property(holder, "modulate:a", 1.0, 0.2)
 	_corner_head.text = {"bar": "THE TALLY", "feats": "FEATS"}.get(side, "")
 	# (19zh, five critics on 19zd: "the corner's name shows twice", here and on the board's own
 	# sign in the room) the room's sign says it; the line about it stays
 	_corner_head.visible = false
 	_corner_note.text = {"bar": "Your records, chalked up by the barkeep.", "feats": "One prize for every Feat you win. Tap one."}.get(side, "")
+	corner_note(_corner_note.text)
 
 
 func corner_note(text: String) -> void:
-	if _corner_note != null:
-		_corner_note.text = text
+	if _corner_note == null:
+		return
+	var close := BoneTavern.is_close(corner)
+	_corner_note.text = "" if close else text
+	_close_note.visible = close and text != ""
+	if close and text != "":
+		var ls := _close_note.label_settings
+		var wide := (ls.font if ls.font != null else _close_note.get_theme_font("font")).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x + 44.0
+		wide = minf(wide, minf(get_viewport().get_visible_rect().size.x - 32.0, 620.0))
+		_close_note.text = text
+		_close_note.offset_left = -wide * 0.5
+		_close_note.offset_right = wide * 0.5
+		_close_note.offset_top = -166
 
 
 ## The signs to stand in the room: each title button shown now, where it is on the screen,
@@ -3495,6 +3539,15 @@ func title_words(on: bool) -> void:
 			c.create_tween().tween_property(c, "self_modulate:a", 1.0, 0.3)
 		else:
 			c.self_modulate.a = 0.0
+
+
+## PLAY in the tavern: the logo and the buttons clear off while the hero goes down the stairs.
+func title_dive(on: bool) -> void:
+	var holder := _title_box.get_child(0) as Control
+	if on:
+		holder.create_tween().tween_property(holder, "modulate:a", 0.0, 0.15)
+	else:
+		holder.modulate.a = 1.0
 
 
 ## (19zs: "Empty plaque: beat Krampus" stayed up while the cat, the barkeep and the fire

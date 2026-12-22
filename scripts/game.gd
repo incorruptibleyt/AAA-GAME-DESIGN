@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zv"
+const BUILD := "2026-12-19zw"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1209,11 +1209,7 @@ func _setup() -> void:
 	hud.curse_toggled.connect(_toggle_curse)
 	hud.title_pressed.connect(_end_to_title)
 	hud.pass_dive.connect(_start_dive)   # version 280: the Free Dive
-	hud.continue_pressed.connect(func():
-		if _walk != null:   # (down the stairs first)
-			_tavern_go("play", _continue_run)
-		else:
-			_continue_run())
+	hud.continue_pressed.connect(func(): _tavern_go("play", _continue_run))   # (down the stairs first)
 	hud.start_floor_pressed.connect(cycle_start_floor)   # version 309
 	hud.modes_pressed.connect(func(): _tavern_go("modes", func(): hud.show_modes(true)))   # (Dec 21: the Bone Tavern's Modes door)
 	hud.title_world_tapped.connect(_tavern_tapped)
@@ -1296,7 +1292,7 @@ func _setup() -> void:
 	# and shake Off means Flashes Off (v219 review: it was Reduced, brighter than before).
 	_set_flashes(clampi(int(cfg.get_value("settings", "flashes", int(cfg.get_value("settings", "shake", 2)))), 0, 2), false)
 	_set_left_hand(bool(cfg.get_value("settings", "left_hand", false)), false)
-	_set_tavern_walk(bool(cfg.get_value("settings", "tavern_walk", true)) and not "tavernstill" in OS.get_cmdline_user_args(), false)   # (lab arg)
+	_set_tavern_walk(bool(cfg.get_value("settings", "tavern_walk", false)) and not "tavernstill" in OS.get_cmdline_user_args(), false)   # (lab arg)
 	_set_button_size(int(cfg.get_value("settings", "button_size", 0)), false)
 	_set_darkness(bool(cfg.get_value("settings", "darkness_light", false)), false)
 	_set_vibration(bool(cfg.get_value("settings", "vibration", true)), false)
@@ -1654,7 +1650,8 @@ func _notification(what: int) -> void:
 		if Telemetry.instance:
 			Telemetry.instance.session_open(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and _tavern_view != "":
-		_tavern_look("")   # (Bone Tavern: back from a corner to the room's middle)
+		if _tavern_view != "stairs":
+			_tavern_look("")   # (Bone Tavern: back from a corner to the room's middle)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Android's back button pauses the game and resumes it again; from the end screens it
 		# goes to the title, and from the title it leaves.
@@ -1758,6 +1755,8 @@ func _notification(what: int) -> void:
 				if is_instance_valid(intro):
 					intro.skip()
 					return
+				if _walk != null and hud.title_visible() and _walk.go_home():
+					return   # (from anywhere in the tavern, Back is back to the door's view)
 				if Time.get_ticks_msec() - _back_ms > 2000:
 					_back_ms = Time.get_ticks_msec()
 					hud.tip("Press Back again to leave", 2.0)
@@ -2251,7 +2250,11 @@ const WIDEST := 0.5625
 var _tavern: BoneTavern
 var _tavern_room: Room
 var _tavern_cam := Vector3.INF   # (the camera's place while the hero walks)
-var _tavern_walking := false
+var _tavern_walking := false:
+	set(on):
+		_tavern_walking = on
+		if hero != null and is_instance_valid(hero):
+			hero.held = on
 const TAVERN_HELP := 3   # (visits with the arrow over PLAY and its note)
 const TAVERN_ARRIVE := 3.0
 const TAVERN_RISE := 0.45   # (s up the trapdoor's steps)
@@ -2266,6 +2269,7 @@ const TAVERN_BACK := 1.2   # (the most a wide screen's camera steps back to show
 func _tavern_wanted() -> bool:
 	if _tavern != null and not is_instance_valid(_tavern):
 		_tavern = null   # (let go with the world's other nodes)
+		_walk = null
 	if hero == null or not is_instance_valid(hero) or "notavern" in OS.get_cmdline_user_args():
 		return false
 	if Warmup.busy:
@@ -2303,6 +2307,12 @@ func _tavern_close() -> void:
 
 ## Dec 22 2026: the hero's own eyes in the tavern (tavern_walk.gd), or null for the still picture.
 var _walk: TavernWalk
+
+## Still the same walker after a wait? (A walker let go of counts as equal to null: with the
+## tavern shut in the meantime "_walk == w" was true, and the call into it closed the game.)
+func _walk_same(w: Variant) -> bool:
+	return is_instance_valid(w) and is_instance_valid(_walk) and _walk == w
+
 var _tavern_seen := false   # (the first time in comes from the street, the others from the crypt)
 
 
@@ -2331,6 +2341,7 @@ func _tavern_unsweep() -> void:
 func _walk_use(id: String) -> void:
 	if _tavern == null or _walk == null or state != State.TITLE:
 		return
+	hud.pad.used_one()
 	if id.begins_with("plaque_"):
 		_tavern_plaque(id.trim_prefix("plaque_"))
 		return
@@ -2353,6 +2364,8 @@ func _walk_use(id: String) -> void:
 		"tally":
 			Sfx.play("click")
 			_open_records()
+		"feats":
+			hud.title_note("One prize for every Feat you win. Tap one.", 3.5)
 		"keeper":
 			_tavern.poke("keeper")
 			var goal := next_goal()
@@ -2426,9 +2439,13 @@ func _tavern_update() -> void:
 	hud.title_wall = _tavern.wall_rect(cam) if cam != null and state == State.TITLE else Rect2()
 	# the title's buttons as signs in the room, over their places (the camera holds still
 	# while the hero walks, so they do too)
-	if _tavern_view != "" and (state != State.TITLE or hud.covers_world()):
-		_tavern_look("")   # (a screen opened, or a run began, from a corner: back to the middle)
-	if cam != null and state == State.TITLE and _view_k <= 0.0:
+	if _tavern_view != "" and _tavern_view != "stairs" and (state != State.TITLE or hud.covers_world()):
+		_tavern_look("", true)   # (a screen opened, or a run began, from a corner: back to the middle)
+	if _look_poke != "" and _view_k > 0.9 and _view_glide < 0.1:
+		_close_poke(_look_poke)   # (there: the thing that was tapped answers)
+	if cam != null:
+		_tavern.turn_bubbles(cam)
+	if cam != null and state == State.TITLE and _view_k <= 0.0 and _tavern_view == "":
 		_tavern.place_props(cam, hud.title_props(), hud.title_hatch())
 		if not _tavern_walking:
 			_tavern.frame_guests(cam)
@@ -2440,14 +2457,14 @@ func _tavern_update() -> void:
 func _walk_arrive(fresh: Array, from_crypt: bool) -> void:
 	var w := _walk
 	var wait := 0.0
-	while _walk == w and wait < 60.0 and (is_instance_valid(LoadScreen.current) or hud.covers_world() or not hud.title_visible()):
+	while _walk_same(w) and wait < 60.0 and (is_instance_valid(LoadScreen.current) or hud.covers_world() or not hud.title_visible()):
 		await get_tree().create_timer(0.1).timeout
 		wait += 0.1
-	if _walk != w or w == null or state != State.TITLE:
+	if not _walk_same(w) or state != State.TITLE:
 		return
 	hud.walk_clear_top(0.6 if from_crypt else 2.4)
 	await w.come_in(from_crypt)
-	if _walk != w or state != State.TITLE or fresh.is_empty() or hud.covers_world():
+	if not _walk_same(w) or state != State.TITLE or fresh.is_empty() or hud.covers_world():
 		return
 	var names := []
 	for k: String in fresh:
@@ -2456,7 +2473,7 @@ func _walk_arrive(fresh: Array, from_crypt: bool) -> void:
 	hud.title_note("New trophy on the wall: %s!" % (" and ".join(names) if names.size() <= 2 else "%d new heads" % names.size()), 4.0)
 	Sfx.play("coin")
 	await w.go("plaque_" + str(fresh[0]))
-	if _walk == w and state == State.TITLE and _tavern != null:
+	if _walk_same(w) and state == State.TITLE and _tavern != null:
 		_tavern.poke_plaque(str(fresh[0]))
 
 
@@ -2542,18 +2559,23 @@ func _tavern_go(id: String, f: Callable) -> void:
 			return   # (on the way there already)
 		var w := _walk
 		await w.go(id if id != "play" else ("continue" if _tavern.is_main("continue") else "play"), true)
-		if _walk != w or state != State.TITLE:
+		if not _walk_same(w) or state != State.TITLE:
 			return
 		if id == "play":
 			await w.descend()
+			if not _walk_same(w) or state != State.TITLE:
+				return
 		f.call()
 		await get_tree().create_timer(0.35).timeout
-		if _walk == w and state == State.TITLE:
+		if _walk_same(w) and state == State.TITLE:
 			w.step_back(id)
 		return
 	if _tavern == null or state != State.TITLE or _tavern_walking or not hud.title_visible() \
 			or "autoplay" in OS.get_cmdline_user_args():
 		f.call()
+		return
+	if id == "play" and _tavern.climb_path().size() > 1:
+		_tavern_down(f)
 		return
 	_tavern_walking = true
 	var home := hero.global_position
@@ -2580,6 +2602,47 @@ func _tavern_go(id: String, f: Callable) -> void:
 	_tavern_walking = false
 
 
+## PLAY: the hero hops over the sign and down the crypt's steps, and the eyes go after them.
+## (Ten critics on the walk, Dec 22: "Play diving down the trapdoor was great too".)
+const TAVERN_DOWN := 0.6
+
+func _tavern_down(f: Callable) -> void:
+	var path := _tavern.climb_path()
+	var hop := _tavern.hop_height()
+	var home := hero.global_position
+	_tavern_look("stairs", true)
+	_tavern_walking = true
+	hud.title_dive(true)
+	hero.tavern_walk = true
+	var d := path[1] - home
+	if Vector2(d.x, d.z).length() > 0.05:
+		hero.rotation.y = atan2(-d.x, -d.z)
+	var t := 0.0
+	while t < TAVERN_DOWN and is_instance_valid(hero) and _tavern != null and state == State.TITLE:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var k := clampf(t / TAVERN_DOWN, 0.0, 1.0)
+		if not is_instance_valid(hero):
+			break
+		if k < 0.5:
+			var u := k / 0.5
+			var p := home.lerp(path[1], u)
+			p.y = home.y + hop * 4.0 * u * (1.0 - u)
+			hero.global_position = p
+		else:
+			hero.global_position = path[1].lerp(path[0] + Vector3(0, -0.8, 0), (k - 0.5) / 0.5)   # (right out of sight)
+	_tavern_walking = false
+	if is_instance_valid(hero):
+		hero.tavern_walk = false
+		hero.global_position = home   # (a run places them itself)
+	if state == State.TITLE:
+		f.call()
+	await get_tree().create_timer(0.3).timeout
+	if state == State.TITLE and _tavern_view == "stairs":   # (it asked something first)
+		_tavern_look("", true)
+	hud.title_dive(false)
+
+
 ## A tap on the room round the title's buttons: a door does what its button does; a plaque
 ## says whose head it is or what it waits for.
 func _tavern_tapped(pos: Vector2) -> void:
@@ -2596,12 +2659,26 @@ func _tavern_tapped(pos: Vector2) -> void:
 			_tavern_feat(fid)
 			return
 		var th := _tavern.thing_at(cam, pos)
-		if th != "":
-			_tavern.poke(th)
+		if not BoneTavern.is_close(_tavern_view):
+			if th != "":
+				_tavern.poke(th)
+			return
+		# close to something: it answers again, another takes the eyes to it, and a tap past
+		# them all is BACK
+		var head := _tavern.plaque_at(cam, pos)
+		if head != "" and (th == "" or _tavern_view.begins_with("plaque_")):
+			th = "plaque_" + head
+		if th == "" or th == _tavern_view:
+			if th == "":
+				_tavern_look("")
+			else:
+				_close_poke(th)
+			return
+		_tavern_look(th)
 		return
 	hud.end_title_note()
 	if _tavern.keeper_at(cam, pos):
-		_tavern.poke("keeper")
+		_tavern_look("keeper")
 		return
 	var door := _tavern.door_at(cam, pos)
 	if door != "":
@@ -2609,7 +2686,7 @@ func _tavern_tapped(pos: Vector2) -> void:
 		return
 	var k := _tavern.plaque_at(cam, pos)
 	if k != "":
-		_tavern_plaque(k)
+		_tavern_look("plaque_" + k)
 		return
 	# (five critics on 19w: "tapping the hero should get a quip"; "a thing in the room that
 	# reacts when tapped"): the hero, then the cat, the barkeep and the fire
@@ -2626,7 +2703,36 @@ func _tavern_tapped(pos: Vector2) -> void:
 		return
 	var thing := _tavern.thing_at(cam, pos)
 	if thing != "":
-		_tavern.poke(thing)
+		_tavern_look(thing)
+
+
+## What the camera went up to answers the tap: a trophy says whose head it is, the cat, the
+## barkeep and the fire each do their own thing (BoneTavern.poke).
+var _look_poke := ""   # (waits for the camera to be nearly there)
+
+func _close_poke(id: String) -> void:
+	_look_poke = ""
+	if _tavern == null:
+		return
+	if id.begins_with("plaque_"):
+		_tavern_plaque(id.trim_prefix("plaque_"))
+		return
+	_tavern.poke(id)
+	if id == "keeper":
+		hud.corner_note(next_goal())
+	elif id == "cat":
+		_cat_taps += 1
+		hud.corner_note("" if _cat_taps < 2 else "The cat bites. The barkeep warned you.")
+
+var _cat_taps := 0
+
+
+## A line about what was tapped: under the logo's place up close, else over the hero's name.
+func _room_note(line: String, secs: float) -> void:
+	if _walk == null and _tavern_view != "":
+		hud.corner_note(line)
+	else:
+		hud.title_note(line, secs)
 
 
 ## A trophy looked at: whose head it is and how it was won, or what the empty plaque waits for.
@@ -2646,9 +2752,9 @@ func _tavern_plaque(k: String) -> void:
 			line += " · gold rim: no hit"
 		if f & BoneTavern.FLAG_HEROIC:
 			line += " · Heroic"
-		hud.title_note(line, 3.0)
+		_room_note(line, 3.0)
 	else:
-		hud.title_note("Empty plaque: beat %s%s" % [title, " on floor %d" % (i + 1) if i < 10 else " in its event"], 3.0)
+		_room_note("Empty plaque: beat %s%s" % [title, " on floor %d" % (i + 1) if i < 10 else " in its event"], 3.0)
 	Sfx.play("click")
 
 
@@ -2671,17 +2777,29 @@ var _tavern_view := ""
 var _view_side := "bar"   # (the corner being looked at, kept while the camera turns back)
 var _view_k := 0.0
 
-func _tavern_look(side: String) -> void:
+var _view_was := Transform3D.IDENTITY   # (gliding from one close look to the next: where from)
+var _view_glide := 0.0
+var _view_at := Transform3D.IDENTITY
+
+func _tavern_look(side: String, quiet := false) -> void:
 	if _tavern == null or (side != "" and (state != State.TITLE or _tavern_walking)):
 		side = ""
 	if side == _tavern_view:
 		return
 	_tavern_view = side
+	_look_poke = side if BoneTavern.is_close(side) else ""
+	_tavern.hush()
+	_cat_taps = 0
 	if side != "":
+		if _view_k > 0.0:
+			_view_was = _view_at
+			_view_glide = 1.0
 		_view_side = side
 	_tavern.looking = side
-	hud.tavern_corner(side)
-	Sfx.play("click")
+	if side != "stairs":
+		hud.tavern_corner(side)
+	if not quiet:
+		Sfx.play("click")
 
 
 ## Bone Tavern step 2: the player's other heroes, in their own looks, resting round the room
@@ -4083,11 +4201,17 @@ func _place_camera() -> void:
 		pos = pos.lerp(lpos, _lobby)
 		_camera.rotation = Vector3(-lerpf(p, lp, _lobby), 0, 0)
 		if _tavern != null:
-			_view_k = move_toward(_view_k, 1.0 if _tavern_view != "" else 0.0, get_process_delta_time() * 1.6)
+			_view_k = move_toward(_view_k, 1.0 if _tavern_view != "" else 0.0, get_process_delta_time() * (1.6 if _view_side in ["bar", "feats"] else 1.9))
+			_view_glide = move_toward(_view_glide, 0.0, get_process_delta_time() * 2.6)
 			if _view_k > 0.0:
 				var k := smoothstep(0.0, 1.0, _view_k)
 				var vp := get_viewport().get_visible_rect().size
-				var t := Transform3D(Basis.from_euler(_camera.rotation), pos).interpolate_with(_tavern.view_pose(_view_side, vp.x / maxf(vp.y, 1.0)), k)
+				_view_at = _tavern.view_pose(_view_side, vp.x / maxf(vp.y, 1.0))
+				if _view_glide > 0.0:
+					_view_at = _view_at.interpolate_with(_view_was, smoothstep(0.0, 1.0, _view_glide))
+				var t := Transform3D(Basis.from_euler(_camera.rotation), pos).interpolate_with(_view_at, k)
+				if BoneTavern.is_close(_view_side):
+					t.origin.y += sin(PI * k) * 0.8   # (over the hero's head, not through it)
 				_camera.global_transform = t
 				_camera.fov = lerpf(CAMERA_FOV, BoneTavern.VIEW_FOV, k)
 				return
