@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zw"
+const BUILD := "2026-12-19zx"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1213,6 +1213,7 @@ func _setup() -> void:
 	hud.start_floor_pressed.connect(cycle_start_floor)   # version 309
 	hud.modes_pressed.connect(func(): _tavern_go("modes", func(): hud.show_modes(true)))   # (Dec 21: the Bone Tavern's Modes door)
 	hud.title_world_tapped.connect(_tavern_tapped)
+	hud.title_world_swiped.connect(_tavern_swiped)
 	hud.tavern_corner_pressed.connect(_tavern_look)
 	hud.quick_pressed.connect(start_quick)   # version 310
 	hud.rush_pressed.connect(start_rush)   # Dec 16 2026: Boss Rush
@@ -1746,7 +1747,7 @@ func _notification(what: int) -> void:
 				_resume()
 			State.UPGRADE:
 				# Version 211 (Tweaks report #4): Back on the blessing cards or the doors did nothing.
-				hud.tip("Pick a card to go on", 1.5)
+				hud.tip("Pick a door to go on" if hud.doors_visible() else "Pick a card to go on", 1.5)
 			State.DEAD, State.VICTORY:
 				_end_to_title()
 			State.TITLE:
@@ -2301,6 +2302,7 @@ func _tavern_close() -> void:
 	_tavern_view = ""
 	_view_k = 0.0
 	if hero != null and is_instance_valid(hero):
+		hero.visible = true
 		hero.tavern_walk = false
 		hero.in_mirror = false
 
@@ -2482,7 +2484,7 @@ func _tavern_help() -> void:
 	await get_tree().create_timer(1.4).timeout
 	if _tavern == null or state != State.TITLE or not hud.title_visible() or hud.covers_world():
 		return
-	hud.title_note("Tap PLAY by the trapdoor to go down into the crypt!", 4.5)
+	hud.title_note("Tap %s by the trapdoor to go down into the crypt!" % ("CONTINUE" if _tavern.is_main("continue") else "PLAY"), 4.5)
 
 
 ## Back from the crypt (or in from the first launch): the hero climbs up out of the trapdoor
@@ -2492,11 +2494,17 @@ func _tavern_arrive() -> void:
 		return
 	# (once the loading curtain is gone and the camera has settled on the room: started at
 	# once, it ran under the curtain while the signs stood where the camera was swinging from)
+	# (Dec 22 2026: until then they stood on the rug, then were gone from it and climbed out of
+	# the trapdoor: the rug is empty till they come)
+	hero.visible = false
 	var wait := 0.0
-	while wait < 4.0 and (_lobby < 0.97 or is_instance_valid(LoadScreen.current)):
+	while wait < 4.0 and state == State.TITLE and (_lobby < 0.97 or is_instance_valid(LoadScreen.current)):
 		await get_tree().create_timer(0.1).timeout
 		wait += 0.1
-	await get_tree().create_timer(0.25).timeout
+	if state == State.TITLE:
+		await get_tree().create_timer(0.25).timeout
+	if hero != null and is_instance_valid(hero):
+		hero.visible = true
 	if _tavern == null or hero == null or not is_instance_valid(hero) or state != State.TITLE or _tavern_walking \
 			or not hud.title_visible() or hud.covers_world():
 		return
@@ -2554,6 +2562,8 @@ func _tavern_new_trophy(fresh: Array) -> void:
 ## A button or its door: the hero walks toward the door, then its screen opens (Jesse's pick,
 ## "doors and buttons both"). Straight away for the robot, or without the tavern.
 func _tavern_go(id: String, f: Callable) -> void:
+	if hero != null and is_instance_valid(hero) and _tavern != null:
+		hero.visible = true   # (a tap before they had climbed up)
 	if _walk != null and state == State.TITLE and hud.title_visible() and not "autoplay" in OS.get_cmdline_user_args():
 		if _walk.busy and _walk.arrived:
 			return   # (on the way there already)
@@ -2706,6 +2716,24 @@ func _tavern_tapped(pos: Vector2) -> void:
 		_tavern_look(thing)
 
 
+## A sideways swipe on the room, the way pages turn: from the middle to the TALLY (the finger
+## goes right) or the FEATS (left), from a corner back, and up close to the next trophy.
+func _tavern_swiped(dir: int) -> void:
+	if _tavern == null or state != State.TITLE or _tavern_walking or _walk != null:
+		return
+	if _tavern_view == "":
+		if hud.corners_open():
+			hud.end_title_note()
+			_tavern_look("bar" if dir > 0 else "feats")
+	elif _view_k < 0.95:
+		return
+	elif _tavern_view.begins_with("plaque_"):
+		var i := BoneTavern.TROPHIES.find(_tavern_view.trim_prefix("plaque_")) - dir
+		_tavern_look("plaque_" + BoneTavern.TROPHIES[i] if i >= 0 and i < BoneTavern.TROPHIES.size() else "")
+	elif BoneTavern.is_close(_tavern_view) or (_tavern_view == "bar") == (dir < 0):
+		_tavern_look("")
+
+
 ## What the camera went up to answers the tap: a trophy says whose head it is, the cat, the
 ## barkeep and the fire each do their own thing (BoneTavern.poke).
 var _look_poke := ""   # (waits for the camera to be nearly there)
@@ -2720,11 +2748,29 @@ func _close_poke(id: String) -> void:
 	_tavern.poke(id)
 	if id == "keeper":
 		hud.corner_note(next_goal())
+	elif id == "skull":
+		hud.corner_note(_skull_line())
 	elif id == "cat":
 		_cat_taps += 1
 		hud.corner_note("" if _cat_taps < 2 else "The cat bites. The barkeep warned you.")
 
 var _cat_taps := 0
+var _skull_at := -1
+
+
+## The skull over the hearth whispers how to beat the next boss without a trophy; tapped
+## again, the boss after that. With every plaque full, any of them.
+func _skull_line() -> String:
+	var cfg := _load_save()
+	var left := []
+	for k: String in BoneTavern.TROPHIES.slice(0, 10):
+		if BoneTavern.flags(cfg, k) & BoneTavern.FLAG_BEATEN == 0:
+			left.append(k)
+	if left.is_empty():
+		left = BoneTavern.TROPHIES.slice(0, 10)
+	_skull_at = (_skull_at + 1) % left.size()
+	var k: String = left[_skull_at]
+	return "%s, floor %d. %s" % [DoorHall.boss_title(k), BoneTavern.TROPHIES.find(k) + 1, BoneTavern.WHISPERS[k]]
 
 
 ## A line about what was tapped: under the logo's place up close, else over the hero's name.
@@ -2752,9 +2798,11 @@ func _tavern_plaque(k: String) -> void:
 			line += " · gold rim: no hit"
 		if f & BoneTavern.FLAG_HEROIC:
 			line += " · Heroic"
+		if f & BoneTavern.FLAG_CLEAN == 0:
+			line += ". Win without being hit for a gold rim."
 		_room_note(line, 3.0)
 	else:
-		_room_note("Empty plaque: beat %s%s" % [title, " on floor %d" % (i + 1) if i < 10 else " in its event"], 3.0)
+		_room_note("Empty plaque: beat %s%s. %s" % [title, " on floor %d" % (i + 1) if i < 10 else (" during the Blood Moon" if k == "Q" else " during Frostfall"), BoneTavern.WHISPERS[k]], 4.0)
 	Sfx.play("click")
 
 
@@ -3343,6 +3391,8 @@ func _lobby_spot() -> void:
 		return
 	var vp := get_viewport().get_visible_rect().size
 	var tall := _lobby_hero_tall()
+	if (cam.global_position - hero.global_position).dot(cam.global_basis.z) < 0.1:
+		return   # (the camera is at the hero or past them, close up to something in the tavern)
 	var feet := cam.unproject_position(hero.global_position)
 	var top := cam.unproject_position(hero.global_position + Vector3.UP * tall)
 	var h := maxf(feet.y - top.y, 8.0)
@@ -3759,6 +3809,8 @@ func _lobby_hero_tall() -> float:
 	if _hero_tall.has(hero.hero_id):
 		return _hero_tall[hero.hero_id]
 	var top := 0.0
+	var shown := hero.visible
+	hero.visible = true   # (measured as they are when seen: _tavern_arrive hides them for a moment)
 	for m in hero.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		if mi.mesh == null or not mi.is_visible_in_tree():
@@ -3767,6 +3819,7 @@ func _lobby_hero_tall() -> float:
 		if bb.size.length() > 8.0:
 			continue
 		top = maxf(top, bb.end.y - hero.global_position.y)
+	hero.visible = shown
 	top = clampf(top, 1.2, 4.0) if top > 0.0 else 1.8
 	_hero_tall[hero.hero_id] = top
 	return top
@@ -4202,6 +4255,7 @@ func _place_camera() -> void:
 		_camera.rotation = Vector3(-lerpf(p, lp, _lobby), 0, 0)
 		if _tavern != null:
 			_view_k = move_toward(_view_k, 1.0 if _tavern_view != "" else 0.0, get_process_delta_time() * (1.6 if _view_side in ["bar", "feats"] else 1.9))
+			_tavern.turned = _view_k
 			_view_glide = move_toward(_view_glide, 0.0, get_process_delta_time() * 2.6)
 			if _view_k > 0.0:
 				var k := smoothstep(0.0, 1.0, _view_k)
@@ -7308,6 +7362,15 @@ func _checkpoint(next_floor := false, loop_end := false) -> void:
 		# hard-pass fix 3a: saved at a floor's end (nothing in it to play again), not inside one
 		"floor_end": next_floor or loop_end})
 	_mark_daily_try()
+
+
+## The saved run's hero, by name, when it isn't the one standing on the title ("" when it is).
+func continue_hero() -> String:
+	var s := RunSave.read()
+	var id := str(s.get("hero_id", ""))
+	if id == "" or Heroes.get_hero(id).is_empty() or id == Heroes.selected(_load_save()):
+		return ""
+	return Heroes.hero_name(Heroes.get_hero(id))
 
 
 ## "Floor 3 · Room 2" for the CONTINUE button, or "" when there's no saved run.

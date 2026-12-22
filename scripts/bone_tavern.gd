@@ -1384,7 +1384,13 @@ func _lights() -> void:
 ## The corner the camera is turned to ("bar", "feats" or ""): game.gd _tavern_look.
 ## (19zf, the critics: "the cabinet's names are mush from the room; slivers of the board's
 ## numbers at the screen's edge") the small words show only when you look at their corner.
-var looking := ""
+var looking := "":
+	set(side):
+		if side == "" and looking != "":
+			_looked = looking
+		looking = side
+var turned := 0.0   # (0..1: how far the camera is turned from the middle: game.gd's _view_k)
+var _looked := ""   # (the side it is coming home from: its words stay till it is there)
 var _corner_words := {"bar": [], "feats": []}
 
 
@@ -1397,7 +1403,7 @@ func _process(delta: float) -> void:
 	for side: String in _corner_words:
 		for l in _corner_words[side]:
 			if is_instance_valid(l):
-				(l as Node3D).visible = looking == side or (wide and side == "bar") or walk_in
+				(l as Node3D).visible = looking == side or (looking == "" and turned > 0.02 and _looked == side) or (wide and side == "bar") or walk_in
 	if _fire_light:
 		var f := 0.85 + 0.1 * sin(_t * 9.1) + 0.06 * sin(_t * 23.0 + 1.3) + 0.05 * sin(_t * 3.7)
 		_flare = maxf(0.0, _flare - delta * 0.62)
@@ -1416,6 +1422,11 @@ func _process(delta: float) -> void:
 			var bs := _burst.mesh as QuadMesh
 			_burst.scale = Vector3(0.75 + 0.25 * up, up, 1.0)
 			_burst.position.y = 0.1 + bs.size.y * 0.5 * up
+	if _skull_lit > 0.0:
+		_skull_lit = maxf(0.0, _skull_lit - delta)
+		var lit := minf(_skull_lit, 1.0) * smoothstep(0.0, 0.35, 5.0 - _skull_lit)
+		for i in _skull_eyes.size():
+			(_skull_eyes[i].material_override as StandardMaterial3D).albedo_color.a = lit * (0.9 if i % 2 == 0 else 0.5 + 0.12 * sin(_t * 5.0))
 	if _forge_mat:
 		var g := 0.95 + 0.06 * sin(_t * 7.3 + 1.0) + 0.04 * sin(_t * 17.0)
 		_forge_mat.albedo_color = Color(g, g, g)
@@ -1521,7 +1532,7 @@ func view_pose(side: String, aspect: float) -> Transform3D:
 ## a stranger the still one, and what they loved in the walk was going right up to the cat, the
 ## barkeep and the trophies. So a tap on one of those takes the still picture's camera to it.
 static func is_close(side: String) -> bool:
-	return side in ["cat", "keeper", "fire"] or side.begins_with("plaque_")
+	return side in ["cat", "keeper", "fire", "skull"] or side.begins_with("plaque_")
 
 
 func _close_pose(side: String, aspect: float) -> Transform3D:
@@ -1539,6 +1550,10 @@ func _close_pose(side: String, aspect: float) -> Transform3D:
 			at = Vector3(0, 0.95, BACK + 0.5)
 			size = Vector2(1.75, 1.9)
 			dir = Vector3(0.0, 0.1, 1.0)
+		"skull":
+			at = SKULL_AT + Vector3(0, -0.04, 0)
+			size = Vector2(0.78, 0.86)
+			dir = Vector3(0.0, -0.04, 1.0)
 		"stairs":   # (PLAY: the hero jumps down the steps, the way down in the middle of the screen)
 			var c := _crypt.position if _crypt != null else Vector3.ZERO
 			var eye := c + Vector3(0, 3.0, 2.9)
@@ -2634,7 +2649,46 @@ static func _bubble_side_pic(body: Vector2, tail_y: float) -> ImageTexture:
 const KEEPER_LINES := ["Another round?", "Mind the trapdoor, hero.", "We don't serve the living. Usually.",
 		"Wipe your boots. Bones everywhere.", "Heads on the wall? Bring me more.", "The cat bites. I don't."]
 
-## What's under a tap in the room (not a door or a plaque): "cat", "keeper", "fire" or "".
+## What the skull cut in the chimney says of each boss (game.gd _skull_line): each one's own
+## attack, and the way out of it, as its script has it.
+const WHISPERS := {
+	"K": "His marks hit when they FILL IN. Dash out, then strike back.",
+	"L": "When its soul gem stands, nothing hurts it. Break the gem first.",
+	"C": "After it breaks the floor it stands smoking. Hit it then.",
+	"S": "When spores cover the floor, stand in a circle of clean air.",
+	"P": "When a bandage catches you, DASH to snap it.",
+	"T": "Before the wave, one lane stays dark. Stand in it.",
+	"M": "Hide behind its crystals: they stop carts and shots.",
+	"B": "Your own footprints burn. Never walk back over them.",
+	"F": "Step onto the tile that was just stamped.",
+	"A": "Inside the star shape is safe. Its lines are not.",
+	"Q": "In the dark, break all her shades and she falls stunned.",
+	"Y": "Get out of the ring before his chain spins.",
+}
+const SKULL_AT := Vector3(0, 1.69, BACK + 0.52)
+const SKULL_EYE := Vector3(0.046, 0.036, 0.135)   # (from SKULL_AT, either side)
+var _skull_eyes: Array[MeshInstance3D] = []
+var _skull_lit := 0.0
+
+
+## Two crypt-blue lights in its sockets, made the first time it is asked something.
+func _skull_wake() -> void:
+	if _skull_eyes.is_empty():
+		for s in [-1.0, 1.0]:
+			for big in [false, true]:
+				var e := MeshInstance3D.new()
+				var q := QuadMesh.new()
+				q.size = Vector2.ONE * (0.2 if big else 0.062)
+				e.mesh = q
+				e.material_override = _glow_mat(Color(0.25, 0.85, 1.0, 0.0) if big else Color(0.8, 1.0, 1.0, 0.0))
+				e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				e.position = SKULL_AT + SKULL_EYE * Vector3(s, 1, 1) + Vector3(0, 0, 0.004 if big else 0.0)
+				add_child(e)
+				_skull_eyes.append(e)
+	_skull_lit = 5.0
+
+
+## What's under a tap in the room (not a door or a plaque): "cat", "keeper", "fire", "skull" or "".
 func thing_at(cam: Camera3D, pos: Vector2) -> String:
 	var spots := {}
 	if _cat != null:
@@ -2642,6 +2696,7 @@ func thing_at(cam: Camera3D, pos: Vector2) -> String:
 	if is_instance_valid(_keeper):
 		spots["keeper"] = [_keeper.global_position + Vector3(0, 1.0, 0), 0.7]
 	spots["fire"] = [global_transform * Vector3(0, 0.5, BACK + 0.6), 0.6]
+	spots["skull"] = [global_transform * SKULL_AT, 0.3]
 	var best := ""
 	var best_d := INF
 	for k: String in spots:
@@ -2684,6 +2739,9 @@ func poke(id: String) -> void:
 			say("keeper", _keeper.global_position + (Vector3(0.05, 1.72, 0) if up_close else Vector3(0.3, 1.25, 0)), KEEPER_LINES[_keeper_line], not up_close)   # (say() keeps it on screen)
 			Sfx.play("clink", 0.6)
 			_keep_look = KEEP_TOAST   # (_keeper_tick: he looks up from his tankard)
+		"skull":
+			_skull_wake()
+			Sfx.play("voice", 0.6, 0.55)
 		"fire":
 			for k in _said:   # (its flare is the answer: the last speaker's bubble goes)
 				if is_instance_valid(_said[k]):

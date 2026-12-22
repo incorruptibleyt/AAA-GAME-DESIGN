@@ -276,8 +276,11 @@ class Plinth extends Button:
 			var fw := minf(w + 8.0, 172.0)
 			_fig.size = Vector2(fw, TOP_Y - FIG_TOP + 4.0)
 			_fig.position = Vector2((w - fw) * 0.5, FIG_TOP + _float)
-		_price.position = Vector2(w * 0.5 - _plinth_rx(w) + 6.0, TOP_Y + 9.0)
-		_price.size = Vector2(_plinth_rx(w) * 2.0 - 12.0, FRONT_H - 14.0)
+		# (Dec 22 2026: the row is taller than the plate, and it hung from the plate's top: the
+		# numbers sat on its lower edge, cut through) in the middle of the plate _draw makes
+		var ph := _price.get_combined_minimum_size().y
+		_price.position = Vector2(w * 0.5 - _plinth_rx(w) + 6.0, TOP_Y + 9.0 + (FRONT_H - 16.0 - ph) * 0.5 - 1.0)
+		_price.size = Vector2(_plinth_rx(w) * 2.0 - 12.0, ph)
 		if _runs_tag:
 			_runs_tag.reset_size()
 			_runs_tag.position = Vector2((w - _runs_tag.size.x) * 0.5, size.y - _runs_tag.size.y - 1.0)

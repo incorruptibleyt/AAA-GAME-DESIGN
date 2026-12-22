@@ -2245,6 +2245,15 @@ func _fx_mat(c: Color) -> StandardMaterial3D:
 	return m
 
 
+## A soft round light of colour `c`, always facing the camera.
+func _fx_glow(c: Color) -> StandardMaterial3D:
+	var m := _fx_mat(c)
+	m.albedo_texture = U.soft_circle()
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	return m
+
+
 ## A flat ring racing out over the floor and fading.
 func _fx_ring(fx: Node3D, at: Vector3, c: Color, from: float, to: float, life: float) -> void:
 	if not is_instance_valid(fx):
@@ -2270,8 +2279,8 @@ func _fx_rocks(fx: Node3D, at: Vector3, c: Color, n: int, reach: float, life: fl
 	if not is_instance_valid(fx):
 		return   # (the showcase was cut short: another hero stepped up)
 	var m := U.mat(c, 0.9).duplicate() as StandardMaterial3D
-	if glow:
-		m = _fx_mat(c)
+	if glow:   # (Dec 22 2026: embers were flat orange boxes; now soft round sparks)
+		m = _fx_glow(c)
 	for i in n:
 		var b := BoxMesh.new()
 		var sz := 0.09 + 0.06 * fmod(i * 0.618, 1.0)
@@ -2279,6 +2288,18 @@ func _fx_rocks(fx: Node3D, at: Vector3, c: Color, n: int, reach: float, life: fl
 		var mi := MeshInstance3D.new()
 		mi.mesh = b
 		mi.material_override = m
+		if glow:
+			var spark := QuadMesh.new()
+			spark.size = Vector2.ONE * sz * 2.4
+			mi.mesh = spark
+			var hot := QuadMesh.new()
+			hot.size = spark.size * 0.5
+			var core := MeshInstance3D.new()
+			core.mesh = hot
+			core.material_override = m.duplicate()
+			(core.material_override as StandardMaterial3D).albedo_color = c.lerp(Color(1.0, 0.97, 0.8), 0.75)
+			(core.material_override as StandardMaterial3D).render_priority = 1
+			mi.add_child(core)
 		mi.position = at
 		fx.add_child(mi)
 		var a := TAU * (i + 0.3 * fmod(i * 0.37, 1.0)) / n
@@ -2310,21 +2331,30 @@ func _fx_flash(fx: Node3D, at: Vector3, c: Color) -> void:
 func _fx_swoosh(fx: Node3D, y: float, r: float, k: int) -> void:
 	if not is_instance_valid(fx):
 		return   # (the showcase was cut short: another hero stepped up)
-	var t := TorusMesh.new()
-	t.inner_radius = r - 0.05
-	t.outer_radius = r + 0.05
-	t.rings = 48
+	# (Dec 22 2026: a whole ring of one white read as tape wound round him; a blade's trail now,
+	# wide and bright at its head and thinning out behind it)
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for j in 41:
+		var u := j / 40.0
+		var a := TAU * 0.62 * u + PI * k
+		var out := Vector3(cos(a), 0, sin(a))
+		var wide := 0.012 + 0.075 * u * (1.0 if u < 0.94 else (1.0 - u) / 0.06)
+		for s in [-1.0, 1.0]:
+			im.surface_set_color(Color(1, 1, 1, u * u * (1.0 if s > 0.0 else 0.55)))
+			im.surface_add_vertex(out * (r - 0.05 * s) + Vector3(0, s * wide, 0))
+	im.surface_end()
 	var mi := MeshInstance3D.new()
-	mi.mesh = t
-	var m := _fx_mat(Color(0.88, 0.93, 1.0, 0.0))
+	mi.mesh = im
+	var m := _fx_mat(Color(0.88, 0.95, 1.0, 0.0))
+	m.vertex_color_use_as_albedo = true
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3(0, y, 0)
 	mi.rotation = Vector3(0.12 * (1 - 2 * k), 0, 0.08)
-	mi.scale = Vector3(1.0, 0.35, 1.0)
 	fx.add_child(mi)
 	var tw := mi.create_tween()
-	tw.tween_property(m, "albedo_color:a", 0.75, 0.15)
+	tw.tween_property(m, "albedo_color:a", 1.0, 0.15)
 	tw.tween_interval(1.1)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.3)
 	mi.create_tween().tween_property(mi, "rotation:y", -TAU * 3.0, 1.55)
@@ -2336,23 +2366,29 @@ func _fx_swoosh(fx: Node3D, y: float, r: float, k: int) -> void:
 func _fx_meteor(fx: Node3D, at: Vector3, c: Color) -> void:
 	if not is_instance_valid(fx):
 		return   # (the showcase was cut short: another hero stepped up)
-	var ball := MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radius = 0.2
-	sp.height = 0.4
-	ball.mesh = sp
-	ball.material_override = _fx_mat(Color(1.0, 0.75, 0.35))
-	var tail := MeshInstance3D.new()
-	var tm := SphereMesh.new()
-	tm.radius = 0.16
-	tm.height = 1.1
-	tail.mesh = tm
-	tail.material_override = _fx_mat(Color(c, 0.6))
-	tail.position = Vector3(-0.12, 0.45, -0.08)
-	tail.rotation.z = 0.25
-	ball.add_child(tail)
-	fx.add_child(ball)
+	# (Dec 22 2026: it was a flat yellow disc with a flat orange oval behind it) a burning ball
+	# made of soft lights, white at its heart, its flame thinning out along the way it came
 	var from := at + Vector3(-0.8, 3.4, -0.6)
+	var back := (from - at).normalized()
+	var ball := Node3D.new()
+	var add := func(size: float, col: Color, off: Vector3, order: int) -> void:
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE * size
+		mi.mesh = q
+		var m := _fx_glow(col)
+		m.render_priority = order
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = off
+		ball.add_child(mi)
+	for i in range(9, 0, -1):
+		var u := i / 9.0
+		add.call(lerpf(0.85, 0.18, u), Color(c.lerp(Color(0.9, 0.2, 0.05), u), 0.95 * (1.0 - u * 0.75)), back * 1.25 * u, 0)
+	add.call(1.3, Color(1.0, 0.45, 0.1, 0.55), Vector3.ZERO, 1)
+	add.call(0.85, Color(1.0, 0.65, 0.2, 1.0), Vector3.ZERO, 2)
+	add.call(0.6, Color(1.0, 0.95, 0.75, 1.0), Vector3.ZERO, 3)
+	fx.add_child(ball)
 	ball.position = from
 	var tw := ball.create_tween()
 	tw.tween_property(ball, "position", at + Vector3(0, 0.15, 0), 0.42).set_ease(Tween.EASE_IN)

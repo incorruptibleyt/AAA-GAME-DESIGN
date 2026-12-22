@@ -44,6 +44,7 @@ signal retry_pressed
 signal start_floor_pressed   # version 309: the title's start-floor button
 signal quick_pressed   # version 310: the title's QUICK PLAY button
 signal title_world_tapped(pos: Vector2)   # Dec 21 2026: a tap on the Bone Tavern round the title's buttons
+signal title_world_swiped(dir: int)   # a sideways swipe there: -1 the finger went left, 1 right
 signal modes_pressed   # Dec 21 2026: the title's MODES button (the Bone Tavern walks the hero to its door)
 signal weekly_pressed   # Dec 16 2026: MODES > WEEKLY CRYPT
 signal rush_pressed   # Dec 16 2026: MODES > BOSS RUSH
@@ -3173,7 +3174,7 @@ func _place_corner_tabs() -> void:
 	var y := title_wall.position.y - par.global_position.y - TAB_SIZE.y * 0.5 - 12.0
 	y = clampf(y, 118.0, h * 0.5)   # (under the top row's buttons and their tags)
 	for b: Control in [_corner_l, _corner_r]:
-		b.add_theme_font_size_override("font_size", 16 if TextSize.scale <= 1.0 else 19)
+		b.add_theme_font_size_override("font_size", 18 if TextSize.scale <= 1.0 else 20)
 		b.anchor_top = y / h
 		b.anchor_bottom = y / h
 
@@ -3606,12 +3607,39 @@ func title_door(id: String) -> void:
 		title_note("Finish the tutorial to open the other ways to play", 3.0)
 
 
+## A finger on the tavern: lifted where it came down it is a tap, drawn sideways it is a swipe.
+## (Ten critics, Dec 22 2026: a swipe that began on the MODES board opened MODES, and swiping
+## toward the TALLY and FEATS arrows did nothing. The tap was read as the finger came down.)
+const TAP_SLIP := 26.0
+const SWIPE_MIN := 60.0
+var _world_from := Vector2.INF
+
+func _world_touched(at: Vector2, down: bool) -> void:
+	if down:
+		_world_from = at
+		return
+	if _world_from == Vector2.INF:
+		return
+	var from := _world_from
+	var d := at - from
+	_world_from = Vector2.INF
+	if d.length() <= TAP_SLIP:
+		title_world_tapped.emit(from)
+	elif absf(d.x) >= SWIPE_MIN and absf(d.x) > absf(d.y) * 1.4:
+		title_world_swiped.emit(int(signf(d.x)))
+
+
+## The two corners can be looked into now (their tabs show).
+func corners_open() -> bool:
+	return _corner_l != null and _corner_l.is_visible_in_tree()
+
+
 func _build_title() -> void:
 	_title_box = overlay(Color(0.01, 0.01, 0.03, 0.55))
 	add_child(_title_box)
 	_title_box.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:   # (a touch arrives as this too)
-			title_world_tapped.emit(_title_box.get_global_transform() * (e.position as Vector2)))
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:   # (a touch arrives as this too)
+			_world_touched(_title_box.get_global_transform() * (e.position as Vector2), e.pressed))
 	var spot := Shader.new()
 	spot.code = TITLE_SPOT_CODE
 	_title_spot = ShaderMaterial.new()
@@ -10153,7 +10181,7 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	# Version 623: the event is in the top row and the build line in Settings, so the logo
 	# sits just under the top row, and the hero has the room.
 	_title_gap.custom_minimum_size.y = 2.0   # (19z: the coins' plate is 12 taller)
-	_continue_where.text = where
+	_continue_words(where)
 	_title_spacer.visible = not _title_continue.visible
 	_title_play.text = "NEW RUN" if _title_continue.visible else "PLAY"
 	# Version 309: the start-floor button under PLAY. With a saved run's CONTINUE there is no
@@ -10645,7 +10673,16 @@ func show_curses(v: bool, rows := [], info := "", goal := "", rank := {}) -> voi
 
 
 ## "Playing as the Mage  ·  Mastery 4" (in gold once they're a Master, at level 10).
+## CONTINUE's small line: where the saved run is, and whose it is when another hero stands on
+## the title (it goes on as the hero it began with; critics picked a hero and got another).
+func _continue_words(where: String) -> void:
+	var who := Game.continue_hero()
+	_continue_where.text = where if who == "" else "%s · %s" % [who, where.get_slice(" · Room", 0)]
+
+
 func set_title_hero(hero_name: String, mastery := 0, master := false) -> void:
+	if _title_continue.visible:
+		_continue_words(Game.continue_text())
 	_title_hero.text = hero_name.to_upper() + ("  ·  MASTERY %d" % mastery if mastery > 1 else "")
 	_size_title_hero()
 	# A Master's name in gold; on the Legend road (version 132) in that rank's colour.
@@ -12635,6 +12672,19 @@ func _fit_end() -> void:
 	_end_col.pivot_offset = Vector2(_end_box.size.x * 0.5, 0.0)
 	_end_col.scale = Vector2(k, k)
 	_end_col.position.y = 16.0 if k < 1.0 else 0.0
+	# (Dec 22 2026: a six-figure purse lay over the last letter of YOU DIED) the title moves over
+	_end_title.remove_theme_stylebox_override("normal")
+	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var ls := _end_title.label_settings
+	var font: Font = ls.font if ls.font != null else _end_title.get_theme_font("font")
+	var half := (font.get_string_size(_end_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x + ls.outline_size) * 0.5 * k
+	var cx := _end_box.size.x * 0.5
+	var stop := maxf(float(_payout.call("purse_left")) - 12.0, 14.0 + half * 2.0)
+	if cx + half > stop:
+		var sb := StyleBoxEmpty.new()
+		sb.content_margin_right = (cx + cx * k - stop) / k
+		_end_title.add_theme_stylebox_override("normal", sb)
+		_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT   # (a centred label ignores its margins)
 
 
 func _update_end_count(delta: float) -> void:
@@ -13117,6 +13167,7 @@ func show_pause(v: bool, settings_only := false) -> void:
 	_quit_button.visible = not _settings_only
 	(_resume_button.get_parent() as Control).visible = not _settings_only
 	_settings_back.visible = _settings_only
+	_clear_build_line()
 	if _rate_button:
 		_rate_button.visible = not Game.first_run   # v220 (v219 review): no "Rate us" in the tutorial
 	_pause_head.visible = not _settings_only
@@ -13204,6 +13255,22 @@ func _lay_pause(wide: bool) -> void:
 
 
 ## The pause menu's settings, from the SETTINGS button on the title screen.
+## On a short screen the build line comes down beside BACK: then it keeps to the right of it
+## (Dec 22 2026: BACK covered its first letters).
+func _clear_build_line() -> void:
+	_pause_build.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_build.remove_theme_stylebox_override("normal")
+	if not _settings_only:
+		return
+	for i in 2:
+		await get_tree().process_frame   # (the column is laid out)
+	if _settings_only and _pause_build.get_global_rect().end.y > _settings_back.get_global_rect().position.y - 4.0:
+		_pause_build.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var gap := StyleBoxEmpty.new()
+		gap.content_margin_right = 28.0
+		_pause_build.add_theme_stylebox_override("normal", gap)
+
+
 func show_settings(v: bool) -> void:
 	show_pause(v, true)
 

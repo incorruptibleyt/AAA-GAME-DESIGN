@@ -1,11 +1,9 @@
 What's new
-- 13 new sculpted outfits: Legend Garb, Silver Moon and Sunforged.
-- 12 outfit colours are now free for every hero.
-- Bosses walk and circle you as they fight.
-- Your chain carries from room to room.
-- New Pact cards, and rooms come in a new order each run.
-- 8 new Armory upgrades and prizes for reaching deep floors.
-- Daily and Weekly show your score and best.
-- Crypt Race works again.
-- Fairer Boss Rush, Daily Crypt and Hollis.
-- Legend Vault looks cost less. Small fixes.
+- Welcome to the Bone Tavern, your new home between runs: a warm fire, a barkeep, a cat, and stairs down to the crypt.
+- Every boss you beat hangs on the trophy wall.
+- Your other heroes rest in the room. Tap one to swap.
+- Tap the stone skull for a tip on your next boss.
+- Swipe to see your records and your Feats.
+- New look for the Sporemother.
+- Prices, saved runs and the end screen are easier to read.
+- Better hero showcases and many small fixes.

@@ -375,7 +375,8 @@ func _build_buttons() -> Control:
 	Hud.chunky(_action_text.label_settings)
 	_action_text.autowrap_mode = TextServer.AUTOWRAP_OFF
 	inner.add_child(_action_text)
-	_action_cost = Hud.coin_row(22, inner)
+	_action_cost = Hud.coin_row(24, inner)
+	Hud.chunky(_action_cost.label_settings)   # (Dec 22 2026: gold words on the gold button could not be read)
 	# Each locked hero can be tried for one run, free.
 	_try = Hud.button("TRY FREE", 18, Color(0.3, 0.2, 0.06, 0.97), Hud.GOLD)
 	_try.custom_minimum_size = Vector2(124, 72)
@@ -732,7 +733,7 @@ func _fill_action(r: Dictionary, ring: Color) -> void:
 	var afford: bool = r.unlocked or r.cost <= _coins
 	_action_cost.get_parent().visible = not r.unlocked and not r.trying and not pass_only
 	_action_cost.text = Hud.thousands(int(r.cost))
-	_action_cost.label_settings.font_color = Hud.GOLD if afford else DIM
+	_action_cost.label_settings.font_color = Color.WHITE if afford else DIM
 	_try.visible = r.trial and not r.trying
 	var text_col := Color.WHITE
 	var role := "slate"

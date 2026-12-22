@@ -89,6 +89,12 @@ func reset(coins: int) -> void:
 	queue_redraw()
 
 
+## The purse's left edge on the screen at rest, not in a landing coin's bounce (INF when it
+## doesn't show).
+func purse_left() -> float:
+	return global_position.x + _purse.position.x if _purse.visible else INF
+
+
 ## `amount` coins burst out of `from` (a point on screen) and fly into the purse.
 ## Version 479 (review of 469, fix 10): they burst first. A gold flash at the tile and the
 ## coins spray out in a low fan, hang for a beat, then sweep along the edge into the purse, which

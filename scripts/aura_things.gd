@@ -1204,6 +1204,8 @@ func _update_trail(delta: float) -> void:
 
 
 func _place(_delta: float) -> void:
+	if is_inside_tree() and is_zero_approx(global_basis.determinant()):
+		return   # (shrunk to nothing for a moment, as when its hero is swapped)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var to_cam := Vector2(0.0, 1.0)   # (along the floor, towards the camera, in our own frame)
 	if cam != null:
