@@ -22,13 +22,6 @@ const HIGH := 7.8       # the walls (the title camera stands about 7 m up: there
 ## The trophy wall: every boss in the order the crypt meets them, then the two event bosses.
 const TROPHIES := ["K", "L", "C", "S", "P", "T", "M", "B", "F", "A", "Q", "Y"]
 const SECTION := "trophies"
-const HEAD_FILE := {"K": "", "L": "lich", "C": "cinder_colossus", "S": "sporemother", "P": "sand_pharaoh",
-	"T": "tidecaller", "M": "crystal_tyrant", "B": "archivist", "F": "forgemaster", "A": "star_eater",
-	"Q": "blood_queen", "Y": "krampus"}
-## Each head's size on its plaque, by eye (the sculpts' heads differ a lot in size).
-const HEAD_SIZE := {"K": 0.56, "C": 0.48, "S": 0.38, "M": 0.46, "F": 0.42, "Y": 0.5}
-const HEAD_DEFAULT := 0.52
-const HEAD_REACH := 0.36   # (the lower row: the name plate of the shield above starts at about 0.4)
 const FLAG_BEATEN := 1
 const FLAG_CLEAN := 2   # beaten without taking a hit in the fight
 const FLAG_HEROIC := 4
@@ -930,40 +923,40 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 	var beaten := f & FLAG_BEATEN != 0
 	var clean := f & FLAG_CLEAN != 0
 	var heroic := f & FLAG_HEROIC != 0
-	# (five critics on 19x/19w: "flat ovals that look like stickers"; "extrude the plaques into
-	# shield-shaped mounts"): a carved oak shield on a wider backing board, gold-edged for a win
-	# without a hit, with a purple edge outside it for a Heroic one. An empty place that is not
-	# one of the next goals is a bare iron hook and a paler patch of wall, waiting.
+	# (19zp) sculpted mounts (shields.glb): a planked shield in an iron rim, a gold one for a win
+	# without a hit, purple gems on it for a Heroic one. The next goals show their boss carved
+	# in the bare wood; the places after them are a plain board with an empty hook.
+	if _shield_mat == null:
+		_shield_mat = _sheet("shields", true, 0.3)
+		_shield_dim = _sheet("shields", true, 0.22)
+		_shield_dim.albedo_color = Color(0.62, 0.58, 0.56)
+		_head_mat = _sheet("heads", true)
+		_head_mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+		_head_mat.emission = Color.BLACK
+		_head_mat.emission_texture = load(SCULPTS % "heads_glow.webp")   # (burning eyes, and a little of every colour)
+		_head_mat.emission_energy_multiplier = 1.0
+		_carved_mat = StandardMaterial3D.new()
+		_carved_mat.albedo_color = Color(0.4, 0.25, 0.15)
+		_carved_mat.roughness = 0.85
+		_carved_mat.normal_enabled = true
+		_carved_mat.normal_texture = _head_mat.normal_texture
+		_carved_mat.emission_enabled = true
+		_carved_mat.emission = Color(0.05, 0.028, 0.015)
+	var mount := Node3D.new()
+	mount.scale = Vector3.ONE * SHIELD_K
+	mount.position.z = 0.03
+	holder.add_child(mount)
 	if not beaten and not goal:
-		_hbox(holder, Vector3(0.05, 0.05, 0.06), Vector3(0, 0.22, 0.03), U.mat(Color(0.22, 0.2, 0.2), 0.5))
-		_hbox(holder, Vector3(0.025, 0.09, 0.025), Vector3(0, 0.17, 0.06), U.mat(Color(0.22, 0.2, 0.2), 0.5))
-		# (19zk, five critics on 19zh: "on a new player's wall the empty places are black blobs
-		# that look broken") a paler, plainly empty board where a shield will hang
-		var ghost := _shield(holder, 1.0, 0.01, U.mat(Color(0.3, 0.2, 0.13), 1.0))
-		ghost.position.z = 0.005
-		holder.set_meta("hook", true)
+		_piece(mount, "shields", "face", _shield_dim)
+		_piece(mount, "shields", "hook", _shield_mat, Vector3(0, -0.2, 0.04))
 	else:
-		# (the room's own wood vanished into the plank wall: a near-black walnut face on an iron
-		# rim reads at a glance, gold rim for no-hit, purple outside it for Heroic)
-		var rim := U.mat(Color(0.42, 0.4, 0.38), 0.45)
-		if clean:
-			rim = U.mat(Color(0.95, 0.72, 0.3), 0.3, 0.18)
-		elif not beaten:
-			rim = U.mat(Color(0.25, 0.23, 0.22), 0.6)
-		var back := _shield(holder, 1.12, 0.05, rim)
-		back.position.z = 0.0
+		_piece(mount, "shields", "face", _shield_mat if beaten else _shield_dim)
+		_piece(mount, "shields", "rim_gold" if clean else "rim_iron", _shield_mat if beaten else _shield_dim)
+		if clean or heroic:
+			_piece(mount, "shields", "orn", _shield_mat)
 		if heroic:
-			var hg := _shield(holder, 1.22, 0.04, U.mat(Color(0.62, 0.3, 0.9), 0.4, 0.6))
-			hg.position.z = -0.01
-		var face := _shield(holder, 1.0, 0.07, U.mat(Color(0.13, 0.065, 0.04), 0.7) if beaten else U.mat(Color(0.09, 0.065, 0.05), 0.9))
-		face.position.z = 0.03
-	# (Dec 21, five critics: the new trophy's ring covered its name, and names were ~6 px: the
-	# plate sits under the rim now, wider, with bigger letters)
-	# (19zk, five critics on 19zh: "SPOREMOTHER, TIDECALLER, FORGEMASTER unreadable") the plate
-	# as wide and tall as the gap to the next shield allows, the letters as big as fit it
-	_hbox(holder, Vector3(0.84, 0.145, 0.03), Vector3(0, -0.475, 0.07), U.mat(Color(0.72, 0.55, 0.28) if beaten else Color(0.3, 0.25, 0.2), 0.4))
-	for sx in [-0.385, 0.385]:   # (two brass pins)
-		_hbox(holder, Vector3(0.025, 0.025, 0.02), Vector3(sx, -0.475, 0.09), U.mat(Color(0.9, 0.72, 0.4), 0.3))
+			_piece(mount, "shields", "gems", _shield_mat)
+	_piece(holder, "shields", "plate" if beaten else "plate_dim", _shield_mat, Vector3(0, -0.475, 0.07))
 	var name_l := Label3D.new()
 	var title := DoorHall.boss_title(kind)
 	name_l.text = (title.get_slice(" ", title.get_slice_count(" ") - 1) if beaten else _goal_text(kind)).to_upper()
@@ -978,21 +971,8 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 	name_l.shaded = false
 	name_l.position = Vector3(0, -0.475, 0.09)
 	holder.add_child(name_l)
-	if beaten:
-		var head := _portrait(kind) if Game.low_memory_phone() or "tavernpics" in OS.get_cmdline_user_args() else _head(kind, HEAD_REACH if at.y < 3.0 else 0.7)
-		if head:
-			holder.add_child(head)
-	elif goal:
-		var q := Label3D.new()
-		q.text = "?"
-		q.font = _font
-		q.font_size = 96
-		q.pixel_size = 0.004
-		q.modulate = Color(0.55, 0.45, 0.35, 0.6)
-		q.outline_size = 0
-		q.shaded = false
-		q.position = Vector3(0, 0, 0.08)
-		holder.add_child(q)
+	if beaten or goal:
+		_head(holder, kind, HEAD_TOP_LOW if at.y < 3.0 else HEAD_TOP, beaten)
 	if fresh:
 		_new_spark = holder
 		_spark(holder)
@@ -1072,95 +1052,34 @@ func _goal_text(kind: String) -> String:
 	return "EVENT"
 
 
-## A boss's sculpted head, cut at the neck: its own sculpt with every bone below the head
-## squeezed to nothing (so the body vanishes into the plaque) and the head kept full size.
-func _head(kind: String, reach := 0.7) -> Node3D:
-	var path := KingModel.AI if kind == "K" else FoeSculpt.path(str(HEAD_FILE.get(kind, "")))
-	if path == "" or not ResourceLoader.exists(path):
-		return null
-	var sc := load(path) as PackedScene
-	if sc == null:
-		return null
-	var root := sc.instantiate() as Node3D
-	var sk: Skeleton3D = null
-	for n in root.find_children("*", "Skeleton3D", true, false):
-		sk = n
-		break
-	var hb := sk.find_bone("head") if sk else -1
-	var hips := sk.find_bone("hips") if sk else -1
-	if hb < 0 or hips < 0:
-		root.free()
-		return null
-	var mount := Node3D.new()
-	mount.add_child(root)
-	sk.set_bone_pose_scale(hips, Vector3.ONE * 0.001)
-	sk.set_bone_pose_scale(hb, Vector3.ONE * 1000.0)
-	var top := 0.0
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		top = maxf(top, m.get_aabb().end.y)
-		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i)
-			if mat is StandardMaterial3D:
-				var sm := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
-				sm.metallic = minf(sm.metallic, 0.2)
-				if kind != "K":
-					FoeSculpt.polish(sm, path.get_basename() + "_glow.webp", path.get_file().get_basename())
-				m.set_surface_override_material(i, sm)
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var neck := sk.get_bone_global_rest(hb).origin
-	var tall := clampf(top - neck.y, 0.45, 0.9)   # (a raised arm or a tall hat made the Forgemaster's head tiny)
-	var want := float(HEAD_SIZE.get(kind, HEAD_DEFAULT))
-	var s := want / tall
-	# (19zh, five critics on 19zd: the Tyrant's crown rose over the KING name above it) no head
-	# reaches higher than `reach` over its shield's middle: the neck sits at -want*0.42 and the
-	# head stands (top - neck) above it
-	s = minf(s, (reach + want * 0.42) / maxf(top - neck.y, 0.01))
-	root.scale = Vector3.ONE * s
-	# the head's neck (where the squeezed body sits: the hips) at the plaque's lower middle
-	var low := sk.get_bone_global_rest(hips).origin
-	root.position = -low * s + Vector3(0, -want * 0.42, 0.06)
-	mount.rotation.x = 0.12   # (looking a little down into the room)
-	return mount
+const SHIELD_K := 1.08   # (the sculpted shield is 0.64 wide, 0.72 tall)
+const HEAD_TOP := 0.47
+const HEAD_TOP_LOW := 0.37   # (the lower row: the name plate of the shield above starts at about 0.39)
+const HEAD_FOOT := -0.35
+const HEAD_W := 0.7
+var _shield_mat: StandardMaterial3D
+var _shield_dim: StandardMaterial3D
+var _head_mat: StandardMaterial3D
+var _carved_mat: StandardMaterial3D
 
-
-## On a phone short of memory the heads are the bosses' painted portraits (each sculpt brings
-## its textures, about 5 MB a head).
-func _portrait(kind: String) -> Node3D:
-	var info: Array = DoorHall.BOSS_INFO.get(kind, ["", ""])
-	var pic := "res://art/ui/bosses/%s.png" % str(info[0])
-	if not ResourceLoader.exists(pic):
-		return null
-	var face := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.5, 0.6)
-	face.mesh = q
-	if _shader_oval == null:
-		_shader_oval = Shader.new()
-		_shader_oval.code = OVAL_CODE
-	var m := ShaderMaterial.new()
-	m.shader = _shader_oval
-	m.set_shader_parameter("pic", load(pic) as Texture2D)
-	face.material_override = m
-	face.position = Vector3(0, 0.0, 0.07)
-	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return face
-
-
-static var _shader_oval: Shader
-const OVAL_CODE := """
-shader_type spatial;
-render_mode unshaded, cull_back;
-uniform sampler2D pic : source_color, filter_linear_mipmap;
-void fragment() {
-	vec2 p = (UV - 0.5) * 2.0;
-	if (dot(p, p) > 1.0) {
-		discard;
-	}
-	vec2 uv = vec2(0.5 + (UV.x - 0.5) * 0.84, 0.08 + UV.y * 0.84);
-	ALBEDO = texture(pic, uv).rgb * 0.85;
-}
-"""
+## A boss's trophy head on its shield (heads.glb: twelve reliefs made for the wall on one
+## sheet, 19zp; the bosses' own bodies, squeezed to a head, were small and brought about 5 MB
+## of pictures each), as big as the shield and `top` allow. Not beaten yet: carved in its wood.
+func _head(holder: Node3D, kind: String, top: float, beaten: bool) -> void:
+	_piece(holder, "heads", "head_" + kind, _head_mat if beaten else _carved_mat)
+	var mi := holder.get_child(holder.get_child_count() - 1) as MeshInstance3D
+	if mi == null:
+		return
+	var box := mi.mesh.get_aabb()
+	var s := minf(HEAD_W / box.size.x, (top - HEAD_FOOT) / box.size.y)
+	var deep := 1.0
+	if beaten:
+		mi.remove_meta("batch")   # (it swells under a tap)
+	else:
+		s *= 0.86
+		deep = 0.45
+	mi.scale = Vector3(s, s, s * deep)
+	mi.position = Vector3(0, HEAD_FOOT * (1.0 if beaten else 0.8) - box.position.y * s, (0.03 if beaten else 0.05) - box.position.z * s * deep)
 
 
 ## Sparkles round a head hung since the tavern was last seen, and a light on it.
