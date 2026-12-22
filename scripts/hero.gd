@@ -582,6 +582,7 @@ var lantern: OmniLight3D
 
 ## The Bone Tavern (Dec 21 2026): walking to a door on the title (Game moves them; this shows the walk).
 var tavern_walk := false
+var in_mirror := false   # (Dec 22: standing behind the tavern's mirror: TavernWalk puts them there)
 
 
 func place_at(pos: Vector3) -> void:
@@ -631,6 +632,8 @@ func is_dashing() -> bool:
 const SIDE_PAD := 0.3
 
 func move_by(delta_move: Vector3, delta: float) -> void:
+	if in_mirror:
+		return
 	super.move_by(delta_move, delta)
 	if Room.current:
 		var lim := Room.HALF_W - radius - SIDE_PAD

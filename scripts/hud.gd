@@ -59,6 +59,8 @@ signal shake_changed(level: int)
 # Version 219 (review 4 fix 32): more comfort settings.
 signal flashes_changed(level: int)
 signal left_hand_toggled(on: bool)
+signal tavern_walk_toggled(on: bool)
+var _walk_button: Button
 signal button_size_changed(level: int)
 signal darkness_toggled(light: bool)
 signal vibration_toggled(on: bool)
@@ -3055,15 +3057,16 @@ var tavern_on := false
 var _title_cont_btn: Button
 
 
-func set_tavern(on: bool) -> void:
+func set_tavern(on: bool, walk := false) -> void:
 	if on == tavern_on or _title_play == null:
 		return
 	tavern_on = on
+	_set_walk(on and walk)
 	if on and _corner_l == null:
 		_make_corners()
 	if _corner_l != null:
-		_corner_l.visible = on
-		_corner_r.visible = on
+		_corner_l.visible = on and not walk
+		_corner_r.visible = on and not walk
 	if not on:
 		tavern_corner("")
 	for c: Control in [_title_play, _title_quick, _title_start, _title_cont_btn, _continue_where, _title_pass_row]:
@@ -3072,6 +3075,73 @@ func set_tavern(on: bool) -> void:
 		c.modulate.a = 0.0 if on else 1.0
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
 	_tavern_layout()
+
+
+## Dec 22 2026: the tavern walked through the hero's eyes (tavern_walk.gd). The title's words and
+## buttons at the bottom give way to the pad (tavern_pad.gd): the stick, PLAY and the gold button
+## for what is faced. The buttons themselves stay, unseen and out of the way of the thumbs: the
+## signs in the room and PLAY press them. The logo shows as you come in, then leaves the view.
+var pad: TavernPad
+var _logo_tween: Tween
+
+
+func _set_walk(on: bool) -> void:
+	if on and pad == null:
+		pad = TavernPad.new()
+		(_title_box.get_child(0) as Control).add_child(pad)
+	if pad != null:
+		pad.visible = on
+	for b: Control in [_title_play, _title_quick, _title_start, _title_cont_btn, _title_pass_row]:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
+	_title_bottom.modulate.a = 0.0 if on else 1.0
+	if _logo_tween != null:
+		_logo_tween.kill()
+	for c: CanvasItem in [_title_logo, _title_hint, _title_free, _title_best]:
+		c.modulate.a = 1.0
+	if on:
+		_title_hint.modulate.a = 0.0   # ("Drag to move. Lift to shoot." is the fight's: the pad says how to walk)
+
+
+func walking() -> bool:
+	return pad != null and pad.visible
+
+
+## The logo and the lines under it leave once the hero is in.
+func walk_clear_top(after: float) -> void:
+	if _logo_tween != null:
+		_logo_tween.kill()
+	_logo_tween = create_tween().set_parallel()
+	for c: CanvasItem in [_title_logo, _title_free, _title_best]:
+		_logo_tween.tween_property(c, "modulate:a", 0.0, 0.6).set_delay(after)
+
+
+## A sign in the room was used: its title button is pressed.
+func press_title(id: String) -> void:
+	var b: Button = {"continue": _title_cont_btn, "play": _title_play, "quick": _title_quick, "start": _title_start, "pass": _title_pass_row}.get(id)
+	if b != null and b.is_visible_in_tree() and not b.disabled:
+		b.pressed.emit()
+
+
+## The pad's green button says what the way down does now.
+func walk_play_words() -> void:
+	if not walking():
+		return
+	if _title_continue.visible:
+		pad.play_words("CONTINUE", _continue_where.text)
+	else:
+		pad.play_words("PLAY", _title_play_floor.text.capitalize() if _title_play_floor.visible else "")
+
+
+## True where one of the title's top buttons is under a touch (the pad leaves it alone).
+func title_button_at(p: Vector2) -> bool:
+	for b: Control in [_title_settings, _title_records, _title_event]:
+		if b != null and b.is_visible_in_tree() and b.get_global_rect().grow(6.0).has_point(p):
+			return true
+	return false
+
+
+func left_handed() -> bool:
+	return _left_on
 
 
 ## Bone Tavern step 3: the room's two back corners, a look away (game.gd _tavern_look): the
@@ -3190,7 +3260,7 @@ var _goal_chip: Panel
 
 
 func _goal_target() -> String:
-	if not tavern_on or _note_until > 0.0 or _title_goal == null:
+	if not tavern_on or walking() or _note_until > 0.0 or _title_goal == null:
 		return ""
 	if not _title_goal.is_visible_in_tree() or _title_goal.text == "":
 		return ""
@@ -3430,6 +3500,9 @@ func title_words(on: bool) -> void:
 ## (19zs: "Empty plaque: beat Krampus" stayed up while the cat, the barkeep and the fire
 ## answered) the next tap in the room ends a note early.
 func end_title_note() -> void:
+	if walking():
+		pad.end_note()
+		return
 	if _note_until <= 0.0 or _title_goal == null:
 		return
 	_note_until = 0.0
@@ -3439,6 +3512,9 @@ func end_title_note() -> void:
 
 func title_note(text: String, seconds := 3.0) -> void:
 	if _title_goal == null or not _title_box.visible:
+		return
+	if walking():
+		pad.note(text, seconds)
 		return
 	if _note_until <= 0.0:
 		_note_keep = _title_goal.text
@@ -4627,6 +4703,13 @@ func _build_pause() -> void:
 	_text_button.custom_minimum_size = Vector2(180, 66)
 	_text_button.pressed.connect(func(): text_big_toggled.emit(not _text_big))
 	sc.add_child(_pair(_graphics_button, _text_button))
+	_pause_rows.append(sc.get_child(sc.get_child_count() - 1))
+	# Dec 22 2026: walk round the tavern through the hero's eyes, or see it as one still picture
+	# with its buttons (for anyone a moving view makes queasy, or who just wants to play).
+	_walk_button = button("Tavern: Walk around", 18)
+	_walk_button.custom_minimum_size = Vector2(372, 66)
+	_walk_button.pressed.connect(func(): tavern_walk_toggled.emit(not BoneTavern.walk_in))
+	sc.add_child(_centered(_walk_button))
 	_pause_rows.append(sc.get_child(sc.get_child_count() - 1))
 	# Full, Reduced, Off, then back to Full.
 	_shake_button = button("Shake: Full", 18)
@@ -10166,6 +10249,9 @@ func refresh_title_daily() -> void:
 func _place_title_band() -> void:
 	if _title_band == null:
 		return
+	if walking():
+		_title_band.visible = false
+		return
 	var r := Rect2()
 	var any := false
 	if _title_box.visible:
@@ -10335,7 +10421,13 @@ func set_flashes_label(level: int) -> void:
 	_flashes_button.text = "Flashes: " + ["Off", "Reduced", "Full"][clampi(level, 0, 2)]
 
 
+func set_tavern_walk_label(on: bool) -> void:
+	_walk_button.text = "Tavern: Walk around" if on else "Tavern: Still picture"
+
+
 func set_left_hand(on: bool) -> void:
+	if pad != null:
+		pad.lefty = on
 	_left_on = on
 	_left_button.text = "Left hand: On" if on else "Left hand: Off"
 	_toggle_look(_left_button, on)

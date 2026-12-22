@@ -41,6 +41,18 @@ const DOORS := {
 	"heroes": {"sign": "HEROES", "at": Vector3(1.8, 0, BACK), "walk": Vector3(1.8, 0, BACK + 1.0), "tap": 1.0},
 	"modes": {"sign": "MODES", "at": Vector3(1.86, 0, -0.38), "walk": Vector3(1.7, 0, 0.0), "tap": 1.0},   # (19zj: was 1.82, -0.45, over the Heroes' doorway)
 }
+## Dec 22 2026 (Jesse: "more immersion ... from like the eyes of the hero"; "it's where u spawn"):
+## the room as the hero walks it (tavern_walk.gd; Settings > Tavern: Walk). The crypt stairs have a
+## place of their own with PLAY's sign behind them, the MODES board stands off the path, and the
+## front half, which the picture view never sees, is a room too (tavern_front.gd).
+static var walk_in := true
+const CRYPT_IN := Vector3(-1.0, 0, -0.6)
+const CRYPT_IN_SIZE := Vector2(1.3, 1.05)
+const MODES_IN := Vector3(2.05, 0, -1.9)
+const FRONT_IN := 5.2
+const ROOF_IN := 6.45
+const MIRROR_Z := -1.35        # (on the right-hand wall)
+const MIRROR := Vector2(1.0, 2.0)
 const DOOR_W := 0.92
 const DOOR_H := 1.85
 const GAP_W := 0.58   # (half the hole in the wall behind each stone arch, and its height)
@@ -149,6 +161,14 @@ static func take_new(cfg: ConfigFile) -> Array:
 
 # ---------------------------------------------------------------- building
 
+## Where door `id` stands in this room.
+static func door_place(id: String) -> Vector3:
+	return MODES_IN if walk_in and id == "modes" else DOORS[id].at
+
+
+var front: TavernFront   # (the front half of the room, when it is walked in)
+
+
 func build(cfg: ConfigFile, fresh: Array) -> void:
 	_font = load("res://fonts/LilitaOne-Regular.ttf") as Font
 	_floor_and_walls()
@@ -163,12 +183,18 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 	_chalkboard(cfg)
 	_feat_cabinet()
 	_lights()
+	if walk_in:
+		front = TavernFront.new()
+		add_child(front)
+		front.build(self)
 	_batch()
 	_feat_items(cfg)   # (not merged: each answers a tap)
 	# (not merged: they move to wherever PLAY is on this screen, place_props)
 	_trapdoor()
 	_floor_round_hole()
 	_alive()
+	if walk_in:
+		_set_hole(CRYPT_IN, CRYPT_IN_SIZE)
 
 
 ## The room is a few hundred boxes, beams and rings; drawn one by one they cost a cheap phone
@@ -180,7 +206,7 @@ func _batch() -> void:
 	for n in find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var m := mi.mesh
-		if not (m is BoxMesh or m is CylinderMesh or m is TorusMesh or m is SphereMesh or mi.has_meta("batch")) or mi.material_override == null or not mi.is_visible_in_tree():
+		if not (m is BoxMesh or m is CylinderMesh or m is TorusMesh or m is SphereMesh or mi.has_meta("batch")) or mi.material_override == null or not mi.is_visible_in_tree() or mi.has_meta("moves"):
 			continue
 		if mi.material_override is StandardMaterial3D and (mi.material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 			continue
@@ -269,9 +295,17 @@ func _floor_and_walls() -> void:
 	# the side walls
 	for s in [-1.0, 1.0]:
 		var x: float = s * HALF_W
-		_box(Vector3(0.3, HIGH, FRONT - BACK), Vector3(x + s * 0.15, HIGH * 0.5, zc), plaster)
-		_box(Vector3(0.08, 1.0, FRONT - BACK), Vector3(x - s * 0.04, 0.5, zc), panel)
-		_box(Vector3(0.16, 0.16, FRONT - BACK), Vector3(x - s * 0.08, 1.05, zc), beam)
+		var runs := [[BACK, FRONT]]
+		if walk_in and s > 0.0:   # (the mirror's opening)
+			runs = [[BACK, MIRROR_Z - MIRROR.x * 0.5], [MIRROR_Z + MIRROR.x * 0.5, FRONT]]
+			_box(Vector3(0.3, HIGH - MIRROR.y - 0.12, MIRROR.x), Vector3(x + 0.15, (HIGH + MIRROR.y + 0.12) * 0.5, MIRROR_Z), plaster)
+			_box(Vector3(0.3, 0.12, MIRROR.x), Vector3(x + 0.15, 0.06, MIRROR_Z), panel)
+		for run: Array in runs:
+			var deep: float = run[1] - run[0]
+			var mid: float = (run[0] + run[1]) * 0.5
+			_box(Vector3(0.3, HIGH, deep), Vector3(x + s * 0.15, HIGH * 0.5, mid), plaster)
+			_box(Vector3(0.08, 1.0, deep), Vector3(x - s * 0.04, 0.5, mid), panel)
+			_box(Vector3(0.16, 0.16, deep), Vector3(x - s * 0.08, 1.05, mid), beam)
 		for z in [BACK + 0.1, 0.6, 5.0]:
 			_box(Vector3(0.22, HIGH, 0.26), Vector3(x - s * 0.11, HIGH * 0.5, z), beam)
 	# the roof's tie beams, high over the room
@@ -285,7 +319,7 @@ func _floor_and_walls() -> void:
 	var rm := ShaderMaterial.new()
 	rm.shader = _rug_shader()
 	rug.material_override = rm
-	rug.position = Vector3(0.35, 0.012, -1.4)
+	rug.position = Vector3(0.35 if not walk_in else 1.0, 0.012, -1.4)
 	rug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(rug)
 
@@ -910,9 +944,8 @@ const SIGN_Y := 1.66
 
 ## MODES: the notice board under its shingled roof, a painted poster for each way to play.
 func _board() -> void:
-	var d: Dictionary = DOORS.modes
 	var holder := Node3D.new()
-	holder.position = d.at
+	holder.position = door_place("modes")
 	holder.rotation.y = -0.38   # (Dec 21: turned more our way and in from the edge: its right end and DAILY READY were cut on phones)
 	add_child(holder)
 	_piece(holder, "board", "", _sheet("board", true, 0.25))
@@ -964,6 +997,10 @@ func _sign(id: String, at: Vector3, turn: float, parent: Node3D, mat: Material) 
 
 ## Tables, stools and barrels round the room.
 func _furniture() -> void:
+	if walk_in:
+		_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
+		_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
+		return   # (tavern_front.gd)
 	_table(Vector3(1.75, 0, -2.25))
 	_table(Vector3(-3.3, 0, 1.4))
 	_table(Vector3(3.6, 0, 1.0))
@@ -972,14 +1009,14 @@ func _furniture() -> void:
 	_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
 
 
-func _table(at: Vector3) -> void:
+func _table(at: Vector3, stools := [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, -0.1)]) -> void:
 	var wood := _mat("table")
 	var beam := _mat("beam")
 	_box(Vector3(1.3, 0.09, 0.85), at + Vector3(0, 0.78, 0), wood)
 	for sx in [-0.5, 0.5]:
 		for sz in [-0.3, 0.3]:
 			_box(Vector3(0.09, 0.76, 0.09), at + Vector3(sx, 0.38, sz), beam)
-	for s in [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, -0.1)]:
+	for s: Vector3 in stools:
 		U.cylinder(self, 0.2, 0.06, wood, at + s + Vector3(0, 0.46, 0))
 		for k in 3:
 			var a := TAU * k / 3.0
@@ -1088,6 +1125,7 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 	_piece(holder, "shields", "plate" if beaten else "plate_dim", _shield_mat, Vector3(0, -0.475, 0.07))
 	(holder.get_child(holder.get_child_count() - 1) as Node3D).scale.y = 1.3
 	var name_l := Label3D.new()
+	name_l.double_sided = false
 	var title := DoorHall.boss_title(kind)
 	var short := title if kind == "A" else title.get_slice(" ", title.get_slice_count(" ") - 1)   # ("EATER" alone said nothing)
 	name_l.text = (short.trim_prefix("The ") if beaten else _goal_text(kind)).to_upper()
@@ -1357,7 +1395,7 @@ func _process(delta: float) -> void:
 	for side: String in _corner_words:
 		for l in _corner_words[side]:
 			if is_instance_valid(l):
-				(l as Node3D).visible = looking == side or (wide and side == "bar")
+				(l as Node3D).visible = looking == side or (wide and side == "bar") or walk_in
 	if _fire_light:
 		var f := 0.85 + 0.1 * sin(_t * 9.1) + 0.06 * sin(_t * 23.0 + 1.3) + 0.05 * sin(_t * 3.7)
 		_flare = maxf(0.0, _flare - delta * 0.62)
@@ -1480,7 +1518,14 @@ func _chalkboard(cfg: ConfigFile) -> void:
 	# (19zd: a taller board with bigger chalk, so on a phone it fills the corner view instead
 	# of a strip of board under bare wall)
 	_box(Vector3(1.62, CHALK_H + 0.12, 0.05), CHALK_AT + Vector3(0, 0, -0.01), frame)
-	_box(Vector3(1.5, CHALK_H, 0.04), CHALK_AT + Vector3(0, 0, 0.01), U.mat(Color(0.07, 0.1, 0.08), 0.95))
+	_box(Vector3(1.5, CHALK_H, 0.04), CHALK_AT + Vector3(0, 0, 0.01), U.mat(Color(0.07, 0.1, 0.08) if not walk_in else Color(0.1, 0.17, 0.13), 0.95))
+	if walk_in:   # (walked up to, the board has a frame of its own with brass corners)
+		var brass := U.mat(Color(0.86, 0.62, 0.24), 0.35, 0.1)
+		for s in [-1.0, 1.0]:
+			_box(Vector3(0.11, CHALK_H + 0.2, 0.09), CHALK_AT + Vector3(s * 0.79, 0, 0.02), _mat("oak"))
+			_box(Vector3(1.69, 0.11, 0.09), CHALK_AT + Vector3(0, s * (CHALK_H * 0.5 + 0.045), 0.02), _mat("oak"))
+			for v in [-1.0, 1.0]:
+				_box(Vector3(0.15, 0.15, 0.1), CHALK_AT + Vector3(s * 0.79, v * (CHALK_H * 0.5 + 0.045), 0.022), brass)
 	_box(Vector3(1.6, 0.05, 0.12), CHALK_AT + Vector3(0, -CHALK_H * 0.5 - 0.07, 0.05), frame)   # (the chalk ledge)
 	_box(Vector3(0.12, 0.03, 0.03), CHALK_AT + Vector3(0.45, -CHALK_H * 0.5 - 0.035, 0.07), U.mat(Color(0.92, 0.92, 0.88), 0.9))
 	var played := Game.record(cfg, "runs") > 0 or int(cfg.get_value("stats", "wins", 0)) > 0
@@ -1545,6 +1590,7 @@ func _feat_cabinet() -> void:
 	var brass := U.mat(Color(0.7, 0.52, 0.26), 0.35)
 	_box(Vector3(w * 0.5, 0.07, 0.025), c + Vector3(0, h + 0.2, 0.3), brass)
 	var title := Label3D.new()
+	title.double_sided = false
 	title.text = "FEATS"
 	title.font = _font
 	title.font_size = 64
@@ -1594,6 +1640,7 @@ func _feat_items(cfg: ConfigFile) -> void:
 			stand.position.y = 0.02
 			holder.add_child(stand)
 		var name_l := Label3D.new()
+		name_l.double_sided = false
 		name_l.text = str(f.name).to_upper()
 		name_l.font = _font
 		name_l.font_size = 40
@@ -1620,6 +1667,7 @@ func _feat_items(cfg: ConfigFile) -> void:
 		_corner_words.feats.append(name_l)
 		if not won:
 			var q := Label3D.new()
+			q.double_sided = false
 			q.text = "?"
 			q.font = _font
 			q.font_size = 64
@@ -1931,6 +1979,13 @@ const GUEST_SPOTS := [
 	{"at": Vector3(-4.0, 0, -1.55), "rot": -PI * 0.5 - 0.5, "anim": "Idle"},              # back to the bar, facing the room
 	{"at": Vector3(4.55, 0.02, 0.9), "rot": -PI * 0.5 + 0.55, "anim": "Sit_Chair_Idle"},   # on the far stool at the front table (seen on wide screens)
 ]
+## (walked in: one by the fire, one at each front table, one at the bar)
+const GUESTS_IN := [
+	{"at": Vector3(0.64, 0, -3.2), "rot": PI - 0.05, "anim": "Sit_Chair_Idle", "stool": true},
+	{"at": Vector3(-4.25, 0, 1.3), "rot": -1.99, "anim": "Sit_Chair_Idle", "stool": true},
+	{"at": Vector3(4.2, 0, 1.1), "rot": 1.99, "anim": "Sit_Chair_Idle", "stool": true},
+	{"at": Vector3(-5.0, 0, -2.3), "rot": -2.21, "anim": "Idle"},
+]
 const GUEST_SCALE := 0.84
 const MUG_IN_HAND := Vector3(0, -0.1, 0)
 const RIGHT_EDGE := Vector3(2.56, 1.7, -0.13)   # (19zu: the MODES sign's far end, the same)
@@ -1978,6 +2033,10 @@ var guests_for := "?"   # (the hero standing ready when the guests were seated: 
 var _guests: Array = []   # [{id, node}]
 
 
+static func guest_spots() -> Array:
+	return GUESTS_IN if walk_in else GUEST_SPOTS
+
+
 ## Seats `defs` (dressed hero defs, best first) in GUEST_SPOTS, letting go of the ones there.
 func set_guests(defs: Array, for_hero: String) -> void:
 	guests_for = for_hero
@@ -1988,8 +2047,9 @@ func set_guests(defs: Array, for_hero: String) -> void:
 					((g.node as Node).get_meta(m) as Node).queue_free()
 			(g.node as Node).queue_free()
 	_guests.clear()
-	for i in mini(defs.size(), GUEST_SPOTS.size()):
-		var sp: Dictionary = GUEST_SPOTS[i]
+	var spots := guest_spots()
+	for i in mini(defs.size(), spots.size()):
+		var sp: Dictionary = spots[i]
 		var def: Dictionary = defs[i]
 		var v := CharacterVisual.new()
 		v.name = "Guest_" + str(def.id)
@@ -2102,11 +2162,11 @@ func _guest_tick(delta: float) -> void:
 	var lines: Array = GUEST_LINES.get(g.id, [])
 	if lines.is_empty():
 		return
-	var standing := not str(GUEST_SPOTS[gi].anim).begins_with("Sit")
+	var standing := not str(guest_spots()[gi].anim).begins_with("Sit")
 	var head := gv.global_position + Vector3(0, (2.0 if standing else 1.35) * GUEST_SCALE, 0)
 	say(g.id, head, str(lines[randi() % lines.size()]))
 	Sfx.play("voice", 0.45, float(Heroes.get_hero(g.id).get("voice", 1.0)))
-	var rest := float(GUEST_SPOTS[gi].rot)
+	var rest := float(guest_spots()[gi].rot)
 	var tw := gv.create_tween()
 	tw.tween_property(gv, "rotation:y", rest - 0.3, 0.35).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(gv, "scale", Vector3(1.0, 1.05, 1.0) * GUEST_SCALE, 0.15)
@@ -2285,6 +2345,8 @@ func say(who: String, head: Vector3, text: String, beside := false) -> void:
 	var sz := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, SAY_WRAP, SAY_FONT)
 	var body := sz + SAY_PAD * 2.0   # (pixels of the words' size)
 	var px := SAY_PX * TextSize.scale   # (the Text size setting makes the bubbles bigger too)
+	if walk_in:   # (the same size on the screen from across the room or face to face)
+		px *= clampf(cam.global_position.distance_to(head) / 5.6, 0.2, 1.6)
 	var cb := cam.global_transform.basis
 	var root := Node3D.new()
 	add_child(root)
@@ -2322,7 +2384,7 @@ func say(who: String, head: Vector3, text: String, beside := false) -> void:
 			var hh := body.y * 0.5 * px * ppm
 			var keep := _sign_rects(cam)
 			var face := Rect2()
-			if who != "hero" and Game.hero != null:
+			if who != "hero" and Game.hero != null and not walk_in:
 				var hr := _head_rect(cam, Game.hero.global_position)
 				if hr.size.x > 0.0:
 					keep.append(hr)
@@ -2386,12 +2448,33 @@ func say(who: String, head: Vector3, text: String, beside := false) -> void:
 	root.add_child(l)
 	root.scale = Vector3.ONE * 0.6
 	_said[who] = root
+	if walk_in:
+		root.set_meta("head", head)
+		root.set_meta("off", cb.inverse() * (centre + cb.x * shift - head))
+		root.set_meta("far", cam.global_position.distance_to(head))
 	var tw := root.create_tween()
-	tw.tween_property(root, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if walk_in:   # (turn_bubbles sets the size every frame: the pop is one part of it)
+		root.set_meta("pop", 0.6)
+		tw.tween_method(func(v: float): root.set_meta("pop", v), 0.6, 1.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		tw.tween_property(root, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(2.4)
 	tw.tween_property(pic, "modulate:a", 0.0, 0.35)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(root.queue_free)
+
+
+## Walking about, the bubbles keep turned to the eyes and the same size to them.
+func turn_bubbles(cam: Camera3D) -> void:
+	for k in _said:
+		if not is_instance_valid(_said[k]) or not (_said[k] as Node3D).has_meta("far"):
+			continue
+		var root := _said[k] as Node3D
+		var head: Vector3 = root.get_meta("head")
+		var grow := cam.global_position.distance_to(head) / maxf(float(root.get_meta("far")), 0.1)
+		var cb := cam.global_transform.basis.orthonormalized()
+		var s := float(root.get_meta("pop", 1.0)) * grow
+		root.global_transform = Transform3D(cb.scaled(Vector3.ONE * s), head + cb * (root.get_meta("off") as Vector3) * grow)
 
 
 ## Where a bubble of half size `half` (metres) centred at `at` clears the doors' names: there or
@@ -2620,6 +2703,40 @@ func door_spot(id: String) -> Vector3:
 	return global_transform * (DOORS[id].walk as Vector3)
 
 
+## The title's buttons as signs in the room that is walked in: PLAY's behind the stairs, the
+## others round the hole. Each keeps its place; only its words and look change (title_props).
+const SIGNS_IN := {   # foot, size, turn
+	"main": [Vector3(-1.0, 0, -1.3), Vector2(1.72, 0.66), 0.0],
+	"quick": [Vector3(-2.02, 0, -0.55), Vector2(0.62, 0.56), 0.32],
+	"right": [Vector3(0.02, 0, -0.95), Vector2(0.62, 0.56), -0.22],
+	"pass": [Vector3(-2.95, 0, -0.3), Vector2(0.62, 0.56), 0.55],
+}
+var stood := {}   # title button id -> where its sign stands (its foot)
+var _turned := {}
+
+func stand_props(props: Array) -> void:
+	stood.clear()
+	var has_cont := props.any(func(p: Dictionary) -> bool: return p.id == "continue")
+	for p: Dictionary in props:
+		var id: String = p.id
+		if not SIGN_LOOKS.has(id):
+			continue
+		var sg: Dictionary = _signs.get(id, {})
+		if sg.is_empty():
+			sg = _make_sign(id)
+			_signs[id] = sg
+		_sign_look(sg, str(p.get("look", id)))
+		var key := "main" if id == "continue" or (id == "play" and not has_cont) else ("right" if id in ["play", "start"] else id)
+		var place: Array = SIGNS_IN[key]
+		_set_sign(sg, p, place[0], place[1].x, place[1].y, place[2])
+		stood[id] = place[0]
+		_turned[id] = place[2]
+	for id: String in _signs:
+		(_signs[id].node as Node3D).visible = stood.has(id)
+	_main = "continue" if has_cont else ("play" if stood.has("play") else "")
+	_crypt.visible = true
+
+
 ## The title buttons as signs standing on the floor (Jesse, Dec 21 2026: "doors for
 ## everything"). Each stands just where its button is on the screen (the button, unseen, still
 ## takes the tap): its foot on the floor under the button's lower edge, facing the camera, as
@@ -2738,6 +2855,7 @@ func set_door_tags(tags: Dictionary) -> void:
 
 func _tag_label() -> Label3D:
 	var l := Label3D.new()
+	l.double_sided = false
 	l.font = _font
 	l.font_size = 48
 	_grow(l, 0.0032)
@@ -2757,6 +2875,7 @@ func _make_sign(id: String) -> Dictionary:
 	board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(board)
 	var l := Label3D.new()
+	l.double_sided = false
 	l.font = _font
 	l.font_size = 64
 	l.modulate = SMALL_INK.get(id, Color(1.0, 0.97, 0.88))
@@ -2766,6 +2885,7 @@ func _make_sign(id: String) -> Dictionary:
 	l.line_spacing = -14
 	node.add_child(l)
 	var sub := Label3D.new()
+	sub.double_sided = false
 	sub.font = _font
 	sub.font_size = 48
 	sub.modulate = Color(1.0, 0.92, 0.7)
@@ -2826,8 +2946,14 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	var w := absf((inv * side_g - foot).x) * 2.0 * 0.94
 	if h < 0.05 or w < 0.05:
 		return false
+	_set_sign(sg, p, foot, w, h)
+	return true
+
+
+## Stands a sign of `w` by `h` metres at `foot`, with its words, turned by `turn`.
+func _set_sign(sg: Dictionary, p: Dictionary, foot: Vector3, w: float, h: float, turn := 0.0) -> void:
 	var node: Node3D = sg.node
-	node.transform = Transform3D(Basis(Vector3.BACK, float(sg.lean)), foot + Vector3(0, h * 0.5 + h * 0.03, 0))
+	node.transform = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.BACK, float(sg.lean)), foot + Vector3(0, h * 0.5 + h * 0.03, 0))
 	sg.foot = foot
 	if (sg.size as Vector2).distance_to(Vector2(w, h)) > 0.01:
 		sg.size = Vector2(w, h)
@@ -2868,7 +2994,6 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	# (centred over the top, never wider than the sign: "TRY FLOOR 6 FREE" hung past PASS)
 	tg.pixel_size = minf(clampf(h * 0.0045, 0.0022, 0.0042) * TextSize.scale, (w * 1.12) / (34.0 * maxf(1.0, ceilf(str(p.tag).length() * (0.6 if two else 1.0)))))
 	tg.position = Vector3(0, h * 0.5 + (0.12 if two else 0.075), 0.12)   # (19zs: clear of the oak cap; it "straddled the roof lip")
-	return true
 
 
 func _floor_hit(cam: Camera3D, sp: Vector2) -> Vector3:
@@ -2945,6 +3070,53 @@ func climb_path() -> PackedVector3Array:
 	out.append(to_global(c + Vector3(-hw * 0.7, -1.1, 0)))
 	out.append(to_global(c + Vector3(hw * 0.55, 0, 0)))
 	return out
+
+
+# what a hero walking in the room finds (TavernWalk), in the room's own space
+
+func is_main(id: String) -> bool:
+	return id == _main
+
+
+func sign_turn(id: String) -> float:
+	return float(_turned.get(id, 0.0))
+
+
+## Those who stand or sit in the way.
+func people() -> Array:
+	var out := []
+	for g: Dictionary in _guests:
+		if is_instance_valid(g.node) and (g.node as Node3D).visible:
+			out.append((g.node as Node3D).position)
+	return out
+
+
+func guest_places() -> Array:
+	var out := []
+	for g: Dictionary in _guests:
+		if is_instance_valid(g.node):
+			out.append([g.id, (g.node as Node3D).position])
+	return out
+
+
+func plaque_place(k: String) -> Vector3:
+	return (_plaques[k] as Node3D).position if _plaques.has(k) else Vector3.INF
+
+
+func feat_places() -> Dictionary:
+	var out := {}
+	for id: String in _feats:
+		out[id] = (_feats[id] as Node3D).position + Vector3(0, 0.18, 0.1)
+	return out
+
+
+## The floor under a tap, inside the room, or Vector3.INF.
+func floor_under(cam: Camera3D, p: Vector2) -> Vector3:
+	var hit := _floor_hit(cam, p)
+	if hit == Vector3.INF:
+		return hit
+	var f := to_local(hit)
+	return f if absf(f.x) < HALF_W and f.z > BACK and f.z < FRONT_IN else Vector3.INF
 
 
 ## How high the hop back over the main sign goes (0 with no sign in the way).

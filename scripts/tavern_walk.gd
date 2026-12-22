@@ -1,0 +1,517 @@
+class_name TavernWalk
+extends Node
+## Walking round the Bone Tavern through the hero's eyes (Dec 22 2026, Jesse picked it over a
+## camera behind the hero: "it has to be done well.. its where u spawn. I have controls to move
+## around and pick what you wanna do"). The game opens with the hero coming in from the snow, or
+## climbing back up out of the crypt after a run. The pad (tavern_pad.gd) walks, looks and
+## names what is faced; everything in the room that answers is a spot here: the doors, the
+## stairs and their signs, the MODES board, the trophies, the Feats, the fire, the cat, the
+## barkeep, the resting heroes, the mirror and the front door. Game (game.gd) does what a spot
+## asks for (Game._walk_use) and takes the camera from `pose`.
+
+const EYE := 1.32               # the eyes over the floor (a person here is about 1.6 m)
+const SPEED := 2.6              # m/s
+const TURN := 2.1               # rad/s with the stick right over
+const LOOK := 0.0046            # rad a pixel (at the menu's own scale)
+const START := Vector3(0.0, 0, 3.8)
+const BODY := 0.32
+const HANDS_AT := {"r": Vector3(0.27, -0.6, -0.8), "l": Vector3(-0.27, -0.66, -0.8)}
+
+var room: BoneTavern
+var pad: TavernPad
+var hero: Node3D
+var pos := START                # (in the room's own space)
+var yaw := 0.0                  # 0 looks at the hearth
+var pitch := -0.03
+var lift := 0.0                 # (the climb out of the stairs, and the way down)
+var busy := false               # walking by itself: a tap, an arrival
+var faced := ""                 # the spot in front of the hero
+var arrived := false
+
+var _spots := {}                # id -> {at, stand, title, verb, near, wide}
+var _spots_age := 9.0
+var _signs_n := -1
+var _bob := 0.0
+var _bob_k := 0.0
+var _hands: Node3D
+var _hands_for: Node
+var _rest := 0.0
+var _push := 0.0                # how long a doorway has been walked into
+var _rise: Tween
+var _seq := 0                   # (a new walk ends the one before)
+
+
+func setup(tavern: BoneTavern, controls: TavernPad) -> void:
+	room = tavern
+	pad = controls
+	pad.lefty = Game.hud.left_handed()
+	pad.tapped.connect(_on_tap)
+	pad.used.connect(func(): use(faced))
+	pad.play_tapped.connect(func(): Game.hud.title_door("play"))
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_hands):
+		_hands.queue_free()
+
+
+# ---------------------------------------------------------------- the camera
+
+## Taller screens see less to the sides, so they get a wider lens.
+static func lens(vp: Vector2) -> float:
+	return lerpf(76.0, 60.0, clampf((vp.x / maxf(vp.y, 1.0) - 0.46) / 0.7, 0.0, 1.0))
+
+
+func pose() -> Transform3D:
+	var sway := 0.02 * _bob_k * clampf(0.25 + Game.shake_scale * 0.75, 0.0, 1.0) * signf(Game.shake_scale)
+	var p := pos + Vector3(0, EYE + lift + sin(_bob * 2.0) * sway, 0) + Vector3(cos(yaw), 0, -sin(yaw)) * sin(_bob) * sway * 0.7
+	return room.global_transform * Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0)), p)
+
+
+# ---------------------------------------------------------------- each frame (Game._tavern_update)
+
+func update(delta: float) -> void:
+	var open := Game.state == Game.State.TITLE and Game.hud.title_visible() and not Game.hud.covers_world()
+	_spots_age += delta
+	if not open:
+		_spots_age = 9.0   # (a screen over the room: look again as soon as it shuts)
+	elif _spots_age > 0.5 or room.stood.size() != _signs_n:
+		_signs_n = room.stood.size()
+		_spots_age = 0.0
+		_list_spots()
+	if open and not busy:
+		_steer(delta)
+	elif busy:
+		pad.take_look()
+	_face()
+	room.turn_bubbles(get_viewport().get_camera_3d())
+	_reflect()
+	_carry()
+	_bob_k = move_toward(_bob_k, 1.0 if pad.stick.length() > 0.15 and not busy and open else 0.0, delta * 5.0)
+
+
+func _steer(delta: float) -> void:
+	var k := get_viewport().get_visible_rect().size.x / 540.0
+	var l := pad.take_look() / maxf(minf(k, 1.6), 0.6)
+	yaw -= l.x * LOOK
+	pitch = clampf(pitch - l.y * LOOK, -0.75, 0.8)
+	var st := (pad.stick + Game.keyboard_move()).limit_length(1.0)
+	if st.length() < 0.12:
+		return
+	# (one thumb does it all: across the stick turns, and sidesteps a little)
+	var turn := signf(st.x) * smoothstep(0.18, 1.0, absf(st.x))
+	yaw -= turn * TURN * delta
+	var ahead := Vector3(-sin(yaw), 0, -cos(yaw))
+	var side := Vector3(cos(yaw), 0, -sin(yaw))
+	var v := (ahead * -st.y + side * st.x * 0.45) * SPEED
+	_bob += v.length() * delta * 2.6
+	pos = clear(pos + v * delta)
+	# (walked on into the open doorway of ARMORY or HEROES: in you go, no button needed)
+	var way := "armory" if absf(pos.x + 1.8) < 0.6 else ("heroes" if absf(pos.x - 1.8) < 0.6 else "")
+	if way != "" and pos.z < BoneTavern.BACK + 1.6 and ahead.z < -0.75 and st.y < -0.5:
+		_push += delta
+		if _push > 0.25:
+			_push = 0.0
+			use(way)
+	else:
+		_push = 0.0
+	# (the eyes come level again on the way, unless a finger is looking)
+	if l == Vector2.ZERO and absf(st.y) > 0.4:
+		pitch = lerpf(pitch, -0.03, 1.0 - exp(-1.1 * delta))
+
+
+# what is walked round: [x, z, half width, half depth]
+const SOLID := [
+	[0.0, -4.0, 1.0, 1.05], [2.05, -1.9, 0.55, 0.16], [-4.35, -3.2, 2.0, 0.35], [4.45, -4.6, 1.25, 0.4],
+	[-1.0, -0.6, 0.62, 0.5], [-1.0, -1.3, 0.85, 0.08], [-2.02, -0.55, 0.2, 0.12], [0.02, -0.95, 0.2, 0.12],
+	[-3.3, 1.2, 0.68, 0.46], [3.3, 1.0, 0.68, 0.46], [3.9, 3.5, 0.68, 0.46],
+	[-5.4, -0.35, 0.5, 0.5], [-5.1, 4.55, 0.8, 0.45], [5.2, 4.45, 0.75, 0.5], [5.55, 0.35, 0.35, 0.5], [-6.0, -1.3, 0.25, 0.6],
+]
+
+## `p` moved out of the walls, the furniture and the people.
+func clear(p: Vector3) -> Vector3:
+	p.x = clampf(p.x, -BoneTavern.HALF_W + 0.5, BoneTavern.HALF_W - 0.5)
+	p.z = clampf(p.z, BoneTavern.BACK + 1.55, BoneTavern.FRONT_IN - 0.7)   # (the doors' signs and the wall stay whole)
+	p.y = 0.0
+	for c: Vector3 in room.people():
+		var d := Vector2(p.x - c.x, p.z - c.z)
+		if d.length() < 0.62:
+			d = (d if d.length() > 0.01 else Vector2(0, 1)).normalized() * 0.62
+			p.x = c.x + d.x
+			p.z = c.z + d.y
+	for b: Array in SOLID:
+		var dx: float = p.x - b[0]
+		var dz: float = p.z - b[1]
+		var ox: float = b[2] + BODY - absf(dx)
+		var oz: float = b[3] + BODY - absf(dz)
+		if ox > 0.0 and oz > 0.0:
+			if ox < oz:
+				p.x += ox * (1.0 if dx >= 0.0 else -1.0)
+			else:
+				p.z += oz * (1.0 if dz >= 0.0 else -1.0)
+	return p
+
+
+# ---------------------------------------------------------------- what is in the room
+
+func _list_spots() -> void:
+	_spots.clear()
+	var add := func(id: String, at: Vector3, stand: Vector3, title: String, verb: String, near := 2.0, wide := 0.5) -> void:
+		_spots[id] = {"at": at, "stand": stand, "title": title, "verb": verb, "near": near, "wide": wide}
+	var words := Game.hud.title_props()
+	for p: Dictionary in words:
+		var id: String = p.id
+		if not room.stood.has(id):
+			continue
+		var foot: Vector3 = room.stood[id]
+		var main: bool = room.is_main(id)
+		var at := foot + Vector3(0, 0.34, 0)
+		var verb: String = {"continue": "GO DOWN", "play": "GO DOWN" if main else ("NEW RUN" if str(p.look) != "armed" else "ABANDON?"), "quick": "QUICK RUN", "start": "CHANGE", "pass": "LOOK"}.get(id, "USE")
+		var title: String = {"continue": "CONTINUE", "play": "THE CRYPT" if main else "START OVER", "quick": "2 MINUTES", "start": "STARTING FLOOR", "pass": "CRYPT PASS"}.get(id, "")
+		add.call(id, at if not main else BoneTavern.CRYPT_IN + Vector3(0, 0.2, -0.3), foot + Vector3(sin(room.sign_turn(id)), 0, cos(room.sign_turn(id))) * 1.7 if not main else BoneTavern.CRYPT_IN + Vector3(0.1, 0, 1.75), title, verb, 2.6 if main else 2.3, 0.7 if main else 0.34)
+	add.call("armory", Vector3(-1.8, 1.15, -4.9), Vector3(-1.62, 0, -2.2), "ARMORY", "GO IN", 3.2, 0.62)
+	add.call("heroes", Vector3(1.8, 1.15, -4.9), Vector3(1.95, 0, -2.4), "HEROES", "GO IN", 3.1, 0.62)
+	add.call("modes", BoneTavern.MODES_IN + Vector3(0, 1.2, 0.1), BoneTavern.MODES_IN + Vector3(-0.25, 0, 2.1), "OTHER WAYS TO PLAY", "READ", 2.8, 0.6)
+	add.call("fire", Vector3(0, 0.5, -4.5), Vector3(-0.4, 0, -1.85), "THE FIRE", "STOKE", 3.1, 0.6)
+	add.call("cat", Vector3(-0.45, 1.5, -4.25), Vector3(-0.2, 0, -2.45), "THE CAT", "PET", 2.8, 0.42)
+	add.call("keeper", Vector3(-2.5, 1.15, -3.75), Vector3(-2.2, 0, -1.65), "BARKEEP", "TALK", 2.8, 0.5)
+	add.call("tally", BoneTavern.CHALK_AT, Vector3(-3.98, 0, -2.45), "THE TALLY", "RECORDS", 2.9, 0.75)
+	add.call("mirror", Vector3(BoneTavern.HALF_W, 1.15, BoneTavern.MIRROR_Z), Vector3(4.2, 0, BoneTavern.MIRROR_Z), Heroes.hero_name(Heroes.get_hero(str(Game.hero.hero_id))).to_upper(), "MY LOOK", 2.8, 0.6)
+	add.call("door", Vector3(0, 1.1, BoneTavern.FRONT_IN), Vector3(0, 0, 2.7), "THE WAY OUT", "OPEN", 3.0, 0.75)
+	for k: String in BoneTavern.TROPHIES:
+		var c := room.plaque_place(k)
+		if c != Vector3.INF:
+			add.call("plaque_" + k, c, Vector3(clampf(c.x, -2.2, 0.85), 0, -1.6 if c.x < 1.0 else -2.25), DoorHall.boss_title(k).to_upper(), "LOOK", 4.0, 0.4)
+	for id: String in room.feat_places():
+		var c: Vector3 = room.feat_places()[id]
+		add.call("feat_" + id, c, Vector3(clampf(c.x, 4.1, 4.8), 0, -2.1), str(Feats.get_feat(id).name).to_upper(), "LOOK", 3.2, 0.2)
+	for g: Array in room.guest_places():
+		add.call("guest_" + str(g[0]), g[1] + Vector3(0, 0.85, 0), g[1] + _toward(g[1]) * 1.65, Heroes.hero_name(Heroes.get_hero(str(g[0]))).to_upper(), "PLAY AS", 2.5, 0.45)
+
+
+## From a seat toward the room's open middle.
+func _toward(at: Vector3) -> Vector3:
+	return (Vector3(0.0, 0, 1.2) - at).normalized()
+
+
+## The spot being faced: near enough, and nearest the middle of the view.
+func _face() -> void:
+	var best := ""
+	var best_c := INF
+	var eye := pos + Vector3(0, EYE, 0)
+	var ahead := -Basis.from_euler(Vector3(pitch, yaw, 0)).z
+	for id: String in _spots:
+		var s: Dictionary = _spots[id]
+		var d: Vector3 = s.at - eye
+		var far := Vector2(d.x, d.z).length()
+		if far > float(s.near) + (0.25 if id == faced else 0.0):
+			continue
+		if not _in_front(s, pos):
+			continue
+		var off := ahead.angle_to(d)
+		var reach := atan2(float(s.wide), maxf(d.length(), 0.3)) + (0.16 if id == faced else 0.08)
+		if off > reach:
+			continue
+		var c := off / reach + far * 0.05
+		if c < best_c:
+			best_c = c
+			best = id
+	if busy or lift < -0.05:
+		best = ""
+	faced = best
+	pad.ring = Vector2.INF
+	if best == "":
+		pad.face("", "")
+		return
+	var s: Dictionary = _spots[best]
+	pad.face(s.title, s.verb)
+	var cam := get_viewport().get_camera_3d()
+	var at := room.global_transform * (s.at as Vector3)
+	if cam != null and not cam.is_position_behind(at) and not Game.hud.covers_world():
+		pad.ring = cam.unproject_position(at)
+
+
+## Whether `p` is on the side of a thing that shows (a board or a sign is not used from behind).
+func _in_front(s: Dictionary, p: Vector3, least := 0.25) -> bool:
+	var out: Vector3 = (s.stand - s.at) * Vector3(1, 0, 1)
+	var d: Vector3 = (p - s.at) * Vector3(1, 0, 1)
+	return out.length() < 0.2 or out.normalized().dot(d.normalized()) > least
+
+
+## A quick touch: the thing under it (walk over and use it), or the floor (walk there).
+func _on_tap(p: Vector2) -> void:
+	if busy or not arrived:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	Game.hud.end_title_note()
+	var best := ""
+	var best_c := INF
+	for id: String in _spots:
+		var s: Dictionary = _spots[id]
+		var at := room.global_transform * (s.at as Vector3)
+		if cam.is_position_behind(at) or cam.global_position.distance_to(at) > (12.0 if not id.begins_with("feat_") else 4.5):
+			continue
+		var sp := cam.unproject_position(at)
+		var r := maxf(cam.unproject_position(at + cam.global_transform.basis.x * float(s.wide)).distance_to(sp), 24.0)
+		var c := sp.distance_to(p) / r
+		if c < 1.0:
+			c += cam.global_position.distance_to(at) * 0.03   # (the nearer of two)
+			if c < best_c:
+				best_c = c
+				best = id
+	if best != "":
+		Sfx.play("click")
+		await go(best)
+		if arrived and not busy:
+			use(best)
+		return
+	var f := room.floor_under(cam, p)
+	if f != Vector3.INF:
+		var to := clear(f)
+		var d := to - pos
+		if d.length() > 0.3:
+			await _walk(to, atan2(-d.x, -d.z), -0.03, clampf(d.length() / 4.2, 0.25, 1.1))
+
+
+func use(id: String) -> void:
+	if id == "" or busy or not _spots.has(id):
+		return
+	Game._walk_use(id)
+
+
+## Walks to spot `id` and turns to it.
+func go(id: String, quick := false) -> void:
+	if not _spots.has(id):
+		return
+	_cut()
+	var s: Dictionary = _spots[id]
+	var to := clear(s.stand)
+	# (already as near, and in front of it: only the eyes move)
+	var here := Vector2(s.at.x - pos.x, s.at.z - pos.z).length()
+	var good := Vector2(s.at.x - s.stand.x, s.at.z - s.stand.z).length()
+	if here < float(s.near) * 0.92 and here > good * 0.8 and _in_front(s, pos, 0.9):
+		to = pos
+	var d: Vector3 = s.at - (to + Vector3(0, EYE, 0))
+	var up := clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.5, 0.75)
+	if id in ["armory", "heroes", "modes", "keeper"]:
+		up *= 0.6
+	await _walk(to, atan2(-d.x, -d.z), up, clampf(pos.distance_to(to) / (7.0 if quick else 4.2), 0.2, 0.6 if quick else 0.95))
+	if not busy:
+		faced = id   # (of two side by side, the one asked for)
+
+
+## Goes to `to` in `secs`, turning to look (`to_yaw`, `to_pitch`), round what stands between.
+func _walk(to: Vector3, to_yaw: float, to_pitch: float, secs: float) -> void:
+	_seq += 1
+	var my := _seq
+	busy = true
+	pad.drop()
+	var from := pos
+	var y0 := yaw
+	var y1 := yaw + wrapf(to_yaw - yaw, -PI, PI)
+	var p0 := pitch
+	var t := 0.0
+	var last := from
+	while t < secs:
+		await get_tree().process_frame
+		if my != _seq or not is_inside_tree():
+			return
+		var dt := get_process_delta_time()
+		t = minf(t + dt, secs)
+		var k := smoothstep(0.0, 1.0, t / secs)
+		pos = clear(from.lerp(to, k))
+		_bob += pos.distance_to(last) * 2.6
+		_bob_k = move_toward(_bob_k, 1.0 if pos.distance_to(last) > 0.002 else 0.0, dt * 6.0)
+		last = pos
+		yaw = lerpf(y0, y1, smoothstep(0.0, 1.0, minf(k * 1.25, 1.0)))
+		pitch = lerpf(p0, to_pitch, k)
+	busy = false
+
+
+# ---------------------------------------------------------------- in and out
+
+## In from the snow (the game's start), or up the stairs from the crypt.
+func arrive(from_crypt: bool) -> void:
+	busy = true
+	if from_crypt:
+		pos = BoneTavern.CRYPT_IN + Vector3(-0.2, 0, 0)
+		lift = -1.25
+		yaw = -PI * 0.42
+		pitch = 0.3
+	else:
+		pos = Vector3(0, 0, BoneTavern.FRONT_IN - 0.6)
+		yaw = 0.0
+		pitch = 0.05
+
+
+func come_in(from_crypt: bool) -> void:
+	if from_crypt:
+		var tw := create_tween().set_parallel()
+		_rise = tw
+		tw.tween_property(self, "lift", 0.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(self, "pos", BoneTavern.CRYPT_IN + Vector3(1.2, 0, 1.2), 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(self, "yaw", 0.0, 0.8).set_delay(0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(self, "pitch", 0.02, 0.9).set_trans(Tween.TRANS_SINE)
+		await tw.finished
+	else:
+		if room.front != null:
+			room.front.open_door()
+		var my := _seq + 1
+		await _walk(START, 0.0, -0.03, 1.15)
+		if my != _seq:
+			return   # (PLAY was pressed on the way in)
+	busy = false
+	arrived = true
+
+
+## An arrival cut short: something was pressed before it was over.
+func _cut() -> void:
+	if _rise != null and _rise.is_valid() and _rise.is_running():
+		_rise.kill()
+		lift = 0.0
+		pos = clear(pos)
+	_rise = null
+	arrived = true
+
+
+## Down the stairs into the crypt.
+func descend() -> void:
+	busy = true
+	var tw := create_tween().set_parallel()
+	tw.tween_property(self, "pos", BoneTavern.CRYPT_IN + Vector3(0.0, 0, 0.1), 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "lift", -1.15, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "pitch", -0.55, 0.3).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+
+
+## Back in the room behind a screen that opened: a step back from the door, the room in view.
+func step_back(id: String) -> void:
+	if id == "play":   # (the way down asked something first: back at its top)
+		lift = 0.0
+		pitch = -0.1
+		pos = BoneTavern.CRYPT_IN + Vector3(0.1, 0, 1.75)
+		busy = false
+		return
+	if not id in ["armory", "heroes", "modes", "mirror", "tally"]:
+		return
+	var s: Dictionary = _spots.get(id, {})
+	if s.is_empty():
+		return
+	if id == "armory" or id == "heroes":   # (back in the middle of the room, both doors in view)
+		pos = clear(Vector3(0.45 if id == "heroes" else 0.75, 0, 0.6))
+		yaw = 0.16 if id == "armory" else -0.12
+		pitch = 0.0
+		return
+	var away: Vector3 = (s.stand - s.at) * Vector3(1, 0, 1)
+	pos = clear((s.stand as Vector3) + away.normalized() * 0.8 + Vector3(-signf(s.stand.x) * 0.5, 0, 0))
+	var d: Vector3 = s.at - pos
+	yaw = atan2(-d.x, -d.z) * 0.7
+	pitch = -0.03
+
+
+# ---------------------------------------------------------------- the hero you are
+
+## The hero stands behind the mirror's frame as its reflection of where you stand.
+func _reflect() -> void:
+	if hero == null or not is_instance_valid(hero):
+		return
+	var glass := BoneTavern.HALF_W
+	var x := clampf(glass * 2.0 - pos.x, glass + 0.55, glass + 2.0)
+	# (as deep behind the glass as you stand before it, right across from you: from the side
+	# the wall hides it, as it would)
+	hero.global_position = room.to_global(Vector3(x, 0, pos.z))
+	hero.rotation.y = -yaw
+	hero.set("in_mirror", true)
+	hero.set("tavern_walk", (pad.stick.length() > 0.15 or busy) and pos.x > 2.5 and not Game.hud.covers_world())
+
+
+## The hero's own arms, held low at the bottom of the view.
+func _carry() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or hero == null or not is_instance_valid(hero) or hero.get("visual") == null:
+		return
+	var v: Node = hero.get("visual")
+	if _hands_for != v or not is_instance_valid(_hands):
+		_hands_for = v
+		if is_instance_valid(_hands):
+			_hands.queue_free()
+		_hands = Node3D.new()
+		_hands.name = "TavernHands"
+		cam.add_child(_hands)
+		var hold: Dictionary = HOLD.get(str(hero.get("hero_id")), HOLD.knight)
+		for side: String in ["r", "l"]:
+			var h: Array = hold.get(side, [])
+			if h.is_empty():
+				continue
+			for b in v.find_children("*", "BoneAttachment3D", true, false):
+				if str((b as BoneAttachment3D).bone_name) != "handslot." + side:
+					continue
+				for c in b.get_children():
+					if c is Node3D and (c as Node3D).visible:
+						var n := Node3D.new()
+						_hands.add_child(n)
+						n.position = h[0]
+						n.rotation = h[1]
+						n.scale = Vector3.ONE * float(h[2])
+						n.add_child(c.duplicate(0))
+		if hold.has("arm"):
+			_arm(hold.arm)
+	_hands.visible = lift > -0.4 and not Game.hud.covers_world() and Game.state == Game.State.TITLE
+	var sway := 0.013 * _bob_k
+	# (they sink out of the way while something is looked at)
+	_rest = move_toward(_rest, 1.0 if faced != "" else 0.0, get_process_delta_time() * 3.0)
+	_hands.position = Vector3(sin(_bob) * sway, absf(cos(_bob)) * sway - 0.55 * smoothstep(0.0, 1.0, _rest), 0)
+
+
+## A gloved fist and a sleeve down out of the view, for what would hang in the air without
+## them: [fist, elbow, glove, sleeve].
+func _arm(a: Array) -> void:
+	var fist := SphereMesh.new()
+	fist.radius = 0.05
+	fist.height = 0.095
+	fist.radial_segments = 14
+	fist.rings = 8
+	var d: Vector3 = a[1] - a[0]
+	var sleeve := CylinderMesh.new()
+	sleeve.top_radius = 0.05
+	sleeve.bottom_radius = 0.085
+	sleeve.height = d.length() - 0.05
+	sleeve.radial_segments = 14
+	var cuff := CylinderMesh.new()
+	cuff.top_radius = 0.056
+	cuff.bottom_radius = 0.062
+	cuff.height = 0.05
+	cuff.radial_segments = 14
+	var up := -d.normalized()
+	var turned := Basis(Quaternion(Vector3.UP, up))
+	for p: Array in [[fist, a[0], a[2]], [cuff, a[0] + d.normalized() * 0.075, (a[2] as Color).darkened(0.3)], [sleeve, a[0] + d * 0.5 + d.normalized() * 0.05, a[3]]]:
+		for rim in [true, false]:   # (an ink line round it, like the heroes' own)
+			var mi := MeshInstance3D.new()
+			mi.mesh = p[0]
+			if rim:
+				var ink := StandardMaterial3D.new()
+				ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				ink.albedo_color = Color(0.03, 0.02, 0.03)
+				ink.cull_mode = BaseMaterial3D.CULL_FRONT
+				ink.grow = true
+				ink.grow_amount = 0.006
+				mi.material_override = ink
+			else:
+				mi.material_override = U.mat(p[2], 0.8)
+			mi.transform = Transform3D(turned, p[1])
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_hands.add_child(mi)
+
+
+## How each hero's arms are held: where, turned how, how big ("r" and "l" hand).
+const HOLD := {
+	"knight": {"r": [Vector3(0.31, -0.62, -0.8), Vector3(-0.55, 0.6, 0.12), 0.22], "l": [Vector3(-0.27, -0.66, -0.8), Vector3(-0.2, 2.9, -0.1), 0.3]},
+	"rogue": {"r": [Vector3(0.17, -0.37, -0.8), Vector3(0, PI * 0.5 + 0.14, 0.1), 0.24], "l": [],
+		"arm": [Vector3(0.185, -0.43, -0.68), Vector3(0.36, -0.86, -0.5), Color(0.42, 0.25, 0.14), Color(0.2, 0.3, 0.55)]},
+	"barbarian": {"r": [Vector3(0.32, -0.62, -0.8), Vector3(-0.45, 0.6, 0.12), 0.21], "l": [Vector3(-0.32, -0.66, -0.8), Vector3(-0.45, -0.6, -0.12), 0.21]},
+	"mage": {"r": [Vector3(0.25, -0.5, -0.8), Vector3(-0.3, 0.4, 0.1), 0.24], "l": []},
+	"warden": {"r": [Vector3(0.21, -0.41, -0.8), Vector3(-0.1, 0.35, 0.12), 0.32], "l": [],
+		"arm": [Vector3(0.235, -0.345, -0.86), Vector3(0.52, -0.85, -0.98), Color(0.45, 0.3, 0.17), Color(0.13, 0.42, 0.33)]},
+}
