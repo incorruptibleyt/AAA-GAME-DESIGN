@@ -26,7 +26,7 @@ const HEAD_FILE := {"K": "", "L": "lich", "C": "cinder_colossus", "S": "sporemot
 	"T": "tidecaller", "M": "crystal_tyrant", "B": "archivist", "F": "forgemaster", "A": "star_eater",
 	"Q": "blood_queen", "Y": "krampus"}
 ## Each head's size on its plaque, by eye (the sculpts' heads differ a lot in size).
-const HEAD_SIZE := {"K": 0.56, "C": 0.48, "S": 0.46, "M": 0.46, "F": 0.42, "Y": 0.5}
+const HEAD_SIZE := {"K": 0.56, "C": 0.48, "S": 0.38, "M": 0.46, "F": 0.42, "Y": 0.5}
 const HEAD_DEFAULT := 0.52
 const HEAD_REACH := 0.36   # (the lower row: the name plate of the shield above starts at about 0.4)
 const FLAG_BEATEN := 1
@@ -66,7 +66,8 @@ var _keeper: Node3D   # the skeleton barkeep
 var _cat: Node3D
 var _cat_body: Node3D
 var _cat_head: Node3D
-var _cat_ears: Array[Node3D] = []
+var _cat_tail: Node3D
+var _cat_eyes: Node3D
 var _cat_awake := 0.0   # (seconds left awake after a tap)
 var _next_z := 2.0
 var _flare := 0.0   # (the fire, tapped: 1 and dying down)
@@ -2011,63 +2012,37 @@ func guest_pos(id: String) -> Vector3:
 	return Vector3.INF
 
 
-## A ginger cat asleep curled up by the hearth: round shapes like the rest of the room's
-## people, its side rising and falling, a "z" drifting up now and then.
+const CAT := "res://art/original/tavern/tavern_cat.glb"
+## A ginger cat asleep on the mantel, its side rising and falling, a "z" drifting up now and then.
+## (BUILD 19zn, Jesse picked it from a side by side; critics: the old ball cat "reads as an
+## orange loaf") a sculpted ginger cat asleep on the mantel, one paw and its tail hanging over
+## the edge. Its parts turn on their own: Head (with Whiskers and the open eyes), Body, Tail.
 func _make_cat(at: Vector3) -> void:
 	_cat = Node3D.new()
 	_cat.name = "Cat"
 	_cat.position = at
-	_cat.rotation.y = 0.4
-	_cat.scale = Vector3.ONE * 1.6
+	_cat.scale = Vector3.ONE * 1.18
 	add_child(_cat)
-	var fur := U.mat(Color(0.9, 0.52, 0.2), 0.85)
-	var stripe := U.mat(Color(0.6, 0.3, 0.1), 0.85)
-	var pale := U.mat(Color(1.0, 0.88, 0.72), 0.85)
-	var ink := U.mat(Color(0.12, 0.07, 0.05), 0.6)
-	_cat_body = Node3D.new()
-	_cat.add_child(_cat_body)
-	_ball(_cat_body, Vector3(0.4, 0.22, 0.3), Vector3(0, 0.11, 0), fur)
-	for i in 3:
-		var sb := _ball(_cat_body, Vector3(0.06, 0.05, 0.26), Vector3(-0.12 + i * 0.1, 0.2, -0.01), stripe)
-		sb.rotation.y = 0.1 * (i - 1)
-	# the tail wrapped round its front
-	for i in 6:
-		var a := -2.2 + i * 0.5
-		var r := 0.035 - i * 0.003
-		_ball(_cat, Vector3(r, r, r) * 2.0, Vector3(cos(a) * 0.22, 0.04, -sin(a) * 0.17), stripe if i % 2 == 0 else fur)
-	_ball(_cat, Vector3(0.08, 0.05, 0.08), Vector3(0.13, 0.03, 0.13), pale)   # (its front paws)
-	_ball(_cat, Vector3(0.08, 0.05, 0.08), Vector3(0.21, 0.03, 0.09), pale)
-	_cat_head = Node3D.new()
-	_cat_head.position = Vector3(0.17, 0.12, 0.08)
-	_cat.add_child(_cat_head)
-	_ball(_cat_head, Vector3(0.18, 0.15, 0.16), Vector3.ZERO, fur)
-	_ball(_cat_head, Vector3(0.08, 0.05, 0.05), Vector3(0.0, -0.03, 0.07), pale)   # (its muzzle)
-	_ball(_cat_head, Vector3(0.02, 0.015, 0.015), Vector3(0.0, -0.01, 0.097), U.mat(Color(0.9, 0.45, 0.45), 0.6))
-	for sx in [-1.0, 1.0]:
-		var eye := MeshInstance3D.new()
-		var em := BoxMesh.new()
-		em.size = Vector3(0.035, 0.007, 0.005)
-		eye.mesh = em
-		eye.material_override = ink
-		eye.position = Vector3(sx * 0.04, 0.015, 0.078)
-		eye.name = "Eye"
-		_cat_head.add_child(eye)
-		var ear := Node3D.new()
-		ear.position = Vector3(sx * 0.05, 0.06, -0.005)
-		ear.rotation.z = -sx * 0.35
-		_cat_head.add_child(ear)
-		var cone := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.0
-		cm.bottom_radius = 0.035
-		cm.height = 0.07
-		cm.radial_segments = 4
-		cone.mesh = cm
-		cone.material_override = fur
-		cone.position = Vector3(0, 0.03, 0)
-		ear.add_child(cone)
-		_cat_ears.append(ear)
-	_cat_head.rotation = Vector3(0.25, 0.3, 0.15)   # (resting on its paws)
+	var model := (load(CAT) as PackedScene).instantiate() as Node3D
+	_cat.add_child(model)
+	_cat_body = model.find_child("Body", true, false)
+	_cat_head = model.find_child("Head", true, false)
+	_cat_tail = model.find_child("Tail", true, false)
+	_cat_eyes = model.find_child("EyesOpen", true, false)
+	for n: Node3D in [_cat_eyes, model.find_child("Whiskers", true, false)]:
+		n.get_parent().remove_child(n)
+		_cat_head.add_child(n)
+		n.position = Vector3.ZERO   # (all three turn about the same point)
+	_cat_eyes.visible = false
+	for g in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := g as MeshInstance3D
+		var m := (mi.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+		m.rim_enabled = true
+		m.rim = 0.25
+		m.rim_tint = 0.65
+		m.metallic_specular = 0.2
+		mi.set_surface_override_material(0, m)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _ball(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
@@ -2090,15 +2065,11 @@ func _cat_tick(delta: float) -> void:
 		return
 	var awake := _cat_awake > 0.0
 	_cat_awake = maxf(0.0, _cat_awake - delta)
-	_cat_body.scale = Vector3(1.0, 1.0 + 0.06 * sin(_t * 2.1), 1.0 + 0.03 * sin(_t * 2.1))
-	var want := Vector3(-0.35, 0.7, 0.0) if awake else Vector3(0.25, 0.3, 0.15)
+	_cat_body.scale = Vector3(1.0, 1.0 + 0.035 * sin(_t * 2.1), 1.0)
+	var want := Vector3(-0.22, -0.1, 0.0) if awake else Vector3(0.012 * sin(_t * 2.1), 0.0, 0.0)
 	_cat_head.rotation = _cat_head.rotation.lerp(want, 1.0 - exp(-8.0 * delta))
-	for e in _cat_head.get_children():
-		if e.name.begins_with("Eye"):
-			(e as Node3D).scale.y = lerpf((e as Node3D).scale.y, 2.6 if awake else 1.0, 1.0 - exp(-10.0 * delta))
-	for i in _cat_ears.size():
-		var tw := 0.25 * sin(_t * 18.0) if awake and fmod(_t, 1.6) < 0.25 else 0.0
-		_cat_ears[i].rotation.x = tw
+	_cat_eyes.visible = awake
+	_cat_tail.rotation.z = lerpf(_cat_tail.rotation.z, 0.2 * sin(_t * 4.5) if awake else 0.12 * sin(_t * 1.1), 1.0 - exp(-6.0 * delta))
 	if not awake:
 		_next_z -= delta
 		if _next_z <= 0.0:
