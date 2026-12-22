@@ -2202,10 +2202,12 @@ func say(who: String, head: Vector3, text: String) -> void:
 			var c2 := cam.unproject_position(centre)
 			var hh := body.y * 0.5 * px * ppm
 			var keep := _sign_rects(cam)
+			var face := Rect2()
 			if who != "hero" and Game.hero != null:
 				var hr := _head_rect(cam, Game.hero.global_position)
 				if hr.size.x > 0.0:
 					keep.append(hr)
+					face = hr
 			var b0 := Rect2(c2.x + shift * ppm - half, c2.y - hh, half * 2.0, hh * 2.0)
 			var tries: Array = [Vector2.ZERO]
 			for r: Rect2 in keep:
@@ -2217,7 +2219,7 @@ func say(who: String, head: Vector3, text: String) -> void:
 			var best_cost := INF
 			var reach := vp.y * 0.1   # (19zl: further and the bubble lost its speaker: then it stays, over the least)
 			for t: Vector2 in tries:
-				if t.length() > reach:
+				if t.length() > reach * 2.2:
 					continue
 				var b := Rect2(b0.position + t, b0.size)
 				if b.position.x < margin - 0.5 or b.end.x > vp.x - margin + 0.5 or b.position.y < vp.y * 0.12 - 0.5:
@@ -2225,7 +2227,13 @@ func say(who: String, head: Vector3, text: String) -> void:
 				var over := 0.0
 				for r: Rect2 in keep:
 					over += b.intersection(r).get_area()
-				var cost := over * 100.0 + absf(t.x) * 1.6 + absf(t.y)   # (up keeps the tail on its speaker better than far sideways)
+				var cost := over * 100.0 + absf(t.x) * 1.6 + absf(t.y)
+				# (19zm: further than that only to leave the hero's face clear: "hides half of Wren's face")
+				if t.length() > reach:
+					cost += 1e8
+				if face.has_area() and b.intersection(face).get_area() > face.get_area() * 0.04:
+					cost += 1e9
+				# (up keeps the tail on its speaker better than far sideways)
 				if cost < best_cost:
 					best_cost = cost
 					best = t
