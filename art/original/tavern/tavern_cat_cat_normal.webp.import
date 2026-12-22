@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://db0ammvpcge7v"
-path.s3tc="res://.godot/imported/sporemother_texture_metallic-texture_roughness.webp-2c41dcd549a4418f304ccbd6dac60a3b.s3tc.ctex"
-path.etc2="res://.godot/imported/sporemother_texture_metallic-texture_roughness.webp-2c41dcd549a4418f304ccbd6dac60a3b.etc2.ctex"
+uid="uid://beeqptynvt7gf"
+path.s3tc="res://.godot/imported/tavern_cat_cat_normal.webp-e3cee779cdb45bccc7ba77de33135a2b.s3tc.ctex"
+path.etc2="res://.godot/imported/tavern_cat_cat_normal.webp-e3cee779cdb45bccc7ba77de33135a2b.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "8c9d2f4acc658c24fd39af465df4f620"
+"md5": "ad9235deb53f20c281ed3cbc739834cc"
 }
 
 [deps]
 
-source_file="res://art/original/foes/sporemother_texture_metallic-texture_roughness.webp"
-dest_files=["res://.godot/imported/sporemother_texture_metallic-texture_roughness.webp-2c41dcd549a4418f304ccbd6dac60a3b.s3tc.ctex", "res://.godot/imported/sporemother_texture_metallic-texture_roughness.webp-2c41dcd549a4418f304ccbd6dac60a3b.etc2.ctex"]
+source_file="res://art/original/tavern/tavern_cat_cat_normal.webp"
+dest_files=["res://.godot/imported/tavern_cat_cat_normal.webp-e3cee779cdb45bccc7ba77de33135a2b.s3tc.ctex", "res://.godot/imported/tavern_cat_cat_normal.webp-e3cee779cdb45bccc7ba77de33135a2b.etc2.ctex"]
 
 [params]
 
@@ -26,7 +26,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
