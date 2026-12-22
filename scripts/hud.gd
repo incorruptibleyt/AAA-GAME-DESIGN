@@ -3405,6 +3405,17 @@ var _note_keep := ""
 
 ## (19zs: "Empty plaque: beat Krampus" stayed up while the cat, the barkeep and the fire
 ## answered) the next tap in the room ends a note early.
+## The NEXT line and the hero's name, away while they climb out of the trapdoor through them.
+func title_words(on: bool) -> void:
+	for c: CanvasItem in [_title_goal, _title_hero, _goal_chip]:
+		if c == null:
+			continue
+		if on:
+			c.create_tween().tween_property(c, "self_modulate:a", 1.0, 0.3)
+		else:
+			c.self_modulate.a = 0.0
+
+
 func end_title_note() -> void:
 	if _note_until <= 0.0 or _title_goal == null:
 		return
@@ -4294,7 +4305,7 @@ func _guarded(b: Button, sig: Signal) -> void:
 		return
 	b.set_meta("armed", [b.text, b.get_theme_font_size("font_size")])
 	if tavern_on and b == _title_play:
-		title_note("Tap NEW RUN again to give up your saved run", 3.0)
+		title_note("Tap the red sign again to give up your saved run", 3.0)
 	b.text = "Tap again: new run"
 	b.add_theme_font_size_override("font_size", 20)
 	get_tree().create_timer(3.0, true, false, true).timeout.connect(_disarm.bind(b))

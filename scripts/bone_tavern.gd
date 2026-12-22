@@ -51,6 +51,8 @@ var _candles: Array[OmniLight3D] = []
 var _window_mat: ShaderMaterial
 var _crypt_light: OmniLight3D
 var _crypt: Node3D
+var _sign_mats := {}   # sculpt part -> its material
+var _lamp_mat: StandardMaterial3D   # (the lantern on the trapdoor's lid)
 var _floor_parts: Array[MeshInstance3D] = []
 var _hole_set := false
 var _hole_size := Vector2(HOLE_W, HOLE_D)
@@ -620,63 +622,56 @@ func _sky() -> void:
 ## The way down: a hole in the floor with steps going down into a cold glow, a chain on two
 ## posts round its near side. It is put just in front of the PLAY sign (place_props), so the
 ## room's own crypt door is where the PLAY button always was.
-const HOLE_W := 1.3
-const HOLE_D := 1.3
+const HOLE_W := 1.02
+const HOLE_D := 0.84
 
 func _trapdoor() -> void:
 	_crypt = Node3D.new()
 	_crypt.name = "Crypt"
 	add_child(_crypt)
-	var dark := _mat("darkstone")
 	var w := HOLE_W
 	var d := HOLE_D
-	_hbox(_crypt, Vector3(w, 2.2, 0.12), Vector3(0, -1.1, -d * 0.5 + 0.06), dark)
-	_hbox(_crypt, Vector3(w, 2.2, 0.12), Vector3(0, -1.1, d * 0.5 - 0.06), dark)
-	_hbox(_crypt, Vector3(0.12, 2.2, d), Vector3(-w * 0.5 + 0.06, -1.1, 0), dark)
-	_hbox(_crypt, Vector3(0.12, 2.2, d), Vector3(w * 0.5 - 0.06, -1.1, 0), dark)
-	_hbox(_crypt, Vector3(w, 0.1, d), Vector3(0, -2.2, 0), U.mat(Color(0.01, 0.015, 0.02), 1.0))
-	# steps going down, away from the camera, under the PLAY sign
-	for i in 6:
-		_hbox(_crypt, Vector3(w - 0.24, 0.24, 0.24), Vector3(0, -0.14 - 0.24 * i, d * 0.5 - 0.24 - 0.2 * i), _mat("stone"))
-	var oak := _mat("beam")
-	_hbox(_crypt, Vector3(w + 0.24, 0.06, 0.12), Vector3(0, 0.02, -d * 0.5 - 0.06), oak)
-	_hbox(_crypt, Vector3(w + 0.24, 0.06, 0.12), Vector3(0, 0.02, d * 0.5 + 0.06), oak)
-	_hbox(_crypt, Vector3(0.12, 0.06, d), Vector3(-w * 0.5 - 0.06, 0.02, 0), oak)
-	_hbox(_crypt, Vector3(0.12, 0.06, d), Vector3(w * 0.5 + 0.06, 0.02, 0), oak)
-	# (five critics on 19w: "the trapdoor is a cyan smear hidden behind the signs": it opens in
-	# front of the main sign now, its plank lid thrown back flat on the floor beside it, iron
-	# straps and ring up, and its cold light rises onto the sign's face)
-	var lid := Node3D.new()
-	lid.position = Vector3(-w * 0.5 - 0.06, 0.05, 0)
-	lid.rotation.z = PI * 0.95
-	_crypt.add_child(lid)
-	_hbox(lid, Vector3(w, 0.07, d), Vector3(w * 0.5, 0, 0), _mat("door"))
-	var strap := U.mat(Color(0.3, 0.28, 0.27), 0.45)
-	for zz in [-d * 0.28, d * 0.28]:
-		_hbox(lid, Vector3(w * 0.96, 0.03, 0.08), Vector3(w * 0.5, -0.05, zz), strap)
-	var ring := MeshInstance3D.new()
-	var rt := TorusMesh.new()
-	rt.inner_radius = 0.07
-	rt.outer_radius = 0.1
-	ring.mesh = rt
-	ring.material_override = strap
-	ring.position = Vector3(w * 0.82, -0.07, 0)
-	lid.add_child(ring)
+	# (19zt, six of 20 critics on 19zs: "PLAY's sign and trapdoor are the plainest things in the
+	# room"; "a shallow brick box, no stairs") all sculpted: a rim of old flagstones, worn steps
+	# going down from the right into the crypt's cold light, seen from their side so that they
+	# read as stairs, and the lid thrown back on its hinges with a lantern stood on it
+	_loose(_crypt, "stairs", "stairs", _sheet("stairs", false))
+	var own := _sheet("play", true, 0.34)
+	_loose(_crypt, "play", "rim", own)
+	var lid := Vector3(-w * 0.5 - 0.1, 0.02, 0)
+	_loose(_crypt, "play", "lid", own, lid)
+	var lamp := lid + Vector3(-0.83, 0.086, 0.2)
+	_loose(_crypt, "play", "lantern", own, lamp, 0.5)
+	_lamp_mat = _sheet("stairs", false)
+	_loose(_crypt, "stairs", "glass", _lamp_mat, lamp, 0.5)
+	# (its glow is two soft discs, not a light: the floor and signs take only their nearest few)
+	for g: Array in [[Vector2(0.62, 0.62), lamp + Vector3(0, 0.125, 0.09), 0.0, 0.42], [Vector2(1.5, 1.2), lamp + Vector3(0.12, 0.03, 0.05), -PI * 0.5, 0.3]]:
+		var disc := MeshInstance3D.new()
+		var dq := QuadMesh.new()
+		dq.size = g[0]
+		disc.mesh = dq
+		var dm := U.unlit(Color(1.0, 0.62, 0.24, g[3]), U.soft_circle()).duplicate() as StandardMaterial3D
+		dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		disc.material_override = dm
+		disc.position = g[1]
+		disc.rotation.x = g[2]
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_crypt.add_child(disc)
 	_crypt_light = OmniLight3D.new()
 	_crypt_light.light_color = Color(0.25, 0.85, 0.9)
-	_crypt_light.light_energy = 2.4
-	_crypt_light.omni_range = 3.4
+	_crypt_light.light_energy = 1.0   # (19zt: 2.4 over 3.4 m turned the oak signs olive)
+	_crypt_light.omni_range = 2.0
 	_crypt_light.shadow_enabled = false
 	_crypt_light.position = Vector3(0, 0.15, 0.2)
 	_crypt.add_child(_crypt_light)
 	var glow := MeshInstance3D.new()
 	var gq := PlaneMesh.new()
-	gq.size = Vector2(w, d)
+	gq.size = Vector2(w * 0.8, d * 0.9)
 	glow.mesh = gq
-	var gm := U.unlit(Color(0.25, 0.9, 0.95, 0.9), U.soft_circle()).duplicate() as StandardMaterial3D
+	var gm := U.unlit(Color(0.25, 0.9, 0.95, 0.5), U.soft_circle()).duplicate() as StandardMaterial3D
 	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glow.material_override = gm
-	glow.position = Vector3(0, -1.2, -0.1)
+	glow.position = Vector3(-w * 0.28, -0.42, -0.05)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_crypt.add_child(glow)
 	# cold motes drifting up out of it, so the way down shows over the PLAY sign
@@ -762,6 +757,15 @@ func _chain(a: Vector3, b: Vector3, sag: float) -> void:
 const SCULPTS := "res://art/original/tavern/%s"
 static var _sculpts := {}   # file -> {part -> Mesh}
 var _forge_mat: StandardMaterial3D   # (the Armory's room: its light breathes with the forge)
+
+## A sculpt's part that is not merged by `_batch` (it moves).
+func _loose(parent: Node3D, file: String, part: String, mat: Material, at := Vector3.ZERO, turn := 0.0) -> MeshInstance3D:
+	_piece(parent, file, part, mat, at, turn)
+	var mi := parent.get_child(-1) as MeshInstance3D
+	mi.remove_meta("batch")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
 
 func _piece(parent: Node3D, file: String, part: String, mat: Material, at := Vector3.ZERO, turn := 0.0) -> void:
 	if not _sculpts.has(file):
@@ -1310,14 +1314,16 @@ func _process(delta: float) -> void:
 		if is_instance_valid(c):
 			c.light_energy = (0.9 if c.omni_range < 3.0 else 1.2) * (0.92 + 0.08 * sin(_t * (7.0 + i) + i * 1.7))
 	if _crypt_light:
-		_crypt_light.light_energy = 2.2 * (0.8 + 0.2 * sin(_t * 1.6))
+		_crypt_light.light_energy = 1.0 * (0.8 + 0.2 * sin(_t * 1.6))
 	_cat_tick(delta)
 	_keeper_tick(delta)
 	_guest_tick(delta)
 	_feat_tick(delta)
-	for id: String in ["play", "continue"]:
-		if _signs.has(id) and SIGN_GLOW.has(_signs[id].look):
-			(_signs[id].rim_mat as StandardMaterial3D).emission_energy_multiplier = 0.7 + 0.55 * (0.5 + 0.5 * sin(_t * 3.0))
+	if _sign_mats.has("main"):   # (PLAY and CONTINUE breathe)
+		(_sign_mats.main as StandardMaterial3D).emission_energy_multiplier = SIGN_OWN.main + 0.16 * (0.5 + 0.5 * sin(_t * 3.0))
+	if _lamp_mat:
+		var lk := 0.94 + 0.05 * sin(_t * 8.3) + 0.03 * sin(_t * 19.0)
+		_lamp_mat.albedo_color = Color(lk, lk, lk)
 
 
 # ---------------------------------------------------------------- life (five critics on 19w:
@@ -2108,11 +2114,11 @@ func _cat_tick(delta: float) -> void:
 		_next_z -= delta
 		if _next_z <= 0.0:
 			_next_z = randf_range(2.6, 4.0)
-			_float_word(_cat_head.global_position + Vector3(-0.28, 0.2, 0), "z", Color(0.85, 0.9, 1.0), 0.004, 1.6)
+			_float_word(_cat_head.global_position + Vector3(-0.28, 0.2, 0), "z", Color(0.85, 0.9, 1.0), 0.0036, 1.6, 0.26)   # (0.26: it fades under the trophies' names; it sat on FORGEMASTER)
 
 
 ## A word drifting up and fading out (the cat's z, a pop of the fire).
-func _float_word(at: Vector3, text: String, col: Color, px: float, life: float) -> void:
+func _float_word(at: Vector3, text: String, col: Color, px: float, life: float, rise := 0.55) -> void:
 	var l := Label3D.new()
 	l.text = text
 	l.font = _font
@@ -2126,7 +2132,7 @@ func _float_word(at: Vector3, text: String, col: Color, px: float, life: float) 
 	add_child(l)
 	l.global_position = at
 	var tw := l.create_tween().set_parallel()
-	tw.tween_property(l, "global_position", at + Vector3(0.15, 0.55, 0), life)
+	tw.tween_property(l, "global_position", at + Vector3(0.15, rise, 0), life)
 	tw.tween_property(l, "modulate:a", 0.0, life).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(l.queue_free)
 
@@ -2495,19 +2501,15 @@ func door_spot(id: String) -> Vector3:
 ## tall and wide as the button. The trapdoor opens in front of PLAY.
 ## (19zr, critics: "too much competing") only the way down is bright: PLAY and CONTINUE share
 ## the green; the small signs are plain dark oak, told apart by their words' colour (SMALL_INK).
-const SIGN_LOOKS := {
-	"play": [Color(0.18, 0.5, 0.16), Color(0.09, 0.3, 0.08), Color(0.55, 1.0, 0.45)],
-	"continue": [Color(0.18, 0.5, 0.16), Color(0.09, 0.3, 0.08), Color(0.55, 1.0, 0.45)],
-	"quick": [Color(0.6, 0.41, 0.235), Color(0.36, 0.235, 0.13), Color(0.62, 0.46, 0.28)],
-	"start": [Color(0.6, 0.41, 0.235), Color(0.36, 0.235, 0.13), Color(0.62, 0.46, 0.28)],
-	"pass": [Color(0.6, 0.41, 0.235), Color(0.36, 0.235, 0.13), Color(0.9, 0.66, 0.3)],
-	"plain": [Color(0.6, 0.41, 0.235), Color(0.36, 0.235, 0.13), Color(0.62, 0.46, 0.28)],   # (NEW RUN beside CONTINUE)
-	"armed": [Color(0.66, 0.14, 0.1), Color(0.38, 0.06, 0.04), Color(1.0, 0.45, 0.35)],   # (its second tap)
-}
+## (19zt) each look is a sculpt (sheet "play"): the big green boards hung between two posts, or
+## two oak boards on a stake, painted red for NEW RUN's second tap.
+const SIGN_LOOKS := {"play": "main", "continue": "main", "quick": "side", "start": "side", "pass": "side", "plain": "side", "armed": "side_red"}
+const SIGN_SIZE := {"main": Vector2(2.05, 0.78), "side": Vector2(0.7, 0.64), "side_red": Vector2(0.7, 0.64)}   # (as sculpted)
+const SIGN_OWN := {"main": 0.5, "side": 0.72, "side_red": 0.72}   # (their own light: the front of the room is dark)
+const SIGN_FACE := {"main": 0.08, "side": 0.1, "side_red": 0.1}   # (where the words stand, in front of the boards)
 # (19zs, four critics on build 934: "QUICK is dull lilac on brown, CRYPT PASS dim yellow on
 # brown": lighter boards, cream words on all, gold on the Pass)
 const SMALL_INK := {"pass": Color(1.0, 0.88, 0.5)}
-const SIGN_GLOW := {"play": 0.6, "continue": 0.6, "armed": 0.6}   # (the rest: a faint edge)
 
 func place_props(cam: Camera3D, props: Array, hatch := Rect2()) -> void:
 	var seen := {}
@@ -2619,47 +2621,9 @@ func _make_sign(id: String) -> Dictionary:
 	var node := Node3D.new()
 	node.name = "Sign_" + id
 	add_child(node)
-	var look: Array = SIGN_LOOKS[id]
-	var paint := ShaderMaterial.new()
-	paint.shader = _shader_surface
-	_paint(paint, 0, look[0], look[1], 1.0, 0.16)
-	paint.set_shader_parameter("lit", 0.9)
 	var board := MeshInstance3D.new()
-	board.mesh = BoxMesh.new()
-	board.material_override = paint
+	board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(board)
-	# a glowing rim (it breathes on PLAY and CONTINUE) and the oak legs it stands on
-	var rim := MeshInstance3D.new()
-	rim.mesh = BoxMesh.new()
-	var rm := StandardMaterial3D.new()
-	rm.albedo_color = (look[2] as Color).darkened(0.3)
-	rm.emission_enabled = true
-	rm.emission = look[2]
-	rm.emission_energy_multiplier = SIGN_GLOW.get(id, 0.4)
-	rim.material_override = rm
-	node.add_child(rim)
-	# (Dec 21 "they still read as wooden buttons": an oak cap along the top, iron plates on its
-	# corners, nail heads, and a slight lean, as a board knocked together and stood up)
-	var cap := MeshInstance3D.new()
-	cap.mesh = BoxMesh.new()
-	cap.material_override = _mat("table")
-	node.add_child(cap)
-	# (five critics on 19w: "flat pure-black squares, placeholders": hammered brass, lit)
-	var iron := U.mat(Color(0.62, 0.46, 0.24), 0.38, 0.25)
-	var corners: Array[MeshInstance3D] = []
-	for i in 4:
-		var c := MeshInstance3D.new()
-		c.mesh = BoxMesh.new()
-		c.material_override = iron
-		node.add_child(c)
-		corners.append(c)
-	var legs: Array[MeshInstance3D] = []
-	for i in 2:
-		var lg := MeshInstance3D.new()
-		lg.mesh = BoxMesh.new()
-		lg.material_override = _mat("beam")
-		node.add_child(lg)
-		legs.append(lg)
 	var l := Label3D.new()
 	l.font = _font
 	l.font_size = 64
@@ -2679,16 +2643,6 @@ func _make_sign(id: String) -> Dictionary:
 	node.add_child(sub)
 	var tag := _tag_label()
 	node.add_child(tag)
-	var halo: MeshInstance3D = null
-	if false:   # (Dec 21: the halo was for the sign as the lid; the trapdoor shows itself now)
-		# (it is the trapdoor's lid, thrown up: the crypt's cold light rises round it)
-		halo = MeshInstance3D.new()
-		halo.mesh = QuadMesh.new()
-		var hm := U.unlit(Color(0.25, 0.85, 0.9, 0.75), U.soft_circle()).duplicate() as StandardMaterial3D
-		hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		halo.material_override = hm
-		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.add_child(halo)
 	if id == "play" and _arrow == null:
 		_arrow = MeshInstance3D.new()
 		var cm := CylinderMesh.new()
@@ -2701,25 +2655,24 @@ func _make_sign(id: String) -> Dictionary:
 		_arrow.material_override = U.mat(Color(1.0, 0.85, 0.3), 0.4, 2.0)
 		_arrow.visible = false
 		add_child(_arrow)
-	var sg := {"node": node, "board": board, "rim": rim, "rim_mat": rm, "paint": paint, "look": id, "legs": legs, "label": l, "sub": sub, "tag": tag,
-			"cap": cap, "corners": corners, "lean": [0.025, -0.02, 0.03, -0.025, 0.018][_signs.size() % 5],
-			"foot": Vector3.ZERO, "top": Vector3.ZERO, "size": Vector2.ZERO}
-	if halo != null:
-		sg["halo"] = halo
-	return sg
+	return {"node": node, "board": board, "look": "", "label": l, "sub": sub, "tag": tag, "lean": [0.012, -0.02, 0.03, -0.025, 0.018][_signs.size() % 5],
+			"foot": Vector3.ZERO, "size": Vector2.ZERO}
 
 
-## A sign's paint (SIGN_LOOKS key): NEW RUN turns plain oak beside CONTINUE, red when armed.
+## A sign's look (SIGN_LOOKS key): NEW RUN turns plain oak beside CONTINUE, red when armed.
 func _sign_look(sg: Dictionary, key: String) -> void:
 	if not SIGN_LOOKS.has(key) or sg.look == key:
 		return
 	sg.look = key
-	var look: Array = SIGN_LOOKS[key]
-	_paint(sg.paint as ShaderMaterial, 0, look[0], look[1], 1.0, 0.16)
-	var rm: StandardMaterial3D = sg.rim_mat
-	rm.albedo_color = (look[2] as Color).darkened(0.3)
-	rm.emission = look[2]
-	rm.emission_energy_multiplier = SIGN_GLOW.get(key, 0.4)
+	var part: String = SIGN_LOOKS[key]
+	if not _sign_mats.has(part):
+		_sign_mats[part] = _sheet("play", true, SIGN_OWN[part])
+	var board: MeshInstance3D = sg.board
+	var src := _loose(sg.node, "play", part, _sign_mats[part])
+	board.mesh = src.mesh
+	board.material_override = _sign_mats[part]
+	src.free()
+	sg.size = Vector2.ZERO   # (fitted again)
 
 
 ## Puts a sign over its button's place on the screen; false when the floor isn't under it.
@@ -2744,26 +2697,12 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	var node: Node3D = sg.node
 	node.transform = Transform3D(Basis(Vector3.BACK, float(sg.lean)), foot + Vector3(0, h * 0.5 + h * 0.03, 0))
 	sg.foot = foot
-	sg.top = foot + Vector3(0, h, 0)
 	if (sg.size as Vector2).distance_to(Vector2(w, h)) > 0.01:
 		sg.size = Vector2(w, h)
-		(sg.board.mesh as BoxMesh).size = Vector3(w - 0.06, h - 0.06, 0.14)
-		(sg.rim.mesh as BoxMesh).size = Vector3(w, h, 0.08)
-		sg.rim.position = Vector3(0, 0, -0.04)
-		(sg.cap.mesh as BoxMesh).size = Vector3(w + 0.08, minf(0.07, h * 0.1), 0.14)
-		sg.cap.position = Vector3(0, h * 0.5, 0.0)
-		var plate := minf(0.08, minf(w, h) * 0.1)
-		for i in 4:
-			var c: MeshInstance3D = sg.corners[i]
-			(c.mesh as BoxMesh).size = Vector3(plate, plate, 0.03)
-			c.position = Vector3((w * 0.5 - plate * 0.5 - 0.02) * (-1.0 if i % 2 == 0 else 1.0), (h * 0.5 - plate * 0.5 - 0.02) * (1.0 if i < 2 else -1.0) - (0.06 if i < 2 else 0.0), 0.075)
-		for i in 2:
-			var lg: MeshInstance3D = sg.legs[i]
-			(lg.mesh as BoxMesh).size = Vector3(0.1, h * 1.04, 0.1)
-			lg.position = Vector3((-0.5 if i == 0 else 0.5) * (w - 0.2), -h * 0.02, -0.1)
-		if sg.has("halo"):
-			(sg.halo.mesh as QuadMesh).size = Vector2(w * 1.8, h * 1.6)
-			sg.halo.position = Vector3(0, h * 0.35, -0.4)   # (not up over the sign above it, which it tinted)
+		var made: Vector2 = SIGN_SIZE[SIGN_LOOKS[sg.look]]
+		sg.board.scale = Vector3(w / made.x, h / made.y, 1.0)
+		sg.board.position = Vector3(0, -h * 0.53, 0)
+	var face: float = SIGN_FACE[SIGN_LOOKS[sg.look]]
 	# the words, as big as fit
 	var text: String = p.text
 	var sub: String = p.sub
@@ -2778,12 +2717,12 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	var l: Label3D = sg.label
 	l.text = text
 	l.pixel_size = ps
-	l.position = Vector3(0, h * 0.1 if sub != "" else (-h * 0.04 if lines.size() > 1 else 0.0), 0.08)
+	l.position = Vector3(0, h * 0.12 if sub != "" else 0.0, face)
 	var sl: Label3D = sg.sub
 	sl.text = sub
 	sl.visible = sub != ""
 	sl.pixel_size = minf(maxf(ps * 0.8, h * 0.36 / 74.0), (w * 0.84) / (30.0 * maxf(1.0, sub.length())))   # (19zg: was ps * 0.62, "Tap again" too small to read under a long main line; 19zl: 0.26 -> 0.36, still "tiny")
-	sl.position = Vector3(0, -h * 0.3, 0.08)
+	sl.position = Vector3(0, -h * 0.27, face)
 	var tg: Label3D = sg.tag
 	tg.text = p.tag
 	tg.visible = p.tag != ""
@@ -2862,9 +2801,10 @@ func climb_path() -> PackedVector3Array:
 	if _crypt == null or not _crypt.visible:
 		return out
 	var c := _crypt.position
-	var hd := _hole_size.y * 0.5
-	out.append(to_global(c + Vector3(0, -1.1, -hd * 0.7)))
-	out.append(to_global(c + Vector3(0, 0, hd * 0.1)))
+	var hw := _hole_size.x * 0.5
+	# (19zt: the steps come up from the left to the right)
+	out.append(to_global(c + Vector3(-hw * 0.7, -1.1, 0)))
+	out.append(to_global(c + Vector3(hw * 0.55, 0, 0)))
 	return out
 
 

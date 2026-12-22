@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zs"
+const BUILD := "2026-12-19zt"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2357,8 +2357,9 @@ func _tavern_arrive() -> void:
 		return
 	var hop := _tavern.hop_height()
 	_tavern_walking = true
+	hud.title_words(false)   # (19zt: he rose through the NEXT line and his name)
 	hero.global_position = path[0]
-	hero.rotation.y = PI
+	hero.rotation.y = PI * 1.2   # (up the steps to the right, half facing us)
 	hero.tavern_walk = true
 	var face := PI + LOBBY_TURN
 	# up the steps, facing us
@@ -2376,11 +2377,12 @@ func _tavern_arrive() -> void:
 		var p := from.lerp(home, k)
 		p.y = home.y + hop * 4.0 * k * (1.0 - k)
 		hero.global_position = p
-		hero.rotation.y = lerp_angle(PI, face, k)
+		hero.rotation.y = lerp_angle(PI * 1.2, face, k)
 	if is_instance_valid(hero):
 		hero.tavern_walk = false
 		if state == State.TITLE:
 			hero.global_position = home
+	hud.title_words(true)
 	_tavern_walking = false
 
 
