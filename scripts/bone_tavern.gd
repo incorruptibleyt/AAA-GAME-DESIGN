@@ -14,6 +14,10 @@ extends Node3D
 ## Built round the hero's title spot (its origin), freed when a run starts (its sculpted heads
 ## hold textures a cheap phone needs in the crypt), built again back at the title.
 
+## (19zu, 14 of 20 critics on build 935: "the hero hides the hearth; the fire's flare barely
+## shows") the hero stands a step right of the room's middle, which the camera still looks at.
+const HERO_AT := Vector3(0.40, 0, 0)
+const EYE_X := 0.0
 const BACK := -5.0      # the back wall (the hero stands at the origin, the camera looks at -z)
 const HALF_W := 6.2     # the side walls
 const FRONT := 10.0
@@ -46,7 +50,6 @@ static var _shader_surface: Shader
 static var _shader_window: Shader
 
 var _fire_light: OmniLight3D
-var _fire_glow: OmniLight3D
 var _candles: Array[OmniLight3D] = []
 var _window_mat: ShaderMaterial
 var _crypt_light: OmniLight3D
@@ -309,8 +312,30 @@ func _hearth(at: Vector3) -> void:
 	_fire_mat = _sheet("hearth", false)
 	for k in ["nook", "embers", "logs", "dogs"]:
 		_piece(self, "hearth", k, _fire_mat, at)
-	_flames(Vector3(0, 0.16, z + 0.2), Vector2(0.98, 0.72), 0.0)
-	_flames(Vector3(0.03, 0.13, z + 0.40), Vector2(0.78, 0.42), 5.3)
+	_flames(Vector3(0, 0.16, z + 0.2), Vector2(1.04, 0.92), 0.0)
+	_flames(Vector3(0.03, 0.13, z + 0.40), Vector2(0.84, 0.56), 5.3)
+	# (19zu) a tap throws one great flame out in front of the hearth, over the hero's head
+	_burst = _flames(Vector3(-0.1, 0.1, z + 0.78), Vector2(1.35, 1.75), 9.1)
+	_flame_mats.erase(_burst.material_override)
+	_burst.visible = false
+	# and its light on the room: a glow round the mouth and a pool on the floor before it
+	_mouth_glow = MeshInstance3D.new()
+	var gq := QuadMesh.new()
+	gq.size = Vector2(2.7, 2.2)
+	_mouth_glow.mesh = gq
+	_mouth_glow.material_override = _glow_mat(Color(1.0, 0.42, 0.12, 0.3))
+	_mouth_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mouth_glow.position = Vector3(0, 0.62, z + 0.86)
+	add_child(_mouth_glow)
+	_fire_floor = MeshInstance3D.new()
+	var fq := QuadMesh.new()
+	fq.size = Vector2(4.4, 4.0)
+	_fire_floor.mesh = fq
+	_fire_floor.material_override = _glow_mat(Color(1.0, 0.45, 0.14, 0.3))
+	_fire_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fire_floor.rotation.x = -PI * 0.5
+	_fire_floor.position = Vector3(0, 0.03, z + 2.3)
+	add_child(_fire_floor)
 	_sparks(Vector3(0, 0.45, z + 0.36))
 	# candles and tankards on the mantel
 	_prop("candle_triple", Vector3(-0.92, 1.25, z + 0.74), 0.26)
@@ -330,6 +355,19 @@ func _hearth(at: Vector3) -> void:
 
 
 const CHIMNEY_W := 1.8
+var _burst: MeshInstance3D
+var _mouth_glow: MeshInstance3D
+var _fire_floor: MeshInstance3D
+
+
+func _glow_mat(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = U.soft_circle()
+	m.albedo_color = col
+	return m
 
 static var _shader_fire: Shader
 var _fire_mat: StandardMaterial3D   # (the fire's place, its light breathing with the flames)
@@ -367,7 +405,7 @@ void fragment() {
 }
 """
 
-func _flames(at: Vector3, size: Vector2, own_seed: float) -> void:
+func _flames(at: Vector3, size: Vector2, own_seed: float) -> MeshInstance3D:
 	if _shader_fire == null:
 		_shader_fire = Shader.new()
 		_shader_fire.code = FIRE_CODE
@@ -383,6 +421,7 @@ func _flames(at: Vector3, size: Vector2, own_seed: float) -> void:
 	mi.position = at + Vector3(0, size.y * 0.5, 0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	return mi
 
 
 ## Sparks rising from the fire.
@@ -511,6 +550,7 @@ func _bottle_shelf(at: Vector3, turn: float, mat: Material) -> void:
 
 
 var _keep := {}   # the barkeep's moving parts: Head, ArmL, ArmR, Body
+const KEEP_TOAST := 2.4
 var _keep_look := 0.0   # (seconds left looking up at the player, after a tap)
 
 ## The barkeep: a skeleton in a bowler hat, polishing a tankard that is never clean.
@@ -544,11 +584,14 @@ func _keeper_tick(delta: float) -> void:
 	var rub := smoothstep(0.0, 0.5, spell) * (1.0 - smoothstep(6.0, 6.5, spell)) * (1.0 - up)
 	var admire := smoothstep(6.3, 6.9, spell) * (1.0 - smoothstep(8.4, 9.0, spell)) * (1.0 - up)
 	var head := _keep.Head as Node3D
-	head.rotation = Vector3(lerpf(0.16, -0.12, up) - 0.05 * admire + 0.02 * sin(_t * 7.0) * rub, 0.05 * sin(_t * 0.7) + 0.12 * admire, 0.05 * sin(_t * 1.1) + 0.12 * up * sin(_t * 9.0) * _keep_look * 0.4)
+	# (19zu) tapped, he throws the tankard up in a toast
+	var toast := smoothstep(0.0, 0.25, KEEP_TOAST - _keep_look) * smoothstep(0.0, 0.5, _keep_look - 0.5) if _keep_look > 0.0 else 0.0
+	head.rotation = Vector3(lerpf(0.16, -0.12, up) - 0.05 * admire - 0.1 * toast + 0.02 * sin(_t * 7.0) * rub, 0.05 * sin(_t * 0.7) + 0.12 * admire, 0.05 * sin(_t * 1.1) + 0.12 * up * sin(_t * 9.0) * _keep_look * 0.4)
 	head.position.y = 1.27 + 0.008 * sin(_t * 1.9)
 	(_keep.ArmR as Node3D).rotation = Vector3(0.07 * sin(_t * 7.0) * rub + 0.10 * admire, 0.09 * cos(_t * 7.0) * rub - 0.30 * admire, 0.0)
-	(_keep.ArmL as Node3D).rotation = Vector3(-0.22 * admire + 0.015 * sin(_t * 7.0) * rub, 0.10 * admire, 0.0)
+	(_keep.ArmL as Node3D).rotation = Vector3(-0.22 * admire + 0.015 * sin(_t * 7.0) * rub - 1.45 * toast, 0.10 * admire, 0.12 * toast * sin(_t * 11.0))
 	(_keep.Body as Node3D).scale = Vector3(1.0, 1.0 + 0.006 * sin(_t * 1.9), 1.0)
+	_keeper.position.y = 0.1 + 0.09 * absf(sin((KEEP_TOAST - _keep_look) * 9.0)) * toast
 
 
 ## A window: its frame, mullions and glass showing the village outside.
@@ -878,6 +921,17 @@ func _board() -> void:
 
 ## A gold-rimmed sign (sculpt "sign_<id>": an icon at its left end) with the door's name on it.
 const SIGN_W := {"armory": 1.3, "heroes": 1.3, "modes": 1.18}
+var _door_signs: Array[Node3D] = []
+
+## (19zu: the doors' signs a size up, and another with Big text)
+func _size_door_sign(d: Node3D) -> void:
+	var k := 1.12 if TextSize.scale <= 1.0 else 1.27
+	d.scale = Vector3.ONE * k
+	# (it grows away from its open door, which cut its end off)
+	var out: float = {"Sign_heroes": 1.0, "Sign_armory": -1.0}.get(str(d.name), 0.0)
+	d.position.x = -out * (k - 1.0) * 0.65
+
+
 const SIGN_ICON := 0.36   # (the width its icon takes)
 
 func _sign(id: String, at: Vector3, turn: float, parent: Node3D, mat: Material) -> void:
@@ -886,10 +940,13 @@ func _sign(id: String, at: Vector3, turn: float, parent: Node3D, mat: Material) 
 	holder.rotation.y = turn
 	holder.name = "Sign_" + id
 	parent.add_child(holder)
+	_door_signs.append(holder)
+	_size_door_sign(holder)
 	var text := str(DOORS[id].sign)
 	var w: float = SIGN_W[id]
 	holder.set_meta("w", w)
 	_piece(holder, "doors", "sign_" + id, mat)
+	(holder.get_child(holder.get_child_count() - 1) as Node).remove_meta("batch")   # (it grows with Big text)
 	var room := w - SIGN_ICON - 0.09
 	var l := Label3D.new()
 	l.text = text
@@ -1029,6 +1086,7 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 		if heroic:
 			_piece(mount, "shields", "gems", _shield_mat)
 	_piece(holder, "shields", "plate" if beaten else "plate_dim", _shield_mat, Vector3(0, -0.475, 0.07))
+	(holder.get_child(holder.get_child_count() - 1) as Node3D).scale.y = 1.3
 	var name_l := Label3D.new()
 	var title := DoorHall.boss_title(kind)
 	var short := title if kind == "A" else title.get_slice(" ", title.get_slice_count(" ") - 1)   # ("EATER" alone said nothing)
@@ -1038,7 +1096,10 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 	# (19ze: fitted to the plate by the words' real width; SPOREMOTHER and FORGEMASTER were cut
 	# at both ends. Big text makes the short names bigger where they fit.)
 	var nw := maxf(_font.get_string_size(name_l.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 48).x, 1.0)
-	_grow(name_l, 0.003, minf(0.7 / nw, 0.0032))   # (0.0032: as tall as the plate holds, Big text or not)
+	# (19zu, 18 of 20 critics: "SPOREMOTHER, FORGEMASTER shrink below their neighbours"; "Big text
+	# doesn't reach them") every name the same height on a taller plate, a long one set narrower
+	name_l.set_meta("fit", Vector3(0.79, nw, 0.66))
+	_grow(name_l, 0.0038, 0.0045)
 	name_l.modulate = Color(0.16, 0.08, 0.03) if beaten else Color(0.75, 0.68, 0.58)
 	name_l.outline_size = 0
 	name_l.shaded = false
@@ -1299,13 +1360,22 @@ func _process(delta: float) -> void:
 				(l as Node3D).visible = looking == side or (wide and side == "bar")
 	if _fire_light:
 		var f := 0.85 + 0.1 * sin(_t * 9.1) + 0.06 * sin(_t * 23.0 + 1.3) + 0.05 * sin(_t * 3.7)
-		_flare = maxf(0.0, _flare - delta * 0.9)
+		_flare = maxf(0.0, _flare - delta * 0.62)
 		_fire_light.light_energy = 3.2 * f * (1.0 + 3.0 * _flare)
 		if _fire_mat:
 			var fg := minf(0.92 + 0.12 * f + 0.4 * _flare, 1.4)
 			_fire_mat.albedo_color = Color(fg, fg, fg)
 		for fm in _flame_mats:
 			fm.set_shader_parameter("flare", _flare)
+		(_mouth_glow.material_override as StandardMaterial3D).albedo_color.a = minf(0.30 * f + 0.55 * _flare, 0.85)
+		(_fire_floor.material_override as StandardMaterial3D).albedo_color.a = minf(0.26 * f + 0.6 * _flare, 0.85)
+		# (up in a rush, down slowly)
+		var up := smoothstep(0.0, 1.0, minf((1.0 - _flare) * 6.0, _flare * 1.5))
+		_burst.visible = _flare > 0.0 and up > 0.02
+		if _burst.visible:
+			var bs := _burst.mesh as QuadMesh
+			_burst.scale = Vector3(0.75 + 0.25 * up, up, 1.0)
+			_burst.position.y = 0.1 + bs.size.y * 0.5 * up
 	if _forge_mat:
 		var g := 0.95 + 0.06 * sin(_t * 7.3 + 1.0) + 0.04 * sin(_t * 17.0)
 		_forge_mat.albedo_color = Color(g, g, g)
@@ -1532,7 +1602,8 @@ func _feat_items(cfg: ConfigFile) -> void:
 		# (19zk, five critics on 19zh: "the prizes on the shelf below poke through the names")
 		# one line on a dark plate along the shelf's front edge, never hanging below it
 		var nw := maxf(_font.get_string_size(name_l.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 40).x, 1.0)
-		_grow(name_l, FEAT_NAME_PX * 1.15, 0.385 / nw)
+		name_l.set_meta("fit", Vector3(0.39, nw, 0.7))
+		_grow(name_l, FEAT_NAME_PX * 1.15, FEAT_NAME_PX * 1.3)
 		var plate := MeshInstance3D.new()
 		var pb := BoxMesh.new()
 		pb.size = Vector3(0.41, 0.062, 0.012)
@@ -1855,12 +1926,14 @@ const GUEST_SPOTS := [
 	# (19zf, the critics on 19zd: "crowded middle: the knight under TALLY, the warden behind
 	# MODES, sitting on nothing". Back toward the fire and out from the hero's ring, on
 	# cushions; the fourth at the front table, off a phone's screen.)
-	{"at": Vector3(-2.1, 0, -1.6), "slide": 0.5, "rot": PI + 0.75, "anim": "Sit_Floor_Idle", "cushion": true},   # (19zl: -1.62 sat in the hero's crossbow; -1.42, -1.85 over the Armory's doorway)   # on a cushion left of the hero, by the fire
-	{"at": Vector3(3.1, 0, -0.75), "rot": PI - 0.75, "anim": "Sit_Floor_Idle", "cushion": true},   # (19zs, all five critics on build 934: at 1.6 "the barbarian covers the MODES board", his legs under the NEXT line) right of the notice board: wide screens
+	{"at": Vector3(-2.0, 0, -0.95), "slide": 0.6, "rot": PI + 0.75, "anim": "Sit_Chair_Idle", "stool": true},   # (19zl: -1.62 sat in the hero's crossbow; -1.42, -1.85 over the Armory's doorway)   # on a cushion left of the hero, by the fire
+	{"at": Vector3(3.1, 0, -0.75), "rot": PI - 0.75, "anim": "Sit_Chair_Idle", "stool": true},   # (19zs, all five critics on build 934: at 1.6 "the barbarian covers the MODES board", his legs under the NEXT line) right of the notice board: wide screens
 	{"at": Vector3(-4.0, 0, -1.55), "rot": -PI * 0.5 - 0.5, "anim": "Idle"},              # back to the bar, facing the room
 	{"at": Vector3(4.55, 0.02, 0.9), "rot": -PI * 0.5 + 0.55, "anim": "Sit_Chair_Idle"},   # on the far stool at the front table (seen on wide screens)
 ]
 const GUEST_SCALE := 0.84
+const MUG_IN_HAND := Vector3(0, -0.1, 0)
+const RIGHT_EDGE := Vector3(2.56, 1.7, -0.13)   # (19zu: the MODES sign's far end, the same)
 const LEFT_EDGE := Vector3(-2.92, 1.0, -3.75)   # (the barkeep's far elbow: the title's camera keeps it on the screen)
 
 
@@ -1880,7 +1953,7 @@ func frame_guests(cam: Camera3D) -> void:
 			continue
 		var c := cam.unproject_position(mid)
 		var ppm := cam.unproject_position(mid + right).distance_to(c)
-		var half := ppm * 0.56
+		var half := ppm * 0.62
 		if sp.has("slide"):
 			var dx := clampf((vw * 0.012 - (c.x - half)) / maxf(ppm, 1.0), 0.0, float(sp.slide))
 			c.x += dx * ppm
@@ -1926,20 +1999,6 @@ func set_guests(defs: Array, for_hero: String) -> void:
 		v.position = sp.at
 		v.rotation.y = sp.rot
 		v.scale = Vector3.ONE * GUEST_SCALE
-		if sp.get("cushion", false):
-			var cu := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.36
-			cm.bottom_radius = 0.4
-			cm.height = 0.1
-			cm.radial_segments = 16
-			cu.mesh = cm
-			cu.material_override = U.mat(Color(0.42, 0.1, 0.08), 0.85)
-			cu.position = sp.at + Vector3(0, 0.05, 0)
-			cu.scale = Vector3(1.0, 1.0, 0.85)
-			add_child(cu)
-			v.set_meta("cushion", cu)
-			v.position.y += 0.08
 		v.set_meta("pool", _pool(sp.at, 1.15))
 		# (the pedestal's strong edge light made a resting hero glow like a ghost: a faint one)
 		var rim := v._tint_mat as ShaderMaterial
@@ -1949,12 +2008,22 @@ func set_guests(defs: Array, for_hero: String) -> void:
 			# firelit edge, half the pedestal's
 			rim.set_shader_parameter("rim", Color(1.0, 0.78, 0.5, rc.a * 0.55))
 			rim.set_shader_parameter("power", 3.0)
-		if str(sp.anim).begins_with("Sit_Floor"):
-			# (sat on the floor, a drawn sword pointed at the hero and a crossbow lay in a lap:
-			# their arms are put down beside them, out of sight)
+		if str(sp.anim).begins_with("Sit"):
+			# (a drawn sword pointed at the hero and a crossbow lay in a lap: their arms are put
+			# away, and (19zu) the right hand has a tankard)
 			for att in v.find_children("*", "BoneAttachment3D", true, false):
 				if str((att as BoneAttachment3D).bone_name).begins_with("handslot"):
-					(att as Node3D).visible = false
+					for w in att.get_children():
+						if w is Node3D:
+							(w as Node3D).visible = false
+			var ks := Art._find_skeleton(v)
+			if ks != null and ks.find_bone("handslot.r") >= 0:
+				var hand := BoneAttachment3D.new()
+				ks.add_child(hand)
+				hand.bone_name = "handslot.r"
+				_piece(hand, "bar", "mug", _bar_sheet(sp.at), MUG_IN_HAND)
+				(hand.get_child(0) as Node).remove_meta("batch")
+				(hand.get_child(0) as Node3D).scale = Vector3.ONE * 1.6
 		var a := v._anim
 		var n := str(sp.anim)
 		if a and a.has_animation(n):
@@ -1962,7 +2031,31 @@ func set_guests(defs: Array, for_hero: String) -> void:
 			v._anim_names["idle"] = n
 			a.play(n, 0.0)
 			a.seek(randf() * a.get_animation(n).length, true)
+		if sp.get("stool", false):
+			_stool(v, sp.at)
 		_guests.append({"id": str(def.id), "node": v})
+
+
+## (19zu, 7 of 20 critics: "resting heroes sit on the floor") an oak stool with a red cushion,
+## put right under a hero sitting at `at`: the sitting pose's hips are behind its feet.
+func _stool(v: CharacterVisual, at: Vector3) -> void:
+	var ks := Art._find_skeleton(v)
+	var hip := ks.find_bone("hips") if ks != null else -1
+	var off := Vector3.ZERO
+	var high := 0.42
+	if hip >= 0:
+		var h := global_transform.affine_inverse() * (ks.global_transform * ks.get_bone_global_pose(hip).origin) - at
+		off = Vector3(h.x, 0, h.z)
+		high = clampf(h.y - 0.08, 0.25, 0.6)
+	var st := Node3D.new()
+	st.position = at
+	add_child(st)
+	U.cylinder(st, 0.25, 0.07, _mat("table"), off + Vector3(0, high - 0.12, 0))
+	U.cylinder(st, 0.23, 0.05, U.mat(Color(0.42, 0.1, 0.08), 0.85), off + Vector3(0, high - 0.05, 0))
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.4
+		_hbox(st, Vector3(0.06, high - 0.1, 0.06), off + Vector3(cos(a) * 0.17, (high - 0.1) * 0.5, sin(a) * 0.17), _mat("beam"))
+	v.set_meta("cushion", st)
 
 
 ## (19zb: the resting heroes sat in one loop like dolls) now and then one of them says
@@ -2061,7 +2154,7 @@ func _make_cat(at: Vector3) -> void:
 	_cat = Node3D.new()
 	_cat.name = "Cat"
 	_cat.position = at
-	_cat.scale = Vector3.ONE * 1.18
+	_cat.scale = Vector3.ONE * CAT_SCALE
 	add_child(_cat)
 	var model := (load(CAT) as PackedScene).instantiate() as Node3D
 	_cat.add_child(model)
@@ -2100,6 +2193,32 @@ func _ball(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshIn
 	return mi
 
 
+## (19zu, the critics: "taps give only a bubble") the cat bounces up off the mantel, all its
+## feet at once, and lands with a squash.
+var _cat_tw: Tween
+var _cat_home := Vector3.INF
+const CAT_SCALE := 1.18
+
+func _cat_jump(high: float) -> void:
+	if _cat == null:
+		return
+	if _cat_home == Vector3.INF:
+		_cat_home = _cat.position
+	_cat_awake = maxf(_cat_awake, 1.6)
+	if _cat_tw != null and _cat_tw.is_valid():
+		_cat_tw.kill()
+	_cat.position = _cat_home
+	_cat_tw = _cat.create_tween()
+	_cat_tw.tween_property(_cat, "scale", Vector3(1.12, 0.78, 1.0) * CAT_SCALE, 0.07)
+	_cat_tw.tween_property(_cat, "position", _cat_home + Vector3(0, high, 0), 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_cat_tw.parallel().tween_property(_cat, "scale", Vector3(0.9, 1.22, 1.0) * CAT_SCALE, 0.12)
+	_cat_tw.tween_property(_cat, "position", _cat_home, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_cat_tw.tween_property(_cat, "scale", Vector3(1.15, 0.8, 1.0) * CAT_SCALE, 0.05)
+	_cat_tw.tween_property(_cat, "scale", Vector3.ONE * CAT_SCALE, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+var _next_stretch := 9.0
+
 func _cat_tick(delta: float) -> void:
 	if _cat == null:
 		return
@@ -2109,7 +2228,11 @@ func _cat_tick(delta: float) -> void:
 	var want := Vector3(-0.22, -0.1, 0.0) if awake else Vector3(0.012 * sin(_t * 2.1), 0.0, 0.0)
 	_cat_head.rotation = _cat_head.rotation.lerp(want, 1.0 - exp(-8.0 * delta))
 	_cat_eyes.visible = awake
-	_cat_tail.rotation.z = lerpf(_cat_tail.rotation.z, 0.2 * sin(_t * 4.5) if awake else 0.12 * sin(_t * 1.1), 1.0 - exp(-6.0 * delta))
+	_cat_tail.rotation.z = lerpf(_cat_tail.rotation.z, 0.34 * sin(_t * 5.5) if awake else 0.12 * sin(_t * 1.1), 1.0 - exp(-6.0 * delta))
+	_next_stretch -= delta
+	if _next_stretch <= 0.0 and not awake:   # (now and then it wakes and has a look round)
+		_next_stretch = randf_range(14.0, 22.0)
+		_cat_awake = 2.2
 	if not awake:
 		_next_z -= delta
 		if _next_z <= 0.0:
@@ -2418,18 +2541,20 @@ func poke(id: String) -> void:
 		"cat":
 			var was_awake := _cat_awake > 0.0
 			_cat_awake = 2.6
+			_cat_jump(0.2 if not was_awake else 0.3)
 			say("cat", _cat_head.global_position + Vector3(0.2, 0.1, 0), ["mrrp?", "prrr...", "mew!"][randi() % 3] if not was_awake else "HSS!", true)
 		"keeper":
 			_keeper_line = (_keeper_line + 1 + randi() % 2) % KEEPER_LINES.size()
 			say("keeper", _keeper.global_position + Vector3(0.3, 1.25, 0), KEEPER_LINES[_keeper_line], true)   # (say() keeps it on screen)
 			Sfx.play("clink", 0.6)
-			_keep_look = 1.9   # (_keeper_tick: he looks up from his tankard)
+			_keep_look = KEEP_TOAST   # (_keeper_tick: he looks up from his tankard)
 		"fire":
 			for k in _said:   # (its flare is the answer: the last speaker's bubble goes)
 				if is_instance_valid(_said[k]):
 					(_said[k] as Node3D).queue_free()
 			_said.clear()
 			_flare = 1.0
+			_cat_jump(0.12)   # (the cat lies right over it)
 			Sfx.play("ignite", 0.45, randf_range(0.9, 1.1))
 			var sp := CPUParticles3D.new()
 			var q := QuadMesh.new()
@@ -2439,22 +2564,22 @@ func poke(id: String) -> void:
 			m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 			q.material = m
 			sp.mesh = q
-			sp.amount = 60
-			sp.lifetime = 1.3
+			sp.amount = 90
+			sp.lifetime = 1.7
 			sp.one_shot = true
 			sp.explosiveness = 0.9
 			sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-			sp.emission_box_extents = Vector3(0.35, 0.05, 0.1)
-			sp.direction = Vector3(0, 1, 0.4)
-			sp.spread = 35.0
-			sp.initial_velocity_min = 1.5
-			sp.initial_velocity_max = 3.2
-			sp.gravity = Vector3(0, -1.5, 0)
+			sp.emission_box_extents = Vector3(0.45, 0.05, 0.1)
+			sp.direction = Vector3(0, 1, 0.25)
+			sp.spread = 30.0
+			sp.initial_velocity_min = 2.0
+			sp.initial_velocity_max = 4.6
+			sp.gravity = Vector3(0, -1.8, 0)
 			sp.color = Color(1.0, 0.7, 0.3)
-			sp.position = Vector3(0, 0.3, BACK + 0.45)
+			sp.position = Vector3(0, 0.4, BACK + 0.8)
 			add_child(sp)
 			sp.emitting = true
-			get_tree().create_timer(1.6).timeout.connect(sp.queue_free)
+			get_tree().create_timer(2.0).timeout.connect(sp.queue_free)
 
 
 ## The env the room asks for (Game applies it while the tavern shows).
@@ -2570,12 +2695,19 @@ func _grow(l: Label3D, base: float, cap := INF) -> void:
 
 func _size_grown(l: Label3D, base: float, cap: float) -> void:
 	l.pixel_size = minf(base * TextSize.scale, cap)
+	if l.has_meta("fit"):   # (as wide as it may be, its words' width at font size, the narrowest it may be set)
+		var f: Vector3 = l.get_meta("fit")
+		l.pixel_size = minf(l.pixel_size, f.x / (f.y * f.z))
+		l.scale.x = minf(1.0, f.x / (f.y * l.pixel_size))
 	if l.has_meta("wrap_w"):
 		l.width = float(l.get_meta("wrap_w")) / l.pixel_size
 
 
 func _regrow() -> void:
 	_grown_at = TextSize.scale
+	for d in _door_signs:
+		if is_instance_valid(d):
+			_size_door_sign(d)
 	var keep := []
 	for e: Array in _grow_labels:
 		if is_instance_valid(e[0]):
@@ -2724,11 +2856,18 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	sl.pixel_size = minf(maxf(ps * 0.8, h * 0.36 / 74.0), (w * 0.84) / (30.0 * maxf(1.0, sub.length())))   # (19zg: was ps * 0.62, "Tap again" too small to read under a long main line; 19zl: 0.26 -> 0.36, still "tiny")
 	sl.position = Vector3(0, -h * 0.27, face)
 	var tg: Label3D = sg.tag
-	tg.text = p.tag
+	# (19zu, "FLOOR 6 FREE tiny": a long one on two lines)
+	var words: String = p.tag
+	var two := words.length() > 10 and words.contains(" ")
+	if two:
+		var cut := words.rfind(" ", words.length() / 2 + 2)
+		words = words.substr(0, cut) + "\n" + words.substr(cut + 1)
+	tg.text = words
+	tg.line_spacing = -12
 	tg.visible = p.tag != ""
 	# (centred over the top, never wider than the sign: "TRY FLOOR 6 FREE" hung past PASS)
-	tg.pixel_size = minf(clampf(h * 0.0045, 0.0022, 0.0042) * TextSize.scale, (w * 1.05) / (34.0 * maxf(1.0, str(p.tag).length())))
-	tg.position = Vector3(0, h * 0.5 + 0.075, 0.12)   # (19zs: clear of the oak cap; it "straddled the roof lip")
+	tg.pixel_size = minf(clampf(h * 0.0045, 0.0022, 0.0042) * TextSize.scale, (w * 1.12) / (34.0 * maxf(1.0, ceilf(str(p.tag).length() * (0.6 if two else 1.0)))))
+	tg.position = Vector3(0, h * 0.5 + (0.12 if two else 0.075), 0.12)   # (19zs: clear of the oak cap; it "straddled the roof lip")
 	return true
 
 

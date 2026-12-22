@@ -3090,7 +3090,7 @@ var corner := ""
 ## (19zr, "calmer buttons": the bright orange tabs lay over the resting heroes) TALLY and FEATS
 ## are small dark tabs up at the back wall, over the trophies' top corners, where the bar and the
 ## cabinet they look at are; on a short screen that is beside the logo.
-const TAB_SIZE := Vector2(78, 46)
+const TAB_SIZE := Vector2(88, 50)   # (19zu: was 78, 46, with small letters)
 
 func _place_corner_tabs() -> void:
 	if not is_instance_valid(_corner_l) or not _corner_l.is_visible_in_tree():
@@ -3102,6 +3102,7 @@ func _place_corner_tabs() -> void:
 	var y := title_wall.position.y - par.global_position.y - TAB_SIZE.y * 0.5 - 12.0
 	y = clampf(y, 118.0, h * 0.5)   # (under the top row's buttons and their tags)
 	for b: Control in [_corner_l, _corner_r]:
+		b.add_theme_font_size_override("font_size", 16 if TextSize.scale <= 1.0 else 19)
 		b.anchor_top = y / h
 		b.anchor_bottom = y / h
 
@@ -3126,7 +3127,7 @@ func _quiet_tab(b: Button) -> void:
 func _make_corners() -> void:
 	var holder := _title_box.get_child(0) as Control
 	for side: String in ["bar", "feats"]:
-		var b := button("TALLY" if side == "bar" else "FEATS", 14, Color(0.3, 0.2, 0.06, 0.97), GOLD)
+		var b := button("TALLY" if side == "bar" else "FEATS", 16, Color(0.3, 0.2, 0.06, 0.97), GOLD)
 		_quiet_tab(b)
 		b.custom_minimum_size = TAB_SIZE
 		b.size = b.custom_minimum_size
@@ -3341,6 +3342,17 @@ const SIDE_SIGN := Vector2(98, 78)
 const SIDE_SIGN_BIG := Vector2(110, 90)   # (the Big text setting)
 
 
+## (19zu: the hero's name follows Big text too, as far as the screen is wide)
+func _size_title_hero() -> void:
+	var wide := _title_box.size.x
+	if wide <= 0.0:
+		return
+	var ls := _title_hero.label_settings
+	var font: Font = ls.font if ls.font != null else _title_hero.get_theme_font("font")
+	var w := font.get_string_size(_title_hero.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	ls.font_size = clampi(int(26.0 * wide * 0.93 / maxf(w, 1.0)), 20, 26 if TextSize.scale <= 1.0 else 31)
+
+
 func _tavern_layout() -> void:
 	if _title_play == null or _hatch_gap == null:
 		return
@@ -3374,6 +3386,7 @@ func _tavern_layout() -> void:
 		_title_shop_row.visible = _shop_open
 		return
 	_title_play.custom_minimum_size = side if cont else MAIN_SIGN
+	_size_title_hero()
 	_title_lpad.visible = not _title_quick.visible
 	_title_rpad.visible = not cont and not _title_start.visible
 	_title_spacer.visible = false
@@ -3403,8 +3416,6 @@ var _note_until := 0.0
 var _note_keep := ""
 
 
-## (19zs: "Empty plaque: beat Krampus" stayed up while the cat, the barkeep and the fire
-## answered) the next tap in the room ends a note early.
 ## The NEXT line and the hero's name, away while they climb out of the trapdoor through them.
 func title_words(on: bool) -> void:
 	for c: CanvasItem in [_title_goal, _title_hero, _goal_chip]:
@@ -3416,6 +3427,8 @@ func title_words(on: bool) -> void:
 			c.self_modulate.a = 0.0
 
 
+## (19zs: "Empty plaque: beat Krampus" stayed up while the cat, the barkeep and the fire
+## answered) the next tap in the room ends a note early.
 func end_title_note() -> void:
 	if _note_until <= 0.0 or _title_goal == null:
 		return
@@ -10489,6 +10502,7 @@ func show_curses(v: bool, rows := [], info := "", goal := "", rank := {}) -> voi
 ## "Playing as the Mage  ·  Mastery 4" (in gold once they're a Master, at level 10).
 func set_title_hero(hero_name: String, mastery := 0, master := false) -> void:
 	_title_hero.text = hero_name.to_upper() + ("  ·  MASTERY %d" % mastery if mastery > 1 else "")
+	_size_title_hero()
 	# A Master's name in gold; on the Legend road (version 132) in that rank's colour.
 	_title_hero.label_settings.font_color = (GOLD if mastery <= HeroMastery.FRAME_LEVEL else HeroMastery.frame_color(mastery)) if master else Color(0.75, 0.85, 1.0)
 

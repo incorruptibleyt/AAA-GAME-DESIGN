@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zt"
+const BUILD := "2026-12-19zu"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2128,6 +2128,8 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 	var d := 1.9 * cos(pitch) * vp.y / (2.0 * tan_half * px)
 	var b := Basis.from_euler(Vector3(-pitch, 0, 0))
 	var centre := hero.global_position + Vector3(_lobby_shift(), 0.95, 0)
+	if _tavern != null:
+		centre.x = _tavern.global_position.x + BoneTavern.EYE_X   # (the room's middle, not the hero's)
 	var below := (space.get_center().y - vp.y * 0.5) / vp.y * 2.0 * d * tan_half
 	var pos := centre + b.z * d + b.y * below
 	# Version 388 (visual review of v383, fix 10): a safe box. Everything the hero wears and
@@ -2220,10 +2222,14 @@ func _lobby_camera_position(pitch: float) -> Vector3:
 		# screen's edge" with Sir Bram, whose camera stood nearer than Wren's) and back until the
 		# barkeep is whole at the left edge
 		var side := _lobby_extent(PackedVector3Array([_tavern.global_position + BoneTavern.LEFT_EDGE - hero.global_position]), pos, b, vp, tan_half)
-		if side.position != Vector2.ZERO and side.position.x < 0.0:
-			var half := vp.x * 0.5
-			var k := clampf((half - side.position.x) / half, 1.0, 1.2)
-			pos = centre + (pos - centre) * k
+		var far := _lobby_extent(PackedVector3Array([_tavern.global_position + BoneTavern.RIGHT_EDGE - hero.global_position]), pos, b, vp, tan_half)
+		var half := vp.x * 0.5
+		var k := 1.0
+		if side.position != Vector2.ZERO:
+			k = maxf(k, (half - side.position.x) / half)
+		if far.position != Vector2.ZERO:
+			k = maxf(k, (far.position.x - half) / (half * 0.985))
+		pos = centre + (pos - centre) * minf(k, 1.5)
 	return pos
 
 
@@ -2290,7 +2296,7 @@ func _tavern_update() -> void:
 		write_save(cfg)
 		_tavern = BoneTavern.new()
 		world.add_child(_tavern)
-		_tavern.global_position = Vector3(hero.global_position.x, 0.0, hero.global_position.z)
+		_tavern.global_position = Vector3(hero.global_position.x, 0.0, hero.global_position.z) - BoneTavern.HERO_AT
 		_tavern.build(cfg, fresh)
 		var visits := int(cfg.get_value(BoneTavern.SECTION, "visits", 0)) + 1
 		cfg.set_value(BoneTavern.SECTION, "visits", visits)
@@ -2351,7 +2357,7 @@ func _tavern_arrive() -> void:
 	# (five critics on 19w: "he appears as a back-turned blob on the rug, then flips round in one
 	# frame; the trapdoor is hidden": he climbs the steps up out of the open trapdoor facing us,
 	# walks round the end of the sign, turning as he goes, and turns to face us at his spot)
-	var home := _tavern.global_position
+	var home := _tavern.global_position + BoneTavern.HERO_AT
 	var path := _tavern.climb_path()
 	if path.size() < 2:
 		return
@@ -2561,6 +2567,31 @@ func _tavern_guest(id: String) -> void:
 		_tavern_hero_poke.call_deferred()
 
 
+## (19zu, the critics: "the room is still"; "the hero holds one pose") the hero on the rug looks
+## round the room now and then, and every third time tries a move of their own. Returns how far
+## to turn from their usual pose.
+var _fidget_wait := 5.0
+var _fidget_n := 0
+var _glance := 0.0
+
+func _tavern_fidget(delta: float) -> float:
+	_fidget_wait -= delta
+	if _fidget_wait <= 0.0:
+		_fidget_n += 1
+		if _glance != 0.0:
+			_glance = 0.0
+			_fidget_wait = randf_range(3.5, 6.0)
+		elif _fidget_n % 3 == 0 and _view_k <= 0.0 and not hud.covers_world():
+			var moves: Array = Heroes.get_hero(hero.hero_id).get("emote", [])
+			if not moves.is_empty() and is_instance_valid(hero.visual) and hero.visual.has_method("emote"):
+				hero.visual.emote([moves[-1]])
+			_fidget_wait = randf_range(4.0, 7.0)
+		else:
+			_glance = 0.5 if _fidget_n % 2 == 0 else -0.35
+			_fidget_wait = randf_range(1.6, 2.4)
+	return _glance
+
+
 ## The hero, tapped in the tavern: a line of theirs over their head and a little hop.
 func _tavern_hero_poke() -> void:
 	var h := Heroes.get_hero(hero.hero_id)
@@ -2568,6 +2599,10 @@ func _tavern_hero_poke() -> void:
 	if not lines.is_empty():
 		_tavern.say("hero", hero.global_position + Vector3(0, HERO_HEAD, 0), str(lines[randi() % lines.size()]))
 		Sfx.play("voice", 0.7, float(h.get("voice", 1.0)))
+	# (19zu, the critics: "taps give only a bubble") and their own cheer
+	if is_instance_valid(hero.visual) and hero.visual.has_method("emote"):
+		hero.visual.emote(["Spellcast_Raise" if hero.hero_id == "mage" else "Cheer"])
+		_fidget_wait = maxf(_fidget_wait, 4.0)
 	if _tavern_walking:
 		return
 	_tavern_walking = true
@@ -4079,6 +4114,8 @@ func _update_camera(real_delta: float) -> void:
 		var king_up := _lobby_boss != null and _lobby_boss.visible
 		var turn := _lobby_back() if king_up else LOBBY_TURN
 		if not _tavern_walking:
+			if _tavern != null:
+				turn += _tavern_fidget(real_delta)
 			hero.rotation.y = lerp_angle(hero.rotation.y, PI + turn, 1.0 - exp(-6.0 * real_delta))   # turned to face us
 		# Version 557 (review of 552, fix 3): and on guard against him, in their own stance.
 		if is_instance_valid(hero.visual) and hero.visual.has_method("set_guard"):
