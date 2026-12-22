@@ -959,7 +959,8 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 	_piece(holder, "shields", "plate" if beaten else "plate_dim", _shield_mat, Vector3(0, -0.475, 0.07))
 	var name_l := Label3D.new()
 	var title := DoorHall.boss_title(kind)
-	name_l.text = (title.get_slice(" ", title.get_slice_count(" ") - 1) if beaten else _goal_text(kind)).to_upper()
+	var short := title if kind == "A" else title.get_slice(" ", title.get_slice_count(" ") - 1)   # ("EATER" alone said nothing)
+	name_l.text = (short.trim_prefix("The ") if beaten else _goal_text(kind)).to_upper()
 	name_l.font = _font
 	name_l.font_size = 48
 	# (19ze: fitted to the plate by the words' real width; SPOREMOTHER and FORGEMASTER were cut
