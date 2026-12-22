@@ -9406,7 +9406,7 @@ func _trim_title_badges() -> void:
 	order.append(_rewards_badge)
 	# (Archero 2 review fix 3: the free Daily is the day's habit) today's Daily outranks the
 	# Pass's one-time free floor-6 try (a Pass deal with an end still comes first)
-	var daily_ready := _title_modes_badge.text == "DAILY READY"
+	var daily_ready := _title_modes_badge.text in ["DAILY READY", "CHEST READY"]
 	if daily_ready:
 		order.append(_title_modes_badge)
 	# (Version 400: the one-time free floor-6 try outranks the daily coin tag.)
@@ -10044,8 +10044,9 @@ func _modes_news(tcfg: ConfigFile) -> void:
 	var heroic_new := Curses.unlocked("heroic", tcfg) and not bool(tcfg.get_value(Curses.SAVE_SECTION, "heroic_seen", false))
 	var race_new := Race.unlocked(tcfg) and Race.stat(tcfg, "races") == 0
 	var daily_left := Curses.official_open(tcfg) and not _title_daily.visible
-	_title_modes_badge.text = "DAILY READY" if daily_left else ("HEROIC!" if heroic_new else ("NEW: RACE" if race_new else "DAILY READY"))
-	_tb(_title_modes_badge, heroic_new or race_new or daily_left)
+	var chest_left := not _title_daily.visible and WeekChest.reveal_waiting(tcfg)   # (first, as on the tile)
+	_title_modes_badge.text = "CHEST READY" if chest_left else ("DAILY READY" if daily_left else ("HEROIC!" if heroic_new else ("NEW: RACE" if race_new else "DAILY READY")))
+	_tb(_title_modes_badge, heroic_new or race_new or daily_left or chest_left)
 
 
 ## Bone Tavern (Dec 21 2026): where the trophy wall is on screen (game.gd, each frame; empty
@@ -10072,7 +10073,9 @@ func _place_title_daily() -> void:
 	var want := Hud.logo_size() * lk
 	if _title_logo.custom_minimum_size.distance_to(want) > 0.5:
 		_title_logo.custom_minimum_size = want
-	var off := title_wall.has_area() and tile.intersects(title_wall.grow(8.0))   # (19z: a margin, it touched the King)
+	# (19zl, 3 of 5 critics: in the tavern the tile hid the wall and its PLAY tag stood against
+	# the crypt's PLAY: the MODES board carries the Daily there, DAILY READY or CHEST READY)
+	var off := tavern_on or (title_wall.has_area() and tile.intersects(title_wall.grow(8.0)))   # (19z: a margin, it touched the King)
 	if off != _daily_off_wall:
 		_daily_off_wall = off
 		refresh_title_daily()

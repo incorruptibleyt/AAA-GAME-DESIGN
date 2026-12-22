@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zk"
+const BUILD := "2026-12-19zl"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2442,6 +2442,9 @@ func _tavern_tapped(pos: Vector2) -> void:
 		var th := _tavern.thing_at(cam, pos)
 		if th != "":
 			_tavern.poke(th)
+		return
+	if _tavern.keeper_at(cam, pos):
+		_tavern.poke("keeper")
 		return
 	var door := _tavern.door_at(cam, pos)
 	if door != "":

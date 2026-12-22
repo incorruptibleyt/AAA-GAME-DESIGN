@@ -330,7 +330,7 @@ func _hearth(at: Vector3) -> void:
 	_prop("candle_triple", Vector3(cw * 0.5 + 0.02, 1.25, z + 0.74), 0.26)
 	_candle_light(Vector3(-cw * 0.5, 1.6, z + 0.85))
 	_candle_light(Vector3(cw * 0.5, 1.6, z + 0.85))
-	for x in [-0.5, -0.36, 0.56]:   # (19zj: room for the cat between them)
+	for x in [-0.08, 0.06, 0.56]:   # (19zj/19zl: room for the cat at the left end)
 		_mug(Vector3(x, 1.25, z + 0.78))
 	_fire_light = OmniLight3D.new()
 	_fire_light.light_color = Color(1.0, 0.55, 0.22)
@@ -481,7 +481,7 @@ func _bar() -> void:
 	light_person(cv)
 	# (Dec 21, five critics: "a skull blocks the HEROES door": he works at the bar's end now, by
 	# the Armory side)
-	cv.position = Vector3(-2.9, 0, -3.0)   # (19zj: was -2.35, -2.7, in front of the Armory's door with a resting hero)
+	cv.position = Vector3(-2.25, 0, -3.75)   # (19zl: -2.9 was cut by a phone's left edge; -2.35, -2.7 stood in front of the Armory's door)
 	cv.rotation.y = PI + 0.6
 	_pool(cv.position, 1.1)
 	if cv.has_method("set_run_marks"):
@@ -1361,7 +1361,7 @@ func _alive() -> void:
 	# (19zj, five critics on 19zh: "the knight hides most of the cat"; on the floor by the hearth
 	# the resting heroes and the barkeep stood in front of it) up on the warm mantel, over the
 	# fire, where nothing stands in front of it
-	_make_cat(Vector3(0.06, 1.25, BACK + 0.74))
+	_make_cat(Vector3(-0.5, 1.25, BACK + 0.74))   # (19zl: at the mantel's left end; in its middle the hero's head hid it)
 	_cat.rotation.y = 0.12
 	light_person(_cat)
 	# cool moonlight in through the window, against the fire's orange
@@ -1881,8 +1881,8 @@ const GUEST_SPOTS := [
 	# (19zf, the critics on 19zd: "crowded middle: the knight under TALLY, the warden behind
 	# MODES, sitting on nothing". Back toward the fire and out from the hero's ring, on
 	# cushions; the fourth at the front table, off a phone's screen.)
-	{"at": Vector3(-1.62, 0, -1.3), "rot": PI + 0.7, "anim": "Sit_Floor_Idle", "cushion": true},   # (19zj: was -1.42, -1.85, over the Armory's doorway)   # on a cushion left of the hero, by the fire
-	{"at": Vector3(1.32, 0, 1.78), "rot": PI - 0.75, "anim": "Sit_Floor_Idle", "cushion": true},      # on a cushion in front of the notice board, under the FEATS tab
+	{"at": Vector3(-2.1, 0, -1.25), "rot": PI + 0.75, "anim": "Sit_Floor_Idle", "cushion": true},   # (19zl: -1.62 sat in the hero's crossbow; -1.42, -1.85 over the Armory's doorway)   # on a cushion left of the hero, by the fire
+	{"at": Vector3(1.6, 0, 1.15), "rot": PI - 0.75, "anim": "Sit_Floor_Idle", "cushion": true},   # (19zl: was 1.32, 1.78, buried under the NEXT line and the FEATS tab)      # on a cushion in front of the notice board, under the FEATS tab
 	{"at": Vector3(-4.0, 0, -1.55), "rot": -PI * 0.5 - 0.5, "anim": "Idle"},              # back to the bar, facing the room
 	{"at": Vector3(4.55, 0.02, 0.9), "rot": -PI * 0.5 + 0.55, "anim": "Sit_Chair_Idle"},   # on the far stool at the front table (seen on wide screens)
 ]
@@ -2215,7 +2215,10 @@ func say(who: String, head: Vector3, text: String) -> void:
 				tries.append_array([Vector2(lx, 0), Vector2(rx, 0), Vector2(0, uy), Vector2(lx, uy), Vector2(rx, uy)])
 			var best := Vector2.ZERO
 			var best_cost := INF
+			var reach := vp.y * 0.1   # (19zl: further and the bubble lost its speaker: then it stays, over the least)
 			for t: Vector2 in tries:
+				if t.length() > reach:
+					continue
 				var b := Rect2(b0.position + t, b0.size)
 				if b.position.x < margin - 0.5 or b.end.x > vp.x - margin + 0.5 or b.position.y < vp.y * 0.12 - 0.5:
 					continue
@@ -2361,6 +2364,19 @@ func thing_at(cam: Camera3D, pos: Vector2) -> String:
 	return best
 
 
+## (19zl) the barkeep stands before the Armory's doorway on a narrow phone: a tap on his
+## body is his, before the door's (a tighter ring than thing_at's, so the door keeps the rest)
+func keeper_at(cam: Camera3D, pos: Vector2) -> bool:
+	if not is_instance_valid(_keeper):
+		return false
+	var c := _keeper.global_position + Vector3(0, 0.9, 0)
+	if cam.is_position_behind(c):
+		return false
+	var sp := cam.unproject_position(c)
+	var r := maxf(cam.unproject_position(c + cam.global_transform.basis.x * 0.36).distance_to(sp), 18.0)
+	return sp.distance_to(pos) < r
+
+
 ## A tapped thing answers.
 func poke(id: String) -> void:
 	match id:
@@ -2450,11 +2466,11 @@ func door_spot(id: String) -> Vector3:
 ## tall and wide as the button. The trapdoor opens in front of PLAY.
 const SIGN_LOOKS := {
 	"play": [Color(0.18, 0.5, 0.16), Color(0.09, 0.3, 0.08), Color(0.55, 1.0, 0.45)],
-	"continue": [Color(0.62, 0.42, 0.12), Color(0.38, 0.24, 0.06), Color(1.0, 0.8, 0.35)],
+	"continue": [Color(0.74, 0.4, 0.1), Color(0.44, 0.2, 0.05), Color(1.0, 0.86, 0.5)],   # (19zl: warmer; the old gold read "muddy olive" under the warm lights)
 	"quick": [Color(0.32, 0.14, 0.55), Color(0.18, 0.07, 0.32), Color(0.8, 0.6, 1.0)],
 	"start": [Color(0.26, 0.24, 0.27), Color(0.14, 0.13, 0.15), Color(0.75, 0.72, 0.68)],
 	"pass": [Color(0.62, 0.42, 0.12), Color(0.38, 0.24, 0.06), Color(1.0, 0.8, 0.35)],
-	"plain": [Color(0.4, 0.27, 0.15), Color(0.24, 0.15, 0.08), Color(0.85, 0.66, 0.42)],   # (NEW RUN beside CONTINUE)
+	"plain": [Color(0.5, 0.34, 0.19), Color(0.3, 0.19, 0.1), Color(1.0, 0.84, 0.58)],   # (NEW RUN beside CONTINUE; 19zl: lighter, it was brown on the brown floor)
 	"armed": [Color(0.66, 0.14, 0.1), Color(0.38, 0.06, 0.04), Color(1.0, 0.45, 0.35)],   # (its second tap)
 }
 
@@ -2729,7 +2745,7 @@ func _fit_sign(cam: Camera3D, sg: Dictionary, p: Dictionary) -> bool:
 	var sl: Label3D = sg.sub
 	sl.text = sub
 	sl.visible = sub != ""
-	sl.pixel_size = minf(maxf(ps * 0.8, h * 0.26 / 74.0), (w * 0.84) / (30.0 * maxf(1.0, sub.length())))   # (19zg: was ps * 0.62, "Tap again" too small to read under a long main line)
+	sl.pixel_size = minf(maxf(ps * 0.8, h * 0.36 / 74.0), (w * 0.84) / (30.0 * maxf(1.0, sub.length())))   # (19zg: was ps * 0.62, "Tap again" too small to read under a long main line; 19zl: 0.26 -> 0.36, still "tiny")
 	sl.position = Vector3(0, -h * 0.3, 0.08)
 	var tg: Label3D = sg.tag
 	tg.text = p.tag
