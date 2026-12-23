@@ -520,6 +520,15 @@ func _skip_first_run() -> void:
 var _quit_played := false
 
 
+## A relic won (build 961): a picture of it, then its big button, or LATER with `reliclater`.
+func _shot_relic() -> void:
+	var go := not "reliclater" in OS.get_cmdline_user_args()
+	print("[autoplay] relic shown: %s, %s, note '%s', state %s" % [Game.hud._relic_won._name.text, Game.hud._relic_won._go.text, Game.hud._relic_won._note.text, Game.State.keys()[Game.state]])
+	if shots_dir != "":
+		_shot()
+	Game.hud._relic_won._choose(go)
+
+
 ## `quitplay` (Dec 19 2026, 80-critic review bug 1): a few seconds into the mode's run, back to
 ## the title (as the pause menu's TITLE does), then PLAY: the new run must be a plain floor 1.
 func _quit_then_play() -> void:
@@ -559,6 +568,10 @@ func _process(delta: float) -> void:
 		print("[autoplay] hero %s hp=%d" % [Game.hero.hero_id, Game.hero.max_health])
 		_hero_choice = ""
 	_t += delta
+	if Game.hud.relic_won_visible():
+		if Game.hud._relic_won._age > 2.0:
+			_shot_relic()
+		return
 	if _slow_phone and Game.state == Game.State.PLAYING:
 		if _slow_t < 0.0:
 			Game._auto_graphics = true   # the robot normally switches the watcher off
@@ -818,6 +831,7 @@ func _process(delta: float) -> void:
 					Game._reset_report()   # so the run report counts damage from the jumped-to room
 					Game._pick_curses()
 					Game._apply_armory()
+					Game._give_relic()
 					Game._go_to_room(start_room - 1)
 					Game._mode_banner()
 				else:

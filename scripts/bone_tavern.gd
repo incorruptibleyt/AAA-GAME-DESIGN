@@ -240,6 +240,8 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 		_set_hole(CRYPT_IN, CRYPT_IN_SIZE)
 	elif _has_book:
 		_make_book(FinalForms.found(cfg), FinalForms.has_news(cfg))
+	if not walk_in and Relics.won(cfg) > 0:
+		_make_relic(cfg)
 
 
 ## The room is a few hundred boxes, beams and rings; drawn one by one they cost a cheap phone
@@ -1533,6 +1535,8 @@ func _process(delta: float) -> void:
 	if TextSize.scale != _grown_at:
 		_regrow()
 	_t += delta
+	if _relic_on != null and _relic.visible:
+		_relic_on.rotation.y = 0.28 * sin(_t * 0.7)
 	if _book_glow != null and _book.visible:
 		_book_glow.albedo_color.a = 0.42 + 0.12 * sin(_t * 1.7)
 	var vr := get_viewport().get_visible_rect().size
@@ -3508,7 +3512,7 @@ func _make_book(found: int, news: bool) -> void:
 	_book.visible = false   # (until it is placed)
 
 
-func _book_words(px: int, size: float, at: Vector3, col: Color) -> Label3D:
+func _book_words(px: int, size: float, at: Vector3, col: Color, under: Node3D = null) -> Label3D:
 	var l := Label3D.new()
 	l.double_sided = false
 	l.font = _font
@@ -3519,7 +3523,7 @@ func _book_words(px: int, size: float, at: Vector3, col: Color) -> Label3D:
 	l.outline_size = 16
 	l.shaded = false
 	l.position = at
-	_book.add_child(l)
+	(under if under else _book).add_child(l)
 	return l
 
 
@@ -3573,6 +3577,131 @@ func book_at(cam: Camera3D, pos: Vector2) -> bool:
 	var a := cam.unproject_position(_book.to_global(Vector3(0, 0, BOOK_NEAR)))
 	var b := cam.unproject_position(_book.to_global(Vector3(0, BOOK_HIGH, -0.2)))
 	var half := maxf(cam.unproject_position(_book.global_position + cam.global_transform.basis.x * BOOK_WIDE * 0.5 * _book_k).distance_to(cam.unproject_position(_book.global_position)), 24.0)
+	return Rect2(minf(a.x, b.x) - half, b.y, absf(a.x - b.x) + half * 2.0, a.y - b.y).grow(5.0).has_point(pos)
+
+
+# ---------------------------------------------------------------- the relics' stand (build 961)
+
+## A bone stand with a cushion at the front of the room on the right, across from the book: the
+## relic the hero carries lies on it (relics.gd). A tap opens the relic screen.
+const RELIC_WIDE := 0.92
+const RELIC_HIGH := 1.75
+const RELIC_NEAR := 0.44
+const RELIC_TOP := 0.94     # (the cushion's top)
+var _relic: Node3D
+var _relic_on: Node3D       # what lies on the cushion
+var _relic_id := ""
+var _relic_mat: StandardMaterial3D
+var _relic_glow: StandardMaterial3D
+var _relic_count: Label3D
+var _relic_tag: Label3D
+var _relic_k := 1.0
+
+
+func _make_relic(cfg: ConfigFile) -> void:
+	_relic = Node3D.new()
+	_relic.name = "RelicStand"
+	add_child(_relic)
+	# (the front of the room is dark: like the book, they carry a light of their own)
+	_relic_mat = RelicFight.relic_skin().duplicate() as StandardMaterial3D
+	_relic_mat.emission_texture = _relic_mat.albedo_texture
+	_relic_mat.emission_energy_multiplier = 0.62
+	RelicFight.part("RStand", 1.25, _relic).material_override = _relic_mat
+	_relic_glow = _glow_mat(Color(1.0, 0.72, 0.3, 0.5))
+	var halo := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.1, 2.0)
+	halo.mesh = q
+	halo.material_override = _relic_glow
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halo.position = Vector3(0, RELIC_TOP + 0.36, -0.42)
+	_relic.add_child(halo)
+	var plank := MeshInstance3D.new()
+	var board := _loose(_relic, "play", "side", _sheet("play", true, SIGN_OWN["side"]))
+	plank.mesh = board.mesh
+	plank.material_override = board.material_override
+	plank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	board.free()
+	plank.scale = Vector3(0.84 / 0.7, 0.44 / 0.64, 0.8)
+	plank.position = Vector3(0, 0.16, 0.40)
+	_relic.add_child(plank)
+	var l := _book_words(64, 0.0036, Vector3(0, 0.475, 0.50), Color(1.0, 0.97, 0.88), _relic)
+	l.text = "RELICS"
+	_relic_count = _book_words(64, 0.0028, Vector3(0, 0.285, 0.50), Color(1.0, 0.82, 0.35), _relic)
+	_relic_tag = _tag_label()
+	_relic_tag.text = "NEW!"
+	_relic_tag.position = Vector3(0, RELIC_HIGH + 0.12, 0)
+	_relic.add_child(_relic_tag)
+	set_relic(cfg)
+	_relic.visible = false   # (until it is placed)
+
+
+## The carried relic on the cushion, how many are won, and NEW! until the screen was opened.
+func set_relic(cfg: ConfigFile) -> void:
+	if _relic == null:
+		return
+	_relic_count.text = "%d/%d" % [Relics.won(cfg), Relics.LIST.size()]
+	_relic_tag.visible = Relics.has_news(cfg)
+	var id := Relics.worn(cfg)
+	if id == _relic_id:
+		return
+	_relic_id = id
+	if is_instance_valid(_relic_on):
+		_relic_on.queue_free()
+	_relic_on = Node3D.new()
+	_relic_on.position.y = RELIC_TOP
+	_relic.add_child(_relic_on)
+	if id == "":
+		return
+	var f := RelicFight.figure(id, _relic_on)
+	f.scale = Vector3.ONE * 0.8
+	f.rotation.y = -0.35
+	for m: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = _relic_mat
+	var col: Color = Relics.def(id).col
+	_relic_glow.albedo_color = Color(col.r, col.g, col.b, 0.45)
+
+
+## Stands it on free floor at the lower right, as place_book does on the left.
+func place_relic(cam: Camera3D, hero_name: Rect2) -> void:
+	if _relic == null:
+		return
+	_relic.visible = hero_name.has_area()
+	if not _relic.visible:
+		return
+	var vw := get_viewport().get_visible_rect().size.x
+	var words := vw * 0.5 + 225.0
+	for t: Array in [[hero_name.end.y + 92.0, words + 40.0, 1.0], [hero_name.end.y + 6.0, words, 0.95], [hero_name.position.y - 2.0, words - 20.0, 0.82], [hero_name.position.y - 42.0, 0.0, 0.74]]:
+		var k: float = t[2]
+		var y: float = t[0]
+		var x := vw * 0.88
+		var at := Vector3.INF
+		var half := 0.0
+		for i in 3:
+			at = floor_under(cam, Vector2(x, y))
+			if at == Vector3.INF:
+				break
+			var g := to_global(at)
+			half = cam.unproject_position(g + cam.global_transform.basis.x).distance_to(cam.unproject_position(g)) * RELIC_WIDE * 0.5 * k
+			x = minf(vw - half * 1.04 - 4.0, vw * 0.88)
+		if at == Vector3.INF or x - half < float(t[1]):
+			continue
+		_relic_k = k
+		_relic.scale = Vector3.ONE * k
+		_relic.position = at - Vector3(0, 0, RELIC_NEAR * k)
+		var eye := to_local(cam.global_position) - _relic.position
+		_relic.rotation.y = atan2(eye.x, eye.z) * 0.6
+		return
+	_relic.visible = false
+
+
+## Whether `pos` on the screen is on the stand, its plank or what lies on it.
+func relic_at(cam: Camera3D, pos: Vector2) -> bool:
+	if _relic == null or not _relic.visible or cam.is_position_behind(_relic.global_position):
+		return false
+	var a := cam.unproject_position(_relic.to_global(Vector3(0, 0, RELIC_NEAR)))
+	var b := cam.unproject_position(_relic.to_global(Vector3(0, RELIC_HIGH, -0.2)))
+	var half := maxf(cam.unproject_position(_relic.global_position + cam.global_transform.basis.x * RELIC_WIDE * 0.5 * _relic_k).distance_to(cam.unproject_position(_relic.global_position)), 24.0)
 	return Rect2(minf(a.x, b.x) - half, b.y, absf(a.x - b.x) + half * 2.0, a.y - b.y).grow(5.0).has_point(pos)
 
 

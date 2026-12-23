@@ -77,6 +77,8 @@ signal daily_pressed
 signal curses_pressed
 signal curse_toggled(id: String)
 signal title_pressed
+signal relic_chosen(go: bool)   # build 961: the relic just won was seen (true: straight into the next run)
+signal relic_picked(id: String)
 signal daily_start
 signal continue_pressed
 signal hero_trial(id: String)
@@ -504,6 +506,8 @@ var _eclipse_dim: ColorRect
 var _surge_warn := false
 var _feats: FeatsScreen
 var _form_book: FormBook
+var _relics: RelicScreen
+var _relic_won: RelicReveal
 var _toast: PanelContainer
 var _toast_name: Label
 var _toast_look: Label
@@ -743,6 +747,12 @@ func _ready() -> void:
 	add_child(_feats)
 	_form_book = FormBook.new()
 	add_child(_form_book)
+	_relics = RelicScreen.new()
+	add_child(_relics)
+	_relics.picked.connect(func(id: String): relic_picked.emit(id))
+	_relic_won = RelicReveal.new()
+	add_child(_relic_won)
+	_relic_won.chosen.connect(func(go: bool): relic_chosen.emit(go))
 	# Back on the Style screen after the Feats screen: its button no longer says NEW!.
 	_feats.closed.connect(func():
 		if _style.visible:
@@ -7284,7 +7294,7 @@ func _overlay_open() -> bool:
 	return _cards_box.visible or _doors_box.visible or form_visible() or _title_box.visible or _end_box.visible or _pause_box.visible or _armory_box.visible or _pass_box.visible \
 		or _daily_box.visible or _omen_box.visible or _ask_box.visible or _rem_box.visible or _modes_box.visible or _heroes_box.visible \
 		or _fb_box.visible or _records_box.visible or (_today_box != null and _today_box.visible) or _drops.visible or _road.visible or _mastery.visible or _style.visible \
-		or _rewards_box.visible or _feats.visible or _form_book.visible or _event.visible or _splash.visible or _leaders.visible or race_screen.visible or light_visible()
+		or _rewards_box.visible or _feats.visible or _form_book.visible or _relics.visible or _relic_won.visible or _event.visible or _splash.visible or _leaders.visible or race_screen.visible or light_visible()
 
 
 func _input(event: InputEvent) -> void:
@@ -12615,7 +12625,7 @@ func open_feats(cfg: ConfigFile, id: String) -> void:
 ## Version 131: every menu with the lit crypt wall (MenuBackdrop) is solid, so Modes, the
 ## Daily Crypt, Omens, Feedback, the Bone Road and the reports question count too.
 func covers_world() -> bool:
-	return _style.visible or _feats.visible or _form_book.visible or _mastery.visible or _drops.visible or _heroes_box.visible \
+	return _style.visible or _feats.visible or _form_book.visible or _relics.visible or _relic_won.visible or _mastery.visible or _drops.visible or _heroes_box.visible \
 			or (_rewards_box != null and _rewards_box.visible) or _armory_box.visible or _records_box.visible or (_today_box != null and _today_box.visible) \
 			or _pass_box.visible or _modes_box.visible or _daily_box.visible or _omen_box.visible \
 			or _fb_box.visible or _road.visible or _ask_box.visible or _rem_box.visible or _event.visible or _splash.visible \
@@ -12641,6 +12651,37 @@ func form_book_visible() -> bool:
 
 func close_form_book() -> void:
 	_form_book.close()
+
+
+## The relics (build 961): their screen, from the stand in the tavern, and the moment one is won.
+func open_relics(cfg: ConfigFile) -> void:
+	_relics.open_for(cfg)
+
+
+func refresh_relics(cfg: ConfigFile) -> void:
+	_relics.refresh(cfg)
+
+
+func relics_visible() -> bool:
+	return _relics.visible
+
+
+func close_relics() -> void:
+	_relics.close()
+
+
+func show_relic_won(r: Dictionary, n: int, again: bool, note := "") -> void:
+	hero_quiet()
+	_relic_won.move_to_front()
+	_relic_won.open_for(r, n, again, note)
+
+
+func relic_won_visible() -> bool:
+	return _relic_won != null and _relic_won.visible
+
+
+func relic_won_back() -> void:
+	_relic_won.back()
 
 
 ## The hero the Style screen is open for ("" when it's closed).

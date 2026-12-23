@@ -20,6 +20,7 @@ static func run(hud: Hud) -> int:
 	var sets := {
 		"blessing": Upgrades.LIST + Upgrades.SYNERGIES + Upgrades.ENDLESS,
 		"form": FinalForms.LIST,
+		"relic": Relics.LIST,
 		"curse": Curses.LIST + Curses.RULES,
 		"omen": Loops.OMENS,
 		"armory": Armory.LIST,

@@ -117,8 +117,8 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## notes on the scripts, so a script first loaded in the middle of a run would make it read
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
-const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd")]
-const BUILD := "2026-12-20q"
+const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
+const BUILD := "2026-12-20r"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1258,6 +1258,8 @@ func _setup() -> void:
 	hud.curses_pressed.connect(_open_curses)
 	hud.curse_toggled.connect(_toggle_curse)
 	hud.title_pressed.connect(_end_to_title)
+	hud.relic_chosen.connect(_on_relic_chosen)   # build 961
+	hud.relic_picked.connect(_pick_relic)
 	hud.pass_dive.connect(_start_dive)   # version 280: the Free Dive
 	hud.continue_pressed.connect(func(): _tavern_go("play", _continue_run))   # (down the stairs first)
 	hud.start_floor_pressed.connect(cycle_start_floor)   # version 309
@@ -1311,6 +1313,10 @@ func _setup() -> void:
 		if bool(cfg.get_value("stats", "first_run_done", false)):
 			Drops.add(cfg)
 	_welcome_back(cfg)
+	# Build 961: a player from before the relics finds the first one waiting (shown at PLAY).
+	if bool(cfg.get_value("stats", "first_run_done", false)) and Relics.start(cfg, maxi(roundi(record(cfg, "runs")),
+			maxi(int(cfg.get_value("stats", "wins", 0)), int(cfg.get_value("stats", "best_floor", 0)) - 1))):
+		_relic_due = Relics.def(Relics.worn(cfg))
 	# Hard-pass fix 2: a new day opens here, so a finished Today Chest left shut yesterday is
 	# opened for the player (Today._keep_unopened) and paid with this launch's save.
 	Today.goals(cfg)
@@ -1809,6 +1815,12 @@ func _notification(what: int) -> void:
 			return
 		if hud.feats_visible():
 			hud.close_feats()
+			return
+		if hud.relic_won_visible():
+			hud.relic_won_back()
+			return
+		if hud.relics_visible():
+			hud.close_relics()
 			return
 		if hud.form_book_visible():
 			hud.close_form_book()
@@ -2571,6 +2583,7 @@ func _tavern_update() -> void:
 	if cam != null and state == State.TITLE and _view_k <= 0.0 and _tavern_view == "":
 		_tavern.place_props(cam, hud.title_props(), hud.title_hatch())
 		_tavern.place_book(cam, hud.title_name_rect())
+		_tavern.place_relic(cam, hud.title_name_rect())
 		if not _tavern_walking:
 			_tavern.frame_guests(cam)
 		_tavern.set_door_tags({"heroes": hud.title_door_tag("heroes"), "armory": hud.title_door_tag("armory"), "modes": hud.title_door_tag("modes")})
@@ -2884,6 +2897,9 @@ func _tavern_tapped(pos: Vector2) -> void:
 	hud.end_title_note()
 	if _tavern.book_at(cam, pos):
 		_open_form_book()
+		return
+	if _tavern.relic_at(cam, pos):
+		_open_relics()
 		return
 	if _tavern.keeper_at(cam, pos):
 		_tavern_look("keeper")
@@ -5399,6 +5415,8 @@ func boss_fight_on() -> bool:
 func _on_screen_tapped() -> void:
 	if race and state != State.PAUSED:
 		return   # a race's result has its own buttons
+	if state in [State.DEAD, State.VICTORY] and _state_time > 1.0 and not _celebrating and not _loop_choice and _relic_first(_on_screen_tapped, _relic_again()):
+		return
 	match state:
 		State.TITLE:
 			_start_run()
@@ -5426,6 +5444,8 @@ func _on_screen_tapped() -> void:
 
 func _on_play_pressed() -> void:
 	if state == State.TITLE:
+		if _relic_first(_on_play_pressed, false):
+			return
 		Sfx.play("click")
 		_tavern_go("play", _start_run)
 
@@ -5555,6 +5575,8 @@ func _start_run() -> void:
 		_build_run()   # the day's rooms; the event's crypt or the Queen's throne room; the race crypt; the tutorial; the Drowned Vault or Quick Play; a deeper start
 	_use_run_hero()
 	_apply_armory()
+	_relic_counted = false
+	_give_relic()
 	_catch_up()
 	_go_to_room(0)
 	_mode_banner()
@@ -5899,6 +5921,8 @@ func run_report(result: String, was_first := false) -> String:
 		if not u.is_empty():
 			bl.append(u.title + ("" if _taken[id] == 1 else " x%d" % _taken[id]))
 	lines.append("Blessings: " + (", ".join(bl) if bl else "none"))
+	if _rep.get("relic", "") != "":
+		lines.append("Relic: " + str(_rep.relic))   # (build 961)
 	if _rep.get("form", "") != "":
 		lines.append("Final form: " + str(_rep.form))   # (Dec 23 2026: how often they come, and when)
 	var arm := []
@@ -6225,6 +6249,8 @@ func _restart() -> void:
 	_drop_old_room()   # (hard pass fix 1c)
 	_load_room(0, false)
 	_apply_armory()
+	_relic_counted = false
+	_give_relic()
 	_catch_up()
 	if again_at > 0:
 		# Only the blessings the Armory didn't just give back.
@@ -6363,7 +6389,7 @@ func bench_end() -> void:
 ## TITLE (or Android Back) on the end screens. A won run stays saved, so CONTINUE on the
 ## title picks it up again.
 func _end_to_title() -> void:
-	if not hud.end_visible():
+	if not hud.end_visible() or _relic_first(_end_to_title, false):
 		return
 	if state == State.DEAD:
 		_back_to_title()
@@ -6513,6 +6539,7 @@ func _descend() -> void:
 	loading = "new floor %d: building" % floor_num
 	note_spot()
 	var pre: Array = await _build_staged(0)
+	_give_relic()   # (the one the floor's win just gave)
 	if _warm_second and not Warmup.full_tried:
 		# (Dec 23 2026: a new player's launch prepared the tutorial only; the rest of what the
 		# first floors draw is prepared here, once, behind the black screen before floor 2)
@@ -7153,7 +7180,9 @@ func _bank_run() -> void:
 	add_coins(bonus)
 	Sfx.play("upgrade")
 	print("[run] banked after loop %d: +%d coins, %d in all" % [Loops.loop_of(floor_num), bonus, coins])
-	_back_to_title()
+	_count_relic_run()
+	if not _relic_first(_back_to_title, false):
+		_back_to_title()
 
 
 ## DESCEND DEEPER at the end of a loop: first pick one of three Omens.
@@ -7945,6 +7974,8 @@ func _continue_run() -> void:
 		hero = null
 	_swap_hero(str(s.hero_id))
 	RunSave.apply_hero(hero, s.hero)
+	_relic_counted = false
+	_give_relic()   # (the one carried now: it may have been swapped in the tavern since)
 	if int(s.get("balance", 1)) < 2 and hero.perks.has("multishot"):
 		hero.damage /= pow(0.9, hero.perks.multishot)   # Twin Shots used to cut damage 10% a pick
 	_seen_rooms = (s.get("seen_rooms", []) as Array).duplicate()
@@ -8401,6 +8432,8 @@ func on_enemy_died(e: Enemy) -> void:
 	note_progress()
 	_kills += 1
 	record_add("kills", 1)
+	if hero and hero.relic_fight != null:
+		hero.relic_fight.on_kill(e)
 	if not bench:
 		Today.add("kills")   # version 311: today's goals
 		if e.elite:
@@ -8840,6 +8873,7 @@ func _room_cleared() -> void:
 	if _warm_second and not _win_warmed:
 		_win_warmed = true
 		add_child(WinWarm.new())   # (the first win's chest and hero, prepared behind the cards)
+		RelicFight.fetch_relics()  # (and the hound that win gives)
 
 
 ## One free reroll per run swaps all three cards.
@@ -9365,6 +9399,11 @@ func _win() -> void:
 		Telemetry.step("dive_won")
 	_quick_done = quick
 	_loop_choice = not daily and event == "" and not _side_run() and not _free_end and Loops.loop_end(floor_num)
+	# (build 961) A run counts toward the next relic when its first boss falls, or in the other
+	# modes when it is done; a run that never got there counts at its death (on_hero_died).
+	if not duel and not (rush and not _rush_done) and not (daily and not _daily_done) and (event == "" or _event_done):
+		_count_relic_run(was_first)
+	_bank_relic_kills()
 	if _side_run():
 		pass   # the Free Dive and Quick Play save nothing, and a saved run stays as it was
 	elif _daily_done or _event_done:
@@ -9528,6 +9567,7 @@ func _win() -> void:
 	print("[report]\n" + _last_report)
 	Telemetry.instance.send("run", _last_report)
 	_reveal_feats_soon()
+	_reveal_relic_soon()
 	# Version 568 (report check of Dec 2): asked on the tutorial's win screen again. Waiting
 	# for the third run (v306) meant 5 of 12 new players left before being asked, so the
 	# reports never said which phone they had. (Version 142 had moved it off this screen.)
@@ -9576,6 +9616,11 @@ func on_hero_died() -> void:
 	var near := close_call(cfg)
 	hud.end_close = near
 	write_save(cfg)
+	# (as for a Bone Drop: a run that got somewhere, so falling at once over and over wins nothing)
+	if not first_run and event != "hunt" and not duel and (not quick or weekly) \
+			and (_room_index >= 2 or (floor_num > 1 and not dive and not rush) or _rush_beaten > 0):
+		_count_relic_run()
+	_bank_relic_kills()
 	var was_first := first_run
 	if was_first and not bool(cfg.get_value("stats", "first_run_done", false)):
 		Telemetry.step("died%d_%s" % [int(cfg.get_value("stats", "tutorial_deaths", 0)) + 1, _step_room()])
@@ -9671,6 +9716,7 @@ func on_hero_died() -> void:
 	print("[report]\n" + _last_report)
 	Telemetry.instance.send("run", _last_report)
 	_reveal_feats_soon()
+	_reveal_relic_soon()
 	_ask_reports()
 
 
@@ -10791,6 +10837,8 @@ func _ask_reports() -> void:
 	if int(_load_save().get_value("stats", "wins", 0)) <= 0:
 		return
 	await get_tree().create_timer(1.6, true, false, true).timeout
+	while (hud.relic_won_visible() or not _relic_due.is_empty()) and state in [State.DEAD, State.VICTORY]:
+		await get_tree().create_timer(0.4, true, false, true).timeout   # (build 961: a new relic first)
 	if state in [State.DEAD, State.VICTORY] and not hud.armory_visible() and not hud.pass_visible() and not hud.heroes_visible() \
 			and not hud.drops_visible() and not _load_save().has_section_key("settings", "reports"):
 		hud.show_reports_ask(true)
@@ -10814,7 +10862,7 @@ func _ask_review(was_first: bool) -> void:
 	if Telemetry.configured() and not cfg.has_section_key("settings", "reports"):
 		return
 	await get_tree().create_timer(2.5, true, false, true).timeout
-	if state != State.VICTORY or (UpdateGate.instance and UpdateGate.instance.showing()):
+	if state != State.VICTORY or (UpdateGate.instance and UpdateGate.instance.showing()) or hud.relic_won_visible():
 		return
 	if "autoplay" in OS.get_cmdline_user_args():
 		print("[review] would ask for a rating now (floor %d, ask %d)" % [floor_num, int(cfg.get_value("stats", "review_n", 0)) + 1])
@@ -11308,6 +11356,131 @@ func _open_feats(for_hero := "") -> void:
 	write_save(cfg)
 	var id := for_hero if for_hero != "" else hud.style_hero()
 	hud.open_feats(cfg, id if id != "" else str(cfg.get_value("heroes", "selected", "rogue")))
+
+
+# ---------------------------------------------------------------- the relics (build 961)
+
+var _relic_due := {}            # won, and not shown yet
+var _relic_then := Callable()   # what goes on once it was shown
+var _relic_counted := false     # this run has counted toward the next one
+var _relic_replay := false      # its big button says TRY IT NOW
+
+
+## The relic this run is fought with: the player's own; in the Daily and the Weekly the same one
+## for everybody; none in the tutorial and the Crypt Race.
+func _give_relic() -> void:
+	if hero == null or bench or race or first_run:
+		return
+	var id := Relics.of_day(Curses.daily_rng(961, _daily_date)) if daily or weekly else Relics.worn(_load_save())
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("relic="):
+			id = a.substr(6)   # (the robot)
+	if id != hero.relic:
+		hero.take_relic(id)
+
+
+## A run has ended that got somewhere: one more toward the next relic, and the relic if that was
+## the last one it needed. (The tutorial's win counts, and so does the run that goes on from it.)
+func _count_relic_run(tutorial := false) -> void:
+	if _relic_counted or race or bench:
+		return
+	_relic_counted = not tutorial   # (what the tutorial's run goes on to do counts as well)
+	var cfg := _load_save()
+	var r := Relics.run_done(cfg)
+	write_save(cfg)
+	if not r.is_empty():
+		_relic_due = r
+		print("[run] relic won: %s, %d of %d" % [r.id, Relics.won(cfg), Relics.LIST.size()])
+
+
+func _bank_relic_kills() -> void:
+	if hero == null or not is_instance_valid(hero) or hero.relic_fight == null or bench:
+		return
+	var f := hero.relic_fight
+	if not _rep.is_empty():
+		_rep["relic"] = "%s, %d of %d foes, %d hits" % [Relics.def(hero.relic).title, f.kills_run, _kills, f._hits]
+	if f.kills <= 0:
+		return
+	var cfg := _load_save()
+	Relics.add_kills(cfg, hero.relic, f.kills)
+	write_save(cfg)
+	f.kills = 0
+
+
+## Whether the next run can start right from this end screen with the relic just won.
+func _relic_again() -> bool:
+	return not daily and not weekly and not dive and event != "hunt" and (state == State.DEAD or _quick_done or _rush_done)
+
+
+## The relic that was just won is shown before `then` goes on. False: there is none.
+func _relic_first(then: Callable, again: bool) -> bool:
+	if hud.relic_won_visible():
+		return true
+	if _relic_due.is_empty():
+		return false
+	_relic_then = then
+	_show_relic(again)
+	return true
+
+
+func _show_relic(again: bool) -> void:
+	RelicFight.fetch_relics()   # (its sculpt, for the run that comes next)
+	var r := _relic_due
+	_relic_due = {}
+	var n := Relics.won(_load_save())
+	var note := ""
+	if state == State.VICTORY and not again and not daily and event == "" and not _free_end and not _side_run():
+		note = "It joins you on the next floor."
+	elif n >= 2:
+		note = "Swap relics at their stand in the tavern."
+	_relic_replay = again
+	hud.show_relic_won(r, n, again, note)
+
+
+## After the end screen has come up (and its Feats or the drop, if they show).
+func _reveal_relic_soon() -> void:
+	if _relic_due.is_empty():
+		return
+	await get_tree().create_timer(1.4, true, false, true).timeout
+	while state in [State.DEAD, State.VICTORY] and hud.covers_world():
+		await get_tree().create_timer(0.3, true, false, true).timeout
+	if _relic_due.is_empty() or not state in [State.DEAD, State.VICTORY] or not hud.end_visible():
+		return
+	_relic_then = Callable()
+	_show_relic(_relic_again())
+
+
+func _on_relic_chosen(go: bool) -> void:
+	var then := _relic_then
+	_relic_then = Callable()
+	if not _relic_replay:
+		if then.is_valid():
+			then.call()
+	elif go:
+		_state_time = maxf(_state_time, 2.0)
+		_on_screen_tapped()
+
+
+## The relics, from their stand in the tavern.
+func _open_relics() -> void:
+	var cfg := _load_save()
+	if Relics.has_news(cfg):
+		Relics.read_all(cfg)
+		write_save(cfg)
+	if _tavern != null:
+		_tavern.set_relic(cfg)
+	Sfx.play("pickup", 0.8, 0.8)
+	hud.open_relics(cfg)
+
+
+func _pick_relic(id: String) -> void:
+	var cfg := _load_save()
+	Relics.wear(cfg, id)
+	write_save(cfg)
+	print("[relic] carries %s" % id)
+	hud.refresh_relics(cfg)
+	if _tavern != null:
+		_tavern.set_relic(cfg)
 
 
 ## The Book of Forms, from its stand in the tavern; opening it takes the NEW PAGE! tag away.
@@ -12743,6 +12916,9 @@ func next_goal() -> String:
 	# while falling on floor 1 over and over (version 150).
 	if beaten < 1 and roundi(record(cfg, "runs")) < 3:
 		return "NEXT: beat the floor 1 boss"
+	# Build 961: a relic that is one run away comes first (it takes turns with the shop's line).
+	if Relics.left(cfg) == 1 and (cheapest.is_empty() or coins < int(cheapest.cost) or roundi(record(cfg, "runs")) % 2 == 0):
+		return "NEXT: finish 1 run to win a relic"
 	if not cheapest.is_empty() and coins >= int(cheapest.cost):
 		return "NEXT: buy %s in the Armory" % cheapest.name
 	if cheapest.is_empty():

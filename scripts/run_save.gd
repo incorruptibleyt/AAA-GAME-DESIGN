@@ -13,7 +13,7 @@ const VERSION := 1
 const HERO_PROPS := ["max_health", "health", "move_speed", "damage", "shots_per_second", "bolt_speed",
 	"front_bolts", "diagonal_bolts", "rear_bolts", "pierce", "crit_chance", "burn_dps", "heal_on_kill",
 	"harvest_heal", "bolt_size", "bolt_push", "splash", "armor", "second_wind", "frost", "frost_time",
-	"perks", "special_charge", "magnet", "coin_bonus", "ward_max", "dash_cooldown_time"]
+	"perks", "special_charge", "magnet", "coin_bonus", "ward_max", "dash_cooldown_time", "relic"]
 
 
 ## The saved run, or {} if there isn't one (or it's from an older version of the game).

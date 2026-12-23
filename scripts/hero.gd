@@ -277,6 +277,10 @@ var _shadow: ShadowStep
 ## a saved run brings it back too.
 var form: FormAttack
 var _form_perks := 0
+## Build 961: the relic carried this run ("" for none; relics.gd), and it at work
+## (relic_fight.gd). The id is in the saved run, so CONTINUE brings it back.
+var relic := ""
+var relic_fight: RelicFight
 
 
 static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
@@ -742,6 +746,8 @@ func dash(dir: Vector3) -> void:
 	Sfx.play("dash", 0.7)
 	Game.report_event("dash")
 	Fx.dust(global_position, 10)
+	if relic_fight != null:
+		relic_fight.on_dash()
 	if str(_master_aura.get("piece", "")) == "storm":
 		# (Dec 14 aura fix 5: Stormcaller's cloud strikes where the dash began)
 		Fx.zap(global_position + Vector3(0.0, 2.8, -0.7), global_position + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3)), Color(1.0, 1.0, 0.85), Color(1.0, 0.78, 0.15, 0.9))
@@ -2888,6 +2894,11 @@ func _process(delta: float) -> void:
 		grow_form()
 	if form != null:
 		form.tick(delta)
+	if relic != "":
+		if relic_fight == null:
+			take_relic(relic)
+		if relic_fight != null:
+			relic_fight.tick(delta)
 	if is_instance_valid(_aura_fx):
 		_aura_fx.rotation.y = -rotation.y
 	if _chain_mat:
@@ -3068,6 +3079,15 @@ func grow_form() -> void:
 	var id := FinalForms.held(perks)
 	if id != "":
 		form = FormAttack.make(self, id)
+
+
+## The relic `id` fights beside this hero from now on ("" puts it away).
+func take_relic(id: String) -> void:
+	if relic_fight != null:
+		relic_fight.queue_free()
+		relic_fight = null
+	relic_fight = RelicFight.carry(self, id)
+	relic = id if relic_fight != null else ""
 
 
 ## The nearest skeleton the hero can actually hit; if every one is behind cover, just the nearest.
@@ -3805,6 +3825,8 @@ static func _ice_mat() -> StandardMaterial3D:
 func spark_from(a: Actor) -> void:
 	if form != null:
 		form.on_hit(a)
+	if relic_fight != null:
+		relic_fight.on_hit(a)
 	var jumps := int(perks.get("spark", 0))
 	if jumps <= 0 or a == null or not is_instance_valid(a) or Game.state != Game.State.PLAYING:
 		return
@@ -4455,6 +4477,8 @@ func new_room() -> void:
 	_orbit_next.clear()
 	if form != null:
 		form.new_room()
+	if relic_fight != null:
+		relic_fight.new_room()
 
 
 ## A faint bubble around the hero while Bone Ward is up.
