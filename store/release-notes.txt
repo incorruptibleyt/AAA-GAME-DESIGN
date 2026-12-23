@@ -4,5 +4,5 @@ What's new
 - Quick Play is now a LAST STAND: 75 seconds of waves, then the boss.
 - The Weekly Crypt has a new rule every week. Win a gold mug for your tavern.
 - Sign in to Google Play Games for leaderboards and cloud save.
-- Uses far less memory, so it runs better on small phones.
-- Many small fixes.
+- Uses far less memory: smoother on small phones.
+- New chest prizes and many small fixes.

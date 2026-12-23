@@ -43,9 +43,20 @@ def noise(p,f=1.0,o=0.0):
     L=lambda u,v,w:u+(v-u)*w
     return L(L(L(_T[x0,y0,z0],_T[x1,y0,z0],a),L(_T[x0,y1,z0],_T[x1,y1,z0],a),b),L(L(_T[x0,y0,z1],_T[x1,y0,z1],a),L(_T[x0,y1,z1],_T[x1,y1,z1],a),b),c)
 def fbm(p,f=1.0,o=0.0,n=3): return sum(noise(p,f*2**i,o+17*i)*.5**i for i in range(n))/sum(.5**i for i in range(n))
+_job=[None,None]
+def _part(ix): f,P=_job; return [f(P[i]) for i in ix]
 def run(f,P,chunk=200000):
+    if len(P)>20000:      # in small neighbourhoods (a model then leaves out what is far away), shared out over four processes
+        import multiprocessing as mp
+        c_=np.floor((P-P.min(0))/.22).astype(np.int64); key=c_[:,0]*1000000+c_[:,1]*1000+c_[:,2]; o=np.argsort(key,kind='stable'); cut=np.nonzero(np.diff(key[o]))[0]+1; parts=np.split(o,cut); parts.sort(key=len,reverse=True); g=[parts[i::4] for i in range(4)]; _job[:]=[f,P]
+        with mp.get_context('fork').Pool(4) as ex: r=ex.map(_part,g,1)
+        out=np.empty((len(P),)+r[0][0].shape[1:],r[0][0].dtype)
+        for ix,v in zip(g,r):
+            for i,x in zip(ix,v): out[i]=x
+        return out
     c=[P[i:i+chunk] for i in range(0,len(P),chunk)]
     with ThreadPoolExecutor(4) as ex: return np.concatenate(list(ex.map(f,c)))
+def _one(i): return _job[0](i)
 def mesh(f,lo,hi,h,B=24):
     """Surface of f in the box, only working out the blocks the surface can pass through."""
     lo=np.array(lo,float);hi=np.array(hi,float); n=(np.ceil((hi-lo)/h/B)*B).astype(int)+1
@@ -57,8 +68,9 @@ def mesh(f,lo,hi,h,B=24):
         if abs(fc[ix])>rad: return s,np.float32(fc[ix])
         g=np.stack(np.meshgrid(*[lo[a]+np.arange(s[a].start,s[a].stop)*h for a in range(3)],indexing='ij'),-1).astype(np.float32)
         return s,f(g.reshape(-1,3)).reshape(g.shape[:3])
-    with ThreadPoolExecutor(4) as ex:
-        res=list(ex.map(one,range(len(bl))))
+    import multiprocessing as mp
+    _job[:]=[one,None]
+    with mp.get_context('fork').Pool(4) as ex: res=ex.map(_one,range(len(bl)),8)
     for s,v in res:
         if np.ndim(v)==0: F[s]=v
     for s,v in res:

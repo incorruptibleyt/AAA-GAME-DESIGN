@@ -27,6 +27,8 @@ const CHANNELS := {
 const Painted := preload("res://scripts/painted.gd")
 const PREFIX := {"rogue": "Rogue_", "knight": "Knight_", "barbarian": "Barbarian_", "mage": "Mage_", "warden": "Warden_"}
 ## Each hero's own hat or helmet.
+## Outfits that bring their own helmet, in place of the hero's hat (Dec 23: the Jade Dragon's).
+const OUTFIT_HEAD := {"jade_dragon": {"hat": false, "extras": ["jade_helm"]}}
 const OWN_HAT := {"knight": "Knight_Helmet", "barbarian": "Barbarian_Hat", "mage": "Mage_Hat"}
 
 ## The top of each hero's head, in the head bone's space (where a crown sits).
@@ -884,6 +886,8 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 			style.outfit.pat = int(outfit.pat)
 		style.outfit.key = str(p.get("outfit", ""))   # its own shapes (outfit_shapes.gd, v353)
 	var head: Dictionary = PASS_HEAD if is_pass(p.get("head", "")) else HEADS.get(p.get("head", ""), extra("head", p.get("head", "")))
+	if head.is_empty():   # (an outfit with a helmet of its own wears it, unless a head look is picked)
+		head = OUTFIT_HEAD.get(str(p.get("outfit", "")), {})
 	var has_hat := OWN_HAT.has(id)
 	if not head.is_empty():
 		if not head.get("hat", true) and OWN_HAT.has(id):
@@ -1344,6 +1348,9 @@ const SCULPT_DYE := {
 	# (Dec 20 sculpts) night blue and moon silver; sun gold and white-hot gold
 	"silver_moon": {"a": Color(0.07, 0.13, 0.34), "b": Color(0.86, 0.9, 1.0)},
 	"sunforged": {"a": Color(0.86, 0.56, 0.14), "b": Color(1.0, 0.82, 0.4)},
+	# (Dec 23) the lion dancer's red silk and gold
+	"jade_dragon": {"a": Color(0.03, 0.2, 0.17), "b": Color(1.0, 0.76, 0.3)},   # (night-green silk and gold)
+	"lion_dance": {"a": Color(0.34, 0.045, 0.05), "b": Color(1.0, 0.74, 0.26)},
 }
 ## (Dec 20) the hat (or Wren's hood) colours of one hero's sculpt where they differ from the
 ## outfit's own: the Legend Garb sculpts of Bjorn, Wren and the Warden are black and gold, not
@@ -1475,7 +1482,7 @@ static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h 
 	# horns or a halo made for the old head would hang round it like a loose ring. On a bare
 	# sculpted head the look shrinks to the new head's width; over a hat it stays as it was.)
 	var hold: Node3D = att
-	var fit := 1.0 if hat or kind == "lion_head" else HeroSculpt.head_fit(id)   # (the lion's head has a seat of its own on each: LanternLooks.HOOD)
+	var fit := 1.0 if hat or kind in ["lion_head", "jade_helm"] else HeroSculpt.head_fit(id)   # (the lion's head has a seat of its own on each: LanternLooks.HOOD)
 	# (production lookover, Dec 8: on the sculpts' full hair a crown or circlet stood on the
 	# top of the hair with a gap under it; it sits down into the hair now)
 	if not hat and HeroSculpt.on(id) and kind != "mage_hood" and kind != "skull_helm":
@@ -1497,7 +1504,7 @@ static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h 
 			hold.add_child(LegendGrand.starfall_crown(id, y))   # version 315: Legend Vault
 		"emperor_crown":
 			hold.add_child(LegendEmperor.crown(id, y))   # version 316: Legend Vault
-		"storm_halo", "star_circlet", "flame_crown", "skull_helm", "antlers", "phantom_horns", "bone_crown", "moon_crown", "candle_crown", "lion_head", "horns", "halo":
+		"storm_halo", "star_circlet", "flame_crown", "skull_helm", "antlers", "phantom_horns", "bone_crown", "moon_crown", "candle_crown", "lion_head", "jade_helm", "horns", "halo":
 			hold.add_child(FeatHeads.make(kind, id, y, hat, style))
 		"mage_hood":
 			var o: Dictionary = style.get("outfit", {})
@@ -1513,7 +1520,7 @@ static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h 
 	# (Version 315: the Legend Vault crowns bring their own caps instead.)
 	# (Version 700: the sculpted heroes have real hair, so a crown sits on the hair and the
 	# cap would only hide it under a grey bowl.)
-	if not hat and id in ["knight", "barbarian"] and not kind in ["skull_helm", "mage_hood", "starfall_crown", "emperor_crown", "lion_head"] and not HeroSculpt.on(id):
+	if not hat and id in ["knight", "barbarian"] and not kind in ["skull_helm", "mage_hood", "starfall_crown", "emperor_crown", "lion_head", "jade_helm"] and not HeroSculpt.on(id):
 		var oc: Dictionary = style.get("outfit", {})
 		var col := Color(0.6, 0.63, 0.7) if id == "knight" else Color(0.4, 0.28, 0.19)
 		var pick = oc.get("b" if id == "knight" else "a")

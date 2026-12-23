@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfbecc6o28kyx"
-path.s3tc="res://.godot/imported/looks_diffuse.webp-c82176b7c36411b32648fd1e8e9d181c.s3tc.ctex"
-path.etc2="res://.godot/imported/looks_diffuse.webp-c82176b7c36411b32648fd1e8e9d181c.etc2.ctex"
+uid="uid://c81w8m8snbt3w"
+path.s3tc="res://.godot/imported/prizes_normal.webp-8f8a5544275fd614061edd885dddc8d4.s3tc.ctex"
+path.etc2="res://.godot/imported/prizes_normal.webp-8f8a5544275fd614061edd885dddc8d4.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/original/lantern/looks_diffuse.webp"
-dest_files=["res://.godot/imported/looks_diffuse.webp-c82176b7c36411b32648fd1e8e9d181c.s3tc.ctex", "res://.godot/imported/looks_diffuse.webp-c82176b7c36411b32648fd1e8e9d181c.etc2.ctex"]
+source_file="res://art/original/lantern/prizes_normal.webp"
+dest_files=["res://.godot/imported/prizes_normal.webp-8f8a5544275fd614061edd885dddc8d4.s3tc.ctex", "res://.godot/imported/prizes_normal.webp-8f8a5544275fd614061edd885dddc8d4.etc2.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

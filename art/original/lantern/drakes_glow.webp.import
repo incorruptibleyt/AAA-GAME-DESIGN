@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmwdaam0ofijb"
-path.s3tc="res://.godot/imported/looks_glow.webp-b062012c6fff859343192a58554e8c9b.s3tc.ctex"
-path.etc2="res://.godot/imported/looks_glow.webp-b062012c6fff859343192a58554e8c9b.etc2.ctex"
+uid="uid://d0dyvajlvuulc"
+path.s3tc="res://.godot/imported/drakes_glow.webp-8271400da52a1eb57a8041a3bdbb2500.s3tc.ctex"
+path.etc2="res://.godot/imported/drakes_glow.webp-8271400da52a1eb57a8041a3bdbb2500.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/original/lantern/looks_glow.webp"
-dest_files=["res://.godot/imported/looks_glow.webp-b062012c6fff859343192a58554e8c9b.s3tc.ctex", "res://.godot/imported/looks_glow.webp-b062012c6fff859343192a58554e8c9b.etc2.ctex"]
+source_file="res://art/original/lantern/drakes_glow.webp"
+dest_files=["res://.godot/imported/drakes_glow.webp-8271400da52a1eb57a8041a3bdbb2500.s3tc.ctex", "res://.godot/imported/drakes_glow.webp-8271400da52a1eb57a8041a3bdbb2500.etc2.ctex"]
 
 [params]
 

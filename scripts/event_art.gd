@@ -166,24 +166,29 @@ static func draw_lantern(ci: CanvasItem, c: Vector2, h: float, glow := 0.0, a :=
 		ci.draw_rect(cap, gold)
 
 
-## The Red Envelope as a small picture, `r` its half width: a red envelope with gold waves, its
-## flap down over the front and a gold coin on the point.
+## The Red Envelope as a small picture, `r` how big (the 3D one's likeness since Dec 23 2026): a
+## tall red envelope, its gold-edged flap down over the front, a gold coin on the point with a
+## tassel under it, and gold waves along the foot.
 static func draw_envelope(ci: CanvasItem, c: Vector2, r: float, a := 1.0) -> void:
 	var gold := Color(1.0, 0.8, 0.36, a)
 	var ink := Color(0.16, 0.01, 0.04, a)
-	var box := Rect2(c + Vector2(-r, -r * 0.62), Vector2(r * 2.0, r * 1.3))
+	var box := Rect2(c + Vector2(-r * 0.78, -r * 1.02), Vector2(r * 1.56, r * 2.04))
 	ci.draw_rect(box.grow(maxf(1.5, r * 0.1)), ink)
-	ci.draw_rect(box, Color(0.72, 0.07, 0.1, a))
-	for i in 5:
-		ci.draw_arc(c + Vector2((i - 2) * r * 0.42, r * 0.66), r * 0.21, PI, TAU, 8, Color(1.0, 0.72, 0.3, 0.75 * a), maxf(1.0, r * 0.05), true)
+	ci.draw_rect(box, Color(0.76, 0.07, 0.1, a))
+	var foot := box.end.y
+	ci.draw_rect(Rect2(box.position.x, foot - r * 0.12, box.size.x, r * 0.12), gold)
+	for i in 3:
+		ci.draw_arc(Vector2(c.x + (i - 1) * r * 0.52, foot - r * 0.12), r * 0.24, PI, TAU, 10, gold, maxf(1.0, r * 0.07), true)
 	var top := box.position.y
-	ci.draw_colored_polygon(PackedVector2Array([Vector2(box.position.x, top), Vector2(box.end.x, top), Vector2(box.end.x, top + r * 0.3),
-		c + Vector2(0, r * 0.32), Vector2(box.position.x, top + r * 0.3)]), Color(0.93, 0.18, 0.17, a))
-	ci.draw_polyline(PackedVector2Array([Vector2(box.position.x, top + r * 0.3), c + Vector2(0, r * 0.32), Vector2(box.end.x, top + r * 0.3)]), gold, maxf(1.5, r * 0.09), true)
-	ci.draw_circle(c + Vector2(0, r * 0.2), r * 0.32, ink)
-	ci.draw_circle(c + Vector2(0, r * 0.2), r * 0.27, gold)
-	var q := r * 0.09
-	ci.draw_rect(Rect2(c + Vector2(-q, r * 0.2 - q), Vector2(q, q) * 2.0), Color(0.6, 0.1, 0.06, a))
+	var tip := c + Vector2(0, r * 0.12)
+	ci.draw_colored_polygon(PackedVector2Array([box.position, Vector2(box.end.x, top), Vector2(box.end.x, top + r * 0.42),
+		tip, Vector2(box.position.x, top + r * 0.42)]), Color(0.95, 0.2, 0.18, a))
+	ci.draw_polyline(PackedVector2Array([Vector2(box.position.x, top + r * 0.42), tip, Vector2(box.end.x, top + r * 0.42)]), gold, maxf(1.5, r * 0.11), true)
+	ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(-r * 0.05, r * 0.2), tip + Vector2(r * 0.05, r * 0.2), tip + Vector2(r * 0.14, r * 0.62), tip + Vector2(-r * 0.14, r * 0.62)]), Color(0.2, 0.75, 0.6, a))
+	ci.draw_circle(tip, r * 0.39, ink)
+	ci.draw_circle(tip, r * 0.33, gold)
+	var q := r * 0.11
+	ci.draw_rect(Rect2(tip - Vector2(q, q), Vector2(q, q) * 2.0), Color(0.6, 0.1, 0.06, a))
 
 
 ## Version 222: a piece of the event set on the road bar and the road's track: a five-point

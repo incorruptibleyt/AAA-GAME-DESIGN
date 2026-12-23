@@ -89,6 +89,12 @@ const OUTFIT_DIR := "res://art/original/heroes/outfit_%s_%s.glb"
 # Garb sculpted for all five, and Silver Moon and Sunforged for all five: 13 new sculpts.)
 const OUTFIT_FILES := {"crypt": "crypt", "polar_night": "polar", "blood_moon": "bloodmoon", "tidecaller": "tide", "legend": "legend", "yule_knit": "yule",
 	"silver_moon": "silvermoon", "sunforged": "sunforged"}
+## Dec 23 2026 (Jesse: "Cosmetics need to be way better, especially for events"): Lantern Night's
+## outfits are whole costumes too, one sculpt for all five heroes: they share the KayKit skeleton,
+## so one body (made in code, tools/blender/code_sculpt/lantern/) hangs on every one of them. The
+## costume's own pieces (heads, backs) go on in LanternLooks. key -> [file, the part in it].
+const OUTFIT_SHARED := {"lion_dance": ["lion", "LBody"], "jade_dragon": ["jade", "JBody"]}
+const SHARED_FILE := "res://art/original/lantern/%s_body.glb"
 ## KayKit parts an outfit sculpt goes without (Dec 16: the Yule Knit Mage is a knit coat with
 ## no cape; her KayKit cape took the frost-white trim and from the run camera her back read
 ## as a white board).
@@ -107,7 +113,7 @@ const OUTFITS_KEPT := 2
 
 ## Whether hero `id` has its own sculpt of outfit `key` ("polar_night").
 static func has_outfit(id: String, key: String) -> bool:
-	return on(id) and OUTFIT_FILES.has(key) and ResourceLoader.exists(OUTFIT_DIR % [id, OUTFIT_FILES[key]])
+	return on(id) and (OUTFIT_SHARED.has(key) or OUTFIT_FILES.has(key) and ResourceLoader.exists(OUTFIT_DIR % [id, OUTFIT_FILES[key]]))
 
 
 ## Puts outfit `key`'s sculpt on the hero under `skel`, or the hero's own body back when it
@@ -118,16 +124,23 @@ static func wear(skel: Node, id: String, key: String) -> Array:
 		return worn
 	var src := {}
 	if has_outfit(id, key):
-		var path := OUTFIT_DIR % [id, OUTFIT_FILES[key]]
+		var shared: Array = OUTFIT_SHARED.get(key, [])
+		var path: String = SHARED_FILE % shared[0] if not shared.is_empty() else OUTFIT_DIR % [id, OUTFIT_FILES[key]]
 		if _outfit_src.has(path):
 			src = _outfit_src[path]
 			_outfit_src.erase(path)   # (to the back: the newest worn)
 		else:
 			var inst := (load(path) as PackedScene).instantiate()
-			for part: String in OUTFIT_PARTS[id]:
-				var f := inst.find_child(part, true, false) as MeshInstance3D
+			if not shared.is_empty():
+				var f := inst.find_child(str(shared[1]), true, false) as MeshInstance3D
 				if f and f.mesh:
-					src[part] = [f.mesh, f.skin]
+					f.mesh.surface_set_material(0, LanternDress.sheet(false, str(shared[0])))
+					src["*"] = [f.mesh, f.skin]
+			else:
+				for part: String in OUTFIT_PARTS[id]:
+					var f := inst.find_child(part, true, false) as MeshInstance3D
+					if f and f.mesh:
+						src[part] = [f.mesh, f.skin]
 			inst.free()
 		_outfit_src[path] = src
 		while _outfit_src.size() > OUTFITS_KEPT:
@@ -139,7 +152,7 @@ static func wear(skel: Node, id: String, key: String) -> Array:
 		if not dst.has_meta("base_mesh"):
 			dst.set_meta("base_mesh", dst.mesh)
 			dst.set_meta("base_skin", dst.skin)
-		var from: Array = src.get(part, [])
+		var from: Array = src.get(part, src.get("*", []) if part == OUTFIT_PARTS[id][0] else [])
 		if not from.is_empty():
 			dst.mesh = from[0]
 			if from[1]:
@@ -149,7 +162,10 @@ static func wear(skel: Node, id: String, key: String) -> Array:
 			dst.mesh = dst.get_meta("base_mesh")
 			dst.skin = dst.get_meta("base_skin")
 	var hide: Array = OUTFIT_HIDE.get(id, {}).get(key, []) if not worn.is_empty() else []
-	for part: String in OUTFIT_HIDE.get(id, {}).values().reduce(func(acc: Array, l: Array) -> Array: return acc + l, []):
+	var capes := [str(HeroStyle.PREFIX[id]) + "Cape"]   # (a whole costume has a back of its own)
+	if OUTFIT_SHARED.has(key) and not worn.is_empty():
+		hide = capes
+	for part: String in OUTFIT_HIDE.get(id, {}).values().reduce(func(acc: Array, l: Array) -> Array: return acc + l, capes):
 		var n := skel.find_child(part, true, false) as Node3D
 		if n == null:
 			continue

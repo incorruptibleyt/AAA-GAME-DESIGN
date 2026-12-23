@@ -53,7 +53,7 @@ static func says(slot: String, key: String) -> String:
 		return str(SAYS[key])
 	# (Dec 19 2026, 80-critic review: the outfit line promised shapes; only the sculpted ones
 	# (HeroSculpt.OUTFIT_FILES) have them, the rest are new colours and a print)
-	if slot == "outfit" and not HeroSculpt.OUTFIT_FILES.has(key):
+	if slot == "outfit" and not HeroSculpt.OUTFIT_FILES.has(key) and not HeroSculpt.OUTFIT_SHARED.has(key):
 		return "New colours and a print for your outfit."
 	return {"outfit": "A whole new outfit, made for each hero.", "head": "A new look for your head.",
 		"hold": "A new weapon.", "glow": "A new ring under you, and shots to match.",

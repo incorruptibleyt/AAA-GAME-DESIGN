@@ -46,7 +46,7 @@ var _glow: MeshInstance3D
 var _light: OmniLight3D
 var _burst: CPUParticles3D
 var _burst_mat: StandardMaterial3D
-var _coins: CPUParticles3D
+var _coins: CoinSpray
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 
@@ -88,13 +88,16 @@ var _tier := 0
 var gift := false
 var _bone_body: Node3D
 var _lid_bone: Node3D
-## Lantern Night's Red Envelope (casket_look): a stuffed envelope (sculpted, packet.glb) in
-## place of the bone chest. Its gold cords snap where the chains would, and its flap swings
-## back on the chest's own hinge.
+## Lantern Night's Red Envelope (casket_look): a tall envelope of red silk paper and gold print
+## (sculpted, packet.glb) in place of the bone chest. The gold band round its foot and the coin
+## that seals it fly off where the chains would snap, and its flap swings up and stays there,
+## gold inside, behind what comes out.
 var packet := false
 var _packet_body: Node3D
 var _packet_flap: Node3D
-var _cords: Array = []              # as _ribbons: each cord's front and back half
+var _packet_gold: Node3D            # the coins and gold boats that crowd its mouth, once open
+var _packet_skin: StandardMaterial3D
+var _cords: Array = []              # as _ribbons: the band's two halves (0) and the seal (1)
 var _gift_body: Node3D
 var _gift_lid: Node3D
 var _walls: Array[Node3D] = []      # front, right, left, back (each hinged at its foot)
@@ -115,6 +118,8 @@ const LID_R := 0.37                        # the lid is half a barrel this deep.
 const LID_SQUASH := 0.62                   # ...and this much as tall
 const LID_OPEN := -1.45                    # how far the lid swings back (radians)
 const CHAIN_X := 0.36
+const PACKET_HINGE := Vector3(0, 0.90, -0.105)   # the Red Envelope's flap is hinged here
+const PACKET_OPEN := -2.72                       # ...and stands up behind it this far
 const GIFT := Vector3(1.12, TOP_Y, 0.76)   # the Frost Gift's box: width, height, depth
 const GIFT_T := 0.05                       # its sides' thickness
 const LID_TOP := 0.07                      # its lid's top and bottom (from where it closes)
@@ -1132,38 +1137,30 @@ func _effects() -> void:
 	_burst.gravity = Vector3(0, -6.0, 0)
 	_burst.scale_amount_min = 0.4
 	_burst.scale_amount_max = 1.1
-	var spark := SphereMesh.new()
-	spark.radius = 0.03
-	spark.height = 0.06
-	spark.radial_segments = 6
-	spark.rings = 3
+	_burst.angle_min = -40.0
+	_burst.angle_max = 40.0
+	var fade := Curve.new()
+	fade.add_point(Vector2(0, 1.0))
+	fade.add_point(Vector2(0.55, 0.8))
+	fade.add_point(Vector2(1, 0.0))
+	_burst.scale_amount_curve = fade
+	# (Dec 23 2026: four-pointed stars of light, where there were white six-sided balls)
+	var spark := QuadMesh.new()
+	spark.size = Vector2(0.17, 0.17)
 	_burst_mat = _unlit()
+	_burst_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_burst_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_burst_mat.albedo_texture = star_tex()
+	_burst_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	_burst_mat.billboard_keep_scale = true
+	_burst_mat.particles_anim_h_frames = 1
+	_burst_mat.particles_anim_v_frames = 1
 	spark.material = _burst_mat
 	_burst.mesh = spark
 	_root.add_child(_burst)
 	# Gold coins thrown up and out, tumbling.
-	_coins = CPUParticles3D.new()
-	_coins.emitting = false
-	_coins.one_shot = true
-	_coins.explosiveness = 0.85
-	_coins.amount = 22
-	_coins.lifetime = 1.5
+	_coins = CoinSpray.new()
 	_coins.position = Vector3(0, TOP_Y + 0.12, 0.05)
-	_coins.direction = Vector3(0, 1, 0.25)
-	_coins.spread = 38.0
-	_coins.initial_velocity_min = 2.6
-	_coins.initial_velocity_max = 4.2
-	_coins.gravity = Vector3(0, -8.5, 0)
-	_coins.angle_min = 0.0
-	_coins.angle_max = 360.0
-	_coins.angular_velocity_min = -540.0
-	_coins.angular_velocity_max = 540.0
-	_coins.particle_flag_rotate_y = true
-	var cm := _cyl(0.055, 0.055, 0.014, 10)
-	# (v510: the same bright, lit-from-within gold as every other coin in the game; the
-	# chest's own gold came out as copper discs in the spray)
-	cm.material = LegendFinish.coin_material()
-	_coins.mesh = cm
 	_root.add_child(_coins)
 	# Dust thrown out along the plinth when it slams down (the Chainbreaker opening).
 	_dust = CPUParticles3D.new()
@@ -1222,6 +1219,103 @@ func _effects() -> void:
 	_ring = _mesh(_root, ring, _ring_mat, Vector3(0, 0.05, 0))
 	_ring.scale = Vector3(1, 0.2, 1)
 	_ring.visible = false
+
+
+## Coins thrown up and out: each tumbles on an axis of its own, lands on the plinth, hops once or
+## twice and lies there a moment. (Particles can only spin round their own upright axis, so the
+## coins used to float past as flat discs, all the same way up.) Used like the particles it
+## replaced: `amount`, restart(), emitting.
+class CoinSpray extends MultiMeshInstance3D:
+	const LIFE := 1.9
+	const FLOOR := 0.03
+	var amount := 22:
+		set(v):
+			amount = v
+			if multimesh and multimesh.instance_count != v:
+				multimesh.instance_count = v
+	var emitting := false:
+		set(v):
+			emitting = v
+			visible = v
+			set_process(v)
+	var _at := PackedVector3Array()
+	var _vel := PackedVector3Array()
+	var _axis := PackedVector3Array()
+	var _spin := PackedFloat32Array()
+	var _wait := PackedFloat32Array()
+	var _t := 0.0
+
+	func _init() -> void:
+		multimesh = MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = LanternDress.part("Coin", "prizes")
+		multimesh.instance_count = amount
+		material_override = LanternDress.sheet(false, "prizes")
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		custom_aabb = AABB(Vector3(-4, -2, -4), Vector3(8, 6, 8))
+		emitting = false
+
+	func restart() -> void:
+		_t = 0.0
+		for a in [_at, _vel, _axis]:
+			a.resize(amount)
+		_spin.resize(amount)
+		_wait.resize(amount)
+		for i in amount:
+			var a := randf() * TAU
+			var lean := sqrt(randf()) * 0.62
+			_at[i] = Vector3(randf_range(-0.12, 0.12), 0.0, randf_range(-0.08, 0.08))
+			_vel[i] = Vector3(cos(a) * sin(lean), cos(lean), sin(a) * sin(lean) + 0.18) * randf_range(2.7, 4.4)
+			_axis[i] = Vector3(randf_range(-1, 1), randf_range(-0.3, 0.3), randf_range(-1, 1)).normalized()
+			_spin[i] = randf() * TAU
+			_wait[i] = randf() * 0.16
+		emitting = true
+		_process(0.0)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t > LIFE + 0.2:
+			emitting = false
+			return
+		var ground := FLOOR - position.y
+		for i in mini(amount, _at.size()):
+			var t := _t - _wait[i]
+			if t < 0.0:
+				multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
+				continue
+			var v := _vel[i]
+			var p := _at[i]
+			v.y -= 8.5 * delta
+			p += v * delta
+			_spin[i] += delta * (4.0 + 3.0 * v.length()) * (1.0 if i % 2 == 0 else -1.0)
+			var flat := p.y <= ground + 0.01 and absf(v.y) < 0.6
+			if p.y < ground and Vector2(p.x, p.z).length() < 0.98:   # (past the plinth's edge they fall on)
+				p.y = ground
+				v = Vector3(v.x * 0.55, -v.y * 0.36, v.z * 0.55)
+				if absf(v.y) < 0.35:
+					v = Vector3.ZERO
+			_vel[i] = v
+			_at[i] = p
+			var b := Basis(Vector3.UP, _spin[i] * 0.02 + i) if flat else Basis(_axis[i], _spin[i])
+			multimesh.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * 0.74 * clampf((LIFE - t) / 0.25, 0.001, 1.0)), p))
+
+
+static var _star_tex: ImageTexture
+
+## A four-pointed star of light, soft round its middle.
+static func star_tex() -> ImageTexture:
+	if _star_tex == null:
+		var w := 48
+		var img := Image.create(w, w, false, Image.FORMAT_RGBA8)
+		for y in w:
+			for x in w:
+				var p := (Vector2(x, y) + Vector2(0.5, 0.5)) / w * 2.0 - Vector2.ONE
+				var s := pow(absf(p.x), 0.55) + pow(absf(p.y), 0.55)
+				var g := maxf(0.0, 1.0 - p.length())
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(smoothstep(1.02, 0.55, s) + 0.55 * g * g, 0.0, 1.0)))
+		img.generate_mipmaps()
+		_star_tex = ImageTexture.create_from_image(img)
+	return _star_tex
 
 
 static var _soft_tex: GradientTexture2D
@@ -1331,7 +1425,11 @@ func casket_look(on: bool) -> void:
 		l.visible = not _wrapped()
 	for c in _cracks:
 		c.position.z = -0.045 if _wrapped() else 0.0   # (the paper's front is behind the ribs')
-	_seam_mi.scale = Vector3(0.9, 1.0, 0.45) if packet else Vector3.ONE   # (inside the envelope's mouth)
+	_seam_mi.visible = not packet
+	_glow.scale = Vector3(0.62, 1.0, 0.42) if packet else Vector3.ONE
+	_burst.position.y = (PACKET_HINGE.y if packet else TOP_Y) + 0.1
+	_coins.position.y = _burst.position.y + 0.02
+	_lid.position = _lid_home()
 	_chain_mat.metallic = 0.55 if gift else 0.9   # satin, not iron
 	chain_glow = 0.12 if gift else 1.0
 	_chain_mat.roughness = 0.36 if gift else 0.32
@@ -1339,7 +1437,7 @@ func casket_look(on: bool) -> void:
 	if packet:   # (black lacquer and gold round it, a jade light: LanternDress.sheet for the rest)
 		_relic.set_shader_parameter("base", Color(0.2, 0.05, 0.08))
 		_relic.set_shader_parameter("deep", Color(0.06, 0.01, 0.03))
-		_dust_mat.albedo_color = Color(1.0, 0.72, 0.4)
+		_dust_mat.albedo_color = Color(1.0, 0.86, 0.66)
 
 
 ## In another wrapping than the bone chest: the Frost Gift or the Red Envelope.
@@ -1347,21 +1445,30 @@ func _wrapped() -> bool:
 	return gift or packet
 
 
+## Where the lid (or the envelope's flap) is hinged.
+func _lid_home() -> Vector3:
+	return PACKET_HINGE if packet else Vector3(0, TOP_Y, -LID_R)
+
+
 func _packet_build() -> void:
 	if _packet_body != null:
 		return
-	var skin := LanternDress.sheet(false, "packet")
+	_packet_skin = LanternDress.sheet(false, "packet").duplicate()
+	var skin := _packet_skin
 	_packet_body = Node3D.new()
 	_root.add_child(_packet_body)
 	_mesh(_packet_body, LanternDress.part("PkBody", "packet"), skin, Vector3.ZERO)
 	_packet_flap = Node3D.new()
 	_lid.add_child(_packet_flap)
 	_mesh(_packet_flap, LanternDress.part("PkFlap", "packet"), skin, Vector3.ZERO)
-	for side in 2:
-		for front in 2:
-			var mi := _mesh(_root, LanternDress.part("PkCordF" if front == 0 else "PkCordB", "packet"), skin, Vector3(-CHAIN_X if side == 0 else CHAIN_X, 0, 0))
-			_cords.append({"mi": mi, "side": side, "home": _root, "home_xf": mi.transform,
-				"out": Vector3(-0.5 if side == 0 else 0.5, 0, 1.0 if front == 0 else -1.0).normalized()})
+	_packet_gold = Node3D.new()
+	_packet_gold.visible = false
+	_root.add_child(_packet_gold)
+	_mesh(_packet_gold, LanternDress.part("PkGold", "packet"), skin, Vector3.ZERO)
+	for c: Array in [["PkBandF", 0, _root, Vector3(-0.4, 0, 1.0)], ["PkBandB", 0, _root, Vector3(0.4, 0, -1.0)],
+			["PkSeal", 1, _packet_flap, Vector3(0.45, 0, 1.0)]]:
+		var mi := _mesh(c[2], LanternDress.part(c[0], "packet"), skin, Vector3.ZERO)
+		_cords.append({"mi": mi, "side": c[1], "home": c[2], "home_xf": mi.transform, "out": (c[3] as Vector3).normalized()})
 
 
 func reset() -> void:
@@ -1374,7 +1481,9 @@ func reset() -> void:
 	_snap = 0.0
 	_tier = 0
 	_lid.rotation = Vector3.ZERO
-	_lid.position = Vector3(0, TOP_Y, -LID_R)
+	_lid.position = _lid_home()
+	if _packet_gold:
+		_packet_gold.visible = false
 	_beam.visible = false
 	_glow.visible = false
 	_pile.visible = false
@@ -1448,7 +1557,9 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 	_lift_to = 0.1 if tier >= 3 and style == 0 else 0.0
 	_beam.visible = true
 	_glow.visible = true
-	_pile.visible = true
+	_pile.visible = not packet
+	if packet:
+		_packet_gold.visible = true
 	_pile_gems.visible = tier >= 2
 	if gift:
 		# Its sides fall open (_unwrap): the gold lies on the velvet floor, and a puff of
@@ -1479,7 +1590,7 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 				_ring.scale = Vector3(0.3, 0.2, 0.3))
 	_light.light_color = col.lightened(0.2)
 	_light.light_energy = 3.0
-	_burst_mat.albedo_color = col.lightened(0.35) * 1.6
+	_burst_mat.albedo_color = col.lightened(0.45) * 1.3
 	_burst.restart()
 	_burst.emitting = true
 	_coins.amount = 16 + 6 * tier
@@ -1554,7 +1665,7 @@ func animate(step: int, k: float, col: Color, tier: int, delta: float, _since :=
 		_root.scale = Vector3(1.0 + 0.04 * kk, 1.0 - 0.03 * kk, 1.0 + 0.04 * kk)
 		_lid.rotation.x = -absf(sin(t * 30.0)) * amp * 1.6
 		for i in _cracks.size():
-			_cracks[i].visible = i < tier
+			_cracks[i].visible = i < tier and not packet
 		_eye_mat.albedo_color = hot
 		_chain_mat.emission = col * (0.3 + 1.6 * kk) * (0.8 + 0.2 * sin(t * 40.0)) * chain_glow
 		_runes.set_shader_parameter("glow", 0.5 + 0.5 * kk)
@@ -1572,8 +1683,9 @@ func animate(step: int, k: float, col: Color, tier: int, delta: float, _since :=
 		else:
 			# The lid springs back past open and settles.
 			var e := 1.0 - exp(-7.0 * _open) * cos(13.0 * _open)
-			_lid.rotation.x = LID_OPEN * e
-			_lid.position = Vector3(0, TOP_Y + 0.05 * minf(1.0, _open * 4.0), -LID_R - 0.06 * e)
+			_lid.rotation.x = (PACKET_OPEN if packet else LID_OPEN) * e
+			if not packet:
+				_lid.position = Vector3(0, TOP_Y + 0.05 * minf(1.0, _open * 4.0), -LID_R - 0.06 * e)
 		# A squash as it bursts, then it stands tall.
 		var pop := exp(-6.0 * _snap) * sin(_snap * 18.0)
 		_root.scale = Vector3(1.0 - 0.06 * pop, 1.0 + 0.08 * pop, 1.0 - 0.06 * pop)
@@ -1589,7 +1701,8 @@ func animate(step: int, k: float, col: Color, tier: int, delta: float, _since :=
 ## Open: the light pouring out of it, the ring racing out over the plinth, cracks alight.
 func _open_glow(col: Color, tier: int, delta: float) -> void:
 	var t := _clock
-	_beam.scale = Vector3(1, 0.15 + 0.85 * ease(_open, 0.4), 1)
+	var wide := 0.62 if packet else 1.0
+	_beam.scale = Vector3(wide, 0.15 + 0.85 * ease(_open, 0.4), wide)
 	_rays.set_shader_parameter("power", (0.7 + 0.15 * float(tier)) * (0.85 + 0.15 * sin(t * 3.0)))
 	_glow_mat.set_shader_parameter("power", 0.5 + 0.08 * sin(t * 5.0))
 	_light.light_energy = lerpf(_light.light_energy, (1.6 + 0.25 * float(tier)) * light_cap, delta * 3.0)
@@ -1609,7 +1722,7 @@ func _open_glow(col: Color, tier: int, delta: float) -> void:
 func _ground_shadow() -> void:
 	var up := _root.position.y
 	_shadow.position.y = 0.008 - up / maxf(0.3, _root.scale.y)
-	_shadow.scale = Vector3.ONE * clampf(1.0 - up * 1.3, 0.45, 1.0)
+	_shadow.scale = (Vector3(0.7, 1.0, 0.55) if packet else Vector3.ONE) * clampf(1.0 - up * 1.3, 0.45, 1.0)
 
 
 ## Draws the chest over the whole of `box` (its parent's size, in points) at up to `sharp`
@@ -1719,9 +1832,9 @@ func _wrap() -> void:
 	for w in _walls:
 		w.rotation = Vector3.ZERO
 	_lid.visible = true
-	_seam_mi.visible = true
+	_seam_mi.visible = not packet
 	_pile.position = Vector3.ZERO
-	_glow.position = Vector3(0, TOP_Y + 0.05, 0)
+	_glow.position = Vector3(0, (PACKET_HINGE.y if packet else TOP_Y) + 0.05, 0)
 	for c in _cracks:
 		c.position.z = -0.045 if _wrapped() else 0.0
 

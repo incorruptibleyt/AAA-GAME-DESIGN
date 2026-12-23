@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cemf4x3ghvlpb"
-path="res://.godot/imported/looks.glb-9e3741fd4f54310a703cd5eeb478fed9.scn"
+uid="uid://j7u840n851vo"
+path="res://.godot/imported/lion.glb-87221b442dfc82ef3e1fa8338fdf3637.scn"
 
 [deps]
 
-source_file="res://art/original/lantern/looks.glb"
-dest_files=["res://.godot/imported/looks.glb-9e3741fd4f54310a703cd5eeb478fed9.scn"]
+source_file="res://art/original/lantern/lion.glb"
+dest_files=["res://.godot/imported/lion.glb-87221b442dfc82ef3e1fa8338fdf3637.scn"]
 
 [params]
 

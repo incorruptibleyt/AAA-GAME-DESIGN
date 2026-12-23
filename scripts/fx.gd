@@ -269,13 +269,14 @@ static func glow_trail(style: String, col: Color, col2: Variant, tier := 0, run 
 	match kind:
 		"lantern":
 			# Lantern Light: warm sparks floating up slowly, as from a candle.
+			p.amount = 10
 			p.lifetime = 1.6
 			p.spread = 14.0
 			p.initial_velocity_min = 0.5
 			p.initial_velocity_max = 0.85
 			p.gravity = Vector3.ZERO
-			p.scale_amount_min = 0.09 * big
-			p.scale_amount_max = 0.17 * big
+			p.scale_amount_min = 0.05 * big
+			p.scale_amount_max = 0.09 * big
 		"flame", "fireworks":
 			# Ember (and the New Year's fireworks): sparks flicked up off the ring and dropping back.
 			p.lifetime = 0.75
@@ -337,6 +338,13 @@ static func glow_trail(style: String, col: Color, col2: Variant, tier := 0, run 
 		g.set_color(1, col2)
 		p.color = Color.WHITE
 		p.color_initial_ramp = g
+	# (Dec 23 2026: Lantern Night's glows bring something of their own to stand among)
+	if kind == "lantern":
+		p.add_child(LanternLooks.Lamps.new(run))
+	elif kind == "fireworks":
+		p.add_child(LanternLooks.Bursts.new(run))
+	elif kind == "dragon":
+		p.add_child(LanternLooks.Pearls.new(run))
 	return p
 
 

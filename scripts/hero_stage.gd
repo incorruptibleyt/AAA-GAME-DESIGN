@@ -337,7 +337,12 @@ func _zoomed(slot: String) -> Array:
 			# the camera looks lower and stands back, head to knees, the weapon in the middle)
 			return [Vector3(-0.15, 1.15, 5.9), Vector3(-0.25, 0.76, 0)]
 		"aura":
-			return [Vector3(0, 2.1, 5.7), Vector3(0, 0.85, 0)]   # (v552: was 5.0 m; the Barbarian's horns touched the title)
+			var back := 5.7   # (v552: was 5.0 m; the Barbarian's horns touched the title)
+			if str(_def.get("aura", {}).get("motif", "")) in ["dance", "jade"] and _stage_size.y > 2.0:
+				# (Dec 23 2026: a dragon swims round them, wider than the hero: all of it in the picture)
+				back = clampf(1.35 / (tan(deg_to_rad(_cam.fov * 0.5)) * _stage_size.x / _stage_size.y), 7.2, 9.0)
+				return [Vector3(0, 2.5, back), Vector3(0, 1.0, 0)]
+			return [Vector3(0, 2.1, back), Vector3(0, 0.85, 0)]
 		"glow":
 			# (v516, review of 509 fix 8, "slot-framed previews": a glow is its ring, so the
 			# camera looks down on the feet, the whole ring in the picture)
@@ -1789,7 +1794,7 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		_visual.queue_free()
 	var extras: Array = def.get("style", {}).get("extras", [])
 	var tall := false
-	for x in ["crown", "crypt_crown", "storm_halo", "flame_crown", "antlers", "phantom_horns", "bone_crown", "star_circlet", "moon_crown", "candle_crown", "lion_head", "halo", "horns", "starfall_crown", "emperor_crown"]:
+	for x in ["crown", "crypt_crown", "storm_halo", "flame_crown", "antlers", "phantom_horns", "bone_crown", "star_circlet", "moon_crown", "candle_crown", "lion_head", "jade_helm", "halo", "horns", "starfall_crown", "emperor_crown"]:
 		tall = tall or extras.has(x)
 	# (version 332: the Bone Wyrm flies its loop above the hero's shoulder: frame it whole too)
 	tall = tall or str(def.get("style", {}).get("legend", {}).get("pet", "")) == "wyrm"

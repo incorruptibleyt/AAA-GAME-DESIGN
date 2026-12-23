@@ -40,6 +40,7 @@ const SHAFT_H := 14.0
 const DRAWN := 0.42        # the chest strains this long before it bursts
 const PRIZE_UP := 0.44     # how far above the palm the middle of the prize is
 const HERO_TALL := 0.84    # a new look: how tall the hero wearing it stands on the palm
+const CLOUD_Y := 1.21      # the Red Envelope: how high the cloud's top is that the prize stands on
 
 var _goal := 0
 var _since_was := 0.0
@@ -66,8 +67,7 @@ var _waves: Array = []       # rings of light running out over the floor: {mi, m
 var _motes: CPUParticles3D
 var _mote_mat: StandardMaterial3D
 var _forearm: Node3D
-var _bronze: StandardMaterial3D
-var _bright: StandardMaterial3D
+var _struck: StandardMaterial3D   # the sculpted coins, purse, crown and goblet (prizes.glb)
 var _lid_t := -1.0
 var _lid_vel := Vector3.ZERO
 var _lid_spin := Vector3.ZERO
@@ -108,6 +108,11 @@ var _spark_mat: StandardMaterial3D
 var _arm: Node3D
 var _hand: Node3D
 var _fingers: Array = []     # each: [joint, joint, joint] (the thumb has two)
+## Lantern Night's Red Envelope has no hand in it (Jesse's recording of 949: it stuck out through
+## the paper): a cloud puffs up out of its mouth with the prize on it, and a paper dragon flies
+## out and winds round them.
+var _cloud: MeshInstance3D
+var _dragon: LanternLooks.Rise
 
 
 # ---------------------------------------------------------------- shaders
@@ -340,60 +345,25 @@ func _build_token() -> void:
 	var rim_gold: StandardMaterial3D = _gold.duplicate()
 	rim_gold.albedo_color = Color(1.0, 0.8, 0.3)
 	rim_gold.emission = Color(0.6, 0.38, 0.06)
-	_bronze = StandardMaterial3D.new()      # the coin's sunk face: deep gold
-	_bronze.albedo_color = Color(0.95, 0.55, 0.1)
-	_bronze.metallic = 0.85
-	_bronze.roughness = 0.36
-	_bronze.emission_enabled = true
-	_bronze.emission = Color(0.34, 0.16, 0.01)
-	_bright = _gold.duplicate()
-	_bright.albedo_color = Color(1.0, 0.93, 0.62)
-	_bright.emission = Color(0.85, 0.62, 0.2)
-	var flat := Vector3(PI / 2.0, 0, 0)
-	var st := _new_st()
-	_add(st, _cyl(0.3, 0.3, 0.06, 32), _at(Vector3.ZERO, flat))
-	var rim := TorusMesh.new()
-	rim.inner_radius = 0.262
-	rim.outer_radius = 0.326
-	rim.rings = 32
-	rim.ring_segments = 8
-	_add(st, rim, _at(Vector3.ZERO, flat))
-	var face := _new_st()
-	var sk := _new_st()
-	var dk := _new_st()
-	for sgn: float in [1.0, -1.0]:
-		var z: float = 0.034 * sgn
-		_add(face, _cyl(0.26, 0.26, 0.012, 28), _at(Vector3(0, 0, 0.028 * sgn), flat))
-		for i in 18:   # a ring of studs round the edge of the face
-			var a := TAU * i / 18.0
-			_ball(sk, Vector3(cos(a) * 0.232, sin(a) * 0.232, z), 0.013, Vector3(1.0, 1.0, 0.6), 6)
-		for sx: float in [-1.0, 1.0]:
-			_tube(sk, PackedVector3Array([Vector3(-0.16 * sx, -0.155, z), Vector3(0.16 * sx, 0.0, z)]), PackedFloat32Array([0.021, 0.021]), 6)
-			_ball(dk, Vector3(0.047 * sx, 0.05, z + 0.034 * sgn), 0.034, Vector3(1.0, 1.1, 0.4))
-		_ball(sk, Vector3(0, 0.055, z), 0.118, Vector3(1.0, 0.95, 0.34), 12)       # the skull
-		_ball(sk, Vector3(0, -0.062, z), 0.07, Vector3(1.0, 0.8, 0.36), 10)        # its jaw
-		_ball(dk, Vector3(0, -0.012, z + 0.036 * sgn), 0.015, Vector3(1.0, 1.4, 0.4))
-		for x: float in [-0.026, 0.0, 0.026]:
-			_add(dk, _boxm(Vector3(0.007, 0.042, 0.012)), _at(Vector3(x, -0.086, z + 0.024 * sgn)))
-	_put(_coin, st, rim_gold)
-	_put(_coin, face, _bronze)
-	_put(_coin, sk, _bright)
-	_put(_coin, dk, _unlit(Color(0.3, 0.13, 0.02)))
+	# (Dec 23 2026: the coin is sculpted, a skull struck on both faces, and every heap is made of
+	# the same one: tools/blender/code_sculpt/lantern/prizes.py)
+	_struck = LanternDress.sheet(false, "prizes").duplicate()
+	_struck.roughness = 0.42
+	_struck.rim_enabled = true
+	_struck.rim = 0.35
+	var struck := LanternDress.part("Coin", "prizes")
+	var great := _mesh(_coin, struck, _struck, Vector3.ZERO)
+	great.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0).scaled(Vector3.ONE * 3.6), Vector3.ZERO)
 	# Version 551 (review of 539, fix 9: "a coin prize is one flat skull coin, the same for
 	# +31 and +50"): a heap of smaller coins at the great coin's foot, bigger with the drop's
 	# rarity (none for a common, ten for a legendary), shown in `arrive`.
 	_heap = Node3D.new()
 	_coin.add_child(_heap)
-	var small := CylinderMesh.new()
-	small.top_radius = 0.13
-	small.bottom_radius = 0.13
-	small.height = 0.04
-	small.radial_segments = 20
-	small.rings = 1
 	for i in PILE.size():
 		var mi := MeshInstance3D.new()
-		mi.mesh = small
-		mi.material_override = rim_gold if i % 3 != 1 else _bright
+		mi.mesh = struck
+		mi.scale = Vector3.ONE * 1.44
+		mi.material_override = _struck
 		mi.position = PILE[i]
 		mi.rotation = Vector3(0.25 * sin(i * 2.3), i * 1.1, 0.25 * cos(i * 1.7))
 		_heap.add_child(mi)
@@ -443,7 +413,7 @@ func _build_token() -> void:
 	_gem_own.rim = 1.0
 	_gem = _mesh(_token, gm, _gem_own, Vector3.ZERO)
 	_gem.scale = Vector3(1.0, 1.45, 1.0)
-	_build_forms(rim_gold)
+	_build_forms()
 	_token_glow = _soft(_vp, 2.2, Vector3.ZERO)
 	_token_glow_mat = _token_glow.material_override
 	_token_light = OmniLight3D.new()
@@ -455,7 +425,7 @@ func _build_token() -> void:
 ## Version 650: the coin prizes' other four shapes (see `_forms`). Each is built round the
 ## token's middle like the skull coin, standing on the palm (its foot at y -0.4), its front
 ## to the camera.
-func _build_forms(rim_gold: StandardMaterial3D) -> void:
+func _build_forms() -> void:
 	_forms = [_coin]
 	var parts: Array = []
 	for c in _coin.get_children():
@@ -470,39 +440,24 @@ func _build_forms(rim_gold: StandardMaterial3D) -> void:
 	_form_cord = StandardMaterial3D.new()
 	_form_cord.roughness = 0.45
 	_form_cord.emission_enabled = true
-	var leather := StandardMaterial3D.new()
-	leather.albedo_color = Color(0.52, 0.3, 0.13)
-	leather.roughness = 0.74
-	leather.rim_enabled = true
-	leather.rim = 0.5
-	# Rare: a fat leather purse, tied at the neck, coins spilling out at its foot.
+	# Rare: a fat leather purse drawn shut with a cord, a gold skull for its clasp, coins
+	# spilling from under it (sculpted: tools/blender/code_sculpt/lantern/prizes.py).
 	var purse := Node3D.new()
-	var bag := _new_st()
-	_ball(bag, Vector3(0, -0.15, 0), 0.27, Vector3(1.0, 0.92, 0.95), 14)
-	_add(bag, _cyl(0.075, 0.15, 0.13, 12), _at(Vector3(0, 0.14, 0)))
-	_add(bag, _cyl(0.14, 0.075, 0.1, 12), _at(Vector3(0, 0.25, 0)))
-	_put(purse, bag, leather)
-	var cord := TorusMesh.new()
-	cord.inner_radius = 0.07
-	cord.outer_radius = 0.11
-	cord.rings = 16
-	cord.ring_segments = 8
-	_mesh(purse, cord, _form_cord, Vector3(0, 0.17, 0))
-	var spill := _new_st()
-	for i in 8:
-		var f := float(i) / 7.0
-		_add(spill, _cyl(0.085, 0.085, 0.03, 16), _at(Vector3(0.06 + 0.3 * f, -0.385 + 0.03 * float(i % 2), 0.28 - 0.12 * f),
-				Vector3(0.25 * sin(i * 1.7), i * 0.9, 0.3 * cos(i * 2.1))))
-	_put(purse, spill, rim_gold)
-	_skull_coin(purse, parts, Vector3(-0.21, -0.25, 0.2), Vector3(-0.35, 0.45, 0.2), 0.5)
+	_mesh(purse, LanternDress.part("Purse", "prizes"), _struck, Vector3.ZERO)
+	_form_cord.albedo_texture = _struck.albedo_texture
+	_form_cord.normal_enabled = true
+	_form_cord.normal_texture = _struck.normal_texture
+	_form_cord.emission_texture = _struck.albedo_texture
+	_form_cord.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	_mesh(purse, LanternDress.part("PurseCord", "prizes"), _form_cord, Vector3.ZERO)
 	# Super Rare: a heap of coins, the skull coin stood upright in its top.
 	var pile := Node3D.new()
-	_heap_of(pile, rim_gold, 0.44, 0.32, 3)
+	_heap_of(pile, 0.44, 0.27, 3)
 	_skull_coin(pile, parts, Vector3(0, -0.02, 0.03), Vector3(-0.12, 0.0, 0.0), 0.62)
 	# Epic: a bigger heap with gems in the drop's colour stuck out of its slopes, a great
 	# cut gem stood on its top.
 	var gems := Node3D.new()
-	_heap_of(gems, rim_gold, 0.47, 0.34, 5)
+	_heap_of(gems, 0.47, 0.30, 5)
 	var gst := _new_st()
 	for i in 5:
 		var a := -PI * 0.15 - PI * 0.7 * float(i) / 4.0
@@ -512,7 +467,7 @@ func _build_forms(rim_gold: StandardMaterial3D) -> void:
 	_put(gems, gst, _form_gem)
 	# Legendary: the biggest heap, gems of every colour in it and a gold crown on top.
 	var hoard := Node3D.new()
-	_heap_of(hoard, rim_gold, 0.52, 0.36, 9)
+	_heap_of(hoard, 0.54, 0.34, 9)
 	var cols := [Color(1.0, 0.18, 0.22), Color(0.25, 0.55, 1.0), Color(0.2, 0.95, 0.45)]
 	for g in 3:
 		var m := _form_gem.duplicate() as StandardMaterial3D
@@ -524,24 +479,14 @@ func _build_forms(rim_gold: StandardMaterial3D) -> void:
 			var a := -PI * 0.08 - PI * 0.84 * float(k) / 8.0
 			var at := Vector3(cos(a) * (0.34 - 0.06 * float(i % 2)), -0.31 + 0.05 * float(i), -sin(a) * 0.32 + 0.05)
 			_cut_gem(st, Transform3D(Basis.looking_at(Vector3(cos(a), 1.4, -sin(a)).normalized(), Vector3.FORWARD) * Basis(Vector3.RIGHT, -PI / 2.0), at), 0.07)
-		if g == 0:
-			_cut_gem(st, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0.08, 0.175)), 0.055, 0.8)   # the crown's own stone
 		_put(hoard, st, m)
-	var crown := _new_st()
-	var y0 := 0.06
-	_add(crown, _cyl(0.17, 0.15, 0.1, 20), _at(Vector3(0, y0, 0)))
-	for i in 5:
-		var a := PI / 2.0 + TAU * float(i) / 5.0
-		var p := Vector3(cos(a) * 0.155, y0 + 0.11, sin(a) * 0.155)
-		_add(crown, _cyl(0.0, 0.05, 0.14, 6), _at(p))
-		_ball(crown, p + Vector3(0, 0.08, 0), 0.028, Vector3.ONE, 8)
-	_put(hoard, crown, rim_gold)
-	var velvet := StandardMaterial3D.new()
-	velvet.albedo_color = Color(0.55, 0.06, 0.12)
-	velvet.roughness = 0.9
-	var cap := _new_st()
-	_ball(cap, Vector3(0, y0 + 0.05, 0), 0.15, Vector3(1.0, 0.62, 1.0), 12)
-	_put(hoard, cap, velvet)
+	var crown := _mesh(hoard, LanternDress.part("Crown", "prizes"), _struck, Vector3(0.0, -0.06, 0.0))
+	crown.rotation = Vector3(0.10, 0.0, -0.07)
+	crown.scale = Vector3.ONE * 1.12
+	for g: Array in [[Vector3(-0.36, -0.36, 0.17), Vector3(0.05, 0.3, 0.16), 1.05], [Vector3(0.30, -0.27, 0.24), Vector3(1.05, 0.0, -0.75), 0.95]]:
+		var cup := _mesh(hoard, LanternDress.part("Goblet", "prizes"), _struck, g[0])
+		cup.rotation = g[1]
+		cup.scale = Vector3.ONE * float(g[2])
 	for n: Node3D in [purse, pile, gems, hoard]:
 		n.visible = false
 		_token.add_child(n)
@@ -558,36 +503,48 @@ func _skull_coin(parent: Node3D, parts: Array, at: Vector3, rot: Vector3, sc: fl
 	for p: MeshInstance3D in parts:
 		var mi := MeshInstance3D.new()
 		mi.mesh = p.mesh
+		mi.transform = p.transform
 		mi.material_override = p.material_override
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(mi)
 
 
-## A heap of coins `r` wide at its foot and `h` high, lying on the palm: rings of coins
-## tipped down its slopes over a gold core, every few a brighter one (one mesh each).
-func _heap_of(parent: Node3D, rim_gold: StandardMaterial3D, r: float, h: float, seed_n: int) -> void:
+## A heap of coins `r` wide at its foot and `h` high, lying on the palm: ring on ring of struck
+## coins lying down its slopes, a few of them stuck in it on edge, over a dark gold core.
+func _heap_of(parent: Node3D, r: float, h: float, seed_n: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_n
-	var a_st := _new_st()
-	var b_st := _new_st()
-	var disc := _cyl(0.09, 0.09, 0.032, 16)
+	var st := _new_st()
+	var coin := LanternDress.part("Coin", "prizes")
 	var foot := -0.4
-	var slope := atan2(h, r)
-	var rings := 5
+	var rings := 6
 	for k in rings:
 		var f := float(k) / float(rings)
-		var rr := r * (1.0 - f) * 0.92
-		var y := foot + h * f + 0.02
-		var n := maxi(1, int(TAU * rr / 0.155))
+		var rr := r * (1.0 - f) * 0.94
+		var y := foot + h * (1.0 - pow(rr / r, 2.2)) + 0.012
+		var slope := atan(h * 2.2 / r * pow(rr / r, 1.2)) * 0.72
+		var n := maxi(3, int(TAU * rr / 0.128))
 		for j in n:
-			var a := TAU * (float(j) + rng.randf() * 0.5) / float(n) + float(k) * 0.4
+			var a := TAU * (float(j) + rng.randf() * 0.6) / float(n) + float(k) * 0.4
 			var tangent := Vector3(-sin(a), 0.0, cos(a))
-			var b := Basis(tangent, -slope + rng.randf_range(-0.3, 0.3)) * Basis(Vector3.UP, rng.randf() * TAU)
-			_add(a_st if (j + k) % 3 != 1 else b_st, disc, Transform3D(b, Vector3(cos(a) * rr, y, sin(a) * rr)))
-	_add(a_st, disc, Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, foot + h + 0.02, 0)))
-	_add(a_st, _cyl(0.05, r * 0.86, h * 0.92, 14), _at(Vector3(0, foot + h * 0.46, 0)))
-	_put(parent, a_st, rim_gold)
-	_put(parent, b_st, _bright)
+			var edge := (j * 7 + k * 3) % 11 == 0 and k > 0
+			var tip := -slope + rng.randf_range(-0.22, 0.22) + (-0.95 if edge else 0.0)
+			var b := Basis(tangent, tip) * Basis(Vector3.UP, rng.randf() * TAU)
+			st.append_from(coin, 0, Transform3D(b.scaled(Vector3.ONE * rng.randf_range(0.94, 1.12)),
+					Vector3(cos(a) * rr, y + rng.randf_range(0.0, 0.022) + (0.03 if edge else 0.0), sin(a) * rr)))
+	_put(parent, st, _struck)
+	var core := _new_st()
+	var half := SphereMesh.new()
+	half.radius = r * 0.93
+	half.height = h * 0.94
+	half.is_hemisphere = true
+	half.radial_segments = 20
+	half.rings = 5
+	_add(core, half, _at(Vector3(0, foot, 0)))
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.5, 0.27, 0.05)
+	dark.roughness = 0.8
+	_put(parent, core, dark)
 
 
 ## A cut gem placed by `xf` (its point down its own -y): six sides, a flat table, a crown
@@ -711,6 +668,33 @@ func _build_arm() -> void:
 	_fingers.append(tj)
 
 
+## For the Red Envelope: the cloud and the paper dragon (built the first time one is opened).
+func casket_look(on: bool) -> void:
+	super.casket_look(on)
+	if packet and _cloud == null:
+		_cloud = _mesh(_vp, LanternDress.part("PkCloud", "packet"), LanternDress.sheet(false, "packet"), Vector3.ZERO)
+		_cloud.visible = false
+		_dragon = LanternLooks.Rise.new()
+		_dragon.visible = false
+		_vp.add_child(_dragon)
+
+
+## The Red Envelope, `s` seconds after it burst: its flap springs up, the cloud puffs up out of
+## its mouth and the dragon flies out and winds round it. Where the prize is.
+func _festival(s: float, t: float, tier: int) -> Vector3:
+	var f := clampf(s / 0.75, 0.0, 1.0)
+	_lid.rotation.x = PACKET_OPEN * (1.0 - exp(-7.0 * f) * cos(11.0 * f)) + 0.03 * sin(t * 1.7) * f
+	_packet_skin.emission_energy_multiplier = 0.8 + 1.4 * exp(-3.0 * s)
+	var p := clampf((s - 0.14) / 0.42, 0.0, 1.0) - 1.0
+	var puff := 1.0 + p * p * (2.7 * p + 1.7)
+	var up := smoothstep(0.12, 0.58, s)
+	_cloud.visible = puff > 0.02
+	_cloud.scale = Vector3(1.0, 1.0 + 0.05 * sin(t * 2.1), 1.0) * 0.86 * maxf(0.02, puff * lerpf(0.35, 1.0, up))
+	_dragon.visible = true
+	_dragon.pose(1.0 - pow(1.0 - clampf((s - 0.02) / 0.85, 0.0, 1.0), 3.0), t, exp(-pow((s - 0.75) / 0.3, 2.0)) * (0.6 + 0.2 * float(tier)))
+	return Vector3(0.0, lerpf(PACKET_HINGE.y + 0.45, CLOUD_Y + 0.4, up), lerpf(0.0, 0.08, up))
+
+
 func _finger_bone(joint: Node3D, l: float, r: float, tip: bool) -> void:
 	var st := _new_st()
 	if tip:   # the last bone tapers to a claw
@@ -803,6 +787,8 @@ func _make_hero(preview: Dictionary) -> void:
 		if str(preview.aura.get("motif", "")) != "souls":
 			_hero.add_child(Fx.aura_motif(preview.aura, 1.0, true))
 		_hero.add_child(LookFx.aura_fx(preview.aura, true))
+	elif preview.get("glow_on", false):   # (Dec 23 2026: the light it sends up, as on the Style screen)
+		_hero.add_child(Fx.glow_trail(str(preview.get("ring_fx", "flow")), Color(preview.ring), preview.get("ring2"), int(preview.get("ring_tier", 0))))
 	if _hero._anim:
 		_hero._anim.advance(0.0)   # posed now, so they never flash up in a T-pose
 	# Version 638 (12-critic review of 633: "the LEGENDARY Antlers shown with the hero's face
@@ -867,6 +853,10 @@ func warm() -> void:
 	_motes.emitting = true
 	_gift_body.visible = true   # (version 245: the Frost Gift's paper, satin and ice)
 	_gift_lid.visible = true
+	if packet:
+		_festival(1.0, 0.0, 0)
+		_cloud.position = Vector3(0, CLOUD_Y, 0)
+
 
 
 ## The next chest drops onto the plinth (OPEN NEXT).
@@ -897,9 +887,9 @@ func reset() -> void:
 	_rays.set_shader_parameter("front", 1.0 if style == 0 else 0.22)
 	# Nothing of the last opening is left in the air. (Setting the count again empties them;
 	# restart() would send a fresh burst out over the new chest.)
-	for p: CPUParticles3D in [_coins, _burst, _sparks, _dust, _motes]:
+	for p in [_coins, _burst, _sparks, _dust, _motes]:
 		p.emitting = false
-		var count := p.amount
+		var count: int = p.amount
 		p.amount = count
 	for w: Dictionary in _waves:
 		w.t = -1.0
@@ -916,6 +906,10 @@ func reset() -> void:
 	_token_glow.visible = false
 	_token_light.light_energy = 0.0
 	_arm.visible = false
+	if _cloud:
+		_cloud.visible = false
+		_dragon.visible = false
+		_packet_skin.emission_energy_multiplier = 0.8
 	for e in _eye_glow:
 		e.visible = false
 
@@ -929,21 +923,23 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 	_shake = 1.2 + 0.3 * float(tier)   # (v628: a rarer burst throws the camera harder)
 	flash = 0.3
 	# (Held back until the held frame lets go; and coins only fly when coins were won.)
-	for p: CPUParticles3D in [_burst, _coins]:
+	for p in [_burst, _coins]:
 		p.emitting = false
-		var count := p.amount
+		var count: int = p.amount
 		p.amount = count
 	_spark_mat.albedo_color = col.lightened(0.5) * 1.8
 	_sparks.position = Vector3(0, TOP_Y * 0.6, 0)
 	_sparks.amount = 30 + 8 * tier
 	_motes.emitting = false
 	# The lid is blown clean off.
-	_lid_t = 0.0
+	_lid_t = -1.0 if packet else 0.0   # (the envelope's flap only springs open: _festival)
 	light_cap = 0.38
 	_light.light_energy = 1.2
 	_lid_vel = Vector3(-5.6 - 0.6 * tier, 3.2 + 0.9 * tier, -1.8)    # off to the side, out of the picture (v628: higher and faster the rarer it is)
 	_lid_spin = Vector3(5.0, 3.0, -12.0) * (1.0 + 0.25 * tier)
-	_arm.visible = true
+	_arm.visible = not packet
+	if packet:
+		_dragon.tint(col)
 	_wave(col, 0.0)
 	if tier >= 3:
 		_wave(col, -0.14)
@@ -1115,7 +1111,7 @@ func animate(step: int, k: float, col: Color, tier: int, delta: float, since := 
 	_eye_glow_mat.set_shader_parameter("col", eye_c)
 	_eye_glow_mat.set_shader_parameter("power", 0.75)
 	for e in _eye_glow:
-		e.visible = _lid.visible and _lid_t < 0.0 and not gift   # (the Frost Gift has no skull)
+		e.visible = _lid.visible and _lid_t < 0.0 and not _wrapped()   # (the wrapped ones have no skull)
 
 
 ## The next chest falls onto the plinth, squashes and settles.
@@ -1271,14 +1267,16 @@ func _gift(step: int, col: Color, tier: int, delta: float, since: float, left: f
 		shaft = 0.15 * strain
 		shaft_wide = 0.8
 		shaft_col = col
-		# (the Red Envelope is not as deep as the chest: the fist further back in it, seen only as it strikes)
-		_set_arm(Vector3(0.0, WRIST_IN + 0.22 * kick * (_punch_size / 0.3), -0.08 if packet else 0.06), INSIDE)
-		_arm.visible = kick > 0.02 or not packet
+		_set_arm(Vector3(0.0, WRIST_IN + 0.22 * kick * (_punch_size / 0.3), 0.06), INSIDE)
+		if packet:   # (no fist in the envelope: its gold print lights up with every blow)
+			_arm.visible = false
+			_packet_skin.emission_energy_multiplier = 0.8 + 3.0 * pop + 2.6 * strain
+			_lid.rotation.x = -1.5 * lift
 		_arm.rotation = Vector3.ZERO
 		_hand.rotation = Vector3(0.1, 0, 0)
 		_grip(1.0, t)
 		for i in _cracks.size():
-			_cracks[i].visible = i < tier
+			_cracks[i].visible = i < tier and not packet
 		_eye_mat.albedo_color = hot.lerp(Color.WHITE, clampf(pop + strain, 0.0, 1.0))
 		_chain_mat.emission = col * (0.4 + 0.5 * float(tier) + 2.5 * pop) * chain_glow
 		_runes.set_shader_parameter("glow", 0.5 + 0.1 * float(tier) + 0.7 * pop + 0.6 * strain)
@@ -1332,8 +1330,13 @@ func _gift(step: int, col: Color, tier: int, delta: float, since: float, left: f
 	var held: Vector3 = _hand.global_transform * Vector3(0.0, 0.2, 0.12)
 	var palm: Vector3 = _hand.global_transform * Vector3(0.0, 0.15, 0.02)
 	var at := held.lerp(palm + Vector3(0, PRIZE_UP, 0), clampf(spread, 0.0, 1.0))
+	if packet:
+		_arm.visible = false
+		at = _festival(s, t, tier)
 	var lit := clampf(s / 0.2, 0.0, 1.0)
 	_show_token(at, s - 0.54, clampf(spread, 0.0, 1.12), 0.3)
+	if packet:
+		_cloud.position = _token.position - Vector3(0, 0.4, 0)
 	_token_glow.visible = true
 	_token_glow_mat.set_shader_parameter("power", lerpf(0.4, 0.1 + 0.02 * sin(t * 5.0), clampf(open, 0.0, 1.0)) * lit)
 	_token_glow.position = at + Vector3(0, 0.12, 0) * clampf(spread, 0.0, 1.0)
@@ -1371,6 +1374,8 @@ func _gift(step: int, col: Color, tier: int, delta: float, since: float, left: f
 	pose = _mix(pose, GIFT_POSE, smoothstep(0.46, 1.1, s))
 	var fin := _mix(pose, GLOW_POSE if _look_slot == "glow" else LOOK_POSE, looking)
 	fin.zoom *= 1.0 + 0.16 * hk * (hold / 1.3)   # (v651: leaning in on the prize while it is held)
+	if packet:   # (the cloud holds the prize a little higher than the hand does)
+		fin.at += Vector3(0, 0.1, 0) * smoothstep(0.1, 0.7, s)
 	_aim(fin)
 	# Rays behind the fist from the moment it is out, so even a black marble hand stands
 	# clear of the dark; they flare when it opens.

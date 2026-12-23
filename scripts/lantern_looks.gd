@@ -1,32 +1,36 @@
 class_name LanternLooks
 extends RefCounted
-## Lantern Night's prizes to wear, sculpted in code (tools/blender/code_sculpt/looks.py) and
-## sharing one sheet, art/original/lantern/looks.*:
-##  - the Lion Dance outfit: a white lion dancer's fringed shawl and its tail down the back;
-##  - the Dance Lion: the lion's head worn as a hood, the hero's face in its open mouth;
-##  - the Dragon Dance aura: a little paper dragon of nine pieces that dances round its owner;
-##  - the Jade Dragon set (the Pass row): two carved dragon heads on the shoulders with a finned
-##    dragon's back, and a great dragon of jade light that rears up behind the hero.
+## Lantern Night's prizes to wear, sculpted in code (tools/blender/code_sculpt/lantern/). Built
+## anew Dec 23 2026 (Jesse: "Cosmetics need to be way better, especially for events"):
+##  - the Lion Dance outfit: a southern lion dancer from the ruff to the paws, with the lion's
+##    back and tail (lion.*; the body itself is HeroSculpt.OUTFIT_SHARED);
+##  - the Dance Lion: the lion's great head and mane, the hero's face in its open mouth;
+##  - the Dragon Dance aura: a paper dragon, red and gold and lit from inside, that dances round
+##    its owner (drakes.*);
+##  - the Jade Dragon set (the Pass row): carved jade armour with a dragon looking out over each
+##    shoulder, its helmet and its tail (jade.*), and a great dragon of jade that winds round the
+##    hero and looks out over their shoulder.
 
-const FILE := "looks"
 const OUTFITS := ["lion_dance", "jade_dragon"]
-## Where the lion's head sits on each hero's head bone (up, back) and its size: the upper jaw
+## How far the lion's head moves on each hero's head bone (up, back) and its size: the upper jaw
 ## comes down to the brow and the teeth stand out over the face.
-const HOOD := {"knight": Vector3(0.40, 0.26, 1.06), "barbarian": Vector3(0.30, 0.24, 1.0), "mage": Vector3(0.50, 0.26, 1.12),
-	"rogue": Vector3(0.36, 0.26, 1.08), "warden": Vector3(0.36, 0.26, 1.04)}
+const HOOD := {"knight": Vector3(0.0, 0.0, 1.0), "barbarian": Vector3(0.0, 0.0, 1.0), "mage": Vector3(0.0, 0.0, 1.0),
+	"rogue": Vector3(0.0, 0.0, 1.0), "warden": Vector3(0.0, 0.0, 1.0)}
+const HELM := {"knight": Vector3(0.0, 0.0, 0.96), "barbarian": Vector3(0.0, 0.0, 0.96), "mage": Vector3(0.0, 0.0, 0.98),
+	"rogue": Vector3(0.02, 0.02, 1.05), "warden": Vector3(0.0, 0.0, 0.96)}
 ## The pieces on the chest bone: how far up and how big on each hero.
 const CHEST := {"knight": Vector2(0.0, 1.0), "barbarian": Vector2(0.0, 1.0), "mage": Vector2(-0.02, 0.95),
 	"rogue": Vector2(0.0, 0.95), "warden": Vector2(0.0, 0.95)}
 
-static var _jade: Shader
-static var _coil: ArrayMesh
+static var _drake: Shader
+static var _drake_mats := {}
 
 
-static func _piece(parent: Node3D, name: String, lit := false) -> MeshInstance3D:
+static func _piece(parent: Node3D, name: String, lit := false, file := "lion") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = "Lantern" + name
-	mi.mesh = LanternDress.part(name, FILE)
-	mi.material_override = LanternDress.sheet(lit, FILE)
+	mi.mesh = LanternDress.part(name, file)
+	mi.material_override = LanternDress.sheet(lit, file)
 	mi.set_meta("fx", true)     # (their own colours: not the outfit's dye, pattern or hit flash)
 	mi.set_meta("mark", true)   # (they hide the hero's body: CharacterVisual._marked)
 	parent.add_child(mi)
@@ -44,263 +48,566 @@ static func dress(skel: Skeleton3D, key: String, id: String, bare_back := false)
 	root.position.y = fit.x
 	root.scale = Vector3.ONE * fit.y
 	HeroStyle._attachment(skel, "chest").add_child(root)
-	var jade := key == "jade_dragon"
-	_piece(root, "JPads" if jade else "HShawl")
 	if not bare_back:
-		_piece(root, "JTrain" if jade else "HTrain")
+		if key == "jade_dragon":
+			_piece(root, "JBack", false, "jade")
+		else:
+			_piece(root, "LTrain")
+
+
+## The Jade Dragon's helmet: it comes with the armour, in place of the hero's own hat (a head
+## look the player picked goes before it: HeroStyle.dress).
+static func helm(id: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = "LanternHelm"
+	var at: Vector3 = HELM.get(id, Vector3(0.0, 0.0, 1.0))
+	var m := _piece(root, "JHelm", false, "jade")
+	m.position = Vector3(0, at.x, -at.y)
+	m.scale = Vector3.ONE * at.z
+	return root
 
 
 ## The dance lion's head for a hood, its jaw under the hero's chin.
 static func hood(id: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "LanternHood"
-	var at: Vector3 = HOOD.get(id, Vector3(0.42, 0.26, 1.06))
-	var head := _piece(root, "HHead")
+	var at: Vector3 = HOOD.get(id, Vector3(0.0, 0.0, 1.0))
+	var head := _piece(root, "LHood")
 	head.position = Vector3(0, at.x, -at.y)
 	head.scale = Vector3.ONE * at.z
-	var jaw := _piece(root, "HJaw")
-	jaw.position = Vector3(0, -0.02, -0.02)
-	jaw.rotation.x = 0.12
-	jaw.scale = Vector3.ONE * at.z * 0.96
 	return root
 
 
-# ---------------------------------------------------------------- the paper dragon
+# ---------------------------------------------------------------- the two dragons
 
-## Nine pieces on one winding path round the hero, head first: high behind them, low past the
-## front (as the comets go), so it never hides the face or the floor.
-class Paper extends Node3D:
-	const HOOPS := 7
-	const GAP := 0.315   # (metres of path between two pieces, at size 1)
-	var k := 0.34
-	var radius := 0.95
-	var height := 1.1
-	var tilt := 0.3
-	var speed := 1.5
-	var pulse := 0.0   # (a dash or a kill: it leaps ahead)
-	var _a := 0.0
+## Both are sculpted straight, nose to tail, in one piece (drakes.glb), and bent along a path of
+## POINTS places here: one mesh and one draw each, so a body never shows gaps.
+const POINTS := 36
+const DRAKE := """
+shader_type spatial;
+render_mode cull_back;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform sampler2D nrm : hint_normal, filter_linear_mipmap;
+uniform sampler2D glow : source_color, filter_linear_mipmap;
+uniform vec3 path[36];
+uniform vec3 ups[36];
+uniform float len = 6.0;      // metres of sculpt from the first point to the last
+uniform float neck = 0.5;     // its head keeps its shape up to here
+uniform float size = 1.0;
+uniform float shut = 100.0;   // metres of sculpt from its nose: the rest is still in the envelope, thin
+uniform vec2 look = vec2(0.0);
+uniform vec3 rim : source_color = vec3(1.0);
+uniform float rim_k = 0.6;
+uniform float lit = 1.0;
+uniform float flash = 0.0;
+uniform float tone = 1.0;     // under a run's stronger lights the painted colours would wash out
+varying float along;
+void vertex() {
+	float s = -VERTEX.z;
+	along = s / len;
+	float t = max(s, neck);
+	float f = t / len * 35.0;
+	int i = int(clamp(floor(f), 1.0, 33.0));
+	float u = f - float(i);
+	vec3 a = path[i - 1];
+	vec3 b = path[i];
+	vec3 c = path[i + 1];
+	vec3 d = path[i + 2];
+	vec3 p = 0.5 * (2.0 * b + (c - a) * u + (2.0 * a - 5.0 * b + 4.0 * c - d) * u * u + (3.0 * b - a - 3.0 * c + d) * u * u * u);
+	vec3 to_tail = normalize((c - a) + 2.0 * (2.0 * a - 5.0 * b + 4.0 * c - d) * u + 3.0 * (3.0 * b - a - 3.0 * c + d) * u * u);
+	vec3 zz = -to_tail;
+	vec3 xx = normalize(cross(mix(ups[i], ups[i + 1], u), zz));
+	vec3 yy = cross(zz, xx);
+	vec3 v = vec3(VERTEX.xy, t - s);
+	vec3 n = NORMAL;
+	vec3 tn = TANGENT;
+	vec3 bn = BINORMAL;
+	// the head looks about from its neck
+	float w = 1.0 - smoothstep(neck - 0.05, neck + 0.12, s);
+	float cy = cos(look.x * w); float sy = sin(look.x * w);
+	float cp = cos(look.y * w); float sp = sin(look.y * w);
+	mat3 r = mat3(vec3(cy, 0.0, -sy), vec3(0.0, 1.0, 0.0), vec3(sy, 0.0, cy)) * mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, cp, sp), vec3(0.0, -sp, cp));
+	v = r * v; n = r * n; tn = r * tn; bn = r * bn;
+	VERTEX = p + (xx * v.x + yy * v.y + zz * v.z) * size * (1.0 - 0.85 * smoothstep(shut - 0.30, shut - 0.05, s));
+	NORMAL = normalize(xx * n.x + yy * n.y + zz * n.z);
+	TANGENT = normalize(xx * tn.x + yy * tn.y + zz * tn.z);
+	BINORMAL = normalize(xx * bn.x + yy * bn.y + zz * bn.z);
+}
+void fragment() {
+	vec3 c = texture(tex, UV).rgb;
+	ALBEDO = mix(c, c * c, (1.0 - tone) * 1.2) * tone;
+	NORMAL_MAP = texture(nrm, UV).rgb;
+	ROUGHNESS = 0.5;
+	SPECULAR = 0.5;
+	float edge = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
+	float run = smoothstep(0.86, 1.0, sin(along * 9.0 - TIME * 2.2) * 0.5 + 0.5);
+	EMISSION = texture(glow, UV).rgb * (1.1 + 1.6 * flash) * lit + c * run * 0.45 * lit + rim * edge * (rim_k + flash);
+}
+"""
+
+
+static func _drake_mat(jade: bool) -> ShaderMaterial:
+	if _drake == null:
+		_drake = Shader.new()
+		_drake.code = DRAKE
+	var m := ShaderMaterial.new()
+	m.shader = _drake
+	m.set_shader_parameter("tex", load(LanternDress.DIR % "drakes_diffuse.webp"))
+	m.set_shader_parameter("nrm", load(LanternDress.DIR % "drakes_normal.webp"))
+	m.set_shader_parameter("glow", load(LanternDress.DIR % "drakes_glow.webp"))
+	m.set_shader_parameter("rim", Color(0.35, 1.0, 0.7) if jade else Color(1.0, 0.62, 0.25))
+	m.set_shader_parameter("rim_k", 0.55 if jade else 0.35)
+	return m
+
+
+## A dragon that is bent along `pts` (head first) every frame.
+class Drake extends Node3D:
+	var size := 1.0
+	var length := 6.0      # (metres of the sculpt, nose to the end of its body)
+	var pulse := 0.0       # (a dash or a kill)
+	var mat: ShaderMaterial
+	var pts := PackedVector3Array()
+	var ups := PackedVector3Array()
+	var in_run := false
 	var _t := 0.0
-	var _bits: Array[Node3D] = []
+
+	func _setup(part: String, jade: bool) -> void:
+		_t = randf() * 20.0
+		pts.resize(LanternLooks.POINTS)
+		ups.resize(LanternLooks.POINTS)
+		ups.fill(Vector3.UP)
+		mat = LanternLooks._drake_mat(jade)
+		mat.set_shader_parameter("len", length)
+		mat.set_shader_parameter("size", size)
+		if in_run:
+			mat.set_shader_parameter("tone", 0.78 if jade else 0.62)
+			mat.set_shader_parameter("lit", 0.6)
+			mat.set_shader_parameter("rim_k", 0.3 if jade else 0.15)
+		var mi := MeshInstance3D.new()
+		mi.name = part
+		mi.mesh = LanternDress.part(part, "drakes")
+		mi.material_override = mat
+		mi.custom_aabb = AABB(Vector3(-2.2, -0.6, -2.2), Vector3(4.4, 4.4, 4.4))   # (the shader moves it)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("fx", true)
+		add_child(mi)
+
+	func _send(look: Vector2) -> void:
+		mat.set_shader_parameter("path", pts)
+		mat.set_shader_parameter("ups", ups)
+		mat.set_shader_parameter("look", look)
+		mat.set_shader_parameter("flash", sin(PI * minf(pulse, 1.0)))
+
+
+## The paper dragon of the dance: it swims round its owner on a leaning ring, high on the far
+## side and low on the side the camera is, so it never crosses the hero's face.
+class Paper extends Drake:
+	var radius := 1.05
+	var height := 1.1
+	var lean := 0.7        # (+: low in front, on the Heroes screen; -: in a run, where the camera is at +Z)
+	var speed := 1.5
+	var _a := 0.0
 
 	func _init() -> void:
 		name = "PrizePaperDragon"
 
 	func _ready() -> void:
 		_a = randf() * TAU
-		_bits.append(LanternLooks._piece(self, "AHead", true))
-		for i in HOOPS:
-			_bits.append(LanternLooks._piece(self, "AHoop", true))
-		_bits.append(LanternLooks._piece(self, "ATail", true))
-		for i in _bits.size():
-			_bits[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		length = 5.2
+		mat = null
+		_setup("PDrake", false)
+		mat.set_shader_parameter("neck", 0.62)
 		_process(0.0)
 
 	func _at(a: float) -> Vector3:
-		return Vector3(cos(a) * radius, height - tilt * sin(a) + 0.09 * sin(a * 4.0 + _t * 2.0), sin(a) * radius)
+		return Vector3(cos(a) * radius, height + lean * sin(a) + 0.10 * sin(a * 3.0 + _t * 2.4), sin(a) * radius)
 
 	func _process(delta: float) -> void:
 		_t += delta
 		pulse = maxf(0.0, pulse - delta * 1.6)
 		_a += delta * speed * (1.0 + 2.2 * pulse)
-		var s := k * (1.0 + 0.12 * sin(PI * pulse))
-		var step := GAP / 0.34 * k / radius
-		for i in _bits.size():
-			var back := 0.0 if i == 0 else step * (float(i) + 0.62)
-			if i == _bits.size() - 1:
-				back += step * 0.1
-			var a := _a - back
+		var step := length * size / (LanternLooks.POINTS - 1)
+		var a := _a
+		for i in LanternLooks.POINTS:
 			var p := _at(a)
-			var ahead := (_at(a + 0.02) - p).normalized()
-			var side := Vector3.UP.cross(ahead).normalized()
-			var roll := 0.35 * sin(a * 2.0 + _t * 3.0)
-			var b := Basis(side, ahead.cross(side), ahead) * Basis(Vector3.BACK, roll)
-			_bits[i].transform = Transform3D(b.scaled_local(Vector3.ONE * s), p)
+			pts[i] = p
+			ups[i] = (Vector3.UP + Vector3(cos(a), 0.0, sin(a)) * (0.35 + 0.35 * sin(a * 2.0 + _t * 3.0))).normalized()
+			a -= step / maxf(0.3, (_at(a + 0.02) - p).length() / 0.02)
+		_send(Vector2(0.18 * sin(_t * 2.6), 0.12 * sin(_t * 3.4)))
 
 
 static func paper_dragon(k: float, stage: bool) -> Node3D:
 	var d := Paper.new()
-	d.k = 0.33 * k if stage else 0.36
-	d.radius = 0.9 if stage else 1.02
-	d.height = 1.0 if stage else 1.2
-	d.tilt = 0.32 if stage else 0.42
+	d.in_run = not stage
+	d.size = 0.86 * k if stage else 0.76   # (smaller in a run: it must not hide a skeleton or a danger line)
+	d.radius = 1.08 if stage else 0.98
+	d.height = 1.12 if stage else 1.05
+	d.lean = 0.86 if stage else -0.5
 	return d
 
 
-# ---------------------------------------------------------------- the dragon of jade light
-
-const JADE := """
-shader_type spatial;
-render_mode unshaded, blend_mix, cull_back, shadows_disabled, depth_draw_opaque;
-uniform sampler2D tex : source_color, filter_linear_mipmap;
-uniform float coil = 0.0;
-uniform float strength = 1.0;
-varying float along;
-void vertex() {
-	along = UV.y;
-	if (coil > 0.5) {
-		// the body swells and slides a little, least by the neck
-		float w = 1.0 - smoothstep(0.75, 1.0, UV.y);
-		VERTEX += NORMAL * 0.018 * sin(UV.y * 26.0 - TIME * 3.0) * w;
-	}
-}
-void fragment() {
-	float edge = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 1.6);
-	float d;
-	if (coil > 0.5) {
-		// scales in rows down the body, each with a bright rim, and a pale belly
-		float row = floor(UV.y * 74.0);
-		vec2 q = vec2((fract(UV.x * 12.0 + 0.5 * mod(row, 2.0)) - 0.5) * 1.1, fract(UV.y * 74.0));
-		float r = length(q * vec2(1.0, 0.95));
-		d = 0.12 + 0.42 * smoothstep(0.62, 0.3, r) * (1.0 - q.y) + 0.5 * smoothstep(0.08, 0.02, abs(r - 0.55));
-		if (UV.x > 1.5) { d = 0.95; }
-	} else {
-		vec3 c = texture(tex, UV).rgb;
-		d = clamp(dot(c, vec3(0.35, 0.5, 0.25)) * 1.35, 0.0, 1.0);
-	}
-	float run = smoothstep(0.75, 1.0, sin(along * 14.0 - TIME * 2.6) * 0.5 + 0.5);
-	vec3 deep = vec3(0.0, 0.20, 0.15);
-	vec3 jade = vec3(0.10, 0.78, 0.52);
-	vec3 pale = vec3(0.82, 1.0, 0.80);
-	vec3 c2 = mix(mix(deep, jade, smoothstep(0.05, 0.65, d)), pale, smoothstep(0.6, 1.0, d) * 0.85);
-	c2 = mix(c2, vec3(1.0, 0.86, 0.45), edge * (coil > 0.5 ? 0.3 : 0.5));
-	c2 += vec3(0.25, 0.5, 0.3) * run * (coil > 0.5 ? 0.35 : 0.2);
-	ALBEDO = c2;
-	float a = clamp(0.62 + 0.38 * edge + 0.2 * d, 0.0, 1.0) * strength;
-	if (coil > 0.5) { a *= smoothstep(0.0, 0.12, UV.y); }   // (the tail fades into the floor)
-	ALPHA = a;
-}
-"""
-
-
-## Its body: once round the hero's feet, low past the front, then up behind to the neck. One
-## mesh, scales and fins and all. (+Z is behind the hero, -Z in front.)
-static func _path() -> PackedVector3Array:
-	var pts := PackedVector3Array()
-	for i in 49:
-		var u := i / 48.0
-		var v := minf(u / 0.8, 1.0)
-		var a := PI * 0.5 - TAU * 1.02 * (1.0 - v)
-		var r := 0.98 + 0.07 * sin(v * 15.0) - 0.16 * smoothstep(0.75, 1.0, v)
-		var p := Vector3(cos(a) * r, 0.13 + 0.03 * sin(v * 11.0) + 0.75 * pow(smoothstep(0.62, 1.05, v), 1.3), sin(a) * r)
-		if u > 0.8:   # (...and up behind the head, in an S)
-			var q := (u - 0.8) / 0.2
-			var end := Vector3(0.0, 2.05, 0.62)
-			p = p.bezier_interpolate(p + Vector3(-0.30, 0.22, 0.0), Vector3(0.16, 1.6, 0.86), end, q)
-		pts.append(p)
-	return pts
-
-
-static func _coil_mesh() -> ArrayMesh:
-	if _coil != null:
-		return _coil
-	var pts := _path()
-	var n := pts.size()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const SEG := 9
-	var rings: Array = []
-	var up := Vector3.UP
-	for i in n:
-		var u := float(i) / (n - 1)
-		var t := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
-		var side := t.cross(up).normalized()
-		var top := side.cross(t).normalized()
-		var w := 0.155 * (0.25 + 0.75 * smoothstep(0.0, 0.42, u)) * (1.0 - 0.18 * smoothstep(0.8, 1.0, u))
-		var ring: Array = []
-		for j in SEG + 1:
-			var a := TAU * j / SEG
-			var out := side * cos(a) + top * sin(a)
-			ring.append([pts[i] + out * w, out, Vector2(float(j) / SEG, u)])
-		rings.append([ring, top, t, w])
-	for i in n - 1:
-		for j in SEG:
-			for q: Array in [rings[i][0][j], rings[i + 1][0][j], rings[i + 1][0][j + 1], rings[i][0][j], rings[i + 1][0][j + 1], rings[i][0][j + 1]]:
-				st.set_normal(q[1])
-				st.set_uv(q[2])
-				st.add_vertex(q[0])
-	for i in range(4, n - 2, 2):   # the fins along its spine, both faces
-		var r: Array = rings[i]
-		var foot: Vector3 = pts[i] + (r[1] as Vector3) * float(r[3]) * 0.9
-		var half: Vector3 = (r[2] as Vector3) * 0.05
-		var tip: Vector3 = foot + (r[1] as Vector3) * float(r[3]) * 0.95 - (r[2] as Vector3) * 0.09
-		var v := float(i) / (n - 1)
-		var nrm: Vector3 = (r[1] as Vector3).cross(r[2]).normalized()
-		for tri: Array in [[foot - half, foot + half, tip], [foot + half, foot - half, tip]]:
-			for p: Vector3 in tri:
-				st.set_normal(nrm)
-				st.set_uv(Vector2(2.0, v))
-				st.add_vertex(p)
-			nrm = -nrm
-	_coil = st.commit()
-	return _coil
-
-
-static func _jade_mat(coil: bool, stage: bool) -> ShaderMaterial:
-	if _jade == null:
-		_jade = Shader.new()
-		_jade.code = JADE
-	var m := ShaderMaterial.new()
-	m.shader = _jade
-	m.set_shader_parameter("coil", 1.0 if coil else 0.0)
-	m.set_shader_parameter("strength", 1.0 if stage else 0.85)
-	if not coil:
-		m.set_shader_parameter("tex", load(LanternDress.DIR % "dragon_diffuse.webp"))
-	return m
-
-
-## The great dragon: it winds round the hero and holds its head over them, looking where the
-## camera is, its jaw moving, and roars on a kill.
-class Jade extends Node3D:
-	var pulse := 0.0
-	var head: Node3D
-	var jaw: Node3D
-	var _t := 0.0
-	var _rest := Vector3.ZERO
+## The great dragon of jade: its tail in front of the hero's feet, once round behind them, and up
+## over their shoulder, where it looks out at the camera. It roars on a kill.
+class Jade extends Drake:
+	## its spine from the tail up (+Z is behind the hero), and which way its back faces there
+	const RISE := [[Vector3(0.92, 0.62, 0.66), Vector3(-0.3, 1.0, 0.5)], [Vector3(1.22, 1.22, 0.62), Vector3(0.1, 0.35, 1.0)],
+		[Vector3(1.10, 1.84, 0.50), Vector3(0.0, 0.35, 1.0)], [Vector3(0.98, 2.16, 0.12), Vector3(0, 1.0, 0.35)],
+		[Vector3(0.94, 2.12, -0.42), Vector3(0, 1.0, 0.0)], [Vector3(0.92, 2.02, -0.95), Vector3(0, 1.0, 0.0)]]
+	static var _rest := PackedVector3Array()
+	static var _back := PackedVector3Array()
 
 	func _init() -> void:
 		name = "PrizeJadeDragon"
 
+	func _ready() -> void:
+		length = 5.95
+		if _rest.is_empty():
+			_make_path()
+		_setup("JDrake", true)
+		mat.set_shader_parameter("neck", 0.56)
+		_process(0.0)
+
+	static func _make_path() -> void:
+		var c: Array = []
+		for i in 15:
+			var v := i / 14.0
+			var a := deg_to_rad(lerpf(-20.0, -298.0, v))
+			var r := 0.98 + 0.08 * sin(v * 15.0)
+			c.append([Vector3(cos(a) * r, 0.10 + 0.10 * v + 0.05 * sin(v * 12.0) * (1.0 - v) + 0.16 * smoothstep(0.75, 1.0, v), sin(a) * r), Vector3.UP])
+		c.append_array(RISE)
+		var fine := PackedVector3Array()
+		var ups_ := PackedVector3Array()
+		for i in c.size() - 1:
+			var p0: Vector3 = c[maxi(i - 1, 0)][0]
+			var p3: Vector3 = c[mini(i + 2, c.size() - 1)][0]
+			for j in 12:
+				var u := j / 12.0
+				fine.append((c[i][0] as Vector3).cubic_interpolate(c[i + 1][0], p0, p3, u))
+				ups_.append((c[i][1] as Vector3).lerp(c[i + 1][1], u))
+		fine.append(c[-1][0])
+		ups_.append(c[-1][1])
+		fine.reverse()
+		ups_.reverse()
+		var total := 0.0
+		for i in fine.size() - 1:
+			total += fine[i].distance_to(fine[i + 1])
+		var n := LanternLooks.POINTS
+		var j := 0
+		var gone := 0.0
+		for i in n:
+			var want := total * i / (n - 1)
+			while j < fine.size() - 2 and gone + fine[j].distance_to(fine[j + 1]) < want:
+				gone += fine[j].distance_to(fine[j + 1])
+				j += 1
+			var u := clampf((want - gone) / maxf(0.0001, fine[j].distance_to(fine[j + 1])), 0.0, 1.0)
+			_rest.append(fine[j].lerp(fine[j + 1], u))
+			_back.append(ups_[j].lerp(ups_[j + 1], u).normalized())
+
 	func _process(delta: float) -> void:
 		_t += delta
 		pulse = maxf(0.0, pulse - delta * 1.4)
-		if head == null:
-			return
 		var up := sin(PI * minf(pulse * 1.2, 1.0))
-		head.position = _rest + Vector3(0.05 * sin(_t * 0.9), 0.03 * sin(_t * 1.6) + 0.1 * up, 0.0)
-		head.rotation = Vector3(0.22 + 0.07 * sin(_t * 1.3) - 0.3 * up, PI + 0.2 * sin(_t * 0.7), 0.08 * sin(_t * 1.1))
-		jaw.rotation.x = 0.16 + 0.1 * maxf(0.0, sin(_t * 1.6)) + 0.45 * up
+		var n := LanternLooks.POINTS
+		for i in n:
+			var u := float(i) / (n - 1)
+			var w := smoothstep(0.42, 0.0, u)   # (the neck sways most)
+			var p := _rest[i]
+			p += Vector3(0.07 * sin(_t * 0.9 + u * 5.0), 0.05 * sin(_t * 1.5 + u * 6.0) + 0.14 * up, -0.05 * sin(_t * 1.1 + u * 4.0) - 0.12 * up) * w
+			var flat := Vector3(p.x, 0.0, p.z) * (1.0 - w)
+			p += flat * 0.035 * sin(u * 26.0 + _t * 2.2)   # (a wave runs down to its tail)
+			p.y += 0.02 * (1.0 - w) * sin(u * 20.0 + _t * 2.0)
+			pts[i] = p
+			ups[i] = _back[i]
+		_send(Vector2(0.24 * sin(_t * 0.7), 0.10 * sin(_t * 1.3) - 0.25 * up))
+
+
+## Lantern Light's own lanterns: paper lanterns that hang in the air round whoever wears it, each
+## swaying on its own, turning slowly, warm light round each (Fx.glow_trail). One mesh drawn
+## five times.
+class Lamps extends MultiMeshInstance3D:
+	const N := 5
+	const SIZE := 1.5
+	var run := false
+	var _t := randf() * 20.0
+	var _light: MultiMeshInstance3D
+	static var _halo: StandardMaterial3D
+
+	func _init(in_run := false) -> void:
+		name = "GlowLamps"
+		run = in_run
+		multimesh = MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = LanternDress.part("Lamp", "prizes")
+		multimesh.instance_count = N
+		material_override = LanternDress.sheet(true, "prizes")
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		custom_aabb = AABB(Vector3(-1.6, -0.3, -1.6), Vector3(3.2, 2.8, 3.2))
+		set_meta("fx", true)
+		var q := QuadMesh.new()
+		q.size = Vector2(0.95, 0.95)
+		_light = MultiMeshInstance3D.new()
+		_light.multimesh = MultiMesh.new()
+		_light.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		_light.multimesh.mesh = q
+		_light.multimesh.instance_count = N
+		_light.material_override = _halo_mat()
+		_light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_light.custom_aabb = custom_aabb
+		_light.set_meta("fx", true)
+		add_child(_light)
+
+	## (Its own: the hall's halo writes no alpha, and on the see-through hero stage it left black
+	## squares.)
+	static func _halo_mat() -> StandardMaterial3D:
+		if _halo == null:
+			_halo = StandardMaterial3D.new()
+			_halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			_halo.albedo_color = Color(1.0, 0.5, 0.16, 0.42)
+			_halo.albedo_texture = U.soft_circle()
+			_halo.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			_halo.disable_fog = true
+		return _halo
+
+	func _process(delta: float) -> void:
+		_t += delta
+		for i in N:
+			var a := TAU * i / N + _t * 0.42
+			var r := (1.02 if run else 1.0) + 0.05 * sin(_t * 0.9 + i * 2.1)
+			# (on the pedestal the far ones hang high and the near ones low, clear of the face)
+			var h := (0.6 + 0.16 * sin(_t * 1.1 + i * 1.7)) if run else (0.92 + 0.52 * sin(a) + 0.07 * sin(_t * 1.2 + i * 1.7))
+			var b := Basis(Vector3(cos(a), 0, sin(a)), 0.2 * sin(_t * 1.7 + i * 1.3)) * Basis(Vector3.UP, a + 0.4 * sin(_t * 0.7 + i))
+			var at := Vector3(cos(a) * r, h, sin(a) * r)
+			multimesh.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * SIZE), at))
+			_light.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, at))
+
+
+## New Year's own fireworks: one after another a spark climbs beside its wearer and opens into a
+## flower of stars that hangs, falls and goes out (Fx.glow_trail). One mesh, 66 stars.
+class Bursts extends MultiMeshInstance3D:
+	const SHELLS := 3
+	const STARS := 22
+	const TIME := 1.7
+	var run := false
+	var _t := randf() * TIME
+	var _was := PackedInt32Array([-1, -1, -1])
+	var _at := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+	var _col: Array[Color] = [Color.WHITE, Color.WHITE, Color.WHITE]
+
+	func _init(in_run := false) -> void:
+		name = "GlowBursts"
+		run = in_run
+		var q := QuadMesh.new()
+		q.size = Vector2(0.19, 0.19)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.vertex_color_use_as_albedo = true
+		m.albedo_texture = Reliquary.star_tex()
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		m.disable_fog = true
+		multimesh = MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_colors = true
+		multimesh.mesh = q
+		multimesh.instance_count = SHELLS * STARS
+		material_override = m
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		custom_aabb = AABB(Vector3(-2, -0.2, -2), Vector3(4, 3.4, 4))
+		set_meta("fx", true)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		for k in SHELLS:
+			var ph := _t / TIME + float(k) / SHELLS
+			var u := fmod(ph, 1.0)
+			if int(ph) != _was[k]:
+				_was[k] = int(ph)
+				# (beside and behind the hero, never in front of the face)
+				var a := randf_range(-0.25, PI + 0.25) if not run else randf() * TAU
+				_at[k] = Vector3(cos(a) * randf_range(0.85, 1.1), randf_range(1.35, 2.05) if not run else randf_range(0.5, 1.0), sin(a) * randf_range(0.6, 0.9))
+				_col[k] = Firework.COLS[(_was[k] * 2 + k) % Firework.COLS.size()]
+			for i in STARS:
+				var p := _at[k]
+				var s := 0.0
+				var c := _col[k]
+				if u < 0.22:   # the spark on its way up, a short tail behind it
+					var v := u / 0.22 - 0.05 * i
+					if v > 0.0 and i < 6:
+						p = Vector3(p.x, lerpf(0.05, p.y, 1.0 - (1.0 - v) * (1.0 - v)), p.z)
+						s = 1.0 - 0.15 * i
+						c = Color(1.0, 0.85, 0.5)
+				else:
+					var v := (u - 0.22) / 0.78
+					var up := acos(1.0 - 2.0 * (i + 0.5) / STARS)
+					var rd := i * 2.39996 + _was[k]
+					var out := (0.62 if run else 0.56) * (1.0 - pow(1.0 - v, 3.0))
+					p += Vector3(sin(up) * cos(rd), cos(up), sin(up) * sin(rd)) * out - Vector3(0, 0.34 * v * v, 0)
+					s = (1.0 - smoothstep(0.45, 1.0, v)) * (0.85 + 0.35 * sin(v * 40.0 + i * 2.0)) + 1.5 * exp(-v * 18.0)
+					c = c.lerp(Color.WHITE, 0.55 * exp(-v * 6.0))
+				var n := k * STARS + i
+				multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * maxf(0.001, s * (1.25 if run else 1.0))), p))
+				multimesh.set_instance_color(n, c)
+
+
+## The Jade Dragon glow's own: three flaming pearls that chase each other round whoever wears it,
+## rising and dipping, each drawing a tail of jade fire (Fx.glow_trail).
+class Pearls extends MultiMeshInstance3D:
+	const N := 3
+	const TAIL := 22
+	var run := false
+	var _t := randf() * 20.0
+	var _balls: MultiMeshInstance3D
+	static var _nacre: StandardMaterial3D
+
+	func _init(in_run := false) -> void:
+		name = "GlowPearls"
+		run = in_run
+		var q := QuadMesh.new()
+		q.size = Vector2(0.34, 0.34)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.vertex_color_use_as_albedo = true
+		m.albedo_texture = U.soft_circle()
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		m.disable_fog = true
+		multimesh = MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_colors = true
+		multimesh.mesh = q
+		multimesh.instance_count = N * TAIL
+		material_override = m
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		custom_aabb = AABB(Vector3(-1.6, -0.3, -1.6), Vector3(3.2, 2.8, 3.2))
+		set_meta("fx", true)
+		if _nacre == null:
+			_nacre = StandardMaterial3D.new()
+			_nacre.albedo_color = Color(0.62, 0.95, 0.8)
+			_nacre.roughness = 0.2
+			_nacre.emission_enabled = true
+			_nacre.emission = Color(0.25, 0.8, 0.55)
+			_nacre.emission_energy_multiplier = 0.35
+			_nacre.rim_enabled = true
+			_nacre.rim = 0.6
+		var ball := SphereMesh.new()
+		ball.radius = 0.095
+		ball.height = 0.19
+		ball.radial_segments = 14
+		ball.rings = 8
+		_balls = MultiMeshInstance3D.new()
+		_balls.multimesh = MultiMesh.new()
+		_balls.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		_balls.multimesh.mesh = ball
+		_balls.multimesh.instance_count = N
+		_balls.material_override = _nacre
+		_balls.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_balls.custom_aabb = custom_aabb
+		_balls.set_meta("fx", true)
+		add_child(_balls)
+
+	func _at(i: int, t: float) -> Vector3:
+		var a := TAU * i / N - t * 1.7
+		var h := (0.62 + 0.22 * sin(t * 2.3 + i * 2.1)) if run else (0.80 + 0.42 * sin(a) + 0.14 * sin(t * 2.3 + i * 2.1))
+		return Vector3(cos(a) * 1.02, h, sin(a) * 1.02)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		for i in N:
+			_balls.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (1.25 if run else 1.0)), _at(i, _t)))
+			for k in TAIL:
+				var u := float(k) / TAIL
+				var p := _at(i, _t - 0.030 * k)
+				p.y += 0.10 * u * sin(_t * 9.0 - k * 0.8) + 0.16 * u * u
+				var n := i * TAIL + k
+				multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * lerpf(1.35, 0.25, u)), p))
+				multimesh.set_instance_color(n, Color(0.4, 1.0, 0.6).lerp(Color(0.03, 0.8, 0.42), smoothstep(0.0, 0.4, u)) * (0.5 * (1.0 - u)))
+
+
+## The paper dragon in the Red Envelope (ChestShow): it flies up out of the envelope's mouth, once
+## round behind the prize, and looks out over it. `out` 0: all of it still inside .. 1: out.
+class Rise extends Drake:
+	const WAY := [[Vector3(0.05, 0.90, 0.0), Vector3(-1.0, 0.1, 0.0)], [Vector3(0.26, 1.06, 0.04), Vector3(-0.7, 0.7, 0.0)],
+		[Vector3(0.55, 1.20, -0.04), Vector3(0.1, 1.0, 0.2)], [Vector3(0.60, 1.40, -0.34), Vector3(0.5, 1.0, 0.1)],
+		[Vector3(0.28, 1.54, -0.60), Vector3(0.2, 1.0, -0.4)], [Vector3(-0.22, 1.66, -0.60), Vector3(-0.2, 1.0, -0.4)],
+		[Vector3(-0.60, 1.74, -0.36), Vector3(-0.4, 1.0, 0.0)], [Vector3(-0.72, 1.74, 0.0), Vector3(-0.2, 1.0, 0.0)],
+		[Vector3(-0.66, 1.64, 0.34), Vector3(0.0, 1.0, 0.1)]]
+	const STEPS := 128
+	static var _way := PackedVector3Array()
+	static var _way_up := PackedVector3Array()
+	static var _long := 1.0
+
+	func _init() -> void:
+		name = "EnvelopeDragon"
+		size = 0.5
+		set_process(false)
+
+	func _ready() -> void:
+		length = 5.2
+		if _way.is_empty():
+			_make_way()
+		_setup("PDrake", false)
+		mat.set_shader_parameter("neck", 0.62)
+		mat.set_shader_parameter("lit", 0.6)
+		mat.set_shader_parameter("rim_k", 0.2)
+
+	static func _make_way() -> void:
+		var fine := PackedVector3Array()
+		var up := PackedVector3Array()
+		for i in WAY.size() - 1:
+			var p0: Vector3 = WAY[maxi(i - 1, 0)][0]
+			var p3: Vector3 = WAY[mini(i + 2, WAY.size() - 1)][0]
+			for j in 24:
+				var u := j / 24.0
+				fine.append((WAY[i][0] as Vector3).cubic_interpolate(WAY[i + 1][0], p0, p3, u))
+				up.append((WAY[i][1] as Vector3).lerp(WAY[i + 1][1], u).normalized())
+		fine.append(WAY[-1][0])
+		up.append((WAY[-1][1] as Vector3).normalized())
+		_long = 0.0
+		for i in fine.size() - 1:
+			_long += fine[i].distance_to(fine[i + 1])
+		var j := 0
+		var gone := 0.0
+		for i in STEPS:
+			var want := _long * i / (STEPS - 1)
+			while j < fine.size() - 2 and gone + fine[j].distance_to(fine[j + 1]) < want:
+				gone += fine[j].distance_to(fine[j + 1])
+				j += 1
+			var u := clampf((want - gone) / maxf(0.0001, fine[j].distance_to(fine[j + 1])), 0.0, 1.0)
+			_way.append(fine[j].lerp(fine[j + 1], u))
+			_way_up.append(up[j].lerp(up[j + 1], u).normalized())
+
+	func tint(col: Color) -> void:
+		mat.set_shader_parameter("rim", col.lerp(Color(1.0, 0.62, 0.25), 0.4))
+
+	func pose(out: float, t: float, roar := 0.0) -> void:
+		var n := LanternLooks.POINTS
+		for i in n:
+			var s := _long * (out - float(i) / (n - 1))
+			if s <= 0.0:   # (still inside: folded up in the envelope)
+				pts[i] = _way[0] - Vector3(0, 0.45 * (1.0 - exp(s / 0.45)), 0)
+				ups[i] = _way_up[0]
+				continue
+			var f := s / _long * (STEPS - 1)
+			var a := mini(int(f), STEPS - 2)
+			var w := smoothstep(0.0, 0.5, s)
+			pts[i] = _way[a].lerp(_way[a + 1], f - a) + Vector3(0.03 * sin(t * 1.3 + s * 3.0), 0.035 * sin(t * 1.9 - s * 4.0), 0.02 * sin(t * 1.6 + s * 3.0)) * w
+			ups[i] = _way_up[a].lerp(_way_up[a + 1], f - a)
+		mat.set_shader_parameter("shut", maxf(0.9, length * out))
+		pulse = 0.5 * roar
+		_send(Vector2(0.25 + 0.16 * sin(t * 0.9), 0.1 * sin(t * 1.4) - 0.3 * roar))
 
 
 static func jade_dragon(k: float, stage: bool) -> Node3D:
 	var d := Jade.new()
-	var body := MeshInstance3D.new()
-	body.mesh = _coil_mesh()
-	body.material_override = _jade_mat(true, stage)
-	d.add_child(body)
-	var pts := _path()
-	d.head = Node3D.new()
-	d._rest = pts[pts.size() - 1] + Vector3(0, 0.02, 0.0)
-	d.head.position = d._rest
-	d.add_child(d.head)
-	var hm := _jade_mat(false, stage)
-	var s := 0.36
-	var hd := MeshInstance3D.new()
-	hd.mesh = LanternDress.part("Head", "dragon")
-	hd.material_override = hm
-	hd.scale = Vector3.ONE * s
-	d.head.add_child(hd)
-	d.jaw = Node3D.new()
-	d.jaw.position = Vector3(0, 0.14, -0.06) * s
-	d.head.add_child(d.jaw)
-	var jw := MeshInstance3D.new()
-	jw.mesh = LanternDress.part("Jaw", "dragon")
-	jw.material_override = hm
-	jw.scale = Vector3.ONE * s
-	d.jaw.add_child(jw)
-	for m: MeshInstance3D in [body, hd, jw]:
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.set_meta("fx", true)
-	d.scale = Vector3.ONE * (1.0 if stage else 1.08)
+	d.in_run = not stage
+	d.size = 1.12
+	d.scale = Vector3.ONE * (1.0 if stage else 0.86)   # (smaller in a run, see paper_dragon)
 	if not stage:
 		d.rotation.y = PI   # (in a run the far side is -Z: it rises there and looks at the camera)
 	return d

@@ -618,9 +618,7 @@ func _build_road() -> void:
 	var back := Hud.button("BACK", 26)
 	back.pressed.connect(func():
 		Sfx.play("click")
-		_road_page.visible = false
-		_main.visible = true
-		_set_stage.set_active(true))
+		self.back())   # (Dec 23, Jesse's recording: the hall behind never came back, a bare brick wall did)
 	_road_page.add_child(Hud.back_corner(back))
 
 
@@ -856,6 +854,8 @@ func road_open() -> bool:
 
 
 func show_road() -> void:
+	if _launch_t >= 0.0:
+		skip_launch()   # (or the road's BACK would only skip the event's opening, unseen behind it)
 	_main.visible = false
 	_road_page.visible = true
 	_set_stage.set_active(false)
@@ -875,6 +875,8 @@ func back() -> void:
 		_set_stage.set_active(not _live)
 		if _live and is_instance_valid(_launch3d):
 			_launch3d.rest_on(true)
+		elif _live:
+			_open_hall(true)
 	else:
 		visible = false
 		_set_stage.set_active(false)

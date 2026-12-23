@@ -514,6 +514,32 @@ static func run(core := false, from := 0) -> bool:
 			var s := Firework.streak(Firework.COLS[0])
 			holder.add_child(s)
 			s.position = spots[29] + Vector3.UP)
+		# What its looks and its Red Envelope draw (Dec 23 2026): the two sculpted dragons, the
+		# paper lanterns and fireworks of the glows, the envelope with its cloud and gold print.
+		steps.append(func():
+			for i in 5:
+				var fx: Node3D = [LanternLooks.paper_dragon(1.0, false), LanternLooks.jade_dragon(1.0, false),
+					LanternLooks.Lamps.new(true), LanternLooks.Bursts.new(true), LanternLooks.Pearls.new(true)][i]
+				holder.add_child(fx)
+				fx.position = spots[20 + i]
+				fx.scale = Vector3.ONE * 0.6)
+		steps.append(func():
+			var layer := CanvasLayer.new()   # (behind the loading screen, as the chest and pedestal above)
+			layer.layer = -1
+			Game.add_child(layer)
+			made.append(layer)
+			var stage := HeroStage.new(Vector2(240, 300))
+			layer.add_child(stage)
+			stage.show_hero(HeroStyle.dressed(Heroes.LIST[0], {"head": "lion_head", "outfit": "lion_dance", "glow": "lanterns", "aura": "paper_dragon"}))
+			stage.set_active(true)
+			var gift := ChestShow.new()
+			gift.size = Vector2(240, 240)
+			gift.position = Vector2(250, 0)
+			layer.add_child(gift)
+			gift.casket_look(true)
+			gift.reset()
+			gift.open_up(Color(1.0, 0.8, 0.3), 2, true)
+			gift.warm())
 
 	# Draw each batch for two frames. Frames, not frame_post_draw: that signal never comes
 	# without a screen (robot test runs).

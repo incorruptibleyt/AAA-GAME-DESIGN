@@ -1781,10 +1781,10 @@ class Swatch extends Control:
 				draw_circle(c + Vector2(0, r * 0.35), r * 0.55, skin)
 				draw_arc(c + Vector2(0, -r * 0.55), r * 0.7, 0, TAU, 32, gold, r * 0.16, true)
 			"lion_head":
-				# Lantern Night: the dance's lion, a horn, big eyes, a fringe of white wool
-				for i in 11:
-					draw_circle(c + Vector2.from_angle(PI + PI * i / 10.0) * r * 0.78 + Vector2(0, r * 0.1), r * 0.24, Color(1.0, 0.95, 0.9))
-				draw_circle(c + Vector2(0, r * 0.12), r * 0.72, Color(0.82, 0.3, 0.55))
+				# Lantern Night: the dance's lion, a horn, big eyes, a mane of red, gold and white
+				for i in 13:
+					draw_circle(c + Vector2.from_angle(PI + PI * i / 12.0) * r * 0.8 + Vector2(0, r * 0.1), r * 0.24, [Color(1.0, 0.95, 0.9), Color(0.86, 0.16, 0.14), Color(1.0, 0.7, 0.2)][i % 3])
+				draw_circle(c + Vector2(0, r * 0.12), r * 0.72, Color(0.96, 0.6, 0.14))
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.14, -r * 0.45), c + Vector2(r * 0.14, -r * 0.45), c + Vector2(0, -r * 1.0)]), gold)
 				for s: float in [-1.0, 1.0]:
 					draw_circle(c + Vector2(s * r * 0.3, -r * 0.1), r * 0.22, Color.WHITE)
