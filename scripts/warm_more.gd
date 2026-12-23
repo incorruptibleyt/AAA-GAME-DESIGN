@@ -32,16 +32,14 @@ const PLAIN := [
 	{"transparency": 1, "depth_draw_mode": 2, "shading_mode": 0},   # hero.gd
 	{"transparency": 1, "shading_mode": 0},   # rival_ghost.gd, room.gd
 ]
+const BATCH := 10   # (in PLAIN: a room's merged still pieces)
+const LINKS := 11   # (the kill chain's links)
 
 
 ## What every run draws: with the first steps, and in the short warm-up too.
 static func soon(holder: Node3D, spots: Array[Vector3]) -> void:
 	var hero: Hero = Game.hero
-	var mats: Array = CharacterVisual.flash_kinds()
-	# The hero's own marks, waiting out of sight: the crowd ring, the dash ring, the guard.
-	for g: GeometryInstance3D in hero.find_children("*", "GeometryInstance3D", true, false):
-		if not g.is_visible_in_tree() and g.material_override != null and not mats.has(g.material_override):
-			mats.append(g.material_override)
+	var mats := _first_marks()
 	mats.append(_of(DoorHall, "_glow_shader", DoorHall.GLOW))
 	mats.append(_of(CryptColumn, "_stone_shader", CryptColumn.STONE))
 	mats.append(_of(Room, "_pit_shader", Room.PIT_CODE))
@@ -51,7 +49,30 @@ static func soon(holder: Node3D, spots: Array[Vector3]) -> void:
 	if hero.hero_id == "barbarian":
 		mats.append_array(_whirlwind())
 	board(holder, spots, mats)
-	Fx.hero_mark(hero.hero_id, spots[7] + Vector3.UP, Vector3.FORWARD, Color.GOLD)
+	_first_fx(holder, spots)
+
+
+## All of this file that the tutorial draws (Dec 23 2026, "first fight sooner"): a new player's
+## launch makes only these, and soon() and plain() come before floor 2 (Warmup.Part).
+static func tutorial(holder: Node3D, spots: Array[Vector3]) -> void:
+	board(holder, spots, _first_marks())
+	board(holder, spots, [_plain(PLAIN[BATCH])])
+	board(holder, spots, [_plain(PLAIN[LINKS])], true)
+	_first_fx(holder, spots)
+
+
+## Hit flashes, and the hero's own marks, waiting out of sight: the crowd ring, the dash ring,
+## the guard.
+static func _first_marks() -> Array:
+	var mats: Array = CharacterVisual.flash_kinds()
+	for g: GeometryInstance3D in Game.hero.find_children("*", "GeometryInstance3D", true, false):
+		if not g.is_visible_in_tree() and g.material_override != null and not mats.has(g.material_override):
+			mats.append(g.material_override)
+	return mats
+
+
+static func _first_fx(holder: Node3D, spots: Array[Vector3]) -> void:
+	Fx.hero_mark(Game.hero.hero_id, spots[7] + Vector3.UP, Vector3.FORWARD, Color.GOLD)
 	Fx.hit_star(spots[8] + Vector3.UP)
 	# And over the screen: the edges' flash, the hero's face, the wipe from room to room.
 	var layer := CanvasLayer.new()   # (behind the loading screen)
@@ -99,13 +120,17 @@ static func plain(holder: Node3D, spots: Array[Vector3]) -> void:
 	var mats: Array = []
 	var many: Array = []   # (drawn many at once, by a particle effect or a batch: a program of its own)
 	for d: Dictionary in PLAIN:
-		var m := StandardMaterial3D.new()
-		for k: String in d:
-			if k != "many":
-				m.set(k, d[k])
-		(many if d.has("many") else mats).append(m)
+		(many if d.has("many") else mats).append(_plain(d))
 	board(holder, spots, mats)
 	board(holder, spots, many, true)
+
+
+static func _plain(d: Dictionary) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	for k: String in d:
+		if k != "many":
+			m.set(k, d[k])
+	return m
 
 
 ## A small box in each material, in front of the camera, by the hero's lantern.

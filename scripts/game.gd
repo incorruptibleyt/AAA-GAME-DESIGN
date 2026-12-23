@@ -118,7 +118,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd")]
-const BUILD := "2026-12-20m"
+const BUILD := "2026-12-20n"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1360,6 +1360,9 @@ func _setup() -> void:
 	Telemetry.instance.daily_open()
 	hud.set_coins(coins)
 
+	if _straight_wanted():
+		_straight_in()
+		return
 	Floors.lobby = Events.active() and not first_run_pending() and unlock_stage() >= 3
 	_build_run()
 	_load_room(0, false)
@@ -1423,6 +1426,32 @@ func _setup() -> void:
 		get_tree().create_timer(1.0).timeout.connect(start_speed_test)
 	elif "autoplay" in args:
 		add_child(Autoplay.new())
+
+
+## Dec 23 2026 ("first fight sooner for new players", Jesse's pick): a brand-new player's
+## launch opens the tutorial's first room straight from the loading screen. It used to make the
+## title and its room ready, show them for two seconds, then load the crypt behind a second
+## loading screen: 15 s from opening the game to the first room on a fast phone (a Galaxy Fold,
+## Dec 22), 5 of them after the title was up, and a third of the loading was for the title.
+## The title, with the tavern, is there when the tutorial ends.
+var _straight := false   # (the launch screen is still up, the first room is on its way)
+var _warm_second := false   # (this launch prepared only the tutorial: see _descend)
+
+func _straight_wanted() -> bool:
+	var args := OS.get_cmdline_user_args()
+	if "autoplay" in args and not "straight" in args or "intro" in args or "speedtest" in args:
+		return false
+	return first_run_pending() and int(_load_save().get_value("stats", "tutorial_deaths", 0)) == 0
+
+
+func _straight_in() -> void:
+	print("[run] straight into the tutorial")
+	_straight = true
+	hud.show_title(false)
+	hero = Hero.spawn(world, Vector3(0, 0, 2), Heroes.selected(_load_save()))
+	if "autoplay" in OS.get_cmdline_user_args():
+		add_child(Autoplay.new())   # (the lab's robot, "autoplay straight")
+	_start_run()
 
 
 ## Version 168: the first launch's opening hands over to the tutorial's first room, after a
@@ -1694,6 +1723,10 @@ func _notification(what: int) -> void:
 			Telemetry.instance.set_away(true)
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		away = false
+		if is_instance_valid(_room_veil):
+			# (Dec 23 2026: back before the loading screen has gone, e.g. from the phone's own
+			# welcome bubble at launch: the room opens as it would have, not on the pause menu)
+			_pause_wanted = false
 		if Telemetry.instance:
 			Telemetry.instance.set_away(false)
 		if Store.instance:
@@ -6443,6 +6476,15 @@ func _descend() -> void:
 	loading = "new floor %d: building" % floor_num
 	note_spot()
 	var pre: Array = await _build_staged(0)
+	if _warm_second and not Warmup.full_tried:
+		# (Dec 23 2026: a new player's launch prepared the tutorial only; the rest of what the
+		# first floors draw is prepared here, once, behind the black screen before floor 2)
+		_warm_second = false
+		_light_room(Floors.current())
+		hero.place_at(Vector3(0, 0, 2))   # (the middle: everything stands round them, in view)
+		_snap_camera()
+		await Warmup.run(true, 0, Warmup.Part.SECOND)
+		loading = "new floor %d: building" % floor_num
 	var t0 := Time.get_ticks_usec()
 	_load_room(0, true, pre)
 	_note_build(0, (Time.get_ticks_usec() - t0) / 1000.0)
@@ -7202,7 +7244,11 @@ func _go_to_room(index: int) -> void:
 	# screen's look (logo, chain, a tip), faded in over the title, not a cut to black that
 	# stays black while the room and its first frame are made (seconds on a slow phone).
 	var veil: LoadScreen = null
-	if index == 0 and not hand_off:
+	if _straight and is_instance_valid(LoadScreen.current):
+		veil = LoadScreen.current   # (a new player's launch: the loading screen is up already)
+		_room_veil = veil
+		await get_tree().process_frame
+	elif index == 0 and not hand_off:
 		veil = LoadScreen.new(false, "Into the crypt")
 		_room_veil = veil
 		add_child(veil)
@@ -7242,6 +7288,14 @@ func _go_to_room(index: int) -> void:
 			hud.door_flood(0.0)
 			hud.chain_wipe(1.0)   # (1 = fully revealed, hidden)
 		return   # (quit to the title while it was being built: the title has its own room)
+	if _straight:
+		_straight = false
+		_light_room(Floors.current())
+		hero.place_at(Vector3(0, 0, 2))   # (the middle: everything stands round them, in view)
+		_snap_camera()
+		await Warmup.run(true, 0, Warmup.Part.TUTORIAL)
+		_warm_second = true
+		Telemetry.step("title")   # (loading finished on a new install, as before)
 	var t0 := Time.get_ticks_usec()
 	_load_room(index, true, pre)
 	_note_build(index, (Time.get_ticks_usec() - t0) / 1000.0)

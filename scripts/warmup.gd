@@ -18,9 +18,19 @@ const FOES := ["m", "w", "a", "g", "x", "t", "s", "f", "j", "e", "d", "p", "r", 
 ## for a build, later launches warm only these too (the phone keeps the rest ready).
 const FIRST_FOES := ["m", "w", "a", "g", "x", "t", "s", "K"]
 
+## Dec 23 2026 ("first fight sooner"): a brand-new player's launch goes straight into the
+## tutorial and prepares only what the tutorial draws (TUTORIAL): counted in the lab, the whole
+## tutorial needs 126 graphics programs, and the launch used to make 219 before its first room
+## (45 of them for the title). The rest of the first floors' (SECOND) waits for the black screen
+## before floor 2 (Game._descend), or for the full warm-up if the player goes to the title.
+const TUTORIAL_FOES := ["m", "w", "a", "t", "K"]
+const SECOND_FOES := ["g", "x", "s", "f", "L"]
+enum Part { ALL, TUTORIAL, SECOND }
+
 ## Dec 23 2026: 9 s (was 12), now that what a run needs first is drawn first: what is left
 ## then is other floors and the Heroes screen's looks, and the next launch carries on with them.
 const BUDGET_MS := 9000
+const SECOND_MS := 6000   # (the wait before floor 2, once)
 
 static var last_ms := 0
 static var last_core := false
@@ -67,7 +77,7 @@ static func resume_step(cfg: ConfigFile) -> int:
 
 ## Returns true when every step was drawn (false when it ran out of time).
 ## Version 221: `from` skips the steps an earlier launch already drew (the phone keeps them).
-static func run(core := false, from := 0) -> bool:
+static func run(core := false, from := 0, part := Part.ALL) -> bool:
 	if not core:
 		full_tried = true
 	var room := Room.current
@@ -99,7 +109,7 @@ static func run(core := false, from := 0) -> bool:
 	# First 30 seconds polish: the launch carries on with the screen the game put up on its
 	# first frame (LoadScreen); a later warm-up makes its own.
 	var shared := is_instance_valid(LoadScreen.current)
-	var bar: LoadScreen = LoadScreen.current if shared else LoadScreen.new()
+	var bar: LoadScreen = LoadScreen.current if shared else (LoadScreen.new(false, "Down to the next crypt") if part == Part.SECOND else LoadScreen.new())
 	# Version 568 (report check of Dec 2): a phone with little memory (the Nokia G310 with
 	# 4 GB, which closed twice during this loading) lets each batch of skeletons go once it
 	# has been drawn and hit, instead of keeping all of them until the end (and from hard pass
@@ -112,6 +122,8 @@ static func run(core := false, from := 0) -> bool:
 		Game._moon.visible = true
 	if not shared:
 		Game.add_child(bar)
+	if part == Part.SECOND:
+		await bar.appear(0.18)   # (at once: the first batch alone can hold a slow phone's frame for seconds)
 	# Dec 23 2026: what a run needs in its first minute comes first (the heroes, the first
 	# floors' skeletons, the shots, warnings and effects, this floor), then the Heroes screen,
 	# the chest and the other floors' skeletons, then the rest. A phone that runs out of time
@@ -124,13 +136,15 @@ static func run(core := false, from := 0) -> bool:
 	# Every kind of skeleton (and a golden elite) with its health bar and a damage number,
 	# then every hero with its glow.
 	var foes: Array[Enemy] = []
-	var kinds: Array = FIRST_FOES if core else FOES
+	var tutorial := part == Part.TUTORIAL
+	var second := part == Part.SECOND
+	var kinds: Array = TUTORIAL_FOES if tutorial else (SECOND_FOES if second else (FIRST_FOES if core else FOES))
 	for k in range(0, kinds.size(), 4):
 		(steps if k < 8 else soon).append(func():
 			for i in range(k, mini(k + 4, kinds.size())):
 				var e := Enemy.create(kinds[i], holder, spots[i])
 				e._spawn_timer = 0.0
-				if kinds[i] == "w":
+				if kinds[i] == ("x" if second else "w") and not tutorial:
 					e.make_elite("ward")   # version 237: its bubble and name tag compile here too
 					if e._tag:
 						e._tag.visible = true
@@ -151,7 +165,7 @@ static func run(core := false, from := 0) -> bool:
 				foes.append(e))
 	var heroes: Array[CharacterVisual] = []
 	# Version 218: the heroes first (their hit flash is the first thing a run needs).
-	steps.push_front(func():
+	if not second: steps.push_front(func():
 		for i in Heroes.LIST.size():
 			if core and Heroes.LIST[i].id != hero.hero_id:
 				continue   # (the short warm-up: only the hero being played)
@@ -326,14 +340,15 @@ static func run(core := false, from := 0) -> bool:
 	# Shots, warnings, fire, pickups and every particle effect: a few at a time, so a slow
 	# phone never spends long on one frame (Android closes an app that stops answering),
 	# and a report from a phone that dies here names the very effect (Game.loading).
-	steps.append(func():
+	var fight: Array[Callable] = []   # (drawn already when only the second part is left)
+	fight.append(func():
 		for i in 6:   # every hero's shot (the Barbarian's axe model loads here too)
 			Projectile.fire(Actor.Team.HERO, at + Vector3(-1 - i * 0.4, 1, 1), Vector3.FORWARD, 0.0, 0.0, hero.bolt_color, 0.3, "Shot",
 				["bolt", "wave", "axe", "orb", "shard", "volley"][i]))
-	steps.append(func():
+	fight.append(func():
 		Fx.impact(at + Vector3.UP, hero.bolt_color)
 		Projectile.fire(Actor.Team.UNDEAD, at + Vector3(1, 1, 1), Vector3.FORWARD, 0.0, 0.0, Color.WHITE))
-	steps.append(func():
+	fight.append(func():
 		Telegraph.circle(at + Vector3(-1.5, 0, 0), 1.0, 9.0, func(): pass)
 		Telegraph.line(at, Vector3.FORWARD, 3.0, 1.0, 9.0, func(): pass)
 		# Version 242: the Trap Hall's rows (its spikes are one instanced mesh per row).
@@ -345,23 +360,26 @@ static func run(core := false, from := 0) -> bool:
 		FirePatch.spawn(at + Vector3(1.5, 0, 0), 1.0, 9.0)
 		Pickup.drop(at + Vector3(0, 0, 1))
 		Pickup.drop_coins(at + Vector3(0, 0, -1), 3))
-	steps.append(func():
+	fight.append(func():
 		Fx.sparks(at + Vector3.UP)
 		Fx.bones(at)
 		Fx.bone_chunks(at))   # v339: the kill's flying bones
-	steps.append(func():
+	fight.append(func():
 		Fx.dust(at)
 		Fx.trail(at + Vector3.UP, Color(0.45, 0.8, 1.0)))
-	steps.append(func():
+	fight.append(func():
 		Fx.magic(at + Vector3.UP, Color(1, 0.6, 0.2))
 		Fx.shockwave(at, Color(1, 0.9, 0.6), 2.0)
 		Fx.slam_wave(at, Color(1, 0.9, 0.6), 2.0)   # v386: the specials' thick wave and cracks
 		Fx.floor_cracks(at, Color(1, 0.9, 0.6), 2.0)
 		Fx.floor_swirl(at, Color(1, 0.9, 0.6), 2.0)   # v393: Whirlwind's and the meteor's marks
 		Fx.floor_crater(at, Color(1, 0.55, 0.15), 2.0))
-	steps.append(func():
+	fight.append(func():
 		Fx.flame(holder, Vector2(0.5, 0.7), at + Vector3(0, 0, 0.6))
 		Fx.wisps(holder, Color(0.6, 1.0, 0.85), 2, 1.0, 1.0))   # the room's wisps (version 136)
+
+	if not second:
+		steps.append_array(fight)
 
 	# Each floor's own flagstones and props (the Frozen Ossuary's ice, the Ember
 	# Catacomb's fire seams and braziers, the Drowned Vault's water and falling water), and
@@ -381,8 +399,16 @@ static func run(core := false, from := 0) -> bool:
 		for j in wm.size():
 			U.box(holder, Vector3(0.4, 0.4, 0.4), wm[j], spots[j] + Vector3(-0.6, 0.2, 0.6)))
 	# Dec 23 2026: what nothing above brings with it (hit flashes, pits, a door's light...).
-	steps.append(func(): WarmMore.soon(holder, spots))
-	(steps if core else soon).append(func(): WarmMore.plain(holder, spots))
+	if tutorial:
+		steps.append(func(): WarmMore.tutorial(holder, spots))
+	else:
+		steps.append(func(): WarmMore.soon(holder, spots))
+		(steps if core else soon).append(func(): WarmMore.plain(holder, spots))
+	if second:
+		steps.append(func():   # floor 2, the Frozen Ossuary
+			Props._mesh(holder, Props._ice_block()).position = spots[25] + Vector3(0.6, 0, 0.6)
+			Props._mesh(holder, Props._frost_urn()).position = spots[28] + Vector3(0.6, 0, 0.6)
+			IcePatch.warm(holder, spots[22] + Vector3(0, 0, 0.6)))
 	if not core: soon.append(func(): WarmMore.later(holder, spots))
 	if not core: later.append(func():
 		var props := [Props._skull_pile(true), Props._skull_pile(false), Props._crystals(), Props._icicles(), Props._brazier(), Props._grate(),
@@ -514,7 +540,7 @@ static func run(core := false, from := 0) -> bool:
 	# it never sees): its two skeletons, the dragon, the paper lanterns and their halos, the
 	# incense smoke, the city below and a rocket's streak. The short warm-up draws them too, since
 	# the phone may have drawn everything else for this build before the event began.
-	if Events.active() and Events.lantern() and not Game.first_run_pending():
+	if Events.active() and Events.lantern() and not Game.first_run_pending() and not second:
 		steps.append(func():
 			for i in 2:
 				var e := Enemy.create(["c", "R"][i], holder, spots[22 + i])
@@ -575,7 +601,7 @@ static func run(core := false, from := 0) -> bool:
 		print("[warmup] carrying on from step %d of %d" % [from, steps.size()])
 	# Version 568 (report check of Dec 2): a brand-new player's first launch waits 8 s at
 	# most (new installs saw the title 17-38 s after opening, and some left before it).
-	var budget := 8000 if core and Game.first_run_pending() else BUDGET_MS
+	var budget := 8000 if core and Game.first_run_pending() else (SECOND_MS if second else BUDGET_MS)
 	var took: Array[Vector2i] = []   # (each step's ms and its number)
 	var noted := -1000
 	for n in range(mini(from, steps.size()), steps.size()):
@@ -648,11 +674,17 @@ static func run(core := false, from := 0) -> bool:
 	bar.progress(1.0, Time.get_ticks_msec() - started)
 	Game.loading = ""
 
+	# (Dec 23 2026: numbers wait hidden to be used again, so one shown here may be older than
+	# the warm-up and not in `made`: "2469135781" floated over floor 2's first room)
+	DamageNumber.clear_all()
 	for c in made:
 		if is_instance_valid(c):
 			c.queue_free()
 	if not shared:
-		bar.queue_free()   # (the launch one is faded into the title by the game)
+		if second:
+			bar.finish(0.3)   # (the new floor is built and fades in after it)
+		else:
+			bar.queue_free()   # (the launch one is faded into the title by the game)
 	# (hard pass fix 1c: the warmed place dress, see-through copies and centre piece aren't kept
 	# for the title; let go once everything drawn with them is gone, a frame later)
 	await tree.process_frame
