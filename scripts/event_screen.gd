@@ -1836,7 +1836,10 @@ func _grow_live() -> void:
 	_head_box.custom_minimum_size.y = h
 	for i in _badges.size():
 		var v: VBoxContainer = _badges[i]
-		v.offset_top = (h * 0.2) if i < 2 else (h * 0.2 + maxf(150.0, h * 0.3))
+		# (Dec 23 2026: on a 16:9 phone the upper two covered the ends of the chapter's tag,
+		# "CHAPTER 2 · THE LONG DANCE  Ends in 5d 3h": they start under it)
+		var top := maxf(h * 0.2, 98.0)
+		v.offset_top = top if i < 2 else top + maxf(minf(150.0, h - top - 92.0), h * 0.3)
 		v.offset_bottom = v.offset_top + 130.0
 
 

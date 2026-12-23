@@ -2117,11 +2117,14 @@ func _sharp() -> float:
 
 ## Each frame of a big opening: the dark, the writing fading out and back, the flash, and
 ## the moment the prize is out.
+var _head_aside := 0.0   # (see _fit_head)
+
 ## Version 223: on a short (16:9) screen the title sits level with the coin counter, and a
 ## long one ("MOON CASKET") ran under it. It shrinks until it clears the counter. Taller
 ## phones have room above the title and keep the full size.
 func _fit_head() -> void:
 	var want := HEAD_SIZE
+	var aside := 0.0   # (over 0: the title stands in the gap beside the counter, this far from the right)
 	if size.y < 1040.0 and _purse.visible:
 		var font := _head.get_theme_font("font") if _head.label_settings.font == null else _head.label_settings.font
 		var wide := font.get_string_size(_head.text, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_SIZE).x + 12.0
@@ -2133,6 +2136,20 @@ func _fit_head() -> void:
 		var free := (size.x * 0.5 - edge - 8.0) * 2.0   # (centred: the same room on each side)
 		if wide > free:
 			want = clampi(int(HEAD_SIZE * free / wide), 32, HEAD_SIZE)
+			# Dec 23 2026 ("RED ENVELOPE" is longer than "BONE DROP": even at 32 its first letters
+			# sat under 108,975 coins): a title that would have to go smaller than that leaves the
+			# middle for the gap between the counter and the right edge (or the "?").
+			if wide * 32.0 / HEAD_SIZE > free:
+				var right := (_odds_btn.position.x if _odds_btn.visible else size.x - 20.0) - 8.0
+				var gap := right - edge - 8.0
+				want = clampi(int(HEAD_SIZE * gap / wide), 24, 40)
+				aside = maxf(1.0, _col.position.x + _col.size.x - right + (gap - wide * want / HEAD_SIZE) * 0.5)
+	if aside != _head_aside:
+		_head_aside = aside
+		var sb := StyleBoxEmpty.new()
+		sb.content_margin_right = aside
+		_head.add_theme_stylebox_override("normal", sb)
+		_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if aside > 0.0 else HORIZONTAL_ALIGNMENT_CENTER
 	if _head.label_settings.font_size != want:
 		_head.label_settings.font_size = want
 
