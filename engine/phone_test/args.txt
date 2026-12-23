@@ -1,1 +1,1 @@
-autoplay lowmem god runs=1 floor=1 hero=mage
+autoplay lowmem god runs=1 floor=4 hero=barbarian
