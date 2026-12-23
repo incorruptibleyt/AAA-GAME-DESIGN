@@ -139,9 +139,11 @@ static func _add(who: Actor, kind: String, amount: float, col: Color, prefix: St
 			n = DamageNumber.new()
 			# The cartoon font with a thick ink edge, like the rest of the game's big text.
 			n.font = Hud.UI_FONT
-			n.outline_size = 20
-			n.font_size = 66
-			n.pixel_size = 0.009
+			# (never seen itself: WorldMarks draws it. Its letters are small so their pictures
+			# are too; 32 x 0.0185625 is the 66 x 0.009 its size on screen is worked out from)
+			n.outline_size = 0
+			n.font_size = 32
+			n.pixel_size = 0.0185625
 			n.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			n.no_depth_test = true
 			# v391 (critic of fix 3): drawn after every see-through thing (crystal shards, the

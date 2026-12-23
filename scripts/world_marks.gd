@@ -20,6 +20,14 @@ const NUM_PX := 37.0      # a number's size at scale 1 (screen points; the scree
 const NUM_EDGE := 9       # its ink edge (was 7)
 const BAR_H := 7.0
 const PAD := 3.0
+## Build 946 (the cheapest phones): the engine keeps a set of letter pictures for every text
+## size and edge it has ever drawn, and a number popping from 16 to 66 points in four coats
+## (drop, ink, hot line, white) made about 160 sets: 130 MB on the graphics side and as much
+## again in plain memory by a run's second room, each made in the middle of a fight. Numbers
+## are now drawn from these few sizes only, stretched a little to the size wanted.
+const SHEETS := [22, 30, 37, 48, 62]   # (37 = a plain number at rest: drawn exactly)
+static var _most := 0   # the biggest of them this phone uses
+var _primed := 0
 
 static var me: CanvasLayer
 ## Robot (frame probe): marks this frame that found no free spot and were drawn anyway,
@@ -77,6 +85,7 @@ func _draw_marks() -> void:
 	forced = 0
 	on_hero = 0
 	drawn = 0
+	_prime()
 	if Game.world == null or Game.hud == null or not Game.hud.visible:
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -130,6 +139,35 @@ func _draw_marks() -> void:
 		placed.append(m.rect.grow(PAD))
 		_paint(m)
 		drawn += 1
+
+
+## The size whose letters a number `px` tall is drawn from: the nearest one.
+static func sheet(px: float) -> int:
+	if _most == 0:
+		_most = 48 if Game.low_memory_phone() else 99   # (the biggest needs pictures four times the size)
+	var best: int = SHEETS[0]
+	for s: int in SHEETS:
+		if s > _most:
+			break
+		if absf(log(px / s)) < absf(log(px / best)):
+			best = s
+	return best
+
+
+## While the game loads (behind the loading screen) every size's digits are drawn once, so
+## none is made in the middle of a fight.
+func _prime() -> void:
+	if Game.loading == "" or _primed >= SHEETS.size() * 4:
+		return
+	var size: int = SHEETS[_primed / 4]
+	var edge: int = [0, NUM_EDGE, NUM_EDGE + 3, NUM_EDGE - 2][_primed % 4]
+	_primed += 1
+	if size != sheet(size):
+		return
+	if edge > 0:
+		_canvas.draw_string_outline(_font, Vector2(0, 80), "0123456789-+", HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge, Color(0, 0, 0, 0.01))
+	else:
+		_canvas.draw_string(_font, Vector2(0, 80), "0123456789-+", HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, 0.01))
 
 
 ## The first free spot for a mark: where it wants to be, else a step up, two up, a step
@@ -202,7 +240,8 @@ func _gather_numbers(cam: Camera3D, out: Array) -> void:
 		m.alpha = clampf(dn.modulate.a * 1.6, 0.0, 1.0)
 		m.px = clampf(NUM_PX * dn.scale.x, 16.0, 66.0 if dn._crit else 54.0)   # (v485: a crit may be bigger) (round-4 fix 5: 60/46)
 		m.at = cam.unproject_position(dn.global_position)
-		var tw := _font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px)).x
+		var sh := sheet(m.px)
+		var tw := _font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sh).x * m.px / sh
 		m.size = Vector2(tw + NUM_EDGE, m.px * 1.05)
 		out.append(m)
 
@@ -341,9 +380,14 @@ func _paint(m: Mark) -> void:
 			# v485 (review of 479, fix 6): a solid drop under the ink edge, so a number reads as
 			# a thick sticker on bright or metal floors, not a thin see-through outline.
 			var drop := maxf(2.0, m.px * 0.09)
-			_canvas.draw_string_outline(_font, base + Vector2(drop * 0.5, drop), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE + 3, Color(0, 0, 0, 0.8 * m.alpha))   # (round-4 fix 5: 0.55, +2)
-			_canvas.draw_string_outline(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE, Color(Hud.INK, m.alpha))
+			var sh := sheet(m.px)
+			var by := m.px / sh   # (the letters of the nearest size, stretched: see SHEETS)
+			_canvas.draw_set_transform(base, 0.0, Vector2(by, by))
+			base = Vector2.ZERO
+			_canvas.draw_string_outline(_font, Vector2(drop * 0.5, drop) / by, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sh, NUM_EDGE + 3, Color(0, 0, 0, 0.8 * m.alpha))   # (round-4 fix 5: 0.55, +2)
+			_canvas.draw_string_outline(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sh, NUM_EDGE, Color(Hud.INK, m.alpha))
 			if m.edge.a > 0.0:
 				# (round-2 fix 5: a hit made on a hot chain has a hot line between ink and white)
-				_canvas.draw_string_outline(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), NUM_EDGE - 2, Color(m.edge, m.alpha))
-			_canvas.draw_string(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.px), Color(m.col, m.alpha))
+				_canvas.draw_string_outline(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sh, NUM_EDGE - 2, Color(m.edge, m.alpha))
+			_canvas.draw_string(_font, base, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sh, Color(m.col, m.alpha))
+			_canvas.draw_set_transform(Vector2.ZERO)

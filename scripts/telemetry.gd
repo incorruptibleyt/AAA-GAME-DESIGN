@@ -261,7 +261,7 @@ func _look_up_install() -> void:
 		return
 	var pkg = activity.getPackageName()
 	var who = null
-	if int(OS.get_version().get_slice(".", 0)) >= 11:   # Android 11 = API 30
+	if int(OS.get_version().get_slice(".", 0)) >= 30:   # Android 11 (get_version starts with the API level)
 		var info = pm.getInstallSourceInfo(pkg)
 		if info:
 			who = info.getInstallingPackageName()
@@ -343,8 +343,46 @@ func _check_last_session() -> void:
 	var cfg := Game._load_save()
 	if not bool(cfg.get_value("telemetry", "open", false)):
 		return
-	send("possible crash", "The game didn't close normally last time.\nLast seen: %s\n%s%s" % [cfg.get_value("telemetry", "where", "?"),
+	send("possible crash", "The game didn't close normally last time.\n%sLast seen: %s\n%s%s" % [exit_reason(), cfg.get_value("telemetry", "where", "?"),
 		"Last notes: " + _crumb_read.strip_edges() + "\n" if _crumb_read.strip_edges() != "" else "", _last_log()])
+
+
+## Dec 23 2026 (the Nokia G310's sheet: nearly every session ended as a "possible crash", most
+## of them just after a won floor, with the frames moving to the end: a crash, Android short of
+## memory, or the player swiping the game away?). Android 11 and later keeps its own note of
+## why it ended each of an app's processes: the first line of the report, in words.
+const EXIT_WORDS := {0: "unknown", 1: "the game closed itself", 2: "killed by a signal", 3: "LOW MEMORY",
+	4: "crash (Java)", 5: "CRASH (native)", 6: "NOT RESPONDING", 7: "failed to start", 8: "a permission changed",
+	9: "used too much of the phone", 10: "closed by the player", 11: "the phone's user was stopped",
+	12: "something it needs died", 13: "other", 14: "froze in the background", 15: "the app was changed", 16: "the app was updated"}
+
+
+static func exit_reason() -> String:
+	if OS.get_name() != "Android" or not Engine.has_singleton("AndroidRuntime"):
+		return ""
+	if int(OS.get_version().get_slice(".", 0)) < 30:   # (Android 11: get_version starts with the API level)
+		return ""
+	var activity = Engine.get_singleton("AndroidRuntime").getActivity()
+	if activity == null:
+		return ""
+	var manager = activity.getSystemService("activity")
+	if manager == null:
+		return ""
+	var list = manager.getHistoricalProcessExitReasons(activity.getPackageName(), 0, 1)
+	if list == null or int(list.size()) < 1:
+		return ""
+	var x = list.get(0)
+	if x == null:
+		return ""
+	return exit_words(int(x.getReason()), int(x.getStatus()), int(x.getImportance()), int(x.getRss()), str(x.getDescription()),
+			Time.get_unix_time_from_system() - float(x.getTimestamp()) / 1000.0)
+
+
+## "Android says: LOW MEMORY (3, status 0), while on screen, using 1,104 MB, 312 s before this launch."
+static func exit_words(reason: int, status: int, importance: int, rss_kb: int, note: String, ago: float) -> String:
+	return "Android says: %s (%d, status %d), while %s, using %d MB, %.0f s before this launch.%s\n" % [
+		EXIT_WORDS.get(reason, "reason"), reason, status, "on screen" if importance <= 100 else "in the background (%d)" % importance,
+		rss_kb / 1024, ago, " Its note: " + note.left(120) if note != "" and note != "<null>" else ""]
 
 
 # ---------------------------------------------------------------- the last step
@@ -415,6 +453,7 @@ func _crumb_loop() -> void:
 	var stuck := 0
 	var quiet := false
 	var place_seen := ""
+	var at_seen := ""   # (the screen and whether it is in the background: a change is written too)
 	while not _crumb_quit:
 		for i in 4:
 			if _crumb_quit:
@@ -437,9 +476,11 @@ func _crumb_loop() -> void:
 		var busy := not done or stuck > 0
 		var in_play := "" if where == "" else " In play: %s (at %.0f s)." % [where, where_t]
 		if now > CRUMB_SECS and not busy:
-			if not quiet or where != place_seen:
+			var at := "%s %.0f" % [screen, away]
+			if not quiet or where != place_seen or at != at_seen:
 				quiet = true
 				place_seen = where
+				at_seen = at
 				_crumb_write(_crumb_text(now, step, from, done, away, screen, longest, stuck) + in_play + " Notes paused (they resume while a step runs).")
 			continue
 		quiet = false

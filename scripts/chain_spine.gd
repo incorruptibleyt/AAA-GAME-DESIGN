@@ -28,7 +28,8 @@ const LINK_H := 24.0
 var _count := 0
 var _w := 0.0          # the shown length of the chain (eases toward the real one)
 var _new_pop := 0.0    # the newest link's pop
-var _halves: Array = []   # {p, v, rot, spin, col, life, side, rx, ry}
+var _halves: Array = []   # {p, v, rot, spin, col, life, side, rx, face}
+var _blank := false       # nothing to show, and that is drawn
 
 
 ## (Version 416, re-review of v410 fix 6: gold by x1.25, not still bone-white, so the number
@@ -114,7 +115,7 @@ func shatter() -> void:
 			for side: float in [-1.0, 1.0]:
 				_halves.append({"p": Vector2(cx + side * 2.0, size.y * 0.5), "v": Vector2(side * randf_range(25, 60), randf_range(-50, 20)),
 					"rot": 0.0, "spin": side * randf_range(6, 14), "col": lit_col, "life": 1.0, "side": side,
-					"rx": link_half(p) if face else link_half(p), "ry": link_half(p) / LOOP_ASPECT if face else LINK_T * 0.8})
+					"rx": link_half(p), "face": face})
 		_count = 0
 		mult = 1.0
 		return
@@ -169,7 +170,11 @@ func _process(delta: float) -> void:
 		s.rot += s.spin * delta
 		s.life -= delta * 1.3
 	_shards = _shards.filter(func(s): return s.life > 0.0)
-	queue_redraw()
+	# (an empty chain is drawn once, not every frame)
+	var empty := links and _count == 0 and _halves.is_empty()
+	if not (empty and _blank):
+		queue_redraw()
+	_blank = empty
 
 
 func _draw() -> void:
@@ -265,6 +270,10 @@ func _vertebra(c: Vector2, w: float, h: float, fill: Color, edge: Color) -> void
 
 ## Version 615 (fix 2): the chain of links. Face-on rings and edge-on links take turns, the
 ## way a real chain lies; a soft glow of the chain's colour sits behind the lit ones.
+## Build 946 (the cheapest phones): the engine draws every little piece of a soft-edged line
+## as nine shapes, so a long chain was 7,000 shapes a frame, nine in ten of all the screen
+## drew. Now each kind of link is worked out once as a Stamp and pressed down where it is
+## needed: one triangle list for the edge-on links, one for the loops, one for the crossings.
 func _draw_links() -> void:
 	var cy := size.y * 0.5
 	var col := color_for(mult)
@@ -283,64 +292,73 @@ func _draw_links() -> void:
 		var gl := Color(col.r, col.g, col.b, 0.16 + 0.18 * hot + (0.14 * beat if at_cap else 0.0))
 		var x1 := _link_x(maxi(ceili(lit_n) - 1, 0), p)
 		draw_rect(Rect2(Vector2(4.0, cy - LINK_H * 0.42), Vector2(x1 - 4.0 + 8.0, LINK_H * 0.84)), gl)
-		var dots: Array[Vector2] = []
+		var dots: Array[Transform2D] = []
+		var disc := _stamp("disc", 0.0)
+		var disc_cols := disc.plain(Color(col.r, col.g, col.b, 0.1 + 0.1 * hot))
+		var wide := Vector2.ONE * LINK_H * (0.5 + 0.12 * hot)
+		var inks: Array[PackedColorArray] = []
 		for i in ceili(lit_n):
-			dots.append(Vector2(_link_x(i, p), cy))
-		_discs(dots, LINK_H * (0.5 + 0.12 * hot), Color(col.r, col.g, col.b, 0.1 + 0.1 * hot))
+			dots.append(Transform2D(0.0, wide, 0.0, Vector2(_link_x(i, p), cy)))
+			inks.append(disc_cols)
+		disc.press(self, dots, inks)
 	# Version 644 (12-critic review of 633, fix 2: "the chain meter's bone links read as a row of
 	# zeros: x3.0 000000000 looks like a score counter, not a chain"; "real iron links"): the
 	# links are a real chain seen from the side. Face-on links are long flat loops (wider than
 	# tall, never round like a 0) and the edge-on links between them pass through their holes,
 	# in front of one loop's wire and behind the next one's, so they read as hooked together.
-	var looks: Array = []   # [x, colour, size] per link
-	for i in n:
-		var lit := float(i) < lit_n
-		var c := col if lit else cool
-		if lit and low and i == ceili(lit_n) - 1:
-			c = c.lerp(Color.WHITE, 0.5 * flick)   # (the last burning link flickers: keep killing)
-		var sz := 1.0
-		if i == n - 1 and _new_pop > 0.0:
-			sz += _new_pop * 0.7
-			c = c.lerp(Color.WHITE, _new_pop * 0.8)
-		if at_cap and lit:
-			sz += 0.06 * beat
-		looks.append([_link_x(i, p), c, sz])
-	var ha := link_half(p)
-	# Hard-pass fix 1b (the slowest phones): each of the three layers below is drawn a stroke
-	# at a time for all its links at once (every link's dark ink in one draw, then every
-	# link's iron, then the lights): four draws a link was over a hundred draws a frame for a
-	# long chain, a tenth of all the game drew. The links of one layer never touch each other,
-	# so the picture is the same.
-	# 1. the edge-on links, whole (their far halves stay behind the loops)
-	_strokes_begin()
-	for i in n:
-		if i % 2 == 1:
-			_edge_link(Vector2(looks[i][0], cy), ha * looks[i][2], looks[i][1], -INF, INF)
-	_strokes_end([LINK_T * 1.45 + 2.6, LINK_T * 1.45, 1.0], [true, true, false])
-	# 2. the face-on loops
-	_strokes_begin()
-	for i in n:
-		if i % 2 == 0:
-			_loop_link(Vector2(looks[i][0], cy), ha * looks[i][2], looks[i][1])
-	_strokes_end([LINK_T + 2.6, LINK_T, 1.1, 1.0], [true, true, true, true])
-	# 3. each edge-on link again where it crosses in front of the next loop's near wire
-	_strokes_begin()
-	for i in n:
-		if i % 2 == 1 and i + 1 < n:
-			var wire: float = looks[i + 1][0] - ha * looks[i + 1][2]
-			_edge_link(Vector2(looks[i][0], cy), ha * looks[i][2], looks[i][1], wire - 2.0, wire + LINK_T + 2.0)
-	_strokes_end([LINK_T * 1.45 + 2.6, LINK_T * 1.45, 1.0], [false, false, false])
+	if n > 0:
+		var ha := link_half(p)
+		var edge := _stamp("edge", ha)
+		var loop := _stamp("loop", ha)
+		var cross := _stamp("cross", 0.0)
+		var at: Array = [[] as Array[Transform2D], [] as Array[Transform2D], [] as Array[Transform2D]]   # edge-on links, loops, crossings
+		var ink: Array = [[] as Array[PackedColorArray], [] as Array[PackedColorArray], [] as Array[PackedColorArray]]
+		var was_sz := 1.0
+		var was_col := col
+		for i in n:
+			var lit := float(i) < lit_n
+			var c := col if lit else cool
+			# (the flicker and the newest link's flash move in eighths: their colours are kept)
+			if lit and low and i == ceili(lit_n) - 1:
+				c = c.lerp(Color.WHITE, 0.5 * roundf(flick * 8.0) / 8.0)   # (the last burning link flickers: keep killing)
+			var sz := 1.0
+			if i == n - 1 and _new_pop > 0.0:
+				sz += _new_pop * 0.7
+				c = c.lerp(Color.WHITE, ceilf(_new_pop * 8.0) / 8.0 * 0.8)
+			if at_cap and lit:
+				sz += 0.06 * beat
+			var x := _link_x(i, p)
+			var k := 1 - i % 2   # 0 = edge-on, 1 = a loop
+			at[k].append(Transform2D(0.0, Vector2(sz, sz), 0.0, Vector2(x, cy)))
+			ink[k].append((edge if k == 0 else loop).tinted(c))
+			if k == 1 and i > 0:
+				# the edge-on link before this loop again, where it crosses in front of its near wire
+				at[2].append(Transform2D(0.0, Vector2(1.0, was_sz), 0.0, Vector2(x - ha * sz, cy)))
+				ink[2].append(cross.tinted(was_col))
+			was_sz = sz
+			was_col = c
+		edge.press(self, at[0], ink[0])    # whole (their far halves stay behind the loops)
+		loop.press(self, at[1], ink[1])
+		cross.press(self, at[2], ink[2])
 	# a spark where the burning part ends
 	if n > 0 and lit_n > 0.0 and mult > 1.01:
 		var tip := Vector2(_link_x(maxi(ceili(lit_n) - 1, 0), p) + p * 0.5, cy)
 		draw_circle(tip, 7.0 * (1.0 + 0.2 * flick), Color(col.r, col.g, col.b, 0.4))
 		draw_circle(tip, 3.2, Color(1, 1, 0.95, 0.95))
-	_strokes_begin()
-	for h in _halves:
-		var a: float = clampf(h.life * 1.4, 0.0, 1.0)
-		var hc: Color = h.col
-		_half_ring(h.p, h.rx, h.ry, h.side, h.rot, Color(hc.r, hc.g, hc.b, a))
-	_strokes_end([5.6, 3.0], [true, true])
+	if not _halves.is_empty():
+		# (all the halves of one snap share its colour and fade together)
+		var kinds := {}   # [half a loop?, its size] -> [stamp, places, colours]
+		for h in _halves:
+			var key := "%s %.1f" % [h.face, h.rx]
+			if not kinds.has(key):
+				var st := _stamp("half" if h.face else "half edge", h.rx)
+				var hc := Color(h.col, clampf(h.life * 1.4, 0.0, 1.0))
+				kinds[key] = [st, [] as Array[Transform2D], [] as Array[PackedColorArray], st.flat(Color(0.06, 0.04, 0.05, hc.a), hc)]
+			var kind: Array = kinds[key]
+			kind[1].append(Transform2D(h.rot, Vector2(h.side, 1.0), 0.0, h.p))
+			kind[2].append(kind[3])
+		for key in kinds:
+			kinds[key][0].press(self, kinds[key][1], kinds[key][2])
 
 
 ## v644: a link's half-length at pitch `p`: a loop's hole is one pitch long, plus its wire.
@@ -351,104 +369,126 @@ static func link_half(p: float) -> float:
 	return p * 0.5 + LINK_T * 1.15 + 0.6
 
 
-## A face-on loop: a long flat ring of iron, dark-inked, lit along its top, in the chain's
-## colour where the chain is burning.
-func _loop_link(c: Vector2, a: float, col: Color) -> void:
-	var b := a / LOOP_ASPECT
-	var r := b - LINK_T * 0.5   # (the wire's middle line: a stadium of straight sides and round ends)
-	var hx := a - LINK_T * 0.5 - r
-	var pts := PackedVector2Array()
-	for k in 9:
-		var ang := -PI * 0.5 + PI * k / 8.0
-		pts.append(c + Vector2(hx + cos(ang) * r, sin(ang) * r))
-	for k in 9:
-		var ang := PI * 0.5 + PI * k / 8.0
-		pts.append(c + Vector2(-hx + cos(ang) * r, sin(ang) * r))
-	pts.append(pts[0])
-	var iron := _iron(col)
-	_stroke_path(0, pts, Color(0.05, 0.035, 0.045, 0.96 * col.a))
-	_stroke_path(1, pts, iron)
-	# the light along the top wire, and a darker underside
-	_stroke(2, c + Vector2(-hx, -r - LINK_T * 0.18), c + Vector2(hx, -r - LINK_T * 0.18), Color(1, 1, 1, 0.55 * col.a))
-	_stroke(3, c + Vector2(-hx, r + LINK_T * 0.2), c + Vector2(hx, r + LINK_T * 0.2), Color(0, 0, 0, 0.35 * col.a))
-
-
-## An edge-on link: a bar of iron as long as a loop, drawn between x `from` and `to` only
-## (to lay its near end back over the next loop's wire).
-func _edge_link(c: Vector2, a: float, col: Color, from: float, to: float) -> void:
-	var x0 := maxf(c.x - a + LINK_T * 0.6, from)
-	var x1 := minf(c.x + a - LINK_T * 0.6, to)
-	if x1 <= x0:
-		return
-	var h := LINK_T * 1.45
-	var iron := _iron(col)
-	# (widths h + 2.6, h and 1; smooth edges on whole links only: see _draw_links)
-	_stroke(0, Vector2(x0, c.y), Vector2(x1, c.y), Color(0.05, 0.035, 0.045, 0.96 * col.a))
-	_stroke(1, Vector2(x0, c.y), Vector2(x1, c.y), iron)
-	_stroke(2, Vector2(x0, c.y - h * 0.28), Vector2(x1, c.y - h * 0.28), Color(1, 1, 1, 0.5 * col.a))
-
-
 ## Iron tinted by the chain's heat: grey iron when cold, glowing in the chain's colour lit.
 static func _iron(col: Color) -> Color:
 	return Color(0.4, 0.38, 0.4, col.a).lerp(Color(col.r, col.g, col.b, col.a), 0.8)
 
 
-func _half_ring(c: Vector2, rx: float, ry: float, side: float, rot: float, col: Color) -> void:
+## One kind of link worked out once as triangles round its own middle (a Stamp), kept for the
+## whole game: "edge" and "loop" for links `a` long each side, "cross" (a piece of edge-on
+## link over the next loop's near wire, whose middle is that wire's outer edge), "half" and
+## "half edge" (a snapped link's right-hand half) and "disc" (a round soft spot, 1 wide).
+static var _stamps := {}
+
+static func _stamp(kind: String, a: float) -> Stamp:
+	var key := "%s %.2f" % [kind, a]
+	if _stamps.has(key):
+		return _stamps[key]
+	var s := Stamp.new()
+	match kind:
+		"loop":
+			# a long flat ring of iron, dark-inked, lit along its top, darker underneath
+			var r := a / LOOP_ASPECT - LINK_T * 0.5   # (the wire's middle line: a stadium of straight sides and round ends)
+			var hx := a - LINK_T * 0.5 - r
+			var ring := PackedVector2Array()
+			for k in 9:
+				var ang := -PI * 0.5 + PI * k / 8.0
+				ring.append(Vector2(hx + cos(ang) * r, sin(ang) * r))
+			for k in 9:
+				var ang := PI * 0.5 + PI * k / 8.0
+				ring.append(Vector2(-hx + cos(ang) * r, sin(ang) * r))
+			ring.append(ring[0])
+			s.line(ring, Stamp.INK, LINK_T + 2.6, true)
+			s.line(ring, Stamp.IRON, LINK_T, true)
+			s.line([Vector2(-hx, -r - LINK_T * 0.18), Vector2(hx, -r - LINK_T * 0.18)], Stamp.LIGHT, 1.1, true)
+			s.line([Vector2(-hx, r + LINK_T * 0.2), Vector2(hx, r + LINK_T * 0.2)], Stamp.SHADE, 1.0, true)
+		"edge", "cross":
+			# a bar of iron as long as a loop (smooth edges on whole links only)
+			var x0 := -a + LINK_T * 0.6 if kind == "edge" else -2.0
+			var x1 := a - LINK_T * 0.6 if kind == "edge" else LINK_T + 2.0
+			var h := LINK_T * 1.45
+			s.line([Vector2(x0, 0), Vector2(x1, 0)], Stamp.INK, h + 2.6, kind == "edge")
+			s.line([Vector2(x0, 0), Vector2(x1, 0)], Stamp.IRON, h, kind == "edge")
+			s.line([Vector2(x0, -h * 0.28), Vector2(x1, -h * 0.28)], Stamp.LIGHT, 1.0, false)
+		"half", "half edge":
+			var ry := a / LOOP_ASPECT if kind == "half" else LINK_T * 0.8
+			var arc := PackedVector2Array()
+			for i in 11:
+				var ang: float = -PI * 0.5 + PI * i / 10.0
+				arc.append(Vector2(cos(ang) * a, sin(ang) * ry))
+			s.line(arc, Stamp.INK, 5.6, true)
+			s.line(arc, Stamp.IRON, 3.0, true)
+		"disc":
+			s.disc(24)
+	_stamps[key] = s
+	return s
+
+
+class Stamp:
+	enum { INK, IRON, LIGHT, SHADE }
 	var pts := PackedVector2Array()
-	var start := -PI * 0.5 if side > 0.0 else PI * 0.5
-	for i in 11:
-		var a: float = start + PI * i / 10.0
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry).rotated(rot))
-	_stroke_path(0, pts, Color(0.06, 0.04, 0.05, col.a))
-	_stroke_path(1, pts, col)
-
-
-## Hard-pass fix 1b: strokes gathered by layer (0 = the dark ink, 1 = the iron, 2 and 3 the
-## lights), each layer drawn as one stroke of many pieces at the end (_strokes_end).
-var _sp: Array[PackedVector2Array] = []
-var _sc: Array[PackedColorArray] = []
-
-func _strokes_begin() -> void:
-	_sp.clear()
-	_sc.clear()
-	for k in 4:
-		_sp.append(PackedVector2Array())
-		_sc.append(PackedColorArray())
-
-
-func _stroke(k: int, a: Vector2, b: Vector2, col: Color) -> void:
-	_sp[k].append(a)
-	_sp[k].append(b)
-	_sc[k].append(col)
-
-
-## A path as its pieces. (The pieces' ends overlap where they meet, as a path's corners do.)
-func _stroke_path(k: int, pts: PackedVector2Array, col: Color) -> void:
-	for j in pts.size() - 1:
-		_stroke(k, pts[j], pts[j + 1], col)
-
-
-func _strokes_end(widths: Array, smooth: Array) -> void:
-	for k in widths.size():
-		if _sp[k].size() >= 2:
-			draw_multiline_colors(_sp[k], _sc[k], widths[k], smooth[k])
-
-
-## Round soft spots of one colour, all in one draw (draw_circle draws one at a time).
-func _discs(centres: Array[Vector2], r: float, col: Color) -> void:
-	if centres.is_empty():
-		return
-	const SIDES := 24
-	var pts := PackedVector2Array()
-	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
-	for c in centres:
+	var part := PackedByteArray()      # each corner's part of the link (INK, IRON, ...)
+	var solid := PackedFloat32Array()  # 1, or 0 on a soft edge's outside
+	var _many := PackedInt32Array()    # the triangles of _made of them in a row
+	var _made := 0
+	var _tints := {}                   # a chain colour -> every corner's colour
+
+	func line(path: PackedVector2Array, what: int, width: float, smooth: bool) -> void:
+		var b := ShapeBatch.new(null)
+		b.draw_polyline(path, Color.WHITE, width, smooth)
 		var base := pts.size()
-		pts.append(c)
-		for k in SIDES:
-			pts.append(c + Vector2.from_angle(TAU * k / SIDES) * r)
-		for k in SIDES:
-			idx.append_array([base, base + 1 + k, base + 1 + (k + 1) % SIDES])
-	cols.resize(pts.size())
-	cols.fill(col)
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, cols)
+		pts.append_array(b._pts)
+		for c in b._cols:
+			part.append(what)
+			solid.append(c.a)
+		for i in b._idx:
+			idx.append(base + i)
+
+	func disc(sides: int) -> void:
+		pts.append(Vector2.ZERO)
+		for k in sides:
+			pts.append(Vector2.from_angle(TAU * k / sides))
+			idx.append_array([0, 1 + k, 1 + (k + 1) % sides])
+
+	## Every corner's colour for a link of colour `col`. Kept: a chain has few colours at a time.
+	func tinted(col: Color) -> PackedColorArray:
+		if _tints.has(col):
+			return _tints[col]
+		if _tints.size() >= 48:
+			_tints.clear()
+		var out := _coloured([Color(0.05, 0.035, 0.045, 0.96), ChainSpine._iron(col), Color(1, 1, 1, 0.55 if part.has(SHADE) else 0.5), Color(0, 0, 0, 0.35)])
+		_tints[col] = out
+		return out
+
+	func flat(ink: Color, body: Color) -> PackedColorArray:
+		return _coloured([ink, body, body, body])
+
+	func plain(col: Color) -> PackedColorArray:
+		var out := PackedColorArray()
+		out.resize(pts.size())
+		out.fill(col)
+		return out
+
+	func _coloured(by_part: Array[Color]) -> PackedColorArray:
+		var out := PackedColorArray()
+		out.resize(pts.size())
+		for i in pts.size():
+			var c := by_part[part[i]]
+			out[i] = Color(c, c.a * solid[i])
+		return out
+
+	## Draws one at every place in `at`, each with its corners' colours: one triangle list.
+	func press(item: CanvasItem, at: Array[Transform2D], cols: Array[PackedColorArray]) -> void:
+		if at.is_empty():
+			return
+		while _made < at.size():
+			for i in idx:
+				_many.append(_made * pts.size() + i)
+			_made += 1
+		var all := PackedVector2Array()
+		var ink := PackedColorArray()
+		for i in at.size():
+			all.append_array(at[i] * pts)
+			ink.append_array(cols[i])
+		RenderingServer.canvas_item_add_triangle_array(item.get_canvas_item(), _many.slice(0, at.size() * idx.size()), all, ink)
