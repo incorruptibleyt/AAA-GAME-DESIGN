@@ -87,8 +87,7 @@ const OUTFIT_DIR := "res://art/original/heroes/outfit_%s_%s.glb"
 # (Dec 9 pm: Quill's Legend Garb has a sculpt of its own, "Sunfire" ivory and gold; the other
 # heroes have no outfit_<id>_legend file, so has_outfit() keeps theirs a dye. Dec 20: Legend
 # Garb sculpted for all five, and Silver Moon and Sunforged for all five: 13 new sculpts.)
-const OUTFIT_FILES := {"crypt": "crypt", "polar_night": "polar", "blood_moon": "bloodmoon", "tidecaller": "tide", "legend": "legend", "yule_knit": "yule",
-	"silver_moon": "silvermoon", "sunforged": "sunforged"}
+const OUTFIT_FILES := {"crypt": "crypt", "tidecaller": "tide", "legend": "legend", "sunforged": "sunforged"}
 ## Dec 23 2026 (Jesse: "Cosmetics need to be way better, especially for events"): Lantern Night's
 ## outfits are whole costumes too, one sculpt for all five heroes: they share the KayKit skeleton,
 ## so one body (made in code, tools/blender/code_sculpt/lantern/) hangs on every one of them. The
@@ -98,12 +97,13 @@ const OUTFIT_SHARED := {"lion_dance": ["lion", "LBody"], "jade_dragon": ["jade",
 	"plaguebone": ["plague", "KBody"], "nightbloom": ["bloom", "NBody"],   # the Bazaar's two,
 	"bonecarved": ["bonek", "BBody"], "frostbite": ["frost", "FBody"], "magma": ["cinder", "CBody"],
 	"ghostwalk": ["ghost", "GBody"], "thunder": ["storm", "SBody"], "shadowflame": ["shade", "DBody"],
-	"starweave": ["star", "WBody"], "pacesetter": ["pace", "RBody"], "crystal_sprint": ["sprint", "VBody"]}   # the Feats' seven and the Race Road's two)
+	"starweave": ["star", "WBody"], "pacesetter": ["pace", "RBody"], "crystal_sprint": ["sprint", "VBody"],   # the Feats' seven and the Race Road's two,
+	"blood_moon": ["bat", "MBody"], "silver_moon": ["wolf", "YBody"], "yule_knit": ["yule", "UBody"], "polar_night": ["polar", "OBody"]}   # and the Blood Moon's and Frostfall's two each)
 const SHARED_FILE := "res://art/original/lantern/%s_body.glb"
 ## KayKit parts an outfit sculpt goes without (Dec 16: the Yule Knit Mage is a knit coat with
 ## no cape; her KayKit cape took the frost-white trim and from the run camera her back read
 ## as a white board).
-const OUTFIT_HIDE := {"mage": {"yule_knit": ["Mage_Cape"], "silver_moon": ["Mage_Cape"], "sunforged": ["Mage_Cape"]}}   # (Dec 20: the moon collar and the sun robe go without the cape too)
+const OUTFIT_HIDE := {"mage": {"sunforged": ["Mage_Cape"]}}   # (Dec 20: the moon collar and the sun robe go without the cape too)
 const OUTFIT_PARTS := {
 	"knight": ["Knight_Body"], "barbarian": ["Barbarian_Body"], "mage": ["Mage_Body"],
 	"rogue": ["Rogue_Body", "Rogue_Head_Hooded"], "warden": ["Warden_Body"],

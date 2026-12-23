@@ -18,20 +18,89 @@ extends RefCounted
 ## tubes. A new one goes here (BACKS, HATS) and in HeroSculpt.OUTFIT_SHARED, HeroStyle.OUTFIT_HEAD
 ## and SCULPT_DYE, and LanternDress.COSTUMES.
 
-## outfit -> the piece on its back [file, part].
+## The event outfits' four (Blood Moon's bat lord, Silver Moon's wolf, Yule Knit's king, Polar
+## Night's ice king) came the same night, in place of one bought sculpt a hero. Jesse: "Event
+## outfits should be better", so they are the ones that MOVE: wings beat, a tail sways, a ring of
+## moons turns, bulbs twinkle and the northern lights ripple (MOVES, one small shader).
+
+## outfit -> the piece on its back [file, part, and more parts of the same file].
 const BACKS := {"lion_dance": ["lion", "LTrain"], "jade_dragon": ["jade", "JBack"], "toxic": ["toxic", "TTank"],
 	"prism": ["prism", "PWing"], "abyssal": ["abyss", "AArms"], "plaguebone": ["plague", "KBack"],
 	"nightbloom": ["bloom", "NWing"],
 	"bonecarved": ["bonek", "BSpine"], "frostbite": ["frost", "FBack"], "magma": ["cinder", "CBack"],
 	"ghostwalk": ["ghost", "GBack"], "thunder": ["storm", "SBolt"], "shadowflame": ["shade", "DBack"],
-	"starweave": ["star", "WMoon"], "pacesetter": ["pace", "RJet"], "crystal_sprint": ["sprint", "VFin"]}
+	"starweave": ["star", "WMoon"], "pacesetter": ["pace", "RJet"], "crystal_sprint": ["sprint", "VFin"],
+	"blood_moon": ["bat", "MWing"], "silver_moon": ["wolf", "YTail", "YRing"], "yule_knit": ["yule", "USack"],
+	"polar_night": ["polar", "OVeil"]}
 ## A whole head to wear (FeatHeads): an outfit's own helmet (HeroStyle.OUTFIT_HEAD) or a head look.
 const HATS := {"jade_helm": ["jade", "JHelm"], "toxic_hood": ["toxic", "THood"], "prism_crown": ["prism", "PCrown"],
 	"abyss_hood": ["abyss", "AHood"], "antlers": ["crowns", "CAntler"], "phantom_horns": ["crowns", "CPhantom"],
 	"bone_crown": ["crowns", "CMask"], "plague_hat": ["plague", "KHat"], "bloom_hood": ["bloom", "NHood"],
 	"dragon_skull": ["bonek", "BSkull"], "yeti_hood": ["frost", "FHood"], "cinder_crown": ["cinder", "CHead"],
 	"ghost_hood": ["ghost", "GHood"], "storm_hood": ["storm", "SHood"], "shade_helm": ["shade", "DHelm"],
-	"star_hood": ["star", "WHood"], "race_helm": ["pace", "RHelm"], "sprint_helm": ["sprint", "VHelm"]}
+	"star_hood": ["star", "WHood"], "race_helm": ["pace", "RHelm"], "sprint_helm": ["sprint", "VHelm"],
+	"bat_hood": ["bat", "MBat"], "wolf_hood": ["wolf", "YHood"], "yule_hat": ["yule", "UHat"], "aurora_crown": ["polar", "OCrown"]}
+## How an event outfit's pieces move and how their light does (LIVE's `move` and `light`).
+const MOVES := {"MWing": Vector2i(1, 1), "MBat": Vector2i(0, 1), "YTail": Vector2i(2, 1), "YHood": Vector2i(0, 1), "YRing": Vector2i(3, 1),
+	"USack": Vector2i(0, 2), "UHat": Vector2i(0, 2), "OVeil": Vector2i(4, 3), "OCrown": Vector2i(0, 3)}
+## Where a piece that turns stands from the chest bone: the ring of moons, round the back of the head.
+const STANDS := {"YRing": Vector3(0.0, 0.78, -0.27)}   # (nearer the back and it lay across the hood from a run's camera)
+## The wolf's midnight fur against its silver ruff, deepened: a run's lights washed them to one white.
+const DEEP := {"YHood": 1.6, "YTail": 1.6}
+const LIVE := """
+shader_type spatial;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform sampler2D nrm : hint_normal, filter_linear_mipmap;
+uniform sampler2D glow : source_color, filter_linear_mipmap;
+uniform int move = 0;     // 1 wings beat, 2 a tail and a cape sway, 3 a ring turns, 4 a curtain ripples
+uniform float deep = 1.0;
+uniform int light = 1;    // 1 breathes, 2 twinkles bulb by bulb, 3 runs like the northern lights
+varying vec3 at;
+void vertex() {
+	at = VERTEX;
+	vec3 v = VERTEX;
+	if (move == 1) {
+		float r = max(abs(v.x) - 0.07, 0.0);
+		float a = 0.10 + 0.30 * sin(TIME * 3.2 - r * 1.3);
+		v.x = sign(v.x) * (min(abs(v.x), 0.07) + r * cos(a));
+		v.z -= r * sin(a);
+		v.y += r * 0.05 * cos(TIME * 3.2 - r * 1.3);
+	} else if (move == 2) {
+		float far = smoothstep(0.3, 1.1, -v.z);
+		v.x += far * 0.17 * sin(TIME * 2.7 + v.z * 1.8);
+		v.y += far * 0.05 * sin(TIME * 2.1 + 1.0);
+	} else if (move == 3) {
+		float a = TIME * 0.35;
+		mat2 m = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+		v.xy = m * v.xy;
+		NORMAL.xy = m * NORMAL.xy;
+		TANGENT.xy = m * TANGENT.xy;
+	} else if (move == 4) {
+		float t = clamp((0.13 - v.y) / 0.98, 0.0, 1.0);
+		v.z -= t * (0.03 + 0.055 * sin(TIME * 2.4 + v.x * 6.5 - v.y * 4.0));
+		v.x += t * t * 0.055 * sin(TIME * 1.7 + v.y * 3.0);
+	}
+	VERTEX = v;
+}
+void fragment() {
+	float g = 1.0;
+	if (light == 1) {
+		g = 1.0 + 0.32 * sin(TIME * 1.9 - at.y * 2.4);
+	} else if (light == 2) {
+		vec3 c = floor(at * 9.0);
+		g = 0.75 + 0.6 * sin(TIME * 3.1 + fract(sin(dot(c, vec3(12.99, 78.23, 37.72))) * 4375.85) * 6.283);
+	} else {
+		g = 0.95 + 0.38 * sin(at.x * 7.0 + TIME * 1.5) + 0.27 * sin(at.x * 13.0 - at.y * 3.0 - TIME * 2.3);
+	}
+	ALBEDO = pow(texture(tex, UV).rgb, vec3(deep)) * vec3(0.88, 0.88, 0.92);
+	NORMAL_MAP = texture(nrm, UV).rgb;
+	vec3 shine = texture(glow, UV).rgb;
+	float hot = smoothstep(0.15, 0.6, max(shine.r, max(shine.g, shine.b)));
+	ROUGHNESS = mix(0.62, 1.0, hot);
+	SPECULAR = 0.45 * (1.0 - hot);   // (what is lit from inside has no gloss: the moon looked like a glass ball)
+	EMISSION = shine * 0.95 * g;
+}
+"""
 ## How far the lion's head moves on each hero's head bone (up, back) and its size: the upper jaw
 ## comes down to the brow and the teeth stand out over the face.
 const HOOD := {"knight": Vector3(0.0, 0.0, 1.0), "barbarian": Vector3(0.0, 0.0, 1.0), "mage": Vector3(0.0, 0.0, 1.0),
@@ -44,17 +113,52 @@ const CHEST := {"knight": Vector2(0.0, 1.0), "barbarian": Vector2(0.0, 1.0), "ma
 
 static var _drake: Shader
 static var _drake_mats := {}
+static var _live: Shader
 
 
 static func _piece(parent: Node3D, name: String, lit := false, file := "lion") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = "Lantern" + name
 	mi.mesh = LanternDress.part(name, file)
-	mi.material_override = LanternDress.sheet(lit, file)
+	mi.material_override = _living(name, file) if MOVES.has(name) else LanternDress.sheet(lit, file)
 	mi.set_meta("fx", true)     # (their own colours: not the outfit's dye, pattern or hit flash)
 	mi.set_meta("mark", true)   # (they hide the hero's body: CharacterVisual._marked)
 	parent.add_child(mi)
 	return mi
+
+
+## An event outfit's piece in its own colours, with LIVE's motion. (Not kept: it holds the big
+## sheets, and LanternDress lets those go when other costumes come.)
+static func _living(name: String, file: String) -> ShaderMaterial:
+	if _live == null:
+		_live = Shader.new()
+		_live.code = LIVE
+	var flat := LanternDress.sheet(false, file)
+	var m := ShaderMaterial.new()
+	m.shader = _live
+	m.set_shader_parameter("tex", flat.albedo_texture)
+	m.set_shader_parameter("nrm", flat.normal_texture)
+	m.set_shader_parameter("glow", flat.emission_texture)
+	m.set_shader_parameter("deep", DEEP.get(name, 1.0))
+	m.set_shader_parameter("move", MOVES[name].x)
+	m.set_shader_parameter("light", MOVES[name].y)
+	return m
+
+
+## Gets the moving pieces' shader ready on a hero stage, whose lights differ from the room's
+## (Warmup): on a small square, without the sheets of a costume.
+static func prime(stage: HeroStage) -> void:
+	if _live == null:
+		_live = Shader.new()
+		_live.code = LIVE
+	var m := ShaderMaterial.new()
+	m.shader = _live
+	var mi := MeshInstance3D.new()
+	mi.mesh = QuadMesh.new()
+	mi.material_override = m
+	mi.position = Vector3(0.0, 0.4, 0.8)
+	mi.scale = Vector3.ONE * 0.1
+	stage._root.add_child(mi)
 
 
 ## Puts the outfit's pieces on a hero's skeleton. `bare_back`: Legend wings or a cape of a grand
@@ -70,7 +174,8 @@ static func dress(skel: Skeleton3D, key: String, id: String, bare_back := false)
 	HeroStyle._attachment(skel, "chest").add_child(root)
 	if not bare_back:
 		var back: Array = BACKS[key]
-		_piece(root, back[1], false, back[0])
+		for i in range(1, back.size()):
+			_piece(root, back[i], false, back[0]).position = STANDS.get(back[i], Vector3.ZERO)
 
 
 ## A head from HATS. An outfit's own helmet comes with it, in place of the hero's own hat (a

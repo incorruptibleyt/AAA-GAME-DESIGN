@@ -35,7 +35,9 @@ const OUTFIT_HEAD := {"jade_dragon": {"hat": false, "extras": ["jade_helm"]}, "t
 	"magma": {"hat": false, "extras": ["cinder_crown"]}, "ghostwalk": {"hat": false, "extras": ["ghost_hood"]},
 	"thunder": {"hat": false, "extras": ["storm_hood"]}, "shadowflame": {"hat": false, "extras": ["shade_helm"]},
 	"starweave": {"hat": false, "extras": ["star_hood"]}, "pacesetter": {"hat": false, "extras": ["race_helm"]},
-	"crystal_sprint": {"hat": false, "extras": ["sprint_helm"]}}
+	"crystal_sprint": {"hat": false, "extras": ["sprint_helm"]},
+	"blood_moon": {"hat": false, "extras": ["bat_hood"]}, "silver_moon": {"hat": false, "extras": ["wolf_hood"]},
+	"yule_knit": {"hat": false, "extras": ["yule_hat"]}, "polar_night": {"hat": false, "extras": ["aurora_crown"]}}
 const OWN_HAT := {"knight": "Knight_Helmet", "barbarian": "Barbarian_Hat", "mage": "Mage_Hat"}
 
 ## The top of each hero's head, in the head bone's space (where a crown sits).
@@ -1346,12 +1348,12 @@ static func _attachment(skel: Skeleton3D, bone: String) -> BoneAttachment3D:
 ## (Dec 9) Under an outfit sculpt the hat, hood or helmet takes the sculpt's own main colours,
 ## picked off the painted sculpts (Blood Moon's are crimson, Tidecaller's sea teal).
 const SCULPT_DYE := {
-	"blood_moon": {"a": Color(0.4, 0.07, 0.1), "b": Color(1.0, 0.76, 0.38)},
+	"blood_moon": {"a": Color(0.22, 0.09, 0.22), "b": Color(1.0, 0.56, 0.24)},
 	"tidecaller": {"a": Color(0.07, 0.42, 0.45), "b": Color(0.95, 0.75, 0.4)},
-	"polar_night": {"a": Color(0.08, 0.16, 0.36), "b": Color(0.92, 0.95, 1.0)},
+	"polar_night": {"a": Color(0.07, 0.11, 0.34), "b": Color(0.3, 0.95, 0.75)},
 	"crypt": {"a": Color(0.16, 0.1, 0.22), "b": Color(1.0, 0.78, 0.3)},
 	"legend": {"a": Color(0.9, 0.84, 0.7), "b": Color(1.0, 0.76, 0.28)},   # (Quill's Sunfire sculpt: ivory hat, gold band)
-	"yule_knit": {"a": Color(0.06, 0.32, 0.18), "b": Color(0.92, 0.95, 1.0), "plain_hat": ["barbarian"]},   # (Dec 11 Yule Knit sculpts: pine green, frost-white steel; Bjorn keeps his brown bear, as in the design)
+	"yule_knit": {"a": Color(0.52, 0.06, 0.08), "b": Color(1.0, 0.95, 0.86)},
 	# (Dec 20 sculpts) night blue and moon silver; sun gold and white-hot gold
 	"silver_moon": {"a": Color(0.07, 0.13, 0.34), "b": Color(0.86, 0.9, 1.0)},
 	"sunforged": {"a": Color(0.86, 0.56, 0.14), "b": Color(1.0, 0.82, 0.4)},
@@ -1389,9 +1391,8 @@ const SCULPT_DYE_HERO := {
 	},
 	# (Dec 20, Jesse: "the hood should be the same colour" as the outfit) Wren keeps her own
 	# hood over the new sculpts, so it takes each sculpt's main cloth colour, measured from its
-	# paint: near-black Legend Garb, dull night blue Silver Moon, bronze-gold Sunforged. (About
+	# paint: near-black Legend Garb, bronze-gold Sunforged. (About
 	# half the measured value: the dye scales the hood's own bright blue, Rogue_Body ref 0.36.)
-	"silver_moon": {"rogue": {"a": Color(0.055, 0.065, 0.13), "b": Color(0.86, 0.9, 1.0)}},
 	"sunforged": {"rogue": {"a": Color(0.31, 0.19, 0.07), "b": Color(1.0, 0.82, 0.4)}},
 }
 
