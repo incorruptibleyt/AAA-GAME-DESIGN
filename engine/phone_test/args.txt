@@ -1,1 +1,1 @@
-autoplay straight lowmem god runs=1
+autoplay lowmem god runs=1
