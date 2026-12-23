@@ -12926,10 +12926,26 @@ func _fit_explain() -> void:
 
 func _explain_tick() -> void:
 	if _explain != null and _explain.visible and (_explain_for == null or not is_instance_valid(_explain_for) \
-			or not _explain_for.is_visible_in_tree()):
+			or not _explain_for.is_visible_in_tree() or _explain_covered()):
 		if _explain_tw:
 			_explain_tw.kill()
 		_explain.visible = false
+
+
+## Another whole screen was opened over the card's own (TODAY'S GOALS, the Bone Road or a Bone
+## Drop from REWARDS): the card stayed up there, over that screen's title and first lines.
+func _explain_covered() -> bool:
+	if _explain_for.get_parent() != self:
+		return false
+	for i in range(_explain_for.get_index() + 1, get_child_count()):
+		var c := get_child(i) as ColorRect
+		if c != null and c.visible and c.color.a > 0.8 and c.modulate.a > 0.5 and c.size.y >= size_y() * 0.9:
+			return true
+	return false
+
+
+func size_y() -> float:
+	return get_viewport().get_visible_rect().size.y
 
 
 func _explain_away() -> void:

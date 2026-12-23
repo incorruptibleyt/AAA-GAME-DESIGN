@@ -28,6 +28,7 @@ var col := Color.WHITE
 var left := 0.0
 var full := 1.0
 var _plates: Array[MeshInstance3D] = []
+var _rise: Array[Tween] = []   # what brings them up round the boss
 var _mat: StandardMaterial3D
 var _ring := 1.4          # how far from the boss's middle they stand
 var _k := 1.0             # their size
@@ -139,6 +140,7 @@ func _ready() -> void:
 		tw.parallel().tween_property(mi, "rotation", Vector3(LEAN, 0.0, 0.0), 0.34)
 		tw.tween_interval(0.62 - 0.05 * i)
 		tw.tween_property(mi, "position", Vector3(0.0, 0.0, _ring), 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_rise.append(tw)
 	Fx.dust_ring(boss.global_position, Color(0.8, 0.74, 0.66, 0.8), _ring + 1.2)
 	Sfx.play("crack", 0.7, 0.7)
 	await get_tree().create_timer(1.06, false).timeout
@@ -188,6 +190,10 @@ func _shatter(dir: Vector3) -> void:
 			most = d.dot(out)
 			best = p
 	_plates.erase(best)
+	if not _on:   # (knocked off before it had closed: its rising would have pulled it to the room's middle)
+		for r in _rise:
+			if r.is_valid():
+				r.custom_step(2.0)
 	var at := best.global_position
 	Fx.bone_chunks(at, 5, Color(0.93, 0.87, 0.74))
 	Fx.hit_burst(at, 1.5, col.lerp(Color.WHITE, 0.35))

@@ -46,6 +46,28 @@ var _vibration := true
 var _stop: Button
 var _ui: Control
 var _robot := false
+## Where a frame's time goes (Dec 23 2026: Jesse's phones made 36-50 frames a second and
+## nothing said whether the game's own thinking, the drawing or the graphics chip was the slow
+## part). Summed over the measured frames, in ms: the steps (moving, hitting: Godot's physics),
+## the game's scripts, the processor's share of drawing, the graphics chip (0 on phones that
+## don't tell).
+var _first: Mark
+var _last: Mark
+var _part_start := 0
+var _spent := {"steps": 0.0, "game": 0.0, "draw": 0.0, "chip": 0.0}
+
+
+## Notes when a frame's work starts (the first of all nodes to run) or ends (the last).
+class Mark extends Node:
+	var steps_at := 0   # when the frame's first physics step began, 0 if it had none
+	var at := 0
+
+	func _physics_process(_d: float) -> void:
+		if steps_at == 0:
+			steps_at = Time.get_ticks_usec()
+
+	func _process(_d: float) -> void:
+		at = Time.get_ticks_usec()
 
 
 func _ready() -> void:
@@ -57,8 +79,32 @@ func _ready() -> void:
 	Game.vibration = false
 	Game.bench_begin()
 	_build_ui()
+	_first = _mark(-100000)
+	_last = _mark(100000)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	Game.hud.tip("SPEED TEST: one minute of self-play. Nothing is saved.", 3.0, 0.6)
 	_next_room()
+
+
+func _mark(order: int) -> Mark:
+	var m := Mark.new()
+	m.process_priority = order
+	m.process_physics_priority = order
+	add_child(m)
+	return m
+
+
+## What the frame before this one took, part by part. (Called while this frame's scripts run:
+## `_last` still holds the end of the last frame's, `_first` the start of this one's.)
+func _count_parts() -> void:
+	if _part_start > 0 and _last.at > _part_start:
+		_spent.game += (_last.at - _part_start) / 1000.0
+	_part_start = _first.at
+	if _first.steps_at > 0:
+		_spent.steps += (_first.at - _first.steps_at) / 1000.0
+	var view := get_viewport().get_viewport_rid()
+	_spent.draw += RenderingServer.viewport_get_measured_render_time_cpu(view) + RenderingServer.get_frame_setup_time_cpu()
+	_spent.chip += RenderingServer.viewport_get_measured_render_time_gpu(view)
 
 
 func _build_ui() -> void:
@@ -98,6 +144,8 @@ func _next_room() -> void:
 func _process(delta: float) -> void:
 	if _done or _busy:
 		_last_us = 0
+		_part_start = 0
+		_first.steps_at = 0
 		return
 	# A pause (the pause button, Android Back, or the app sent to the background) stops it.
 	if Game.state != Game.State.PLAYING or get_tree().paused:
@@ -114,6 +162,10 @@ func _process(delta: float) -> void:
 		_draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		_prims += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		_samples += 1
+		_count_parts()
+	else:
+		_part_start = 0
+	_first.steps_at = 0
 	_mem_t -= delta
 	if _mem_t <= 0.0:
 		_mem_t = 1.0
@@ -182,6 +234,7 @@ func _finish(stopped: bool) -> void:
 	var r := _result(stopped)
 	if _ui:
 		_ui.queue_free()
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
 	Game.vibration = _vibration
 	await Game.bench_end()
 	if _robot:
@@ -235,6 +288,9 @@ func _result(stopped: bool) -> Dictionary:
 		r.rooms.append(roundi(_seg_frames[i] / _seg_time[i]) if _seg_time[i] > 0.0 else 0)
 	r.draws = roundi(_draws / maxf(1, _samples))
 	r.tris = roundi(_prims / maxf(1, _samples) / 1000.0)
+	r.frame = total / n
+	for k: String in _spent:
+		r[k] = _spent[k] / maxf(1, _samples)
 	r.mem = _mem_peak
 	r.video = _video_peak
 	r.size = Game._draw_size_text()
@@ -260,6 +316,9 @@ static func _report_text(r: Dictionary, before: Dictionary) -> String:
 	lines.append("Rooms: Bone Crypt %d, Ember Catacomb %d, Glowcap Grotto %d FPS" % r.rooms)
 	lines.append("Graphics %s (3D %s) | draws %d, triangles %dk | memory %d MB (graphics %d MB) | phone RAM %s" % [r.graphics, r.size,
 		r.draws, r.tris, r.mem, r.video, Game.ram_text()])
+	if r.has("frame"):
+		lines.append("One frame: %.1f ms | steps %.1f, game %.1f, drawing %.1f, graphics chip %s" % [r.frame, r.steps, r.game,
+			r.draw, "%.1f" % r.chip if r.chip > 0.0 else "?"])
 	if not before.is_empty():
 		lines.append("Last test: build %s, %s, FPS avg %d, 1%% low %d, steady %d%%" % [before.build, before.graphics,
 			roundi(before.fps), roundi(before.low1), roundi(before.steady * 100.0)])

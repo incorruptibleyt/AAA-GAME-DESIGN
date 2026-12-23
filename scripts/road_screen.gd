@@ -24,6 +24,7 @@ var _all: Button
 func _init() -> void:
 	color = Color(0.03, 0.02, 0.05, 0.97)
 	Hud.backdrop(self, "bone")
+	_veil()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
@@ -69,6 +70,25 @@ func _init() -> void:
 	_all.pressed.connect(func(): claim_all.emit())
 	box.add_child(_all)
 	col.add_child(box)
+
+
+## The bone wall goes dark behind the heading: its words ran over pale bones and got lost.
+func _veil() -> void:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
+	g.colors = PackedColorArray([Color(0.03, 0.02, 0.05, 0.8), Color(0.03, 0.02, 0.05, 0.8), Color(0.03, 0.02, 0.05, 0.0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill_to = Vector2(0, 1)
+	tex.width = 4
+	tex.height = 128
+	var t := TextureRect.new()
+	t.texture = tex
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	t.offset_bottom = 330.0
+	add_child(t)
 
 
 ## Version 254 (whole-game review fix 14): the road's last prize at the top, on a turning hero.

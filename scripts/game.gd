@@ -118,7 +118,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20r"
+const BUILD := "2026-12-20s"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -7852,6 +7852,7 @@ func _checkpoint(next_floor := false, loop_end := false) -> void:
 		"plan_seed": _plan_seed,   # (fix 4: this floor's room plans, in their shuffled order)
 		# version 211: the softer floor 2 after the tutorial, and its gifts' banner, survive CONTINUE
 		"after_tutorial": _after_tutorial, "gifts": _gift_names.duplicate(),
+		"relic_counted": _relic_counted,   # (or every CONTINUE would let one run count toward a relic again)
 		# hard-pass fix 3a: saved at a floor's end (nothing in it to play again), not inside one
 		"floor_end": next_floor or loop_end})
 	_mark_daily_try()
@@ -7985,7 +7986,7 @@ func _continue_run() -> void:
 		hero = null
 	_swap_hero(str(s.hero_id))
 	RunSave.apply_hero(hero, s.hero)
-	_relic_counted = false
+	_relic_counted = bool(s.get("relic_counted", false))
 	_give_relic()   # (the one carried now: it may have been swapped in the tavern since)
 	if int(s.get("balance", 1)) < 2 and hero.perks.has("multishot"):
 		hero.damage /= pow(0.9, hero.perks.multishot)   # Twin Shots used to cut damage 10% a pick
@@ -8216,7 +8217,9 @@ func _boss_intro() -> void:
 		_set_state(State.PLAYING)
 
 
-func _end_intro(sigil: Node3D) -> void:
+## (`sigil` has no type: after a quit to the title mid-entrance it is already gone, and a freed
+## one can't be handed over as a Node3D, so none of this was done)
+func _end_intro(sigil: Variant) -> void:
 	_intro_stage = 0
 	for e: Enemy in _bosses:
 		if is_instance_valid(e) and e._entrance_held:
@@ -8227,11 +8230,12 @@ func _end_intro(sigil: Node3D) -> void:
 	if state == State.TRANSITION:   # (not after a quit to the title mid-entrance)
 		hud.fade_hud(true)
 	if is_instance_valid(sigil):
-		var tw := sigil.create_tween()
+		var ring := sigil as Node3D
+		var tw := ring.create_tween()
 		tw.set_ignore_time_scale(true)
-		tw.tween_property(sigil, "scale", sigil.scale * 1.25, 0.4)
-		tw.parallel().tween_property(sigil.material_override, "albedo_color:a", 0.0, 0.4)
-		tw.tween_callback(sigil.queue_free)
+		tw.tween_property(ring, "scale", ring.scale * 1.25, 0.4)
+		tw.parallel().tween_property(ring.get("material_override"), "albedo_color:a", 0.0, 0.4)
+		tw.tween_callback(ring.queue_free)
 
 
 ## A glowing ring in the boss's colour that opens on the floor where it will come up.

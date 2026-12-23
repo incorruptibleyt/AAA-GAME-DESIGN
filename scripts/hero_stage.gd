@@ -2222,7 +2222,13 @@ func showcase() -> void:
 	_show_tw = tw
 	match str(_def.get("id", "")):
 		"knight":
+			# (turned to his side for it: from the front the raised shield lay flat across his mouth
+			# and read as a great brown beard)
 			_visual.play_named("Block_Attack")
+			var turn := fx.create_tween()
+			turn.tween_property(_pivot, "rotation:y", _rest() + 0.85, 0.14).set_ease(Tween.EASE_OUT)
+			turn.tween_interval(1.0)
+			turn.tween_property(_pivot, "rotation:y", _rest(), 0.3).set_trans(Tween.TRANS_SINE)
 			tw.tween_interval(0.32)
 			tw.tween_callback(func() -> void:
 				_fx_ring(fx, Vector3(0, 0.06, 0.55), Color(1.0, 0.86, 0.45), 0.25, 2.1, 0.6)

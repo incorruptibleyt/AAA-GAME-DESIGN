@@ -131,8 +131,9 @@ func _fill() -> void:
 	_sub.text = "All %d won! Tap one to carry it into your runs." % all if n >= all \
 			else "%d of %d won. %s" % [n, all, "The next one is %s away!" % _runs(maxi(1, left))]
 	_fill_top()
-	for c in _grid.get_children():
-		c.free()
+	for c in _grid.get_children():   # (not free(): one of them may be the button being tapped right now)
+		_grid.remove_child(c)
+		c.queue_free()
 	var cols := 6 if size.x >= 1100.0 else (4 if size.x >= 700.0 else 3)
 	_grid.columns = cols
 	var w := minf((size.x - 60.0 - (cols - 1) * 10.0) / cols, 200.0)

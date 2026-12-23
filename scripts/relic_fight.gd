@@ -258,6 +258,7 @@ func _begin() -> void:
 			_t = 1.0
 			for w: Dictionary in _webs:
 				w.left = 0.0
+				w.fly = 0.0   # (one still in the air would have come down in the new room)
 				(w.node as Node3D).visible = false
 		"blade":
 			_t = 2.4
@@ -675,7 +676,7 @@ func _skull_tick(delta: float) -> void:
 			Sfx.play("clack", 0.4, 0.7)
 		_ball_aim(back)
 		_ball_far = minf(_ball_far, 1.2)
-		next = Room.current.resolve_move(at, _ball_dir * speed * delta, BALL_R - 0.1)
+		next = Room.current.resolve_move(at, _ball_dir * speed * delta, BALL_R - 0.1) if Room.current else at
 	_ball_roll(next - at)
 	for a in _foes_near(next, BALL_R + 0.12):
 		if not _ready_for(a, BALL_EVERY):
@@ -1571,7 +1572,7 @@ func _time_held() -> void:
 
 func _time_on() -> void:
 	for e in _stopped:
-		if is_instance_valid(e) and (e as Enemy).visual and (e as Enemy).visual._anim:
+		if is_instance_valid(e) and not (e as Enemy).dead and (e as Enemy).visual and (e as Enemy).visual._anim:
 			(e as Enemy).visual._anim.speed_scale = 1.0
 	_stopped.clear()
 	for r: MeshInstance3D in _rings:
