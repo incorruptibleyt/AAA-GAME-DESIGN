@@ -1,7 +1,8 @@
 What's new
-- Welcome to the Bone Tavern, your new home between runs: a warm fire, a barkeep, a cat, and stairs down to the crypt.
+- Welcome to the Bone Tavern, your new home between runs: a warm fire, a barkeep and a cat.
 - Every boss you beat hangs on the wall. Tap a trophy for a REMATCH and beat your time.
-- Quick Play is now a LAST STAND: 75 seconds of waves, a blessing each wave, then the boss.
-- The Weekly Crypt has a new rule every week. Win a tin, silver or gold mug for your tavern.
-- New look for the Sporemother.
-- Easier menus and many small fixes.
+- Quick Play is now a LAST STAND: 75 seconds of waves, then the boss.
+- The Weekly Crypt has a new rule every week. Win a gold mug for your tavern.
+- Sign in to Google Play Games for leaderboards and cloud save.
+- Uses far less memory, so it runs better on small phones.
+- Many small fixes.
