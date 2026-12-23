@@ -1,0 +1,1 @@
+autoplay lowmem god runs=1 floor=1

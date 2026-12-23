@@ -14,7 +14,7 @@ name: Build Android
 on:
   push:
     branches: [main, "claude/**"]
-    paths-ignore: [".github/workflows/cleanup-artifacts.yml"]
+    paths-ignore: [".github/workflows/cleanup-artifacts.yml", ".github/workflows/build-engine.yml", ".github/workflows/phone-test.yml", "engine/*.patch", "engine/phone_test/**", "engine/*.md"]
   workflow_dispatch:
 
 concurrency:
@@ -46,7 +46,7 @@ jobs:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-          key: godot-${{ env.GODOT_VERSION }}
+          key: godot-${{ env.GODOT_VERSION }}${{ hashFiles('engine/SHA256SUMS') }}
 
       - name: Download Godot
         if: steps.cache.outputs.cache-hit != 'true'
@@ -60,6 +60,18 @@ jobs:
           mv tpl/templates/android_* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
           mv tpl/templates/version.txt ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
           rm -rf godot.zip templates.tpz tpl
+
+      # Godot with one change that saves about 300 MB on every phone: see engine/README.md.
+      - name: Put our engine into the templates
+        if: hashFiles('engine/SHA256SUMS') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p engine_files
+          gh release download engine -p 'libgodot_android.android-arm*.so' -D engine_files
+          (cd engine_files && sha256sum -c ../engine/SHA256SUMS)
+          python3 engine/use_engine.py ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable engine_files
+          rm -rf engine_files
 
       - name: Point Godot at the Android tools
         run: |

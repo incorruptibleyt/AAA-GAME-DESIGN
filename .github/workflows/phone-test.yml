@@ -1,0 +1,89 @@
+# Plays the newest test app on a pretend Android phone (3.5 GB of memory, 720x1612, like the
+# Nokia G310) with the robot, once with Godot's own engine and once with ours, and posts the
+# memory notes and pictures on the "phone-test" release. Runs when this file or
+# engine/phone_test/ changes.
+
+name: Phone test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/phone-test.yml
+      - engine/phone_test/**
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: engine
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Let the pretend phone use the real processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Godot's own library for this processor
+        run: |
+          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz templates/android_release.apk && rm templates.tpz
+          mkdir -p libs_plain && unzip -qoj templates/android_release.apk 'lib/x86_64/*' -d libs_plain && rm -rf templates
+          ls -la libs_plain
+
+      - name: Two copies of the newest test app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download latest-build -p crypt-crawl.apk
+          cp -r libs_plain libs_ours
+          gh release download engine -p 'libgodot_android.android-x86_64.so' -O libs_ours/libgodot_android.so --clobber
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)
+          keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -keyalg RSA -validity 30 -dname CN=t > /dev/null 2>&1
+          for w in plain ours; do
+            python3 engine/phone_test/make_apk.py crypt-crawl.apk $w.raw.apk libs_$w -- $(cat engine/phone_test/args.txt)
+            "$bt"zipalign -f -P 16 4 $w.raw.apk $w.apk && rm $w.raw.apk
+            "$bt"apksigner sign --ks t.jks --ks-pass pass:android $w.apk
+          done
+          rm crypt-crawl.apk; ls -la *.apk
+
+      - name: Play
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 3500M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 720x1612
+          disable-animations: true
+          script: |
+            bash engine/phone_test/run.sh plain 420
+            bash engine/phone_test/run.sh ours 420
+
+      - name: Post what happened
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat phone_out/memory.txt || true
+          for f in phone_out/*.game.txt; do echo "== $f"; tail -n 60 "$f"; done || true
+          tar czf phone_test.tar.gz phone_out
+          gh release view phone-test > /dev/null 2>&1 || gh release create phone-test --prerelease --target "$GITHUB_SHA" --title "Phone test" --notes "Memory notes and pictures of the newest pretend-phone run." || true
+          gh release upload phone-test phone_test.tar.gz --clobber

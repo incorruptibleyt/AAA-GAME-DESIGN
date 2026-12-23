@@ -1,0 +1,90 @@
+# Builds the Godot engine with one small change (engine/free-parse-trees.patch) and posts it
+# on the "engine" release, where the Android build picks it up (engine/README.md says why).
+# It only runs when the change itself or this file changes: about 45 minutes.
+
+name: Build engine
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - engine/*.patch
+      - .github/workflows/build-engine.yml
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: android-arm64, args: "platform=android target=template_release arch=arm64 production=yes swappy=yes" }
+          - { name: android-arm32, args: "platform=android target=template_release arch=arm32 production=yes swappy=yes" }
+          # (for the pretend phone in phone-test.yml only: no phone we ship to uses it)
+          - { name: android-x86_64, args: "platform=android target=template_release arch=x86_64 production=yes swappy=yes" }
+          # (for the robot runs: the finished game on a computer, and a copy that still says every script error)
+          - { name: linux-release, args: "platform=linuxbsd target=template_release arch=x86_64 production=yes lto=none" }
+          - { name: linux-debug, args: "platform=linuxbsd target=template_debug arch=x86_64 production=yes lto=none" }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: engine
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Get Godot's source and make the change
+        run: |
+          curl -sSL "https://codeload.github.com/godotengine/godot/tar.gz/refs/tags/${GODOT_VERSION}-stable" | tar xz
+          mv "godot-${GODOT_VERSION}-stable" godot
+          cd godot && patch -p1 < ../engine/free-parse-trees.patch
+          pip install scons==4.10.1
+
+      - name: Linux tools
+        if: startsWith(matrix.name, 'linux')
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential pkg-config libx11-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev libwayland-dev
+
+      - name: Swappy (steady frames, as in Godot's own builds)
+        if: startsWith(matrix.name, 'android')
+        run: cd godot && python misc/scripts/install_swappy_android.py
+
+      - name: Build
+        run: cd godot && scons ${{ matrix.args }} progress=no -j$(nproc)
+
+      - name: Pack
+        run: |
+          cd godot
+          mkdir -p ../out
+          case "${{ matrix.name }}" in
+            android-*)
+              find platform/android/java -name "libgodot_android.so" -print
+              so=$(find platform/android/java -name "libgodot_android.so" | head -n1)
+              ndk=$(ls -d "$ANDROID_HOME"/ndk/29.0.14206865)
+              "$ndk"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded -o "../out/libgodot_android.${{ matrix.name }}.so" "$so"
+              ;;
+            *)
+              strip -o "../out/godot.${{ matrix.name }}" bin/godot.linuxbsd.*
+              ;;
+          esac
+          ls -la ../out && sha256sum ../out/*
+
+      - name: Post it on the "engine" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view engine > /dev/null 2>&1 || gh release create engine --prerelease --target "$GITHUB_SHA" \
+            --title "Godot ${GODOT_VERSION} for Bone Chain" \
+            --notes "Godot ${GODOT_VERSION} (MIT licence, godotengine.org) with engine/free-parse-trees.patch. Used by the Android build." || true
+          gh release upload engine out/* --clobber
