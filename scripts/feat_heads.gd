@@ -19,7 +19,6 @@ var _stars: Array = []
 var _orbit_r := 0.7
 
 static var _flame_shader: Shader
-static var _ghost_shader: Shader
 static var _bone: StandardMaterial3D
 static var _dark: StandardMaterial3D
 static var _gold: StandardMaterial3D
@@ -51,16 +50,13 @@ static func make(what: String, id: String, y: float, hat: bool, style: Dictionar
 		"star_circlet": h._star_circlet(id, y, hat)
 		"flame_crown": h._flame_horns(id, y, hat)
 		"skull_helm": h._skull_helm(eye)
-		"antlers": h._antlers(id, y, hat)
-		"phantom_horns": h._phantom_horns(id, y, hat)
-		"bone_crown": h._bone_mask(id, y, hat)
 		"moon_crown": h._moon_crown(id, y, hat)
 		"candle_crown": h._candle_crown(id, y, hat)
 		"lion_head":
 			h.add_child(LanternLooks.hood(id))
 			return h
-		"jade_helm":
-			h.add_child(LanternLooks.helm(id))
+		"jade_helm", "toxic_hood", "prism_crown", "abyss_hood", "plague_hat", "bloom_hood", "antlers", "phantom_horns", "bone_crown":
+			h.add_child(LanternLooks.helm(id, what))
 			return h
 		"horns": h._horns(id, y, hat)
 		"halo": h._halo(y + (hat_h if hat else 0.24))
@@ -150,8 +146,6 @@ static func _materials() -> void:
 	if _flame_shader == null:
 		_flame_shader = Shader.new()
 		_flame_shader.code = FLAME
-	_ghost_shader = Shader.new()
-	_ghost_shader.code = GHOST
 
 
 ## Where a crown sits: [height of its base, radius], over the hero's own hat or helmet when
@@ -477,128 +471,6 @@ func _skull_helm(eye: Color) -> void:
 	cm.rotation = Vector3(-0.5, 0, 0.35)
 
 
-# ---------------------------------------------------------------- Antlers
-
-static var _horn_mat: StandardMaterial3D   # one for every build (it was a new one each time)
-
-func _antlers(id: String, y: float, hat: bool) -> void:
-	# Over a helmet or hat they sit higher and wider (version 115 had them inside the
-	# Knight's helmet and the Mage's hat).
-	var k := 1.0
-	if hat:
-		match id:
-			"knight": 
-				y += 0.12
-				k = 1.12
-			"barbarian":
-				y += 0.1
-				k = 1.1
-			"mage":
-				y += 0.2
-				k = 1.45
-			"rogue":
-				y += 0.08
-				k = 1.12
-	elif id == "rogue":
-		# The Rogue's own hood: wide enough that the beams cleared it only from the front.
-		y += 0.06
-		k = 1.1
-	if _horn_mat == null:
-		_horn_mat = StandardMaterial3D.new()
-		_horn_mat.albedo_color = Color(0.82, 0.72, 0.56)
-		_horn_mat.roughness = 0.6
-		_horn_mat.rim_enabled = true
-		_horn_mat.rim = 0.3
-	var horn: StandardMaterial3D = _horn_mat
-	var tip := _glow_mat(Color(0.55, 1.0, 0.85) * 1.6)
-	var kk := Vector3(k, 1, k)
-	for sd in [-1.0, 1.0]:
-		# The main beam curves out, up and back; tines reach up and forward from it.
-		var pts := [Vector3(sd * 0.26, y - 0.08, -0.04), Vector3(sd * 0.46, y + 0.18, -0.1),
-			Vector3(sd * 0.62, y + 0.5, -0.2), Vector3(sd * 0.7, y + 0.82, -0.34), Vector3(sd * 0.66, y + 1.06, -0.5)]
-		for i in pts.size():
-			pts[i] = pts[i] * kk
-		for i in pts.size() - 1:
-			_rod(pts[i], pts[i + 1], 0.075 - i * 0.012, 0.065 - i * 0.012, horn)
-			_sphere(0.068 - i * 0.012, horn, pts[i + 1])
-		var tines := [[1, Vector3(sd * 0.62, y + 0.5, 0.18) * kk], [2, Vector3(sd * 0.95, y + 0.78, -0.12) * kk], [3, Vector3(sd * 0.84, y + 1.08, -0.18) * kk]]
-		for t: Array in tines:
-			var from: Vector3 = pts[t[0]]
-			_rod(from, t[1], 0.05, 0.02, horn)
-			# (version 172: a small bud of light; the wide soft ball round it read as a hoop)
-			_sphere(0.055, tip, t[1])
-		_sphere(0.055, tip, pts[4])
-
-
-# ---------------------------------------------------------------- Phantom Horns
-
-func _phantom_horns(id: String, y: float, hat: bool) -> void:
-	var k := 1.0
-	if hat and id != "rogue":
-		y += 0.12
-	if hat and id == "mage":
-		k = 1.6   # clear of the wide brim from above
-		y += 0.12
-	var m: ShaderMaterial = _mats.get("ghost")
-	if m == null:
-		m = ShaderMaterial.new()
-		m.shader = _ghost_shader
-		_mats["ghost"] = m
-	for sd in [-1.0, 1.0]:
-		# Big ram-like horns sweeping out, back and curling up at the ends.
-		var pts := [Vector3(sd * 0.34, y - 0.22, 0.02), Vector3(sd * 0.62, y - 0.02, -0.12), Vector3(sd * 0.86, y + 0.2, -0.32),
-			Vector3(sd * 0.98, y + 0.48, -0.5), Vector3(sd * 0.92, y + 0.74, -0.6)]
-		for i in pts.size() - 1:
-			var a: Vector3 = pts[i] * Vector3(k, 1, k)
-			var b: Vector3 = pts[i + 1] * Vector3(k, 1, k)
-			a.y = y + (pts[i].y - y) * k
-			b.y = y + (pts[i + 1].y - y) * k
-			_rod(a, b, (0.13 - i * 0.028) * k, (0.105 - i * 0.026) * k, m, null, 10)
-
-
-# ---------------------------------------------------------------- Bone Mask
-
-## A bone war-mask over the brow and eyes, two short horns rising from it, green soul light
-## in the eye holes (version 116: was the Bone Crown).
-func _bone_mask(id: String, y: float, hat: bool) -> void:
-	var soul := Color(0.35, 1.0, 0.55)
-	var fwd := 0.5
-	var hy := y - 0.42   # eye height
-	if hat:
-		match id:
-			"knight": fwd = 0.6
-			"barbarian": fwd = 0.56
-			"mage": fwd = 0.52
-	# The plate: a shallow shell over the upper face (a flattened ball, its front just
-	# proud of the face).
-	var plate := SphereMesh.new()
-	plate.radius = 0.45
-	plate.height = 0.9
-	plate.radial_segments = 20
-	plate.rings = 10
-	_mi(plate, _bone, Vector3(0, hy + 0.05, fwd - 0.1)).scale = Vector3(1.0, 0.6, 0.3)
-	# Brow ridge, cheek guards and the eye holes with soul light.
-	_rod(Vector3(-0.42, hy + 0.2, fwd - 0.05), Vector3(0.42, hy + 0.2, fwd - 0.05), 0.075, 0.075, _bone, null, 8)
-	for sd in [-1.0, 1.0]:
-		_sphere(0.1, _bone, Vector3(sd * 0.36, hy - 0.08, fwd - 0.12), Vector3(1.0, 1.2, 0.6))
-		_sphere(0.1, _dark, Vector3(sd * 0.17, hy + 0.06, fwd + 0.02), Vector3(1.2, 0.8, 0.5))
-		_sphere(0.045, _glow_mat(soul * 1.6), Vector3(sd * 0.17, hy + 0.06, fwd + 0.07))
-		_sphere(0.09, _add_mat(Color(soul, 0.45)), Vector3(sd * 0.17, hy + 0.06, fwd + 0.08))
-		# A short curved horn from each side of the brow, up and back: from the camera above
-		# these are what reads first.
-		var hp := [Vector3(sd * 0.36, hy + 0.22, fwd - 0.12), Vector3(sd * 0.46, hy + 0.48, fwd - 0.2),
-			Vector3(sd * 0.44, hy + 0.72, fwd - 0.36), Vector3(sd * 0.36, hy + 0.86, fwd - 0.52)]
-		if hat:
-			for i in hp.size():
-				hp[i].y += 0.12 if id != "mage" else 0.3
-				hp[i].x *= 1.15 if id != "mage" else 1.5
-		for i in hp.size() - 1:
-			_rod(hp[i], hp[i + 1], 0.085 - i * 0.022, 0.065 - i * 0.022, _bone, null, 8)
-		_flame(hp[3] + Vector3(0, -0.02, 0), 0.22, 0.06, soul, Color(0.85, 1.0, 0.85))
-	# A dark nose slit down the middle.
-	_sphere(0.035, _dark, Vector3(0, hy - 0.06, fwd + 0.03), Vector3(0.8, 1.6, 0.5))
-
-
 # ---------------------------------------------------------------- Moon Crown
 
 ## The Blood Moon event set's head (events.gd, version 134): an open crown of five gold
@@ -871,14 +743,3 @@ void fragment() {
 }
 """
 
-const GHOST := """
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
-void fragment() {
-	// Ghost light: bright at the edges and pulsing, violet shading to cyan.
-	float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.5);
-	float p = 0.75 + 0.25 * sin(TIME * 3.0);
-	vec3 c = mix(vec3(0.55, 0.35, 1.0), vec3(0.4, 1.0, 0.95), 0.5 + 0.5 * sin(TIME * 1.3 + UV.y * 4.0));
-	ALBEDO = c * (0.35 + edge * 1.4) * p;
-}
-"""

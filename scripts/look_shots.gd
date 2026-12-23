@@ -793,7 +793,7 @@ func _take_prize(k: String, kind: String) -> void:
 func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 	var tall := false
 	var extras: Array = def.get("style", {}).get("extras", [])
-	for x in ["crown", "crypt_crown", "storm_halo", "flame_crown", "antlers", "phantom_horns", "bone_crown", "star_circlet", "moon_crown", "candle_crown", "lion_head", "jade_helm", "halo", "horns", "starfall_crown", "emperor_crown"]:
+	for x in ["crown", "crypt_crown", "storm_halo", "flame_crown", "antlers", "phantom_horns", "bone_crown", "star_circlet", "moon_crown", "candle_crown", "lion_head", "jade_helm", "toxic_hood", "prism_crown", "abyss_hood", "plague_hat", "bloom_hood", "halo", "horns", "starfall_crown", "emperor_crown"]:
 		tall = tall or extras.has(x)
 	match slot:
 		"head":

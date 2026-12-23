@@ -316,7 +316,11 @@ func _zoomed(slot: String) -> Array:
 		"head":
 			# (a crown, horns or a halo reach well above the head: frame those whole)
 			var y := 2.0 if _taller else (1.85 if _tall else 1.6)
-			return [Vector3(0, y + 0.15, 4.8 if _taller else (4.3 if _tall else 3.9)), Vector3(0, y, 0)]
+			var off := 4.8 if _taller else (4.3 if _tall else 3.9)
+			if _tall and _stage_size.y > 2.0:
+				# (Dec 23 2026: antlers and petals are wide too, and on a narrow stage a tip met the frame)
+				off = clampf(1.2 / (tan(deg_to_rad(_cam.fov * 0.5)) * _stage_size.x / _stage_size.y), off, 6.2)
+			return [Vector3(0, y + 0.15, off), Vector3(0, y, 0)]
 		"hold":
 			if fit_weapon:
 				return _framing_far()
@@ -1794,7 +1798,7 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		_visual.queue_free()
 	var extras: Array = def.get("style", {}).get("extras", [])
 	var tall := false
-	for x in ["crown", "crypt_crown", "storm_halo", "flame_crown", "antlers", "phantom_horns", "bone_crown", "star_circlet", "moon_crown", "candle_crown", "lion_head", "jade_helm", "halo", "horns", "starfall_crown", "emperor_crown"]:
+	for x in ["crown", "crypt_crown", "storm_halo", "flame_crown", "antlers", "phantom_horns", "bone_crown", "star_circlet", "moon_crown", "candle_crown", "lion_head", "jade_helm", "toxic_hood", "prism_crown", "abyss_hood", "plague_hat", "bloom_hood", "halo", "horns", "starfall_crown", "emperor_crown"]:
 		tall = tall or extras.has(x)
 	# (version 332: the Bone Wyrm flies its loop above the hero's shoulder: frame it whole too)
 	tall = tall or str(def.get("style", {}).get("legend", {}).get("pet", "")) == "wyrm"

@@ -15,6 +15,12 @@ const GOLD := Color(0.72, 0.5, 0.2)
 
 static var _parts := {}
 static var _mats := {}
+## The costumes' sheets (LanternLooks) are big, and the Style screen dresses the hero in every one
+## of them: only the last few worn stay loaded (what is still on a hero stays anyway).
+const COSTUMES := ["lion", "jade", "toxic", "prism", "abyss", "crowns", "plague", "bloom"]
+const COSTUMES_KEPT := 3
+static var _worn: Array[String] = []
+static var _file_parts := {}   # costume file -> the names of its parts in _parts
 
 
 static func on() -> bool:
@@ -25,11 +31,27 @@ static func on() -> bool:
 static func forget() -> void:
 	_parts.clear()
 	_mats.clear()
+	_worn.clear()
+	_file_parts.clear()
+
+
+static func _wearing(file: String) -> void:
+	_worn.erase(file)
+	_worn.append(file)
+	while _worn.size() > COSTUMES_KEPT:
+		var old: String = _worn.pop_front()
+		_mats.erase(old)
+		_mats.erase(old + "_lit")
+		for n: String in _file_parts.get(old, []):
+			_parts.erase(n)
+		_file_parts.erase(old)
 
 
 ## The rooftop sheet as a material; `lit` for the paper lanterns, which keep all their glow.
 static func sheet(lit := false, file := "roof") -> StandardMaterial3D:
 	var key := file + ("_lit" if lit else "")
+	if file in COSTUMES:
+		_wearing(file)
 	if not _mats.has(key):
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = load(DIR % (file + "_diffuse.webp"))
@@ -53,6 +75,8 @@ static func part(name: String, file := "roof") -> ArrayMesh:
 		var root: Node = (load(DIR % (file + ".glb")) as PackedScene).instantiate()
 		for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			_parts[str(m.name)] = m.mesh
+			if file in COSTUMES:
+				(_file_parts.get_or_add(file, []) as Array).append(str(m.name))
 		root.free()
 	return _parts.get(name)
 

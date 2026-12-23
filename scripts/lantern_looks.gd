@@ -11,7 +11,18 @@ extends RefCounted
 ##    shoulder, its helmet and its tail (jade.*), and a great dragon of jade that winds round the
 ##    hero and looks out over their shoulder.
 
-const OUTFITS := ["lion_dance", "jade_dragon"]
+## Dec 23 2026, later the same day: the Bone Drop's looks too (Toxic, Prism, Abyssal; Antlers,
+## Phantom Horns, Bone Mask) and the Bazaar's (Plaguebone, Nightbloom), made the same way (tools/blender/code_sculpt/lantern/). They were a
+## dye on the hero's own clothes and a few plain tubes.
+
+## outfit -> the piece on its back [file, part].
+const BACKS := {"lion_dance": ["lion", "LTrain"], "jade_dragon": ["jade", "JBack"], "toxic": ["toxic", "TTank"],
+	"prism": ["prism", "PWing"], "abyssal": ["abyss", "AArms"], "plaguebone": ["plague", "KBack"],
+	"nightbloom": ["bloom", "NWing"]}
+## A whole head to wear (FeatHeads): an outfit's own helmet (HeroStyle.OUTFIT_HEAD) or a head look.
+const HATS := {"jade_helm": ["jade", "JHelm"], "toxic_hood": ["toxic", "THood"], "prism_crown": ["prism", "PCrown"],
+	"abyss_hood": ["abyss", "AHood"], "antlers": ["crowns", "CAntler"], "phantom_horns": ["crowns", "CPhantom"],
+	"bone_crown": ["crowns", "CMask"], "plague_hat": ["plague", "KHat"], "bloom_hood": ["bloom", "NHood"]}
 ## How far the lion's head moves on each hero's head bone (up, back) and its size: the upper jaw
 ## comes down to the brow and the teeth stand out over the face.
 const HOOD := {"knight": Vector3(0.0, 0.0, 1.0), "barbarian": Vector3(0.0, 0.0, 1.0), "mage": Vector3(0.0, 0.0, 1.0),
@@ -49,19 +60,18 @@ static func dress(skel: Skeleton3D, key: String, id: String, bare_back := false)
 	root.scale = Vector3.ONE * fit.y
 	HeroStyle._attachment(skel, "chest").add_child(root)
 	if not bare_back:
-		if key == "jade_dragon":
-			_piece(root, "JBack", false, "jade")
-		else:
-			_piece(root, "LTrain")
+		var back: Array = BACKS[key]
+		_piece(root, back[1], false, back[0])
 
 
-## The Jade Dragon's helmet: it comes with the armour, in place of the hero's own hat (a head
-## look the player picked goes before it: HeroStyle.dress).
-static func helm(id: String) -> Node3D:
+## A head from HATS. An outfit's own helmet comes with it, in place of the hero's own hat (a
+## head look the player picked goes before it: HeroStyle.dress).
+static func helm(id: String, kind := "jade_helm") -> Node3D:
 	var root := Node3D.new()
 	root.name = "LanternHelm"
 	var at: Vector3 = HELM.get(id, Vector3(0.0, 0.0, 1.0))
-	var m := _piece(root, "JHelm", false, "jade")
+	var what: Array = HATS[kind]
+	var m := _piece(root, what[1], false, what[0])
 	m.position = Vector3(0, at.x, -at.y)
 	m.scale = Vector3.ONE * at.z
 	return root
