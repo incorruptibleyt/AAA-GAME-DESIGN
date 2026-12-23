@@ -3,7 +3,7 @@ extends Node
 ## A simple robot player used to test the game without a person holding the phone.
 ## Start Godot with:  -- autoplay [god] [shop] [shots=<folder>]
 ## `startfloor=N` (version 309) starts the run on floor N the way the title's button does.
-## `quick` (version 310) plays Quick Play: two rooms and a boss on a place already reached.
+## `quick` (version 310) plays Quick Play: the last stand and a boss on a place already reached.
 ## `legend=wisp,raven` (version 312) owns and wears those Legend Vault looks.
 ## `shop` buys what it can afford in the Armory and its Vault before the first run (`coins=N`
 ## gives it N coins first). `vault` owns every Vault blessing without paying.
@@ -275,6 +275,10 @@ func _ready() -> void:
 		elif a.begins_with("duel="):   # Dec 22 2026: a REMATCH with this floor's boss
 			Game._duel_requested = int(a.substr(5))
 			_skip_first_run()
+		elif a.begins_with("weekrule="):   # Dec 23 2026: this Weekly Crypt rule whatever the week (weekly.gd RULES)
+			Weekly.rule_test = a.substr(9)
+		elif a.begins_with("week="):   # and this week (its Sunday, 2026-12-27)
+			Weekly.key_test = a.substr(5)
 		elif a == "weekly":   # Dec 16 2026: the Weekly Crypt (the week's hero, place and rooms)
 			Game._weekly_requested = true
 			_skip_first_run()
@@ -970,6 +974,7 @@ func _process(delta: float) -> void:
 						int(rcfg.get_value("stats", "best_floor", 1)), Game.continue_text()])
 				if Game.weekly:
 					var wcfg := Game._load_save()
+					print("[autoplay] weekly rule %s, mug %d, speed %d, clean rooms %d" % [Game.week_rule(), Game._weekly_mug, Game._weekly_speed, Game._weekly_clean])
 					print("[autoplay] weekly #%d %s: hero %s place %d (%s) rooms %s gifts %s | score %d week best %d tries %d cleared %s drops waiting %d best_floor %d saved run '%s'" % [
 						Weekly.number(Game._weekly_key), "WON" if Game.state == Game.State.VICTORY else "LOST", Game.hero.hero_id if Game.hero else "?",
 						Game.floor_num, Weekly.place_name(Game._weekly_key), Game._run_ids, Weekly.gifts(Game._weekly_key), Game.score,
@@ -980,6 +985,10 @@ func _process(delta: float) -> void:
 					print("[autoplay] quick play %s on floor %d in %.1f s: quick wins today %d, drops waiting %d, best_floor %d, best_boss %d, saved run '%s'" % ["WON" if Game.state == Game.State.VICTORY else "LOST",
 						Game.floor_num, Game._run_time, Game.quick_wins(qcfg), Drops.waiting(qcfg), int(qcfg.get_value("stats", "best_floor", 1)),
 						int(qcfg.get_value("stats", "best_boss", 0)), Game.continue_text()])
+					if not Game.weekly:
+						print("[autoplay] last stand: %d down at 0:00, wave %d, best %d, blessings %d, hero health %d/%d" % [Game._stand_kills, Game._stand_wave,
+							int(qcfg.get_value("quick", "stand_best_%d" % Game.floor_num, 0)), Game._taken.values().reduce(func(x, y): return x + y, 0),
+							roundi(Game.hero.health) if Game.hero else 0, roundi(Game.hero.max_health) if Game.hero else 0])
 				print("[autoplay] END objects=%d nodes=%d state=%s floor=%d room=%d kills=%d time=%.1f perfect=%d chain=%.1f" % [Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Game.State.keys()[Game.state], Game.floor_num, Game._room_index + 1, Game._kills, Game._run_time, Game._rep.get("perfect", 0), Game._rep.get("best_chain", 1.0)])
 				runs -= 1
 				_weekly_shot = false

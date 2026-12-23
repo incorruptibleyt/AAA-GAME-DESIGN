@@ -1824,6 +1824,10 @@ func take_turn(key: String, seconds: float, room := 1) -> bool:
 
 ## Its boss has fallen: it crumbles at once, even while still climbing out of the floor
 ## (or, for a Drowned Skeleton, under the water), when it can't otherwise be hit.
+func crumbled() -> bool:
+	return _crumbling
+
+
 func crumble() -> void:
 	if dead:
 		return

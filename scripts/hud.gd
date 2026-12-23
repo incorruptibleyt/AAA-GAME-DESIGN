@@ -448,6 +448,9 @@ var _tally_wait := false    # waiting for the score to finish counting
 ## Game sets `end_hero_def` (the hero as dressed) just before show_end of a win.
 var end_hero_def := {}
 var _end_hero: HeroStage
+var _end_mug: TextureRect
+var _end_mug_name: Label
+var end_mug := 0   # the Weekly Crypt mug (1 tin, 2 silver, 3 gold) the next show_end hands over
 var _end_hero_box: Control
 var _end_tiles: HBoxContainer
 var _end_tile_vals: Array = []   # [value Label, note Label] per tile
@@ -515,6 +518,7 @@ var _road: RoadScreen
 var _mode_daily_text: Label
 var _mode_daily_tag: Label
 var _mode_weekly_line: Label
+var _mode_weekly_mugs: Array[TextureRect] = []
 var _mode_weekly_tag: Label
 var _mode_rush_line: Label
 var _mode_rush_tag: Label
@@ -4053,6 +4057,20 @@ func _build_modes() -> void:
 	cards.add_child(weekly[0])
 	_mode_weekly_line = weekly[1]
 	_mode_weekly_tag = weekly[2]
+	# (Dec 23 2026) the week's three mugs on its card: won ones bright, the rest a dark shape
+	var shelf := HBoxContainer.new()
+	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shelf.add_theme_constant_override("separation", -4)
+	shelf.position = Vector2(14, 12)
+	for tier in [1, 2, 3]:
+		var mug := TextureRect.new()
+		mug.texture = load(Weekly.MUG_PIC % tier)
+		mug.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		mug.custom_minimum_size = Vector2(46, 46)
+		mug.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shelf.add_child(mug)
+		_mode_weekly_mugs.append(mug)
+	(weekly[0] as Control).add_child(shelf)
 	var rush := _mode_card("rush", "BOSS RUSH", RUSH_COL, func(): rush_pressed.emit())
 	cards.add_child(rush[0])
 	_mode_rush_line = rush[1]
@@ -4167,6 +4185,8 @@ func show_modes(v: bool) -> void:
 	_mode_daily_text.text = day_line if day_line.length() > 48 else day_line + "\nFree, once a day · " + WeekChest.short_line(cfg)
 	_mode_daily_tag.text = "READY" if Curses.official_open(cfg) else "PLAYED"
 	_mode_weekly_line.text = Weekly.card_line(cfg)
+	for i in _mode_weekly_mugs.size():
+		_mode_weekly_mugs[i].modulate = Color.WHITE if Weekly.mug(cfg) > i else Color(0.16, 0.14, 0.24, 0.85)
 	_mode_weekly_tag.text = "NEW" if Weekly.tries(cfg) == 0 else ("BEAT IT" if Weekly.cleared(cfg) else "CLEAR IT")
 	if not Game.quick_open(cfg):
 		_mode_weekly_line.text = "The same crypt for everyone all week.\nOpens after your first run."
@@ -4596,6 +4616,20 @@ func _build_end() -> void:
 	_end_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_end_hero_box.add_child(_end_hero)
 	_end_hero_box.visible = false
+	_end_mug = TextureRect.new()   # (Dec 23 2026) the mug a Weekly Crypt win pays, beside the hero
+	_end_mug.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_end_mug.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_end_mug.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_end_mug.size = Vector2(124, 124)
+	_end_mug.position = Vector2(284, 84)
+	_end_mug.pivot_offset = _end_mug.size * Vector2(0.45, 0.95)
+	_end_hero_box.add_child(_end_mug)
+	_end_mug_name = label("", 21)
+	chunky(_end_mug_name.label_settings)
+	_end_mug_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_end_mug_name.custom_minimum_size = Vector2(180, 30)
+	_end_mug_name.position = Vector2(-28, 118)
+	_end_mug.add_child(_end_mug_name)
 	col.add_child(_end_hero_box)
 	_end_score = label("", 40, Color(1, 0.85, 0.45))
 	col.add_child(_end_score)
@@ -7847,7 +7881,8 @@ func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 	_room_at = Vector2i(index, total)
 	var heroic := Game.curses.has("heroic")
 	_heroic_crest.visible = heroic
-	_room_label.label_settings.font_color = Color(1.0, 0.86, 0.5) if heroic else Color(1, 0.95, 0.85)
+	_room_col = Color(1.0, 0.86, 0.5) if heroic else Color(1, 0.95, 0.85)
+	_room_label.label_settings.font_color = _room_col
 	if floor_num >= 1:   # (v594, review of 582 fix 6: floor 1 and the Daily said "Room 1/5" with no floor tag; every floor says it now)
 		_room_label.text = "F%d · %s" % [floor_num, _room_label.text]
 	_room_floor = floor_num
@@ -7909,11 +7944,14 @@ func _place_score_race() -> void:
 
 ## Dec 19 2026 (80-critic re-review): Boss Rush's "BOSS 3/10 · 1:24" on the room plate.
 var _rush_clock := ""
+var _room_col := Color(1, 0.95, 0.85)
 
-func set_rush_clock(t: String) -> void:
+## `hot`: Quick Play's last ten seconds, in red.
+func set_rush_clock(t: String, hot := false) -> void:
 	if t == _rush_clock:
 		return
 	_rush_clock = t
+	_room_label.label_settings.font_color = Color(1.0, 0.42, 0.34) if hot else _room_col
 	_room_line()
 
 
@@ -12174,6 +12212,18 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 	var big := v and victory and not offer and not end_hero_def.is_empty()
 	_end_hero_box.visible = big
 	_end_hero.set_active(big)
+	_end_mug.visible = big and end_mug > 0
+	if _end_mug.visible:
+		_end_mug.texture = load(Weekly.MUG_PIC % end_mug)
+		_end_mug_name.text = Weekly.MUGS[end_mug]
+		_end_mug_name.label_settings.font_color = Weekly.MUG_COLS[end_mug]
+		_end_mug.scale = Vector2.ZERO
+		var tone := 0.86 + 0.1 * end_mug
+		var tw := _end_mug.create_tween()
+		tw.tween_interval(0.7)
+		tw.tween_callback(func(): Sfx.play("upgrade", 0.7, tone))
+		tw.tween_property(_end_mug, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	end_mug = 0
 	if big:
 		_end_hero.front_turn = 0.6 if str(end_hero_def.get("id", "")) == "knight" else 0.0
 		_end_hero.show_hero(end_hero_def)

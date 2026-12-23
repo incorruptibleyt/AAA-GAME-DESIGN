@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zy"
+const BUILD := "2026-12-19zz"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -259,8 +259,8 @@ const DIVE_BOSS_HP := 0.85
 const CHECKPOINTS := [1, 3, 5, 7, 9]
 const CATCHUP_GIFTS := 3
 var start_floor := 1   # the floor this run began on
-## Version 310 (short sessions, part 2): QUICK PLAY on the title. One short floor on a place
-## already reached: QUICK_ROOMS rooms (an easy one, a medium one), then that place's boss, with
+## Version 310 (short sessions, part 2): QUICK PLAY on the title. A last stand on a place
+## already reached (STAND_SECONDS of waves in one room), then that place's boss, with
 ## QUICK_GIFTS blessings to start. About two minutes. Like the Free Dive it leaves a saved run,
 ## records and the leaderboard alone; coins, bones and Mastery count, and the day's first
 ## QUICK_DROPS wins pay a Bone Drop. A win's tap plays another one, on another place.
@@ -293,7 +293,35 @@ var _duel_done := false
 var _boss_time := 0.0
 var _boss_time_was := 0.0
 var _boss_time_new := false
-const QUICK_GIFTS := 3
+## Dec 23 2026 (Jesse: "Do everything numbered on both lists"; critics: "Weekly = Quick"):
+## QUICK PLAY is a LAST STAND now. One room, STAND_SECONDS on the clock, wave after wave with
+## no doors and no cards: every new wave brings a blessing by itself, so the faster you clear,
+## the stronger you get. At 0:00 the rest crumble and the place's boss comes. What counts is
+## how many skeletons fell in time (the best is kept). `quick and not weekly` is this mode.
+const STAND_SECONDS := 75.0
+const STAND_PUSH := 9.0      # a wave this old brings the next one, with up to STAND_ROOM still up
+const STAND_ROOM := 6
+const STAND_CROWD := 9       # never more than this many up at once (cheap phones)
+const STAND_BREATH := 0.35   # health back before the boss
+const STAND_TOUGH := 0.22    # each wave has this much more health than the one before (blessings pile up)
+const STAND_SHARP := 0.07    # and hits this much harder
+const STAND_BOSS := 0.22     # the boss's health per blessing on the hero
+var _stand_left := 0.0
+var _stand_wave := 1
+var _stand_wave_t := 0.0     # seconds since the last wave came
+var _stand_kills := -1       # the count at 0:00 (-1 while the clock runs)
+var _stand_was := 0          # the best before this run
+var _stand_new := false
+var _stand_clock_t := 0.0
+var _stand_tick := 0
+## The Weekly Crypt's rule of the week (weekly.gd RULES), read with week_rule().
+var _week_rule := ""
+var _weekly_first := false   # this win was the week's first clear
+var _weekly_mug := 0         # the mug this run won (0 none)
+var _weekly_mug_new := false # better than the one the week had
+var _weekly_clean := 0       # rooms (and the boss) won without a hit
+var _weekly_speed := 0       # the clear's points for speed
+const QUICK_GIFTS := 1
 const QUICK_STRENGTH := 2   # skeletons and the boss as strong as floor 2's, on any place
 const QUICK_BOSS_HP := 0.75
 const QUICK_DROPS := 2
@@ -1527,7 +1555,9 @@ func _process(delta: float) -> void:
 			if _rush_clock_t <= 0.0:
 				_rush_clock_t = 0.25
 				hud.set_rush_clock("%s · %s" % [BossRush.clock(_run_time), "BEST " + BoneTavern.clock(_boss_time_was) if _boss_time_was > 0.0 else "REMATCH"])
-		elif hud.has_rush_clock():
+		elif stand_on():
+			_stand_step(delta)
+		elif hud.has_rush_clock() and (_in_boss_room() or not quick or weekly):   # (Quick Play's count stays up to the boss's door)
 			hud.set_rush_clock("")
 		# Fix 5 of the 80-critic review: the Daily and the Weekly show the score and the best to beat.
 		if (daily or weekly) and not race:
@@ -1863,7 +1893,8 @@ func damage_scale() -> float:
 	# (Version 283, Tweaks report #2: +30% a floor more past floor 15, so the deep end stays
 	# deadly through danger instead of long fights.)
 	return (1.0 + 0.35 * (f - 1) + 0.15 * maxi(f - 5, 0) + 0.3 * maxi(f - 15, 0)) * (1.0 + Curses.num("hourglass", 2) / 100.0 if _hourglass_out else 1.0) \
-		* pow(1.0 + Loops.pct("blades"), _omen("blades")) * newcomer_mult() * heroic_mult()
+		* pow(1.0 + Loops.pct("blades"), _omen("blades")) * newcomer_mult() * heroic_mult() \
+		* (1.0 + STAND_SHARP * (_stand_wave - 1) if quick and not weekly else 1.0)
 
 
 ## Heroic (a free curse after the floor 5 boss, version 151): skeletons and bosses have 35%
@@ -2410,6 +2441,7 @@ func _tavern_update() -> void:
 		var cfg := _load_save()
 		BoneTavern.fill_old(cfg)
 		var fresh := BoneTavern.take_new(cfg)
+		var new_mug := Weekly.take_new_mug(cfg)
 		write_save(cfg)
 		_tavern = BoneTavern.new()
 		world.add_child(_tavern)
@@ -2436,6 +2468,8 @@ func _tavern_update() -> void:
 			elif visits <= TAVERN_HELP:
 				_tavern_help()
 			_tavern_arrive()
+		if new_mug > 0 and fresh.is_empty():
+			_tavern_new_mug(new_mug)
 		_tavern_seen = true
 	if Room.current != _tavern_room:
 		_tavern_room = Room.current
@@ -2636,6 +2670,16 @@ func _tavern_new_trophy(fresh: Array) -> void:
 	var who := " and ".join(names) if names.size() <= 2 else "%d new heads" % names.size()
 	hud.title_note("New trophy on the wall: %s!" % who, 4.0)
 	Sfx.play("coin")
+
+
+## A Weekly Crypt mug won: the line says where it stands.
+func _tavern_new_mug(tier: int) -> void:
+	var t := _tavern
+	await get_tree().create_timer(1.6).timeout
+	if not is_instance_valid(t) or t != _tavern or hud.covers_world() or state != State.TITLE:
+		return
+	hud.title_note("%s for the week! It stands over the fire." % str(Weekly.MUGS[tier]).capitalize(), 4.0)
+	Sfx.play("clink", 0.8)
 
 
 ## A button or its door: the hero walks toward the door, then its screen opens (Jesse's pick,
@@ -5112,7 +5156,8 @@ func _build_run() -> void:
 	elif weekly:
 		piles = [[Layouts.EASY, Weekly.ROOMS[0]], [Layouts.MEDIUM, Weekly.ROOMS[1]], [Layouts.HARD, Weekly.ROOMS[2]]]
 	elif quick:
-		piles = [[Layouts.EASY, 1], [Layouts.MEDIUM, 1], [Layouts.HARD, 0]]   # version 310: Quick Play
+		var open_room := randf() < 0.5
+		piles = [[Layouts.EASY, 1 if open_room else 0], [Layouts.MEDIUM, 0 if open_room else 1], [Layouts.HARD, 0]]   # Quick Play: the one room of the stand
 	for p in piles.size():
 		var all: Array = piles[p][0]
 		var count: int = piles[p][1]
@@ -5629,13 +5674,12 @@ func _mode_banner() -> void:
 		hud.tip("REMATCH  ·  %s\n%d blessings to start. %s" % [DoorHall.boss_title(boss_kind()).to_upper(), duel_gifts(_duel_floor),
 			"Beat %s!" % BoneTavern.clock(_boss_time_was) if _boss_time_was > 0.0 else "Win to set your time!"], 4.0, 1.8)
 	elif weekly:
-		hud.tip("WEEKLY CRYPT #%d  ·  %s\nSame crypt for everyone this week. Best score counts!" % [Weekly.number(_weekly_key),
-			str(Heroes.get_hero(Weekly.hero(_weekly_key)).title).to_upper()], 4.5, 1.8)
+		var wr := Weekly.rule(_weekly_key)
+		hud.tip("WEEKLY CRYPT #%d  ·  %s\n%s" % [Weekly.number(_weekly_key), str(wr.name), str(wr.text)], 5.0, 1.8)
 	elif dive:
 		hud.tip("FREE DIVE  ·  THE DROWNED VAULT\n%d blessings to start. Find the Tidecaller!" % DIVE_GIFTS, 4.5, 1.8)
 	elif quick:
-		hud.tip("QUICK PLAY  ·  %s\n%d blessings to start. %d rooms, then the boss!" % [str(Floors.current().get("name", "Floor %d" % floor_num)).to_upper(),
-			QUICK_GIFTS, _combat_rooms()], 4.5, 1.8)
+		hud.tip("QUICK PLAY  ·  LAST STAND\nHold out %d seconds. Every wave brings a blessing!" % int(STAND_SECONDS), 4.5, 0.6)
 	elif _run_hero_id != "":
 		hud.tip("FREE TRIAL RUN  ·  %s" % Heroes.full_name(Heroes.get_hero(_run_hero_id)), 4.0, 1.8)
 
@@ -5803,6 +5847,11 @@ func _score_race_text() -> String:
 	if _race_best < 0:
 		var cfg := _load_save()
 		_race_best = Weekly.best(cfg, _weekly_key) if weekly else Curses.daily_best(cfg, _daily_date)
+	if weekly and score < int(Weekly.rule(_weekly_key).gold):
+		# (Dec 23 2026: the score to beat is the next mug's, so a week has a goal from the first try)
+		var wr := Weekly.rule(_weekly_key)
+		var silver := score < int(wr.silver)
+		return "SCORE %s · %s %s" % [Hud.thousands(score), "SILVER" if silver else "GOLD", Hud.thousands(int(wr.silver if silver else wr.gold))]
 	if _race_best <= 0:
 		return "SCORE %s" % Hud.thousands(score)
 	if score > _race_best:
@@ -5811,6 +5860,13 @@ func _score_race_text() -> String:
 
 
 func _reset_run_stats() -> void:
+	_stand_left = STAND_SECONDS
+	_weekly_clean = 0
+	_stand_wave = 1
+	_stand_wave_t = 0.0
+	_stand_kills = -1
+	_stand_new = false
+	_stand_tick = 0
 	_race_best = -1
 	_race_score_t = 0.0
 	_reset_report()
@@ -5912,6 +5968,10 @@ func _apply_armory() -> void:
 			_taken[id] = _taken.get(id, 0) + 1
 			Upgrades.apply(id, hero)
 			names.append(Upgrades.title_of(Upgrades.get_def(id)))
+		if week_rule() == "glass":
+			hero.damage *= Weekly.GLASS_DAMAGE
+			hero.max_health = roundf(hero.max_health * Weekly.GLASS_HEALTH)
+			hero.health = minf(hero.health, hero.max_health)
 		if not names.is_empty():
 			var line := "Blessed: " + ", ".join(names)
 			get_tree().create_timer(1.4, false).timeout.connect(func(): hud.banner(line, Color(1.0, 0.55, 0.45)))
@@ -6567,16 +6627,86 @@ func _rush_next() -> void:
 	if not rush or hero == null or hero.dead:
 		return
 	hero.heal(maxf(hero.max_health * BossRush.HEAL, hero.max_health * 0.5 - hero.health))
-	var g := Upgrades.roll(_taken, 4, false, "", false, null).filter(func(x: Dictionary):
-		return x.rarity != "synergy" and not x.has("pact") and not str(x.id) in Events.HUNT_NO_GIFT)
-	var gift := ""
-	if not g.is_empty():
-		var u: Dictionary = g[0]
-		_taken[u.id] = _taken.get(u.id, 0) + 1
-		Upgrades.apply(u.id, hero)
-		gift = Upgrades.title_of(u)
+	var gift := _free_blessing()
 	hud.tip("BOSS %d OF %d  ·  %s  ·  %s\n%s" % [_rush_beaten + 1, _rush_order.size(), BossRush.boss_name(floor_num).to_upper(), BossRush.clock(_run_time),
 		("New blessing: " + gift) if gift != "" else "Keep going!"], 3.0, 0.6)
+
+
+## One more blessing, picked and put on by itself (Boss Rush, Quick Play's waves). Its title.
+func _free_blessing() -> String:
+	var g := Upgrades.roll(_taken, 4, false, "", false, null).filter(func(x: Dictionary):
+		return x.rarity != "synergy" and not x.has("pact") and not str(x.id) in Events.HUNT_NO_GIFT)
+	if g.is_empty():
+		return ""
+	var u: Dictionary = g[0]
+	_taken[u.id] = _taken.get(u.id, 0) + 1
+	Upgrades.apply(u.id, hero)
+	return Upgrades.title_of(u)
+
+
+## Quick Play's room, while its clock runs.
+func stand_on() -> bool:
+	return quick and not weekly and _stand_kills < 0 and not _in_boss_room() and _wave_total > 1
+
+
+## The stand's clock, every frame of the fight: the room line's time and count, the last
+## seconds' ticks, a new wave when the last one is old, and the end at 0:00.
+func _stand_step(delta: float) -> void:
+	_stand_left = maxf(0.0, _stand_left - delta)
+	_stand_wave_t += delta
+	_stand_clock_t -= delta
+	if _stand_clock_t <= 0.0:
+		_stand_clock_t = 0.2
+		hud.set_rush_clock("%s · %d DOWN" % [BossRush.clock(ceilf(_stand_left)), _kills], _stand_left <= 10.0)
+	var sec := ceili(_stand_left)
+	if sec != _stand_tick:
+		_stand_tick = sec
+		if sec == 10:
+			hud.callout("10 SECONDS!", Color(1.0, 0.6, 0.35), true)
+		if sec <= 5 and sec > 0:
+			Sfx.play("click", 0.8, 1.0 + 0.08 * (5 - sec))
+	if _stand_left <= 0.0:
+		_stand_end()
+	elif not _wave_pending and _stand_left > 2.0 and (alive_enemies <= 2 or (_stand_wave_t >= STAND_PUSH and alive_enemies <= STAND_ROOM)):
+		_wave_pending = true
+		_next_wave()
+
+
+## 0:00: the rest crumble, the count is kept, and the boss is next.
+func _stand_end() -> void:
+	_stand_kills = _kills
+	hud.set_rush_clock("%d DOWN" % _stand_kills)
+	_waves_left = 0
+	_wave_pending = true   # (so the crumbling ones don't end the room one by one)
+	for a: Actor in Actor.all.duplicate():
+		if a is Enemy and not a.dead:
+			(a as Enemy).crumble()
+	_wave_pending = false
+	alive_enemies = 0
+	_note_stand()
+	print("[quick] time: %d down, wave %d, blessings %s, health %d/%d" % [_stand_kills, _stand_wave, _taken, roundi(hero.health) if hero else 0, roundi(hero.max_health) if hero else 0])
+	hud.callout("TIME!  %d DOWN" % _stand_kills, Color(1.0, 0.85, 0.35), true)
+	if hero and not hero.dead:
+		hero.heal(hero.max_health * STAND_BREATH)
+	_finish_room(hero.global_position if hero else Vector3.ZERO)
+
+
+## Keeps the most skeletons put down in one stand (a fall before 0:00 counts what it got).
+func _note_stand() -> void:
+	var n := _stand_kills if _stand_kills >= 0 else _kills
+	var cfg := _load_save()
+	_stand_was = int(cfg.get_value(QUICK_SECTION, "stand_best_%d" % floor_num, 0))
+	_stand_new = n > _stand_was
+	if _stand_new:
+		cfg.set_value(QUICK_SECTION, "stand_best_%d" % floor_num, n)
+		write_save(cfg)
+
+
+## The end screen's big count: [the number, the line under it, a new best].
+func _stand_big() -> Array:
+	var n := _stand_kills if _stand_kills >= 0 else _kills
+	return ["%d DOWN" % n, "NEW BEST!  (was %d)" % _stand_was if _stand_new and _stand_was > 0
+			else ("The count to beat in this place" if _stand_new else "Best here  %d" % _stand_was), _stand_new]
 
 
 ## MODES > WEEKLY CRYPT starts the week's crypt (fixes 4b + 5, Dec 16 2026).
@@ -6593,17 +6723,28 @@ func start_weekly() -> void:
 func _begin_weekly() -> void:
 	_run_hero_id = Weekly.hero(_weekly_key)
 	_weekly_new_best = false
+	_week_rule = str(Weekly.rule(_weekly_key).id)
+	_weekly_mug = 0
+	_weekly_mug_new = false
+	_weekly_first = false
+	_weekly_speed = 0
 	var cfg := _load_save()
 	Weekly.add_try(cfg, _weekly_key)
 	write_save(cfg)
 
 
-## "New best this week!" or "Your best this week: 1,240" on the end screen.
+## The rule of the week this run is played with ("" outside the Weekly Crypt).
+func week_rule() -> String:
+	return _week_rule if weekly else ""
+
+
+## "New best this week!" or "Your best this week: 1,240" on the end screen, and the next mug.
 func _weekly_best_line() -> String:
-	var b := Weekly.best(_load_save(), _weekly_key)
-	if _weekly_new_best:
-		return "NEW BEST THIS WEEK!  Share it: can a friend beat it?"
-	return "Your best this week: %s  (try %d)" % [Hud.thousands(b), Weekly.tries(_load_save(), _weekly_key)]
+	var cfg := _load_save()
+	var b := Weekly.best(cfg, _weekly_key)
+	var line := "" if _weekly_new_best else ("Your best this week: %s  (try %d)" % [Hud.thousands(b), Weekly.tries(cfg, _weekly_key)] if b > 0 else "Try %d this week" % Weekly.tries(cfg, _weekly_key))   # (a new best says so under the score)
+	var next := Weekly.next_mug(Weekly.mug(cfg, _weekly_key), _weekly_key)
+	return line + ("\n" if line != "" and next != "" else "") + next
 
 
 ## The title's QUICK PLAY button starts one.
@@ -6655,6 +6796,8 @@ func quick_wins(cfg: ConfigFile = null) -> int:
 
 ## The win screen's line: whether this win paid one of the day's Bone Drops.
 func _quick_text(cfg: ConfigFile) -> String:
+	if weekly:
+		return "Bone Drop opened  (first clear this week)" if _weekly_first else ""
 	var wins := quick_wins(cfg)
 	if wins <= QUICK_DROPS:
 		return "Bone Drop opened  (Quick Play drop %d of %d today)" % [wins, QUICK_DROPS]   # (v688: opened out of the boss's chest)
@@ -7303,7 +7446,7 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		_room_special = int(_rep.special)
 		if index == 0:
 			_floor_hits = int(_rep.hits)
-	if not _in_boss_room() and not (race and index == 0):   # (a race's first room has its 3-2-1)
+	if not _in_boss_room() and not (race and index == 0) and not (quick and not weekly):   # (a race's first room has its 3-2-1)
 		hud.banner("Room %d" % (index + 1))
 	# A new run (not the tutorial): the hero says something as they step in (version 129).
 	# (Version 211, Tweaks report #3: no "hello" line in room 1 any more. Its speech card sat
@@ -7393,9 +7536,15 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 			if n >= theme_kind.length():
 				light[got] = true
 	var spawn_i := -1
+	var giants := week_rule() == "giants"
 	for s in room.spawns:
 		spawn_i += 1
 		var kind: String = s.kind
+		if giants and kind != "K":
+			if spawn_i % 2 == 1 and room.spawns.size() > 2:
+				continue   # ELITES ONLY: half as many, each of them an elite
+			if kind == "x":
+				kind = "w"
 		if first_run and (kind == "s" or kind == "x"):
 			if plain >= 2:
 				continue
@@ -7433,8 +7582,8 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		# Sandfall Tomb has its own boss (the Sand Pharaoh), so this is only for a floor 5
 		# without a place's own boss.
 		var duo := e.is_boss and kind == "K" and floor_num == Store.FREE_FLOORS and not first_run \
-			and event == "" and not race and not daily and not curses.has("twin")
-		if e.is_boss and (curses.has("twin") or duo):
+			and event == "" and not race and not daily and not twin_bosses()
+		if e.is_boss and (twin_bosses() or duo):
 			var twin := spawn_enemy("L" if duo else kind, s.pos + Vector3(2.4, 0, 0))
 			e.global_position = s.pos - Vector3(2.4, 0, 0)
 			for b: Enemy in [e, twin]:
@@ -7454,6 +7603,8 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		boss.health = boss.max_health
 	if quick and is_instance_valid(boss):
 		boss.max_health *= QUICK_BOSS_HP   # version 310: a two-minute run's boss
+		if not weekly:
+			boss.max_health *= 1.0 + STAND_BOSS * _taken.values().reduce(func(a, b): return a + b, 0)
 		boss.health = boss.max_health
 	# Champion's Door: a purple elite is waiting.
 	if _door.get("kind", "") == "champion":
@@ -7478,6 +7629,8 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 			_wave_total = 1
 		else:
 			_wave_total = 2 if first_run or (index == 0 and floor_num == 1) else (3 if index >= 2 or floor_num > 1 else 2)
+	if quick and not weekly and _wave_total > 1:
+		_wave_total = 99   # the stand: they come until 0:00
 	_waves_left = _wave_total - 1
 	hud.set_wave(1, _wave_total)
 	if is_instance_valid(boss):
@@ -7883,7 +8036,7 @@ func _boss_intro() -> void:
 	if b.encore_name() != "" and not duel:
 		sub = "Back with a new attack: %s" % b.encore_name()
 	var title := b.display_name()
-	if _bosses.size() > 1 and not curses.has("twin"):
+	if _bosses.size() > 1 and not twin_bosses():
 		var other: Enemy = _bosses[1] if _bosses[0] == b else _bosses[0]
 		if is_instance_valid(other):
 			title = "%s & %s" % [b.display_name(), other.display_name()]
@@ -7995,7 +8148,14 @@ var _wave_elites := 0   # elites rolled in the wave being spawned
 
 var _best_floor_seen := -1
 
+## Two of the place's boss at once: the Twin Wardens curse, or the Weekly's TWO BOSSES.
+func twin_bosses() -> bool:
+	return curses.has("twin") or week_rule() == "twin"
+
+
 func _roll_elite(e: Enemy, room_index: int) -> bool:
+	if week_rule() == "giants":
+		return not e.is_boss and not (e is SkeletonBomber)
 	if e.is_boss or e is SkeletonBomber or (floor_num == 1 and room_index == 0):
 		return false
 	# Version 298 (deep review fix 6): floor 1 has no surprise elites until the player has
@@ -8038,6 +8198,8 @@ func enemy_escaped(e: Enemy) -> void:
 	print("[run] %s got away, %d left" % [e.kind_name(), alive_enemies])
 	if state != State.PLAYING or _in_boss_room():
 		return
+	if stand_on():
+		return   # (its own clock sends the next wave)
 	if _waves_left > 0 and not _wave_pending and alive_enemies <= (1 if _wave_kinds.size() <= 4 else 2):
 		_wave_pending = true
 		_next_wave()
@@ -8067,6 +8229,8 @@ func on_enemy_died(e: Enemy) -> void:
 		return
 	if _omen("graves") > 0 and not e.is_boss:
 		GraveSpikes.mark(e.global_position, _omen("graves"))   # v241: the Omen of Graves
+	if week_rule() == "powder" and not e.is_boss and not e.crumbled():
+		Weekly.powder(e.global_position)
 	if race and not e.is_boss:
 		_race_kill(e)
 	if event != "" and e is GiftThief:
@@ -8121,7 +8285,7 @@ func on_enemy_died(e: Enemy) -> void:
 		_link_ms = Time.get_ticks_msec()
 	_last_kill_at = e.global_position
 	if hero:
-		hero.add_charge(0.3 if e.elite else 0.1)
+		hero.add_charge(Weekly.STORM_CHARGE if week_rule() == "storm" else (0.3 if e.elite else 0.1))
 	# (round-4 fix 1: the line comes with the first step up, not at x1.5, and says the new
 	# rule; "chain" was its old key, so players who had it see the new line once too)
 	if chain > 1.05 and chain_unlocked():
@@ -8155,6 +8319,8 @@ func on_enemy_died(e: Enemy) -> void:
 			if a != e and a is Enemy and not a.dead:
 				(a as Enemy).crumble()
 		_win()
+	elif stand_on():
+		pass   # (Quick Play: its own clock sends the next wave)
 	elif not _in_boss_room() and _waves_left > 0 and not _wave_pending and alive_enemies <= (1 if _wave_kinds.size() <= 4 else 2):
 		_wave_pending = true
 		_next_wave()
@@ -8270,6 +8436,10 @@ func _next_wave() -> void:
 	# Version 168: not in the tutorial, where new players took 1-3 minutes a room.
 	if not first_run:
 		kinds.append(kinds[0])
+	if week_rule() == "giants" and kinds.size() > 2:
+		kinds.pop_back()   # (ELITES ONLY: no extra one)
+	if quick and not weekly:
+		_stand_pack(kinds)
 	if curses.has("swarm"):
 		kinds.append(kinds[1 % kinds.size()])
 	for i in _omen("horde"):
@@ -8288,7 +8458,7 @@ func _next_wave() -> void:
 	for p in spots:
 		Fx.dust(p, 10)
 	await get_tree().create_timer(0.8, false).timeout
-	if state != State.PLAYING or Room.current == null:
+	if state != State.PLAYING or Room.current == null or _cleared_serial == _room_serial:
 		_wave_pending = false
 		return
 	# One skeleton a frame: each is a full 3D model, and building a whole wave in one frame
@@ -8299,20 +8469,43 @@ func _next_wave() -> void:
 	for i in mini(kinds.size(), spots.size()):
 		if i > 0:
 			await get_tree().process_frame
-			if state == State.DEAD or _room_serial != serial or not is_instance_valid(Room.current):
+			if state == State.DEAD or _room_serial != serial or _cleared_serial == serial or not is_instance_valid(Room.current):
 				break
 		var e := spawn_enemy(kinds[i], spots[i])
+		if quick and not weekly:
+			e.init_health(e.max_health * (1.0 + STAND_TOUGH * (_stand_wave - 1)))
 		# (fix 4c: as in the first wave, past the place's usual one of each, its own come lighter)
 		if own_kinds != "" and own_kinds.contains(str(kinds[i])):
 			own_n += 1
 			if own_n > own_kinds.length():
 				_own_light(e)
-		if _roll_elite(e, _room_index):
-			e.make_elite()
+		if _roll_elite(e, _room_index) or (stand_on() and i == 0 and wave % 4 == 0 and not (e is SkeletonBomber)):
+			e.make_elite()   # (the stand: every fourth wave brings one for sure)
+	if _cleared_serial == serial:
+		_wave_pending = false
+		return   # (0:00 came while they climbed out)
 	_waves_left -= 1
 	_wave_pending = false
 	hud.set_wave(wave, _wave_total)
 	_note_place()
+
+
+## Quick Play's waves: a new blessing with each one, and packs that grow and mix as the clock
+## runs down (never more than STAND_CROWD up at once).
+func _stand_pack(kinds: Array) -> void:
+	_stand_wave += 1
+	_stand_wave_t = 0.0
+	var gift := _free_blessing() if hero and not hero.dead else ""
+	if gift != "":
+		hud.tip("WAVE %d\n%s" % [_stand_wave, gift], 2.6)
+		Fx.magic(hero.center(), Color(1.0, 0.82, 0.35), 24)
+		Sfx.play("upgrade", 0.6)
+	print("[quick] wave %d at %.1f s left: %d down, health %d, gift %s" % [_stand_wave, _stand_left, _kills, roundi(hero.health) if hero else 0, gift])
+	var more := ["m", "w", "a", "s", "w", "a", "g", "m"]
+	for i in mini(4, _stand_wave / 2):
+		kinds.append(more[(_stand_wave + i * 3) % more.size()])
+	while kinds.size() > maxi(2, STAND_CROWD - alive_enemies):
+		kinds.pop_back()
 
 
 ## Free floor spots at least 4.5 away from the hero, spread around the room.
@@ -8385,6 +8578,7 @@ func _room_cleared() -> void:
 			_feat("untouched")
 	if not _rep.is_empty() and not bench and int(_rep.hits) == _room_hits:
 		Today.add("untouched")   # (bug-fix pass Dec 1: a skill goal)
+		_weekly_clean += 1
 	_report_room_done("F%dR%d" % [floor_num, _room_index + 1])
 	if daily and not _daily_practice and floor_num == 1 and _room_index == 0:
 		_daily_credit()   # hard-pass fix 3a: the day counts once the Official run clears room 1
@@ -8402,6 +8596,13 @@ func _room_cleared() -> void:
 	var serial := _room_serial
 	await get_tree().create_timer(0.75, false, false, true).timeout
 	if state != State.PLAYING or serial != _room_serial:
+		return
+	if quick and not weekly:
+		# The stand has no cards and no doors: straight to the boss.
+		_door = {}
+		Pickup.grant_all()
+		_save_coins()
+		enter_next_room()
 		return
 	var step := ftue_room()
 	# The door picked before this room shapes the blessings after it.
@@ -8824,7 +9025,16 @@ func _win() -> void:
 	elif duel:
 		_duel_done = true   # (a rematch pays no Bone Drop)
 	elif weekly:
-		if Weekly.first_clear(cfg, _weekly_key):
+		# (every clear scored about the same, 61 kills at the chain's cap; how fast and how
+		# cleanly it was done is what tells a gold week from a tin one)
+		if not _rep.is_empty() and int(_rep.hits) == _room_hits:
+			_weekly_clean += 1
+		_weekly_speed = Weekly.speed_bonus(_run_time)
+		score += _weekly_speed + _weekly_clean * Weekly.CLEAN
+		_weekly_mug = Weekly.mug_for(score, true, _weekly_key)
+		_weekly_mug_new = Weekly.give_mug(cfg, _weekly_key, _weekly_mug)
+		_weekly_first = Weekly.first_clear(cfg, _weekly_key)
+		if _weekly_first:
 			_earn_drop(cfg)   # the week's first clear
 	elif quick:
 		if _quick_drop(cfg):
@@ -8913,7 +9123,8 @@ func _win() -> void:
 	elif _loop_choice:
 		pass   # (v645 copy pass, review of 633: "+21 coins" was said twice; the two buttons say it)
 	elif _quick_done:
-		extra += "\n\n" + _quick_text(cfg)
+		var paid := _quick_text(cfg)
+		extra += "\n\n" + paid if paid != "" else ""
 	# v389 (review v388 fix 1): the win screen gives one piece of news, the biggest, in a
 	# short line (up to five paragraphs stacked under the counts before).
 	var news := []
@@ -8984,9 +9195,12 @@ func _win() -> void:
 		fallen = "REMATCH WON!\n" + fallen.replace(" of floor %d" % floor_num, "")
 		tap = "Tap to fight again"
 	elif weekly:
-		fallen = "WEEKLY CRYPT #%d CLEARED!\n%s" % [Weekly.number(_weekly_key), _weekly_best_line()]
+		fallen = ("WEEKLY CRYPT #%d CLEARED!\n%s" % [Weekly.number(_weekly_key), _weekly_best_line()]).strip_edges()
+		hud.end_mug = _weekly_mug
+		fallen += "\nSpeed +%s  ·  Unhurt rooms +%s" % [Hud.thousands(_weekly_speed), Hud.thousands(_weekly_clean * Weekly.CLEAN)]
 	elif quick:
 		fallen = "QUICK PLAY WON!\n" + fallen
+		hud.end_big = _stand_big()
 	if duel:
 		hud.end_big = [BoneTavern.clock(_boss_time), "NEW BEST!  (was %s)" % BoneTavern.clock(_boss_time_was) if _boss_time_new and _boss_time_was > 0.0 \
 				else ("Your time to beat" if _boss_time_new else "Best  %s" % BoneTavern.clock(_boss_time_was)), _boss_time_new]
@@ -9005,7 +9219,7 @@ func _win() -> void:
 		if str(drop.get("kind", "")) == "look" and str(drop.get("hero", "")) == hero.hero_id:
 			hud.end_hero_def = drop.preview   # (v688: in the look the chest just gave)
 	hud.show_end(true, true, "%s\n\nTime  %s\nSkeletons destroyed  %d\nCoins this run  %s%s\nBone Road  +%d bones%s%s" % [fallen, _format_time(_run_time), _kills, Hud.thousands(run_coins), _heroic_tag(), bones, _skill_line(), extra],
-		tap, false, score if not duel else -1, best, offer)
+		tap, false, score if not duel and not (quick and not weekly) else -1, best, offer)
 	if _dive_done:
 		hud.set_offer_back("BACK TO TITLE")   # (nothing of the dive is saved)
 	# The hero and the rings at their feet would show between the end screen's buttons
@@ -9101,6 +9315,12 @@ func on_hero_died() -> void:
 	if not tutorial_again:
 		_finish_first_run()
 	var where := "the throne room" if _in_boss_room() else "room %d of %d" % [_room_index + 1, _combat_rooms()]
+	if quick and not weekly:
+		if _stand_kills < 0:
+			_note_stand()
+			where = "wave %d, %d seconds to go" % [_stand_wave, ceili(_stand_left)]
+		if maxi(_stand_kills, _kills) > 0:
+			hud.end_big = _stand_big()
 	if rush:
 		where = "Boss Rush, boss %d of %d" % [_rush_beaten + 1, BossRush.last_floor(Store.owned())]
 		var rcfg := _load_save()
@@ -9127,7 +9347,7 @@ func on_hero_died() -> void:
 	coin_line += _today_lines()
 	coin_line += _progress_lines()
 	if weekly:
-		coin_line = _weekly_best_line() + "\n" + coin_line
+		coin_line = (_weekly_best_line() + "\n" + coin_line).strip_edges()
 	if rush:
 		var rbest := BossRush.best_text(_load_save(), Store.owned())
 		coin_line = ("NEW BEST: %d bosses in %s!" % [_rush_beaten, BossRush.clock(_run_time)] if _rush_new_best else (rbest if rbest != "" else "Beat a boss to set your best.")) + _rush_split_line() + "\n" + coin_line
@@ -9157,7 +9377,7 @@ func on_hero_died() -> void:
 		again = dive_ready()   # TRY AGAIN only while the Free Dive is still there
 	hud.end_hide_best = _side_run() and not weekly
 	hud.show_end(true, false, "You fell in %s.%s\n\nTime  %s\nSkeletons destroyed  %d%s\n%s" % [where, why, _format_time(_run_time), _kills, _skill_line(), coin_line],
-		"Tap to try again" if again or not dive else "Tap to return to the title", again, score, best)
+		"Tap to try again" if again or not dive else "Tap to return to the title", again, score if not quick or weekly else 0, best)
 	hud.show_mastery(mastery)
 	hud.set_retry_floor(_retry_floor() if again else 1)
 	if second:
@@ -9688,7 +9908,7 @@ const NIGHT_RANGE := 6.0   # it hangs 3.6 m up, so it lights about 4.8 m of floo
 
 
 func _night_light() -> void:
-	var night: bool = _omen("night") > 0 or _door.get("kind", "") == "dark"   # v242: the Dark Room
+	var night: bool = _omen("night") > 0 or _door.get("kind", "") == "dark" or week_rule() == "dark"   # v242: the Dark Room
 	if hero and hero.lantern:
 		hero.lantern.light_energy = NIGHT_LANTERN if night else Hero.LANTERN_ENERGY
 		hero.lantern.omni_range = NIGHT_RANGE if night else Hero.LANTERN_RANGE

@@ -203,6 +203,7 @@ var front: TavernFront   # (the front half of the room, when it is walked in)
 
 func build(cfg: ConfigFile, fresh: Array) -> void:
 	_font = load("res://fonts/LilitaOne-Regular.ttf") as Font
+	_medals = Weekly.mugs(cfg)
 	_floor_and_walls()
 	_hearth(Vector3(0, 0, BACK))
 	_wood_door("armory")
@@ -414,8 +415,10 @@ func _hearth(at: Vector3) -> void:
 	_prop("candle_triple", Vector3(0.92, 1.25, z + 0.74), 0.26)
 	_candle_light(Vector3(-0.9, 1.6, z + 0.85))
 	_candle_light(Vector3(0.9, 1.6, z + 0.85))
-	_mug(Vector3(0.36, 1.25, z + 0.72), 0.5)   # (19zj/19zl: room for the cat at the left end)
-	_mug(Vector3(0.60, 1.25, z + 0.76), -0.4)
+	# (19zj/19zl: room for the cat at the left end. 19zz: the Weekly Crypt's two newest mugs
+	# stand here in place of the plain ones, in sight from the first moment)
+	_mug_or_medal(Vector3(0.36 if _medals.is_empty() else 0.27, 1.25, z + 0.74), 0.5, 0)
+	_mug_or_medal(Vector3(0.62, 1.25, z + 0.78), -0.4, 1)
 	_fire_light = OmniLight3D.new()
 	_fire_light.light_color = Color(1.0, 0.55, 0.22)
 	_fire_light.omni_range = 9.0
@@ -540,6 +543,66 @@ func _mug(at: Vector3, turn := 0.0) -> void:
 	_piece(self, "bar", "mug", _bar_sheet(at), at, turn)
 
 
+var _medals: Array = []   # the Weekly Crypt's mugs, newest first (Weekly.mugs)
+const MEDAL_SIZE := 1.75
+const MEDALS_ON_BAR := 7
+## The tankard in metal: its own painting's light and dark on tin, silver or gold; the foam
+## stays foam.
+const MEDAL_CODE := """
+shader_type spatial;
+render_mode cull_back;
+uniform sampler2D pic : source_color, filter_linear_mipmap;
+uniform sampler2D bumps : hint_normal, filter_linear_mipmap;
+uniform vec3 metal : source_color;
+uniform vec3 shine : source_color;
+void fragment() {
+	vec3 c = texture(pic, UV).rgb;
+	float hi = max(c.r, max(c.g, c.b));
+	float lo = min(c.r, min(c.g, c.b));
+	float foam = smoothstep(0.42, 0.6, hi) * (1.0 - smoothstep(0.25, 0.5, (hi - lo) / max(hi, 0.001))) * smoothstep(0.03, 0.09, c.r - c.b);
+	float l = dot(c, vec3(0.35, 0.5, 0.15));
+	c = min(c * 1.2, vec3(1.0));
+	vec3 m = metal * (0.45 + 2.2 * l);
+	NORMAL_MAP = texture(bumps, UV).rgb;
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	ALBEDO = mix(m, c, foam);
+	ROUGHNESS = mix(0.32, 0.9, foam);
+	SPECULAR = mix(0.75, 0.3, foam);
+	EMISSION = mix(m * 0.34 + shine * edge * 0.45, c * 0.42, foam);
+}
+"""
+static var _medal_shader: Shader
+
+
+func _medal_mat(tier: int) -> ShaderMaterial:
+	var key := "medal%d" % tier
+	if not _mats.has(key):
+		if _medal_shader == null:
+			_medal_shader = Shader.new()
+			_medal_shader.code = MEDAL_CODE
+		var m := ShaderMaterial.new()
+		m.shader = _medal_shader
+		m.set_shader_parameter("pic", load(SCULPTS % "bar_diffuse.webp"))
+		m.set_shader_parameter("bumps", load(SCULPTS % "bar_normal.webp"))
+		m.set_shader_parameter("metal", [Color(0.42, 0.40, 0.39), Color(0.66, 0.72, 0.82), Color(1.0, 0.68, 0.12)][tier - 1])
+		m.set_shader_parameter("shine", [Color(0.7, 0.68, 0.66), Color(0.9, 0.96, 1.0), Color(1.0, 0.9, 0.5)][tier - 1])
+		_mats[key] = m
+	return _mats[key]
+
+
+## The `n`th newest weekly mug at `at`, or a plain tankard while there is none.
+func _mug_or_medal(at: Vector3, turn: float, n: int) -> void:
+	if n >= _medals.size():
+		_mug(at, turn)
+		return
+	var h := Node3D.new()
+	h.position = at
+	h.rotation.y = turn
+	h.scale = Vector3.ONE * MEDAL_SIZE
+	add_child(h)
+	_piece(h, "bar", "mug", _medal_mat(int(_medals[n][1])))
+
+
 ## The bar's sheet for what stands near `at`: one material for each part of the room, so that
 ## `_batch` does not join things from all over it (a mesh takes only its nearest few lights).
 func _bar_sheet(at: Vector3) -> StandardMaterial3D:
@@ -595,9 +658,13 @@ func _bar() -> void:
 	_bottle_shelf(Vector3(-HALF_W + 0.09, 0.42, -1.3), PI * 0.5, _sheet("bar", true, 0.24))
 	_box(Vector3(0.36, 0.42, 1.2), Vector3(-HALF_W + 0.27, 0.21, -1.3), _mat("panel"))
 	# what stands on it
-	_piece(self, "bar", "mug", mat, Vector3(-2.86, BAR_TOP, -3.04), 0.7)
-	_piece(self, "bar", "mug", mat, Vector3(-3.5, BAR_TOP, -3.12), -0.5)
-	_piece(self, "bar", "mug", mat, Vector3(-3.72, BAR_TOP, -3.02), 0.3)
+	if _medals.size() <= 2:
+		_piece(self, "bar", "mug", mat, Vector3(-2.86, BAR_TOP, -3.04), 0.7)
+		_piece(self, "bar", "mug", mat, Vector3(-3.5, BAR_TOP, -3.12), -0.5)
+		_piece(self, "bar", "mug", mat, Vector3(-3.72, BAR_TOP, -3.02), 0.3)
+	# (the older weekly mugs, in a row along the counter's front from the barkeep's end)
+	for i in mini(_medals.size() - 2, MEDALS_ON_BAR):
+		_mug_or_medal(Vector3(-2.58 - 0.27 * i, BAR_TOP, -3.0), 0.4 + 0.3 * sin(i * 2.1), i + 2)
 	_piece(self, "bar", "bottle_a", mat, Vector3(-3.08, BAR_TOP, -3.3), 0.2)
 	_piece(self, "bar", "bottle_b", mat, Vector3(-3.24, BAR_TOP, -3.24), -0.1)
 	_piece(self, "bar", "bottle_c", mat, Vector3(-4.75, BAR_TOP, -3.2))
