@@ -27,6 +27,9 @@ were also read back from the phone's storage at every launch and kept in memory.
 **The change.** For the 3D scene's shader only, those four are not made, and the ones an older
 engine left in the phone's store are skipped. What is really drawn is made as before.
 
+Pretend phone (engine/phone_test), build 955 with and without it: a new player's first loading
+28 s instead of 72 s, the second one 12 s instead of 22 s; no shader errors, same pictures.
+
 ## Building it
 
 **How it is built.** `.github/workflows/build-engine.yml` builds it when a patch changes and

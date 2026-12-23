@@ -800,7 +800,40 @@ void fragment() {
 	_wipe.visible = false
 	add_child(_wipe)
 	get_viewport().size_changed.connect(_apply_safe_area)
+	get_viewport().size_changed.connect(func() -> void: _reshape.call_deferred())
 	_apply_safe_area()
+
+
+## (Dec 23 2026: a Fold closed inside Settings, Rewards, the Curses or the Crypt Pass kept the
+## wide page: its right side, the UNLOCK button too, ran off the narrow screen) Screens laid out
+## for the phone's shape as they open are laid out again when the shape changes under them.
+func _reshape() -> void:
+	if not is_inside_tree():
+		return
+	if _pause_box.visible:
+		_show_pause_rows()
+		_clear_build_line()
+	if _pass_box.visible:
+		_fit_pass()
+	if _rewards_box.visible:
+		_fit_rewards_tall()
+	if _explain != null and _explain.visible:
+		_fit_explain()
+	if _doors_box.visible and not _doors_shown.is_empty():
+		show_doors(_doors_shown[0], _doors_shown[1], true)
+	if _armory_box.visible:
+		# (first no wider than any phone, so the window they stand in can take its new width)
+		var grids: Array = [_curse_grid, _badges].filter(func(g) -> bool: return is_instance_valid(g) and g.is_inside_tree())
+		for g: GridContainer in grids:
+			g.columns = 2
+		if _badges in grids:
+			_size_badges(_badges, 0.0)   # (grown to fill the other shape: measured afresh)
+		if not grids.is_empty():
+			for i in 2:
+				await get_tree().process_frame
+			_fit_curse_grid()
+			_fit_badge_grid()
+			_fit_badges(_badges)
 
 
 # ---------------------------------------------------------------- building
@@ -2868,7 +2901,10 @@ func _door_press(i: int, on: bool) -> void:
 
 
 ## doors: Doors.describe() of each door. `boss_next`: the boss waits behind them.
+var _doors_shown: Array = []   # the doors standing now, for a screen that changes shape under them
+
 func show_doors(doors: Array, boss_next := false, dolly := false) -> void:
+	_doors_shown = [doors, boss_next]
 	DamageNumber.clear_all()
 	_park_toast()   # v526 (as show_cards)
 	# (v645 copy pass, review of 633: "Pick a door: each one leads deeper" said nothing; now how
@@ -4796,6 +4832,9 @@ func _build_pause() -> void:
 	col.add_theme_constant_override("separation", 12)
 	_pause_box.add_child(col)
 	_pause_col = col
+	col.minimum_size_changed.connect(func() -> void: _fit_pause.call_deferred())
+	_pause_box.resized.connect(func() -> void: _fit_pause.call_deferred())
+	_pause_box.visibility_changed.connect(func() -> void: _fit_pause.call_deferred())
 	_pause_title = label("PAUSED", 52, Color(1, 0.85, 0.55))
 	col.add_child(_pause_title)
 	# Version 374 (visual review of 366, fix 7): whose run this is, over the frozen fight.
@@ -4879,7 +4918,10 @@ func _build_pause() -> void:
 			Events.set_preview(Events.previewing == "")
 			pb.text = "Closing. Open the game again!"
 			pb.disabled = true
-			get_tree().create_timer(1.6, true, false, true).timeout.connect(func(): get_tree().quit()))
+			get_tree().create_timer(1.6, true, false, true).timeout.connect(func():
+				if Telemetry.instance:
+					Telemetry.instance.session_open(false)   # (closed on purpose: not a crash)
+				get_tree().quit()))
 		sc.add_child(_centered(pb))
 		_pause_rows.append(sc.get_child(sc.get_child_count() - 1))
 	# Full, Reduced, Off, then back to Full.
@@ -5128,7 +5170,8 @@ func _fill_pause_run() -> void:
 		_pause_bless.add_child(holder)
 	var any := _pause_bless.get_child_count() > 0
 	_pause_bless.visible = any
-	_pause_bless_head.text = ("YOUR BUILD  ·  %d BLESSINGS" % _count_taken(taken)) if any else "No blessings yet: clear a room to choose one."
+	var held := _count_taken(taken)
+	_pause_bless_head.text = ("YOUR BUILD  ·  %d BLESSING%s" % [held, "" if held == 1 else "S"]) if any else "No blessings yet: clear a room to choose one."
 
 
 ## Round-2 fix 5: up to this many kinds of blessing show with their names on the pause card.
@@ -10701,6 +10744,13 @@ func heroes_visible() -> bool:
 
 ## rows: [{id, title, text, level, on, locked}]. `info` is the Curse Level line, `goal` the
 ## next hero reward.
+var _curse_grid: GridContainer
+
+func _fit_curse_grid() -> void:
+	if is_instance_valid(_curse_grid):
+		_curse_grid.columns = grid_cols(_armory_rows.size.x if _armory_rows.size.x > 100.0 else 476.0, 4 if is_wide(_armory_box) else 3)
+
+
 func show_curses(v: bool, rows := [], info := "", goal := "", rank := {}) -> void:
 	var again := v and _armory_box.visible and _shop_curses   # a curse switched on or off
 	_armory_box.visible = v
@@ -10752,7 +10802,8 @@ func show_curses(v: bool, rows := [], info := "", goal := "", rank := {}) -> voi
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# (v692, review of 686 fix 2: four a row on a wide phone, so the tablets fill its width)
-	grid.columns = grid_cols(_armory_rows.size.x if _armory_rows.size.x > 100.0 else 476.0, 4 if is_wide(_armory_box) else 3)
+	_curse_grid = grid
+	_fit_curse_grid()
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	for r: Dictionary in rows:
@@ -11005,12 +11056,21 @@ func _size_badges(grid: GridContainer, add: float) -> void:
 			(icon as BlessingIcon).zoom = 1.25 + add / 90.0
 
 
+var _badges: GridContainer
+
+func _fit_badge_grid() -> void:
+	if not is_instance_valid(_badges):
+		return
+	# (v608: four a row on a wide phone; the tenth badge was cut in half under three rows)
+	var gw: float = _armory_rows.size.x if _armory_rows.size.x > 100.0 else get_viewport().get_visible_rect().size.x - 60.0   # (v676: the window's own width; on a wide phone it is the right half)
+	_badges.columns = grid_cols(gw, 2 if gw < 440.0 else 3)   # (v693: two a row in a narrow window, so each effect line fits in two lines)
+
+
 func _badge_grid(have: Array) -> Control:
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# (v608: four a row on a wide phone; the tenth badge was cut in half under three rows)
-	var gw: float = _armory_rows.size.x if _armory_rows.size.x > 100.0 else get_viewport().get_visible_rect().size.x - 60.0   # (v676: the window's own width; on a wide phone it is the right half)
-	grid.columns = grid_cols(gw, 2 if gw < 440.0 else 3)   # (v693: two a row in a narrow window, so each effect line fits in two lines)
+	_badges = grid
+	_fit_badge_grid()
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	for r: Dictionary in have:
@@ -12672,14 +12732,9 @@ func explain_once(key: String, screen: Control) -> void:
 	_explain_at = Time.get_ticks_msec()
 	_explain_title.text = str(t[0])
 	_explain_line.text = str(t[1])
-	var vw := get_viewport().get_visible_rect().size.x
-	var w := minf(680.0, vw - 32.0)
-	_explain.custom_minimum_size = Vector2(w, 0)
-	_explain_line.custom_minimum_size.x = w - 44.0
-	_explain.size = Vector2.ZERO
-	_explain.reset_size()
+	_fit_explain()
 	var top := float(_safe.get_theme_constant("margin_top")) if _safe else 0.0
-	_explain.position = Vector2((vw - w) * 0.5, -_explain.size.y - 8.0)
+	_explain.position.y = -_explain.size.y - 8.0
 	_explain.visible = true
 	_explain.modulate.a = 0.0
 	if _explain_tw:
@@ -12697,6 +12752,17 @@ func explain_once(key: String, screen: Control) -> void:
 	await get_tree().process_frame
 	if is_instance_valid(_explain):
 		_explain.reset_size()
+
+
+## The card as wide as the screen allows, in its middle.
+func _fit_explain() -> void:
+	var vw := get_viewport().get_visible_rect().size.x
+	var w := minf(680.0, vw - 32.0)
+	_explain.custom_minimum_size = Vector2(w, 0)
+	_explain_line.custom_minimum_size.x = w - 44.0
+	_explain.size = Vector2.ZERO
+	_explain.reset_size()
+	_explain.position.x = (vw - w) * 0.5
 
 
 func _explain_tick() -> void:
@@ -13392,6 +13458,24 @@ func _clear_build_line() -> void:
 		var gap := StyleBoxEmpty.new()
 		gap.content_margin_right = 28.0
 		_pause_build.add_theme_stylebox_override("normal", gap)
+
+
+## (Dec 23 2026: on the Fold's inner screen a run's pause menu was taller than the screen: PAUSED
+## touched the top and the last row of buttons ran off the foot) A menu too tall is drawn smaller.
+func _fit_pause() -> void:
+	if not _pause_box.is_visible_in_tree():
+		return
+	var top := float(_safe.get_theme_constant("margin_top")) + 8.0
+	var room := _pause_box.size.y - top - float(_safe.get_theme_constant("margin_bottom")) - 8.0
+	var need := _pause_col.get_combined_minimum_size().y
+	var k := minf(1.0, room / maxf(need, 1.0))
+	if k >= 1.0 and _pause_col.scale.x >= 1.0:
+		return
+	_pause_col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pause_col.pivot_offset = Vector2(_pause_col.size.x * 0.5, 0.0)
+	_pause_col.scale = Vector2(k, k)
+	if k < 1.0:
+		_pause_col.position.y = top
 
 
 func show_settings(v: bool) -> void:

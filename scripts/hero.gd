@@ -547,7 +547,7 @@ void fragment() {
 
 
 func _pool_wanted() -> bool:
-	if Game.state == Game.State.TITLE:
+	if Game.state == Game.State.TITLE and not Warmup.busy:
 		return false
 	return lantern == null or lantern.light_energy <= LANTERN_ENERGY + 0.01
 
@@ -560,9 +560,13 @@ func _hero_lights_tick(delta: float) -> void:
 		_chin.set("weight", move_toward(float(_chin.get("weight")), 1.0 if on else 0.0, delta * 3.0))
 	if is_instance_valid(_lean):
 		_lean.set("weight", move_toward(float(_lean.get("weight")), 1.0 if on else 0.0, delta * 3.0))
-	if is_instance_valid(_key_l) and _key_l.visible != on:
-		_key_l.visible = on
-		_rim_l.visible = on
+	# (Dec 23 2026: and while everything is warmed up. This renderer makes a program of its own
+	# for a scene lit by a light like these, so what was warmed without them on the title was
+	# made again the first time a run drew it: a stutter for each new thing since v642.)
+	var lit := on or Warmup.busy
+	if is_instance_valid(_key_l) and _key_l.visible != lit:
+		_key_l.visible = lit
+		_rim_l.visible = lit
 	if is_instance_valid(_pool):
 		var want := _pool_wanted()
 		# (v706: on Medium and Low the floor's shadow layer, drawn anyway, darkens round her
@@ -2303,6 +2307,7 @@ func _axes_show(on: bool) -> bool:
 
 
 static var _swoosh_plane: PlaneMesh
+static var _swoosh_sh: Shader
 static var _swoosh_mats := {}
 
 static func _swoosh_mesh() -> PlaneMesh:
@@ -2315,10 +2320,11 @@ static func _swoosh_mesh() -> PlaneMesh:
 static func _swoosh_mat(col: Color) -> ShaderMaterial:
 	var key := col.to_html()
 	if not _swoosh_mats.has(key):
-		var sh := Shader.new()
-		sh.code = SWOOSH_CODE
+		if _swoosh_sh == null:
+			_swoosh_sh = Shader.new()
+			_swoosh_sh.code = SWOOSH_CODE
 		var m := ShaderMaterial.new()
-		m.shader = sh
+		m.shader = _swoosh_sh
 		m.set_shader_parameter("col", col)
 		m.render_priority = 4
 		_swoosh_mats[key] = m

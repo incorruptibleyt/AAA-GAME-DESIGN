@@ -109,10 +109,10 @@ static func apply(room: Node3D) -> void:
 
 
 static func _bake(room: Node3D) -> void:
+	if not room.is_inside_tree():
+		return   # (asking a room that is on its way out for its tree is an error of its own)
 	room.set_meta("shade_baking", true)
 	var tree := room.get_tree()
-	if tree == null:
-		return
 	await tree.process_frame   # (the pieces laid just after the room is built, too)
 	await tree.process_frame
 	if not is_instance_valid(room) or not room.is_inside_tree():

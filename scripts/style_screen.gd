@@ -97,6 +97,7 @@ func _init() -> void:
 	col.add_child(_stage_box)
 	_stage = HeroStage.new(Vector2(504, STAGE_H))
 	_stage.custom_minimum_size = Vector2.ZERO
+	_stage.soft_sides = true   # (Dec 23 2026: as on the Heroes screen, no hard line at the picture's sides and foot)
 	_stage.idle_moves = true   # (v625, review of 609 fix 4: "the hero on it stands still")
 	Hud.full(_stage)
 	_stage_box.add_child(_stage)
@@ -373,10 +374,27 @@ func _fit_stage_pic() -> void:
 		# hero's shoulders, shield and weapon stay in the picture)
 		# (v687: as far back as the stage's width needs, min_half_w; the old 1.8 cap cut the
 		# crossbow and shoulder spikes)
+		# (Dec 23 2026: the picture runs on to the screen's left edge and in under the looks, as
+		# on the Heroes screen; it ended with the box, and the ring, the crates and the hero's
+		# hand stopped in a straight line)
+		var sz := _stage_box.size
+		var lb := maxf(_stage_box.global_position.x - global_position.x, 0.0)
+		var rb := sz.x * 0.4
+		_stage.offset_left = -lb
+		_stage.offset_right = rb
+		_stage.seen_w = sz.x
+		_stage.shift_x = 0.5 - (lb + sz.x * 0.5) / (sz.x + lb + rb)
 		_stage.close = 1.0
 		_stage.min_half_w = 1.1
-		_stage.fit_to(_stage_box.size)
-	elif h > STAGE_H + 1.0:
+		_stage.fit_to(Vector2(sz.x + lb + rb, sz.y))
+		if _battle.visible:
+			_place_battle()
+		return
+	_stage.offset_left = 0.0
+	_stage.offset_right = 0.0
+	_stage.seen_w = 0.0
+	_stage.shift_x = 0.0
+	if h > STAGE_H + 1.0:
 		_stage.min_half_w = 0.0
 		_stage.close = 1.0
 		_stage.fit_to(Vector2(504, h))
@@ -417,6 +435,8 @@ func _place_battle() -> void:
 	# of the head and shoulders, or a bottom one clear of the whole hero (over the pedestal's rim)
 	var head := _stage.hero_rect(1.0, 0.5)
 	var body := _stage.hero_rect(0.0, 0.55)
+	head.position += _stage.position
+	body.position += _stage.position
 	if head.has_area() and body.has_area():
 		var best := 0.0
 		var at := Vector2.ZERO

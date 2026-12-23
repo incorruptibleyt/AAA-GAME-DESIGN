@@ -218,6 +218,24 @@ var view_h := 0.0
 ## (v721) The hero drawn this share of the picture's width left of its middle (the picture runs
 ## on under the wide Heroes panel, so the hero stands in the middle of the part you see).
 var shift_x := 0.0
+## (Dec 23 2026: on the Fold's inner screen the Style stage and a Legend look's page cut the
+## ring, the hand and the raven's wing in straight lines) Set when the picture runs on past the
+## part you see (under a panel, or off the screen's edge): how wide the part you see is. The
+## camera fits the hero to that, not to the whole picture. 0: all of it is seen.
+var seen_w := 0.0
+
+
+func _seen_aspect() -> float:
+	return (seen_w if seen_w > 2.0 else _stage_size.x) / _stage_size.y
+
+
+## Moves a camera place sideways by `shift_x`, for how far away that camera stands.
+func _shifted(f: Array) -> Array:
+	if absf(shift_x) <= 0.0001 or _stage_size.y <= 2.0 or _cam == null:
+		return f
+	var half := absf((f[0] as Vector3).z - (f[1] as Vector3).z) * tan(deg_to_rad(_cam.fov * 0.5)) * (_stage_size.x / _stage_size.y)
+	var side := Vector3(shift_x * 2.0 * half, 0, 0)
+	return [(f[0] as Vector3) + side, (f[1] as Vector3) + side]
 
 
 ## How far back the camera stands: `close`, or further when a narrow stage needs it (min_half_w).
@@ -230,7 +248,7 @@ func _close_k() -> float:
 		return close
 	var f := _framing_far()
 	var dz := absf((f[0] as Vector3).z - (f[1] as Vector3).z)
-	var aspect := _stage_size.x / _stage_size.y
+	var aspect := _seen_aspect()
 	return maxf(close, min_half_w / maxf(dz * tan(deg_to_rad(_cam.fov * 0.5)) * aspect, 0.001))
 
 
@@ -239,12 +257,9 @@ func _framing() -> Array:
 	var f := _framing_far()
 	var c := _close_k()
 	var down := Vector3(0, -(1.0 - minf(c, 1.25)) * 0.55, 0)   # (nearer, it looks a little lower: the feet stay in)
-	if absf(shift_x) > 0.0001 and _stage_size.y > 2.0 and _cam != null:
-		var half := absf((f[0] as Vector3).z - (f[1] as Vector3).z) * c * tan(deg_to_rad(_cam.fov * 0.5)) * (_stage_size.x / _stage_size.y)
-		down += Vector3(shift_x * 2.0 * half, 0, 0)
-	var r := [f[1] + (f[0] - f[1]) * c + down, f[1] + down]
+	var r := _shifted([f[1] + (f[0] - f[1]) * c + down, f[1] + down])
 	if _browse_k > 0.001:
-		var z := _zoomed(browse if browse != "" else "head")
+		var z := _shifted(_zoomed(browse if browse != "" else "head"))
 		var k := _browse_k * 0.75
 		r = [(r[0] as Vector3).lerp(z[0], k), (r[1] as Vector3).lerp(z[1], k)]
 	return r
@@ -319,7 +334,7 @@ func _zoomed(slot: String) -> Array:
 			var off := 4.8 if _taller else (4.3 if _tall else 3.9)
 			if _tall and _stage_size.y > 2.0:
 				# (Dec 23 2026: antlers and petals are wide too, and on a narrow stage a tip met the frame)
-				off = clampf(1.2 / (tan(deg_to_rad(_cam.fov * 0.5)) * _stage_size.x / _stage_size.y), off, 6.2)
+				off = clampf(1.2 / (tan(deg_to_rad(_cam.fov * 0.5)) * _seen_aspect()), off, 6.2)
 			return [Vector3(0, y + 0.15, off), Vector3(0, y, 0)]
 		"hold":
 			if fit_weapon:
@@ -344,7 +359,7 @@ func _zoomed(slot: String) -> Array:
 			var back := 5.7   # (v552: was 5.0 m; the Barbarian's horns touched the title)
 			if str(_def.get("aura", {}).get("motif", "")) in ["dance", "jade"] and _stage_size.y > 2.0:
 				# (Dec 23 2026: a dragon swims round them, wider than the hero: all of it in the picture)
-				back = clampf(1.35 / (tan(deg_to_rad(_cam.fov * 0.5)) * _stage_size.x / _stage_size.y), 7.2, 9.0)
+				back = clampf(1.35 / (tan(deg_to_rad(_cam.fov * 0.5)) * _seen_aspect()), 7.2, 9.0)
 				return [Vector3(0, 2.5, back), Vector3(0, 1.0, 0)]
 			return [Vector3(0, 2.1, back), Vector3(0, 0.85, 0)]
 		"glow":
@@ -2132,7 +2147,7 @@ func _update_reveal(delta: float) -> void:
 	var a := _framing()
 	# (v520, review of 519: the glow's look-down-at-the-feet framing is for browsing the Style
 	# tab only; a reveal (a Feat, a drop) keeps the whole hero, face and ring, in the picture)
-	var b := _zoomed("" if _reveal_slot == "glow" else _reveal_slot)
+	var b := _shifted(_zoomed("" if _reveal_slot == "glow" else _reveal_slot))
 	var eye: Vector3 = a[0].lerp(b[0], z)
 	var at: Vector3 = a[1].lerp(b[1], z)
 	_cam.transform = Transform3D(Basis.looking_at(at - eye), eye)

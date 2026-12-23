@@ -227,6 +227,10 @@ func _load_offer() -> void:
 	msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_box.add_child(msg)
 	await get_tree().create_timer(1.2).timeout
+	# Closed on purpose, not a crash. The copy just loaded can say "open" too: Google's copy is
+	# often written while its phone is still playing.
+	if Telemetry.instance:
+		Telemetry.instance.session_open(false)
 	if _pg and _pg.has_method("restart_app"):
 		_pg.restart_app()
 	else:

@@ -1600,10 +1600,15 @@ static func _thin_edge(ink: Color) -> Material:
 	var col := Color(0.93, 0.9, 0.82) if ink.a <= 0.0 else Color(ink.r, ink.g, ink.b).lightened(0.25)
 	var key := col.to_html()
 	if not _thin_edges.has(key):
-		var sh := Shader.new()
-		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
-			+ "uniform vec3 col;\nvoid fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tALBEDO = col;\n\tALPHA = smoothstep(0.55, 0.9, rim) * 0.85;\n}\n"
+		# (one shader for every colour, Dec 23 2026: each colour's own was made ready again the
+		# first time a skeleton of that colour stood before the hero, in the middle of a fight)
+		var sh: Shader = _thin_edges.get("_sh", null)
+		if sh == null:
+			sh = Shader.new()
+			_thin_edges["_sh"] = sh
+			sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
+				+ "uniform vec3 col;\nvoid fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
+				+ "\tALBEDO = col;\n\tALPHA = smoothstep(0.55, 0.9, rim) * 0.85;\n}\n"
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		m.set_shader_parameter("col", col)
@@ -1615,13 +1620,27 @@ static func _thin_edge(ink: Color) -> Material:
 ## elite's hit lights its body in its own colour with a white edge, so the hit says which elite.
 static var _elite_hits := {}
 
+## Every look a body flashes in (for the warm-up: warmup.gd). Made by the first body that is hit.
+static func flash_kinds() -> Array:
+	if _crack_shader == null:
+		_crack_shader = Shader.new()
+		_crack_shader.code = PHASE_CRACKS
+	var cracks := ShaderMaterial.new()
+	cracks.shader = _crack_shader
+	return [_flash_mat, _solid_mat, _thin_pop_mat, _hero_flash_mat, _blink_material(), _elite_hit(Color.RED), _thin_edge(Color.RED),
+		cracks, rim_material(Color.RED, 2.2)].filter(func(m): return m != null)
+
+
 static func _elite_hit(ink: Color) -> Material:
 	var key := ink.to_html()
 	if not _elite_hits.has(key):
-		var sh := Shader.new()
-		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
-			+ "uniform vec3 col;\nvoid fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
-			+ "\tfloat e = smoothstep(0.5, 0.88, rim);\n\tALBEDO = mix(col, vec3(1.0), e * 0.6);\n\tALPHA = 0.06 + 0.9 * e;\n}\n"   # (v603, review of 598 fix 5: "elite flash as a rim": a big elite's hit painted its whole body its colour at 55%, a bright blob over the hero in a pile; its edge lights now, the body keeps its look)
+		var sh: Shader = _elite_hits.get("_sh", null)   # (one for every colour, as above)
+		if sh == null:
+			sh = Shader.new()
+			_elite_hits["_sh"] = sh
+			sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\n" \
+				+ "uniform vec3 col;\nvoid fragment() {\n\tfloat rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);\n" \
+				+ "\tfloat e = smoothstep(0.5, 0.88, rim);\n\tALBEDO = mix(col, vec3(1.0), e * 0.6);\n\tALPHA = 0.06 + 0.9 * e;\n}\n"   # (v603, review of 598 fix 5: "elite flash as a rim": a big elite's hit painted its whole body its colour at 55%, a bright blob over the hero in a pile; its edge lights now, the body keeps its look)
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		m.set_shader_parameter("col", Color(ink.r, ink.g, ink.b).lightened(0.35))

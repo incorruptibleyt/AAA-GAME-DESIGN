@@ -37,6 +37,7 @@ var _cam_focus := Vector3.ZERO
 ## 0..1: how far the camera has moved in on the hero for the title screen's lobby.
 var _lobby := 0.0
 var _lobby_light: SpotLight3D
+var _lobby_on := false
 var _lobby_key: SpotLight3D
 ## Version 419 (re-review of v410, fix 9: "the new player's title is dark and empty"): the
 ## Skeleton King looms behind the title hero, half again their height, a red light behind
@@ -117,7 +118,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd")]
-const BUILD := "2026-12-20l"
+const BUILD := "2026-12-20m"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4635,10 +4636,14 @@ func _update_camera(real_delta: float) -> void:
 	_lobby = lerpf(_lobby, 1.0 if lobby else 0.0, 1.0 - exp(-5.0 * real_delta))
 	if _lobby < 0.002:
 		_lobby = 0.0
-	var was_lobby := _lobby_light.visible
-	_lobby_light.visible = _lobby > 0.0
+	var was_lobby := _lobby_on
+	_lobby_on = _lobby > 0.0
+	# (Dec 23 2026: the title's spotlights go out as the run's own lights come on. They faded
+	# for the run's first 1.2 s, and a scene with a spotlight needs programs of its own: the
+	# whole first room was made ready twice, in the first seconds of every run.)
+	_lobby_light.visible = _lobby_on and state == State.TITLE and not Warmup.busy
 	_lobby_key.visible = _lobby_light.visible
-	if _lobby_light.visible:
+	if _lobby_on:
 		# Version 367 (visual review of 366, fix 1): the hero on the title was lit by the
 		# room's moon, the lobby lamp and its own lantern at once, and a silver Knight came out
 		# flat white. The lamp is the light there now: the moon dims under it, the lamp is softer.
@@ -4653,10 +4658,14 @@ func _update_camera(real_delta: float) -> void:
 			_moon.light_energy = _moon_energy * lerpf(1.0, LOBBY_MOON, _lobby)
 	elif was_lobby and _moon:
 		_moon.light_energy = _moon_energy
-	if not _lobby_light.visible and _lobby_boss != null:
+	if not _lobby_on and _lobby_boss != null:
 		_lobby_looming(false)
-	if not _lobby_light.visible and _lobby_edge != null and _lobby_edge.visible:
+	if not _lobby_on and _lobby_edge != null and _lobby_edge.visible:
 		_lobby_glamour(0.0)
+	if state != State.TITLE or Warmup.busy:
+		for l: SpotLight3D in [_lobby_kface, _lobby_kback, _lobby_hrim, _lobby_pool, _lobby_edge]:
+			if l != null:
+				l.visible = false
 	if lobby:
 		# (v410: a three-quarter turn, not straight on: the hero reads as a figure, not a badge)
 		# (v548, review of 539 fix 6, "the hero faces the camera without reacting"): with the
@@ -5837,10 +5846,10 @@ func run_report(result: String, was_first := false) -> String:
 		lines.append("Stuck: %d time%s%s" % [int(_rep.stuck_n), "" if int(_rep.stuck_n) == 1 else "s", " (first %d below)" % STUCK_KEEP if more > 0 else ""])
 		for l in _rep.stuck:
 			lines.append("Stuck: " + str(l))
-	lines.append("Graphics %s (3D %s) | FPS avg %d, lowest %d, 1%% low %d, steady %d%% | longest frame %d ms%s | warm-up %d ms" % [GRAPHICS_NAMES[graphics_level], _draw_size_text(),
+	lines.append("Graphics %s (3D %s) | FPS avg %d, lowest %d, 1%% low %d, steady %d%% | longest frame %d ms%s | warm-up %d ms (%s)" % [GRAPHICS_NAMES[graphics_level], _draw_size_text(),
 		roundi(_fps_sum / maxf(1.0, _fps_n)), roundi(_fps_low if _fps_low < 999.0 else 0.0), roundi(one_percent_low(_frame_hist)),
 		roundi(steady_share(_frame_hist) * 100.0), roundi(_longest_ms),
-		(" (%s%s)" % [_longest_at, "; added " + _longest_new if _longest_new != "" else ""]) if _longest_at != "" else "", Warmup.last_ms])
+		(" (%s%s)" % [_longest_at, "; added " + _longest_new if _longest_new != "" else ""]) if _longest_at != "" else "", Warmup.last_ms, Warmup.last_slow])
 	lines.append("Memory: most %d MB (graphics %d MB) | phone RAM %s" % [_mem_peak, _mem_peak_video, ram_text()])
 	if _build_line() != "":
 		lines.append(_build_line())

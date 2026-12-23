@@ -18,10 +18,15 @@ const FOES := ["m", "w", "a", "g", "x", "t", "s", "f", "j", "e", "d", "p", "r", 
 ## for a build, later launches warm only these too (the phone keeps the rest ready).
 const FIRST_FOES := ["m", "w", "a", "g", "x", "t", "s", "K"]
 
-const BUDGET_MS := 12000
+## Dec 23 2026: 9 s (was 12), now that what a run needs first is drawn first: what is left
+## then is other floors and the Heroes screen's looks, and the next launch carries on with them.
+const BUDGET_MS := 9000
 
 static var last_ms := 0
 static var last_core := false
+## The slowest steps of the last one and where it stopped, for the run report ("step 28: 900
+## ms"): the phone's own word on what makes the loading long.
+static var last_slow := ""
 ## Version 221: the step a full warm-up stopped at when it ran out of time (see mark_full),
 ## and whether this session has already shown the full one (it shows once a session).
 static var last_stop := 0
@@ -101,16 +106,27 @@ static func run(core := false, from := 0) -> bool:
 	# fix 1c, each dressed hero once drawn).
 	var lean := Game.low_memory_phone()
 	busy = true
+	# Everything is warmed in a run's light: the moon and the hero's own lights on, the title's
+	# spotlights out (hero.gd _hero_lights_tick, game.gd _lobby_on).
+	if Game._moon != null:
+		Game._moon.visible = true
 	if not shared:
 		Game.add_child(bar)
+	# Dec 23 2026: what a run needs in its first minute comes first (the heroes, the first
+	# floors' skeletons, the shots, warnings and effects, this floor), then the Heroes screen,
+	# the chest and the other floors' skeletons, then the rest. A phone that runs out of time
+	# used to stop before the effects, so its first fights stuttered.
 	var steps: Array[Callable] = []
+	var soon: Array[Callable] = []
+	var later: Array[Callable] = []
+	var looks_last: Array[Callable] = []
 
 	# Every kind of skeleton (and a golden elite) with its health bar and a damage number,
 	# then every hero with its glow.
 	var foes: Array[Enemy] = []
 	var kinds: Array = FIRST_FOES if core else FOES
 	for k in range(0, kinds.size(), 4):
-		steps.append(func():
+		(steps if k < 8 else soon).append(func():
 			for i in range(k, mini(k + 4, kinds.size())):
 				var e := Enemy.create(kinds[i], holder, spots[i])
 				e._spawn_timer = 0.0
@@ -204,7 +220,7 @@ static func run(core := false, from := 0) -> bool:
 	var per := 1 if lean else 4
 	if not core:
 		for first in range(0, most, per):
-			steps.append(func():
+			looks_last.append(func():
 				for i in range(first, mini(most, first + per)):
 					var v := CharacterVisual.new()
 					v.outline_me = true
@@ -215,7 +231,7 @@ static func run(core := false, from := 0) -> bool:
 						picks[slot] = keys[slot][i % keys[slot].size()]
 					v.build(Heroes.look(HeroStyle.dressed(Heroes.LIST[i % Heroes.LIST.size()], picks)))
 					looks.append(v))
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		var g := Fx.aura_ground(Color.CYAN, Color.WHITE, 6)
 		holder.add_child(g)
 		g.position = at + Vector3(0, 0.04, 2.0)
@@ -257,7 +273,7 @@ static func run(core := false, from := 0) -> bool:
 	# floor's rooms draw that the title never shows. The skeletons' place skins and dress (the
 	# Tomb's, Library's and Foundry's whole-body skins), a sculpted centre piece with its light
 	# and moving part, and the Warden's chain lash.
-	if not core: steps.append(func():
+	if not core: soon.append(func():
 		var n := 0
 		for where: String in PlaceDress.TINT:
 			var e := Enemy.create("a", holder, spots[n % spots.size()] + Vector3(0, 0, -2.6))
@@ -274,7 +290,7 @@ static func run(core := false, from := 0) -> bool:
 	# its own lights, so their shaders differ from the room's (version 119: the first reveal
 	# and the first chest could stall while these were prepared). Drawn behind the loading
 	# screen, on a layer under it.
-	if not core: steps.append(func():
+	if not core: soon.push_front(func():
 		var layer := CanvasLayer.new()
 		layer.layer = -1
 		Game.add_child(layer)
@@ -350,18 +366,25 @@ static func run(core := false, from := 0) -> bool:
 	# Each floor's own flagstones and props (the Frozen Ossuary's ice, the Ember
 	# Catacomb's fire seams and braziers, the Drowned Vault's water and falling water), and
 	# the Tidecaller's wave.
-	steps.append(func():
-		for i in Floors.THEMES.size():
-			if core and Floors.THEMES[i] != Floors.current():
-				continue
+	var here := Floors.THEMES.find(Floors.current())
+	for i in Floors.THEMES.size():
+		if core and i != here:
+			continue
+		# (a floor a step: all of them in one was the longest step of all)
+		(steps if i == here else soon).append(func():
 			U.floor_quad(holder, Vector2(1, 1), Room._floor_material(Floors.THEMES[i]), spots[i] + Vector3(0, 0.02, 0.6))
 			# Each crypt's own walls (version 134).
-			U.box(holder, Vector3(0.6, 0.6, 0.6), Room._wall_material(Floors.THEMES[i], U.mat(Color.GRAY)), spots[i] + Vector3(0.6, 0.3, 0.6))
+			U.box(holder, Vector3(0.6, 0.6, 0.6), Room._wall_material(Floors.THEMES[i], U.mat(Color.GRAY)), spots[i] + Vector3(0.6, 0.3, 0.6)))
+	steps.append(func():
 		# (round-6 fix 5: the shader a room's merged still pieces share, both of its kinds)
 		var wm := RoomBatch.warm_materials()
 		for j in wm.size():
 			U.box(holder, Vector3(0.4, 0.4, 0.4), wm[j], spots[j] + Vector3(-0.6, 0.2, 0.6)))
-	if not core: steps.append(func():
+	# Dec 23 2026: what nothing above brings with it (hit flashes, pits, a door's light...).
+	steps.append(func(): WarmMore.soon(holder, spots))
+	(steps if core else soon).append(func(): WarmMore.plain(holder, spots))
+	if not core: soon.append(func(): WarmMore.later(holder, spots))
+	if not core: later.append(func():
 		var props := [Props._skull_pile(true), Props._skull_pile(false), Props._crystals(), Props._icicles(), Props._brazier(), Props._grate(),
 			Props._kelp_column(), Props._spout()]
 		for i in props.size():
@@ -371,7 +394,7 @@ static func run(core := false, from := 0) -> bool:
 		U.box(holder, Vector3(1, 0.6, 0.3), Tidecaller._foam_material(), spots[15] + Vector3(0, 0.3, 0)))
 	# Version 243, Frostfall: the timber post, a snowball, a frost ring, a brazier with its
 	# warm ring, the ring of cold round the hero and the block of ice.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		var post := MeshInstance3D.new()
 		post.mesh = Props.timber_post()
 		holder.add_child(post)
@@ -384,7 +407,7 @@ static func run(core := false, from := 0) -> bool:
 		Blizzard.warm_up(holder, spots[4]))
 	# The Sandfall Tomb (version 247): a sandfall (its falling-sand shader and the dust where
 	# it lands) and a lotus column.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		var fall := Node3D.new()
 		holder.add_child(fall)
 		fall.position = spots[25] + Vector3(0, 0, -0.6)
@@ -392,7 +415,7 @@ static func run(core := false, from := 0) -> bool:
 		Props._mesh(holder, Props.lotus_column()).position = spots[26] + Vector3(0, 0, -0.6))
 	# The Whispering Library (version 249): a lectern with its flying pages (their shader turns
 	# them) and a bookcase pillar.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		var lect := Node3D.new()
 		holder.add_child(lect)
 		lect.position = spots[27] + Vector3(0, 0, -0.6)
@@ -401,7 +424,7 @@ static func run(core := false, from := 0) -> bool:
 		Props._mesh(holder, Props.bookcase_column()).position = spots[28] + Vector3(0, 0, -0.6))
 	# The Clockwork Foundry (version 250): an iron column with its turning gear collar (the
 	# moving-metal shader) and a piston pumping.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		var col := Node3D.new()
 		holder.add_child(col)
 		col.position = spots[29] + Vector3(0, 0, -0.6)
@@ -412,7 +435,7 @@ static func run(core := false, from := 0) -> bool:
 		Props._add_piston(pis))
 	# The Starfall Abyss (version 255): a broken column floating apart and a standing stone's
 	# floating top (the floating-stone shader), and a brazier of cold star fire.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		var col := Node3D.new()
 		holder.add_child(col)
 		col.position = spots[27] + Vector3(0.6, 0, -0.6)
@@ -425,7 +448,7 @@ static func run(core := false, from := 0) -> bool:
 	# Version 256, each floor its own cover: the Frozen Ossuary's block of clear ice with a
 	# skeleton frozen inside and its frosted urn of skulls (see-through ice); version 262, the
 	# Whispering Library's hourglass (see-through glass).
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		Props._mesh(holder, Props._ice_block()).position = spots[25] + Vector3(0.6, 0, 0.6)
 		Props._mesh(holder, Props._frost_urn()).position = spots[28] + Vector3(0.6, 0, 0.6)
 		Props._mesh(holder, Props._hourglass()).position = spots[29] + Vector3(0.6, 0, 0.6))
@@ -434,7 +457,7 @@ static func run(core := false, from := 0) -> bool:
 	if core: steps.append(func():
 		Props._mesh(holder, Props._skull_pile(true)).position = spots[5] + Vector3(0, 0, -0.6)
 		Props._mesh(holder, Props._skull_pile(false)).position = spots[6] + Vector3(0, 0, -0.6))
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		Props._mesh(holder, Props._mushroom_clump()).position = spots[21]
 		Props._mesh(holder, Props._shelf_fungus()).position = spots[22]
 		Props._glow_pool(holder, 1.0)
@@ -443,51 +466,51 @@ static func run(core := false, from := 0) -> bool:
 		var pod := U.sphere(holder, 0.28, U.mat(Color(1.0, 0.42, 0.82), 0.4, 0.7))
 		pod.position = spots[24] + Vector3(0, 1, 0))
 	# Version 271: the Hush Keeper's circle of letters, sealed, with its curtain of light.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		HushCircle.warm(holder, spots[22] + Vector3(0, 0.035, 0)))
 	# Version 274: the Sand Pharaoh's sand (pouring, and in mounds), sunbeam and scarabs.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		SandMound.warm(holder, spots[21] + Vector3(0, 0, 0.6))
 		SandPharaoh.warm(holder, spots[23] + Vector3(0, 0, 0.6)))
 	# Version 284: the Sandfall Tomb's quicksand pits.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		Quicksand.warm(holder, spots[24] + Vector3(0, 0, 0.6)))
 	# Version 285: the Amethyst Mine's gas vent and cloud.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		MineGas.warm(holder, spots[23] + Vector3(0, 0, 0.6)))
 	# Version 286: the Whispering Library's rolling bookcase on its rails.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		RollingStacks.warm(holder, spots[22] + Vector3(0, 0, 0.6)))
 	# Version 287: the Clockwork Foundry's magnet coil, lit.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		ElectroMagnet.warm(holder, spots[24] + Vector3(0, 0, 0.6)))
 	# Version 288: the Starfall Abyss's loose plate and the void under it.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		FallingPlates.warm(holder, spots[21] + Vector3(0, 0, 0.6)))
 	# Version 290: the Frozen Ossuary's black ice.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		IcePatch.warm(holder, spots[22] + Vector3(0, 0, 0.6)))
 	# Version 291: the Ember Catacomb's fire seam, burning.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		FireSeam.warm(holder, spots[23] + Vector3(0, 0, 0.6)))
 	# Version 292: the Glowcap Grotto's bounce cap.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		BounceCap.warm(holder, spots[24] + Vector3(0, 0, 0.6)))
 	# Version 293: the Drowned Vault's tide.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		TideSurge.warm(holder, spots[25] + Vector3(0, 0, 0.6)))
 	# Version 275: the Crystal Tyrant's spires (standing and cracking), ripple and cart.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		CrystalTyrant.warm(holder, spots[22] + Vector3(0, 0, 0.6)))
 	# Version 276: the Archivist's page wings, a flying book, a footprint of its Retelling
 	# and a burnt stroke of its words.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		Archivist.warm(holder, spots[21] + Vector3(0, 0, 0.6)))
 	# Version 281: the Forgemaster's press, saw blade, ingot, running belt and pendulum.
-	if not core: steps.append(func():
+	if not core: later.append(func():
 		Forgemaster.warm(holder, spots[23] + Vector3(0, 0, 0.6)))
 
-	# Lantern Night, last, and only while it runs (other weeks every phone would wait for looks
+	# Lantern Night, only while it runs (other weeks every phone would wait for looks
 	# it never sees): its two skeletons, the dragon, the paper lanterns and their halos, the
 	# incense smoke, the city below and a rocket's streak. The short warm-up draws them too, since
 	# the phone may have drawn everything else for this build before the event began.
@@ -542,6 +565,10 @@ static func run(core := false, from := 0) -> bool:
 			gift.open_up(Color(1.0, 0.8, 0.3), 2, true)
 			gift.warm())
 
+	steps.append_array(soon)
+	steps.append_array(later)
+	steps.append_array(looks_last)
+
 	# Draw each batch for two frames. Frames, not frame_post_draw: that signal never comes
 	# without a screen (robot test runs).
 	if from > 0:
@@ -549,8 +576,10 @@ static func run(core := false, from := 0) -> bool:
 	# Version 568 (report check of Dec 2): a brand-new player's first launch waits 8 s at
 	# most (new installs saw the title 17-38 s after opening, and some left before it).
 	var budget := 8000 if core and Game.first_run_pending() else BUDGET_MS
+	var took: Array[Vector2i] = []   # (each step's ms and its number)
+	var noted := -1000
 	for n in range(mini(from, steps.size()), steps.size()):
-		# Version 167: never more than 12 s. A phone this slow (or one of Google's test phones,
+		# Version 167: never more than 12 s (9 since Dec 23 2026). A phone this slow (or one of Google's test phones,
 		# drawing in software) would wait up to a minute; whatever is left is prepared the
 		# first time it is drawn instead, with a short pause then, or by the next launch
 		# (version 221: it carries on from this step).
@@ -560,9 +589,15 @@ static func run(core := false, from := 0) -> bool:
 			last_stop = n
 			break
 		Game.loading = "loading %d/%d" % [n + 1, steps.size()]
-		Game.note_spot()   # if a phone dies while loading, the report says at which step
+		var step_ms := Time.get_ticks_msec()
+		if step_ms - noted > 400:
+			# If a phone dies while loading, the report says at which step. (It writes the save, so
+			# a quick phone, drawing several steps in this time, doesn't do it at every one.)
+			noted = step_ms
+			Game.note_spot()
 		var foes_before := foes.size()
 		var looks_before := looks.size()
+		var heroes_before := heroes.size()
 		steps[n].call()
 		# Shots, warnings, fire and pickups land in the room: they mustn't hurt or be collected.
 		for c in _new(room, old_room) + _new(Game.world, old_world):
@@ -573,38 +608,40 @@ static func run(core := false, from := 0) -> bool:
 		bar.progress((n + 1.0) / (steps.size() + 1.0), Time.get_ticks_msec() - started)
 		for i in 2:
 			await tree.process_frame
-		if lean and looks.size() > looks_before:
+		# Dec 23 2026 (run reports: the first loading after an update grew from 5 s to 15 s on a
+		# Galaxy Fold): what a batch needed drawn has been drawn, so its bodies go out of sight.
+		# They used to stay until the end, and by then every frame drew 80 of them. A phone with
+		# little memory lets them go altogether (version 568).
+		if looks.size() > looks_before:
 			for v in looks.slice(looks_before):
-				if is_instance_valid(v):
-					v.queue_free()
+				_drawn(v, lean)
 			looks.resize(looks_before)
-		if lean and foes.size() > foes_before:
+		if foes.size() > foes_before or heroes.size() > heroes_before:
 			var batch := foes.slice(foes_before)
 			for e in batch:
 				if is_instance_valid(e):
 					e.take_damage(1.0, Vector3.ZERO, 0.0)   # (their white hit flash, drawn now)
+					if e._bar:
+						# Half-empty and low enough to be in view (they float above tall skeletons).
+						e._bar.process_mode = Node.PROCESS_MODE_DISABLED
+						e._bar.visible = true
+						e._bar.global_position = e.global_position + Vector3(0, 1.0, 0.5)
+						e._bar._fill.scale = Vector3(0.5, 1, 1)
+			for i in range(heroes_before, heroes.size()):
+				heroes[i].soft_flash = i == 1   # so a boss's softer flash is ready too
+				# Version 217 (review 3 fix #6): and the hero's red rim flash (v216), on the last one
+				# (the only one in the short warm-up), so the first hit in a run never stutters.
+				heroes[i].hero_flash = i == heroes.size() - 1 and i != 1
+				heroes[i].hit()
 			for i in 2:
-				await tree.process_frame
+					await tree.process_frame
 			for e in batch:
-				if is_instance_valid(e):
-					e.queue_free()
+				_drawn(e, lean)
+			for i in range(heroes_before, heroes.size()):
+				_drawn(heroes[i], false)
 			foes.resize(foes_before)
+		took.append(Vector2i(Time.get_ticks_msec() - step_ms, n + 1))
 
-	# Then every character being hit (white flash).
-	for e in foes:
-		e.take_damage(1.0, Vector3.ZERO, 0.0)
-		if e._bar:
-			# Half-empty and low enough to be in view (they float above tall skeletons).
-			e._bar.process_mode = Node.PROCESS_MODE_DISABLED
-			e._bar.visible = true
-			e._bar.global_position = e.global_position + Vector3(0, 1.0, 0.5)
-			e._bar._fill.scale = Vector3(0.5, 1, 1)
-	for i in heroes.size():
-		heroes[i].soft_flash = i == 1   # so a boss's softer flash is ready too
-		# Version 217 (review 3 fix #6): and the hero's red rim flash (v216), on the last one
-		# (the only one in the short warm-up), so the first hit in a run never stutters.
-		heroes[i].hero_flash = i == heroes.size() - 1 and i != 1
-		heroes[i].hit()
 	made += _new(Game.world, old_world).filter(func(c): return not made.has(c))
 	for i in 3:
 		await tree.process_frame
@@ -625,9 +662,24 @@ static func run(core := false, from := 0) -> bool:
 	AudioServer.set_bus_mute(bus, muted)
 	last_ms = Time.get_ticks_msec() - started
 	last_core = core
-	print("[warmup] %d ms%s, graphics %d MB (textures %d MB)" % [last_ms, " (first floor only)" if core else "",
-		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0)])
+	took.sort()
+	took.reverse()
+	last_slow = "" if finished else "stopped at %d of %d, " % [last_stop, steps.size()]
+	last_slow += "slowest steps " + ", ".join(took.slice(0, 3).map(func(t: Vector2i): return "%d: %d ms" % [t.y, t.x]))
+	print("[warmup] %d ms%s, graphics %d MB (textures %d MB), %s" % [last_ms, " (first floor only)" if core else "",
+		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0), last_slow])
 	return finished
+
+
+## A warmed body that has been drawn: out of sight for the rest of the warm-up (or gone).
+static func _drawn(n: Node3D, gone: bool) -> void:
+	if not is_instance_valid(n):
+		return
+	if gone:
+		n.queue_free()
+	else:
+		n.visible = false
+		n.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## What was added under `parent` since the warm-up began (only that is removed afterwards).

@@ -170,6 +170,7 @@ func _init() -> void:
 	_haul = HaulShelf.new()
 	col.add_child(_haul)
 	MenuBackdrop.of(self).show_off([_art, _look], Vector2(0.5, 0.5), 0.8, 0.82)
+	resized.connect(func() -> void: _refit_offer.call_deferred())
 	_rarity = Hud.label("", 34, Color.WHITE)
 	col.add_child(_rarity)
 	_prize = Hud.label("", 28, Hud.GOLD)
@@ -456,9 +457,8 @@ func show_offer(o: Dictionary) -> void:
 	_pity.text = ""
 	# (v721: in the wide page's side column "THE BONE / EMPEROR" left a word alone; its words
 	# are a size smaller there, two lines, not three)
-	_rarity.text = Hud.no_widow(str(o.name).to_upper()) if _split_on else str(o.name).to_upper()
 	_rarity.label_settings.font_color = (Legends.GOLD if legend else BAZAAR).lightened(0.3)
-	_prize.label_settings.font_size = 20 if _split_on else 22
+	_offer_words()
 	_odds.visible = false   # (v388: the Bone Drop's odds never stay open over a look on sale)
 	_odds_dim.visible = false
 	var slot := str(Legends.def(str(o.look[1])).get("slot", "")) if legend and o.look.size() >= 2 else ""
@@ -469,8 +469,7 @@ func show_offer(o: Dictionary) -> void:
 	# on nobody).
 	_look.show_back = slot == "wings" and not seated
 	_look.front_turn = 1.0 if slot == "grand" and not seated else 0.0
-	if _split_on:   # (v721: the wide stage shows the whole wingspan; the edges fade, so a little more round any look)
-		_look.min_half_w = 1.5 if slot == "wings" or slot == "pet" else 1.15
+	_offer_room(slot)
 	if not legend and o.look.size() >= 1 and str(o.look[0]) == "hold":
 		# (v439, 12-critic review fix 9: a weapon for sale pointed straight at the camera,
 		# a huge flat blade; the hero turns so it is seen side-on in their hand)
@@ -505,6 +504,33 @@ func show_offer(o: Dictionary) -> void:
 	_show_later(false)
 	_odds_btn.visible = false
 	Sfx.play("click")
+
+
+## The look's name and words, for the page as it stands (wide or tall).
+func _offer_words() -> void:
+	var nm := str(_offer.get("name", "")).to_upper()
+	_rarity.text = Hud.no_widow(nm) if _split_on else nm
+	_prize.label_settings.font_size = 20 if _split_on else 22
+
+
+## (v721: the wide stage shows the whole wingspan; the edges fade, so a little more round any look)
+func _offer_room(slot: String) -> void:
+	if _split_on:
+		_look.min_half_w = 1.5 if slot == "wings" or slot == "pet" else 1.15
+
+
+## (Dec 23 2026: a Fold closed while a look on sale was open kept the wide page, and its name,
+## price and BUY ran off the narrow screen) The page follows the screen when its shape changes.
+func _refit_offer() -> void:
+	if not visible or _offer.is_empty() or _feat_mode:
+		return
+	var was := _split_on
+	_offer_layout(true)
+	if _split_on == was:
+		return
+	_offer_words()
+	var look: Array = _offer.get("look", [])
+	_offer_room(str(Legends.def(str(look[1])).get("slot", "")) if _offer.get("legend", false) and look.size() >= 2 else "")
 
 
 func _offer_buttons() -> void:
@@ -589,6 +615,10 @@ const PRIZE_W := 410.0
 ## phone column; compose each wide screen as a stage plus a panel"): on a wide phone a look on
 ## sale stands on a big stage on the left, its name, words, price and buttons beside it.
 const SPLIT_STAGE := 0.5
+## (Dec 23 2026: the ring and the Crypt Raven's wing faded out at the stage's edge) On the wide
+## page the picture runs on this share of the stage's width past each side of it.
+const LOOK_PAST := 0.35
+var _look_box: Control   # the stage's place on the wide page, the picture in it
 var _split: HBoxContainer
 var _side: VBoxContainer
 var _split_on := false
@@ -606,6 +636,8 @@ func _side_w() -> float:
 func _offer_layout(on: bool) -> void:
 	on = on and Hud.is_wide(self)
 	if on == _split_on:
+		if on:
+			_size_split()
 		return
 	_split_on = on
 	var moving: Array[Control] = [_rarity, _prize, _save_bar.get_parent() as Control, _wear.get_parent() as Control, _action.get_parent() as Control]
@@ -621,22 +653,22 @@ func _offer_layout(on: bool) -> void:
 			_side.add_theme_constant_override("separation", 14)
 			_split.add_child(_side)
 			# (the picture drawn at the stage's own tall shape: the hero as tall as it is)
-			_look.resized.connect(func() -> void:
-				if _split_on and _look.size.x > 40.0 and _look.size.y > 40.0:
-					_look.fit_to(_look.size))
+			_look_box = Control.new()
+			_look_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_look_box.resized.connect(_fit_look_box)
+			_split.add_child(_look_box)
+			_split.move_child(_look_box, 0)
+			MenuBackdrop.of(self).show_off([_art, _look_box, _look], Vector2(0.5, 0.5), 0.8, 0.82)
 		_col.add_child(_split)
 		_col.move_child(_split, _look.get_index())
-		_look.reparent(_split, false)
-		_split.move_child(_look, 0)
+		_look.reparent(_look_box, false)
 		for c in moving:
 			c.reparent(_side, false)
-		var sw := _side_w()
-		_side.custom_minimum_size.x = sw
-		_look.custom_minimum_size.x = floorf((size.x - 40.0) * SPLIT_STAGE)
-		_prize.custom_minimum_size.x = _prize_w()
-		_save_bar.custom_minimum_size.x = minf(420.0, sw - 6.0)
-		_wear.custom_minimum_size.x = minf(340.0, sw - 6.0)
+		_look.custom_minimum_size = Vector2.ZERO
+		_look_box.custom_minimum_size.y = LOOK_TALL
+		_size_split()
 		_look.min_half_w = 0.95
+		_fit_look_box()
 	else:
 		var at := _split.get_index()
 		_look.reparent(_col, false)
@@ -647,12 +679,37 @@ func _offer_layout(on: bool) -> void:
 			at += 1
 			_col.move_child(c, at)
 		_col.remove_child(_split)
-		_look.custom_minimum_size.x = 440.0
+		_look.seen_w = 0.0
+		_clip.position = Vector2(4, 6)
+		_look.custom_minimum_size = Vector2(440, LOOK_TALL)
 		_prize.custom_minimum_size.x = PRIZE_W
 		_save_bar.custom_minimum_size.x = 420.0
 		_wear.custom_minimum_size.x = 340.0
 		_look.min_half_w = 0.0
 		_look.fit_to(Vector2(320, 320))
+
+## The wide page's two halves, as wide as the screen is now.
+func _size_split() -> void:
+	var sw := _side_w()
+	_side.custom_minimum_size.x = sw
+	_look_box.custom_minimum_size.x = floorf((size.x - 40.0) * SPLIT_STAGE)
+	_prize.custom_minimum_size.x = _prize_w()
+	_save_bar.custom_minimum_size.x = minf(420.0, sw - 6.0)
+	_wear.custom_minimum_size.x = minf(340.0, sw - 6.0)
+
+
+## The wide page's picture, laid over its place and past both sides of it.
+func _fit_look_box() -> void:
+	var sz := _look_box.size
+	if not _split_on or sz.x < 40.0 or sz.y < 40.0:
+		return
+	var past := roundf(sz.x * LOOK_PAST)
+	_look.position = Vector2(-past, 0.0)
+	_look.size = Vector2(sz.x + past * 2.0, sz.y)
+	_look.seen_w = sz.x
+	_look.fit_to(_look.size)
+	_clip.position = Vector2(past + 4.0, 6.0)   # (its film stays in the stage's own corner)
+
 
 ## (v610) The dark plate under the words of a look on sale (false takes it off).
 func _prize_plate(on: bool) -> void:
@@ -749,7 +806,7 @@ func _seal_moment(coins_left: int) -> void:
 	Hud.full(_seal)
 	add_child(_seal)
 	move_child(_seal, get_child_count() - 1)
-	var lr := _look.get_global_rect()
+	var lr := (_look_box as Control if _split_on else _look as Control).get_global_rect()
 	_seal.centre = lr.get_center() - get_global_rect().position + Vector2(0, lr.size.y * 0.04)
 	_seal.radius = minf(lr.size.x, lr.size.y) * 0.3
 	_seal.purse_at = _purse_icon.get_global_rect().get_center() - get_global_rect().position
@@ -2167,8 +2224,9 @@ func _fit_look() -> void:
 		var need := _col.get_combined_minimum_size().y - _look.custom_minimum_size.y + LOOK_TALL
 		if need > room:
 			want = maxf(LOOK_SHORT, LOOK_TALL - (need - room))
-	if absf(_look.custom_minimum_size.y - want) > 1.0:
-		_look.custom_minimum_size.y = want
+	var stage: Control = _look_box if _split_on else _look
+	if absf(stage.custom_minimum_size.y - want) > 1.0:
+		stage.custom_minimum_size.y = want
 
 
 func _stage_light(delta: float) -> void:

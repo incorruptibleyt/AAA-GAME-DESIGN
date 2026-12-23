@@ -48,9 +48,10 @@ static func _walk(n: Node) -> void:
 		_walk(c)
 
 
-static func _fix(n: Node) -> void:
-	if not is_instance_valid(n):
+static func _fix(ref) -> void:   # (untyped: a label freed before the deferred call came in was an engine error)
+	if not is_instance_valid(ref):
 		return
+	var n: Node = ref
 	if n is Label:
 		var l := n as Label
 		if l.has_meta("fit_top"):
