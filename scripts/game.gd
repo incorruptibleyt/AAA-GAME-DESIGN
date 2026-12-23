@@ -1258,10 +1258,10 @@ func _setup() -> void:
 	hud.curses_pressed.connect(_open_curses)
 	hud.curse_toggled.connect(_toggle_curse)
 	hud.title_pressed.connect(_end_to_title)
-	hud.relic_chosen.connect(_on_relic_chosen)   # build 961
+	hud.relic_chosen.connect(_on_relic_chosen)   # build 962
 	hud.relic_picked.connect(_pick_relic)
 	hud.pass_dive.connect(_start_dive)   # version 280: the Free Dive
-	hud.continue_pressed.connect(func(): _tavern_go("play", _continue_run))   # (down the stairs first)
+	hud.continue_pressed.connect(_on_continue_pressed)
 	hud.start_floor_pressed.connect(cycle_start_floor)   # version 309
 	hud.modes_pressed.connect(func(): _tavern_go("modes", func(): hud.show_modes(true)))   # (Dec 21: the Bone Tavern's Modes door)
 	hud.title_world_tapped.connect(_tavern_tapped)
@@ -1313,7 +1313,7 @@ func _setup() -> void:
 		if bool(cfg.get_value("stats", "first_run_done", false)):
 			Drops.add(cfg)
 	_welcome_back(cfg)
-	# Build 961: a player from before the relics finds the first one waiting (shown at PLAY).
+	# Build 962: a player from before the relics finds the first one waiting (shown at PLAY).
 	if bool(cfg.get_value("stats", "first_run_done", false)) and Relics.start(cfg, maxi(roundi(record(cfg, "runs")),
 			maxi(int(cfg.get_value("stats", "wins", 0)), int(cfg.get_value("stats", "best_floor", 0)) - 1))):
 		_relic_due = Relics.def(Relics.worn(cfg))
@@ -5460,6 +5460,10 @@ func title_track() -> String:
 
 
 func _start_run() -> void:
+	# (build 962) A relic that is still to be shown comes first, whichever mode was picked; the
+	# race has its own countdown and is fought without one.
+	if state == State.TITLE and not _race_requested and _relic_first(_start_run, false):
+		return
 	Floors.lobby = false
 	race = _race_requested and _race != null and not first_run_pending()
 	_race_requested = false
@@ -5922,7 +5926,7 @@ func run_report(result: String, was_first := false) -> String:
 			bl.append(u.title + ("" if _taken[id] == 1 else " x%d" % _taken[id]))
 	lines.append("Blessings: " + (", ".join(bl) if bl else "none"))
 	if _rep.get("relic", "") != "":
-		lines.append("Relic: " + str(_rep.relic))   # (build 961)
+		lines.append("Relic: " + str(_rep.relic))   # (build 962)
 	if _rep.get("form", "") != "":
 		lines.append("Final form: " + str(_rep.form))   # (Dec 23 2026: how often they come, and when)
 	var arm := []
@@ -7904,7 +7908,14 @@ func _save_needs_pass(s: Dictionary) -> bool:
 	return false
 
 
-## CONTINUE on the title screen: back into the saved run, at the start of its room.
+## CONTINUE on the title screen.
+func _on_continue_pressed() -> void:
+	if state == State.TITLE and _relic_first(_on_continue_pressed, false):
+		return
+	_tavern_go("play", _continue_run)   # (down the stairs first)
+
+
+## Back into the saved run, at the start of its room.
 func _continue_run() -> void:
 	var s := RunSave.read()
 	if s.is_empty() or state != State.TITLE:
@@ -9399,7 +9410,7 @@ func _win() -> void:
 		Telemetry.step("dive_won")
 	_quick_done = quick
 	_loop_choice = not daily and event == "" and not _side_run() and not _free_end and Loops.loop_end(floor_num)
-	# (build 961) A run counts toward the next relic when its first boss falls, or in the other
+	# (build 962) A run counts toward the next relic when its first boss falls, or in the other
 	# modes when it is done; a run that never got there counts at its death (on_hero_died).
 	if not duel and not (rush and not _rush_done) and not (daily and not _daily_done) and (event == "" or _event_done):
 		_count_relic_run(was_first)
@@ -10838,7 +10849,7 @@ func _ask_reports() -> void:
 		return
 	await get_tree().create_timer(1.6, true, false, true).timeout
 	while (hud.relic_won_visible() or not _relic_due.is_empty()) and state in [State.DEAD, State.VICTORY]:
-		await get_tree().create_timer(0.4, true, false, true).timeout   # (build 961: a new relic first)
+		await get_tree().create_timer(0.4, true, false, true).timeout   # (build 962: a new relic first)
 	if state in [State.DEAD, State.VICTORY] and not hud.armory_visible() and not hud.pass_visible() and not hud.heroes_visible() \
 			and not hud.drops_visible() and not _load_save().has_section_key("settings", "reports"):
 		hud.show_reports_ask(true)
@@ -11358,7 +11369,7 @@ func _open_feats(for_hero := "") -> void:
 	hud.open_feats(cfg, id if id != "" else str(cfg.get_value("heroes", "selected", "rogue")))
 
 
-# ---------------------------------------------------------------- the relics (build 961)
+# ---------------------------------------------------------------- the relics (build 962)
 
 var _relic_due := {}            # won, and not shown yet
 var _relic_then := Callable()   # what goes on once it was shown
@@ -12916,7 +12927,7 @@ func next_goal() -> String:
 	# while falling on floor 1 over and over (version 150).
 	if beaten < 1 and roundi(record(cfg, "runs")) < 3:
 		return "NEXT: beat the floor 1 boss"
-	# Build 961: a relic that is one run away comes first (it takes turns with the shop's line).
+	# Build 962: a relic that is one run away comes first (it takes turns with the shop's line).
 	if Relics.left(cfg) == 1 and (cheapest.is_empty() or coins < int(cheapest.cost) or roundi(record(cfg, "runs")) % 2 == 0):
 		return "NEXT: finish 1 run to win a relic"
 	if not cheapest.is_empty() and coins >= int(cheapest.cost):

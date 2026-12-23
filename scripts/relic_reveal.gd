@@ -1,6 +1,6 @@
 class_name RelicReveal
 extends ColorRect
-## Build 961: the moment a finished run wins a relic (relics.gd). Its dark shape shakes over the
+## Build 962: the moment a finished run wins a relic (relics.gd). Its dark shape shakes over the
 ## end screen, bursts into light, and there it is, with its name in gold and one big button that
 ## takes it straight into the next run.
 

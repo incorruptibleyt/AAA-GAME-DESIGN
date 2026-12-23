@@ -3580,7 +3580,7 @@ func book_at(cam: Camera3D, pos: Vector2) -> bool:
 	return Rect2(minf(a.x, b.x) - half, b.y, absf(a.x - b.x) + half * 2.0, a.y - b.y).grow(5.0).has_point(pos)
 
 
-# ---------------------------------------------------------------- the relics' stand (build 961)
+# ---------------------------------------------------------------- the relics' stand (build 962)
 
 ## A bone stand with a cushion at the front of the room on the right, across from the book: the
 ## relic the hero carries lies on it (relics.gd). A tap opens the relic screen.

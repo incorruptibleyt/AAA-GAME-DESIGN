@@ -1,5 +1,5 @@
 class_name Relics
-## The twelve relics (build 961, Jesse Dec 23 2026: "what would make the game addictive", pick
+## The twelve relics (build 962, Jesse Dec 23 2026: "what would make the game addictive", pick
 ## "All three, in that order", part 3: most of the first 20 runs win something to fight with).
 ## A hero carries one relic into a run and it fights beside them (relic_fight.gd). They are won
 ## one after another by finishing runs, win or lose; the one just won is carried at once, so the
@@ -7,7 +7,7 @@ class_name Relics
 ## (relic_screen.gd) from the stand in the tavern.
 ##
 ## "at" is how many finished runs win it (the tutorial counts as the first). A player from
-## before build 961 gets the first at once and then one for every run finished.
+## before build 962 gets the first at once and then one for every run finished.
 
 const LIST := [
 	{"id": "hound", "at": 1, "col": Color(0.36, 0.78, 1.0), "title": "Grave Hound", "text": "A bone hound hunts at your side and bites"},

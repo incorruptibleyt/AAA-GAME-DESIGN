@@ -520,7 +520,7 @@ func _skip_first_run() -> void:
 var _quit_played := false
 
 
-## A relic won (build 961): a picture of it, then its big button, or LATER with `reliclater`.
+## A relic won (build 962): a picture of it, then its big button, or LATER with `reliclater`.
 func _shot_relic() -> void:
 	var go := not "reliclater" in OS.get_cmdline_user_args()
 	print("[autoplay] relic shown: %s, %s, note '%s', state %s" % [Game.hud._relic_won._name.text, Game.hud._relic_won._go.text, Game.hud._relic_won._note.text, Game.State.keys()[Game.state]])

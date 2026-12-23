@@ -1,6 +1,6 @@
 class_name RelicScreen
 extends ColorRect
-## Build 961: the relics (relics.gd), from their stand in the tavern. The one carried is shown big
+## Build 962: the relics (relics.gd), from their stand in the tavern. The one carried is shown big
 ## at the top; below, all twelve: a tap on one that is won carries it from the next run on, a tap
 ## on a dark one tells how many more runs win it.
 

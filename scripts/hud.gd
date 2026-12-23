@@ -77,7 +77,7 @@ signal daily_pressed
 signal curses_pressed
 signal curse_toggled(id: String)
 signal title_pressed
-signal relic_chosen(go: bool)   # build 961: the relic just won was seen (true: straight into the next run)
+signal relic_chosen(go: bool)   # build 962: the relic just won was seen (true: straight into the next run)
 signal relic_picked(id: String)
 signal daily_start
 signal continue_pressed
@@ -12653,7 +12653,7 @@ func close_form_book() -> void:
 	_form_book.close()
 
 
-## The relics (build 961): their screen, from the stand in the tavern, and the moment one is won.
+## The relics (build 962): their screen, from the stand in the tavern, and the moment one is won.
 func open_relics(cfg: ConfigFile) -> void:
 	_relics.open_for(cfg)
 

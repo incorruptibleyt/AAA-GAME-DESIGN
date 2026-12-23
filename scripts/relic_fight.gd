@@ -1,7 +1,7 @@
 class_name RelicFight
 extends FormAttack
 ## How the twelve relics fight beside the hero (relics.gd says what they are and how they are
-## won; build 961). One of these sits under a hero who carries a relic: Hero._process ticks it,
+## won; build 962). One of these sits under a hero who carries a relic: Hero._process ticks it,
 ## Hero.spark_from tells it of every hit the hero lands, Game of every foe that falls, and the
 ## hero's dash and each new room are told to it as well.
 ##

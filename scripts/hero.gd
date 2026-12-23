@@ -277,7 +277,7 @@ var _shadow: ShadowStep
 ## a saved run brings it back too.
 var form: FormAttack
 var _form_perks := 0
-## Build 961: the relic carried this run ("" for none; relics.gd), and it at work
+## Build 962: the relic carried this run ("" for none; relics.gd), and it at work
 ## (relic_fight.gd). The id is in the saved run, so CONTINUE brings it back.
 var relic := ""
 var relic_fight: RelicFight
