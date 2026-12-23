@@ -112,7 +112,12 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-20d"
+## Build 947 (engine/README.md): once the game has loaded, our engine throws away its working
+## notes on the scripts, so a script first loaded in the middle of a run would make it read
+## that script's neighbours all over again. These are only ever fetched by load(): they are
+## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
+const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd")]
+const BUILD := "2026-12-20e"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}

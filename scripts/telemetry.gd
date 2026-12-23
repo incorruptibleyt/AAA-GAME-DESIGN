@@ -88,6 +88,9 @@ func _ready() -> void:
 	if not active():
 		if "autoplay" in OS.get_cmdline_user_args():
 			_steps_begin()   # (printed, not sent: lets the robot check the steps)
+			var why := exit_reason()   # (the pretend phone checks that Android answers)
+			if why != "":
+				print("[telemetry] " + why.strip_edges())
 		return
 	var catcher := ErrorCatcher.new()
 	catcher.owner = self

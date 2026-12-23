@@ -20,6 +20,10 @@ while :; do
   echo "$tag t=$t $rss | $line" | tee -a "$out/memory.txt"
   n=$((n+1)); [ $((n % 4)) = 1 ] && adb exec-out screencap -p > "$out/${tag}_$(printf %03d $t).png"
 done
+# Then the game is closed the hard way and opened again: does it hear why from Android?
+adb shell am force-stop "$pkg"; sleep 2
+adb shell am start -W -n "$act" > /dev/null; sleep 60
 adb logcat -d > "$out/$tag.logcat.txt"
+grep -h "Android says" "$out/$tag.logcat.txt" | tail -n 2 | tee -a "$out/memory.txt"
 grep -iE "godot|FATAL|crash|signal|lowmemory|am_kill|am_crash" "$out/$tag.logcat.txt" | grep -vE "GodotFragment|onResume" | cut -c1-260 | tail -n 150 > "$out/$tag.game.txt"
 adb shell am force-stop "$pkg"
