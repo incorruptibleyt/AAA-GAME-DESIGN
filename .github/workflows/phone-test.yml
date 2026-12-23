@@ -1,7 +1,8 @@
 # Plays the newest test app on a pretend Android phone (3.5 GB of memory, 720x1612, like the
-# Nokia G310) with the robot, once with Godot's own engine and once with ours, and posts the
-# memory notes and pictures on the "phone-test" release. Runs when this file or
-# engine/phone_test/ changes.
+# Nokia G310) with the robot, and posts the memory notes, pictures and logs on the "phone-test"
+# release. Runs when this file or engine/phone_test/ changes; engine/phone_test/args.txt is
+# what the robot does. It has no graphics chip (about 1 frame a second): good for memory,
+# crashes and looks, not for speed.
 
 name: Phone test
 
@@ -25,8 +26,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [plain, ours]                            # Godot's own, and the one with our change
-        gpu: [swiftshader_indirect, swangle_indirect]    # two ways to draw without a graphics chip
+        engine: [ours]               # add "plain" to compare with Godot's own engine
+        gpu: [swangle_indirect]      # (swiftshader_indirect can't draw Godot's shaders: white pictures)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,7 +78,7 @@ jobs:
           disk-size: 6000M
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -skin 720x1612
           disable-animations: true
-          script: bash engine/phone_test/run.sh ${{ matrix.engine }} 420
+          script: bash engine/phone_test/run.sh ${{ matrix.engine }} 480
 
       - name: Post what happened
         if: always()
