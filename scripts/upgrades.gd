@@ -26,6 +26,7 @@ const RARITIES := {
 	"rare": {"name": "RARE", "color": Color(0.35, 0.62, 1.0), "weight": 30},
 	"epic": {"name": "EPIC", "color": Color(0.78, 0.42, 1.0), "weight": 10},
 	"synergy": {"name": "SYNERGY", "color": Color(1.0, 0.78, 0.25), "weight": 0},
+	"form": {"name": "FINAL FORM", "color": Color(1.0, 0.55, 0.16), "weight": 0},   # (final_forms.gd: never a card)
 }
 
 const LIST := [
@@ -180,7 +181,7 @@ static func rares_left(taken: Dictionary) -> int:
 
 
 static func get_def(id: String) -> Dictionary:
-	for u in LIST + SYNERGIES + ENDLESS:
+	for u in LIST + SYNERGIES + ENDLESS + FinalForms.LIST:
 		if u.id == id:
 			return u
 	return {}
@@ -242,7 +243,7 @@ static var _by_id := {}
 
 static func num(id: String, i := 0) -> float:
 	if _by_id.is_empty():
-		for u in LIST + SYNERGIES + ENDLESS:
+		for u in LIST + SYNERGIES + ENDLESS + FinalForms.LIST:
 			_by_id[u.id] = u
 	var n: Array = (_by_id.get(id, {}) as Dictionary).get("n", [])
 	if i >= n.size():
@@ -269,7 +270,7 @@ static func badge_words(u: Dictionary) -> String:
 
 ## The colour a card's title uses.
 static func color(u: Dictionary) -> Color:
-	return FAMILIES[u.family].color
+	return u.col if u.has("col") else FAMILIES[u.family].color   # (a Final Form has its own)
 
 
 static func apply(id: String, h: Hero) -> void:
@@ -418,7 +419,7 @@ static func roll(taken: Dictionary, count := 3, finish_synergy := false, family 
 			var same := pool.filter(func(x): return x.family == family)
 			if not same.is_empty():
 				from = same
-		var u := _weighted(from, rng, pact)
+		var u := _weighted(from, rng, pact, taken if rng == null else {})
 		out.append(u)
 		pool.erase(u)
 		if u.has("pact"):
@@ -476,15 +477,21 @@ static func _weight(u: Dictionary, pact: Array) -> int:
 
 
 ## One blessing from `pool`, rarer ones less likely (and, with a Pact, its family twice as likely).
-static func _weighted(pool: Array, rng: RandomNumberGenerator = null, pact: Array = []) -> Dictionary:
+## In free play (`taken` given) the halves of the hero's Final Forms come up a little more often.
+static func _weighted(pool: Array, rng: RandomNumberGenerator = null, pact: Array = [], taken := {}) -> Dictionary:
 	var total := 0
+	var each: Array[int] = []
 	for u in pool:
-		total += _weight(u, pact)
+		var w := _weight(u, pact)
+		if not taken.is_empty():
+			w = int(w * FinalForms.lean(u, taken))
+		each.append(w)
+		total += w
 	var r := (rng.randi() if rng else randi()) % maxi(1, total)
-	for u in pool:
-		r -= _weight(u, pact)
+	for i in pool.size():
+		r -= each[i]
 		if r < 0:
-			return u
+			return pool[i]
 	return pool[0]
 
 

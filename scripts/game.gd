@@ -117,8 +117,8 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## notes on the scripts, so a script first loaded in the middle of a run would make it read
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
-const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd")]
-const BUILD := "2026-12-20p"
+const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd")]
+const BUILD := "2026-12-20q"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1162,6 +1162,7 @@ func _setup() -> void:
 	add_child(preload("res://scripts/world_marks.gd").new())   # (v440: elite names, bars and numbers, flat over the world)
 	add_child(preload("res://scripts/hero_clear.gd").new())   # (v442: skeletons in front of the hero turn see-through)
 	hud.card_picked.connect(_on_card_picked)
+	hud.form_done.connect(_on_form_done)
 	hud.reroll_pressed.connect(_on_reroll)
 	hud.door_picked.connect(_on_door_picked)
 	hud.special_pressed.connect(func(): if hero: hero.use_special())
@@ -1809,6 +1810,9 @@ func _notification(what: int) -> void:
 		if hud.feats_visible():
 			hud.close_feats()
 			return
+		if hud.form_book_visible():
+			hud.close_form_book()
+			return
 		if hud.style_visible():
 			hud.close_style()
 			return
@@ -1857,7 +1861,10 @@ func _notification(what: int) -> void:
 				_resume()
 			State.UPGRADE:
 				# Version 211 (Tweaks report #4): Back on the blessing cards or the doors did nothing.
-				hud.tip("Pick a door to go on" if hud.doors_visible() else "Pick a card to go on", 1.5)
+				if hud.form_visible():
+					hud.form_next()
+				else:
+					hud.tip("Pick a door to go on" if hud.doors_visible() else "Pick a card to go on", 1.5)
 			State.DEAD, State.VICTORY:
 				_end_to_title()
 			State.TITLE:
@@ -2563,6 +2570,7 @@ func _tavern_update() -> void:
 		_tavern.turn_bubbles(cam)
 	if cam != null and state == State.TITLE and _view_k <= 0.0 and _tavern_view == "":
 		_tavern.place_props(cam, hud.title_props(), hud.title_hatch())
+		_tavern.place_book(cam, hud.title_name_rect())
 		if not _tavern_walking:
 			_tavern.frame_guests(cam)
 		_tavern.set_door_tags({"heroes": hud.title_door_tag("heroes"), "armory": hud.title_door_tag("armory"), "modes": hud.title_door_tag("modes")})
@@ -2874,6 +2882,9 @@ func _tavern_tapped(pos: Vector2) -> void:
 		_tavern_look(th)
 		return
 	hud.end_title_note()
+	if _tavern.book_at(cam, pos):
+		_open_form_book()
+		return
 	if _tavern.keeper_at(cam, pos):
 		_tavern_look("keeper")
 		return
@@ -5888,6 +5899,8 @@ func run_report(result: String, was_first := false) -> String:
 		if not u.is_empty():
 			bl.append(u.title + ("" if _taken[id] == 1 else " x%d" % _taken[id]))
 	lines.append("Blessings: " + (", ".join(bl) if bl else "none"))
+	if _rep.get("form", "") != "":
+		lines.append("Final form: " + str(_rep.form))   # (Dec 23 2026: how often they come, and when)
 	var arm := []
 	for u in Armory.LIST:
 		var lv := Armory.level(cfg, u.id)
@@ -5968,6 +5981,7 @@ func _reset_run_stats() -> void:
 	_feats_run.clear()
 	_chain_shown = false
 	var fcfg := _load_save()
+	FinalForms.read(fcfg)
 	for f: Dictionary in Feats.LIST:
 		if Feats.done(fcfg, f.id):
 			_feats_got[f.id] = true
@@ -6715,6 +6729,7 @@ func _rush_next() -> void:
 	var gift := _free_blessing()
 	hud.tip("BOSS %d OF %d  ·  %s  ·  %s\n%s" % [_rush_beaten + 1, _rush_order.size(), BossRush.boss_name(floor_num).to_upper(), BossRush.clock(_run_time),
 		("New blessing: " + gift) if gift != "" else "Keep going!"], 3.0, 0.6)
+	_form_as_room_opens()   # (this gift may be a form's other half)
 
 
 ## One more blessing, picked and put on by itself (Boss Rush, Quick Play's waves). Its title.
@@ -6726,6 +6741,13 @@ func _free_blessing() -> String:
 	var u: Dictionary = g[0]
 	_taken[u.id] = _taken.get(u.id, 0) + 1
 	Upgrades.apply(u.id, hero)
+	if quick:   # (Quick Play's waves never stop: the form comes without its screen; Boss Rush's next room shows it)
+		var f := _take_form()
+		if not f.is_empty():
+			Fx.magic(hero.center(), Upgrades.color(f), 40)
+			Fx.shockwave(hero.global_position, Upgrades.color(f), 5.0, 0.6)
+			Sfx.play("boom", 0.7, 0.9)
+			hud.banner.call_deferred("FINAL FORM: %s!" % str(f.title).to_upper(), Upgrades.color(f))
 	return Upgrades.title_of(u)
 
 
@@ -7550,6 +7572,7 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 	# right over the first wave; the hero still speaks on the title.)
 	if Doors.room_tip(_door) != "" and _door_tip_left(str(_door.get("kind", ""))):
 		hud.tip(Doors.room_tip(_door), 3.5, 1.4)
+	_form_as_room_opens()
 	if first_run:
 		hud.show_hint(("Drag to move. Lift to %s." % Heroes.verb(hero.hero_id)) if index == 0 else "")
 		if index == 0:
@@ -8793,6 +8816,11 @@ func _room_cleared() -> void:
 	_choices = Upgrades.roll_first(_taken) if step == 1 else Upgrades.roll(_taken, 2 if curses.has("narrow") else 3, step == 4, _pick_family, _pick_better, _pick_rng)
 	var lv_line := _mastery_callout
 	_mastery_callout = ""
+	# Build 960: the first half of a Final Form says what it is half of.
+	if lv_line == "" and not first_run and not taught("form_half") and _choices.any(func(c): return not FinalForms.half_of(c, _taken).is_empty()):
+		mark_taught("form_half")
+		lv_line = "½ FINAL FORM: find its other half and your attack transforms!"
+		print("[teach] " + lv_line)
 	# Version 170: the first gold card says what a synergy is.
 	if lv_line == "" and not first_run and not taught("synergy") and _choices.any(func(c): return str(c.get("rarity", "")) == "synergy"):
 		mark_taught("synergy")
@@ -8840,12 +8868,80 @@ func _on_card_picked(i: int) -> void:
 	_pick_better = false
 	_picked = u
 	Sfx.play("upgrade")
+	# Build 960: two blessings that make a Final Form: it is shown off first.
+	var form := _take_form()
+	if not form.is_empty():
+		_picked = form
+		_form_then = _after_pick
+		hud.show_form(form, _form_first, FinalForms.found_now())
+		return
+	_after_pick()
+
+
+## Build 960: the Final Form that this run's blessings have just made (final_forms.gd), put on
+## the hero and noted in the save, or {}. The first time each is found pays coins.
+var _form_first := false
+var _form_then := Callable()   # what the tap on the reveal goes on with
+
+func _take_form() -> Dictionary:
+	var f := FinalForms.ready(_taken)
+	if f.is_empty() or bench:
+		return {}
+	_taken[f.id] = 1
+	Upgrades.apply(f.id, hero)
+	hero.grow_form()
+	var cfg := _load_save()
+	_form_first = FinalForms.note(cfg, f.id)
+	write_save(cfg)
+	if _form_first:
+		add_coins(FinalForms.PRIZE)
+		_save_coins()
+	if not _rep.is_empty():
+		_rep["form"] = "%s (F%dR%d%s)" % [f.title, floor_num, _room_index + 1, ", first time" if _form_first else ""]
+	print("[run] final form: %s%s, %d found" % [f.id, " (new)" if _form_first else "", FinalForms.found_now()])
+	return f
+
+
+## A form that blessings given without a card have made (a deeper start's, the Daily's or the
+## Weekly's gifts, Boss Rush): shown off as its room opens, before anyone reaches the hero.
+func _form_as_room_opens() -> void:
+	if FinalForms.ready(_taken).is_empty():
+		return
+	FinalForms.fetch(FinalForms.ready(_taken).id)
+	var serial := _room_serial
+	await get_tree().create_timer(0.5, false).timeout
+	var tries := 0
+	while state != State.PLAYING and serial == _room_serial and tries < 60:   # (a boss still walking in)
+		tries += 1
+		await get_tree().create_timer(0.25, false).timeout
+	if state != State.PLAYING or serial != _room_serial or hero == null or hero.dead:
+		return
+	var f := _take_form()
+	if f.is_empty():
+		return
+	_set_state(State.UPGRADE)
+	get_tree().paused = true
+	_form_then = func():
+		get_tree().paused = false
+		_set_state(State.PLAYING)
+		Fx.magic(hero.center(), Upgrades.color(f), 30)
+	hud.show_form(f, _form_first, FinalForms.found_now())
+
+
+func _on_form_done() -> void:
+	var then := _form_then
+	_form_then = Callable()
+	if state == State.UPGRADE and then.is_valid():
+		then.call()
+
+
+func _after_pick() -> void:
 	# Version 242: a won Dark Room gives a second pick straight after the first.
 	if _extra_pick:
 		_extra_pick = false
 		_choices = Upgrades.roll(_taken, 2 if curses.has("narrow") else 3, false, "", false, _pick_rng)
 		if not _choices.is_empty():
-			print("[run] dark room: second pick after %s" % u.id)
+			print("[run] dark room: second pick after %s" % _picked.id)
 			hud.show_cards(_choices, rerolls, true, "DARK ROOM: pick one more blessing!", _taken)
 			return
 	# Then two doors to the next room (still paused), except in the first run.
@@ -11212,6 +11308,18 @@ func _open_feats(for_hero := "") -> void:
 	write_save(cfg)
 	var id := for_hero if for_hero != "" else hud.style_hero()
 	hud.open_feats(cfg, id if id != "" else str(cfg.get_value("heroes", "selected", "rogue")))
+
+
+## The Book of Forms, from its stand in the tavern; opening it takes the NEW PAGE! tag away.
+func _open_form_book() -> void:
+	var cfg := _load_save()
+	if FinalForms.has_news(cfg):
+		FinalForms.read_all(cfg)
+		write_save(cfg)
+	if _tavern != null:
+		_tavern.set_book(FinalForms.found(cfg), false)
+	Sfx.play("flutter", 0.9, 0.8)
+	hud.open_form_book(cfg, hero.hero_id)
 
 
 ## The Style screen for hero `id` (from the Heroes or Mastery screen).

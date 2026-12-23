@@ -15,6 +15,7 @@ extends Node3D
 const DIR := "res://art/original/armor/%s"
 const PLATES := 6
 const AIM: Array[float] = [18.0, 21.0, 24.0, 27.0, 30.0]   # seconds a boss should last, by floor
+const FORM_AIM := 0.85    # a hero in their Final Form (final_forms.gd) should feel it here too
 const NEW_AIM := 0.7      # a new player's floor-1 boss, while the floor-1 help is on
 const PACE := 0.85        # the hero's opening burst is quicker than the pace they can keep up
 const MOST := 4.0         # at most this many whole health bars
@@ -47,6 +48,8 @@ static func size_for(e: Enemy, secs: float) -> float:
 	var aim := AIM[clampi(Game.strength_floor(), 1, AIM.size()) - 1]
 	if Game.newcomer_mult() < 1.0:
 		aim *= NEW_AIM
+	if Game.hero.form != null:
+		aim *= FORM_AIM
 	var hp := minf(rate * PACE * (aim - secs - e.health / rate), e.max_health * MOST)
 	hp /= maxf(1.0, Game.bosses_up())   # (two bosses at once share it)
 	return hp if hp >= e.max_health * LEAST else 0.0

@@ -19,6 +19,7 @@ static func run(hud: Hud) -> int:
 	var hole := RegEx.create_from_string("\\{([0-9]+)\\}")
 	var sets := {
 		"blessing": Upgrades.LIST + Upgrades.SYNERGIES + Upgrades.ENDLESS,
+		"form": FinalForms.LIST,
 		"curse": Curses.LIST + Curses.RULES,
 		"omen": Loops.OMENS,
 		"armory": Armory.LIST,

@@ -273,6 +273,10 @@ const STORM_R := 6.0
 const STORM_GAP_MS := 150
 var _storm_ms := 0
 var _shadow: ShadowStep
+## Build 960: the Final Form this hero has grown into (form_attack.gd), made from the perks, so
+## a saved run brings it back too.
+var form: FormAttack
+var _form_perks := 0
 
 
 static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
@@ -2879,6 +2883,11 @@ func _process(delta: float) -> void:
 		_update_orbit(delta)
 	if perks.has("orbit"):
 		_update_bones(delta)
+	if perks.size() != _form_perks:
+		_form_perks = perks.size()
+		grow_form()
+	if form != null:
+		form.tick(delta)
 	if is_instance_valid(_aura_fx):
 		_aura_fx.rotation.y = -rotation.y
 	if _chain_mat:
@@ -3032,6 +3041,14 @@ func _auto_attack(delta: float) -> void:
 	# shot: 3-11% fewer shots at 30 FPS on cheap phones (audit fix 3).
 	_shot_timer = maxf(_shot_timer, -0.1) + 1.0 / shots_per_second
 	to.y = 0.0
+	if form != null:
+		var took := form.attack(to.normalized(), target)
+		if took == FormAttack.WAIT:
+			_shot_timer = 0.0
+			return
+		if took != FormAttack.NORMAL:
+			_shot_timer += (took - 1.0) / shots_per_second
+			return
 	if melee_reach > 0.0 and to.length() < melee_reach + target.body_r():
 		_swing(to.normalized())
 	elif chain_reach > 0.0:
@@ -3041,6 +3058,16 @@ func _auto_attack(delta: float) -> void:
 			_hook(to.normalized())
 	else:
 		_shoot(to.normalized())
+
+
+## The Final Form among the perks comes to life (once; the reveal calls it early, while the
+## blessing cards still cover the room).
+func grow_form() -> void:
+	if form != null:
+		return
+	var id := FinalForms.held(perks)
+	if id != "":
+		form = FormAttack.make(self, id)
 
 
 ## The nearest skeleton the hero can actually hit; if every one is behind cover, just the nearest.
@@ -3776,6 +3803,8 @@ static func _ice_mat() -> StandardMaterial3D:
 ## Static Shots (version 307): a spark of lightning jumps from `a` to the nearest other
 ## skeleton (and on again with a second pick). Called on a hero shot's or swing's hit.
 func spark_from(a: Actor) -> void:
+	if form != null:
+		form.on_hit(a)
 	var jumps := int(perks.get("spark", 0))
 	if jumps <= 0 or a == null or not is_instance_valid(a) or Game.state != Game.State.PLAYING:
 		return
@@ -4424,6 +4453,8 @@ func new_room() -> void:
 	kill_heal_left = max_health * 0.04 * heal_on_kill   # heal_on_kill: 2 for the Barbarian
 	siphon_left = max_health * Upgrades.pct("siphon", 1) * perks.get("siphon", 0)   # (the card's "up to")
 	_orbit_next.clear()
+	if form != null:
+		form.new_room()
 
 
 ## A faint bubble around the hero while Bone Ward is up.

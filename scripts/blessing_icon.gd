@@ -12,6 +12,7 @@ var id := ""
 var family := "bolt"
 var color := Color.WHITE
 var synergy := false
+var _form_pic: Texture2D   # (a Final Form's: held here, as a drawing alone doesn't keep it)
 ## Draws the badge bigger (the doors use 1.6). Set before adding it to a container.
 var zoom := 1.0:
 	set(v):
@@ -28,6 +29,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(64, 64)
 	size = Vector2(64, 64)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # (a Final Form's picture is a real one, drawn small)
 
 
 func show_for(u: Dictionary) -> void:
@@ -35,6 +37,7 @@ func show_for(u: Dictionary) -> void:
 	family = u.family
 	color = Upgrades.color(u)
 	synergy = u.rarity == "synergy"
+	_form_pic = FinalForms.picture(id) if FinalForms.is_form(id) else null
 	queue_redraw()
 
 
@@ -45,6 +48,7 @@ func show_icon(icon_id: String, fam: String, col: Color) -> void:
 	family = fam
 	color = col
 	synergy = false
+	_form_pic = null
 	queue_redraw()
 
 
@@ -68,6 +72,11 @@ func _badge(c: Vector2) -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(zoom, zoom))
 	var c := size / 2.0 / zoom
+	if _form_pic != null:   # (build 960: a form's own picture bursts out of a gold ring)
+		_badge(c)
+		draw_arc(c, 28.5, 0.0, TAU, 40, Color(1.0, 0.8, 0.3), 4.0, true)
+		draw_texture_rect(_form_pic, Rect2(c - Vector2(36, 36), Vector2(72, 72)), false)
+		return
 	_badge(c)
 	if synergy:
 		var star := PackedVector2Array()

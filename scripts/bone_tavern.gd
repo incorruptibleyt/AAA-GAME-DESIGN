@@ -213,6 +213,7 @@ var front: TavernFront   # (the front half of the room, when it is walked in)
 func build(cfg: ConfigFile, fresh: Array) -> void:
 	_font = load("res://fonts/LilitaOne-Regular.ttf") as Font
 	_medals = Weekly.mugs(cfg)
+	_has_book = not walk_in and FinalForms.book_out(cfg)
 	_floor_and_walls()
 	_hearth(Vector3(0, 0, BACK))
 	_wood_door("armory")
@@ -237,6 +238,8 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 	_alive()
 	if walk_in:
 		_set_hole(CRYPT_IN, CRYPT_IN_SIZE)
+	elif _has_book:
+		_make_book(FinalForms.found(cfg), FinalForms.has_news(cfg))
 
 
 ## The room is a few hundred boxes, beams and rings; drawn one by one they cost a cheap phone
@@ -1118,7 +1121,7 @@ func _furniture() -> void:
 		_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
 		return   # (tavern_front.gd)
 	_table(Vector3(1.75, 0, -2.25))
-	_table(Vector3(-3.3, 0, 1.4))
+	_table(Vector3(-3.3, 0, 1.4), [Vector3(-0.95, 0, 0.1)] if _has_book else [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, -0.1)])   # (its right stool stood before the Book of Forms)
 	_table(Vector3(3.6, 0, 1.0))
 	_prop("crates_stacked", Vector3(5.3, 0, -0.6), 1.0, 0.2)   # (19zc: out of the way of the Feats cabinet)
 	_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
@@ -1530,6 +1533,8 @@ func _process(delta: float) -> void:
 	if TextSize.scale != _grown_at:
 		_regrow()
 	_t += delta
+	if _book_glow != null and _book.visible:
+		_book_glow.albedo_color.a = 0.42 + 0.12 * sin(_t * 1.7)
 	var vr := get_viewport().get_visible_rect().size
 	var wide := vr.x > vr.y * 0.75   # (a wide screen sees the whole board: its rows read there)
 	for side: String in _corner_words:
@@ -3422,6 +3427,153 @@ func floor_under(cam: Camera3D, p: Vector2) -> Vector3:
 		return hit
 	var f := to_local(hit)
 	return f if absf(f.x) < HALF_W and f.z > BACK and f.z < FRONT_IN else Vector3.INF
+
+
+# ---------------------------------------------------------------- the Book of Forms (build 960)
+
+## The great book on its bone stand (tools/blender/code_sculpt/lantern/book.py), open at the front
+## of the room on the left: a page for each Final Form (form_book.gd). It is put on the free floor
+## of this screen (place_book), its pages glow and gold motes rise from them.
+const BOOK_WIDE := 0.98   # (as sculpted: the desk's width, and how high its back edge stands)
+const BOOK_HIGH := 1.30
+const BOOK_NEAR := 0.46   # (how far its front claws reach)
+var _book: Node3D
+var _has_book := false
+var _book_glow: StandardMaterial3D
+var _book_count: Label3D
+var _book_tag: Label3D
+var _book_k := 1.0
+var _book_name := Rect2()
+
+
+func _make_book(found: int, news: bool) -> void:
+	_book = Node3D.new()
+	_book.name = "Book"
+	add_child(_book)
+	_loose(_book, "book", "BStand", _sheet("book", true, 0.42))
+	_loose(_book, "book", "BBook", _sheet("book", true, 0.85))
+	_book_glow = _glow_mat(Color(1.0, 0.72, 0.3, 0.5))
+	var halo := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.3, 1.7)
+	halo.mesh = q
+	halo.material_override = _book_glow
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halo.position = Vector3(0, 1.12, -0.34)
+	_book.add_child(halo)
+	var motes := CPUParticles3D.new()
+	var mq := QuadMesh.new()
+	mq.size = Vector2(0.05, 0.05)
+	var mm := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
+	mm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mm.vertex_color_use_as_albedo = true
+	mq.material = mm
+	motes.mesh = mq
+	motes.amount = 14
+	motes.lifetime = 2.6
+	motes.preprocess = 2.6
+	motes.local_coords = true
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = Vector3(0.32, 0.04, 0.16)
+	motes.direction = Vector3.UP
+	motes.spread = 14.0
+	motes.gravity = Vector3.ZERO
+	motes.initial_velocity_min = 0.12
+	motes.initial_velocity_max = 0.34
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.86, 0.5, 1.0))
+	g.set_color(1, Color(1.0, 0.6, 0.2, 0.0))
+	motes.color_ramp = g
+	motes.position = Vector3(0, 1.14, 0)
+	_book.add_child(motes)
+	# its plank, hung on the post under the desk: FORMS, and how many are found
+	var plank := MeshInstance3D.new()
+	var board := _loose(_book, "play", "side", _sheet("play", true, SIGN_OWN["side"]))
+	plank.mesh = board.mesh
+	plank.material_override = board.material_override
+	plank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	board.free()
+	plank.scale = Vector3(0.80 / 0.7, 0.44 / 0.64, 0.8)
+	plank.position = Vector3(0, 0.30, 0.36)
+	_book.add_child(plank)
+	var l := _book_words(64, 0.0036, Vector3(0, 0.60, 0.46), Color(1.0, 0.97, 0.88))
+	l.text = "FORMS"
+	_book_count = _book_words(64, 0.0028, Vector3(0, 0.44, 0.46), Color(1.0, 0.82, 0.35))
+	_book_tag = _tag_label()
+	_book_tag.text = "NEW PAGE!"
+	_book_tag.position = Vector3(0, BOOK_HIGH + 0.18, 0)
+	_book.add_child(_book_tag)
+	set_book(found, news)
+	_book.visible = false   # (until it is placed)
+
+
+func _book_words(px: int, size: float, at: Vector3, col: Color) -> Label3D:
+	var l := Label3D.new()
+	l.double_sided = false
+	l.font = _font
+	l.font_size = px
+	l.pixel_size = size
+	l.modulate = col
+	l.outline_modulate = Color(0.05, 0.03, 0.02)
+	l.outline_size = 16
+	l.shaded = false
+	l.position = at
+	_book.add_child(l)
+	return l
+
+
+func set_book(found: int, news: bool) -> void:
+	if _book == null:
+		return
+	_book_count.text = "%d/%d" % [found, FinalForms.LIST.size()]
+	_book_tag.visible = news
+
+
+## Stands the book on free floor at the lower left: `hero_name` is where the hero's name is
+## written. Beside the words where the screen has the room; on a phone over them, right under the
+## resting hero.
+func place_book(cam: Camera3D, hero_name: Rect2) -> void:
+	if _book == null:
+		return
+	_book.visible = hero_name.has_area()
+	if not _book.visible:
+		return
+	var vw := get_viewport().get_visible_rect().size.x
+	var words := vw * 0.5 - 225.0   # (the longest name's and NEXT line's left end)
+	for t: Array in [[hero_name.end.y + 92.0, words - 40.0, 1.0], [hero_name.end.y + 6.0, words, 0.95], [hero_name.position.y - 2.0, words + 20.0, 0.82], [hero_name.position.y - 42.0, vw, 0.74]]:
+		var k: float = t[2]
+		var y: float = t[0]
+		var x := vw * 0.12
+		var at := Vector3.INF
+		var half := 0.0
+		for i in 3:   # (the nearer the wider: a few rounds settle it)
+			at = floor_under(cam, Vector2(x, y))
+			if at == Vector3.INF:
+				break
+			var g := to_global(at)
+			half = cam.unproject_position(g + cam.global_transform.basis.x).distance_to(cam.unproject_position(g)) * BOOK_WIDE * 0.5 * k
+			x = maxf(half * 1.04 + 4.0, vw * 0.12)
+		if at == Vector3.INF or x + half > float(t[1]):
+			continue
+		_book_k = k
+		_book.scale = Vector3.ONE * k
+		_book.position = at - Vector3(0, 0, BOOK_NEAR * k)
+		# (turned to the eye, half way: it stands at the screen's edge)
+		var eye := to_local(cam.global_position) - _book.position
+		_book.rotation.y = atan2(eye.x, eye.z) * 0.6
+		return
+	_book.visible = false
+
+
+## Whether `pos` on the screen is on the book, its stand or its plank.
+func book_at(cam: Camera3D, pos: Vector2) -> bool:
+	if _book == null or not _book.visible or cam.is_position_behind(_book.global_position):
+		return false
+	var a := cam.unproject_position(_book.to_global(Vector3(0, 0, BOOK_NEAR)))
+	var b := cam.unproject_position(_book.to_global(Vector3(0, BOOK_HIGH, -0.2)))
+	var half := maxf(cam.unproject_position(_book.global_position + cam.global_transform.basis.x * BOOK_WIDE * 0.5 * _book_k).distance_to(cam.unproject_position(_book.global_position)), 24.0)
+	return Rect2(minf(a.x, b.x) - half, b.y, absf(a.x - b.x) + half * 2.0, a.y - b.y).grow(5.0).has_point(pos)
 
 
 ## How high the hop back over the main sign goes (0 with no sign in the way).

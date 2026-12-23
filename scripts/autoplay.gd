@@ -141,6 +141,8 @@ var _race_lose := false
 var _race_down := false
 var _race_wins := 0
 var _dealt_said := ""
+var _form_shot := false
+var _chase_form := false
 var _race_count := 0
 
 
@@ -226,6 +228,8 @@ func _ready() -> void:
 				var p := kv.split(":")
 				if p.size() == 2:
 					HeroStyle.robot_looks[p[0]] = p[1]
+		elif a == "chaseform":
+			_chase_form = true
 		elif a.begins_with("perks="):
 			_perks = a.substr(6).split(",")
 		elif a.begins_with("omens="):
@@ -830,6 +834,13 @@ func _process(delta: float) -> void:
 					pick = 0
 				print("[autoplay] doors: %s -> %s" % [" or ".join(Game._doors.map(func(d): return Doors.describe(d).title)), Doors.describe(Game._doors[pick]).title])
 				Game.hud._on_door(pick)
+		Game.State.UPGRADE when Game.hud.form_visible():
+			if shots_dir != "" and not _form_shot and Game.hud._form._age > 1.6:
+				_form_shot = true
+				_shot()
+			elif Game.hud._form._age > 1.9:
+				_form_shot = false
+				Game.hud.form_next()
 		Game.State.UPGRADE when not Game.hud.cards_visible():
 			pass   # (Version 663: the door flight after the pick; it used to reroll here and deal the cards again over the boss)
 		Game.State.UPGRADE:
@@ -863,7 +874,7 @@ func _process(delta: float) -> void:
 			if dealt != _dealt_said:
 				_dealt_said = dealt
 				print("[autoplay] cards: %s" % dealt)
-			Game.hud._on_card(0)
+			Game.hud._on_card(_form_card())
 		Game.State.VICTORY when Game._free_end and _end_back:
 			if Game._state_time > 2.5:
 				_back_at_end()
@@ -1648,6 +1659,16 @@ func _share_picture() -> void:
 		print("[autoplay] share picture %dx%d" % [img.get_width(), img.get_height()])
 
 
+## With `chaseform` the robot takes the cards that make a Final Form, else the first one.
+func _form_card() -> int:
+	if _chase_form:
+		for f: Callable in [FinalForms.completes, FinalForms.half_of]:
+			for i in Game._choices.size():
+				if not (f.call(Game._choices[i], Game._taken) as Dictionary).is_empty():
+					return i
+	return 0
+
+
 func _icon_sheet() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 50
@@ -1656,7 +1677,7 @@ func _icon_sheet() -> void:
 	bg.color = Color(0.16, 0.12, 0.2)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(bg)
-	var all: Array = Upgrades.LIST + Upgrades.SYNERGIES
+	var all: Array = Upgrades.LIST + Upgrades.SYNERGIES + FinalForms.LIST
 	for i in all.size():
 		var u: Dictionary = all[i]
 		var icon := BlessingIcon.new()

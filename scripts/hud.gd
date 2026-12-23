@@ -503,6 +503,7 @@ var frost_edge: TextureRect   # version 243: the Blizzard
 var _eclipse_dim: ColorRect
 var _surge_warn := false
 var _feats: FeatsScreen
+var _form_book: FormBook
 var _toast: PanelContainer
 var _toast_name: Label
 var _toast_look: Label
@@ -677,6 +678,9 @@ func _ready() -> void:
 	add_child(_stick)
 	_build_cards()
 	_build_doors()
+	_form = FormReveal.new()   # (build 960: over the cards and doors, under the pause menu)
+	add_child(_form)
+	_form.done.connect(func(): form_done.emit())
 	_build_title()
 	_build_rewards()
 	_build_end()
@@ -737,6 +741,8 @@ func _ready() -> void:
 	_style.feats.connect(func(): feats_pressed.emit())
 	_feats = FeatsScreen.new()
 	add_child(_feats)
+	_form_book = FormBook.new()
+	add_child(_form_book)
 	# Back on the Style screen after the Feats screen: its button no longer says NEW!.
 	_feats.closed.connect(func():
 		if _style.visible:
@@ -3530,6 +3536,11 @@ func title_props() -> Array:
 	return out
 
 
+## Where the hero's name stands over the title's signs (the Book of Forms stands beside it), or none.
+func title_name_rect() -> Rect2:
+	return _title_hero.get_global_rect() if tavern_on and _title_box.visible and _title_hero.is_visible_in_tree() else Rect2()
+
+
 ## Where the trapdoor opens: the gap left for it in front of the main sign, or none.
 func title_hatch() -> Rect2:
 	if _hatch_gap != null and _hatch_gap.is_visible_in_tree():
@@ -3896,6 +3907,17 @@ func _build_title() -> void:
 	gt.gradient = gr
 	band.texture = gt
 	band.visible = false
+	# (build 960: in the tavern it fades out to its sides too, or it buried the Book of Forms)
+	var sides := Shader.new()
+	sides.code = """shader_type canvas_item;
+uniform float side = 0.0;
+void fragment() {
+	if (side > 0.0) COLOR.a *= smoothstep(0.0, side, UV.x) * smoothstep(1.0, 1.0 - side, UV.x);
+}
+"""
+	var sm := ShaderMaterial.new()
+	sm.shader = sides
+	band.material = sm
 	holder.add_child(band)
 	_title_band = band
 	holder.add_child(col)
@@ -5309,6 +5331,7 @@ func _on_resume_pressed() -> void:
 func hide_choices() -> void:
 	_cards_box.visible = false
 	_doors_box.visible = false
+	_form.close()
 
 
 ## In a Crypt Race the rival doesn't stop, and leaving counts as a loss.
@@ -7258,10 +7281,10 @@ func _place_title_buttons() -> void:
 # ---------------------------------------------------------------- input
 
 func _overlay_open() -> bool:
-	return _cards_box.visible or _doors_box.visible or _title_box.visible or _end_box.visible or _pause_box.visible or _armory_box.visible or _pass_box.visible \
+	return _cards_box.visible or _doors_box.visible or form_visible() or _title_box.visible or _end_box.visible or _pause_box.visible or _armory_box.visible or _pass_box.visible \
 		or _daily_box.visible or _omen_box.visible or _ask_box.visible or _rem_box.visible or _modes_box.visible or _heroes_box.visible \
 		or _fb_box.visible or _records_box.visible or (_today_box != null and _today_box.visible) or _drops.visible or _road.visible or _mastery.visible or _style.visible \
-		or _rewards_box.visible or _feats.visible or _event.visible or _splash.visible or _leaders.visible or race_screen.visible or light_visible()
+		or _rewards_box.visible or _feats.visible or _form_book.visible or _event.visible or _splash.visible or _leaders.visible or race_screen.visible or light_visible()
 
 
 func _input(event: InputEvent) -> void:
@@ -9350,7 +9373,27 @@ func _words_height(t: Label, d: Label, ts: int, ds: int, w: float) -> float:
 
 ## Version 638: whether the blessing cards or the doors are on screen (no fight numbers then).
 func picking() -> bool:
-	return (_cards_box != null and _cards_box.visible) or (_doors_box != null and _doors_box.visible)
+	return (_cards_box != null and _cards_box.visible) or (_doors_box != null and _doors_box.visible) or form_visible()
+
+
+## Build 960: a Final Form shown off (form_reveal.gd); `form_done` once the player taps on.
+signal form_done
+var _form: FormReveal
+
+func show_form(f: Dictionary, first: bool, found: int) -> void:
+	DamageNumber.clear_all()
+	hero_quiet()
+	_park_toast()
+	clear_banner()
+	_form.open_for(f, first, found)
+
+
+func form_visible() -> bool:
+	return _form != null and _form.visible
+
+
+func form_next() -> void:
+	_form.next()
 
 
 func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = null, taken: Dictionary = {}) -> void:
@@ -9425,15 +9468,34 @@ func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = n
 		var col: Color = rar.color if tags else Color(0.62, 0.64, 0.7)
 		var bright: bool = tags and u.rarity != "common"
 		var syn := Upgrades.completes(u, taken) if tags else {}
+		# Build 960: the missing half of a Final Form outshines a synergy; a first half says so quietly.
+		var form := FinalForms.completes(u, taken) if tags else {}
+		var half := FinalForms.half_of(u, taken) if tags and form.is_empty() and syn.is_empty() else {}
+		if not form.is_empty():
+			FinalForms.fetch(form.id)
+			FormWarm.behind_cards(form.id)
 		var kk := "hero" if u.has("hero") else str(u.family)
 		var hero_col: Color = Heroes.get_hero(u.hero).get("ring", GOLD) if u.has("hero") else GOLD
-		_paint_card(b, col, bright, not syn.is_empty(), kk, hero_col)
+		_paint_card(b, col, bright, not syn.is_empty() or not form.is_empty(), kk, hero_col)
 		var rs := rl.get_minimum_size()
 		rl.size = rs
 		rl.position = Vector2((CARD_SIZE.x - rs.x) * 0.5, CARD_SIZE.y - 22 - rs.y)
 		var combo := b.get_node("Combo") as Label
-		combo.visible = not syn.is_empty()
-		if combo.visible:
+		combo.visible = not (syn.is_empty() and form.is_empty() and half.is_empty())
+		_paint_combo(combo, not form.is_empty(), not half.is_empty())
+		if not form.is_empty() or not half.is_empty():
+			var f: Dictionary = form if not form.is_empty() else half
+			var known := FinalForms.known(f.id)
+			combo.text = ("★ FINAL FORM ★\n%s" % (str(f.title).to_upper() if known else "???")) if not form.is_empty() \
+					else ("½ %s" % (str(f.title).to_upper() if known else "FINAL FORM"))
+			combo.size = combo.get_minimum_size()
+			combo.position = Vector2((CARD_SIZE.x - combo.size.x) * 0.5, 8 - combo.size.y)
+			combo.pivot_offset = combo.size * 0.5
+			if not form.is_empty():
+				for part in form.parts:
+					if part != u.id:
+						partners[str(part)] = true
+		elif combo.visible:
 			# hung over the card's top edge, above the band; two lines if one is too wide
 			# (759 review fix 5: "UNLOCKS OSSUARY" was jargon: it opens a combo card)
 			# (hard-pass fix 2: one name for one thing: the gold card it opens is a SYNERGY
@@ -9495,7 +9557,7 @@ func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = n
 			back.visible = false
 			for k in face.size():
 				(face[k] as CanvasItem).visible = face_vis[k]
-			aura.visible = bright or combo.visible
+			aura.visible = bright or (combo.visible and half.is_empty())
 			Sfx.play("chest_tick", 0.7, 1.0 + 0.15 * idx))
 		tw.tween_property(b, "scale:x", 1.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(func(): _cards_ready[idx] = true)
@@ -9505,6 +9567,7 @@ func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = n
 			combo.scale = Vector2(0.2, 0.2)
 			tw.tween_property(combo, "scale", Vector2(1.15, 1.15), 0.14).set_ease(Tween.EASE_OUT)
 			tw.tween_property(combo, "scale", Vector2.ONE, 0.12)
+		if combo.visible and half.is_empty():
 			# the synergy's gold glow breathes while the cards are up
 			var pulse := aura.create_tween().set_loops()
 			pulse.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -9535,6 +9598,19 @@ func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = n
 	_reroll_button.text = "Reroll (%d left)" % rerolls
 	_cards_box.visible = true
 	_cards_age = 0.0
+
+
+## The sticker over a card: gold for a synergy, fire orange for the half that makes a Final
+## Form, a quiet dark one with gold letters for a first half.
+func _paint_combo(l: Label, form: bool, half: bool) -> void:
+	var sb := l.get_theme_stylebox("normal") as StyleBoxFlat
+	sb.bg_color = Color(1.0, 0.5, 0.12) if form else (Color(0.13, 0.08, 0.16) if half else GOLD)
+	sb.border_color = Color(1.0, 0.92, 0.55) if form else (Color(GOLD, 0.8) if half else Color(1, 0.96, 0.75))
+	sb.set_border_width_all(3 if form else 2)
+	l.label_settings.font_color = GOLD if half else (Color.WHITE if form else INK)
+	l.label_settings.outline_color = INK
+	l.label_settings.outline_size = 5 if form else 0
+	l.label_settings.font_size = 18 if form else 16
 
 
 ## The "YOUR BLESSINGS" row over the cards: one small badge per blessing held (a stacked one
@@ -10506,8 +10582,11 @@ func _place_title_band() -> void:
 		var pad := maxf(r.size.y * 0.75, 28.0)
 		var top := r.position.y - pad
 		var parent_y := (_title_band.get_parent() as Control).get_global_rect().position.y
-		_title_band.position = Vector2(0, top - parent_y)
-		_title_band.size = Vector2(get_viewport().get_visible_rect().size.x, r.size.y + pad * 2.0)
+		var vw := get_viewport().get_visible_rect().size.x
+		var wide := minf(vw, 580.0) if tavern_on else vw
+		_title_band.position = Vector2((vw - wide) * 0.5, top - parent_y)
+		_title_band.size = Vector2(wide, r.size.y + pad * 2.0)
+		(_title_band.material as ShaderMaterial).set_shader_parameter("side", 0.18 if tavern_on else 0.0)
 
 
 ## The free space on the title screen between the words at the top and the buttons at the
@@ -12536,7 +12615,7 @@ func open_feats(cfg: ConfigFile, id: String) -> void:
 ## Version 131: every menu with the lit crypt wall (MenuBackdrop) is solid, so Modes, the
 ## Daily Crypt, Omens, Feedback, the Bone Road and the reports question count too.
 func covers_world() -> bool:
-	return _style.visible or _feats.visible or _mastery.visible or _drops.visible or _heroes_box.visible \
+	return _style.visible or _feats.visible or _form_book.visible or _mastery.visible or _drops.visible or _heroes_box.visible \
 			or (_rewards_box != null and _rewards_box.visible) or _armory_box.visible or _records_box.visible or (_today_box != null and _today_box.visible) \
 			or _pass_box.visible or _modes_box.visible or _daily_box.visible or _omen_box.visible \
 			or _fb_box.visible or _road.visible or _ask_box.visible or _rem_box.visible or _event.visible or _splash.visible \
@@ -12549,6 +12628,19 @@ func feats_visible() -> bool:
 
 func close_feats() -> void:
 	_feats.close()
+
+
+## The Book of Forms (form_book.gd), from the tavern.
+func open_form_book(cfg: ConfigFile, id: String) -> void:
+	_form_book.open_book(cfg, id)
+
+
+func form_book_visible() -> bool:
+	return _form_book.visible
+
+
+func close_form_book() -> void:
+	_form_book.close()
 
 
 ## The hero the Style screen is open for ("" when it's closed).
@@ -13400,7 +13492,7 @@ func show_pause(v: bool, settings_only := false) -> void:
 	# (cards still fading out as the next room starts are put away at once)
 	if v and not _settings_only and _cards_box.visible and Game._state_before_pause == Game.State.PLAYING:
 		_cards_box.visible = false
-	if v and not _settings_only and (_cards_box.visible or _doors_box.visible):
+	if v and not _settings_only and (_cards_box.visible or _doors_box.visible or form_visible()):
 		(_pause_box as ColorRect).color = PAUSE_SOLID
 	var wash := _pause_box.get_node_or_null("Glow") as CanvasItem
 	if wash:
