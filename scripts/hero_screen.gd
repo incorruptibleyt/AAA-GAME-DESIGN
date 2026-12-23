@@ -587,8 +587,10 @@ func _refresh() -> void:
 	var ring: Color = def.ring
 	var frame := bool(r.get("frame", false))
 	var frame_col: Color = r.get("frame_color", Color(1.0, 0.8, 0.3))
-	# A new hero, or the same one in a new color or frame, goes back on the pedestal.
-	var look_key := "%s %s %s %s" % [r.id, def.ring, frame, frame_col]
+	# A new hero, or the same one in a new look or frame, goes back on the pedestal. (Build 958:
+	# only the colour of the glow was looked at, so back from Style the old outfit, head, weapon
+	# or aura stayed on: Jesse's recording.)
+	var look_key := "%s %s %s %s %s" % [r.id, def.ring, frame, frame_col, hash([def.get("style"), def.get("aura"), def.get("ring2")])]
 	if look_key != _shown_id:
 		_shown_id = look_key
 		_stage.show_hero(def, frame, frame_col)

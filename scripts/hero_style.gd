@@ -28,16 +28,20 @@ const Painted := preload("res://scripts/painted.gd")
 const PREFIX := {"rogue": "Rogue_", "knight": "Knight_", "barbarian": "Barbarian_", "mage": "Mage_", "warden": "Warden_"}
 ## Each hero's own hat or helmet.
 ## Outfits that bring their own helmet, in place of the hero's hat (Dec 23: the Jade Dragon's).
-const OUTFIT_HEAD := {"jade_dragon": {"hat": false, "extras": ["jade_helm"]}, "toxic": {"hat": false, "extras": ["toxic_hood"]},
-	"prism": {"hat": false, "extras": ["prism_crown"]}, "abyssal": {"hat": false, "extras": ["abyss_hood"]},
-	"plaguebone": {"hat": false, "extras": ["plague_hat"]}, "nightbloom": {"hat": false, "extras": ["bloom_hood"]},
-	"bonecarved": {"hat": false, "extras": ["dragon_skull"]}, "frostbite": {"hat": false, "extras": ["yeti_hood"]},
-	"magma": {"hat": false, "extras": ["cinder_crown"]}, "ghostwalk": {"hat": false, "extras": ["ghost_hood"]},
-	"thunder": {"hat": false, "extras": ["storm_hood"]}, "shadowflame": {"hat": false, "extras": ["shade_helm"]},
-	"starweave": {"hat": false, "extras": ["star_hood"]}, "pacesetter": {"hat": false, "extras": ["race_helm"]},
-	"crystal_sprint": {"hat": false, "extras": ["sprint_helm"]},
-	"blood_moon": {"hat": false, "extras": ["bat_hood"]}, "silver_moon": {"hat": false, "extras": ["wolf_hood"]},
-	"yule_knit": {"hat": false, "extras": ["yule_hat"]}, "polar_night": {"hat": false, "extras": ["aurora_crown"]}}
+const OUTFIT_HEAD := {"jade_dragon": {"name": "Jade Helm", "hat": false, "extras": ["jade_helm"]}, "toxic": {"name": "Toxic Hood", "hat": false, "extras": ["toxic_hood"]},
+	"prism": {"name": "Prism Crown", "hat": false, "extras": ["prism_crown"]}, "abyssal": {"name": "Abyss Hood", "hat": false, "extras": ["abyss_hood"]},
+	"plaguebone": {"name": "Plague Hat", "hat": false, "extras": ["plague_hat"]}, "nightbloom": {"name": "Bloom Hood", "hat": false, "extras": ["bloom_hood"]},
+	"bonecarved": {"name": "Dragon Skull", "hat": false, "extras": ["dragon_skull"]}, "frostbite": {"name": "Yeti Hood", "hat": false, "extras": ["yeti_hood"]},
+	"magma": {"name": "Cinder Crown", "hat": false, "extras": ["cinder_crown"]}, "ghostwalk": {"name": "Ghost Hood", "hat": false, "extras": ["ghost_hood"]},
+	"thunder": {"name": "Storm Hood", "hat": false, "extras": ["storm_hood"]}, "shadowflame": {"name": "Shade Helm", "hat": false, "extras": ["shade_helm"]},
+	"starweave": {"name": "Star Hood", "hat": false, "extras": ["star_hood"]}, "pacesetter": {"name": "Race Helm", "hat": false, "extras": ["race_helm"]},
+	"crystal_sprint": {"name": "Sprint Helm", "hat": false, "extras": ["sprint_helm"]},
+	"blood_moon": {"name": "Bat Hood", "hat": false, "extras": ["bat_hood"]}, "silver_moon": {"name": "Wolf Hood", "hat": false, "extras": ["wolf_hood"]},
+	"yule_knit": {"name": "Yule Hat", "hat": false, "extras": ["yule_hat"]}, "polar_night": {"name": "Aurora Crown", "hat": false, "extras": ["aurora_crown"]}}
+## (Build 958, Jesse: "outfits and heads.. are getting confusing") The head pick of a hero who wears
+## a costume with a head of its own but their own hood, helmet or hat on it: "" is the costume's
+## head then (its first card on the HEAD tab), OWN_HEAD the hero's usual one (the second).
+const OWN_HEAD := "own"
 const OWN_HAT := {"knight": "Knight_Helmet", "barbarian": "Barbarian_Hat", "mage": "Mage_Hat"}
 
 ## The top of each hero's head, in the head bone's space (where a crown sits).
@@ -563,7 +567,7 @@ static func is_free(slot: String, key: String) -> bool:
 ## Whether hero `id` may wear `key` in `slot`: a Mastery look once its level is reached, a
 ## Crypt King look with the Crypt Pass.
 static func has_look(cfg: ConfigFile, id: String, slot: String, key: String) -> bool:
-	if key == "" or is_free(slot, key):
+	if key == "" or is_free(slot, key) or (slot == "head" and key == OWN_HEAD):
 		return true
 	if is_pass(key):
 		return pass_key(slot) == key and Store.owned(cfg)
@@ -612,7 +616,7 @@ static func item_name(id: String, slot: String, key: String) -> String:
 
 
 static func _item_name(id: String, slot: String, key: String) -> String:
-	if key == "":
+	if key == "" or (slot == "head" and key == OWN_HEAD):
 		return "No aura" if slot == "aura" else "Classic"
 	if is_pass(key):
 		return str({"outfit": PASS_OUTFIT, "head": PASS_HEAD, "hold": PASS_HOLD, "glow": PASS_GLOW, "aura": PASS_AURA}.get(slot, {}).get("name", key))
@@ -687,11 +691,35 @@ static func picks(cfg: ConfigFile, id: String) -> Dictionary:
 	var out := {}
 	for slot: String in SLOTS:
 		out[slot] = worn(cfg, id, slot)
+	if out.head == OWN_HEAD and not OUTFIT_HEAD.has(out.outfit):
+		out.head = ""   # (the hero's own head is just Classic when the outfit has none)
 	return out
 
 
+## (Build 958: "what the card shows is what you get") Putting on a costume that has a head of its
+## own puts on all of it: a hat worn before comes off. (It used to stay on, so with the Storm Halo
+## worn every costume came without its helmet.) Another head can go on it after, on the HEAD tab.
 static func wear(cfg: ConfigFile, id: String, slot: String, key: String) -> void:
 	cfg.set_value(SECTION, "%s_%s" % [id, slot], key)
+	if slot == "outfit" and OUTFIT_HEAD.has(key):
+		cfg.set_value(SECTION, "%s_head" % id, "")
+
+
+## The picks `p` with look `key` tried on in `slot`, by the same rule as wear().
+static func with_look(p: Dictionary, slot: String, key: String) -> Dictionary:
+	var q := p.duplicate()
+	q[slot] = key
+	if slot == "outfit" and OUTFIT_HEAD.has(key):
+		q["head"] = ""
+	return q
+
+
+## The name of what is on the head with the picks `p`: "Classic", or the costume's own helmet.
+static func head_name(id: String, p: Dictionary) -> String:
+	var key := str(p.get("head", ""))
+	if key == "" and OUTFIT_HEAD.has(str(p.get("outfit", ""))):
+		return str(OUTFIT_HEAD[str(p.outfit)].name)
+	return item_name(id, "head", key)
 
 
 ## Version 185: which looks are NEW is kept look by look ("seen_keys" in the save), for
@@ -737,7 +765,7 @@ static func migrate_seen(cfg: ConfigFile) -> bool:
 ## (40-critic review of 766, fix 5: ""Bare head" and "No aura" are counted as new looks"): a
 ## look that takes something off rather than putting something on. It is never new.
 static func is_blank(it: Dictionary) -> bool:
-	return str(it.key) == "" or (str(it.slot) == "head" and str(it.key) == "bare")
+	return str(it.key) == "" or (str(it.slot) == "head" and str(it.key) in ["bare", OWN_HEAD])
 
 
 ## (40-critic review of 766, fix 5: "the NEW tab still calls recolours OUTFIT"): an outfit
@@ -895,7 +923,7 @@ static func dressed(def: Dictionary, p: Dictionary) -> Dictionary:
 			style.outfit.pat = int(outfit.pat)
 		style.outfit.key = str(p.get("outfit", ""))   # its own shapes (outfit_shapes.gd, v353)
 	var head: Dictionary = PASS_HEAD if is_pass(p.get("head", "")) else HEADS.get(p.get("head", ""), extra("head", p.get("head", "")))
-	if head.is_empty():   # (an outfit with a helmet of its own wears it, unless a head look is picked)
+	if head.is_empty() and str(p.get("head", "")) != OWN_HEAD:   # (an outfit with a helmet of its own wears it, unless a head look is picked)
 		head = OUTFIT_HEAD.get(str(p.get("outfit", "")), {})
 	var has_hat := OWN_HAT.has(id)
 	if not head.is_empty():

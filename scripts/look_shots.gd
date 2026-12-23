@@ -37,14 +37,16 @@ const PRE_GAP := 0.3   # seconds between two pictures made ahead (a slow phone k
 
 ## Asks for the picture of hero `id` wearing `key` in `slot`; `done` is called with the
 ## texture (at once if it is ready). Nothing is called if the picture can't be taken.
-static func want(id: String, slot: String, key: String, done: Callable) -> void:
+## `on` (build 958): an outfit to show a head on, the one worn or tried on in Style: the HEAD
+## tab's cards showed every head on the hero's blue garb, whatever the hero was wearing.
+static func want(id: String, slot: String, key: String, done: Callable, on := "") -> void:
 	if _me == null:
 		var tree := Engine.get_main_loop() as SceneTree
 		if tree == null:
 			return
 		_me = LookShots.new()
 		tree.root.add_child.call_deferred(_me)
-	_me._want(id, slot, key, done)
+	_me._want(id, slot, key, done, on)
 
 
 ## Version 363 (visual review v357 fix 5): a picture of a prize that isn't a look: "coins"
@@ -117,12 +119,12 @@ static func working() -> bool:
 	return _me != null and _me._blank < 3
 
 
-static func shot_key(id: String, slot: String, key: String) -> String:
-	return "%s_%s_%s" % [id, slot, key if key != "" else "classic"]
+static func shot_key(id: String, slot: String, key: String, on := "") -> String:
+	return "%s_%s_%s" % [id, slot, key if key != "" else "classic"] + ("@" + on if on != "" else "")
 
 
-func _want(id: String, slot: String, key: String, done: Callable) -> void:
-	var k := shot_key(id, slot, key)
+func _want(id: String, slot: String, key: String, done: Callable, on := "") -> void:
+	var k := shot_key(id, slot, key, on)
 	if _mem.has(k):
 		_touch(k)
 		done.call(_mem[k])
@@ -146,7 +148,7 @@ func _want(id: String, slot: String, key: String, done: Callable) -> void:
 	var base := Heroes.get_hero(id)
 	if base.is_empty():
 		return
-	var def := _def_for(base, slot, key)
+	var def := _def_for(base, slot, key) if on == "" else HeroStyle.dressed(base, {"outfit": on, slot: key})
 	if def.is_empty():
 		return
 	_queue.append([k, def, slot])
@@ -460,7 +462,8 @@ func _take(job: Array) -> void:
 			img.save_png(_path(k) + ".raw.png")
 		img = _fill_crop(img)
 	img.resize(SIZE.x, SIZE.y, Image.INTERPOLATE_LANCZOS)
-	img.save_png(_path(k))
+	if not "@" in k:   # (a head on the outfit worn now is quick to take again, and there are hundreds of pairs)
+		img.save_png(_path(k))
 	if cbs.is_empty():
 		return   # (v375: made ahead of time: saved, and loaded when a list asks for it)
 	var tex := ImageTexture.create_from_image(img)
@@ -801,6 +804,11 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			var y := 1.74 if tall else 1.55
 			if extras.has("crypt_crown"):   # (the tallest: its wings, horns and soul flame)
 				return [Vector3(0.0, 2.2, 4.7), Vector3(0, 1.95, 0)]
+			# (Build 958: a costume's own head, the Storm Halo and the Flame Horns stand taller than
+			# a hat, and the card cut their tops off)
+			if extras.any(func(x): return LanternLooks.HATS.has(x) or x in ["storm_halo", "flame_crown"]):
+				var up := 0.16 if extras.has("aurora_crown") else 0.0
+				return [Vector3(0.0, 2.12 + up, 4.5 + up * 4.0), Vector3(0, 1.84 + up, 0)]
 			# (v426, re-review of v420 fix 9: closer, the hat or crown fills the card)
 			# (Version 625, 12-critic review of 609 fix 4: "head cards chop faces at the nose
 			# under the label": a step back and lower, head and shoulders above the name)

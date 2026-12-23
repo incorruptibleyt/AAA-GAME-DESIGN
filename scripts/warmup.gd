@@ -312,7 +312,9 @@ static func run(core := false, from := 0, part := Part.ALL) -> bool:
 		var stage := HeroStage.new(Vector2(240, 300))
 		layer.add_child(stage)
 		var picks := {"head": "flame_crown", "outfit": "tidecaller", "glow": "aurora", "aura": "nightlord"}   # (a grade 4 aura: its lights and sunburst too)
-		stage.show_hero(HeroStyle.dressed(Heroes.LIST[0], picks))
+		var worn := HeroStyle.dressed(Heroes.LIST[0], picks)
+		worn.style.extras = ["flame_crown", "candle_crown", "moon_crown"]   # (a sculpted head, and the built ones' candle flames, gold and glow)
+		stage.show_hero(worn)
 		LanternLooks.prime(stage)
 		stage.set_active(true)
 		stage.reveal("glow", true)   # its sparks (version 131)
@@ -403,6 +405,14 @@ static func run(core := false, from := 0, part := Part.ALL) -> bool:
 		steps.append(func(): WarmMore.tutorial(holder, spots))
 	else:
 		steps.append(func(): WarmMore.soon(holder, spots))
+		# Build 958: a boss's chest, in the room's light (the chest above has lights of its own).
+		if not core:
+			soon.append(func():
+				var spot := Node3D.new()
+				holder.add_child(spot)
+				spot.position = spots[7] + Vector3.UP
+				for g in WinWarm.chest(spot):
+					g.show())
 		(steps if core else soon).append(func(): WarmMore.plain(holder, spots))
 	if second:
 		steps.append(func():   # floor 2, the Frozen Ossuary

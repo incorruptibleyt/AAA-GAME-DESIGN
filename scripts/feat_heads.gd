@@ -4,9 +4,10 @@ extends Node3D
 ## head bone's space like the crowns: the Storm Halo, Star Circlet, Flame Horns and Skull
 ## Helm (Feats), and Antlers, Phantom Horns and the Bone Mask (Legendary drops). Crowns are
 ## kept for the Crypt Pass and Mastery (version 116 turned the Flame Crown into horns and
-## the Bone Crown into a mask). The halo and the circlet's stars turn.
+## the Bone Crown into a mask). The halos and the circlet's comet turn.
 ##
-## Each head is built from simple shapes, then baked (bake below) into one mesh with one
+## The Storm Halo, Star Circlet, Flame Horns, Antlers, Phantom Horns and Bone Mask are sculpts
+## (LanternLooks). Each of the others is built from simple shapes, then baked (bake below) into one mesh with one
 ## surface per material, cached: version 115 drew each piece on its own (the Storm Halo was
 ## 59 draw calls).
 
@@ -14,9 +15,7 @@ var kind := ""
 var _t := 0.0
 var _moon: Node3D        # the Moon Crown's glowing moon (baked apart, marked "fx")
 var _spin_y := 0.0        # the turning ring's resting height
-var _spin: Node3D        # turned slowly (halo, circlet's stars)
-var _stars: Array = []
-var _orbit_r := 0.7
+var _spin: Node3D        # turned slowly (halo, the circlet's comet)
 
 static var _flame_shader: Shader
 static var _bone: StandardMaterial3D
@@ -34,21 +33,31 @@ static func make(what: String, id: String, y: float, hat: bool, style: Dictionar
 	h.name = "FeatHead_" + what
 	var eye: Color = style.get("eye", Color(0.6, 0.8, 1.0))
 	var hat_h: float = style.get("hat_h", 0.45)
-	# Version 188: the flame horns' stalks and the moon crown's band take the outfit's main
-	# colour (the mix critics: their fixed brown and black clashed with every outfit).
+	# Version 188: the moon crown's band takes the outfit's main colour (the mix critics: its
+	# fixed brown clashed with every outfit).
 	var o: Dictionary = style.get("outfit", {})
 	var main = o.get("b" if id == "knight" else "a")
 	if o.get("gold", "") != "":
 		main = Color(0.1, 0.08, 0.14)
 	if main is Color and (main as Color).get_luminance() < 0.25:
 		main = (main as Color).lerp(Color(0.6, 0.62, 0.78), 0.75)   # (v189: on a black outfit the crown vanished)
-	var dyed := what in ["flame_crown", "moon_crown"]   # only these use the colour: the rest share one bake
+	var dyed := what == "moon_crown"   # only this one uses the colour: the rest share one bake
 	h._tint = main if main is Color else null
 	var key := "%s %s %s %s %s" % [what, id, hat, eye.to_html(), (main as Color).to_html() if main is Color and dyed else ""]
 	match what:
-		"storm_halo": h._storm_halo(y + (hat_h if hat else 0.22))
-		"star_circlet": h._star_circlet(id, y, hat)
-		"flame_crown": h._flame_horns(id, y, hat)
+		"storm_halo":
+			h._storm_halo(y + (hat_h if hat else 0.22))
+			return h
+		"star_circlet":
+			h._star_circlet(y)
+			if id == "rogue":
+				h._over_hood()
+			return h
+		"flame_crown":
+			h._flame_horns(y)
+			if id == "rogue":
+				h._over_hood()
+			return h
 		"skull_helm": h._skull_helm(eye)
 		"moon_crown": h._moon_crown(id, y, hat)
 		"candle_crown": h._candle_crown(id, y, hat)
@@ -75,8 +84,6 @@ static func make(what: String, id: String, y: float, hat: bool, style: Dictionar
 		if what == "moon_crown":
 			for c in h._spin.get_children():
 				c.set_meta("fx", true)
-	for i in h._stars.size():
-		bake(h._stars[i], key + " star")
 	return h
 
 
@@ -332,106 +339,43 @@ func _halo(top: float) -> void:
 		_rod(out * 0.55, out * (0.76 if i % 2 == 0 else 0.68), 0.035, 0.0, ray, _spin, 5)
 
 
-# ---------------------------------------------------------------- Storm Halo
+# ---------------------------------------------------------------- the three sculpted ones
 
-## A clean ring of storm light with three bolts standing off it (version 115's twenty-eight
-## jittering rods read as a scribble from the game camera).
+## Build 958 (Jesse's recording of the Style page): the Storm Halo, Star Circlet and Flame Horns
+## were plain tubes and rods next to the sculpted costumes. Each is a sculpt now, on one sheet
+## (tools/blender/code_sculpt/lantern/feats.py, art/original/lantern/feats*).
+
+## A ring of thundercloud with eight bolts standing out of it, turning over the head.
 func _storm_halo(top: float) -> void:
 	_spin = Node3D.new()
-	_spin.position = Vector3(0, top, 0)
+	_spin.position = Vector3(0, top + 0.04, 0)
 	add_child(_spin)
-	var core := _glow_mat(Color(0.8, 0.93, 1.0) * 2.0)
-	var ring := _torus(0.42, 0.53, core, Vector3.ZERO, _spin)
-	ring.scale = Vector3(1, 0.6, 1)
-	var dark := _torus(0.52, 0.58, _glow_mat(Color(0.1, 0.2, 0.52)), Vector3(0, -0.012, 0), _spin)
-	dark.scale = Vector3(1, 0.45, 1)
-	var halo := _torus(0.38, 0.6, _add_mat(Color(0.35, 0.6, 1.0, 0.3)), Vector3.ZERO, _spin)
-	halo.scale = Vector3(1, 0.1, 1)
-	# Three zigzag bolts, a third of the way round from each other, rising and leaning out.
-	var bolt := _glow_mat(Color(0.9, 0.97, 1.0) * 2.4)
-	var glow := _add_mat(Color(0.45, 0.7, 1.0, 0.35))
-	for i in 3:
-		var ang := TAU * i / 3.0
-		var out := Vector3(sin(ang), 0, cos(ang))
-		var side := Vector3(cos(ang), 0, -sin(ang))
-		var pts := [out * 0.48, out * 0.52 + Vector3.UP * 0.12 + side * 0.06, out * 0.5 + Vector3.UP * 0.2 - side * 0.05,
-			out * 0.56 + Vector3.UP * 0.34 + side * 0.03]
-		for k in pts.size() - 1:
-			_rod(pts[k], pts[k + 1], 0.032, 0.026, bolt, _spin, 5)
-			_rod(pts[k], pts[k + 1], 0.07, 0.06, glow, _spin, 5)
-		_sphere(0.045, bolt, pts[3], Vector3.ONE, _spin)
+	LanternLooks._piece(_spin, "FHalo", false, "feats")
+	_spin_y = _spin.position.y
 
 
-# ---------------------------------------------------------------- Star Circlet
-
-func _star_circlet(id: String, y: float, hat: bool) -> void:
-	var f := _fit(id, y, hat)
-	var band_y := f.x + 0.06
-	var band_r := f.y * 1.02
-	# The stars circle above the head, not round the face (one passing in front of it
-	# flared over the eyes in version 115).
-	_orbit_r = 0.62
-	var orbit_y := y + 0.22
-	if hat and id == "mage":
-		_orbit_r = 0.75
-		orbit_y = y + 0.62
-	elif not hat:
-		# (Version 191: higher. At y - 0.3 the band crossed the Mage's eyes like goggles.)
-		band_y = y - 0.13
-		band_r = 0.5
-		orbit_y = y + 0.12
-	# A thin gold band (version 116: no glowing gem at the front, which flared over the face).
-	# (Version 176: a band twice as thick, with a star jewel at the front. It could not be seen.)
-	var band := _torus(band_r - 0.05, band_r + 0.055, _gold, Vector3(0, band_y, 0))
-	band.scale = Vector3(1, 1.1, 1)
-	_sphere(0.09, _glow_mat(Color(1.0, 0.95, 0.75) * 1.8), Vector3(0, band_y, band_r + 0.03), Vector3(1.0, 1.3, 0.6))
-	# Three stars orbiting, each with a soft glow.
+## A night-blue band with seven gold stars on it, and a comet flying round over it.
+func _star_circlet(y: float) -> void:
+	LanternLooks._piece(self, "FBand", false, "feats").position.y = y
 	_spin = Node3D.new()
-	_spin.position = Vector3(0, orbit_y, 0)
+	_spin.position = Vector3(0, y + 0.14, 0)
 	add_child(_spin)
-	var star := _glow_mat(Color(1.0, 0.95, 0.75) * 1.8)
-	var glow := _add_mat(Color(1.0, 0.85, 0.45, 0.4))
-	for i in 3:
-		var st := Node3D.new()
-		var ang := TAU * i / 3.0
-		st.position = Vector3(sin(ang), 0.08 * sin(ang * 2.0), cos(ang)) * _orbit_r
-		_spin.add_child(st)
-		for d: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-			var long := 0.32 if absf(d.y) > 0.5 else 0.22
-			_rod(d * 0.02, d * long, 0.065, 0.0, star, st, 4)
-		_sphere(0.06, star, Vector3.ZERO, Vector3.ONE, st)
-		_sphere(0.11, glow, Vector3.ZERO, Vector3.ONE, st)
-		_stars.append(st)
+	LanternLooks._piece(_spin, "FComet", false, "feats")
+	_spin_y = _spin.position.y
 
 
-# ---------------------------------------------------------------- Flame Horns
+## The Rogue keeps her hood up under a band: it goes round the hood, not through it.
+const HOOD_FIT := Vector3(1.16, 1.0, 1.14)
 
-## Two black-iron horns with glowing seams, curling up and back, each burning at its tip
-## (version 116: was the Flame Crown; crowns now belong to the Crypt Pass and Mastery).
-func _flame_horns(id: String, y: float, hat: bool) -> void:
-	var k := 1.0
-	if hat and id != "rogue":
-		y += 0.12
-	if hat and id == "mage":
-		k = 1.5   # clear of the wide brim from above
-		y += 0.14
-	var hot := Color(1.0, 0.55, 0.12)
-	var core := Color(1.0, 0.95, 0.6)
-	var seam := _glow_mat(Color(1.0, 0.5, 0.12) * 1.5)
-	for sd in [-1.0, 1.0]:
-		var pts := [Vector3(sd * 0.3, y - 0.2, 0.04), Vector3(sd * 0.52, y + 0.02, -0.02), Vector3(sd * 0.66, y + 0.3, -0.12),
-			Vector3(sd * 0.66, y + 0.56, -0.26), Vector3(sd * 0.56, y + 0.76, -0.34)]
-		for i in pts.size():
-			pts[i] = Vector3(pts[i].x * k, y + (pts[i].y - y) * k, pts[i].z * k)
-		for i in pts.size() - 1:
-			_rod(pts[i], pts[i + 1], (0.12 - i * 0.025) * k, (0.095 - i * 0.024) * k, _dyed(_iron), null, 10)
-			# a glowing ring at each joint
-			var t := _torus((0.1 - i * 0.024) * k, (0.125 - i * 0.024) * k, seam, pts[i + 1])
-			var up: Vector3 = (pts[i + 1] - pts[i]).normalized()
-			var side := up.cross(Vector3.FORWARD).normalized()
-			t.basis = Basis(side, up, side.cross(up)).orthonormalized()
-		_flame(pts[4] - Vector3(0, 0.04, 0), 0.42 * k, 0.11 * k, hot, core)
-		_flame(pts[4] + Vector3(sd * 0.05, -0.02, 0.04) * k, 0.26 * k, 0.07 * k, hot, core)
+func _over_hood() -> void:
+	for c: Node3D in get_children():
+		c.scale = HOOD_FIT
+		c.position.z -= 0.02
+
+
+## Two horns of cooled lava on a charred band, in a crown of fire; the tips burn.
+func _flame_horns(y: float) -> void:
+	LanternLooks._piece(self, "FHorn", false, "feats").position.y = y
 
 
 # ---------------------------------------------------------------- Skull Helm
@@ -712,10 +656,8 @@ func _process(delta: float) -> void:
 			_spin.rotation.y += delta * 0.8
 			_spin.position.y = _spin_y + sin(_t * 2.0) * 0.018
 		"star_circlet":
-			_spin.rotation.y += delta * 1.1
-			for st: Node3D in _stars:
-				st.rotate_y(delta * 2.5)
-				st.scale = Vector3.ONE * (1.0 + 0.12 * sin(_t * 4.0 + st.position.x * 3.0))
+			_spin.rotation.y += delta * 1.5   # (the comet's head leads, its tail after it)
+			_spin.position.y = _spin_y + sin(_t * 1.6) * 0.02
 		_:
 			set_process(false)
 

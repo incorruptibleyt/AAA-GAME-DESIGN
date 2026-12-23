@@ -118,7 +118,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd")]
-const BUILD := "2026-12-20n"
+const BUILD := "2026-12-20o"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1075,6 +1075,7 @@ var _wave_total := 1
 var _wave_kinds: Array = []
 var _wave_pending := false
 var _moon: DirectionalLight3D
+var _still: DirectionalLight3D
 
 
 func _ready() -> void:
@@ -1435,6 +1436,7 @@ func _setup() -> void:
 ## Dec 22), 5 of them after the title was up, and a third of the loading was for the title.
 ## The title, with the tavern, is there when the tutorial ends.
 var _straight := false   # (the launch screen is still up, the first room is on its way)
+var _win_warmed := false
 var _warm_second := false   # (this launch prepared only the tutorial: see _descend)
 
 func _straight_wanted() -> bool:
@@ -1516,6 +1518,24 @@ func _setup_environment() -> void:
 	# Test. The camera looks down from one height, so the splits bought nothing you can see.
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	world.add_child(moon)
+	# Build 958 (the freeze at the first VICTORY): this renderer makes other programs for a scene
+	# whose every sun throws shadows. In a run the hero's own two lights (hero.gd) throw none; as
+	# the win screen hides the hero they went out with them, and on High everything in the room
+	# was prepared again in one frame. This one, which lights nothing, stands in for them.
+	_still = DirectionalLight3D.new()
+	_still.name = "StillSun"
+	_still.light_energy = 0.0
+	_still.light_cull_mask = Hero.HERO_LIGHT_LAYER
+	_still.shadow_enabled = false
+	_still.visible = false
+	world.add_child(_still)
+
+
+## The stand-in sun is up whenever a run's room shows without the hero's lights.
+func _still_tick() -> void:
+	var want := state != State.TITLE and not (hero != null and is_instance_valid(hero) and hero.lights_on())
+	if _still.visible != want:
+		_still.visible = want
 
 
 # ---------------------------------------------------------------- per frame
@@ -1572,6 +1592,7 @@ func _process(delta: float) -> void:
 			_pause()
 		elif state not in [State.TRANSITION, State.UPGRADE]:
 			_pause_wanted = false
+	_still_tick()
 	var cover := state != State.PLAYING and hud.covers_world()
 	if get_viewport().disable_3d != cover:
 		get_viewport().disable_3d = cover
@@ -8717,6 +8738,9 @@ func _room_cleared() -> void:
 	get_tree().paused = true
 	hud.clear_banner()
 	hud.show_cards(_choices, rerolls if step >= 3 else 0, step >= 2, lv_line, _taken)
+	if _warm_second and not _win_warmed:
+		_win_warmed = true
+		add_child(WinWarm.new())   # (the first win's chest and hero, prepared behind the cards)
 
 
 ## One free reroll per run swaps all three cards.
@@ -9301,6 +9325,7 @@ func _win() -> void:
 	# (as YOU DIED hides them); they come back as the next room starts (place_at).
 	if hero:
 		hero.visible = false
+		_still_tick()
 	hud.show_mastery(mastery)
 	# Version 122: once, after the first boss win past the tutorial, the Pass card shows the
 	# hero in the Crypt King set (a win is when the set means most).

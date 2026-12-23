@@ -4,6 +4,11 @@ extends ColorRect
 ## tabs of looks to dress them in (hero_style.gd): outfits, headwear, weapons, glows and Master auras.
 ## Tapping an unlocked look wears it straight away; tapping a locked one tries it on, so you
 ## can see what a Mastery level will bring, and says which level unlocks it.
+## Build 958 (Jesse's recording: "outfits and heads.. are getting confusing"), one rule: what the
+## card shows is what you get. A costume goes on whole, its own head included (HeroStyle.wear);
+## the HEAD tab starts with that head by its own name and picture, then the hero's usual one, and
+## shows every head on the outfit worn; looks tried on add up until TAKE OFF; what is worn is
+## gold, what is only tried on is blue, and no other card has either colour's frame.
 
 signal wear(id: String, slot: String, key: String)
 signal closed
@@ -15,6 +20,8 @@ const TEXT := Color(0.88, 0.87, 0.92)
 const DIM := Color(0.6, 0.58, 0.66)
 const BAZAAR := Color(1.0, 0.62, 0.3)   # Bone Bazaar looks (version 152)
 const RACE := Color(0.4, 0.92, 1.0)   # Crypt Race looks (version 153)
+const TRY := Color(0.42, 0.78, 1.0)   # tried on, not worn (build 958; it was a second gold)
+const TOP := Color(0.86, 0.56, 1.0)   # the frame of a top prize aura (build 958: gold is for what is worn)
 const ROAD := Color(1.0, 0.85, 0.55)   # the Bone Road's last prize (version 254)
 ## The pedestal's height; on short (16:9) screens it shrinks so the looks keep their room.
 const STAGE_H := 300.0
@@ -43,6 +50,8 @@ var _owned := false   # the Crypt Pass, which gives the Crypt King set
 var _cfg: ConfigFile   # for Feat and Bone Drop looks (HeroStyle.has_look)
 var _feats_btn: Button
 var _pass_btn: Button
+var _off_btn: Button   # TAKE OFF, on the pedestal, while anything is tried on
+var _tried := ""   # the slot tried on last: the line under the hero is about that look
 var _set_offer := false   # the button reads WEAR THE FULL CRYPT KING SET (a Pass owner wearing part of it)
 var _slot := "outfit"
 var _new := {}   # "slot/key" of the looks won since this hero's Style screen was last open
@@ -110,6 +119,23 @@ func _init() -> void:
 		_place_battle())
 	visibility_changed.connect(func(): if not is_visible_in_tree(): _battle.set_on(false))   # (hidden any way: stop drawing it)
 	MenuBackdrop.of(self).show_off(_stage_box, Vector2(0.5, 0.42), 0.86, 0.6)
+	_off_btn = Hud.button("TAKE IT OFF", 16, Color(0.05, 0.13, 0.22, 0.94), TRY)
+	_off_btn.anchor_left = 0.5
+	_off_btn.anchor_right = 0.5
+	_off_btn.anchor_top = 1.0
+	_off_btn.anchor_bottom = 1.0
+	_off_btn.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_off_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_off_btn.custom_minimum_size = Vector2(190, 46)
+	_off_btn.offset_bottom = -2.0
+	_off_btn.offset_top = -48.0
+	_off_btn.visible = false
+	_off_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_preview = _picks.duplicate()
+		_show_preview()
+		_show_tab(_slot))
+	_stage_box.add_child(_off_btn)
 	_note = Hud.label("", 16, Hud.GOLD)
 	col.add_child(_note)
 	_pass_btn = Hud.button("GET THE CRYPT PASS", 22, Color(0.3, 0.2, 0.06, 0.97), Hud.GOLD)
@@ -234,11 +260,20 @@ func refresh_feats_button() -> void:
 func open_hero(cfg: ConfigFile, id: String) -> void:
 	var again := visible and id == _id
 	var had: Dictionary = _picks.duplicate() if again else {}
+	var tried: Dictionary = _preview.duplicate() if again else {}
 	_id = id
 	_level = HeroMastery.level(cfg, id)
 	_base = Heroes.get_hero(id)
 	_picks = HeroStyle.picks(cfg, id)
 	_preview = _picks.duplicate()
+	# (Build 958: an owned look put on over one tried on keeps the rest of the try-on: a hat over
+	# the costume being tried. The Crypt King set is tried on whole, so it comes off whole; and a
+	# costume just put on is worn whole, its own head included.)
+	if again and not _tries_set(tried, had):
+		var whole: bool = str(had.get("outfit", "")) != str(_picks.outfit) and HeroStyle.OUTFIT_HEAD.has(str(_picks.outfit))
+		for slot: String in HeroStyle.SLOTS:
+			if str(tried.get(slot, "")) != str(had.get(slot, "")) and str(had.get(slot, "")) == str(_picks.get(slot, "")) and not (whole and slot == "head"):
+				_preview[slot] = tried[slot]
 	_frame = HeroMastery.has_frame(cfg, id)
 	_owned = Store.owned(cfg)
 	_cfg = cfg
@@ -322,8 +357,9 @@ func show_new(lv: int) -> void:
 	_preview = _picks.duplicate()
 	for it: Dictionary in news:
 		if it.slot != best.slot:
-			_preview[it.slot] = it.key   # all of the level's looks at once, where they fit
-	_preview[best.slot] = best.key
+			_preview = HeroStyle.with_look(_preview, str(it.slot), str(it.key))   # all of the level's looks at once, where they fit
+	_preview = HeroStyle.with_look(_preview, str(best.slot), str(best.key))
+	_tried = str(best.slot)
 	_show_preview()
 	_stage.reveal(best.slot)
 	_note.text = "NEW at level %d: %s  ·  tap a card to wear it" % [lv, ", ".join(news.map(func(it): return it.name))]
@@ -494,9 +530,13 @@ func _show_preview() -> void:
 	_set_offer = _owned and worn_set > 0 and worn_set < HeroStyle.PASS_SLOTS.size()
 	_pass_btn.text = "WEAR THE FULL CRYPT KING SET" if _set_offer else "GET THE CRYPT PASS"
 	_pass_btn.visible = _set_offer
-	for slot: String in HeroStyle.SLOTS:
+	var n_try := HeroStyle.SLOTS.filter(_trying).size()
+	_off_btn.visible = n_try > 0
+	_off_btn.text = "TAKE IT OFF" if n_try == 1 else "TAKE ALL %d OFF" % n_try
+	# (the look tried on last first: the line named the outfit while a hat was being tried on it)
+	for slot: String in ([_tried] if _tried != "" else []) + HeroStyle.SLOTS:
 		var key: String = _preview.get(slot, "")
-		if key != _picks.get(slot, ""):
+		if _trying(slot):
 			if HeroStyle.is_pass(key):
 				_note.text = "Trying on: the Crypt King set  ·  only with the Crypt Pass"
 				_note.label_settings.font_color = Hud.GOLD
@@ -543,6 +583,26 @@ func _show_preview() -> void:
 	_rest_note()
 
 
+## Something other than what is worn is being tried on in `slot`. (A costume tried on brings its
+## own head, or has the hero's usual one on it: that is no second try-on.)
+func _trying(slot: String) -> bool:
+	if slot == "head" and _of_costume("head", str(_preview.get("head", ""))):
+		return false
+	return str(_preview.get(slot, "")) != str(_picks.get(slot, ""))
+
+
+## Head `key` belongs to a costume that is only being tried on (its own head, or the hero's).
+func _of_costume(slot: String, key: String) -> bool:
+	return slot == "head" and key in ["", HeroStyle.OWN_HEAD] and HeroStyle.OUTFIT_HEAD.has(str(_preview.get("outfit", ""))) \
+			and str(_preview.get("outfit", "")) != str(_picks.get("outfit", ""))
+
+
+## The Crypt King set is being tried on (`tried` over what is worn, `had`).
+func _tries_set(tried: Dictionary, had: Dictionary) -> bool:
+	return HeroStyle.SLOTS.any(func(slot: String) -> bool:
+		return HeroStyle.is_pass(str(tried.get(slot, ""))) and str(tried.get(slot, "")) != str(had.get(slot, "")))
+
+
 ## The line under the hero while nothing is being tried on.
 func _rest_note() -> void:
 	var mastery := HeroStyle.items(_id).filter(func(it: Dictionary) -> bool: return HeroStyle.is_mastery(it) and not HeroStyle.is_free(str(it.slot), str(it.key)))
@@ -554,6 +614,12 @@ func _rest_note() -> void:
 	# (40-critic review of 766, fix 5: "'New looks waiting!' sits on every tab"): on the NEW tab only.
 	if not _new.is_empty() and _slot == "new":
 		_note.text = "New looks waiting!  Tap one to wear it"   # (v439: the count is on the NEW tab)
+	elif _slot == "head" and HeroStyle.OUTFIT_HEAD.has(str(_picks.get("outfit", ""))):
+		# (build 958: on the HEAD tab, what is on the head and what it belongs to)
+		var own := str(HeroStyle.OUTFIT_HEAD[str(_picks.outfit)].name)
+		var fit := HeroStyle.item_name(_id, "outfit", str(_picks.outfit))
+		_note.text = "The %s belongs to %s" % [own, fit] if str(_picks.get("head", "")) == "" \
+				else "%s in place of the %s" % [HeroStyle.head_name(_id, _picks), own]
 	_note.label_settings.font_color = Hud.GOLD
 
 
@@ -591,6 +657,17 @@ func _show_tab(slot: String, to_top := false) -> void:
 		if slot == "new":
 			return _is_new(it)
 		return it.slot == slot and (not it.has("event") or (event_on and str(it.event) == str(Events.ev().id)) or _got(it)))
+	# (Build 958: under a costume with a head of its own, "Classic" put on that head, a dragon's
+	# skull, with a blue hood on its card. Now the costume's head is the first card, by its own
+	# name, and the hero's usual head the second.)
+	if slot == "head" and HeroStyle.OUTFIT_HEAD.has(str(_preview.get("outfit", ""))):
+		for i in list.size():
+			if str(list[i].key) == "":
+				list[i] = (list[i] as Dictionary).duplicate()
+				list[i].name = str(HeroStyle.OUTFIT_HEAD[str(_preview.outfit)].name)
+				list[i].costume = true
+				list.insert(i + 1, {"slot": "head", "key": HeroStyle.OWN_HEAD, "name": "Classic", "level": 1})
+				break
 	var order := {}
 	for i in list.size():
 		var it: Dictionary = list[i]
@@ -628,7 +705,7 @@ func _show_tab(slot: String, to_top := false) -> void:
 	if not dyes.is_empty():
 		_dye_panel = _dyes(dyes)
 		_list.add_child(_dye_panel)
-	if _preview == _picks:
+	if not HeroStyle.SLOTS.any(_trying):
 		_rest_note()
 	_scroll.scroll_vertical = 0 if to_top else keep
 	if not to_top and keep > 0:
@@ -659,17 +736,23 @@ func _got(it: Dictionary) -> bool:
 func _card(it: Dictionary) -> Button:
 	var got := _got(it)
 	var paid: bool = it.get("pass", false)
-	var worn: bool = _picks.get(it.slot, "") == it.key
-	var trying: bool = not worn and _preview.get(it.slot, "") == it.key
+	var lent := _of_costume(str(it.slot), str(it.key))   # (a head that comes with a costume only tried on)
+	var worn: bool = _picks.get(it.slot, "") == it.key and not lent
+	var trying: bool = not worn and _preview.get(it.slot, "") == it.key and (lent or _trying(str(it.slot)))
 	var bg := Color(0.13, 0.1, 0.17, 0.97) if got else Color(0.08, 0.07, 0.1, 0.95)
-	var edge := Hud.GOLD if worn else (Color(1.0, 0.72, 0.45) if trying else (Color(1, 0.8, 0.45, 0.45) if got else Color(0.3, 0.28, 0.36)))
+	var edge := Hud.GOLD if worn else (TRY if trying else (Color(0.62, 0.56, 0.7, 0.55) if got else Color(0.3, 0.28, 0.36)))
 	if paid:
 		bg = Color(0.24, 0.16, 0.04, 0.98)   # the Crypt King looks: gold cards, always bright
-		edge = Hud.GOLD if worn or trying else Color(1.0, 0.8, 0.35, 0.8)
+		if not worn and not trying:
+			edge = Color(0.62, 0.45, 0.16, 0.9)
 	var b := Hud.button("", 16, bg, edge)
 	b.custom_minimum_size = Vector2(0, 180)   # room for the picture and three tag lines (v121, v340)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	(b.get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(3 if worn or trying else 2)
+	var frame := b.get_theme_stylebox("normal") as StyleBoxFlat
+	frame.set_border_width_all(4 if worn or trying else 2)
+	if worn or trying:
+		frame.shadow_color = Color(edge, 0.4)
+		frame.shadow_size = 6
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Hud.full(v)
@@ -683,10 +766,9 @@ func _card(it: Dictionary) -> Button:
 	var fresh := _is_new(it)
 	# (v439, 12-critic review fix 10: "NEW badges everywhere": on the NEW tab every card is
 	# new, so there the gold edge alone says it; the tag is for new looks met in other tabs)
-	if fresh and _slot == "new":
-		if not worn and not trying:
-			(b.get_theme_stylebox("normal") as StyleBoxFlat).border_color = Hud.GOLD
-	elif fresh:
+	if fresh and not worn and not trying:
+		frame.border_color = Color(1.0, 0.95, 0.82, 0.85)
+	if fresh and _slot != "new":
 		# A gold NEW tag on the corner, and which slot it is for (the NEW tab mixes them).
 		var tag := Hud.label("NEW", 14, Color(0.1, 0.06, 0.02))
 		var sb := StyleBoxFlat.new()
@@ -702,39 +784,6 @@ func _card(it: Dictionary) -> Button:
 		tag.z_index = 1
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(tag)
-		if not worn and not trying:
-			(b.get_theme_stylebox("normal") as StyleBoxFlat).border_color = Hud.GOLD
-	# (40-critic review of 759, fix 3: "rarity frames so the sculpts stand out"): an outfit
-	# with a shape of its own glows in a thick violet frame (gold for the Pass's) with a
-	# SCULPTED ribbon on its top edge.
-	if _is_sculpt(it):
-		var edge_c: Color = Hud.GOLD if paid else SCULPT_EDGE
-		var nsb := b.get_theme_stylebox("normal") as StyleBoxFlat
-		if not worn and not trying and not fresh:
-			nsb.border_color = edge_c
-		nsb.set_border_width_all(4)
-		nsb.shadow_color = Color(edge_c, 0.42)
-		nsb.shadow_size = 6
-		var rib := Hud.label("SCULPTED", 13, Hud.INK)
-		var rsb := StyleBoxFlat.new()
-		rsb.bg_color = edge_c
-		rsb.set_corner_radius_all(8)
-		rsb.content_margin_left = 8
-		rsb.content_margin_right = 8
-		rsb.content_margin_top = 1
-		rsb.content_margin_bottom = 1
-		rib.add_theme_stylebox_override("normal", rsb)
-		rib.label_settings.outline_size = 0
-		rib.autowrap_mode = TextServer.AUTOWRAP_OFF
-		rib.anchor_left = 1.0
-		rib.anchor_right = 1.0
-		rib.offset_left = -6.0
-		rib.offset_right = -6.0
-		rib.offset_top = -11.0
-		rib.offset_bottom = -11.0
-		rib.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		rib.z_index = 1
-		b.add_child(rib)
 	# (aura re-score 6, the critics: "Mastery 8 Sunguard and Mastery 20 Lionheart get the same
 	# tile"; "tier frames, so something makes you want to climb"): an aura's card is framed by
 	# its tier (LookFx.grade): a thick glowing gold frame for a top prize (Mastery 20, the
@@ -743,15 +792,15 @@ func _card(it: Dictionary) -> Button:
 		var au: Dictionary = (HeroStyle.AURAS.get(_id, {}) as Dictionary).get(it.key, HeroStyle.extra("aura", it.key))
 		var g := LookFx.grade(au)
 		if g >= 3:
-			var tc := Color(1.0, 0.7, 0.24) if g >= 4 else Color(0.76, 0.83, 0.92)
+			var tc := TOP if g >= 4 else Color(0.76, 0.83, 0.92)   # (build 958: violet, was gold)
 			var tsb := b.get_theme_stylebox("normal") as StyleBoxFlat
 			if not worn and not trying:   # (re-score 7: "the silver frame is missing": a NEW card's gold edge hid it; its NEW tag says it is new)
 				tsb.border_color = tc
-			tsb.set_border_width_all(4 if g >= 4 else 3)
-			tsb.shadow_color = Color(tc, 0.45 if g >= 4 else 0.25)
-			tsb.shadow_size = 7 if g >= 4 else 4
+				tsb.set_border_width_all(4 if g >= 4 else 3)
+				tsb.shadow_color = Color(tc, 0.45 if g >= 4 else 0.25)
+				tsb.shadow_size = 7 if g >= 4 else 4
 			# (and a tint of it behind the picture, so the tier shows on a NEW card too)
-			tsb.bg_color = tsb.bg_color.lerp(Color(tc.r * 0.32, tc.g * 0.24, tc.b * 0.14) if g >= 4 else Color(0.12, 0.15, 0.2), 0.55)
+			tsb.bg_color = tsb.bg_color.lerp(Color(tc.r * 0.26, tc.g * 0.2, tc.b * 0.3) if g >= 4 else Color(0.12, 0.15, 0.2), 0.55)
 			if int(au.get("level", 0)) >= 20:
 				var top := Hud.label("TOP PRIZE", 13, Hud.INK)
 				var tsb2 := StyleBoxFlat.new()
@@ -786,6 +835,10 @@ func _card(it: Dictionary) -> Button:
 		sw.pic_grow = Vector2(-2, 0)
 	else:
 		sw.pic_grow.y = 0.0
+	# (build 958: a head is shown on the outfit it would be worn with; on a phone short of memory
+	# only the costume's own head and the hero's usual one are, which need it to look right)
+	if it.slot == "head" and not paid and (it.get("costume", false) or it.key == HeroStyle.OWN_HEAD or not Game.low_memory_phone()):
+		sw.on = str(_preview.get("outfit", ""))
 	sw.setup(_id, it.slot, it.key, _base)
 	# (Special looks stay bright when locked: they are what the player is working toward.)
 	# v375: a look not owned yet is its real picture, darker, with a padlock (a Crypt King
@@ -807,6 +860,8 @@ func _card(it: Dictionary) -> Button:
 	if paid:
 		v.add_child(Hud.label("CRYPT PASS", 14, Hud.GOLD))
 	var special: bool = HeroStyle.is_special(it)
+	if it.get("costume", false):
+		v.add_child(Hud.label("COSTUME'S OWN", 14, Color(0.6, 0.9, 0.75)))
 	if it.has("event"):
 		if HeroStyle.extra(it.slot, it.key).get("passroad", false):
 			v.add_child(Hud.label("PASS · EVENT", 14, Color(0.8, 0.88, 1.0)))
@@ -827,8 +882,10 @@ func _card(it: Dictionary) -> Button:
 		v.add_child(Hud.label("BONE ROAD", 14, ROAD))
 	# (v456 copy pass: "TAP TO WEAR" stood on all 40 cards; an owned look just says nothing)
 	# (v562, review of 552 fix 8: "TAP TO TRY ON" made a third line; the lock says it)
-	var state := "WEARING" if worn else ("" if got or paid or special else "LEVEL %d" % it.level)
-	v.add_child(Hud.label(state, 15, Hud.GOLD if worn else (Color(0.45, 0.85, 0.5) if got else (Color(1.0, 0.8, 0.5) if paid else DIM))))
+	if worn or trying:
+		v.add_child(_chip("WEARING" if worn else "TRYING ON", Hud.GOLD if worn else TRY))
+	else:
+		v.add_child(Hud.label("" if got or paid or special else "LEVEL %d" % it.level, 15, Color(0.45, 0.85, 0.5) if got else (Color(1.0, 0.8, 0.5) if paid else DIM)))
 	# Version 226: a card with more lines than fit grows taller instead of letting the last
 	# line fall out below it (a long name on two lines, or several tags).
 	# (v646, the phone-shape check: the hook held the card and its lines themselves, and a card
@@ -855,10 +912,29 @@ func _card(it: Dictionary) -> Button:
 	return b
 
 
+## A filled tag on a card's last line (build 958): WEARING in gold, TRYING ON in blue. The word
+## WEARING alone, in small gold letters, was easy to miss among the other gold lines.
+func _chip(text: String, col: Color) -> Control:
+	var l := Hud.label(text, 15, Hud.INK)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(9)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 2
+	l.add_theme_stylebox_override("normal", sb)
+	l.label_settings.outline_size = 0
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
 ## Fix 3 of the 40-critic review of 759 ("~30 of 35 outfits are recolours, and the sculpts
-## don't stand out"): an outfit with a shape of its own (a sculpt, HeroSculpt) is a card in a
-## rarity frame with a SCULPTED ribbon; the hero's own garb in its colours is the dye panel.
-const SCULPT_EDGE := Color(0.86, 0.56, 1.0)
+## don't stand out"): an outfit with a shape of its own (a sculpt, HeroSculpt) is a card; the
+## hero's own garb in its colours is the dye panel. (Build 958: their violet frame and SCULPTED
+## ribbon are gone: every card on the tab had both, so they told a player nothing.)
 const DYE_GROUPS := [["free", "FREE COLOURS"], ["level", "MASTERY"], ["feat", "FEATS"], ["drop", "BONE DROP"], ["event", "EVENTS"],
 		["bazaar", "BONE BAZAAR"], ["race", "CRYPT RACE"], ["road", "BONE ROAD"]]
 const DOT := 60.0
@@ -1078,7 +1154,7 @@ func _dot(it: Dictionary) -> Control:
 	return b
 
 
-## A dye swatch's ring: gold round the colour worn, warm round the one tried on, and a gold
+## A dye swatch's ring: gold round the colour worn, blue round the one tried on, and a gold
 ## dot for a colour new since the screen was last open.
 class DotRing extends Control:
 	var worn := false
@@ -1093,7 +1169,7 @@ class DotRing extends Control:
 		var r := minf(size.x, size.y) * 0.5 - 2.0
 		if worn or trying:
 			draw_arc(c, r, 0.0, TAU, 40, Hud.INK, 6.0, true)
-			draw_arc(c, r, 0.0, TAU, 40, Hud.GOLD if worn else Color(1.0, 0.72, 0.45), 3.5, true)
+			draw_arc(c, r, 0.0, TAU, 40, Hud.GOLD if worn else StyleScreen.TRY, 3.5, true)
 		if fresh:
 			var d := c + Vector2(r * 0.72, -r * 0.72)
 			draw_circle(d, 6.5, Hud.INK)
@@ -1104,19 +1180,30 @@ func _tap(it: Dictionary) -> void:
 	Sfx.play("click")
 	var got := _got(it)
 	if got:
-		if _picks.get(it.slot, "") != it.key:
+		# (build 958: a costume worn under another head goes on whole, as its card shows it)
+		var whole: bool = it.slot == "outfit" and HeroStyle.OUTFIT_HEAD.has(str(it.key)) and str(_picks.get("head", "")) != ""
+		var lent := _of_costume(str(it.slot), str(it.key))   # (a head of a costume only tried on: nothing to save)
+		if not lent and (whole or _picks.get(it.slot, "") != it.key):
 			wear.emit(_id, it.slot, it.key)   # the game saves it and opens the screen again
 		else:
-			_preview = _picks.duplicate()
+			if _tries_set(_preview, _picks):
+				_preview = _picks.duplicate()   # (the Crypt King set comes off whole)
+			_preview[it.slot] = it.key
+			if it.slot == "outfit" and str(_preview.get("head", "")) in ["", HeroStyle.OWN_HEAD]:
+				_preview["head"] = _picks.get("head", "")
 			_show_preview()
 			_show_tab(_slot)
 		return
-	# A locked look: try it on. A Crypt King look is tried on as the whole set.
-	_preview = _picks.duplicate()
+	# A locked look: try it on, over whatever else is being tried on (build 958: trying a hat on
+	# dropped the outfit being tried). A Crypt King look is tried on as the whole set.
 	if it.get("pass", false):
+		_preview = _picks.duplicate()
 		for slot: String in HeroStyle.PASS_SLOTS:
 			_preview[slot] = HeroStyle.pass_key(slot)
-	_preview[it.slot] = it.key
+	elif _tries_set(_preview, _picks):
+		_preview = _picks.duplicate()   # (and comes off whole)
+	_preview = HeroStyle.with_look(_preview, str(it.slot), str(it.key))
+	_tried = str(it.slot)
 	_show_preview()
 	_stage.reveal(it.slot, true)   # version 131: a quick show-off of the look tried on
 	_show_tab(_slot)
@@ -1206,6 +1293,7 @@ class Swatch extends Control:
 	var aura := {}
 	var shine := false   # a Crypt King look: a glint runs across its picture
 	var pat := 0   # a Feat or drop outfit's pattern, drawn on its swatch
+	var on := ""   # build 958: the outfit a head's picture is taken on (the one worn or tried on)
 	var finish := ""   # a weapon finish (gold, frost, ember, void)
 	var forged := false   # v229: a non-Mage forged, gilded or void weapon's own shape is drawn on it
 	var tier := 0   # how grand a glow's ring is (HeroStyle.glow_tier)
@@ -1357,14 +1445,14 @@ class Swatch extends Control:
 		picture = false
 		_wait_t = 0.0
 		set_process(true)
-		var me := LookShots.shot_key(id, slot, key)
+		var me := LookShots.shot_key(id, slot, key, on)
 		_asked = me
 		LookShots.want(id, slot, key, func(tex: Texture2D):
 			if _asked == me and _pic:
 				_pic.texture = StyleScreen.filled_pic(tex, me) if fill else tex
 				picture = true
 				set_process(false)
-				queue_redraw())
+				queue_redraw(), on)
 
 	func _draw() -> void:
 		var c := size * 0.5

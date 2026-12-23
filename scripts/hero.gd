@@ -484,7 +484,7 @@ func _build_key_light() -> void:
 	key.top_level = true
 	add_child(key)
 	key.rotation_degrees = Vector3(-50.0, 0.0, 0.0)   # (from the camera's side, down onto the front)
-	key.visible = false   # (lit once the title is gone: _hero_lights_tick)
+	key.visible = Game.state != Game.State.TITLE or Warmup.busy   # (as _hero_lights_tick: from its first frame)
 	_key_l = key
 	var rim := DirectionalLight3D.new()
 	rim.name = "HeroRim"
@@ -495,7 +495,7 @@ func _build_key_light() -> void:
 	rim.top_level = true
 	add_child(rim)
 	rim.rotation_degrees = Vector3(-30.0, 180.0, 0.0)   # (from behind, toward the camera)
-	rim.visible = false
+	rim.visible = key.visible
 	_rim_l = rim
 	_build_floor_pool()
 
@@ -550,6 +550,11 @@ func _pool_wanted() -> bool:
 	if Game.state == Game.State.TITLE and not Warmup.busy:
 		return false
 	return lantern == null or lantern.light_energy <= LANTERN_ENERGY + 0.01
+
+
+## The hero's own lights are on, so they count in the room's light (Game._still_tick).
+func lights_on() -> bool:
+	return is_instance_valid(_key_l) and _key_l.is_visible_in_tree()
 
 
 ## v642: the run's chin lift and the hero's own lights are off on the title (it has its own
