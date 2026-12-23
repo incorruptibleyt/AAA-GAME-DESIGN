@@ -21,7 +21,12 @@ env:
 jobs:
   play:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [plain, ours]                            # Godot's own, and the one with our change
+        gpu: [swiftshader_indirect, swangle_indirect]    # two ways to draw without a graphics chip
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,7 +59,7 @@ jobs:
           gh release download engine -p 'libgodot_android.android-x86_64.so' -O libs_ours/libgodot_android.so --clobber
           bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)
           keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -keyalg RSA -validity 30 -dname CN=t > /dev/null 2>&1
-          for w in plain ours; do
+          for w in ${{ matrix.engine }}; do
             python3 engine/phone_test/make_apk.py crypt-crawl.apk $w.raw.apk libs_$w -- $(cat engine/phone_test/args.txt)
             "$bt"zipalign -f -P 16 4 $w.raw.apk $w.apk && rm $w.raw.apk
             "$bt"apksigner sign --ks t.jks --ks-pass pass:android $w.apk
@@ -70,11 +75,9 @@ jobs:
           cores: 4
           ram-size: 3500M
           disk-size: 6000M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 720x1612
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -skin 720x1612
           disable-animations: true
-          script: |
-            bash engine/phone_test/run.sh plain 420
-            bash engine/phone_test/run.sh ours 420
+          script: bash engine/phone_test/run.sh ${{ matrix.engine }} 420
 
       - name: Post what happened
         if: always()
@@ -83,7 +86,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cat phone_out/memory.txt || true
-          for f in phone_out/*.game.txt; do echo "== $f"; tail -n 60 "$f"; done || true
-          tar czf phone_test.tar.gz phone_out
-          gh release view phone-test > /dev/null 2>&1 || gh release create phone-test --prerelease --target "$GITHUB_SHA" --title "Phone test" --notes "Memory notes and pictures of the newest pretend-phone run." || true
-          gh release upload phone-test phone_test.tar.gz --clobber
+          for f in phone_out/*.game.txt; do tail -n 40 "$f"; done || true
+          f=phone_test_${{ matrix.engine }}_${{ matrix.gpu }}.tar.gz
+          tar czf $f phone_out
+          # (no --target: GitHub refuses a tag on a commit whose workflow files have changed since)
+          gh release view phone-test > /dev/null 2>&1 || gh release create phone-test --prerelease --title "Phone test" --notes "Memory notes and pictures of the newest pretend-phone run." || true
+          gh release upload phone-test $f --clobber
