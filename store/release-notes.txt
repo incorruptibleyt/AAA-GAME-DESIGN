@@ -3,6 +3,6 @@ What's new
 - Every boss you beat hangs on the wall. Tap a trophy for a REMATCH.
 - Quick Play is now a LAST STAND: 75 seconds of waves, then the boss.
 - The Weekly Crypt has a new rule every week and mugs to win.
-- Outfits rebuilt from scratch: Toxic, Prism, Abyssal, Plaguebone, Nightbloom and more.
+- 16 outfits rebuilt from scratch: be a yeti, a ghost, a storm cloud or a rocket racer.
 - Google Play Games sign-in: leaderboards and cloud save.
 - Smoother on small phones, and many fixes.

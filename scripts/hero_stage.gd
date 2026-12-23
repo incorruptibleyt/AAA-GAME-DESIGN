@@ -1798,7 +1798,7 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		_visual.queue_free()
 	var extras: Array = def.get("style", {}).get("extras", [])
 	var tall := false
-	for x in ["crown", "crypt_crown", "storm_halo", "flame_crown", "antlers", "phantom_horns", "bone_crown", "star_circlet", "moon_crown", "candle_crown", "lion_head", "jade_helm", "toxic_hood", "prism_crown", "abyss_hood", "plague_hat", "bloom_hood", "halo", "horns", "starfall_crown", "emperor_crown"]:
+	for x in ["crown", "crypt_crown", "storm_halo", "flame_crown", "star_circlet", "moon_crown", "candle_crown", "lion_head", "halo", "horns", "starfall_crown", "emperor_crown"] + LanternLooks.HATS.keys():
 		tall = tall or extras.has(x)
 	# (version 332: the Bone Wyrm flies its loop above the hero's shoulder: frame it whole too)
 	tall = tall or str(def.get("style", {}).get("legend", {}).get("pet", "")) == "wyrm"

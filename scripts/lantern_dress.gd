@@ -17,7 +17,8 @@ static var _parts := {}
 static var _mats := {}
 ## The costumes' sheets (LanternLooks) are big, and the Style screen dresses the hero in every one
 ## of them: only the last few worn stay loaded (what is still on a hero stays anyway).
-const COSTUMES := ["lion", "jade", "toxic", "prism", "abyss", "crowns", "plague", "bloom"]
+const COSTUMES := ["lion", "jade", "toxic", "prism", "abyss", "crowns", "plague", "bloom",
+	"bonek", "frost", "cinder", "ghost", "storm", "shade", "star", "pace", "sprint"]
 const COSTUMES_KEPT := 3
 static var _worn: Array[String] = []
 static var _file_parts := {}   # costume file -> the names of its parts in _parts

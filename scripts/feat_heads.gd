@@ -55,7 +55,7 @@ static func make(what: String, id: String, y: float, hat: bool, style: Dictionar
 		"lion_head":
 			h.add_child(LanternLooks.hood(id))
 			return h
-		"jade_helm", "toxic_hood", "prism_crown", "abyss_hood", "plague_hat", "bloom_hood", "antlers", "phantom_horns", "bone_crown":
+		_ when LanternLooks.HATS.has(what):
 			h.add_child(LanternLooks.helm(id, what))
 			return h
 		"horns": h._horns(id, y, hat)

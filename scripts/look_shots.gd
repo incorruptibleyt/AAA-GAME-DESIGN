@@ -793,7 +793,7 @@ func _take_prize(k: String, kind: String) -> void:
 func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 	var tall := false
 	var extras: Array = def.get("style", {}).get("extras", [])
-	for x in ["crown", "crypt_crown", "storm_halo", "flame_crown", "antlers", "phantom_horns", "bone_crown", "star_circlet", "moon_crown", "candle_crown", "lion_head", "jade_helm", "toxic_hood", "prism_crown", "abyss_hood", "plague_hat", "bloom_hood", "halo", "horns", "starfall_crown", "emperor_crown"]:
+	for x in ["crown", "crypt_crown", "storm_halo", "flame_crown", "star_circlet", "moon_crown", "candle_crown", "lion_head", "halo", "horns", "starfall_crown", "emperor_crown"] + LanternLooks.HATS.keys():
 		tall = tall or extras.has(x)
 	match slot:
 		"head":
@@ -877,6 +877,8 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 				"grand":
 					return [Vector3(0.0, 1.52, 4.64), Vector3(0, 1.0, 0)]
 	# (Version 397: the whole hero, plume to boots: the Knight's crest was cut off the card.)
+	if tall and slot == "outfit":   # (Dec 23 2026: an outfit with a head of its own: its horns and flames under the badges)
+		return [Vector3(0, 1.78, 6.5), Vector3(0, 1.3, 0)]
 	return [Vector3(0, 1.5, 5.5), Vector3(0, 1.02, 0)]
 
 

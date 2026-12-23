@@ -95,7 +95,10 @@ const OUTFIT_FILES := {"crypt": "crypt", "polar_night": "polar", "blood_moon": "
 ## costume's own pieces (heads, backs) go on in LanternLooks. key -> [file, the part in it].
 const OUTFIT_SHARED := {"lion_dance": ["lion", "LBody"], "jade_dragon": ["jade", "JBody"],
 	"toxic": ["toxic", "TBody"], "prism": ["prism", "PBody"], "abyssal": ["abyss", "ABody"],   # (and the Bone Drop's three,
-	"plaguebone": ["plague", "KBody"], "nightbloom": ["bloom", "NBody"]}   # the Bazaar's two)
+	"plaguebone": ["plague", "KBody"], "nightbloom": ["bloom", "NBody"],   # the Bazaar's two,
+	"bonecarved": ["bonek", "BBody"], "frostbite": ["frost", "FBody"], "magma": ["cinder", "CBody"],
+	"ghostwalk": ["ghost", "GBody"], "thunder": ["storm", "SBody"], "shadowflame": ["shade", "DBody"],
+	"starweave": ["star", "WBody"], "pacesetter": ["pace", "RBody"], "crystal_sprint": ["sprint", "VBody"]}   # the Feats' seven and the Race Road's two)
 const SHARED_FILE := "res://art/original/lantern/%s_body.glb"
 ## KayKit parts an outfit sculpt goes without (Dec 16: the Yule Knit Mage is a knit coat with
 ## no cape; her KayKit cape took the frost-white trim and from the run camera her back read

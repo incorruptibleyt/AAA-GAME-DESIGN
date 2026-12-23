@@ -30,7 +30,12 @@ const PREFIX := {"rogue": "Rogue_", "knight": "Knight_", "barbarian": "Barbarian
 ## Outfits that bring their own helmet, in place of the hero's hat (Dec 23: the Jade Dragon's).
 const OUTFIT_HEAD := {"jade_dragon": {"hat": false, "extras": ["jade_helm"]}, "toxic": {"hat": false, "extras": ["toxic_hood"]},
 	"prism": {"hat": false, "extras": ["prism_crown"]}, "abyssal": {"hat": false, "extras": ["abyss_hood"]},
-	"plaguebone": {"hat": false, "extras": ["plague_hat"]}, "nightbloom": {"hat": false, "extras": ["bloom_hood"]}}
+	"plaguebone": {"hat": false, "extras": ["plague_hat"]}, "nightbloom": {"hat": false, "extras": ["bloom_hood"]},
+	"bonecarved": {"hat": false, "extras": ["dragon_skull"]}, "frostbite": {"hat": false, "extras": ["yeti_hood"]},
+	"magma": {"hat": false, "extras": ["cinder_crown"]}, "ghostwalk": {"hat": false, "extras": ["ghost_hood"]},
+	"thunder": {"hat": false, "extras": ["storm_hood"]}, "shadowflame": {"hat": false, "extras": ["shade_helm"]},
+	"starweave": {"hat": false, "extras": ["star_hood"]}, "pacesetter": {"hat": false, "extras": ["race_helm"]},
+	"crystal_sprint": {"hat": false, "extras": ["sprint_helm"]}}
 const OWN_HAT := {"knight": "Knight_Helmet", "barbarian": "Barbarian_Hat", "mage": "Mage_Hat"}
 
 ## The top of each hero's head, in the head bone's space (where a crown sits).
@@ -1360,6 +1365,18 @@ const SCULPT_DYE := {
 	# (the Bazaar's two) a plague doctor's green coat and sickly glow; leaf green and violet petals
 	"plaguebone": {"a": Color(0.1, 0.16, 0.08), "b": Color(0.8, 0.9, 0.25)},
 	"nightbloom": {"a": Color(0.06, 0.24, 0.1), "b": Color(0.62, 0.3, 0.95)},
+	# (the Feats' seven) old bone and hide; yeti fur and ice; basalt and pale fire; tattered teal;
+	# a storm cloud and its bolt; black plate and blue fire; midnight silk and gold
+	"bonecarved": {"a": Color(0.2, 0.13, 0.09), "b": Color(0.82, 0.7, 0.48)},
+	"frostbite": {"a": Color(0.16, 0.32, 0.5), "b": Color(0.86, 0.94, 1.0)},
+	"magma": {"a": Color(0.1, 0.11, 0.14), "b": Color(0.5, 0.9, 1.0)},
+	"ghostwalk": {"a": Color(0.1, 0.24, 0.24), "b": Color(0.55, 0.95, 0.82)},
+	"thunder": {"a": Color(0.2, 0.22, 0.32), "b": Color(1.0, 0.82, 0.25)},
+	"shadowflame": {"a": Color(0.07, 0.08, 0.11), "b": Color(0.22, 0.45, 1.0)},
+	"starweave": {"a": Color(0.1, 0.08, 0.28), "b": Color(0.95, 0.76, 0.32)},
+	# (the Race Road's two) black and white racing with amber; midnight blue and light
+	"pacesetter": {"a": Color(0.09, 0.1, 0.13), "b": Color(0.92, 0.94, 0.98)},
+	"crystal_sprint": {"a": Color(0.06, 0.14, 0.32), "b": Color(0.3, 0.88, 1.0)},
 }
 ## (Dec 20) the hat (or Wren's hood) colours of one hero's sculpt where they differ from the
 ## outfit's own: the Legend Garb sculpts of Bjorn, Wren and the Warden are black and gold, not
@@ -1513,7 +1530,9 @@ static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h 
 			hold.add_child(LegendGrand.starfall_crown(id, y))   # version 315: Legend Vault
 		"emperor_crown":
 			hold.add_child(LegendEmperor.crown(id, y))   # version 316: Legend Vault
-		"storm_halo", "star_circlet", "flame_crown", "skull_helm", "antlers", "phantom_horns", "bone_crown", "moon_crown", "candle_crown", "lion_head", "jade_helm", "toxic_hood", "prism_crown", "abyss_hood", "plague_hat", "bloom_hood", "horns", "halo":
+		"storm_halo", "star_circlet", "flame_crown", "skull_helm", "moon_crown", "candle_crown", "lion_head", "horns", "halo":
+			hold.add_child(FeatHeads.make(kind, id, y, hat, style))
+		_ when LanternLooks.HATS.has(kind):
 			hold.add_child(FeatHeads.make(kind, id, y, hat, style))
 		"mage_hood":
 			var o: Dictionary = style.get("outfit", {})

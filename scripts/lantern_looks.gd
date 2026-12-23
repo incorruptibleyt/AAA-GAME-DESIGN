@@ -12,22 +12,31 @@ extends RefCounted
 ##    hero and looks out over their shoulder.
 
 ## Dec 23 2026, later the same day: the Bone Drop's looks too (Toxic, Prism, Abyssal; Antlers,
-## Phantom Horns, Bone Mask) and the Bazaar's (Plaguebone, Nightbloom), made the same way (tools/blender/code_sculpt/lantern/). They were a
-## dye on the hero's own clothes and a few plain tubes.
+## Phantom Horns, Bone Mask), the Bazaar's (Plaguebone, Nightbloom), the Feats' seven (Bonecarved to
+## Starweave) and the Race Road's two (Pacesetter, Crystal Sprint), made the same way
+## (tools/blender/code_sculpt/lantern/). They were a dye on the hero's own clothes and a few plain
+## tubes. A new one goes here (BACKS, HATS) and in HeroSculpt.OUTFIT_SHARED, HeroStyle.OUTFIT_HEAD
+## and SCULPT_DYE, and LanternDress.COSTUMES.
 
 ## outfit -> the piece on its back [file, part].
 const BACKS := {"lion_dance": ["lion", "LTrain"], "jade_dragon": ["jade", "JBack"], "toxic": ["toxic", "TTank"],
 	"prism": ["prism", "PWing"], "abyssal": ["abyss", "AArms"], "plaguebone": ["plague", "KBack"],
-	"nightbloom": ["bloom", "NWing"]}
+	"nightbloom": ["bloom", "NWing"],
+	"bonecarved": ["bonek", "BSpine"], "frostbite": ["frost", "FBack"], "magma": ["cinder", "CBack"],
+	"ghostwalk": ["ghost", "GBack"], "thunder": ["storm", "SBolt"], "shadowflame": ["shade", "DBack"],
+	"starweave": ["star", "WMoon"], "pacesetter": ["pace", "RJet"], "crystal_sprint": ["sprint", "VFin"]}
 ## A whole head to wear (FeatHeads): an outfit's own helmet (HeroStyle.OUTFIT_HEAD) or a head look.
 const HATS := {"jade_helm": ["jade", "JHelm"], "toxic_hood": ["toxic", "THood"], "prism_crown": ["prism", "PCrown"],
 	"abyss_hood": ["abyss", "AHood"], "antlers": ["crowns", "CAntler"], "phantom_horns": ["crowns", "CPhantom"],
-	"bone_crown": ["crowns", "CMask"], "plague_hat": ["plague", "KHat"], "bloom_hood": ["bloom", "NHood"]}
+	"bone_crown": ["crowns", "CMask"], "plague_hat": ["plague", "KHat"], "bloom_hood": ["bloom", "NHood"],
+	"dragon_skull": ["bonek", "BSkull"], "yeti_hood": ["frost", "FHood"], "cinder_crown": ["cinder", "CHead"],
+	"ghost_hood": ["ghost", "GHood"], "storm_hood": ["storm", "SHood"], "shade_helm": ["shade", "DHelm"],
+	"star_hood": ["star", "WHood"], "race_helm": ["pace", "RHelm"], "sprint_helm": ["sprint", "VHelm"]}
 ## How far the lion's head moves on each hero's head bone (up, back) and its size: the upper jaw
 ## comes down to the brow and the teeth stand out over the face.
 const HOOD := {"knight": Vector3(0.0, 0.0, 1.0), "barbarian": Vector3(0.0, 0.0, 1.0), "mage": Vector3(0.0, 0.0, 1.0),
 	"rogue": Vector3(0.0, 0.0, 1.0), "warden": Vector3(0.0, 0.0, 1.0)}
-const HELM := {"knight": Vector3(0.0, 0.0, 0.96), "barbarian": Vector3(0.0, 0.0, 0.96), "mage": Vector3(0.0, 0.0, 0.98),
+const HELM := {"knight": Vector3(0.0, 0.0, 0.96), "barbarian": Vector3(0.0, 0.0, 0.96), "mage": Vector3(-0.02, 0.0, 1.08),
 	"rogue": Vector3(0.02, 0.02, 1.05), "warden": Vector3(0.0, 0.0, 0.96)}
 ## The pieces on the chest bone: how far up and how big on each hero.
 const CHEST := {"knight": Vector2(0.0, 1.0), "barbarian": Vector2(0.0, 1.0), "mage": Vector2(-0.02, 0.95),
