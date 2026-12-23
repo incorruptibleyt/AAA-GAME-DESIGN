@@ -1,1 +1,1 @@
-autoplay lowmem god runs=1 floor=1 look=outfit:polar_night
+autoplay lowmem god runs=1 floor=1 hero=mage look=outfit:polar_night
