@@ -53,6 +53,8 @@ const FRONT_IN := 5.2
 const ROOF_IN := 6.45
 const MIRROR_Z := -1.35        # (on the right-hand wall)
 const MIRROR := Vector2(1.0, 2.0)
+const MIRROR_RIM := 0.13       # (how far its frame reaches past the opening, less a finger's width)
+const MIRROR_WALL := 0.04      # (the wall it hangs on: thin, or its cut edge shows in the glass)
 const DOOR_W := 0.92
 const DOOR_H := 1.85
 const GAP_W := 0.58   # (half the hole in the wall behind each stone arch, and its height)
@@ -88,6 +90,7 @@ var _door_tags := {}   # door id -> its gold tag over the sign
 var _arrow: MeshInstance3D
 var show_arrow := false   # (a new player's first visits: an arrow bobs over PLAY)
 var _plaques := {}   # boss letter -> its plaque node
+var _heads := {}   # boss letter -> its trophy head (beaten bosses only)
 var _new_spark: Node3D
 var _t := 0.0
 var _mats := {}
@@ -123,6 +126,35 @@ static func record_win(cfg: ConfigFile, kind: String, clean: bool, heroic: bool,
 			fresh.append(kind)
 		cfg.set_value(SECTION, "new", fresh)
 	return first
+
+
+## Dec 22 2026 (Jesse: "Do everything numbered on both lists"): the fastest win over each boss,
+## in seconds of fighting (0 = none yet), kept beside its trophy with the hero who did it.
+static func best_time(cfg: ConfigFile, kind: String) -> float:
+	return float(cfg.get_value(SECTION, "time_" + kind, 0.0))
+
+
+static func best_time_hero(cfg: ConfigFile, kind: String) -> String:
+	return str(cfg.get_value(SECTION, "time_by_" + kind, ""))
+
+
+## A win over `kind` in `secs`: true if it is the fastest so far (or the first timed one).
+static func record_time(cfg: ConfigFile, kind: String, secs: float, hero_id: String) -> bool:
+	if not kind in TROPHIES or secs <= 0.0:
+		return false
+	var t := maxf(snappedf(secs, 0.1), 0.1)
+	var was := best_time(cfg, kind)
+	if was > 0.0 and t >= was:
+		return false
+	cfg.set_value(SECTION, "time_" + kind, t)
+	cfg.set_value(SECTION, "time_by_" + kind, hero_id)
+	return true
+
+
+## "0:38.4": a boss time, to the tenth (whole seconds hid a win that was half a second faster).
+static func clock(secs: float) -> String:
+	var t := roundi(secs * 10.0)
+	return "%d:%02d.%d" % [t / 600, (t / 10) % 60, t % 10]
 
 
 ## Saves from before the tavern have no trophies: the bosses of every floor already beaten
@@ -297,13 +329,19 @@ func _floor_and_walls() -> void:
 		var x: float = s * HALF_W
 		var runs := [[BACK, FRONT]]
 		if walk_in and s > 0.0:   # (the mirror's opening)
-			runs = [[BACK, MIRROR_Z - MIRROR.x * 0.5], [MIRROR_Z + MIRROR.x * 0.5, FRONT]]
-			_box(Vector3(0.3, HIGH - MIRROR.y - 0.12, MIRROR.x), Vector3(x + 0.15, (HIGH + MIRROR.y + 0.12) * 0.5, MIRROR_Z), plaster)
-			_box(Vector3(0.3, 0.12, MIRROR.x), Vector3(x + 0.15, 0.06, MIRROR_Z), panel)
+			var half := MIRROR.x * 0.5 + MIRROR_RIM - 0.03
+			var top := MIRROR.y + 0.2
+			runs = [[BACK, MIRROR_Z - half], [MIRROR_Z + half, FRONT]]
+			_box(Vector3(MIRROR_WALL, HIGH - top, half * 2.0), Vector3(x + MIRROR_WALL * 0.5, (HIGH + top) * 0.5, MIRROR_Z), plaster)
+			_box(Vector3(MIRROR_WALL, 0.06, half * 2.0), Vector3(x + MIRROR_WALL * 0.5, 0.03, MIRROR_Z), panel)
 		for run: Array in runs:
 			var deep: float = run[1] - run[0]
 			var mid: float = (run[0] + run[1]) * 0.5
-			_box(Vector3(0.3, HIGH, deep), Vector3(x + s * 0.15, HIGH * 0.5, mid), plaster)
+			var thick := 0.3 if runs.size() == 1 else MIRROR_WALL
+			_box(Vector3(thick, HIGH, deep), Vector3(x + s * thick * 0.5, HIGH * 0.5, mid), plaster)
+			if runs.size() > 1:   # (the boards and their rail end at the mirror's frame, not under it)
+				deep -= 0.03
+				mid += 0.03 * (0.5 if run[0] > MIRROR_Z else -0.5)
 			_box(Vector3(0.08, 1.0, deep), Vector3(x - s * 0.04, 0.5, mid), panel)
 			_box(Vector3(0.16, 0.16, deep), Vector3(x - s * 0.08, 1.05, mid), beam)
 		for z in [BACK + 0.1, 0.6, 5.0]:
@@ -1249,6 +1287,7 @@ func _head(holder: Node3D, kind: String, top: float, beaten: bool) -> void:
 	var deep := 1.0
 	if beaten:
 		mi.remove_meta("batch")   # (it swells under a tap)
+		_heads[kind] = mi
 	else:
 		s *= 0.86
 		deep = 0.45
@@ -2819,8 +2858,8 @@ func door_spot(id: String) -> Vector3:
 const SIGNS_IN := {   # foot, size, turn
 	"main": [Vector3(-1.0, 0, -1.3), Vector2(1.72, 0.66), 0.0],
 	"quick": [Vector3(-2.02, 0, -0.55), Vector2(0.62, 0.56), 0.32],
-	"right": [Vector3(0.02, 0, -0.95), Vector2(0.62, 0.56), -0.22],
-	"pass": [Vector3(1.0, 0, -0.3), Vector2(0.62, 0.56), -0.2],   # (right of the way down: at the far left it was out of sight from the door)
+	"right": [Vector3(0.14, 0, -0.95), Vector2(0.62, 0.56), -0.22],   # (Dec 22, Jesse's recording: at .02 it stood in front of CONTINUE's post)
+	"pass": [Vector3(0.74, 0, -0.3), Vector2(0.62, 0.56), -0.2],   # (right of the way down: at the far left it was out of sight from the door)
 }
 var stood := {}   # title button id -> where its sign stands (its foot)
 var _turned := {}
@@ -2958,7 +2997,7 @@ func set_door_tags(tags: Dictionary) -> void:
 			l = _tag_label()
 			holder.add_child(l)
 			# (19zo: the doors' tags hang under their signs; over them they ran into the trophies' names)
-			l.position = Vector3(0, 0.3, 0.08) if id == "modes" else Vector3(0.14, -0.22, 0.1)
+			l.position = Vector3(0, 0.3, 0.08) if id == "modes" and not walk_in else Vector3(0.14, -0.22, 0.1)
 			_door_tags[id] = l
 		l.text = text
 		l.visible = text != ""
@@ -3128,6 +3167,64 @@ func _plane_hit(cam: Camera3D, sp: Vector2, at: Vector3, normal: Vector3) -> Vec
 ## The plaque under a tap, or "".
 ## A tapped plaque answers: it swells and glows a moment (five critics: "the tapped plaque
 ## gets no feedback, the ring stays on the Forgemaster").
+## The new trophy moment (Dec 22 2026): the shield waits bare until the eyes are on it, then the
+## head flies in and slams onto it.
+func bare_shield(k: String) -> void:
+	var mi := _heads.get(k) as MeshInstance3D
+	if mi != null:
+		mi.visible = false
+
+
+func hang_head(k: String) -> void:
+	var mi := _heads.get(k) as MeshInstance3D
+	if mi == null or mi.visible:
+		return
+	var at := mi.position
+	var size := mi.scale
+	mi.position = at + Vector3(0, 0.12, 1.0)
+	mi.scale = size * 1.35
+	mi.visible = true
+	var tw := mi.create_tween().set_parallel(true)
+	tw.tween_property(mi, "position", at, HANG_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(mi, "scale", size, HANG_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(func() -> void:
+		poke_plaque(k)
+		var p: Node3D = _plaques.get(k)
+		if p != null:
+			_hang_burst(p))
+
+const HANG_TIME := 0.24
+
+
+## Gold sparks and a puff of dust off the wall, once.
+func _hang_burst(p: Node3D) -> void:
+	for dust in [true, false]:
+		var c := CPUParticles3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.2, 0.2) if dust else Vector2(0.07, 0.07)
+		var m := U.unlit(Color.WHITE, U.glint()).duplicate() as StandardMaterial3D
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX if dust else BaseMaterial3D.BLEND_MODE_ADD
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		q.material = m
+		c.mesh = q
+		c.one_shot = true
+		c.explosiveness = 0.95
+		c.amount = 14 if dust else 34
+		c.lifetime = 0.8 if dust else 1.1
+		c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		c.emission_sphere_radius = 0.22
+		c.direction = Vector3(0, 0.4, 1)
+		c.spread = 85.0
+		c.initial_velocity_min = 0.5 if dust else 1.2
+		c.initial_velocity_max = 1.1 if dust else 2.8
+		c.gravity = Vector3(0, -0.4, 0) if dust else Vector3(0, -3.0, 0)
+		c.color = Color(0.62, 0.52, 0.42, 0.35) if dust else Color(1.0, 0.82, 0.36)
+		c.position = Vector3(0, 0, 0.12)
+		p.add_child(c)
+		c.emitting = true
+		c.get_tree().create_timer(2.5).timeout.connect(c.queue_free)
+
+
 func poke_plaque(k: String) -> void:
 	var p: Node3D = _plaques.get(k)
 	if p == null:

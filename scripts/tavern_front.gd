@@ -10,7 +10,7 @@ extends Node3D
 const TABLES := [Vector3(-3.3, 0, 1.2), Vector3(3.3, 0, 1.0), Vector3(3.9, 0, 3.5)]
 const DOOR := Vector2(1.5, 2.25)    # the way in
 const WHEEL := Vector3(0.2, 3.55, 1.1)
-const DEEP := 2.3                   # the mirror's room behind the wall
+const DEEP := 4.6                   # how far behind the glass a reflection may stand
 
 var _t: BoneTavern
 var _leaf: Node3D                   # the front door's leaf, on its hinges
@@ -90,33 +90,12 @@ func _way_in() -> void:
 	ground.a = 1.0
 	_t._box(Vector3(11.0, 0.06, 4.2), Vector3(0, 0.0, z + 2.52), U.unlit(ground))
 	_t._box(Vector3(DOOR.x + 0.2, 0.1, 0.42), Vector3(0, 0.0, z + 0.24), beam)   # (the doorstep)
-	# the leaf: broad planks, two iron bands with studs, a ring
+	# the leaf (Dec 22 2026, Jesse's recording: light came through between its planks, and it was
+	# five plain boxes): a sculpt, sheet "front"
 	_leaf = Node3D.new()
 	_leaf.position = Vector3(-half, 0, z + 0.02)
 	add_child(_leaf)
-	var oak := _t._mat("door")
-	var iron := U.mat(Color(0.17, 0.16, 0.18), 0.45)
-	var n := 5
-	for i in n:
-		var pw := DOOR.x / n
-		_part(Vector3(pw - 0.012, DOOR.y - 0.03 - 0.012 * (i % 2), 0.09), Vector3(pw * (i + 0.5), DOOR.y * 0.5, 0), oak)
-	for y in [0.45, 1.75]:
-		_part(Vector3(DOOR.x - 0.14, 0.11, 0.03), Vector3(DOOR.x * 0.5 - 0.05, y, -0.06), iron)
-		for i in n:
-			_part(Vector3(0.05, 0.05, 0.03), Vector3(DOOR.x / n * (i + 0.5), y, -0.08), iron)
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.06
-	tm.outer_radius = 0.085
-	tm.rings = 14
-	tm.ring_segments = 6
-	ring.mesh = tm
-	ring.material_override = iron
-	ring.position = Vector3(DOOR.x - 0.2, 1.05, -0.09)
-	ring.rotation.x = PI * 0.5
-	ring.set_meta("moves", true)
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_leaf.add_child(ring)
+	_t._loose(_leaf, "front", "gate", _t._sheet("front", true, 0.16), Vector3(DOOR.x, 0, 0), PI)
 	# a mat to wipe the bones off on, and boots' snow melting on it
 	_t._box(Vector3(1.5, 0.025, 0.85), Vector3(0, 0.013, z - 0.62), U.mat(Color(0.34, 0.2, 0.1), 0.95))
 	_t._box(Vector3(1.34, 0.03, 0.69), Vector3(0, 0.014, z - 0.62), U.mat(Color(0.5, 0.33, 0.17), 0.95))
@@ -148,13 +127,8 @@ func _way_in() -> void:
 	add_child(_cold)
 
 
-func _part(size: Vector3, at: Vector3, mat: Material) -> void:
-	var mi := U.box(_leaf, size, mat, at)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("moves", true)   # (not merged with the room)
-
-
-## The door blows open a crack, snow and all, and bangs shut again.
+## The door blows open, snow and all, and bangs shut again. (Outward: inward it swept through the
+## eyes of a hero just come in.)
 func open_door() -> void:
 	if _leaf_open > 0.0:
 		return
@@ -270,35 +244,49 @@ func _walls() -> void:
 	_t._prop("sword_shield_broken", Vector3(0, 2.75, z1 - 0.1), 1.25, PI)
 
 
-## The mirror: an opening in the right-hand wall in a gold frame, with a dim room behind it where
-## the hero stands and moves as their own reflection (TavernWalk puts them there), under a sheen
-## of old glass.
+## The mirror: an opening in the right-hand wall in a carved gilt frame. What is seen through it is
+## the room itself (look_in: one picture of it taken from the glass, which the box behind the wall
+## shows the way a mirror would from wherever you stand), and in front of that the hero, who stands
+## and moves there as their own reflection (TavernWalk puts them there).
+## (Jesse's recording, Dec 22 2026: it was a flat orange frame round an empty brown room.)
 func _mirror() -> void:
 	var x := BoneTavern.HALF_W
 	var z := BoneTavern.MIRROR_Z
 	var size := BoneTavern.MIRROR
-	var gold := U.mat(Color(0.86, 0.62, 0.24), 0.35, 0.1)
-	for s in [-1.0, 1.0]:
-		_t._box(Vector3(0.14, size.y + 0.26, 0.11), Vector3(x - 0.06, 0.12 + size.y * 0.5, z + s * (size.x * 0.5 + 0.02)), gold)
-	for y in [0.1, 0.12 + size.y]:
-		_t._box(Vector3(0.15, 0.13, size.x + 0.26), Vector3(x - 0.06, y, z), gold)
-	_t._box(Vector3(0.13, 0.16, 0.5), Vector3(x - 0.06, 0.28 + size.y, z), gold)
-	# the room in the glass
-	var wall := U.unlit(Color(0.2, 0.12, 0.075))
-	var side := U.unlit(Color(0.15, 0.09, 0.06))
-	_t._box(Vector3(0.05, 3.0, 3.4), Vector3(x + 0.3 + DEEP, 1.5, z), wall)
-	for s in [-1.0, 1.0]:
-		_t._box(Vector3(DEEP, 3.0, 0.05), Vector3(x + 0.3 + DEEP * 0.5, 1.5, z + s * 1.7), side)
-	_t._box(Vector3(DEEP, 0.05, 3.4), Vector3(x + 0.3 + DEEP * 0.5, -0.025, z), U.unlit(Color(0.27, 0.16, 0.09)))
-	_t._box(Vector3(DEEP, 0.05, 3.4), Vector3(x + 0.3 + DEEP * 0.5, 3.0, z), side)
-	var glow := Sprite3D.new()   # (firelight on its far wall, so the hero stands out against it)
-	glow.texture = U.soft_circle()
-	glow.pixel_size = 3.0 / maxf(float(glow.texture.get_width()), 1.0)
-	glow.modulate = Color(1.0, 0.6, 0.3, 0.42)
-	glow.shaded = false
-	glow.rotation.y = -PI * 0.5
-	glow.position = Vector3(x + 0.25 + DEEP, 1.15, z)
-	add_child(glow)
+	_t._piece(_t, "front", "mirror", _t._sheet("front", true, 0.3), Vector3(x, 0, z), -PI * 0.5)
+	var low: bool = Game.low_memory_phone()
+	_eye = SubViewport.new()
+	_eye.size = Vector2i(512, 384) if low else Vector2i(1024, 768)
+	_eye.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_eye)
+	var cam := Camera3D.new()
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.fov = EYE_FOV
+	cam.near = EYE_BACK + 0.14   # (it stands where a reflection would, and sees from the glass on)
+	cam.far = 40.0
+	cam.cull_mask = 0xFFFFF & ~HANDS_LAYER
+	_eye.add_child(cam)
+	cam.current = true
+	cam.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5), _t.global_position + Vector3(x + EYE_BACK, EYE_Y, z))
+	_glass_env()
+	cam.environment = _eye_env
+	var tan_w := tan(deg_to_rad(EYE_FOV * 0.5))
+	# (a box behind the wall, seen from inside; the wall is thin round the opening, so its cut edge
+	# is hidden by the frame)
+	var m := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = ROOM_CODE
+	m.shader = sh
+	m.set_shader_parameter("room", _eye.get_texture())
+	m.set_shader_parameter("origin", _t.global_position)
+	m.set_shader_parameter("glass", x)
+	m.set_shader_parameter("lo", Vector3(-BoneTavern.HALF_W, 0.0, BoneTavern.BACK))
+	m.set_shader_parameter("hi", Vector3(x, BoneTavern.ROOF_IN, BoneTavern.FRONT_IN))
+	m.set_shader_parameter("eye", Vector3(x + EYE_BACK, EYE_Y, z))
+	m.set_shader_parameter("wide", Vector2(tan_w, tan_w * float(_eye.size.y) / float(_eye.size.x)))
+	var room := U.box(self, Vector3(DEEP, 5.0, 8.0), m, Vector3(x + BoneTavern.MIRROR_WALL + DEEP * 0.5, 2.0, z))
+	room.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	room.set_meta("moves", true)   # (not merged with the room)
 	_foot = Sprite3D.new()   # (the hero's shadow in the glass)
 	_foot.texture = U.soft_circle()
 	_foot.pixel_size = 1.1 / maxf(float(_foot.texture.get_width()), 1.0)
@@ -310,15 +298,75 @@ func _mirror() -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(size.x, size.y)
 	pane.mesh = q
-	var m := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = GLASS_CODE
-	m.shader = sh
-	pane.material_override = m
+	var gm := ShaderMaterial.new()
+	var gs := Shader.new()
+	gs.code = GLASS_CODE
+	gm.shader = gs
+	pane.material_override = gm
 	pane.rotation.y = -PI * 0.5
 	pane.position = Vector3(x - 0.01, 0.12 + size.y * 0.5, z)
 	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pane)
+
+
+## The light the glass's picture is taken in: the room's own, before the screen's colours are put
+## on it (they go on when the mirror itself is drawn).
+func _glass_env() -> void:
+	var src: Environment = Game._env
+	_eye_env = src.duplicate() if src != null else Environment.new()
+	_eye_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	_eye_env.tonemap_exposure = 1.0
+	_eye_env.adjustment_enabled = false
+	_eye_env.glow_enabled = false
+
+
+## Takes the glass's picture of the room again (one frame's work): soon after the room is built,
+## and each time the hero comes up to the mirror.
+func look_in() -> void:
+	var src: Environment = Game._env
+	if src != null:
+		_eye_env.ambient_light_color = src.ambient_light_color
+		_eye_env.ambient_light_energy = src.ambient_light_energy
+		_eye_env.fog_light_color = src.fog_light_color
+		_eye_env.background_color = src.background_color
+	_eye.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+const EYE_FOV := 100.0
+const EYE_Y := 1.32
+const EYE_BACK := 1.8
+const HANDS_LAYER := 1 << 18        # (the hero's own hands at the bottom of the view: not in the glass)
+var _eye: SubViewport
+var _eye_env: Environment
+var _first_look := 3                # (frames till the first picture: the people sit down first)
+
+# What a mirror at x = glass shows of the box lo..hi, from a picture taken at `eye` behind it, looking
+# along -x.
+const ROOM_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_front, fog_disabled, shadows_disabled;
+uniform sampler2D room : source_color, filter_linear, repeat_disable;
+uniform vec3 origin;
+uniform float glass;
+uniform vec3 lo;
+uniform vec3 hi;
+uniform vec3 eye;
+uniform vec2 wide;
+varying vec3 at;
+void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - origin; }
+void fragment() {
+	vec3 cam = INV_VIEW_MATRIX[3].xyz - origin;
+	vec3 d = at - cam;
+	d.x = max(d.x, 0.001);
+	vec3 p = cam + d * ((glass - cam.x) / d.x);
+	vec3 r = normalize(vec3(-d.x, d.y, d.z));
+	r += vec3(equal(r, vec3(0.0))) * 0.0001;
+	vec3 t = max((lo - p) / r, (hi - p) / r);
+	vec3 q = p + r * min(min(t.x, t.y), t.z) - eye;
+	vec2 uv = vec2(-q.z, -q.y) / max(-q.x, 0.05) / wide * 0.5 + 0.5;
+	ALBEDO = texture(room, clamp(uv, 0.002, 0.998)).rgb * vec3(0.70, 0.74, 0.80);
+}
+"""
 
 
 const STREET_CODE := """
@@ -416,7 +464,11 @@ void fragment() {
 
 func _process(delta: float) -> void:
 	_clock += delta
-	_leaf.rotation.y = 1.3 * _leaf_open + 0.03 * sin(_clock * 26.0) * clampf(_leaf_open * 2.0, 0.0, 1.0)
+	_leaf.rotation.y = -1.3 * _leaf_open + 0.03 * sin(_clock * 26.0) * clampf(_leaf_open * 2.0, 0.0, 1.0)
 	_cold.light_energy = 2.4 * _leaf_open
+	if _first_look > 0:
+		_first_look -= 1
+		if _first_look == 0:
+			look_in()
 	if is_instance_valid(Game.hero):
 		_foot.global_position = Game.hero.global_position + Vector3(0, 0.02, 0)

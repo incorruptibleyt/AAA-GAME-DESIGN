@@ -4166,7 +4166,7 @@ func _update_find_ring(delta: float) -> void:
 	if _you_disc != null:
 		_you_disc.visible = Game.state == Game.State.PLAYING and Game._lobby < 0.5 and not dead
 		(_you_disc.material_override as StandardMaterial3D).albedo_color.a = lerpf(0.55, 0.8, _find_k)
-	_find_ring.visible = _find_k > 0.01
+	_find_ring.visible = _find_k > 0.01 and not in_mirror   # (it is drawn through walls)
 	if _find_ring.visible:
 		_find_t += delta
 		var beat := 0.85 + 0.15 * sin(_find_t * 6.0)

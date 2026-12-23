@@ -272,6 +272,8 @@ func _ready() -> void:
 			_skip_first_run()
 		elif a == "rush":   # Dec 16 2026: Boss Rush (every place's boss back to back)
 			Game._rush_requested = true
+		elif a.begins_with("duel="):   # Dec 22 2026: a REMATCH with this floor's boss
+			Game._duel_requested = int(a.substr(5))
 			_skip_first_run()
 		elif a == "weekly":   # Dec 16 2026: the Weekly Crypt (the week's hero, place and rooms)
 			Game._weekly_requested = true

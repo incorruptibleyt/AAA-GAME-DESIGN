@@ -32,12 +32,13 @@ var _touches := {}              # finger -> [start, time, still a tap]
 var _knob := Vector2.ZERO
 var _act: Button
 var _act_name: Label
-var _act_icon := ""
+var _act_red := false          # (REMATCH)
 var _play: Button
 var _play_sub: Label
 var _note: PanelContainer
 var _note_l: Label
 var _note_until := 0.0
+var note_new := false           # (TavernWalk notes where it was read)
 var _hint: Label
 var _hints := false
 var _uses := 0                  # (things used: after two, the hints have nothing left to teach)
@@ -97,8 +98,11 @@ func used_one() -> void:
 
 
 ## The gold button: what is faced (its name over the button) and what using it does; "" for none.
-func face(title: String, verb: String) -> void:
+func face(title: String, verb: String, fight := false) -> void:
 	var on := verb != ""
+	if fight != _act_red:
+		_act_red = fight
+		Hud.paint(_act, "red" if fight else "gold")
 	if on and (_act.text != verb or not _act.visible):
 		_act.text = verb
 		_act.add_theme_font_size_override("font_size", 28 if verb.length() <= 9 else (24 if verb.length() <= 12 else 21))
@@ -126,6 +130,7 @@ func play_words(text: String, sub: String) -> void:
 
 func note(text: String, seconds := 3.0) -> void:
 	_note_l.text = text
+	note_new = true
 	_note.visible = true
 	_layout()
 	_note.modulate = Color(1.5, 1.4, 1.2, 0.0)   # (unseen for a moment: its box takes its width a frame later)

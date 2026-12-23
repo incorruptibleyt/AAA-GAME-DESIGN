@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zx"
+const BUILD := "2026-12-19zy"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -282,6 +282,17 @@ var _rush_splits: Array = []   # (Dec 19 2026, re-review: each boss's time this 
 var _rush_clock_t := 0.0
 var _rush_new_best := false
 var _rush_order: Array = []   # the floors whose bosses come, in today's order (BossRush.order)
+## Dec 22 2026 (Jesse: "Do everything numbered on both lists"): REMATCH, on a beaten boss's
+## trophy in the tavern: only that boss, a few blessings, against your own fastest win.
+var duel := false
+var _duel_requested := 0    # the floor whose boss it is
+var _duel_floor := 1
+var _duel_done := false
+## The last boss fight's time, the best before it, and whether it beat it (every win against
+## the full boss counts: not the tutorial's, nor Quick Play's, the Weekly's and the Dive's weaker ones).
+var _boss_time := 0.0
+var _boss_time_was := 0.0
+var _boss_time_new := false
 const QUICK_GIFTS := 3
 const QUICK_STRENGTH := 2   # skeletons and the boss as strong as floor 2's, on any place
 const QUICK_BOSS_HP := 0.75
@@ -1215,6 +1226,7 @@ func _setup() -> void:
 	hud.title_world_tapped.connect(_tavern_tapped)
 	hud.title_world_swiped.connect(_tavern_swiped)
 	hud.tavern_corner_pressed.connect(_tavern_look)
+	hud.tavern_rematch_pressed.connect(_tavern_rematch)
 	hud.quick_pressed.connect(start_quick)   # version 310
 	hud.rush_pressed.connect(start_rush)   # Dec 16 2026: Boss Rush
 	hud.weekly_pressed.connect(start_weekly)   # Dec 16 2026: the Weekly Crypt
@@ -1510,6 +1522,11 @@ func _process(delta: float) -> void:
 			if _rush_clock_t <= 0.0:
 				_rush_clock_t = 0.25
 				hud.set_rush_clock("BOSS %d/%d · %s" % [_rush_beaten + 1, _rush_order.size(), BossRush.clock(_run_time)])
+		elif duel and not _duel_done:
+			_rush_clock_t -= delta
+			if _rush_clock_t <= 0.0:
+				_rush_clock_t = 0.25
+				hud.set_rush_clock("%s · %s" % [BossRush.clock(_run_time), "BEST " + BoneTavern.clock(_boss_time_was) if _boss_time_was > 0.0 else "REMATCH"])
 		elif hud.has_rush_clock():
 			hud.set_rush_clock("")
 		# Fix 5 of the 80-critic review: the Daily and the Weekly show the score and the best to beat.
@@ -1831,7 +1848,7 @@ func health_scale() -> float:
 ## 310) is floor 2's strength on every place: three blessings and two picks don't make a
 ## floor-5 hero, and the robot's mage took over a minute on the Sand Pharaoh alone.
 func strength_floor() -> int:
-	if rush:
+	if rush or duel:
 		return mini(floor_num, BossRush.STRENGTH)
 	return DIVE_STRENGTH if dive else (mini(floor_num, QUICK_STRENGTH) if quick else floor_num)
 
@@ -2458,6 +2475,9 @@ func _tavern_update() -> void:
 ## gone; then the logo leaves, and a head hung since the last visit is looked up at.
 func _walk_arrive(fresh: Array, from_crypt: bool) -> void:
 	var w := _walk
+	var t := _tavern
+	for k in fresh:
+		t.bare_shield(str(k))
 	var wait := 0.0
 	while _walk_same(w) and wait < 60.0 and (is_instance_valid(LoadScreen.current) or hud.covers_world() or not hud.title_visible()):
 		await get_tree().create_timer(0.1).timeout
@@ -2468,15 +2488,20 @@ func _walk_arrive(fresh: Array, from_crypt: bool) -> void:
 	await w.come_in(from_crypt)
 	if not _walk_same(w) or state != State.TITLE or fresh.is_empty() or hud.covers_world():
 		return
-	var names := []
-	for k: String in fresh:
-		names.append(DoorHall.boss_title(str(k)))
 	hud.walk_clear_top(0.0)   # (the note takes the logo's place)
-	hud.title_note("New trophy on the wall: %s!" % (" and ".join(names) if names.size() <= 2 else "%d new heads" % names.size()), 4.0)
-	Sfx.play("coin")
-	await w.go("plaque_" + str(fresh[0]))
-	if _walk_same(w) and state == State.TITLE and _tavern != null:
-		_tavern.poke_plaque(str(fresh[0]))
+	var k := str(fresh[0])
+	if fresh.size() > 1:
+		hud.title_note("%d new trophies on the wall!" % fresh.size(), 3.0)
+	await w.go("plaque_" + k)
+	for f in fresh:   # (each head flies onto its bare shield, the one looked at first)
+		if not is_instance_valid(t):
+			return
+		t.hang_head(str(f))
+		await get_tree().create_timer(BoneTavern.HANG_TIME).timeout
+		if str(f) == k and _walk_same(w) and state == State.TITLE and not hud.covers_world():
+			Sfx.play("slam", 0.9)
+			Sfx.play("upgrade", 0.8)
+			_room_note("NEW TROPHY! " + _plaque_note(k), 5.0)
 
 
 ## A new player's first visits: where PLAY went (an arrow bobs over its sign too).
@@ -2546,10 +2571,64 @@ func _tavern_arrive() -> void:
 	_tavern_walking = false
 
 
-## A head hung since the last visit: said once the title is up.
+## A head hung since the last visit. Dec 22 2026 (Jesse: "Do everything numbered on both
+## lists"; until then a line at the top of the screen, and the head was simply there): once the
+## hero is home the camera goes up to its bare shield, the head slams onto it, and its plate
+## says whose it is and how fast it fell. Then back to the middle, unless a finger touched
+## something up there.
+const TROPHY_LOOK := 4.2   # s on each new head
+const TROPHY_MOST := 3     # heads shown one by one; more are only named
+
 func _tavern_new_trophy(fresh: Array) -> void:
+	var t := _tavern
+	var show: Array = fresh.slice(0, TROPHY_MOST)
+	if "autoplay" in OS.get_cmdline_user_args():
+		show = []
+	for k in show:
+		t.bare_shield(str(k))
 	await get_tree().create_timer(1.6).timeout
-	if _tavern == null or state != State.TITLE or not hud.title_visible() or hud.covers_world():
+	var wait := 0.0
+	while _tavern_still(t) and wait < 60.0 and (is_instance_valid(LoadScreen.current) or _tavern_walking or not hero.visible or hud.covers_world() \
+			or not hud.title_visible()):
+		await get_tree().create_timer(0.1).timeout
+		wait += 0.1
+	if not is_instance_valid(t):
+		return
+	if not _tavern_still(t) or _tavern_view != "" or hud.covers_world():
+		for k in show:
+			t.hang_head(str(k))
+		return
+	_look_touched = false
+	for k in show:
+		var side := "plaque_" + str(k)
+		_tavern_look(side, true)
+		_look_poke = ""   # (the head's landing says it)
+		var up := 0.0
+		while _tavern_still(t) and _tavern_view == side and (_view_k < 0.97 or _view_glide > 0.05) and up < 3.0:
+			await get_tree().process_frame
+			up += get_process_delta_time()
+		if not is_instance_valid(t):
+			return
+		t.hang_head(str(k))
+		if not _tavern_still(t) or _tavern_view != side:
+			break
+		await get_tree().create_timer(BoneTavern.HANG_TIME).timeout
+		if not _tavern_still(t) or _tavern_view != side:
+			break
+		Sfx.play("slam", 0.9)
+		Sfx.play("upgrade", 0.8)
+		hud.corner_note(_plaque_note(str(k)))
+		hud.corner_title("NEW TROPHY!")
+		await get_tree().create_timer(TROPHY_LOOK).timeout
+		if not _tavern_still(t) or _tavern_view != side or _look_touched:
+			break
+	if not is_instance_valid(t):
+		return
+	for k in show:
+		t.hang_head(str(k))   # (one the eyes never got to)
+	if _tavern_still(t) and _tavern_view.begins_with("plaque_") and not _look_touched:
+		_tavern_look("", true)
+	if not show.is_empty() or not _tavern_still(t) or hud.covers_world():
 		return
 	var names := []
 	for k: String in fresh:
@@ -2656,6 +2735,7 @@ func _tavern_down(f: Callable) -> void:
 ## A tap on the room round the title's buttons: a door does what its button does; a plaque
 ## says whose head it is or what it waits for.
 func _tavern_tapped(pos: Vector2) -> void:
+	_look_touched = true
 	if _tavern == null or state != State.TITLE or _tavern_walking or _walk != null:
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -2719,6 +2799,7 @@ func _tavern_tapped(pos: Vector2) -> void:
 ## A sideways swipe on the room, the way pages turn: from the middle to the TALLY (the finger
 ## goes right) or the FEATS (left), from a corner back, and up close to the next trophy.
 func _tavern_swiped(dir: int) -> void:
+	_look_touched = true
 	if _tavern == null or state != State.TITLE or _tavern_walking or _walk != null:
 		return
 	if _tavern_view == "":
@@ -2778,7 +2859,51 @@ func _room_note(line: String, secs: float) -> void:
 	if _walk == null and _tavern_view != "":
 		hud.corner_note(line)
 	else:
-		hud.title_note(line, secs)
+		hud.title_note(line.replace(".\n", ". ").replace("\n", " · "), secs)
+
+
+var _look_touched := false   # (a finger on the room since the new trophy moment began)
+
+
+func _tavern_still(t: BoneTavern) -> bool:
+	return is_instance_valid(t) and _tavern == t and _walk == null and state == State.TITLE and is_instance_valid(hero)
+
+
+## The floor of the boss whose trophy `k` is, if it can be fought again from the tavern: one
+## of the ten places' bosses, beaten, on a floor this player may still play. 0 if not.
+func _rematch_floor(k: String, cfg: ConfigFile = null) -> int:
+	var i := BoneTavern.TROPHIES.find(k)
+	if i < 0 or i >= 10 or first_run_pending():
+		return 0
+	if cfg == null:
+		cfg = _load_save()
+	if BoneTavern.flags(cfg, k) & BoneTavern.FLAG_BEATEN == 0 or (i + 1 > Store.FREE_FLOORS and not Store.owned(cfg)):
+		return 0
+	return i + 1
+
+
+## REMATCH under a trophy: down the stairs to that boss, and nothing else.
+func _tavern_rematch() -> void:
+	if state != State.TITLE or not _tavern_view.begins_with("plaque_") or _view_k < 0.5:
+		return
+	var f := _rematch_floor(_tavern_view.trim_prefix("plaque_"))
+	if f <= 0:
+		return
+	_look_touched = true
+	Sfx.play("click")
+	_duel_requested = f
+	_tavern_go("play", _start_run)
+
+
+## The same, walking round the room: the gold button under a trophy's name (TavernWalk.use).
+func _walk_rematch(f: int) -> void:
+	if state != State.TITLE or _walk == null or f <= 0:
+		return
+	hud.pad.used_one()
+	hud.end_title_note()
+	Sfx.play("click")
+	_duel_requested = f
+	_tavern_go("play", _start_run)
 
 
 ## A trophy looked at: whose head it is and how it was won, or what the empty plaque waits for.
@@ -2789,21 +2914,33 @@ func _tavern_plaque(k: String) -> void:
 	var title := DoorHall.boss_title(k)
 	var i := BoneTavern.TROPHIES.find(k)
 	if f & BoneTavern.FLAG_BEATEN:
-		var by := str(cfg.get_value(BoneTavern.SECTION, "by_" + k, ""))
-		# (five critics: "tapping a trophy should tell me more"): where, who, and how
-		var line := title + (" · floor %d" % (i + 1) if i >= 0 and i < 10 else " · event")
-		if by != "" and not Heroes.get_hero(by).is_empty():
-			line += " · slain by " + Heroes.hero_name(Heroes.get_hero(by))
-		if f & BoneTavern.FLAG_CLEAN:
-			line += " · gold rim: no hit"
-		if f & BoneTavern.FLAG_HEROIC:
-			line += " · Heroic"
-		if f & BoneTavern.FLAG_CLEAN == 0:
-			line += ". Win without being hit for a gold rim."
-		_room_note(line, 3.0)
+		_room_note(_plaque_note(k, cfg), 3.0)
 	else:
 		_room_note("Empty plaque: beat %s%s. %s" % [title, " on floor %d" % (i + 1) if i < 10 else (" during the Blood Moon" if k == "Q" else " during Frostfall"), BoneTavern.WHISPERS[k]], 4.0)
 	Sfx.play("click")
+
+
+## (five critics: "tapping a trophy should tell me more"): where, how fast and by whom, and the
+## gold rim won or still to win.
+func _plaque_note(k: String, cfg: ConfigFile = null) -> String:
+	if cfg == null:
+		cfg = _load_save()
+	var f := BoneTavern.flags(cfg, k)
+	var i := BoneTavern.TROPHIES.find(k)
+	var out := DoorHall.boss_title(k) + (" · floor %d" % (i + 1) if i >= 0 and i < 10 else " · event")
+	if f & BoneTavern.FLAG_HEROIC:
+		out += " · Heroic"
+	var by := str(cfg.get_value(BoneTavern.SECTION, "by_" + k, ""))
+	var best := BoneTavern.best_time(cfg, k)
+	if best > 0.0:
+		var who := Heroes.get_hero(BoneTavern.best_time_hero(cfg, k))
+		out += "\nFastest win %s%s" % [BoneTavern.clock(best), " with " + Heroes.hero_name(who) if not who.is_empty() else ""]
+	elif by != "" and not Heroes.get_hero(by).is_empty():
+		out += "\nSlain by " + Heroes.hero_name(Heroes.get_hero(by))
+	elif _rematch_floor(k, cfg) > 0:
+		out += "\nNo time yet: win a rematch to set one."
+	out += "\nGold rim: won without a hit." if f & BoneTavern.FLAG_CLEAN else "\nWin without a hit for a gold rim."
+	return out
 
 
 ## A Feat's prize looked at: what it was for, and the look it gives or how far off it is.
@@ -2845,7 +2982,7 @@ func _tavern_look(side: String, quiet := false) -> void:
 		_view_side = side
 	_tavern.looking = side
 	if side != "stairs":
-		hud.tavern_corner(side)
+		hud.tavern_corner(side, _rematch_floor(side.trim_prefix("plaque_")) > 0 if side.begins_with("plaque_") else false)
 	if not quiet:
 		Sfx.play("click")
 
@@ -2950,7 +3087,25 @@ func _boss_trophy() -> void:
 	var clean := not _rep.is_empty() and int(_rep.hits) == _room_hits
 	if BoneTavern.record_win(cfg, boss_kind(), clean, curses.has("heroic"), hero.hero_id):
 		print("[tavern] new trophy: %s" % boss_kind())
+	_boss_time = 0.0
+	if not first_run and not quick and not dive and not bench and not _rep.is_empty():
+		_boss_time = _run_time - float(_rep.room_start)
+		_boss_time_was = BoneTavern.best_time(cfg, boss_kind())
+		_boss_time_new = BoneTavern.record_time(cfg, boss_kind(), _boss_time, hero.hero_id)
+		print("[tavern] %s beaten in %.1f s (best before %.1f%s)" % [boss_kind(), _boss_time, _boss_time_was, ", NEW BEST" if _boss_time_new else ""])
 	write_save(cfg)
+
+
+## The win screen's line about the fight just won: "Boss fight 0:38.4 · NEW BEST (was 0:42.0)".
+func _boss_time_line() -> String:
+	if _boss_time <= 0.0:
+		return ""
+	var out := "Boss fight %s" % BoneTavern.clock(_boss_time)
+	if _boss_time_new and _boss_time_was > 0.0:
+		return out + "  ·  NEW BEST (was %s)" % BoneTavern.clock(_boss_time_was)
+	if _boss_time_new:
+		return out + "  ·  your time to beat"
+	return out + "  ·  best %s" % BoneTavern.clock(_boss_time_was)
 
 
 ## The Skeleton King behind the title hero (see _lobby_boss), made the first time.
@@ -4938,6 +5093,11 @@ func _build_run() -> void:
 		_run.append(Layouts.BOSS)   # Boss Rush: only the place's throne room
 		_run_ids.append("Boss")
 		return
+	if duel:
+		floor_num = _duel_floor   # a rematch: that boss's throne room and nothing else
+		_run.append(Layouts.BOSS)
+		_run_ids.append("Boss")
+		return
 	if floor_num <= 1 or weekly:
 		_seen_rooms.clear()   # (the Weekly Crypt deals from the full piles, as everyone's does)
 	# The Daily Crypt picks the same rooms for everyone that day.
@@ -5125,7 +5285,7 @@ func _on_screen_tapped() -> void:
 					# bought there, a tap goes back to the title.
 					if Store.owned():
 						_back_to_title(true)
-				elif _quick_done or _rush_done:
+				elif _quick_done or _rush_done or _duel_done:
 					_restart()   # version 310: another Quick Play, on another place
 				elif _daily_done or _event_done:
 					_to_event = _event_done and Events.active()   # v221: BACK TO EVENT
@@ -5180,6 +5340,11 @@ func _start_run() -> void:
 		BossRush.add_try(rcfg)
 		write_save(rcfg)
 		Telemetry.step("rush_start")
+	duel = _duel_requested > 0 and not race and not dive and not quick and not rush and not first_run_pending()
+	if duel:
+		_begin_duel(_duel_requested)
+	_duel_requested = 0
+	_duel_done = false
 	if not race and not _side_run():   # (a Crypt Race, the Free Dive or Quick Play leaves a saved run alone: CONTINUE is still there after it)
 		var dcfg := _load_save()
 		_end_closed_daily(dcfg, true)   # (a saved Official Daily keeps its score when given up)
@@ -5460,6 +5625,9 @@ func _mode_banner() -> void:
 			Curses.names(others) if others else "Tougher skeletons, +50% coins"], 4.0, 1.8)
 	elif rush:
 		hud.tip("BOSS RUSH  ·  %d bosses back to back\n%d blessings to start, one more after each boss!" % [BossRush.last_floor(Store.owned()), BossRush.GIFTS], 4.5, 1.8)
+	elif duel:
+		hud.tip("REMATCH  ·  %s\n%d blessings to start. %s" % [DoorHall.boss_title(boss_kind()).to_upper(), duel_gifts(_duel_floor),
+			"Beat %s!" % BoneTavern.clock(_boss_time_was) if _boss_time_was > 0.0 else "Win to set your time!"], 4.0, 1.8)
 	elif weekly:
 		hud.tip("WEEKLY CRYPT #%d  ·  %s\nSame crypt for everyone this week. Best score counts!" % [Weekly.number(_weekly_key),
 			str(Heroes.get_hero(Weekly.hero(_weekly_key)).title).to_upper()], 4.5, 1.8)
@@ -5772,7 +5940,7 @@ func _apply_armory() -> void:
 	# The Queen Hunt starts with a handful of blessings, more on higher tiers.
 	if event == "hunt" or _side_run():
 		var names := []
-		for i in (DIVE_GIFTS if dive else (QUICK_GIFTS if quick else (BossRush.GIFTS if rush else int(Events.tiers()[event_tier - 1].gifts)))):
+		for i in (DIVE_GIFTS if dive else (QUICK_GIFTS if quick else (BossRush.GIFTS if rush else duel_gifts(_duel_floor) if duel else int(Events.tiers()[event_tier - 1].gifts)))):
 			var g := Upgrades.roll(_taken, 4, false, "", false, null).filter(func(x: Dictionary):
 				return x.rarity != "synergy" and not x.has("pact") and not str(x.id) in Events.HUNT_NO_GIFT)
 			if g.is_empty():
@@ -5863,6 +6031,9 @@ func _restart() -> void:
 		BossRush.add_try(rcfg)
 		write_save(rcfg)
 		Telemetry.step("rush_start")
+	if duel:
+		_duel_done = false
+		_begin_duel(_duel_floor)
 	record_add("runs", 1)
 	_count_button_names()
 	if event != "" and not Events.active():
@@ -6094,6 +6265,8 @@ func _back_to_title(keep_run := false) -> void:
 	rush = false
 	_rush_done = false
 	_rush_beaten = 0
+	duel = false
+	_duel_done = false
 	_race = null
 	_race_live = false
 	hud.race_bar.visible = false
@@ -6153,7 +6326,7 @@ func _back_to_title(keep_run := false) -> void:
 ## After beating the king: keep your blessings and go one floor deeper, where it's harder.
 ## Every new floor brings a free reroll; a new loop gives full health and two more.
 func _descend() -> void:
-	if _free_end or _dive_done or _quick_done or _rush_done:
+	if _free_end or _dive_done or _quick_done or _rush_done or _duel_done:
 		return
 	_set_state(State.TRANSITION)
 	hud.hero_quiet()   # (Dec 17: the last word goes with the room, not into the next floor)
@@ -6350,7 +6523,21 @@ func _catch_up() -> void:
 ## A run that leaves a saved run, the records and the leaderboard alone: the Free Dive
 ## (version 280) and Quick Play (version 310).
 func _side_run() -> bool:
-	return dive or quick or rush
+	return dive or quick or rush or duel
+
+
+## A rematch's blessings to start. (Measured with the robot: with four on every floor the King
+## fell in 10 s and the Forgemaster in 1:55; a normal run brings far more to the deep bosses.)
+static func duel_gifts(f: int) -> int:
+	return 3 + f / 2
+
+
+## A rematch with the boss of floor `f` begins: the time to beat is read once, for the clock.
+func _begin_duel(f: int) -> void:
+	_duel_floor = f
+	_rush_clock_t = 0.0
+	_boss_time_was = BoneTavern.best_time(_load_save(), BoneTavern.TROPHIES[f - 1])
+	Telemetry.step("rematch_start")
 
 
 ## Version 310: Quick Play opens with the second run (unlock stage 2), as the Pass row does.
@@ -7443,6 +7630,7 @@ func _continue_run() -> void:
 	hud.show_hud(true)
 	weekly = false   # (Dec 19 2026, bug 1: a saved run is never a side run)
 	rush = false
+	duel = false
 	quick = false
 	dive = false
 	event = ev   # before the run's counters reset, so the Moon Shard counter shows
@@ -7685,8 +7873,14 @@ func _boss_intro() -> void:
 		sub = "%s  ·  %s" % [Events.word("hunt"), str(Events.tiers()[event_tier - 1].name)]
 	elif event != "":
 		sub = Events.word("ruler") if boss_kind() == str(Events.ev().get("boss", "Q")) else Events.word("guardian")
+	# Dec 22 2026: a boss beaten before shows the time to beat (_boss_trophy's rules).
+	var mine := BoneTavern.best_time(_load_save(), boss_kind()) if event != "hunt" and not race and not quick and not dive else 0.0
+	if duel:
+		sub = "Rematch  ·  " + ("your best %s" % BoneTavern.clock(mine) if mine > 0.0 else "set your time")
+	elif mine > 0.0:
+		sub = "Floor %d  ·  your best %s" % [floor_num, BoneTavern.clock(mine)] if event == "" else "%s  ·  your best %s" % [sub, BoneTavern.clock(mine)]
 	# Version 238: a boss met again brings an attack it never used before, and says so.
-	if b.encore_name() != "":
+	if b.encore_name() != "" and not duel:
 		sub = "Back with a new attack: %s" % b.encore_name()
 	var title := b.display_name()
 	if _bosses.size() > 1 and not curses.has("twin"):
@@ -8562,6 +8756,8 @@ func _win() -> void:
 	# Version 688 (12-critic review of 686, fix 1, "payoffs worth the grind"): the boss's coins
 	# are inside its chest. They are counted (and saved just below) now; the coin counter
 	# shows them as they fly out of it.
+	if duel:
+		chest_coins = ceili(chest_coins / 3.0)   # (one boss a minute: a third of the pay, like a repeat Hunt)
 	var in_chest := chest_coins
 	chest_coins = 0
 	if in_chest > 0:
@@ -8625,6 +8821,8 @@ func _win() -> void:
 			_rush_new_best = BossRush.record(cfg, Store.owned(), _rush_beaten, _run_time)
 			if BossRush.first_clear_today(cfg):
 				_earn_drop(cfg)   # the day's first full Boss Rush
+	elif duel:
+		_duel_done = true   # (a rematch pays no Bone Drop)
 	elif weekly:
 		if Weekly.first_clear(cfg, _weekly_key):
 			_earn_drop(cfg)   # the week's first clear
@@ -8635,7 +8833,7 @@ func _win() -> void:
 		_earn_drop(cfg)   # every boss beaten, the tutorial's too (saved just below)
 	# Version 218: a repeat Hunt win (no casket) pays a third of the bones and Mastery too;
 	# both ladders pay Bone Drops, so full pay kept the drop farm open.
-	var repeat_hunt := event == "hunt" and not bool(hunt.get("casket", false))
+	var repeat_hunt := duel or (event == "hunt" and not bool(hunt.get("casket", false)))
 	var chest_bones := roundi(BoneRoad.BOSS_BONES / 3.0) if repeat_hunt else BoneRoad.BOSS_BONES
 	_add_bones(chest_bones)
 	var boss_points := roundi(HeroMastery.BOSS_POINTS / 3.0) if repeat_hunt else HeroMastery.BOSS_POINTS
@@ -8652,7 +8850,7 @@ func _win() -> void:
 	var heroic_new := prev_boss < Curses.unlock_boss("heroic") and Curses.unlocked("heroic", cfg)
 	# The floor-1 win that opens the Crypt Race says so, once.
 	var race_new := floor_num == 1 and not race and not daily and event == "" and Race.unlocked(cfg) \
-		and Race.stat(cfg, "races") == 0 and not bool(cfg.get_value(Race.SECTION, "told", false))
+		and not duel and Race.stat(cfg, "races") == 0 and not bool(cfg.get_value(Race.SECTION, "told", false))
 	if race_new:
 		cfg.set_value(Race.SECTION, "told", true)
 	# Curse mastery: beating the floor 5 boss (or a deeper one) at a Curse Level.
@@ -8782,10 +8980,18 @@ func _win() -> void:
 		fallen = "BOSS RUSH CLEARED!\n%d bosses in %s%s" % [_rush_beaten, BossRush.clock(_run_time), "  ·  NEW BEST!" if _rush_new_best else "\n" + BossRush.best_text(_load_save(), Store.owned())]
 		fallen += _rush_split_line()
 		tap = "Tap to rush again"
+	elif duel:
+		fallen = "REMATCH WON!\n" + fallen.replace(" of floor %d" % floor_num, "")
+		tap = "Tap to fight again"
 	elif weekly:
 		fallen = "WEEKLY CRYPT #%d CLEARED!\n%s" % [Weekly.number(_weekly_key), _weekly_best_line()]
 	elif quick:
 		fallen = "QUICK PLAY WON!\n" + fallen
+	if duel:
+		hud.end_big = [BoneTavern.clock(_boss_time), "NEW BEST!  (was %s)" % BoneTavern.clock(_boss_time_was) if _boss_time_new and _boss_time_was > 0.0 \
+				else ("Your time to beat" if _boss_time_new else "Best  %s" % BoneTavern.clock(_boss_time_was)), _boss_time_new]
+	elif not rush and _boss_time_line() != "":
+		fallen += "\n" + _boss_time_line()
 	# Version 213 (hardest review fix #18): at the end of the free game, what the Pass opens
 	# comes first (it was the last line, ~3.6 s after the counts).
 	if _free_end:
@@ -8799,7 +9005,7 @@ func _win() -> void:
 		if str(drop.get("kind", "")) == "look" and str(drop.get("hero", "")) == hero.hero_id:
 			hud.end_hero_def = drop.preview   # (v688: in the look the chest just gave)
 	hud.show_end(true, true, "%s\n\nTime  %s\nSkeletons destroyed  %d\nCoins this run  %s%s\nBone Road  +%d bones%s%s" % [fallen, _format_time(_run_time), _kills, Hud.thousands(run_coins), _heroic_tag(), bones, _skill_line(), extra],
-		tap, false, score, best, offer)
+		tap, false, score if not duel else -1, best, offer)
 	if _dive_done:
 		hud.set_offer_back("BACK TO TITLE")   # (nothing of the dive is saved)
 	# The hero and the rings at their feet would show between the end screen's buttons
@@ -8819,7 +9025,7 @@ func _win() -> void:
 			pcfg.set_value("shown", "pass_card_win", true)
 			write_save(pcfg)
 			hud.show_pass_card(true, pass_hero_def())
-	hud.show_end_title(not _daily_done and not _free_end and not _event_done and not _dive_done, "TITLE" if quick or rush else "SAVE AND QUIT")   # (v436 copy pass: was "TITLE  (RUN SAVED)")
+	hud.show_end_title(not _daily_done and not _free_end and not _event_done and not _dive_done, "TITLE" if quick or rush or duel else "SAVE AND QUIT")   # (v436 copy pass: was "TITLE  (RUN SAVED)")
 	hud.show_end_loop(_loop_choice, _bank_bonus(), Loops.loop_of(floor_num) + 1)
 	if _daily_done:
 		_ask_end_friends()
@@ -8829,7 +9035,7 @@ func _win() -> void:
 	hud.set_drops(Drops.waiting(_load_save()))
 	_show_share_card()
 	_state_time = 0.0
-	var won := "Beat floor %d%s" % [floor_num, " (end of the free game)" if _free_end else (" (Daily Crypt cleared)" if _daily_done else (" (the Free Dive)" if dive else (" (Boss Rush, %d bosses in %s)" % [_rush_beaten, BossRush.clock(_run_time)] if rush else "") + (" (Weekly Crypt #%d)" % Weekly.number(_weekly_key) if weekly else (" (Quick Play)" if quick else ""))))]
+	var won := "Beat floor %d%s" % [floor_num, " (end of the free game)" if _free_end else (" (Daily Crypt cleared)" if _daily_done else (" (the Free Dive)" if dive else (" (Boss Rush, %d bosses in %s)" % [_rush_beaten, BossRush.clock(_run_time)] if rush else "") + (" (Weekly Crypt #%d)" % Weekly.number(_weekly_key) if weekly else (" (Quick Play)" if quick else (" (Rematch in %s)" % BoneTavern.clock(_boss_time) if duel else "")))))]
 	if event == "hunt":
 		won = "Won the %s %s (event day %d)" % [Events.word("hunt"), str(Events.tiers()[event_tier - 1].name), Events.day()]
 	elif event != "":
@@ -8869,7 +9075,7 @@ func on_hero_died() -> void:
 	# tutorial (its win gives the first one). Never for losing a Queen Hunt (version 218: the
 	# Hunt sets floor_num to its tier's floor, so every quick loss paid a drop).
 	# (Version 280: in the Free Dive only room 3 or further, or a fall in room 1 paid one each time.)
-	if not first_run and event != "hunt" and not quick and not rush and (_room_index >= 2 or (floor_num > 1 and not dive)):
+	if not first_run and event != "hunt" and not quick and not rush and not duel and (_room_index >= 2 or (floor_num > 1 and not dive)):
 		_earn_drop(cfg)   # (version 310: never for a Quick Play fall, only its wins)
 	var bones := _bank_bones(cfg)
 	var shards := _bank_shards(cfg)
@@ -8900,11 +9106,13 @@ func on_hero_died() -> void:
 		var rcfg := _load_save()
 		_rush_new_best = BossRush.record(rcfg, Store.owned(), _rush_beaten, _run_time)
 		write_save(rcfg)
+	if duel:
+		where = "the rematch with the " + DoorHall.boss_title(boss_kind()).trim_prefix("The ")
 	if quick:
 		where = ("Weekly Crypt #%d, " % Weekly.number(_weekly_key) if weekly else "Quick Play, ") + where
 	if event == "hunt":
 		where = "the %s (%s)" % [Events.word("hunt"), str(Events.tiers()[event_tier - 1].name).capitalize()]
-	elif floor_num > 1 and not rush:
+	elif floor_num > 1 and not rush and not duel:
 		where += " on floor %d" % floor_num
 	# (The brave-try top-up has its own line below, so "Coins kept" is what the run found.)
 	var coin_line := "You earned %s coins.\nSpend them in the Armory!" % Hud.thousands(run_coins) if was_first else "Coins kept  %s%s" % [Hud.thousands(run_coins - brave), _heroic_tag()]
@@ -8923,6 +9131,8 @@ func on_hero_died() -> void:
 	if rush:
 		var rbest := BossRush.best_text(_load_save(), Store.owned())
 		coin_line = ("NEW BEST: %d bosses in %s!" % [_rush_beaten, BossRush.clock(_run_time)] if _rush_new_best else (rbest if rbest != "" else "Beat a boss to set your best.")) + _rush_split_line() + "\n" + coin_line
+	if duel:
+		coin_line = ("Your best  %s\n" % BoneTavern.clock(_boss_time_was) if _boss_time_was > 0.0 else "") + coin_line
 	if tutorial_again:
 		coin_line = "You keep the %s coins for the Armory,\nwhich opens after the tutorial.\nYou start again in this room." % Hud.thousands(run_coins)
 	# Free players who got deep hear about the Pass once a session, never mid-run.
@@ -8930,7 +9140,7 @@ func on_hero_died() -> void:
 	# AGAIN, smaller HEROES, ARMORY and TITLE, and no Crypt Pass card.)
 	var early := roundi(record(_load_save(), "runs")) <= EARLY_RUNS
 	hud.end_quiet = early
-	var note := not Store.owned() and floor_num >= 3 and event == "" and (not _pass_note_shown or dive) and not early
+	var note := not Store.owned() and floor_num >= 3 and event == "" and not duel and (not _pass_note_shown or dive) and not early
 	if note:
 		_pass_note_shown = true
 	var why := death_tip()

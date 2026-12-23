@@ -14,7 +14,7 @@ const SPEED := 2.6              # m/s
 const TURN := 1.5               # rad/s with the stick right over
 const SPIN := 4.4               # rad/s, the fastest the eyes turn by themselves (a quicker whip round is sickening)
 const LOOK := 0.0027            # rad a pixel (at the menu's own scale; .0046 threw five first-time players past what they wanted)
-const START := Vector3(0.0, 0, 3.8)
+const START := Vector3(0.0, 0, 4.25)   # (from 3.8 the MODES sign's end was off a tall screen)
 const BODY := 0.32
 # how far the feet may go (the doors' signs and the walls stay whole)
 const WALL_X := BoneTavern.HALF_W - 0.5
@@ -44,6 +44,12 @@ var _rest := 0.0
 var _push := 0.0                # how long a doorway has been walked into
 var _rise: Tween
 var _seq := 0                   # (a new walk ends the one before)
+var _note_at := Vector3.ZERO    # (where the message on the screen was read)
+var _note_age := 0.0
+var _told := ""                 # the trophy looked at just now, and the floor of its REMATCH (0: none)
+var _told_floor := 0
+var _told_age := 0.0
+var _by_mirror := false
 
 
 func setup(tavern: BoneTavern, controls: TavernPad) -> void:
@@ -51,7 +57,7 @@ func setup(tavern: BoneTavern, controls: TavernPad) -> void:
 	pad = controls
 	pad.lefty = Game.hud.left_handed()
 	pad.tapped.connect(_on_tap)
-	pad.used.connect(func(): use(faced))
+	pad.used.connect(func(): use(faced, true))
 	pad.play_tapped.connect(func(): Game.hud.title_door("play"))
 
 
@@ -62,9 +68,10 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- the camera
 
-## Taller screens see less to the sides, so they get a wider lens.
+## Taller screens see less to the sides, so they get a wider lens. (Dec 22, Jesse's recording on a
+## screen nearly square: the FEATS sign was cut there; the lens narrows more slowly now.)
 static func lens(vp: Vector2) -> float:
-	return lerpf(76.0, 60.0, clampf((vp.x / maxf(vp.y, 1.0) - 0.46) / 0.7, 0.0, 1.0))
+	return lerpf(76.0, 63.0, clampf((vp.x / maxf(vp.y, 1.0) - 0.46) / 0.7, -0.1, 1.0))
 
 
 func pose() -> Transform3D:
@@ -89,10 +96,27 @@ func update(delta: float) -> void:
 	elif busy:
 		pad.take_look()
 	_face()
+	_leave_note(delta)
 	room.turn_bubbles(get_viewport().get_camera_3d())
 	_reflect()
 	_carry()
 	_bob_k = move_toward(_bob_k, 1.0 if pad.stick.length() > 0.15 and not busy and open else 0.0, delta * 5.0)
+
+
+## A message is about the thing it was read at: walk on, and it goes. (Jesse's recording: a Feat's
+## words still hung over the HEROES door, and the barkeep's over the cat.)
+func _leave_note(delta: float) -> void:
+	if not pad.noting() or busy:
+		_note_at = pos
+		_note_age = 0.0
+		return
+	if pad.note_new:
+		pad.note_new = false
+		_note_at = pos
+		_note_age = 0.0
+	_note_age += delta
+	if _note_age > 1.0 and pos.distance_to(_note_at) > 1.1:
+		pad.end_note()
 
 
 func _steer(delta: float) -> void:
@@ -128,9 +152,9 @@ func _steer(delta: float) -> void:
 # what is walked round: [x, z, half width, half depth]
 const SOLID := [
 	[0.0, -4.0, 1.0, 1.05], [1.62, -1.9, 0.42, 0.13], [-4.35, -3.2, 2.0, 0.35], [4.45, -4.6, 1.25, 0.4],
-	[-1.0, -0.6, 0.62, 0.5], [-1.0, -1.3, 0.85, 0.08], [-2.02, -0.55, 0.2, 0.12], [0.02, -0.95, 0.2, 0.12],
+	[-1.0, -0.6, 0.62, 0.5], [-1.0, -1.3, 0.85, 0.08], [-2.02, -0.55, 0.2, 0.12], [0.14, -0.95, 0.2, 0.12],
 	[-3.3, 1.2, 0.68, 0.46], [3.3, 1.0, 0.68, 0.46], [3.9, 3.5, 0.68, 0.46],
-	[1.0, -0.3, 0.2, 0.12], [-5.4, -0.35, 0.5, 0.5], [-5.1, 4.55, 0.8, 0.45], [5.2, 4.45, 0.75, 0.5], [5.55, 0.35, 0.35, 0.5], [-6.0, -1.3, 0.25, 0.6],
+	[0.74, -0.3, 0.2, 0.12], [-5.4, -0.35, 0.5, 0.5], [-5.1, 4.55, 0.8, 0.45], [5.2, 4.45, 0.75, 0.5], [5.55, 0.35, 0.35, 0.5], [-6.0, -1.3, 0.25, 0.6],
 ]
 
 ## `p` moved out of the walls, the furniture and the people.
@@ -240,11 +264,18 @@ func _face() -> void:
 		best = ""
 	faced = best
 	pad.ring = Vector2.INF
+	if _told != "":
+		_told_age += get_process_delta_time()
+		if best != _told and not busy:
+			_told = ""
 	if best == "":
 		pad.face("", "")
 		return
 	var s: Dictionary = _spots[best]
-	pad.face(s.title, s.verb)
+	if _told == best and _told_floor > 0:
+		pad.face(s.title, "REMATCH", true)
+	else:
+		pad.face(s.title, s.verb)
 	var cam := get_viewport().get_camera_3d()
 	var at := room.global_transform * (s.at as Vector3)
 	if cam != null and not cam.is_position_behind(at) and not Game.hud.covers_world():
@@ -304,10 +335,19 @@ func _on_tap(p: Vector2) -> void:
 			await _walk(to, atan2(-d.x, -d.z), -0.03, clampf(d.length() / 4.2, 0.25, 1.1))
 
 
-func use(id: String) -> void:
+func use(id: String, by_button := false) -> void:
 	if id == "" or busy or not _spots.has(id):
 		return
+	# (a trophy looked at offers its boss again, on the same button; not to the same touch twice)
+	if id == _told and _told_floor > 0:
+		if by_button and _told_age > 0.45:
+			Game._walk_rematch(_told_floor)
+		return
 	Game._walk_use(id)
+	if id.begins_with("plaque_") and not busy:
+		_told = id
+		_told_age = 0.0
+		_told_floor = Game._rematch_floor(id.trim_prefix("plaque_"))
 
 
 ## Walks to spot `id` and turns to it.
@@ -460,12 +500,20 @@ func _reflect() -> void:
 	if hero == null or not is_instance_valid(hero):
 		return
 	var glass := BoneTavern.HALF_W
-	var x := clampf(glass * 2.0 - pos.x, glass + 0.55, glass + 2.0)
+	var x := clampf(glass * 2.0 - pos.x, glass + 0.55, glass + TavernFront.DEEP - 0.5)
 	# (as deep behind the glass as you stand before it, right across from you: from the side
-	# the wall hides it, as it would)
-	hero.global_position = room.to_global(Vector3(x, 0, pos.z))
-	hero.rotation.y = -yaw
+	# the wall hides it, as it would. A little nearer the middle than a mirror has it: stood
+	# half a step off, the frame cut your face in two)
+	var z := lerpf(pos.z, BoneTavern.MIRROR_Z, 0.6 * smoothstep(1.7, 0.6, absf(pos.z - BoneTavern.MIRROR_Z)))
 	hero.set("in_mirror", true)
+	# (not truly the other way round, the weapon in the other hand: a body turned inside out like
+	# that takes its light from behind)
+	hero.global_position = room.to_global(Vector3(x, 0, z))
+	hero.rotation.y = -yaw
+	var by := pos.distance_to(Vector3(glass, 0, BoneTavern.MIRROR_Z)) < 3.4
+	if by and not _by_mirror and room.front != null:
+		room.front.look_in()
+	_by_mirror = by
 	hero.set("tavern_walk", (pad.stick.length() > 0.15 or busy) and pos.x > 2.5 and not Game.hud.covers_world())
 
 
@@ -502,6 +550,10 @@ func _carry() -> void:
 						n.add_child(copy)
 		if hold.has("arm"):
 			_arm(hold.arm)
+	if _hands_for != null and not _hands.has_meta("layer"):   # (not in the mirror's picture of the room)
+		_hands.set_meta("layer", true)
+		for n in _hands.find_children("*", "VisualInstance3D", true, false):
+			(n as VisualInstance3D).layers = TavernFront.HANDS_LAYER
 	_hands.visible = lift > -0.4 and not Game.hud.covers_world() and Game.state == Game.State.TITLE
 	var sway := 0.013 * _bob_k
 	# (they sink out of the way while something is looked at)

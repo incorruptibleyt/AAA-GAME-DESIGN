@@ -3150,12 +3150,15 @@ func left_handed() -> bool:
 ## the screen's sides go there; in a corner the title's words and signs give way to the
 ## corner's name, a line about what was tapped, and BACK.
 signal tavern_corner_pressed(side: String)
+signal tavern_rematch_pressed   # Dec 22 2026: REMATCH under a beaten boss's trophy
 var _corner_l: Button
 var _corner_r: Button
 var _corner_box: Control
 var _corner_head: Label
 var _corner_note: Label
 var _close_note: Label
+var _corner_back: Button
+var _corner_rematch: Button
 var corner := ""
 
 
@@ -3252,6 +3255,21 @@ func _make_corners() -> void:
 	back.offset_bottom = -74
 	back.pressed.connect(func(): tavern_corner_pressed.emit(""))
 	_corner_box.add_child(back)
+	_corner_back = back
+	_corner_rematch = button("REMATCH", 28, ROLES.green[0], ROLES.green[1])
+	paint(_corner_rematch, "green")
+	_corner_rematch.custom_minimum_size = Vector2(240, 76)
+	_corner_rematch.anchor_left = 0.5
+	_corner_rematch.anchor_right = 0.5
+	_corner_rematch.anchor_top = 1.0
+	_corner_rematch.anchor_bottom = 1.0
+	_corner_rematch.offset_left = 6
+	_corner_rematch.offset_right = 246
+	_corner_rematch.offset_top = -150
+	_corner_rematch.offset_bottom = -74
+	_corner_rematch.visible = false
+	_corner_rematch.pressed.connect(func(): tavern_rematch_pressed.emit())
+	_corner_box.add_child(_corner_rematch)
 	# (up close to a trophy or the barkeep the line about them is on a plate over BACK: at the
 	# screen's top it was small words over a boss's face)
 	_close_note = label("", 24, Color(1.0, 0.93, 0.8))
@@ -3360,14 +3378,25 @@ func _make_goal_chip() -> void:
 
 
 ## Shows corner `side` ("bar", "feats") or, with "", the room's middle and its title again.
-func tavern_corner(side: String) -> void:
+## `rematch`: a beaten boss's trophy, with REMATCH beside BACK.
+func tavern_corner(side: String, rematch := false) -> void:
 	corner = side
 	if _corner_box == null:
 		return
+	_corner_rematch.visible = rematch
+	_corner_back.offset_left = -110 if not rematch else -234
+	_corner_back.offset_right = 110 if not rematch else -6
 	var holder := _title_box.get_child(0) as Control
 	holder.visible = side == ""
 	if side == "" and not _corner_box.visible:
 		return
+	if side != "" and not _corner_box.visible:
+		# (BACK comes once the eyes have left CONTINUE: Jesse's recording has it on top of the sign)
+		for b: Button in [_corner_back, _corner_rematch]:
+			b.modulate.a = 0.0
+			var tb := b.create_tween()
+			tb.tween_interval(0.28)
+			tb.tween_property(b, "modulate:a", 1.0, 0.14)
 	_corner_box.visible = side != ""
 	if side == "":   # (the title's words come back once the eyes are nearly home)
 		holder.modulate.a = 0.0
@@ -3382,6 +3411,18 @@ func tavern_corner(side: String) -> void:
 	corner_note(_corner_note.text)
 
 
+## Big gold words over a close look, till the eyes move on: a new trophy hung.
+func corner_title(text: String) -> void:
+	if _corner_head == null:
+		return
+	_corner_head.text = text
+	_corner_head.visible = true
+	_corner_head.label_settings.font_size = 54
+	_corner_head.pivot_offset = Vector2(_corner_head.size.x * 0.5, 30.0)
+	_corner_head.scale = Vector2(1.6, 1.6)
+	_corner_head.create_tween().tween_property(_corner_head, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func corner_note(text: String) -> void:
 	if _corner_note == null:
 		return
@@ -3390,7 +3431,9 @@ func corner_note(text: String) -> void:
 	_close_note.visible = close and text != ""
 	if close and text != "":
 		var ls := _close_note.label_settings
-		var wide := (ls.font if ls.font != null else _close_note.get_theme_font("font")).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x + 44.0
+		var wide := 0.0
+		for line in text.split("\n"):
+			wide = maxf(wide, (ls.font if ls.font != null else _close_note.get_theme_font("font")).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x + 44.0)
 		wide = minf(wide, minf(get_viewport().get_visible_rect().size.x - 32.0, 620.0))
 		_close_note.text = text
 		_close_note.offset_left = -wide * 0.5
@@ -12212,12 +12255,24 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 		_end_best.text = "Best  " + thousands(maxi(best, score))
 	if end_hide_best:
 		_end_best.visible = false
+	# Dec 22 2026: a rematch is about its time, so the time stands where the score does.
+	if not end_big.is_empty():
+		_end_score.visible = true
+		_end_score.text = str(end_big[0])
+		_end_best.visible = true
+		_end_best.text = str(end_big[1])
+		_end_best.label_settings.font_color = Color(1, 0.8, 0.3) if end_big[2] else Color(0.8, 0.78, 0.7)
+		if end_big[2]:
+			Sfx.play("upgrade", 0.6)
+		end_big = []
 	_start_tally(stats, score >= 0 and victory and not offer)
 	_end_goal.visible = false
 	_end_mastery.visible = false
 	_end_looks.visible = false
 	_fit_end_soon()
 
+
+var end_big: Array = []   # [the big number, the line under it, whether it is a new best], for the next show_end
 
 ## The end screen's line after an event run (Game: any tap goes back to the event screen).
 const EVENT_TAP := "Tap to return to the event"
@@ -12230,8 +12285,8 @@ func _set_end_tap(tap_text: String) -> void:
 	# "Tap to return to the title"; it is now a green BACK TO EVENT button (to the road and
 	# the next Hunt). Any tap still works, and goes there too.
 	var to_event := tap_text == EVENT_TAP
-	var deeper := tap_text.begins_with("Tap to descend") or to_event
-	_end_tap.text = ("BACK TO EVENT" if to_event else tap_text.replace("Tap to descend", "DESCEND").to_upper()) if deeper else tap_text
+	var deeper := tap_text.begins_with("Tap to descend") or to_event or tap_text == "Tap to fight again"
+	_end_tap.text = ("BACK TO EVENT" if to_event else tap_text.replace("Tap to descend", "DESCEND").trim_prefix("Tap to ").to_upper()) if deeper else tap_text
 	(_end_tap as Pulse).low = 0.85 if deeper else 0.1
 	# Version 147: the green DESCEND button is the main way on, so it is big (about 96 px,
 	# 73 dp on a phone; was about 66) with bigger letters.

@@ -1,9 +1,8 @@
 What's new
 - Welcome to the Bone Tavern, your new home between runs: a warm fire, a barkeep, a cat, and stairs down to the crypt.
-- Every boss you beat hangs on the trophy wall.
+- Every boss you beat hangs on the trophy wall. Tap a trophy for a REMATCH and beat your best time.
 - Your other heroes rest in the room. Tap one to swap.
 - Tap the stone skull for a tip on your next boss.
-- Swipe to see your records and your Feats.
 - New look for the Sporemother.
-- Prices, saved runs and the end screen are easier to read.
+- Menus are easier to read.
 - Better hero showcases and many small fixes.
