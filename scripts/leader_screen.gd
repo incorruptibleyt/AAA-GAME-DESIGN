@@ -1,6 +1,6 @@
 class_name LeaderScreen
 extends ColorRect
-## The leaderboard screen (version 137): today's Daily Crypt or this week's best runs, for
+## The leaderboard screen (version 137): today's Daily Crypt, the Weekly Crypt or this week's best runs, for
 ## everyone or for the player's Play Games friends. Scores come from Leaders (Google Play
 ## Games); SEE ALL opens Google's own leaderboard page.
 
@@ -10,6 +10,7 @@ var _key := "daily"
 var _collection := Leaders.EVERYONE
 var _tag := 0
 var _tab_daily: Button
+var _tab_weekly: Button
 var _tab_best: Button
 var _tab_all: Button
 var _tab_friends: Button
@@ -40,8 +41,9 @@ func _init() -> void:
 	add_child(col)
 	col.add_child(Hud.label("LEADERBOARD", 44, Hud.GOLD))
 	var boards := _row(col)
-	_tab_daily = _tab(boards, "DAILY CRYPT", func(): _pick("daily", _collection))
-	_tab_best = _tab(boards, "BEST RUN", func(): _pick("best", _collection))
+	_tab_daily = _tab(boards, "DAILY", func(): _pick("daily", _collection), 22, 158)
+	_tab_weekly = _tab(boards, "WEEKLY", func(): _pick("weekly", _collection), 22, 158)
+	_tab_best = _tab(boards, "BEST RUN", func(): _pick("best", _collection), 22, 158)
 	_sub = Hud.label("", 17, Color(0.78, 0.76, 0.84))
 	col.add_child(_sub)
 	var who := _row(col)
@@ -101,9 +103,9 @@ func _row(parent: Control) -> HBoxContainer:
 	return r
 
 
-func _tab(parent: Control, text: String, on: Callable, size := 22) -> Button:
+func _tab(parent: Control, text: String, on: Callable, size := 22, wide := 220) -> Button:
 	var b := Hud.button(text, size)
-	b.custom_minimum_size = Vector2(220, 62)
+	b.custom_minimum_size = Vector2(wide, 62)
 	b.pressed.connect(func():
 		Sfx.play("click")
 		on.call())
@@ -122,7 +124,7 @@ func _span() -> int:
 	return Leaders.SPAN_DAILY if _key == "daily" else Leaders.SPAN_WEEKLY
 
 
-## Opens on `key` ("daily" or "best").
+## Opens on `key` ("daily", "weekly" or "best").
 func open(key := "daily") -> void:
 	visible = true
 	var l := Leaders.instance
@@ -142,11 +144,11 @@ func close() -> void:
 func _pick(key: String, collection: int) -> void:
 	_key = key
 	_collection = collection
-	for t: Array in [[_tab_daily, key == "daily"], [_tab_best, key == "best"],
+	for t: Array in [[_tab_daily, key == "daily"], [_tab_weekly, key == "weekly"], [_tab_best, key == "best"],
 			[_tab_all, collection == Leaders.EVERYONE], [_tab_friends, collection == Leaders.FRIENDS]]:
 		(t[0] as Button).modulate = Color.WHITE if t[1] else Color(0.55, 0.53, 0.6)
-	_sub.text = "Today's Daily Crypt: everyone plays the same crypt" if key == "daily" \
-			else "Your best normal run this week"
+	_sub.text = {"daily": "Today's Daily Crypt: everyone plays the same crypt",
+			"weekly": "This week's Weekly Crypt: %s" % str(Weekly.rule(Weekly.key()).name)}.get(key, "Your best normal run this week")
 	_refresh()
 
 
@@ -225,8 +227,8 @@ func _show(top: Array, me: Array) -> void:
 		_status.text = ("None of your Play Games friends has a score here yet." if _collection == Leaders.FRIENDS
 				else "No scores yet. Be the first!")
 	elif mine.is_empty() and not mine_shown:
-		_status.text = "Play a Daily Crypt official run to get on today's board." if _key == "daily" \
-				else "Finish a run to get on this week's board."
+		_status.text = {"daily": "Play a Daily Crypt official run to get on today's board.",
+				"weekly": "Play the Weekly Crypt (MODES) to get on this week's board."}.get(_key, "Finish a run to get on this week's board.")
 	else:
 		_status.text = ""
 

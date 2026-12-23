@@ -374,9 +374,11 @@ static func exit_reason() -> String:
 	var list = manager.getHistoricalProcessExitReasons(activity.getPackageName(), 0, 1)
 	if list == null or int(list.size()) < 1:
 		return ""
-	var x = list.get(0)
-	if x == null:
+	# (not list.get(0): that is Godot's own Object.get, which wins and answers null)
+	var all = list.toArray()
+	if not all is Array or (all as Array).is_empty() or all[0] == null:
 		return ""
+	var x = all[0]
 	return exit_words(int(x.getReason()), int(x.getStatus()), int(x.getImportance()), int(x.getRss()), str(x.getDescription()),
 			Time.get_unix_time_from_system() - float(x.getTimestamp()) / 1000.0)
 
@@ -384,7 +386,7 @@ static func exit_reason() -> String:
 ## "Android says: LOW MEMORY (3, status 0), while on screen, using 1,104 MB, 312 s before this launch."
 static func exit_words(reason: int, status: int, importance: int, rss_kb: int, note: String, ago: float) -> String:
 	return "Android says: %s (%d, status %d), while %s, using %d MB, %.0f s before this launch.%s\n" % [
-		EXIT_WORDS.get(reason, "reason"), reason, status, "on screen" if importance <= 100 else "in the background (%d)" % importance,
+		"killed, often low memory" if reason == 2 and status == 9 else EXIT_WORDS.get(reason, "reason"), reason, status, "on screen" if importance <= 100 else "in the background (%d)" % importance,
 		rss_kb / 1024, ago, " Its note: " + note.left(120) if note != "" and note != "<null>" else ""]
 
 

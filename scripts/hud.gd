@@ -6605,7 +6605,7 @@ func _fit_daily() -> void:
 			g.custom_minimum_size.y = spare / 3.0
 
 
-## Version 137: the leaderboard screen, on "daily" or "best".
+## Version 137: the leaderboard screen, on "daily", "weekly" or "best".
 func show_leaders(key := "daily") -> void:
 	_leaders.open(key)
 
@@ -9833,7 +9833,7 @@ func _build_rewards() -> void:
 	lb.pressed.connect(func():
 		Sfx.play("click")
 		show_leaders("best"))
-	_rw_leaders = _reward_row(lb, "Today's Daily Crypt and this week's best runs")
+	_rw_leaders = _reward_row(lb, "Daily Crypt, Weekly Crypt and best runs")
 	_rw_leaders.visible = false
 	col.add_child(_rw_leaders)
 	# The same blue BACK as the Feats, Mastery and Armory screens (version 119: it was grey).

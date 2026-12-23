@@ -1,8 +1,9 @@
 class_name Leaders
 extends Node
 ## Leaderboards through Google Play Games (version 137; the Android side is
-## addons/PlayGames, built from android_plugins/PlayGames). Two boards:
+## addons/PlayGames, built from android_plugins/PlayGames). Three boards:
 ##  - DAILY: today's Daily Crypt official run (shown for today: Play Games' daily board).
+##  - WEEKLY: this week's Weekly Crypt (shown for this week).
 ##  - BEST: the best score of a normal run (shown for this week, so there's always a fresh race).
 ## Each has an Everyone and a Friends tab (friends are the player's Play Games friends).
 ##
@@ -19,15 +20,14 @@ const PLUGIN := "PlayGames"
 ## android_plugins/PlayGames/app_id.txt.)
 const DAILY := "CgkI4tupibsDEAIQAQ"   # Daily Crypt (made first)
 const BEST := "CgkI4tupibsDEAIQAg"    # Best Run
-## Dec 16 2026: the Weekly Crypt's board (Play Console > Play Games Services > Leaderboards >
-## "Weekly Crypt", higher is better). Empty until it's made: weekly bests then stay on the phone.
-const WEEKLY := ""
+## The Weekly Crypt's board (Jesse made it on Dec 22 2026; higher is better).
+const WEEKLY := "CgkI4tupibsDEAIQAw"
 
-## Version 140: false until the Play Games setup is published in Play Console. Until then
-## Google only signs in its listed testers, so the leaderboard buttons show only to players
-## who are already signed in (testers); everyone else never sees a board that can't work.
-## Set to true in the first build after publishing.
-const LIVE := false
+## Whether everyone sees the leaderboard buttons, signed in or not. On since Dec 22 2026: the
+## Play Games setup must be published in Play Console before this build goes on Google Play
+## (until then Google only signs in its listed testers). With false, only players who are
+## already signed in see them.
+const LIVE := true
 
 const SPAN_DAILY := 0
 const SPAN_WEEKLY := 1
