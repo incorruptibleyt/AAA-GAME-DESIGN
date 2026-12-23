@@ -1004,6 +1004,8 @@ func _cast_special() -> void:
 		_: _shadow_volley()
 	if perks.has("cold_snap"):
 		_cold_snap()
+	if perks.has("new_year_fire"):
+		Firework.salute(self, int(Upgrades.num("new_year_fire")))
 
 
 ## `share`: Version 696 (12-critic review of 686, fix 3, "specials that kill"): at least this

@@ -678,3 +678,71 @@ if WHICH in ("all", "forge"):
         a = mix((whoosh(0.75, 160 + 30 * i, 900, 1.4, 0.35), 0, 1.0), (whoosh(0.5, 900, 300, 1.0, 0.25), 0.25, 0.5),
                 (load("k1/rpg-audio/creak%d.ogg" % (i + 1), 0.7), 0.05, 0.4), (thump(60, 45, 0.6), 0.3, 0.3))
         save(verb(a, 0.8, 0.3, 3000), "pendulum_%d" % i, mean_db=-18.0, cap=1.1)
+if WHICH in ("all", "lantern"):
+    # Lantern Night (Dec 2026). "roar_dragon": Ninelink, a long dry bellow through a ribcage as
+    # long as a street: a slowed roar with a higher one riding over it, its nine links
+    # clattering one after another down its length, a wind through hollow bone and a far gong;
+    # "dance": the paper Dragon Dance coming, two bars of a lion drum with its rim and small
+    # cymbals; "cracker": one firecracker, a flat snap, its paper and a thud; "rocket": a fuse
+    # spitting and a whistle climbing away; "clack": the Lion Dancer's wooden jaws snapping
+    # shut; "swing": a big blade's low swish (Death in the crypt had none). (python3 ... lantern)
+    def drum(f0, sec=0.5, slap=0.5):
+        skin = mix((thump(f0 * 1.9, f0, sec), 0, 1.0), (thump(f0 * 3.1, f0 * 1.6, sec * 0.5), 0, 0.4))
+        hit = bandpass(noise(0.03), 900, 0.9) * np.exp(-t(0.03) / 0.007)
+        return mix((skin, 0, 1.0), (hit, 0, slap))
+
+    def cymbal(sec=0.35, f=5200):
+        tt = t(sec)
+        ring = sum(np.sin(2 * np.pi * f * m * tt + k) for k, m in enumerate([0.41, 0.59, 0.73, 1.0, 1.21, 1.37])) / 6
+        return (0.6 * ring + 0.5 * highpass(noise(sec), 3500)) * env(len(tt), 0.002, sec * 0.3)
+
+    def gong(sec=2.0, f=98.0):
+        tt = t(sec)
+        return sum(np.sin(2 * np.pi * f * m * tt * (1 + 0.004 * np.sin(2 * np.pi * 3 * tt))) * g * np.exp(-tt / d)
+                   for m, g, d in [(1.0, 0.6, 1.2), (1.52, 0.4, 0.9), (2.31, 0.35, 0.7), (3.47, 0.2, 0.4), (5.1, 0.12, 0.25)]) * np.minimum(tt / 0.02, 1)
+
+    def bone(k, sp=1.0):
+        return load("k1/impact-sounds/impactWood_medium_00%d.ogg" % (k % 5), sp)
+
+    for i, (lo, hi, sp) in enumerate([("creatures-2/roar_04", "creatures-1/monster_03", 0.68), ("creatures-2/roar_06", "creatures-1/howl", 0.66), ("creatures-2/roar_05", "creatures-1/monster_05", 0.7)]):
+        v = lowpass(load("k2/%s.ogg" % lo, sp), 2800)
+        top = highpass(load("k2/%s.ogg" % hi, 0.8, 1.3), 300)
+        links = mix(*[(bone(k + i, 0.8 + 0.07 * k), 0.35 + 0.085 * k, 0.5 - 0.02 * k) for k in range(9)])
+        wind = bandpass(noise(1.6), 420 + 260 * np.sin(np.pi * t(1.6) / 1.6), 3.0) * env(int(1.6 * R), 0.3, 0.8)
+        a = mix((v, 0.05, 1.0), (top, 0.12, 0.4), (links, 0.0, 0.55), (wind, 0.0, 0.5), (gong(2.0, 92 + 5 * i), 0.0, 0.3))
+        save(verb(a, 1.4, 0.4, 4200), "roar_dragon_%d" % i, mean_db=-14.0, cap=2.4)
+    beat = 60 / 138
+    for i in range(2):
+        hits = []   # (tuned up where a phone's speaker still has them)
+        for bar in range(2):
+            o = bar * 4 * beat
+            for b, f, g in [(0, 145, 1.0), (0.75, 182, 0.55), (1, 145, 0.8), (1.75, 182, 0.5), (2, 145, 0.95), (2.5, 182, 0.6), (3, 145, 0.8), (3.25, 182, 0.45), (3.5, 182, 0.6), (3.75, 182, 0.7)]:
+                hits.append((drum(f + 4 * i, 0.4), o + b * beat, g))
+            for b in ((0, 1, 2, 3) if i == 0 else (0, 1.5, 2, 3, 3.5)):
+                hits.append((cymbal(0.3), o + b * beat, 0.16))
+            for b in (0.5, 1.5, 2.25, 2.75):
+                hits.append((load("k1/impact-sounds/impactWood_light_00%d.ogg" % (int(b * 4) % 5), 1.3), o + b * beat, 0.28))
+        a = mix(*hits)
+        a *= np.minimum(0.45 + 0.55 * np.arange(len(a)) / (1.6 * R), 1.0)   # (coming nearer)
+        save(verb(a, 0.8, 0.25, 3500), "dance_%d" % i, mean_db=-19.0, cap=8 * beat + 0.35)
+    for i in range(4):
+        snap = highpass(noise(0.05), 700) * np.exp(-t(0.05) / (0.006 + 0.002 * i))
+        paper = bandpass(noise(0.18), 2600 - 250 * i, 0.8) * env(int(0.18 * R), 0.004, 0.04)
+        a = mix((snap, 0, 1.0), (thump(210 - 15 * i, 70, 0.14), 0, 0.8), (paper, 0.012, 0.35),
+                (load("k1/impact-sounds/impactPunch_medium_00%d.ogg" % i, 1.3), 0, 0.35))
+        save(lowpass(verb(a, 0.35, 0.18, 4500), 7000), "cracker_%d" % i, mean_db=-20.0, cap=0.35)
+    for i in range(3):
+        sec = 0.75
+        tt = t(sec)
+        f = np.geomspace(900 + 90 * i, 2500 + 150 * i, len(tt)) * (1 + 0.012 * np.sin(2 * np.pi * 31 * tt))
+        whistle = np.sin(2 * np.pi * np.cumsum(f) / R) * env(len(tt), 0.05, 0.3)
+        burn = bandpass(noise(sec), np.geomspace(700, 2600, len(tt)), 0.8) * env(len(tt), 0.01, 0.25)
+        a = mix((burn, 0, 1.0), (whistle, 0.03, 0.16), (crackle(0.5, 60, 0.3), 0.0, 0.4), (thump(130, 60, 0.18), 0, 0.5))
+        save(lowpass(a, 5500), "rocket_%d" % i, mean_db=-21.0, cap=0.8)
+    for i in range(3):
+        a = mix((load("k1/impact-sounds/impactWood_medium_00%d.ogg" % i, 1.15), 0, 1.0), (load("k1/impact-sounds/impactWood_light_00%d.ogg" % (i + 1), 0.9), 0.035, 0.6),
+                (cymbal(0.12, 6200), 0.02, 0.07))
+        save(a, "clack_%d" % i, mean_db=-20.0, cap=0.3)
+    for i in range(3):
+        a = mix((whoosh(0.4, 380 + 40 * i, 1500, 1.1, 0.18), 0, 1.0), (whoosh(0.3, 1600, 500, 0.9, 0.08), 0.14, 0.5))
+        save(lowpass(a, 4000), "swing_%d" % i, mean_db=-22.0, cap=0.5)

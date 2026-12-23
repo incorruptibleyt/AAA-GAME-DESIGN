@@ -252,6 +252,21 @@ const THEMES := [
 		# lids floating over them for crates, great bells fallen out of the dark for barrels.
 		"cover": "abyss",
 		"floor_style": 11, "props": "abyss", "pillar": "drift", "light": [1.3, 1.6, 0.0, 0.0]},
+	# Lantern Night (the January event, events.gd): the crypt's rooftops at New Year. A slate
+	# terrace with a bone dragon inlaid in gold round a glowing pearl, glazed jade tiles down
+	# to the walls, red lacquer and lit paper screens, strings of lanterns under tiled eaves,
+	# and the city's lights far below.
+	{"name": "Lantern Rooftops", "wisp": Color(1.0, 0.72, 0.4), "floor": Color(1.0, 1.0, 1.0),
+		"grout": Color(0.03, 0.035, 0.06), "grime": Color(0.12, 0.13, 0.18), "grime_amount": 0.5,
+		"patch_tint": Color(0.85, 0.9, 1.0), "patch_rough": 0.35,
+		"wall": Color(0.2, 0.05, 0.04), "trim": Color(0.3, 0.07, 0.055),
+		"ambient": Color(0.21, 0.23, 0.38), "fog": Color(0.03, 0.035, 0.08), "background": Color(0.014, 0.018, 0.045),
+		"moon": Color(0.64, 0.72, 1.0), "torch": Color(1.0, 0.56, 0.24), "torch_energy": 1.7, "pool": 1.2,
+		# sparks and scraps of gold paper on the night wind
+		"motes": [Color(1.0, 0.7, 0.34, 0.75), Color(1.0, 0.88, 0.6, 0.35)], "motes_fall": false, "motes_size": 0.45,
+		"pebble": Color(0.55, 0.5, 0.6), "guests": "cR",   # Lion Dancers and Rocketeers
+		"banner": Color(1.0, 0.75, 0.35), "floor_style": 14, "props": "roof", "pillar": "lacquer", "light": [1.2, 1.5, 0.0, 0.0],
+		"cover": "roof"},
 ]
 
 ## Where the Drowned Vault and the Glowcap Grotto sit in THEMES.
@@ -271,6 +286,8 @@ const LIBRARY := 9
 const FOUNDRY := 10
 ## The Starfall Abyss: floor 10, the last floor of each Crypt Pass loop (version 255).
 const ABYSS := 11
+## The Lantern Rooftops: never in the rotation, only in the Lantern Night event's runs.
+const LANTERN := 12
 ## The free floors (1-5) in order: Bone, Frozen, Ember, Grotto, and the Sandfall Tomb.
 const FREE_ORDER := [0, 1, 2, GROTTO, SANDFALL]
 ## Each loop of the Crypt Pass (5 floors, see Loops): the Drowned Vault first, then (version
@@ -481,6 +498,11 @@ static func blood_moon() -> bool:
 ## Frostfall Hall (the winter event).
 static func frostfall() -> bool:
 	return index(Game.floor_num) == FROSTFALL
+
+
+## The Lantern Rooftops (the New Year event).
+static func lantern() -> bool:
+	return index(Game.floor_num) == LANTERN
 
 
 ## The Drowned Vault (Crypt Pass floors only).

@@ -43,6 +43,10 @@ static func make(aura: Dictionary, stage: bool) -> Node3D:
 			return CometRing.make(aura, k, stage, true)
 		"grimoire":
 			return grimoire(k, stage)
+		"paper_dragon":
+			return LanternLooks.paper_dragon(k, stage)
+		"jade_dragon":
+			return LanternLooks.jade_dragon(k, stage)
 	match str(aura.get("motif", "")):
 		"mane":
 			return lion_mane(k, stage)
@@ -1096,6 +1100,14 @@ static func soul_burst(at: Vector3, big := false) -> void:
 static func react_in(host: Node, kind: String, at := Vector3.ZERO, foe := Vector3.INF) -> bool:
 	if host == null:
 		return false
+	for nm in ["PrizePaperDragon", "PrizeJadeDragon"]:   # (Lantern Night's: the paper one leaps ahead, the jade one rears and opens its jaws)
+		var dr := host.find_child(nm, true, false)
+		if dr != null:
+			dr.set("pulse", 1.0)
+			if kind != "dash":
+				Firework.flower(foe if foe != Vector3.INF else at, Color(1.0, 0.85, 0.45) if nm == "PrizePaperDragon" else Color(0.3, 1.0, 0.65), kind != "kill")
+				return true
+			break
 	match kind:
 		"dash":
 			var m := host.find_child("PrizeMane", true, false)

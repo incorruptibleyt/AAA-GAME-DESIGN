@@ -1271,7 +1271,9 @@ func _gift(step: int, col: Color, tier: int, delta: float, since: float, left: f
 		shaft = 0.15 * strain
 		shaft_wide = 0.8
 		shaft_col = col
-		_set_arm(Vector3(0.0, WRIST_IN + 0.22 * kick * (_punch_size / 0.3), 0.06), INSIDE)
+		# (the Red Envelope is not as deep as the chest: the fist further back in it, seen only as it strikes)
+		_set_arm(Vector3(0.0, WRIST_IN + 0.22 * kick * (_punch_size / 0.3), -0.08 if packet else 0.06), INSIDE)
+		_arm.visible = kick > 0.02 or not packet
 		_arm.rotation = Vector3.ZERO
 		_hand.rotation = Vector3(0.1, 0, 0)
 		_grip(1.0, t)

@@ -188,11 +188,20 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 		"n": e = BellRinger.new()
 		"i": e = GiftThief.new()
 		"Y": e = Krampus.new()
+		# Lantern Night (January 2027).
+		"D": e = BoneDragon.new()
+		"N": e = DragonLink.new()
+		"c": e = LionDancer.new()
+		"R": e = Rocketeer.new()
 		_: e = SkeletonMinion.new()
 	e.team = Team.UNDEAD
 	parent.add_child(e)
 	e.global_position = pos
 	e._setup()
+	if kind == "N":
+		# (a link of the bone dragon: the dragon dresses it and gives it its health)
+		Fx.dust(pos, 4)
+		return e
 	if not e.is_boss and e.visual:
 		# Version 365 (visual review v357 fix 7): skeletons a fifth bigger, near the hero's
 		# size; from the run camera they were small grey shapes. (Their reach is unchanged.)
@@ -2165,7 +2174,8 @@ const BOSS_COLORS := {"SkeletonKing": Color(1.0, 0.36, 0.26), "Lich": Color(0.5,
 	"Tidecaller": Color(0.32, 0.9, 1.0), "StarEater": Color(0.62, 0.55, 1.0),
 	"SandPharaoh": Color(1.0, 0.77, 0.3), "CrystalTyrant": Color(0.9, 0.45, 1.0),
 	"Archivist": Color(0.35, 1.0, 0.82), "Forgemaster": Color(1.0, 0.64, 0.26),
-	"BloodQueen": Color(1.0, 0.24, 0.2), "Krampus": Color(0.55, 0.9, 1.0)}
+	"BloodQueen": Color(1.0, 0.24, 0.2), "Krampus": Color(0.55, 0.9, 1.0),
+	"BoneDragon": Color(1.0, 0.5, 0.16)}
 
 func boss_color() -> Color:
 	return BOSS_COLORS.get(str(get_script().get_global_name()), Color(1.0, 0.36, 0.26))
@@ -2745,6 +2755,11 @@ var _head_at := -10.0
 ## the boss, unless the boss knows better (the Skeleton King: his raised sword set it too high).
 func crack_face_y() -> float:
 	return head_top()
+
+
+## Where the camera frames it (the bone dragon dives off the roof: the camera stays).
+func cam_spot() -> Vector3:
+	return global_position
 
 
 func head_top() -> float:

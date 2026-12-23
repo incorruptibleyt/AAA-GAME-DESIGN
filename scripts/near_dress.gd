@@ -60,6 +60,9 @@ static func _near_half(room: Room, kind: String, look: Dictionary, rng: RandomNu
 			_runner(room, 2.0, [Color(0.22, 0.02, 0.03), Color(0.5, 0.1, 0.08), Color(0.86, 0.76, 0.6)])
 			_chain(room, Vector3(side * 2.9, 0, 6.6), side, rng)
 			_candles(room, Vector3(-side * 2.9, 0, 8.2), look)
+		"roof":
+			LanternDress.put(P._place(room, Vector3(side * 2.9, 0, 8.2), false), "Rockets", Vector3.ZERO, 0.62, -side * 0.5)
+			_candles(room, Vector3(-side * 2.9, 0, 7.4), look)
 		"yule":
 			_patch(room, Vector3(-4.6, 0, 7.4), Vector2(3.2, 4.2), "snow", rng)
 			_patch(room, Vector3(4.6, 0, 6.2), Vector2(3.0, 3.6), "snow", rng)
@@ -506,6 +509,10 @@ static func _frame(room: Room, kind: String, look: Dictionary) -> void:
 	U.box(holder, Vector3(w, 0.34, 0.62), wall, Vector3(0, FRAME_H + 0.17, z))
 	U.box(holder, Vector3(w + 0.1, 0.1, 0.72), trim, Vector3(0, FRAME_H + 0.37, z))
 	match kind:
+		"roof":
+			var e := P._place(room, Vector3(0, FRAME_H + 0.42, z), false)
+			e.reparent(holder)
+			P._mesh(e, LanternDress.near_eave(w * 0.5))
 		"bone", "moon":
 			for x: float in [-4.5, 0.0, 4.5]:
 				var s := P._place(room, Vector3(x, FRAME_H + 0.42, z), false)

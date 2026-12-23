@@ -54,9 +54,9 @@ def bar_roots(tl):
 def calm(cfg):
     s = Song(cfg["bpm"], cfg.get("seed", 5)); s.tr = cfg["tr"]
     tl, mel, L = plan(cfg.get("form", FORM))
-    s.part("lead", 0, cfg["lead"], 110, 58, 70)
+    s.part("lead", 0, cfg["lead"], cfg.get("lead_vol", 110), 58, 70)
     s.part("dbl", 1, cfg["dbl"], 108, 74, 85)
-    s.part("bass", 2, cfg.get("bass", 45), 80, 50, 50)
+    s.part("bass", 2, cfg.get("bass", 45), cfg.get("bass_vol", 80), 50, 50)
     s.part("pad", 3, cfg["pad"], 70, 64, 80, 40)
     s.part("arp", 4, cfg["arp"], 84, 82, 65)
     s.part("ctr", 5, cfg["ctr"], 86, 44, 55)
@@ -76,7 +76,7 @@ def calm(cfg):
             for k in range(int(d * arp_div)):
                 s.note("arp", b + k / arp_div, arp[(k * 2) % len(arp)], 1.6 / arp_div, 46 + (8 if k % (2 * arp_div) == 0 else 0))
         perc(s, cfg.get("perc"), b, d, sec)
-    lead(s, "lead", mel, ("A", "B", "A2", "tag"), 1, 88)
+    lead(s, "lead", mel, ("A", "B", "A2", "tag"), 1, cfg.get("lead_vel", 88))
     lead(s, "dbl", mel, ("A2",), 2, 50)
     # A sneaky counter line under the second half of the tune and the middle section.
     for b, ch, sec in bar_roots(tl):
@@ -164,6 +164,15 @@ def perc(s, style, b, d, sec):
             if pos in (1.5, 3.5): s.note("perc", t, 45, .2, 38)
             if sec in ("B", "A2") and k % 2 == 1: s.note("perc", t, 54, .2, 34)
             if pos == 0 and t % 16 == 0: s.note("perc", t, 81, .3, 40)
+        elif style == "lantern":
+            # Lantern Night: a big drum on one and a lighter one skipping before three, small
+            # cymbals clashing on two and four, a wood block chattering in the busier sections
+            # and a soft gong every four bars.
+            if pos == 0: s.note("perc", t, 41, .4, 62)
+            if pos in (1.5, 2.5): s.note("perc", t, 45, .3, 46)
+            if pos in (1, 3): s.note("perc", t, 42, .2, 34)
+            if sec in ("B", "A2"): s.note("perc", t, 76 if k % 2 == 0 else 77, .2, 44 if k % 2 == 0 else 32)
+            if pos == 0 and t % 16 == 0: s.note("perc", t, 52, 2, 40)
         elif style == "grotto":
             if pos in (0, 2.5): s.note("perc", t, 77, .2, 64)
             if pos in (1, 3): s.note("perc", t, 76, .2, 50)
@@ -199,10 +208,11 @@ def fight(cfg):
 def boss(cfg):
     s = Song(cfg["bpm"], 11); s.tr = cfg["tr"]
     tl, mel, L = plan(FORM)
-    s.part("lead", 0, cfg.get("lead", 8), 112, 58, 60); s.part("dbl", 1, cfg.get("dbl", 10), 100, 74, 70)
+    s.part("lead", 0, cfg.get("lead", 8), cfg.get("lead_vol", 112), 58, 60); s.part("dbl", 1, cfg.get("dbl", 10), 100, 74, 70)
     s.part("str", 2, 48, 120, 54, 60); s.part("vc", 3, 42, 124, 76, 45); s.part("cb", 4, 43, 104, 64, 40)
     s.part("timp", 5, 47, 127, 64, 50); s.part("choir", 6, 52, 104, 50, 80); s.part("hi", 7, 49, 104, 80, 70)
     s.part("brass", 8, 61, 100, 70, 55); s.part("perc", 9, 0, 120, 64, 45)
+    if cfg.get("lion"): s.part("lion", 10, 116, 82, 60, 45)
     for b, ch, d, sec in tl:
         r = root(ch, 2)
         s.chord("str", b, voice(ch, "D3", "A4")[-4:], d, 58)
@@ -220,7 +230,14 @@ def boss(cfg):
         for off, q, v in pat: s.note("perc", b + off, q, .25, v)
         if sec != "intro": s.note("perc", b + 1, 38, .2, 50); s.note("perc", b + 3, 38, .2, 56)
         if b % 32 == 0: s.note("perc", b, 49, 2, 70)
-    lead(s, "lead", mel, ("A", "B", "A2", "tag"), 1, 96)
+        if cfg.get("lion") and sec != "intro":
+            # The lion dance: a great drum rolling into the next bar, cymbals clashing on
+            # every beat and the rim rattling between.
+            for off, v in ((0, 104), (.75, 70), (1, 88), (1.75, 66), (2, 98), (2.5, 80), (3, 90), (3.25, 62), (3.5, 74), (3.75, 84)):
+                s.note("lion", b + off, "D2", .3, v)
+            for off, v in ((0, 66), (1, 52), (2, 60), (3, 52), (3.5, 44)): s.note("perc", b + off, 52 if off == 0 and b % 16 == 0 else 46, .2, v)
+            for off in (.5, 1.5, 2.25, 2.75): s.note("perc", b + off, 37, .1, 50)
+    lead(s, "lead", mel, ("A", "B", "A2", "tag"), 1, cfg.get("lead_vel", 96))
     lead(s, "dbl", mel, ("A", "A2"), 2, 54)
     lead(s, "hi", mel, ("A2",), 1, 84)
     return s, L
@@ -278,6 +295,13 @@ TRACKS = {
     # glockenspiel sparkles and the deep booms and star chimes of the void.
     "abyss": ("calm", dict(bpm=80, tr=1, lead=98, dbl=75, pad=88, arp=8, ctr=60, perc="abyss",
                            arp_div=1, bass_style="soft", spark=9, seed=53)),
+    # Lantern Night (Dec 2026): the tune on a koto doubled by a far bamboo flute, a plucked
+    # shamisen for the broken chords, warm strings, a fiddle's counter line, glockenspiel
+    # sparkles and a street drum with small cymbals; and Ninelink's theme on a fiddle and a
+    # shakuhachi over the orchestra, with the drums and cymbals of a lion dance.
+    "lantern": ("calm", dict(bpm=94, tr=2, lead=107, dbl=77, pad=48, arp=106, ctr=110, perc="lantern",
+                             bass=45, spark=9, lead_vol=127, lead_vel=114, bass_vol=66, seed=67)),
+    "dragon": ("boss", dict(bpm=138, tr=2, lead=110, dbl=77, lead_vol=127, lead_vel=108, lion=True)),
 }
 REVERB = dict(room=0.7, level=0.55, damp=0.45)
 

@@ -21,7 +21,7 @@ static var enabled := true
 
 ## Most copies of one sound allowed to start in a single frame. A big crowd dying at once
 ## used to start ten copies of "die" and cut off every other sound in the 10-player pool.
-const PER_FRAME := {"hit": 2, "shoot": 2, "die": 3, "voice": 1,
+const PER_FRAME := {"hit": 2, "shoot": 2, "die": 3, "voice": 1, "cracker": 2, "clack": 1,
 		"shoot_rogue": 2, "shoot_knight": 2, "shoot_barbarian": 2, "shoot_mage": 2}
 static var _frame := -1
 static var _started := {}
@@ -213,6 +213,9 @@ func _load_samples() -> void:
 			# First 30 seconds polish (Dec 16 2026): menu taps, PLAY and screens opening
 			# (tools/audio/ui.py).
 			"whoosh", "play",
+			# Lantern Night (Dec 2026): the paper dragon's drums, its firecrackers, rockets, the
+			# Lion Dancer's jaws, Ninelink's roar; and Death's swing, which had no sound.
+			"dance", "cracker", "rocket", "clack", "swing", "roar_dragon",
 			"roar_king", "roar_lich", "roar_colossus", "roar_tide", "roar_spore", "roar_queen", "roar_krampus", "roar_star", "roar_pharaoh", "roar_tyrant", "roar_archivist", "roar_forge"]:
 		var found := []
 		for i in 10:

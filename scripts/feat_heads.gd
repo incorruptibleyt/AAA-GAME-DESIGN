@@ -56,6 +56,9 @@ static func make(what: String, id: String, y: float, hat: bool, style: Dictionar
 		"bone_crown": h._bone_mask(id, y, hat)
 		"moon_crown": h._moon_crown(id, y, hat)
 		"candle_crown": h._candle_crown(id, y, hat)
+		"lion_head":
+			h.add_child(LanternLooks.hood(id))
+			return h
 		"horns": h._horns(id, y, hat)
 		"halo": h._halo(y + (hat_h if hat else 0.24))
 	bake(h, key)

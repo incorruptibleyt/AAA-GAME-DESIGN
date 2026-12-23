@@ -28,16 +28,16 @@ const FADE := 1.2            # seconds to fade between floors, in and out
 ## 150 Hz, so each loop also has some sound higher up.
 const VOLUME_DB := -19.0
 ## The bed of each theme, then its one-off sound and how often that comes (seconds).
-const EVERY := [Vector2(3.0, 8.0), Vector2(4.0, 9.0), Vector2(1.2, 3.5), Vector2(2.0, 5.5), Vector2(3.5, 8.0), Vector2(2.5, 5.0), Vector2(5.0, 11.0), Vector2(3.0, 7.0), Vector2(4.0, 9.0), Vector2(4.0, 10.0), Vector2(3.5, 8.0), Vector2(4.0, 9.0), Vector2(2.0, 5.0)]
+const EVERY := [Vector2(3.0, 8.0), Vector2(4.0, 9.0), Vector2(1.2, 3.5), Vector2(2.0, 5.5), Vector2(3.5, 8.0), Vector2(2.5, 5.0), Vector2(5.0, 11.0), Vector2(3.0, 7.0), Vector2(4.0, 9.0), Vector2(4.0, 10.0), Vector2(3.5, 8.0), Vector2(4.0, 9.0), Vector2(4.0, 9.0), Vector2(2.0, 5.0)]
 
 static var _instance: Ambience
 ## Version 243: Frostfall's Blizzard turns the storm up (0..1, blizzard.gd).
 static var gust := 0.0
-var _beds: Array = [null, null, null, null, null, null, null, null, null, null, null, null, null]
-var _ones: Array = [null, null, null, null, null, null, null, null, null, null, null, null, null]
+var _beds: Array = [null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+var _ones: Array = [null, null, null, null, null, null, null, null, null, null, null, null, null, null]
 ## The Bone Tavern (Dec 21 2026, five critics: "nothing moves, no sound but the music"): its
 ## hearth crackling and a soft wind at the window, under the title's music.
-const TAVERN := 12
+const TAVERN := 13
 var _task := -1
 var _player: AudioStreamPlayer
 var _theme := -1
@@ -123,6 +123,10 @@ func _build_all() -> void:
 	# The Starfall Abyss (version 255): the hum of the void and a star falling.
 	_beds[11] = _loop(_abyss_bed)
 	_ones[11] = _one(1.5, _falling_star)
+	# The Lantern Rooftops: the night wind over the roofs, the festival's drums streets away, and
+	# a firework going up somewhere over the city.
+	_beds[Floors.LANTERN] = _loop(_roof_bed)
+	_ones[Floors.LANTERN] = _one(1.7, _far_firework)
 	_beds[TAVERN] = _loop(_tavern_bed)
 	_ones[TAVERN] = _one(0.35, _pop)
 
@@ -222,6 +226,44 @@ func _tavern_bed(n: int) -> PackedFloat32Array:
 			crackle = rng.randf_range(0.1, 0.32) * (1.0 if rng.randf() < 0.5 else -1.0)
 		x[i] += crackle * (rng.randf() * 2.0 - 1.0)
 		crackle *= 0.84
+	return x
+
+
+## The Lantern Rooftops: a soft wind, and under it drums from a street far off (a six-second
+## loop: eight slow beats, the third and the seventh doubled).
+func _roof_bed(n: int) -> PackedFloat32Array:
+	var x := _wind(n, 170.0, 620.0, 6.0, 1.5, 51)
+	var beats := [0.0, 0.75, 1.5, 1.88, 2.25, 3.0, 3.75, 4.5, 4.88, 5.25]
+	for i in n:
+		var t := fmod(float(i) / RATE, LOOP_SECONDS)
+		for b: float in beats:
+			var s := t - b
+			if s >= 0.0 and s < 0.4:
+				x[i] += sin(TAU * (118.0 - 60.0 * s) * s) * exp(-s * 13.0) * 0.16
+	return x
+
+
+## A rocket whistling up a long way off, and its burst: a dull thump and a crackle dying away.
+func _far_firework(n: int) -> PackedFloat32Array:
+	var x := PackedFloat32Array()
+	x.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 52
+	var ph := 0.0
+	var y := 0.0
+	for i in n:
+		var t := float(i) / Sfx.RATE
+		var v := 0.0
+		if t < 0.7:
+			ph += TAU * (900.0 + 900.0 * t) / Sfx.RATE
+			v = sin(ph) * 0.09 * sin(PI * t / 0.7)
+		else:
+			var s := t - 0.7
+			y += 0.12 * (rng.randf() * 2.0 - 1.0 - y)
+			v = y * exp(-s * 9.0) * 1.6 + sin(TAU * 74.0 * s) * exp(-s * 12.0) * 0.5
+			if rng.randf() < 0.012:
+				v += (rng.randf() * 2.0 - 1.0) * 0.4 * exp(-s * 3.0)
+		x[i] = v
 	return x
 
 

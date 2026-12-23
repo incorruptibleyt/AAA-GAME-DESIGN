@@ -39,6 +39,10 @@ const ARCH_H := 13.0
 const HERO_AT := Vector3(0.8, 0, -0.4)
 
 var frost := false
+var lamp := false   # Lantern Night: the bone dragon over the roofs
+var _dragon: DragonShow
+var _burst := 0
+var _burst_at := ROAR
 var t := 0.0
 var _e: Dictionary
 var _pal: Dictionary
@@ -113,9 +117,15 @@ func _init() -> void:
 	Hud.full(self)
 
 
+## The Blood Moon's, Frostfall's or Lantern Night's.
+func _by(moon: Variant, snow: Variant, lantern: Variant) -> Variant:
+	return Events.pick(moon, snow, lantern, _e)
+
+
 func _ready() -> void:
 	_e = Events.current()
 	frost = Events.frost(_e)
+	lamp = Events.lantern(_e)
 	_pal = EventArt.pal(_e)
 	_low = Game.graphics_level <= 1 or not Game._high_graphics
 	_build_view()
@@ -175,14 +185,14 @@ func _build_view() -> void:
 	_cam.far = 160.0
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.015, 0.02, 0.06) if frost else Color(0.05, 0.005, 0.02)
+	env.background_color = _by(Color(0.05, 0.005, 0.02), Color(0.015, 0.02, 0.06), Color(0.035, 0.015, 0.07))
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	# (lab 1: a milky blue or all-red picture; now darker air, so the fires and the moon read)
-	env.ambient_light_color = Color(0.36, 0.44, 0.62) if frost else Color(0.46, 0.32, 0.36)
+	env.ambient_light_color = _by(Color(0.46, 0.32, 0.36), Color(0.36, 0.44, 0.62), Color(0.44, 0.36, 0.56))
 	env.ambient_light_energy = 0.4
 	if not _low:
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.1, 0.15, 0.27) if frost else Color(0.17, 0.025, 0.045)
+		env.fog_light_color = _by(Color(0.17, 0.025, 0.045), Color(0.1, 0.15, 0.27), Color(0.11, 0.05, 0.15))
 		env.fog_density = 0.014 if frost else 0.012
 		env.fog_sky_affect = 0.0
 		env.glow_enabled = true
@@ -207,6 +217,110 @@ func _build_place() -> void:
 		fm.set_shader_parameter("half_size", Vector2(40, 40))
 	var mid_z := (BACK_Z + 8.0) * 0.5
 	U.floor_quad(_root, Vector2(HALL_HALF * 2.0, 8.0 - BACK_Z), fm if fm else U.mat(look.floor, 0.9), Vector3(0, 0, mid_z))
+	if lamp:
+		_lantern_place()
+	else:
+		_hall(wall, trim)
+	# the sky through the arch, the moon in it
+	var sky := MeshInstance3D.new()
+	var sq := QuadMesh.new()
+	sq.size = Vector2(150, 70)
+	sky.mesh = sq
+	var g := Gradient.new()
+	g.set_color(0, _by(Color(0.03, 0.0, 0.015), Color(0.01, 0.015, 0.05), Color(0.025, 0.015, 0.08)))
+	g.set_color(1, _by(Color(0.5, 0.05, 0.06), Color(0.16, 0.26, 0.48), Color(0.42, 0.13, 0.24)))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0.5, 0.0)
+	gt.fill_to = Vector2(0.5, 1.0)
+	var skm := U.unlit(Color.WHITE, gt).duplicate() as StandardMaterial3D
+	skm.disable_fog = true
+	skm.texture_repeat = false   # (its foot faded into the dark of its top: a thin line over the horizon)
+	sky.material_override = skm
+	sky.position = Vector3(0, 28.0, -95.0)
+	_root.add_child(sky)
+	_moon_quad = MeshInstance3D.new()
+	var mq := QuadMesh.new()
+	mq.size = Vector2(13, 13)   # (sized to sit inside the arch as the camera comes down)
+	_moon_quad.mesh = mq
+	var mm := U.unlit(Color.WHITE, _moon_texture()).duplicate() as StandardMaterial3D
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.disable_fog = true
+	_moon_quad.material_override = mm
+	_moon_quad.position = Vector3(0, 16.0, -92.0)
+	_root.add_child(_moon_quad)
+	var halo := MeshInstance3D.new()
+	var hq := QuadMesh.new()
+	hq.size = Vector2(36, 36)
+	halo.mesh = hq
+	var hm := U.unlit(Color(_pal.glow, 0.55), U.soft_circle()).duplicate() as StandardMaterial3D
+	hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	hm.disable_fog = true
+	halo.material_override = hm
+	halo.position = Vector3(0, 16.0, -93.0)
+	_root.add_child(halo)
+	# light: the moon behind, a lamp at the near end for the hero
+	var moon := DirectionalLight3D.new()
+	moon.rotation = Vector3(deg_to_rad(-28), 0, 0)
+	moon.rotate_object_local(Vector3.UP, PI)
+	moon.light_color = _by(Color(1.0, 0.3, 0.25), Color(0.65, 0.82, 1.0), Color(1.0, 0.76, 0.46))
+	moon.light_energy = 1.3
+	_root.add_child(moon)
+	var key := DirectionalLight3D.new()
+	key.rotation = Vector3(deg_to_rad(-38), deg_to_rad(28), 0)
+	key.light_color = _by(Color(1.0, 0.82, 0.7), Color(0.85, 0.92, 1.0), Color(1.0, 0.86, 0.72))
+	key.light_energy = 0.75
+	_root.add_child(key)
+	# the air: snow blowing in through the arch, or embers rising off the floor
+	_air = CPUParticles3D.new()
+	var pq := QuadMesh.new()
+	pq.size = Vector2(0.09, 0.09) if frost else Vector2(0.07, 0.07)
+	var pm := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
+	pm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	pm.vertex_color_use_as_albedo = true
+	if not frost:
+		pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pq.material = pm
+	_air.mesh = pq
+	_air.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	if frost:
+		_air.amount = 360 if _low else 1100
+		_air.lifetime = 4.5
+		_air.preprocess = 4.5
+		_air.position = Vector3(0, 11.0, -12.0)
+		_air.emission_box_extents = Vector3(10.0, 1.0, 20.0)
+		_air.direction = Vector3(0.15, -1.0, 0.55)
+		_air.spread = 12.0
+		_air.initial_velocity_min = 2.0
+		_air.initial_velocity_max = 3.6
+		_air.gravity = Vector3(0.6, -1.2, 1.4)
+		_air.scale_amount_min = 0.6
+		_air.scale_amount_max = 1.8
+		_air.color = Color(0.95, 0.98, 1.0, 0.9)
+	else:
+		_air.amount = 120 if _low else 320
+		_air.lifetime = 4.0
+		_air.preprocess = 4.0
+		_air.position = Vector3(0, 0.4, -10.0)
+		_air.emission_box_extents = Vector3(6.5, 0.4, 18.0)
+		_air.direction = Vector3(0, 1, 0)
+		_air.spread = 25.0
+		_air.initial_velocity_min = 0.6
+		_air.initial_velocity_max = 1.8
+		_air.gravity = Vector3(0.15, 0.35, 0.0)
+		_air.scale_amount_min = 0.5
+		_air.scale_amount_max = 1.5
+		var ramp := Gradient.new()
+		ramp.set_color(0, _by(Color(1.0, 0.6, 0.25, 1.0), Color.WHITE, Color(1.0, 0.8, 0.4, 1.0)))
+		ramp.set_color(1, _by(Color(1.0, 0.1, 0.05, 0.0), Color.WHITE, Color(1.0, 0.4, 0.1, 0.0)))
+		_air.color_ramp = ramp
+	_root.add_child(_air)
+
+
+## The two older events' hall round the floor: the walls, the pillars with their fires, the
+## great arch at the end and the event's own things.
+func _hall(wall: Material, trim: Material) -> void:
+	var mid_z := (BACK_Z + 8.0) * 0.5
 	# past the arch: a terrace (deep snow in Frostfall), then the night
 	var out_col := Color(0.78, 0.86, 1.0) if frost else Color(0.12, 0.05, 0.07)
 	U.floor_quad(_root, Vector2(80, 50), U.mat(out_col, 0.95), Vector3(0, -0.02, BACK_Z - 25.0))
@@ -258,99 +372,109 @@ func _build_place() -> void:
 		_frost_dress(trim)
 	else:
 		_blood_dress(trim)
-	# the sky through the arch, the moon in it
-	var sky := MeshInstance3D.new()
-	var sq := QuadMesh.new()
-	sq.size = Vector2(150, 70)
-	sky.mesh = sq
-	var g := Gradient.new()
-	g.set_color(0, Color(0.01, 0.015, 0.05) if frost else Color(0.03, 0.0, 0.015))
-	g.set_color(1, Color(0.16, 0.26, 0.48) if frost else Color(0.5, 0.05, 0.06))
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill_from = Vector2(0.5, 0.0)
-	gt.fill_to = Vector2(0.5, 1.0)
-	var skm := U.unlit(Color.WHITE, gt).duplicate() as StandardMaterial3D
-	skm.disable_fog = true
-	sky.material_override = skm
-	sky.position = Vector3(0, 28.0, -95.0)
-	_root.add_child(sky)
-	_moon_quad = MeshInstance3D.new()
-	var mq := QuadMesh.new()
-	mq.size = Vector2(13, 13)   # (sized to sit inside the arch as the camera comes down)
-	_moon_quad.mesh = mq
-	var mm := U.unlit(Color.WHITE, _moon_texture()).duplicate() as StandardMaterial3D
-	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mm.disable_fog = true
-	_moon_quad.material_override = mm
-	_moon_quad.position = Vector3(0, 16.0, -92.0)
-	_root.add_child(_moon_quad)
-	var halo := MeshInstance3D.new()
-	var hq := QuadMesh.new()
-	hq.size = Vector2(36, 36)
-	halo.mesh = hq
-	var hm := U.unlit(Color(_pal.glow, 0.55), U.soft_circle()).duplicate() as StandardMaterial3D
-	hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	hm.disable_fog = true
-	halo.material_override = hm
-	halo.position = Vector3(0, 16.0, -93.0)
-	_root.add_child(halo)
-	# light: the moon behind, a lamp at the near end for the hero
-	var moon := DirectionalLight3D.new()
-	moon.rotation = Vector3(deg_to_rad(-28), 0, 0)
-	moon.rotate_object_local(Vector3.UP, PI)
-	moon.light_color = Color(0.65, 0.82, 1.0) if frost else Color(1.0, 0.3, 0.25)
-	moon.light_energy = 1.3
-	_root.add_child(moon)
-	var key := DirectionalLight3D.new()
-	key.rotation = Vector3(deg_to_rad(-38), deg_to_rad(28), 0)
-	key.light_color = Color(0.85, 0.92, 1.0) if frost else Color(1.0, 0.82, 0.7)
-	key.light_energy = 0.75
-	_root.add_child(key)
-	# the air: snow blowing in through the arch, or embers rising off the floor
-	_air = CPUParticles3D.new()
-	var pq := QuadMesh.new()
-	pq.size = Vector2(0.09, 0.09) if frost else Vector2(0.07, 0.07)
-	var pm := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
-	pm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	pm.vertex_color_use_as_albedo = true
-	if not frost:
-		pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	pq.material = pm
-	_air.mesh = pq
-	_air.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	if frost:
-		_air.amount = 360 if _low else 1100
-		_air.lifetime = 4.5
-		_air.preprocess = 4.5
-		_air.position = Vector3(0, 11.0, -12.0)
-		_air.emission_box_extents = Vector3(10.0, 1.0, 20.0)
-		_air.direction = Vector3(0.15, -1.0, 0.55)
-		_air.spread = 12.0
-		_air.initial_velocity_min = 2.0
-		_air.initial_velocity_max = 3.6
-		_air.gravity = Vector3(0.6, -1.2, 1.4)
-		_air.scale_amount_min = 0.6
-		_air.scale_amount_max = 1.8
-		_air.color = Color(0.95, 0.98, 1.0, 0.9)
-	else:
-		_air.amount = 120 if _low else 320
-		_air.lifetime = 4.0
-		_air.preprocess = 4.0
-		_air.position = Vector3(0, 0.4, -10.0)
-		_air.emission_box_extents = Vector3(6.5, 0.4, 18.0)
-		_air.direction = Vector3(0, 1, 0)
-		_air.spread = 25.0
-		_air.initial_velocity_min = 0.6
-		_air.initial_velocity_max = 1.8
-		_air.gravity = Vector3(0.15, 0.35, 0.0)
-		_air.scale_amount_min = 0.5
-		_air.scale_amount_max = 1.5
-		var ramp := Gradient.new()
-		ramp.set_color(0, Color(1.0, 0.6, 0.25, 1.0))
-		ramp.set_color(1, Color(1.0, 0.1, 0.05, 0.0))
-		_air.color_ramp = ramp
-	_root.add_child(_air)
+
+
+## Lantern Night: no hall but the roofs. The walk between lacquer pillars with strings of paper
+## lanterns over it, tiled eaves down both sides, the city's lights far below, stone lions
+## before a great roofed gate, and fireworks over it when the dragon roars.
+func _lantern_place() -> void:
+	var city := LanternDress._city().duplicate() as ShaderMaterial
+	city.set_shader_parameter("haze", Color(0.42, 0.13, 0.24, 1.0))   # (it meets the sky's foot in the sky's own colour)
+	U.floor_quad(_root, Vector2(260, 190), city, Vector3(0, -13.0, -50.0))
+	var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var spots: Array[Vector3] = []
+	for side: float in [-1.0, 1.0]:
+		var eave := MeshInstance3D.new()
+		eave.mesh = LanternDress.near_eave(18.0)
+		eave.position = Vector3(side * (HALL_HALF + 0.3), 0.0, -10.0)
+		eave.rotation.y = side * PI * 0.5
+		_root.add_child(eave)
+		for z: float in [2.0, -4.0, -10.0, -16.0]:
+			LanternDress.put(_root, "Pillar", Vector3(side * (HALL_HALF - 0.9), 0, z), 1.9)
+			var at := Vector3(side * (HALL_HALF - 1.9), 3.6, z + 0.6)
+			LanternDress.put(_root, "SmallLantern", at, 2.4).cast_shadow = shadow
+			spots.append(at)
+		LanternDress.put(_root, "Lion", Vector3(side * 5.0, 0, -20.0), 2.3)
+		LanternDress.put(_root, "BigLantern", Vector3(side * 3.3, 0, -21.5), 1.7)
+		spots.append(Vector3(side * 3.3, 1.7, -21.0))
+	# the strings across the walk, sagging in the middle
+	for z: float in ([-4.0, -16.0] if _low else [2.0, -4.0, -10.0, -16.0]):
+		for i in 7:
+			var k := (i + 0.5) / 7.0
+			var at := Vector3(lerpf(-HALL_HALF + 0.9, HALL_HALF - 0.9, k), 8.6 - 3.2 * k * (1.0 - k) * 1.6, z)
+			LanternDress.put(_root, "SmallLantern", at, 1.8, k * TAU).cast_shadow = shadow
+			spots.append(at)
+	LanternDress._halos(_root, spots)
+	var gate := Node3D.new()
+	gate.position = Vector3(0, 0, -24.0)
+	gate.scale = Vector3.ONE * 2.5
+	_root.add_child(gate)
+	LanternDress.gate(gate)
+	if not _low:
+		for side: float in [-1.0, 1.0]:
+			for z: float in [1.0, -9.0]:
+				var l := OmniLight3D.new()
+				l.light_color = Color(1.0, 0.58, 0.26)
+				l.light_energy = 2.2
+				l.omni_range = 7.5
+				l.position = Vector3(side * (HALL_HALF - 2.4), 3.4, z)
+				_root.add_child(l)
+				_fires.append(l)
+		# sky lanterns going up over the city
+		var up := CPUParticles3D.new()
+		up.mesh = LanternDress.part("SmallLantern")
+		up.material_override = LanternDress.sheet(true)
+		up.amount = 26
+		up.lifetime = 24.0
+		up.preprocess = 24.0
+		up.position = Vector3(0, -6.0, -52.0)
+		up.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		up.emission_box_extents = Vector3(34.0, 2.0, 16.0)
+		up.direction = Vector3.UP
+		up.spread = 8.0
+		up.gravity = Vector3(0.02, 0.0, 0.0)
+		up.initial_velocity_min = 1.0
+		up.initial_velocity_max = 1.7
+		up.scale_amount_min = 1.8
+		up.scale_amount_max = 3.4
+		up.cast_shadow = shadow
+		_root.add_child(up)
+
+
+## A firework over the gate: a ball of sparks in one of the event's colours.
+func _firework(n: int) -> void:
+	var cols := [Color(1.0, 0.72, 0.25), Color(1.0, 0.25, 0.2), Color(0.3, 1.0, 0.7), Color(1.0, 0.45, 0.75)]
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.75, 0.75)
+	var m := U.unlit(Color.WHITE, U.soft_circle()).duplicate() as StandardMaterial3D
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	m.disable_fog = true
+	q.material = m
+	p.mesh = q
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = 40 if _low else 110
+	p.lifetime = 1.7
+	p.spread = 180.0
+	p.initial_velocity_min = 8.5
+	p.initial_velocity_max = 10.0
+	p.damping_min = 5.0
+	p.damping_max = 6.0
+	p.gravity = Vector3(0, -2.2, 0)
+	var ramp := Gradient.new()
+	var c: Color = cols[n % cols.size()]
+	ramp.set_color(0, c.lerp(Color.WHITE, 0.5))
+	ramp.add_point(0.3, c)
+	ramp.set_color(ramp.get_point_count() - 1, Color(c, 0.0))
+	p.color_ramp = ramp
+	var side := -1.0 if n % 2 == 0 else 1.0
+	p.position = Vector3(side * (7.0 + 3.5 * (n % 3)), 17.0 + 3.0 * ((n * 2) % 5), -48.0)
+	_root.add_child(p)
+	p.finished.connect(p.queue_free)
+	p.emitting = true
 
 
 ## The far wall over the arch: from the round top of the opening up to the wall's top, front
@@ -443,8 +567,8 @@ func _frost_dress(_trim: Material) -> void:
 func _moon_texture() -> ImageTexture:
 	var n := 256
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var face := Color(0.86, 0.93, 1.0) if frost else Color(0.92, 0.16, 0.1)
-	var sea := Color(0.6, 0.72, 0.9) if frost else Color(0.5, 0.04, 0.04)
+	var face: Color = _by(Color(0.92, 0.16, 0.1), Color(0.86, 0.93, 1.0), Color(1.0, 0.84, 0.5))
+	var sea: Color = _by(Color(0.5, 0.04, 0.04), Color(0.6, 0.72, 0.9), Color(0.86, 0.58, 0.28))
 	var seas := [[Vector2(-0.3, -0.2), 0.3], [Vector2(0.25, 0.3), 0.22], [Vector2(0.35, -0.35), 0.13], [Vector2(-0.2, 0.42), 0.12]]
 	for y in n:
 		for x in n:
@@ -467,6 +591,15 @@ func _moon_texture() -> ImageTexture:
 
 func _build_foe() -> void:
 	_foe_pivot = Node3D.new()
+	if lamp:
+		_foe_pivot.scale = Vector3.ONE * 1.35
+		_foe_pivot.position = Vector3(0, 0, FOE_TO)
+		_root.add_child(_foe_pivot)
+		_dragon = DragonShow.new(true)
+		_dragon.at = 0.0
+		_foe_pivot.add_child(_dragon)
+		_add_foe_light()
+		return
 	_foe_pivot.rotation.y = PI
 	_foe_pivot.scale = Vector3.ONE * FOE_SCALE
 	_foe_pivot.position = Vector3(0, 0, FOE_FROM)
@@ -485,16 +618,20 @@ func _build_foe() -> void:
 	if halo is Node3D:
 		(halo as Node3D).queue_free()
 		_foe.set("_halo", null)
+	_add_foe_light()
+	if _q:
+		for n: String in ["Walking_A", "Walking_B", "Running_A"]:
+			if _q.play_named(n):
+				break
+
+
+func _add_foe_light() -> void:
 	_foe_light = OmniLight3D.new()
 	# (lab 1: a red lamp on the Queen made her one red shape; a warm white one shows her as she is)
 	_foe_light.light_color = _pal.glow.lerp(Color(1.0, 0.9, 0.8), 0.7)
 	_foe_light.light_energy = 3.0
 	_foe_light.omni_range = 7.0
 	_root.add_child(_foe_light)
-	if _q:
-		for n: String in ["Walking_A", "Walking_B", "Running_A"]:
-			if _q.play_named(n):
-				break
 
 
 func _build_hero() -> void:
@@ -725,7 +862,10 @@ func _pose(delta: float) -> void:
 		_cam.fov = lerpf(_fov0, _fit.y, rest)
 	# the foe: out of the haze to its mark, then the roar
 	var w := clampf((t - 0.6) / (ROAR - 0.1 - 0.6), 0.0, 1.0)
-	_foe_pivot.position.z = lerpf(FOE_FROM, FOE_TO, 1.0 - pow(1.0 - w, 1.6))
+	if _dragon:
+		_dragon.at = 1.0 - pow(1.0 - clampf(t / (ROAR - 0.05), 0.0, 1.0), 1.7)
+	else:
+		_foe_pivot.position.z = lerpf(FOE_FROM, FOE_TO, 1.0 - pow(1.0 - w, 1.6))
 	_foe_light.position = _foe_pivot.position + Vector3(0, 4.5, -2.2)
 	_foe_light.light_energy = 3.0 + 4.0 * _flash_k()
 	# the moon brightens as the camera comes down
@@ -799,11 +939,18 @@ func _once() -> void:
 	if t >= ROAR and not _done.has("roar"):
 		_done.roar = true
 		_shake = 0.45
-		Sfx.play("roar_krampus" if frost else "roar_queen", 1.0, 0.85)
+		Sfx.play(_by("roar_queen", "roar_krampus", "roar_dragon"), 1.0, 0.85)
+		if _dragon:
+			_dragon.roar = 0.9
 		if _q:
 			for n: String in (["2H_Melee_Attack_Chop", "Cheer"] if frost else ["Spellcast_Raise", "Cheer"]):
 				if _q.play_named(n):
 					break
+	# (Lantern Night: fireworks from the roar on, and now and then while the page rests on it)
+	if lamp and t >= _burst_at:
+		_firework(_burst)
+		_burst += 1
+		_burst_at = t + (0.22 if _burst < 5 else (3.4 if not _low else 6.0))
 	if t >= ROAR + 1.0 and not _done.has("idle"):
 		_done.idle = true
 		if _q:

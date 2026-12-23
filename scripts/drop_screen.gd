@@ -1337,9 +1337,9 @@ func _ready_next() -> void:
 	_shown_tier = 0
 	_pop = 0.0
 	_head.text = Events.word("casket").to_upper() if casket else "BONE DROP"
-	_count.text = "%d waiting" % _left if _left > 1 else (("Won in " + ("the Blood Moon" if not Events.frost() else "Frostfall")) if casket else "Earned by brave runs")
+	_count.text = "%d waiting" % _left if _left > 1 else (("Won in " + str(Events.pick("the Blood Moon", "Frostfall", "Lantern Night"))) if casket else "Earned by brave runs")
 	if casket:
-		_head.label_settings.font_color = Color(1.0, 0.42, 0.36) if not Events.frost() else Color(0.6, 0.88, 1.0)
+		_head.label_settings.font_color = Events.pick(Color(1.0, 0.42, 0.36), Color(0.6, 0.88, 1.0), Color(1.0, 0.74, 0.34))
 		_odds_btn.visible = false
 	_rarity.text = ""
 	_prize.text = "What's inside?\nTap to find out."
@@ -2034,7 +2034,7 @@ func _draw_art() -> void:
 	var glow := 0.3 + 0.12 * _shown_tier + 0.45 * _flash
 	if _step == Step.CLOSED:
 		glow = 0.16 + 0.04 * sin(_clock * 2.2)
-		col = (Color(1.0, 0.3, 0.25) if not Events.frost() else Color(0.45, 0.8, 1.0)) if casket else Color(0.6, 0.5, 1.0)
+		col = _waiting_light()
 	var r := 210.0 * k
 	a.draw_texture_rect(_soft_glow(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col, glow))
 	if open:
@@ -2192,6 +2192,11 @@ func _stage_light(delta: float) -> void:
 	_under.queue_redraw()
 
 
+## The light a closed drop waits in: the event's own for a casket.
+func _waiting_light() -> Color:
+	return Events.pick(Color(1.0, 0.3, 0.25), Color(0.45, 0.8, 1.0), Color(1.0, 0.62, 0.24)) if casket else Color(0.6, 0.5, 1.0)
+
+
 ## Light under the chest's picture when it has the whole screen: the halo it waits in.
 func _draw_under() -> void:
 	if not _staged or not _chest.visible or not _art.visible:
@@ -2199,7 +2204,7 @@ func _draw_under() -> void:
 	var a := _under
 	var c := _anchor + Vector2(0, 30)
 	if _step == Step.CLOSED:
-		var col := (Color(1.0, 0.3, 0.25) if not Events.frost() else Color(0.45, 0.8, 1.0)) if casket else Color(0.6, 0.5, 1.0)
+		var col := _waiting_light()
 		var r := 210.0
 		a.draw_texture_rect(_soft_glow(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col, 0.16 + 0.04 * sin(_clock * 2.2)))
 

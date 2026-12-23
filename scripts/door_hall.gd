@@ -49,7 +49,7 @@ const BOSS_INFO := {"K": ["SkeletonKing", "roar_king"], "L": ["Lich", "roar_lich
 	"C": ["CinderColossus", "roar_colossus"], "T": ["Tidecaller", "roar_tide"], "S": ["Sporemother", "roar_spore"],
 	"A": ["StarEater", "roar_star"], "P": ["SandPharaoh", "roar_pharaoh"], "M": ["CrystalTyrant", "roar_tyrant"],
 	"B": ["Archivist", "roar_archivist"], "F": ["Forgemaster", "roar_forge"], "Q": ["BloodQueen", "roar_queen"],
-	"Y": ["Krampus", "roar_krampus"]}
+	"Y": ["Krampus", "roar_krampus"], "D": ["BoneDragon", "roar_dragon"]}
 
 
 static func boss_title(kind: String) -> String:
@@ -66,6 +66,7 @@ static func boss_title(kind: String) -> String:
 		"F": return Forgemaster.DISPLAY_NAME
 		"Q": return BloodQueen.DISPLAY_NAME
 		"Y": return Krampus.DISPLAY_NAME
+		"D": return BoneDragon.DISPLAY_NAME
 	return "The Boss"
 
 

@@ -264,7 +264,8 @@ func _build_shell() -> void:
 	# Floor: textured flagstones, plus a dark surround so the room edges read clearly.
 	var f := U.floor_quad(self, Vector2(HALF_W * 2, HALF_L * 2), _floor_material(look))
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	U.floor_quad(self, Vector2(70, 90), dark, Vector3(0, -0.05, 0))
+	if not LanternDress.on():   # (a rooftop: past its walls the city shows far below)
+		U.floor_quad(self, Vector2(70, 90), dark, Vector3(0, -0.05, 0))
 
 	var t := 1.0
 	U.box(self, Vector3(t, WALL_H, HALF_L * 2 + t * 2), wall, Vector3(-HALF_W - t / 2, WALL_H / 2, 0))
@@ -291,6 +292,8 @@ func _build_shell() -> void:
 	U.box(self, Vector3(1.2, 0.16, HALF_L * 2 + 2), trim, Vector3(-HALF_W - 0.5, WALL_H + 0.08, 0))
 	U.box(self, Vector3(1.2, 0.16, HALF_L * 2 + 2), trim, Vector3(HALF_W + 0.5, WALL_H + 0.08, 0))
 	_build_wall_trims(trim)
+	if LanternDress.on():
+		LanternDress.surround(self)
 
 	_build_door(trim, dark)
 
@@ -340,6 +343,9 @@ static var _floor_shaders := {}
 ##    brass hand that points at the hour; the day's weather lies on the stone.
 ## 13. The Furnace Catacomb (floor 12, version 396; red-hot since 409): black glass in big three-sided plates,
 ##    blue fire in the joints and a round iron furnace grate in the middle.
+## 14. The Lantern Rooftops (the New Year event): a terrace of blue slate with a gold key
+##    border, a dragon of bone inlaid round a glowing pearl, and glazed half-round roof tiles
+##    in jade from the terrace's edge to the walls.
 ## Every style is darker by the walls, takes warm pools of light under the wall torches and
 ## a little in the middle, and deeper endless loops add blood. Everything is worked out from
 ## where the point is in the room, so there is no tiling pattern to spot.
@@ -384,7 +390,7 @@ static func _floor_material(look: Dictionary, style := -1) -> Material:
 
 ## Version 337: the usual brightness of each floor style's stone (see the shader's first
 ## colour in each style), and the styles whose stone is multiplied by the place's floor tint.
-const CALM_MID := {0: 0.34, 1: 0.2, 2: 0.157, 3: 0.196, 4: 0.14, 5: 0.103, 6: 0.17, 7: 0.23, 8: 0.25, 9: 0.19, 10: 0.22, 11: 0.27, 12: 0.25, 13: 0.09}
+const CALM_MID := {0: 0.34, 1: 0.2, 2: 0.157, 3: 0.196, 4: 0.14, 5: 0.103, 6: 0.17, 7: 0.23, 8: 0.25, 9: 0.19, 10: 0.22, 11: 0.27, 12: 0.25, 13: 0.09, 14: 0.19}
 const CALM_TINTED := [0, 1, 5, 7, 8, 10, 11]
 const CALM_DEPTH := 0.3
 const CALM_GRIME := 0.55
@@ -1751,6 +1757,165 @@ void fragment() {
 		rough = mix(rough, 0.5, max(collar, inside));
 		n = mix(n, vec3(0.0, 1.0, 0.0), max(collar, inside));
 	}
+#elif STYLE == 14
+	// The Lantern Rooftops (the New Year event): a slate terrace, a gold key border, glazed
+	// half-round tiles from its edge to the walls, and in the middle a dragon of bone inlaid
+	// round a glowing pearl.
+	const vec2 TER = vec2(4.55, 8.6);
+	const vec3 GOLD = vec3(0.6, 0.42, 0.15);
+	float px = max(fwidth(pos.x), fwidth(pos.y));
+	vec2 ap = abs(pos);
+	float over = max(ap.x - TER.x, ap.y - TER.y);
+	// slate slabs in a running bond, a few with a carved cloud
+	vec2 sp = pos / vec2(1.3, 0.86);
+	sp.x += 0.5 * mod(floor(sp.y), 2.0);
+	vec2 cell = floor(sp);
+	vec2 sf = (fract(sp) - 0.5) * vec2(1.3, 0.86);
+	vec2 se = vec2(0.65, 0.43) - abs(sf);
+	float edge = min(se.x, se.y);
+	r = h(cell);
+	float r2 = h(cell + 13.7);
+	c = mix(vec3(0.155, 0.185, 0.27), vec3(0.2, 0.21, 0.29), r) * (0.84 + 0.3 * fine) * (0.9 + 0.2 * big);
+	c *= mix(vec3(1.0), patch_tint.rgb * 0.86, smoothstep(0.55, 0.8, big2));
+	gap = 1.0 - smoothstep(0.014, 0.024 + px, edge);
+	c *= 1.0 + 0.2 * (1.0 - smoothstep(0.02, 0.07, se.y)) * step(sf.y, 0.0) - 0.2 * (1.0 - smoothstep(0.02, 0.07, se.y)) * step(0.0, sf.y);
+	c = mix(c, grout.rgb, gap);
+	rough = mix(0.62, patch_rough, smoothstep(0.5, 0.75, big2));   // (night dew: the slate shines a little)
+	n = normalize(vec3((r - 0.5) * 0.06, 1.0, (r2 - 0.5) * 0.06));
+	// The key border.
+	float bi = -over;
+	if (bi > 0.0 && bi < 0.46) {
+		bool sidew = ap.x - TER.x > ap.y - TER.y;
+		float al = sidew ? pos.y : pos.x;
+		c = vec3(0.075, 0.085, 0.13) * (0.85 + 0.3 * fine);
+		gap = 0.0;
+		vec2 k = vec2(floor(fract(al / 0.42) * 7.0), floor((bi - 0.08) / 0.06));
+		float on = 0.0;
+		if (k.y >= 0.0 && k.y <= 4.0) {
+			// a square spiral, joined to the next along its foot
+			on = k.y == 0.0 ? 1.0 : on;
+			on = (k.x == 0.0) ? 1.0 : on;
+			on = (k.y == 4.0 && k.x <= 5.0) ? 1.0 : on;
+			on = (k.x == 5.0 && k.y >= 2.0) ? 1.0 : on;
+			on = (k.y == 2.0 && k.x >= 2.0 && k.x <= 5.0) ? 1.0 : on;
+		}
+		on *= 1.0 - smoothstep(0.03, 0.07, px);
+		on = max(on, 1.0 - smoothstep(0.012, 0.018 + px, min(abs(bi - 0.03), abs(bi - 0.43))));
+		c = mix(c, GOLD * (0.7 + 0.5 * fine), on * 0.85);
+		rough = mix(0.5, 0.35, on);
+	}
+	// Glazed roof tiles past the border.
+	if (over > 0.0) {
+		bool sidew = ap.x - TER.x > ap.y - TER.y;
+		float al = (sidew ? pos.y : pos.x) / 0.36;
+		float run = (sidew ? ap.x : ap.y) / 0.44;
+		float ti = floor(al);
+		float tc = fract(al) - 0.5;
+		float ri = floor(run);
+		float rf = fract(run);
+		float crest = sqrt(max(1.0 - tc * tc * 5.6, 0.0));
+		vec3 jade = vec3(0.07, 0.185, 0.185) * (0.75 + 0.5 * h(vec2(ti, ri + (sidew ? 0.0 : 50.0))));
+		jade = mix(jade, vec3(0.09, 0.13, 0.2), step(0.8, h(vec2(ti + 3.0, ri))));
+		c = jade * (0.3 + 0.9 * crest) * (0.85 + 0.3 * fine);
+		c += vec3(0.12, 0.2, 0.2) * (1.0 - smoothstep(0.0, 0.1, abs(tc + 0.15))) * 0.6;
+		c *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.16, rf)) * step(0.05, crest);   // the next tile's shade
+		c += jade * 0.7 * smoothstep(0.86, 0.97, rf) * crest;   // and this one's lip
+		c *= mix(0.55, 1.0, smoothstep(0.0, 0.1, over));
+		gap = 0.0;
+		rough = 0.36;
+		n = sidew ? normalize(vec3(0.0, 1.0, tc * 1.1)) : normalize(vec3(tc * 1.1, 1.0, 0.0));
+		r = 0.5;
+	}
+	// The dragon in the middle.
+	float rad = length(pos);
+	if (rad < 2.4 && ledge < 0.5) {
+		float ang = atan(pos.y, pos.x);
+		float t = ang / 6.2831853 + 0.5;
+		float inside = 1.0 - smoothstep(2.26, 2.27 + px, rad);
+		vec3 d = vec3(0.05, 0.062, 0.115) * (0.8 + 0.4 * fine);
+		// clouds: scrolls of thin gold on the dark
+		vec2 cq = vec2(ang * 5.0 / 6.2831853 * 3.0, rad * 2.2);
+		vec2 cf = vec2(fract(cq.x) - 0.5, fract(cq.y + 0.5 * mod(floor(cq.x), 2.0)) - 0.5);
+		float swirl = abs(fract(length(cf) * 5.0 - atan(cf.y, cf.x) / 6.2831853) - 0.5) * 0.2;
+		d = mix(d, GOLD * 0.42, (1.0 - smoothstep(0.02, 0.035 + px, swirl)) * (1.0 - smoothstep(0.3, 0.42, length(cf))) * 0.55);
+		// rim
+		float rimd = min(abs(rad - 2.22), abs(rad - 1.98));
+		d = mix(d, GOLD * (0.8 + 0.4 * fine), 1.0 - smoothstep(0.018, 0.026 + px, rimd));
+		vec2 rk = vec2(floor(fract(t * 32.0) * 7.0), floor((rad - 2.02) / 0.034));
+		if (rad > 2.02 && rad < 2.19) {
+			float on = (rk.y == 0.0 || rk.x == 0.0 || (rk.y == 4.0 && rk.x <= 5.0) || (rk.x == 5.0 && rk.y >= 2.0) || (rk.y == 2.0 && rk.x >= 2.0 && rk.x <= 5.0)) ? 1.0 : 0.0;
+			d = mix(d, GOLD * 0.75, on * (1.0 - smoothstep(0.012, 0.03, px)) * 0.8);
+		}
+		// its body: links of bone strung round, waving, thinner to the tail
+		float r0 = 1.33 + 0.17 * sin(t * 6.2831853 * 3.0 + 0.6);
+		float w = mix(0.035, 0.16, smoothstep(0.08, 0.5, t));
+		float dv = (rad - r0) * 0.9;
+		float su = (fract(t * 38.0) - 0.5) * 0.2;
+		float body = step(0.075, t) * step(t, 0.9);
+		vec3 ivory = vec3(0.56, 0.5, 0.4);
+		// flames along its back
+		float fl = (fract(t * 19.0) - 0.5) * 0.42;
+		float spk = abs(fl + dv * 0.4) - 0.085 * clamp(1.0 - (dv - w * 0.7) / (w * 1.5 + 0.05), 0.0, 1.0);
+		float fin = (1.0 - smoothstep(-px, px, spk)) * step(w * 0.6, dv) * step(dv, w * 2.4 + 0.05) * body;
+		d = mix(d, mix(vec3(0.5, 0.09, 0.05), vec3(0.62, 0.34, 0.1), clamp((dv - w) / (w * 1.4), 0.0, 1.0)), fin);
+		float link = length(max(abs(vec2(su, dv)) - vec2(0.045, w * 0.55), 0.0)) - w * 0.32;
+		float lk = (1.0 - smoothstep(-px, px, link)) * body;
+		d = mix(d, vec3(0.02, 0.02, 0.035), (1.0 - smoothstep(0.02, 0.045, link)) * body * 0.8);
+		d = mix(d, ivory * (0.62 + 0.5 * smoothstep(-w, w * 0.6, dv)), lk);
+		d = mix(d, vec3(0.42, 0.06, 0.045), (1.0 - smoothstep(w * 0.22, w * 0.22 + px, abs(dv))) * lk);
+		// its legs
+		for (int i = 0; i < 4; i++) {
+			float la = -3.14159265 + 6.2831853 * (i < 2 ? 0.36 : 0.7) + (i % 2 == 0 ? 0.0 : 0.03);
+			float so = i % 2 == 0 ? 1.0 : -1.0;
+			vec2 rd = vec2(cos(la), sin(la));
+			vec2 tg = vec2(-rd.y, rd.x);
+			float lr = 1.33 + 0.17 * sin((la / 6.2831853 + 0.5) * 18.8495559 + 0.6);
+			vec2 a = rd * (lr + so * 0.1);
+			vec2 b = rd * (lr + so * 0.3) - tg * 0.13;
+			vec2 e = b + rd * so * 0.07 + tg * 0.2;
+			float lg = min(seg(pos, a, b) - 0.045, seg(pos, b, e) - 0.032);
+			lg = min(lg, min(seg(pos, e, e + tg * 0.12 + rd * so * 0.05) - 0.014, min(seg(pos, e, e + tg * 0.13 - rd * so * 0.03) - 0.014, seg(pos, e, e + rd * so * 0.12) - 0.014)));
+			d = mix(d, vec3(0.02, 0.02, 0.035), 1.0 - smoothstep(0.012, 0.03, lg));
+			d = mix(d, ivory * 0.9, 1.0 - smoothstep(-px, px, lg));
+		}
+		// its head, turned in to the pearl
+		vec2 hp = pos - vec2(-1.33, -0.62);
+		hp = vec2(dot(hp, vec2(0.5, -0.866)), dot(hp, vec2(0.866, 0.5)));   // x forward, y to the pearl
+		float hd = length(hp * vec2(0.8, 1.0)) - 0.185;
+		hd = min(hd, seg(hp, vec2(0.1, 0.03), vec2(0.42, 0.06)) - 0.085);
+		hd = min(hd, seg(hp, vec2(0.0, 0.12), vec2(0.3, 0.235)) - 0.042);
+		float hx = min(seg(hp, vec2(-0.05, -0.12), vec2(-0.25, -0.26)), seg(hp, vec2(-0.25, -0.26), vec2(-0.45, -0.24))) - 0.03;
+		hx = min(hx, seg(hp, vec2(-0.25, -0.26), vec2(-0.3, -0.4)) - 0.022);
+		float mane = 9.0;
+		for (int i = 0; i < 5; i++) {
+			float ma = 2.2 + float(i) * 0.42;
+			vec2 md = vec2(cos(ma), sin(ma));
+			vec2 mp = hp - md * 0.1;
+			float ml = dot(mp, md);
+			mane = min(mane, max(abs(dot(mp, vec2(-md.y, md.x)) - 0.05 * sin(ml * 9.0)) - 0.06 * clamp(1.0 - ml / 0.42, 0.0, 1.0), -ml));
+		}
+		d = mix(d, vec3(0.52, 0.2, 0.06), 1.0 - smoothstep(-px, px, mane));
+		d = mix(d, vec3(0.02, 0.02, 0.035), 1.0 - smoothstep(0.015, 0.04, min(hd, hx)));
+		d = mix(d, GOLD, 1.0 - smoothstep(-px, px, hx));
+		d = mix(d, ivory * (0.85 + 0.25 * smoothstep(0.1, -0.12, hp.y)), 1.0 - smoothstep(-px, px, hd));
+		d = mix(d, vec3(0.03, 0.02, 0.03), 1.0 - smoothstep(0.012, 0.012 + px, abs(hp.y - 0.13 - hp.x * 0.12) + 0.05 * step(hp.x, 0.05)));
+		float eye = 1.0 - smoothstep(0.04, 0.045 + px, length(hp - vec2(0.05, -0.01)));
+		d = mix(d, vec3(0.9, 0.42, 0.1), eye);
+		float whisk = abs(hp.y - 0.02 - 0.1 * sin((hp.x - 0.4) * 9.0)) - 0.011;
+		d = mix(d, GOLD, (1.0 - smoothstep(-px, px, whisk)) * step(0.4, hp.x) * step(hp.x, 0.85));
+		// the pearl
+		float pr = 0.5 + 0.5 * sin(TIME * 1.1);
+		float pearl = 1.0 - smoothstep(0.3, 0.31 + px, rad);
+		float pf = 0.31 + 0.13 * pow(0.5 + 0.5 * sin(ang * 5.0 + TIME * 0.7 + rad * 5.0), 2.0);
+		float pfl = (1.0 - smoothstep(pf - 0.02, pf + px, rad)) * (1.0 - pearl);
+		d = mix(d, vec3(0.55, 0.2, 0.06), pfl);
+		d = mix(d, vec3(0.62, 0.5, 0.34) * (1.0 - 0.45 * smoothstep(0.0, 0.32, length(pos + vec2(0.08, 0.1)))), pearl);
+		em += vec3(1.0, 0.5, 0.18) * ((pearl * 0.24 + pfl * 0.12) * (0.75 + 0.35 * pr) + eye * 0.5 + (1.0 - smoothstep(0.2, 1.0, rad)) * 0.05 * (0.7 + 0.3 * pr));
+		c = mix(c, d, inside);
+		gap *= 1.0 - inside;
+		rough = mix(rough, 0.45, inside);
+		n = mix(n, vec3(0.0, 1.0, 0.0), inside);
+	}
 #else
 	// Slabs 1.8 m wide and 1.3 m deep, each row shifted sideways by its own amount.
 	const vec2 SLAB = vec2(1.8, 1.3);
@@ -2447,6 +2612,66 @@ void fragment() {
 		em += fire * door * (1.0 - bars) * (0.3 + 0.9 * smoothstep(0.35, 0.75, fl)) * (1.0 - smoothstep(0.0, 1.0, dy));
 		em += fire * (1.0 - door) * (1.0 - frame) * (1.0 - smoothstep(0.0, 0.4, sd)) * 0.07;
 	}
+#elif STYLE == 14
+	// The Lantern Rooftops (the New Year event): a stone foot, lacquered posts, paper screens lit
+	// from behind with someone passing now and then, and a painted beam under the eaves.
+	const vec3 GOLD = vec3(0.6, 0.41, 0.14);
+	const vec3 LAC = vec3(0.3, 0.035, 0.028);
+	float px = fwidth(uv.x) + fwidth(uv.y);
+	if (top > 0.5) {
+		c = vec3(0.05, 0.12, 0.125) * (0.7 + 0.5 * fine) * (0.6 + 0.6 * abs(sin(uv.y * 8.7)));
+		rough = 0.5;
+	} else {
+		float bay = floor(uv.x / 2.0);
+		float bx = (fract(uv.x / 2.0) - 0.5) * 2.0;
+		float hb = h(vec2(bay, 2.0));
+		if (height < 0.5) {
+			vec2 q = vec2(uv.x / 0.8 + 0.5 * floor(height / 0.25), height / 0.25);
+			vec2 e = min(fract(q), 1.0 - fract(q)) * vec2(0.8, 0.25);
+			c = vec3(0.11, 0.125, 0.18) * (0.8 + 0.45 * h(floor(q))) * (0.85 + 0.3 * fine);
+			c *= 0.45 + 0.55 * smoothstep(0.004, 0.02, min(e.x, e.y));
+		} else if (height < 1.98) {
+			c = LAC * (0.8 + 0.4 * fine);
+			vec2 wp = vec2(bx, height - 1.24);
+			vec2 half_ = vec2(0.72, 0.58);
+			vec2 wd = half_ - abs(wp);
+			float in_ = min(wd.x, wd.y);
+			float paper = smoothstep(0.0, 0.01 + px, in_);
+			// the lattice: a square of bars with a lozenge laid over it
+			float bars = min(abs(fract(wp.x / 0.24 + 0.5) - 0.5) * 0.24, abs(fract(wp.y / 0.232 + 0.5) - 0.5) * 0.232);
+			float loz = abs(abs(wp.x) * 0.75 + abs(wp.y) - 0.36);
+			float lat = 1.0 - smoothstep(0.012, 0.02 + px, min(bars, loz * 0.8));
+			float glow = (0.35 + 0.65 * hb) * (0.8 + 0.35 * smoothstep(0.7, 0.0, length(wp * vec2(0.8, 1.0))));
+			glow *= 0.93 + 0.07 * sin(TIME * 1.7 + hb * 30.0);
+			// a shadow passing behind the paper
+			float sx = wp.x - sin(TIME * (0.16 + 0.1 * hb) + hb * 20.0) * 1.8;
+			float body_ = min(length(vec2(sx, wp.y - 0.12)) - 0.14, length(max(abs(vec2(sx, wp.y + 0.36)) - vec2(0.12, 0.3), 0.0)) - 0.08);
+			glow *= 1.0 - 0.6 * (1.0 - smoothstep(-0.02, 0.07, body_)) * step(0.45, hb);
+			c = mix(c, vec3(0.55, 0.38, 0.2) * (0.85 + 0.3 * fine), paper);
+			c = mix(c, vec3(0.1, 0.03, 0.02), max(lat, 1.0 - smoothstep(0.03, 0.04 + px, abs(in_ - 0.0))) * step(-0.05, in_));
+			em += vec3(1.0, 0.5, 0.17) * glow * paper * (1.0 - lat) * 0.42;
+			em += vec3(1.0, 0.4, 0.12) * (1.0 - paper) * (1.0 - smoothstep(0.0, 0.3, -in_)) * 0.02;
+			rough = 0.55;
+		} else {
+			// painted beam: gold lines round jade and blue lozenges
+			c = vec3(0.05, 0.16, 0.17);
+			vec2 lp = vec2((fract(uv.x / 0.5) - 0.5) * 0.5, height - 2.22);
+			float lz = abs(lp.x) * 0.7 + abs(lp.y) - 0.13;
+			c = mix(c, vec3(0.06, 0.09, 0.26), 1.0 - smoothstep(0.0, 0.01 + px, lz));
+			c = mix(c, GOLD, 1.0 - smoothstep(0.01, 0.018 + px, min(abs(lz), min(abs(height - 2.02), abs(height - 2.42)))));
+			c = mix(c, vec3(0.45, 0.07, 0.05), 1.0 - smoothstep(0.03, 0.035 + px, length(lp)));
+			c *= 0.8 + 0.4 * fine;
+		}
+		// the posts
+		float pd = abs(abs(bx) - 1.0);
+		float post = 1.0 - smoothstep(0.115, 0.12 + px, pd);
+		vec3 pc = vec3(0.38, 0.04, 0.03) * (0.35 + 0.85 * sqrt(max(1.0 - pd * pd / 0.0145, 0.0)));
+		float ph = min(abs(height - 0.55), abs(height - 1.92));
+		pc = mix(pc, GOLD * (0.4 + 0.8 * sqrt(max(1.0 - pd * pd / 0.0145, 0.0))), 1.0 - smoothstep(0.035, 0.04 + px, ph));
+		c = mix(c, pc, post * step(0.42, height));
+		em *= 1.0 - post;
+		rough = mix(rough, 0.4, post);
+	}
 #endif
 	// Darker at the foot of the wall, where the floor meets it.
 	float foot = mix(0.55, 1.0, smoothstep(0.0, 0.7, height));
@@ -2521,6 +2746,9 @@ func flare(col: Color, seconds := 1.2) -> void:
 ## stone arch of cut blocks under its lintel, plinths and caps on its posts, a keystone
 ## with the crypt's skull, and two iron brackets with flames (no lights: those cost).
 func _dress_gate(door: Node3D, trim: Material, dark: Material) -> void:
+	if LanternDress.on():
+		LanternDress.gate(door)
+		return
 	var stone := trim
 	var fz := 0.28   # (the face of the frame, toward the room)
 	for side: float in [-1.0, 1.0]:
@@ -2638,7 +2866,9 @@ func _add_torch(pos: Vector3, facing: float) -> void:
 	root.position = pos
 	add_child(root)
 	var prefab := Art.get_model(Art.TORCH)
-	if prefab:
+	if LanternDress.on():
+		LanternDress.torch(root, facing)   # (paper lanterns, no open flame)
+	elif prefab:
 		Art.place_prop(prefab, root, 0.9)
 	else:
 		U.box(root, Vector3(0.3, 0.12, 0.12), U.mat(Color(0.2, 0.18, 0.16), 0.5), Vector3(0.15 * facing, -0.15, 0))
@@ -2836,7 +3066,9 @@ func _pillar_body(p: Vector3, stone: Material) -> void:
 	# Whispering Library's bookcases, the Clockwork Foundry's iron columns and the
 	# Starfall Abyss's broken floating columns are made in code (props.gd).
 	var kind := str(Floors.current().get("pillar", ""))
-	if kind == "iron":
+	if kind == "lacquer":
+		LanternDress.pillar(_anchor(p))
+	elif kind == "iron":
 		Props.add_iron_column(_anchor(p))
 	elif kind == "furnace":
 		Props.add_furnace_column(_anchor(p))   # (v417: floor 12's own)
@@ -2889,6 +3121,7 @@ const PLAN_SETS := {
 	"foundry": ["chasm", "pit", "shrine"],
 	"abyss": ["chasm", "shrine", "pit"],
 	"furnace": ["shrine", "pit", "ring"],
+	"roof": ["chasm", "ring", "pit"],   # (Lantern Night's rooftops: the gap between two houses)
 }
 
 static func plan_set() -> Array:
@@ -3064,6 +3297,8 @@ static func plan_layout(layout: Array, plan: String) -> Array:
 ## room of its own beside the aisle (low walls) and the shrine (a dais). Skipped where a
 ## pillar stands too close to the middle.
 func hall_seal() -> void:
+	if LanternDress.on():
+		return   # (the terrace has its own dragon laid in the middle)
 	# (the most open spot of the three middle rows; the seal shrinks to fit, or is skipped)
 	var best := Vector3.ZERO
 	var room_k := 0.0
@@ -3218,6 +3453,7 @@ const PIT_LOOKS := {
 	"library": {"deep": Color(0.03, 0.03, 0.1), "glow": Color(0.5, 0.55, 1.0), "k": 0.6, "flow": 0.2},
 	"foundry": {"deep": Color(0.01, 0.07, 0.13), "glow": Color(0.3, 0.85, 1.0), "k": 1.0, "flow": 0.6},   # (v575: blue coolant; floors 3, 9 and 12 were all orange)
 	"abyss": {"deep": Color(0.03, 0.01, 0.08), "glow": Color(0.55, 0.55, 1.0), "k": 0.5, "flow": 0.1, "stars": 1.0, "depth": 7.0},
+	"roof": {"deep": Color(0.03, 0.03, 0.09), "glow": Color(1.0, 0.55, 0.22), "k": 0.5, "flow": 0.0, "stars": 0.7, "depth": 7.0},
 }
 
 func _build_pits(cells: Array[Vector2i], deck: Array[Vector2i]) -> void:
@@ -3518,6 +3754,7 @@ const PIT_RIMS := {
 	"mine": {"col": Color(0.2, 0.18, 0.23), "round": 0.8, "jag": 0.38, "band": 0.45, "glow": 0.3, "glow_col": Color(0.52, 0.45, 1.0)},
 	"library": {"col": Color(0.62, 0.46, 0.2), "round": 0.05, "jag": 0.0, "band": 0.2, "runes": 1.0, "glow_col": Color(0.25, 0.12, 0.06)},
 	"foundry": {"col": Color(0.22, 0.22, 0.25), "round": 0.1, "jag": 0.0, "band": 0.3, "glow": 0.8, "glow_col": Color(1.0, 0.5, 0.15)},
+	"roof": {"col": Color(0.42, 0.13, 0.1), "round": 0.1, "jag": 0.0, "band": 0.28, "glow": 0.25, "glow_col": Color(1.0, 0.6, 0.25)},
 	"abyss": {"col": Color(0.16, 0.13, 0.26), "round": 1.4, "jag": 0.0, "band": 0.42, "runes": 1.0, "glow": 0.9, "glow_col": Color(1.0, 0.8, 0.45)},
 }
 

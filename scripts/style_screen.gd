@@ -1509,6 +1509,27 @@ class Swatch extends Control:
 						var ang := _t * 1.2 + k * PI / 3.0 + i
 						var d := Vector2(cos(ang), sin(ang)) * r * 0.12
 						draw_line(at - d, at + d, Color.WHITE, 1.6, true)
+			"lantern":   # Lantern Night: five paper lanterns going round
+				for i in 5:
+					var t := TAU * i / 5.0 + _t * 0.3
+					EventArt.draw_lantern(self, c + Vector2(cos(t), sin(t)) * (r0 + r * 0.1), r * 0.5, 0.4)
+			"dragon":   # a jade dragon chasing its tail
+				var long := PackedVector2Array()
+				for i in 25:
+					var t := -_t * 1.1 - i * 0.2
+					long.append(c + Vector2(cos(t), sin(t)) * (r0 + r * (0.12 + 0.05 * sin(i * 1.1 + _t * 3.0))))
+				draw_polyline(long, lit, r * 0.17, true)
+				draw_circle(long[0], r * 0.17, Color(1.0, 0.82, 0.36))
+				draw_circle(long[0], r * 0.06, Color(0.1, 0.04, 0.05))
+			"fireworks":   # little bursts opening round the ring, one after another
+				for i in 4:
+					var life := fmod(_t * 0.6 + i * 0.27, 1.0)
+					var t := TAU * i / 4.0 + 0.6
+					var at := c + Vector2(cos(t), sin(t)) * (r0 + r * 0.08)
+					var hue: Color = Firework.COLS[i]
+					for k in 8:
+						var d := Vector2.from_angle(TAU * k / 8.0) * r * 0.34 * sqrt(life)
+						draw_line(at + d * 0.55, at + d, Color(hue, 1.0 - life * life), 2.0, true)
 			"aurora":   # curtains of light hanging off the ring, green to violet
 				for i in 16:
 					var t := TAU * i / 16.0 + _t * 0.12
@@ -1759,6 +1780,17 @@ class Swatch extends Control:
 			"halo":
 				draw_circle(c + Vector2(0, r * 0.35), r * 0.55, skin)
 				draw_arc(c + Vector2(0, -r * 0.55), r * 0.7, 0, TAU, 32, gold, r * 0.16, true)
+			"lion_head":
+				# Lantern Night: the dance's lion, a horn, big eyes, a fringe of white wool
+				for i in 11:
+					draw_circle(c + Vector2.from_angle(PI + PI * i / 10.0) * r * 0.78 + Vector2(0, r * 0.1), r * 0.24, Color(1.0, 0.95, 0.9))
+				draw_circle(c + Vector2(0, r * 0.12), r * 0.72, Color(0.82, 0.3, 0.55))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.14, -r * 0.45), c + Vector2(r * 0.14, -r * 0.45), c + Vector2(0, -r * 1.0)]), gold)
+				for s: float in [-1.0, 1.0]:
+					draw_circle(c + Vector2(s * r * 0.3, -r * 0.1), r * 0.22, Color.WHITE)
+					draw_circle(c + Vector2(s * r * 0.26, -r * 0.06), r * 0.1, Color(0.1, 0.05, 0.1))
+				draw_circle(c + Vector2(0, r * 0.22), r * 0.13, gold)
+				draw_rect(Rect2(c + Vector2(-r * 0.45, r * 0.42), Vector2(r * 0.9, r * 0.2)), Color(1.0, 0.95, 0.9))
 			"horns", "horned_hat":
 				draw_circle(c + Vector2(0, r * 0.25), r * 0.6, steel if shape == "horned_hat" else skin)
 				for s in [-1.0, 1.0]:

@@ -1,6 +1,6 @@
 class_name EventArt
 ## Pictures for the big events (events.gd, version 134; Frostfall's ice from version 243,
-## pal()), all drawn in code. For the Blood Moon: the Moon
+## pal(); Lantern Night's lanterns), all drawn in code. For the Blood Moon: the Moon
 ## Shard (the event's own currency, on the HUD and the event screen), the big blood moon at
 ## the top of the event screen (black with a red corona in the Eclipse chapter), and the
 ## "+3" that pops out of a skeleton when it pays shards.
@@ -22,8 +22,16 @@ const FROST_PAL := {"main": Color(0.35, 0.75, 1.0), "shard": Color(0.55, 0.86, 1
 	"words": Color(0.75, 0.9, 1.0), "menu": "frost"}
 
 
+## Lantern Night's: lantern gold and lacquer red on a plum night.
+const LANTERN_PAL := {"main": Color(1.0, 0.62, 0.2), "shard": Color(1.0, 0.5, 0.22), "light": Color(1.0, 0.9, 0.62),
+	"dark": Color(0.26, 0.05, 0.12), "glow": Color(1.0, 0.55, 0.18), "hot": Color(1.0, 0.72, 0.3),
+	"bg": Color(0.12, 0.04, 0.16), "edge": Color(0.85, 0.5, 0.2), "shadow": Color(0.95, 0.3, 0.12),
+	"track": Color(0.19, 0.12, 0.22), "node": Color(0.5, 0.2, 0.14), "ink": Color(0.14, 0.02, 0.1),
+	"words": Color(1.0, 0.84, 0.6), "menu": "lantern"}
+
+
 static func pal(e: Dictionary = {}) -> Dictionary:
-	return FROST_PAL if Events.frost(e) else BLOOD_PAL
+	return Events.pick(BLOOD_PAL, FROST_PAL, LANTERN_PAL, e)
 
 
 static func c(key: String) -> Color:
@@ -66,6 +74,9 @@ static func shard_pop(at: Vector3, n: int) -> void:
 static func draw_shard(ci: CanvasItem, c: Vector2, h: float, glow := 0.0) -> void:
 	if Events.frost():
 		draw_flake(ci, c, h, glow)
+		return
+	if Events.lantern():
+		draw_lantern(ci, c, h, glow)
 		return
 	var w := h * 0.48
 	if glow > 0.0:
@@ -110,6 +121,69 @@ static func draw_flake(ci: CanvasItem, c: Vector2, h: float, glow := 0.0) -> voi
 				ci.draw_line(p, p + d.rotated(-0.8) * len, col, w * 0.85, true)
 	ci.draw_circle(c, h * 0.12, ink)
 	ci.draw_circle(c, h * 0.08, FROST_PAL.light)
+
+
+## Lantern Night's currency: a Paper Lantern, round and red with its ribs, lit from inside,
+## a gold cap over and under it and a tassel, `h` tall, centred on `c`.
+static func draw_lantern(ci: CanvasItem, c: Vector2, h: float, glow := 0.0, a := 1.0) -> void:
+	var gold := Color(1.0, 0.8, 0.36, a)
+	var ink := Color(0.2, 0.02, 0.05, a)
+	if glow > 0.0:
+		for i in 4:
+			ci.draw_circle(c, h * (0.42 + 0.15 * i), Color(1.0, 0.55, 0.18, 0.09 * glow * a))
+	var m := c + Vector2(0, -h * 0.07)   # (the ball's middle: the tassel hangs under it)
+	var rx := h * 0.37
+	var ry := h * 0.31
+	var line := maxf(1.2, h * 0.05)
+	if h > 60.0:   # (a big one can hang before the gold moon: the cord needs an edge of its own)
+		ci.draw_line(m + Vector2(0, -h * 0.45), m + Vector2(0, h * 0.46), ink, line * 2.0, true)
+		for x: float in [-1.0, 1.0]:
+			ci.draw_line(m + Vector2(0, h * 0.44), m + Vector2(x * h * 0.055, h * 0.59), ink, line * 2.0, true)
+	ci.draw_line(m + Vector2(0, -h * 0.43), m + Vector2(0, -ry), gold, line, true)
+	ci.draw_line(m + Vector2(0, ry), m + Vector2(0, h * 0.44), gold, line, true)
+	for x: float in [-1.0, 1.0]:
+		ci.draw_line(m + Vector2(0, h * 0.45), m + Vector2(x * h * 0.05, h * 0.57), Color(1.0, 0.42, 0.24, a), line, true)
+	var oval := func(kx: float, ky: float) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		for i in 24:
+			pts.append(m + Vector2(cos(TAU * i / 24.0) * rx * kx, sin(TAU * i / 24.0) * ry * ky))
+		return pts
+	ci.draw_colored_polygon(oval.call(1.0 + line / rx, 1.0 + line / ry), ink)
+	ci.draw_colored_polygon(oval.call(1.0, 1.0), Color(0.86, 0.13, 0.12, a))
+	ci.draw_colored_polygon(oval.call(0.74, 0.86), Color(1.0, 0.34, 0.14, a))
+	ci.draw_colored_polygon(oval.call(0.4, 0.62), Color(1.0, 0.72, 0.3, a))
+	if h >= 18.0:   # (its ribs: too fine to read any smaller)
+		for kx: float in [0.45, 0.8]:
+			for s: float in [-1.0, 1.0]:
+				var rib := PackedVector2Array()
+				for i in 9:
+					var an := -PI * 0.5 + PI * i / 8.0
+					rib.append(m + Vector2(cos(an) * rx * kx * s, sin(an) * ry))
+				ci.draw_polyline(rib, Color(0.55, 0.04, 0.08, 0.65 * a), maxf(1.0, h * 0.025), true)
+	for s: float in [-1.0, 1.0]:
+		var cap := Rect2(m + Vector2(-rx * 0.5, s * ry - h * 0.045), Vector2(rx, h * 0.09))
+		ci.draw_rect(cap.grow(maxf(0.8, line * 0.4)), ink)
+		ci.draw_rect(cap, gold)
+
+
+## The Red Envelope as a small picture, `r` its half width: a red envelope with gold waves, its
+## flap down over the front and a gold coin on the point.
+static func draw_envelope(ci: CanvasItem, c: Vector2, r: float, a := 1.0) -> void:
+	var gold := Color(1.0, 0.8, 0.36, a)
+	var ink := Color(0.16, 0.01, 0.04, a)
+	var box := Rect2(c + Vector2(-r, -r * 0.62), Vector2(r * 2.0, r * 1.3))
+	ci.draw_rect(box.grow(maxf(1.5, r * 0.1)), ink)
+	ci.draw_rect(box, Color(0.72, 0.07, 0.1, a))
+	for i in 5:
+		ci.draw_arc(c + Vector2((i - 2) * r * 0.42, r * 0.66), r * 0.21, PI, TAU, 8, Color(1.0, 0.72, 0.3, 0.75 * a), maxf(1.0, r * 0.05), true)
+	var top := box.position.y
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(box.position.x, top), Vector2(box.end.x, top), Vector2(box.end.x, top + r * 0.3),
+		c + Vector2(0, r * 0.32), Vector2(box.position.x, top + r * 0.3)]), Color(0.93, 0.18, 0.17, a))
+	ci.draw_polyline(PackedVector2Array([Vector2(box.position.x, top + r * 0.3), c + Vector2(0, r * 0.32), Vector2(box.end.x, top + r * 0.3)]), gold, maxf(1.5, r * 0.09), true)
+	ci.draw_circle(c + Vector2(0, r * 0.2), r * 0.32, ink)
+	ci.draw_circle(c + Vector2(0, r * 0.2), r * 0.27, gold)
+	var q := r * 0.09
+	ci.draw_rect(Rect2(c + Vector2(-q, r * 0.2 - q), Vector2(q, q) * 2.0), Color(0.6, 0.1, 0.06, a))
 
 
 ## Version 222: a piece of the event set on the road bar and the road's track: a five-point
@@ -157,6 +231,9 @@ class Moon extends Control:
 		var pulse := 0.5 + 0.5 * sin(_t * 1.6)
 		if Events.frost():
 			_draw_frost(c, r, pulse)
+			return
+		if Events.lantern():
+			_draw_lanterns(c, r, pulse)
 			return
 		# The glow, widest and faintest first.
 		for i in 7:
@@ -226,6 +303,45 @@ class Moon extends Control:
 		draw_set_transform_matrix(flake)
 		EventArt.draw_flake(self, Vector2.ZERO, r * 1.45, 0.6 + 0.4 * pulse)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+	## Lantern Night: a great paper lantern before a pale gold moon, two strings of small ones
+	## swinging across the night. In NEW YEAR, the last chapter, fireworks go up round it.
+	func _draw_lanterns(c: Vector2, r: float, pulse: float) -> void:
+		for i in 7:
+			var k := float(7 - i) / 7.0
+			draw_circle(c, r * (1.0 + 0.6 * k + 0.05 * pulse), Color(1.0, 0.5, 0.2, (0.045 + 0.02 * pulse) * (1.0 - k * 0.5)))
+		if eclipse:
+			for b in 6:
+				var life := fmod(_t * 0.42 + b * 0.37, 1.0)
+				var seed_n := b + 6.0 * floorf(_t * 0.42 + b * 0.37)
+				var at := c + Vector2.from_angle(TAU * fmod(seed_n * 0.618, 1.0)) * r * (1.05 + 0.35 * fmod(seed_n * 0.27, 1.0))
+				var hue: Color = [Color(1.0, 0.36, 0.24), Color(1.0, 0.84, 0.36), Color(0.4, 1.0, 0.75), Color(0.75, 0.6, 1.0), Color(1.0, 0.5, 0.8)][b % 5]
+				var open := 1.0 - pow(1.0 - life, 2.5)
+				for i in 14:
+					var d := Vector2.from_angle(TAU * i / 14.0 + b)
+					var far := r * 0.5 * open * (1.0 if i % 2 == 0 else 0.66)
+					draw_line(at + d * far * 0.72 + Vector2(0, life * life * r * 0.1), at + d * far + Vector2(0, life * life * r * 0.14), Color(hue, 1.0 - life), maxf(1.5, r * 0.028), true)
+		draw_circle(c, r, Color(0.98, 0.76, 0.42))
+		draw_circle(c + Vector2(-r, -r) * 0.1, r * 0.88, Color(1.0, 0.86, 0.58))
+		draw_circle(c + Vector2(-r, -r) * 0.2, r * 0.56, Color(1.0, 0.94, 0.76))
+		for s: Vector3 in [Vector3(0.42, -0.34, 0.17), Vector3(-0.62, 0.2, 0.13), Vector3(0.66, 0.2, 0.1), Vector3(-0.3, -0.6, 0.09)]:
+			draw_circle(c + Vector2(s.x, s.y) * r, s.z * r, Color(0.86, 0.6, 0.34, 0.45))
+		draw_arc(c, r, 0.0, TAU, 64, Color(1.0, 0.95, 0.75, 0.9), maxf(2.0, r * 0.035), true)
+		for side: float in [-1.0, 1.0]:
+			if r < 34.0:
+				break   # (on the title's little tile the strings were red dots off its edge)
+			var rope := PackedVector2Array()
+			var from := c + Vector2(side * r * 1.75, -r * 1.12)
+			var to := c + Vector2(side * r * 0.2, -r * 1.02)
+			for i in 13:
+				var k := i / 12.0
+				rope.append(from.lerp(to, k) + Vector2(0, sin(PI * k) * r * 0.26))
+			draw_polyline(rope, Color(0.24, 0.06, 0.1), maxf(1.5, r * 0.022), true)
+			for i in [2, 6, 10]:
+				var sway := sin(_t * 1.4 + i + side) * r * 0.02
+				EventArt.draw_lantern(self, rope[i] + Vector2(sway, r * 0.19), r * 0.34, 0.5 + 0.3 * pulse)
+		EventArt.draw_lantern(self, c + Vector2(sin(_t * 0.9) * r * 0.03, r * 0.06), r * 1.42, 0.5 + 0.4 * pulse)
 
 
 ## The event road bar: shards so far and how far to the next prize, crimson and gold.
@@ -391,6 +507,9 @@ class RoadBar extends Button:
 					var bow2 := PackedVector2Array([c + Vector2(0, -14), c + Vector2(sx * 9.0, -20), c + Vector2(sx * 7.5, -13)])
 					draw_colored_polygon(bow2, Hud.GOLD)
 				draw_circle(c + Vector2(0, -14), 3.5, Color(1.0, 0.9, 0.55))
+			"casket" when Events.lantern():
+				draw_circle(c, 26.0, Color(1.0, 0.7, 0.3, 0.22))
+				EventArt.draw_envelope(self, c, 19.0)
 			"casket":
 				# (v485: a real little chest: a glow, a dark red body with a domed lid, two gold
 				# bands and a shining crescent-moon lock)
@@ -455,13 +574,13 @@ class Banner extends Button:
 		_moon.position = Vector2(-6, -12)
 		_moon.size = Vector2(104, 104)
 		add_child(_moon)
-		_name = Hud.label(str(Events.ev().name), 30, Color(1.0, 0.86, 0.8) if not Events.frost() else Color(0.9, 0.97, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
+		_name = Hud.label(str(Events.ev().name), 30, Events.pick(Color(1.0, 0.86, 0.8), Color(0.9, 0.97, 1.0), Color(1.0, 0.94, 0.8)), HORIZONTAL_ALIGNMENT_LEFT)
 		_name.label_settings.outline_color = EventArt.c("ink")
 		_name.position = Vector2(96, 6)
 		_name.size = Vector2(330, 40)
 		_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		add_child(_name)
-		_sub = Hud.label("", 17, Color(1.0, 0.8, 0.62) if not Events.frost() else Color(0.78, 0.9, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
+		_sub = Hud.label("", 17, Events.pick(Color(1.0, 0.8, 0.62), Color(0.78, 0.9, 1.0), Color(1.0, 0.82, 0.55)), HORIZONTAL_ALIGNMENT_LEFT)
 		_sub.position = Vector2(98, 42)
 		_sub.size = Vector2(330, 28)
 		_sub.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -573,9 +692,9 @@ class Banner extends Button:
 			_name.label_settings.outline_color = Color(col.darkened(0.88), 1.0)
 			_sub.label_settings.font_color = col.lerp(Color.WHITE, 0.35)
 		else:
-			_name.label_settings.font_color = Color(1.0, 0.86, 0.8) if not Events.frost() else Color(0.9, 0.97, 1.0)
+			_name.label_settings.font_color = Events.pick(Color(1.0, 0.86, 0.8), Color(0.9, 0.97, 1.0), Color(1.0, 0.94, 0.8))
 			_name.label_settings.outline_color = EventArt.c("ink")
-			_sub.label_settings.font_color = Color(1.0, 0.8, 0.62) if not Events.frost() else Color(0.78, 0.9, 1.0)
+			_sub.label_settings.font_color = Events.pick(Color(1.0, 0.8, 0.62), Color(0.78, 0.9, 1.0), Color(1.0, 0.82, 0.55))
 		queue_redraw()
 
 	func set_info(title: String, sub: String, badge: String, eclipse: bool) -> void:
@@ -638,7 +757,7 @@ class Splash extends ColorRect:
 	var _tw: Tween
 
 	func _init() -> void:
-		color = Color(0.02, 0.0, 0.01, 0.97) if not Events.frost() else Color(0.0, 0.01, 0.03, 0.97)
+		color = Events.pick(Color(0.02, 0.0, 0.01, 0.97), Color(0.0, 0.01, 0.03, 0.97), Color(0.025, 0.005, 0.035, 0.97))
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		visible = false
@@ -663,6 +782,14 @@ class Splash extends ColorRect:
 		g.set_color(0, Color(1.0, 0.55, 0.3, 0.0))
 		g.add_point(0.2, Color(1.0, 0.4, 0.25, 0.9))
 		g.set_color(g.get_point_count() - 1, Color(0.8, 0.05, 0.05, 0.0))
+		if Events.lantern():   # (sky lanterns going up: fewer, slower and bigger than embers)
+			_embers.amount = 26
+			_embers.scale_amount_min = 4.0
+			_embers.scale_amount_max = 9.0
+			_embers.initial_velocity_min = 16.0
+			_embers.initial_velocity_max = 46.0
+			g.set_color(1, Color(1.0, 0.7, 0.32, 0.9))
+			g.set_color(g.get_point_count() - 1, Color(1.0, 0.35, 0.12, 0.0))
 		if Events.frost():
 			# Frostfall: snow drifting down instead of embers rising.
 			g = Gradient.new()
@@ -827,8 +954,10 @@ class RoadIcon extends Control:
 		var c := size * 0.5
 		var r := minf(size.x, size.y) * 0.5
 		var a := 0.45 if dim else 1.0
-		draw_circle(c, r, Color(0.05, 0.01, 0.02, 0.85 * a) if not Events.frost() else Color(0.01, 0.03, 0.08, 0.85 * a))
+		draw_circle(c, r, Color(Events.pick(Color(0.05, 0.01, 0.02), Color(0.01, 0.03, 0.08), Color(0.05, 0.015, 0.07)), 0.85 * a))
 		match kind:
+			"casket" when Events.lantern():
+				EventArt.draw_envelope(self, c, r * 0.62, a)
 			"casket":
 				# (Frostfall's Frost Gift: a blue-white present with a gold ribbon.)
 				var fr := Events.frost()
@@ -963,7 +1092,8 @@ class SetBadge extends Control:
 ## base; Polar Night's northern lights and the compass star over them. Each moves a little.
 class Emblem extends Control:
 	const KINDS := ["glow:moonlight", "aura:blood_moon", "glow:silver_moon", "aura:silver_moon",
-		"glow:snowbound", "aura:snow_globe", "glow:polar_night", "aura:polar_night"]
+		"glow:snowbound", "aura:snow_globe", "glow:polar_night", "aura:polar_night",
+		"glow:lanterns", "aura:paper_dragon", "glow:jade_dragon", "aura:jade_dragon", "glow:new_year"]
 	var kind := ""
 	var _t := 0.0
 
@@ -1062,6 +1192,77 @@ class Emblem extends Control:
 					var ln := r * (0.78 if k % 2 == 0 else 0.42) * tw
 					draw_colored_polygon(PackedVector2Array([c + n * r * 0.1, c + d * ln, c - n * r * 0.1]), Color(0.85, 0.97, 1.0) if k % 2 == 0 else Color(0.55, 0.9, 1.0))
 				draw_circle(c, r * 0.1, Color(1, 1, 1))
+
+			"glow:lanterns":
+				draw_arc(c, r * 0.72, 0, TAU, 40, Color(1.0, 0.72, 0.3, 0.55), maxf(1.5, r * 0.05), true)
+				for i in 5:
+					var ang := _t * 0.35 + TAU * i / 5.0
+					EventArt.draw_lantern(self, c + Vector2(cos(ang), sin(ang)) * r * 0.68, r * 0.58, 0.5)
+				_star4(c, r * 0.24, Color(1.0, 0.9, 0.55))
+			"glow:new_year":
+				for b in 3:
+					var life := fmod(_t * 0.5 + b * 0.34, 1.0)
+					var at: Vector2 = c + [Vector2(-0.38, -0.3), Vector2(0.42, -0.12), Vector2(-0.06, 0.45)][b] * r
+					var hue: Color = [Color(1.0, 0.4, 0.26), Color(0.4, 1.0, 0.75), Color(1.0, 0.84, 0.36)][b]
+					var open := 0.35 + 0.65 * (1.0 - pow(1.0 - life, 2.5))
+					for i in 12:
+						var d := Vector2.from_angle(TAU * i / 12.0 + b * 0.3)
+						var far := r * 0.56 * open * (1.0 if i % 2 == 0 else 0.7)
+						draw_line(at + d * far * 0.45, at + d * far, Color(hue, 1.0 - life * life), maxf(1.5, r * 0.055), true)
+						draw_circle(at + d * far, maxf(1.2, r * 0.045), Color(hue.lightened(0.5), 1.0 - life * life))
+			"aura:paper_dragon":
+				_dragon(c, r, Color(0.96, 0.36, 0.14), Color(1.0, 0.78, 0.3), Color(1.0, 0.9, 0.62))
+			"glow:jade_dragon":
+				draw_circle(c, r * 0.95, Color(0.25, 0.95, 0.65, 0.12 + 0.05 * sin(_t * 2.0)))
+				draw_circle(c, r * 0.5, Color(0.08, 0.36, 0.28))
+				draw_arc(c, r * 0.8, 0, TAU, 40, Color(0.35, 0.95, 0.68), maxf(2.0, r * 0.1), true)
+				for i in 10:
+					var d := Vector2.from_angle(TAU * i / 10.0 + _t * 0.3)
+					var n := d.orthogonal() * r * 0.1
+					draw_colored_polygon(PackedVector2Array([c + d * r * 0.66 + n, c + d * r * 0.66 - n, c + d * r * 0.5]), Color(1.0, 0.8, 0.36))
+				draw_circle(c, r * 0.34, Color(1.0, 0.82, 0.4))
+				draw_circle(c, r * 0.26, Color(1.0, 0.96, 0.78))
+			"aura:jade_dragon":
+				_dragon(c, r, Color(0.13, 0.66, 0.47), Color(1.0, 0.8, 0.36), Color(0.75, 1.0, 0.85))
+
+	## A dragon coiled round a pearl: its body a thick curl with a spine of fins, tail to head,
+	## and a horned head seen from the side, its whiskers waving.
+	func _dragon(c: Vector2, r: float, body: Color, trim: Color, pearl: Color) -> void:
+		var ink := Color(0.08, 0.02, 0.05)
+		var pts := PackedVector2Array()
+		for i in 25:
+			var k := i / 24.0
+			var ang := lerpf(2.5, -TAU * 0.78, k)
+			pts.append(c + Vector2(cos(ang), sin(ang)) * r * (lerpf(0.86, 0.62, k) + 0.035 * sin(k * 14.0 - _t * 3.0)))
+		for i in 24:
+			var w := r * 0.3 * smoothstep(-0.12, 0.45, i / 24.0)
+			draw_circle(pts[i], w * 0.5 + maxf(1.5, r * 0.05), ink)
+		for i in range(2, 22, 2):
+			var out := (pts[i] - c).normalized()
+			var t := out.orthogonal()
+			var w := r * 0.3 * smoothstep(-0.12, 0.45, i / 24.0)
+			draw_colored_polygon(PackedVector2Array([pts[i] + out * w * 0.35 + t * r * 0.08, pts[i] + out * (w * 0.5 + r * 0.13), pts[i] + out * w * 0.35 - t * r * 0.08]), trim)
+		for i in 24:
+			var w := r * 0.3 * smoothstep(-0.12, 0.45, i / 24.0)
+			draw_circle(pts[i], w * 0.5, body.lightened(0.12 if i % 2 == 0 else 0.0))
+		var h := pts[24]
+		var f := (pts[24] - pts[21]).normalized()
+		var n := f.orthogonal()
+		if n.dot(h - c) < 0.0:
+			n = -n   # (n: the side of its brow, away from the pearl)
+		var wag := sin(_t * 2.4) * r * 0.05
+		for s: float in [0.0, 0.16]:   # horns, laid back
+			draw_polyline(PackedVector2Array([h + n * r * 0.1 - f * r * s, h + n * r * 0.34 - f * r * (0.2 + s), h + n * r * 0.4 - f * r * (0.42 + s)]), trim, maxf(2.0, r * 0.07), true)
+		draw_circle(h, r * 0.23, ink)
+		draw_circle(h, r * 0.18, body.lightened(0.2))
+		draw_colored_polygon(PackedVector2Array([h + n * r * 0.15, h + f * r * 0.42 + n * r * 0.08, h + f * r * 0.42 - n * r * 0.03, h - n * r * 0.02]), body.lightened(0.28))
+		draw_colored_polygon(PackedVector2Array([h - n * r * 0.08, h + f * r * 0.3 - n * r * 0.17, h + f * r * 0.24 - n * r * 0.24, h - n * r * 0.18]), body)
+		draw_polyline(PackedVector2Array([h + f * r * 0.38 + n * r * 0.04, h + f * r * 0.56 + n * (r * 0.14 + wag), h + f * r * 0.7 + n * (r * 0.04 - wag)]), trim, maxf(1.2, r * 0.035), true)
+		draw_circle(h + n * r * 0.07 + f * r * 0.05, r * 0.065, Color(1.0, 0.95, 0.7))
+		draw_circle(h + n * r * 0.07 + f * r * 0.06, r * 0.03, ink)
+		draw_circle(c, r * 0.3, Color(pearl, 0.25 + 0.1 * sin(_t * 2.0)))
+		draw_circle(c, r * 0.2, pearl)
+		draw_circle(c + Vector2(-0.06, -0.06) * r, r * 0.08, Color(1, 1, 1, 0.9))
 
 	func _star4(p: Vector2, s: float, col: Color) -> void:
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s), p + Vector2(s * 0.28, -s * 0.28), p + Vector2(s, 0), p + Vector2(s * 0.28, s * 0.28),

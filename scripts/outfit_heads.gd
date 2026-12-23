@@ -27,7 +27,7 @@ const PIECE := {
 	"bonecarved": "horns", "frostbite": "spikes", "magma": "horns", "ghostwalk": "plume",
 	"thunder": "spike", "shadowflame": "ears", "starweave": "spike", "toxic": "plume",
 	"prism": "fins", "abyssal": "fins", "blood_moon": "ears", "silver_moon": "crescent",
-	"yule_knit": "ball", "polar_night": "mantle", "tidecaller": "fins", "sunforged": "spikes",
+	"yule_knit": "ball", "polar_night": "mantle", "lion_dance": "ball", "jade_dragon": "horns", "tidecaller": "fins", "sunforged": "spikes",
 	"plaguebone": "brim", "nightbloom": "plume", "pacesetter": "wings", "crystal_sprint": "spikes",
 }
 
@@ -42,7 +42,7 @@ const TONES := {
 	"ghostwalk": ["ghost", "white_glow"], "thunder": ["cloud", "b"], "shadowflame": ["a", "b"],
 	"starweave": ["gold", "b"], "toxic": ["b", "a_light"], "prism": ["b", "a_light"],
 	"abyssal": ["a", "b"], "blood_moon": ["a_dark", "b"], "silver_moon": ["silver", "a"],
-	"yule_knit": ["b", "a"], "polar_night": ["ermine", "a"], "tidecaller": ["b", "a"],
+	"yule_knit": ["b", "a"], "polar_night": ["ermine", "a"], "lion_dance": ["ermine", "gold"], "jade_dragon": ["gold", "a_light"], "tidecaller": ["b", "a"],
 	"sunforged": ["fire_hot", "b"], "plaguebone": ["leather", "b"], "nightbloom": ["lily", "a"],
 	"pacesetter": ["b", "a_light"], "crystal_sprint": ["b", "a_light"],
 }
@@ -288,7 +288,7 @@ static func _plume(root: Node3D, a: Material, b: Material, hu: float) -> void:
 ## the crown; a crown of tall spikes standing off the brim; a veil hanging from the brim round
 ## the sides and back; a brim twice as wide; a crescent's horns or spined fins.
 const HAT_PIECE := {
-	"starweave": "tip", "yule_knit": "tip", "nightbloom": "tip", "thunder": "tip",
+	"starweave": "tip", "yule_knit": "tip", "lion_dance": "tip", "jade_dragon": "horns", "nightbloom": "tip", "thunder": "tip",
 	"blood_moon": "horns", "bonecarved": "horns", "magma": "horns", "shadowflame": "flames",
 	"pacesetter": "wings", "sunforged": "wings",
 	"crystal_sprint": "crystals", "prism": "spikes", "frostbite": "icicles",
@@ -297,7 +297,7 @@ const HAT_PIECE := {
 	"silver_moon": "crescent", "tidecaller": "fins",
 }
 const HAT_TONES := {
-	"starweave": ["a_light", "gold"], "yule_knit": ["a", "ermine"], "nightbloom": ["a", "lily"], "thunder": ["cloud_dark", "b_glow"],
+	"starweave": ["a_light", "gold"], "yule_knit": ["a", "ermine"], "lion_dance": ["a", "ermine"], "jade_dragon": ["gold", "a_light"], "nightbloom": ["a", "lily"], "thunder": ["cloud_dark", "b_glow"],
 	"blood_moon": ["a_dark", "b"], "bonecarved": ["bone", "b"], "magma": ["coal", "fire"], "shadowflame": ["a", "b"],
 	"pacesetter": ["b", "a_light"], "sunforged": ["fire_hot", "b"],
 	"crystal_sprint": ["b", "a_light"], "prism": ["b", "a_light"], "frostbite": ["ice", "b"],

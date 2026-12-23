@@ -34,7 +34,7 @@ var _hunt_word := "QUEEN HUNT"   # (v626: the Hunt's own name on the fold button
 var _hunt_text: Label
 var _hunt_queen: Control
 var _hunt_stage: HuntStage   # (v626: the Hunt's foe whole, on a stage of their own)
-var _hunt_frost := false
+var _hunt_event := ""   # (the event the stage below was built for)
 ## Version 626: the foe's stage on the Hunt card (as tall as the ladder of crowns beside it
 ## leaves room for on a 540-wide screen).
 const HUNT_STAGE := Vector2(168, 236)
@@ -97,6 +97,14 @@ func _init() -> void:
 		CARD = Color(0.04, 0.06, 0.11, 0.95)
 		EDGE = Color(0.2, 0.3, 0.45)
 		HEAD = Color(0.85, 0.94, 1.0)
+	elif Events.lantern():
+		color = Color(0.035, 0.012, 0.05, 0.98)
+		CRIMSON = Color(1.0, 0.64, 0.24)
+		TEXT = Color(0.97, 0.91, 0.85)
+		DIM = Color(0.7, 0.6, 0.66)
+		CARD = Color(0.09, 0.035, 0.1, 0.95)
+		EDGE = Color(0.5, 0.28, 0.2)
+		HEAD = Color(1.0, 0.92, 0.72)
 	Hud.backdrop(self, str(EventArt.pal().menu))
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -164,6 +172,8 @@ func _build_main() -> void:
 	# game's danger colour, on red cards).
 	var play := _tight(col)
 	_double = Hud.label("DOUBLE MOON SHARDS TODAY!", 22, Color(1.0, 0.85, 0.3))
+	_double.label_settings.outline_size = 9   # (it lies on the hero's lit ring in the live hall)
+	_double.label_settings.outline_color = Color(0.06, 0.02, 0.05)
 	play.add_child(_double)
 	_run_btn = Hud.button("PLAY THE BLOOD MOON", 28)
 	Hud.paint(_run_btn, "gold")
@@ -175,12 +185,12 @@ func _build_main() -> void:
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	room.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for side in ["top", "bottom"]:
-		room.add_theme_constant_override("margin_" + side, 0 if Events.frost() else 24)
+		room.add_theme_constant_override("margin_" + side, Events.pick(24, 0, 0))
 	room.add_child(_run_btn)
 	play.add_child(room)
 	# v427 (re-review of v420, fix 10): the Blood Queen herself on the way in, her face in a
 	# crimson medal on the button's end (the event's foe was nowhere on its own screen).
-	if not Events.frost() and ResourceLoader.exists(QUEEN_PIC):
+	if str(Events.ev().id) == "blood_moon" and ResourceLoader.exists(QUEEN_PIC):
 		var medal := FoeMedal.new(load(QUEEN_PIC), Color(0.9, 0.12, 0.14))
 		# (v436, re-review of v428 fix 10: bigger, breaking out of the button, so she reads as
 		# the event's foe and not a button icon.)
@@ -336,7 +346,7 @@ func _build_head(col: VBoxContainer) -> void:
 	_moon.offset_top = 64
 	_moon.offset_bottom = 320
 	head.add_child(_moon)
-	_title = Hud.label("BLOOD MOON", 54, Color(1.0, 0.9, 0.84) if not Events.frost() else Color(0.92, 0.97, 1.0))
+	_title = Hud.label("BLOOD MOON", 54, Events.pick(Color(1.0, 0.9, 0.84), Color(0.92, 0.97, 1.0), Color(1.0, 0.93, 0.74)))
 	_title.label_settings.outline_color = EventArt.c("ink")
 	_title.label_settings.shadow_color = Color(EventArt.c("shadow"), 0.6)
 	_title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -348,8 +358,8 @@ func _build_head(col: VBoxContainer) -> void:
 	_tag = tag
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.02, 0.035, 0.88) if not Events.frost() else Color(0.02, 0.04, 0.09, 0.88)
-	sb.border_color = Color(0.45, 0.3, 0.22) if not Events.frost() else Color(0.3, 0.45, 0.62)
+	sb.bg_color = Events.pick(Color(0.05, 0.02, 0.035, 0.88), Color(0.02, 0.04, 0.09, 0.88), Color(0.07, 0.02, 0.08, 0.88))
+	sb.border_color = Events.pick(Color(0.45, 0.3, 0.22), Color(0.3, 0.45, 0.62), Color(0.62, 0.42, 0.22))
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(14)
 	sb.content_margin_left = 14
@@ -689,7 +699,7 @@ func _start_launch() -> void:
 		v.scale = Vector2.ZERO
 	_moon.modulate.a = 0.0
 	if _walker == null:
-		_walker = HuntStage.new(Vector2(240, 320), Events.frost())
+		_walker = HuntStage.new(Vector2(240, 320), Events.frost(), Events.lantern())
 		_walker.bare = true
 		_head_box.add_child(_walker)
 	_walker.visible = true
@@ -819,7 +829,7 @@ func _draw_banners() -> void:
 		return
 	var main := EventArt.c("main")
 	var dark := EventArt.c("dark")
-	var gold := Color(1.0, 0.78, 0.36) if not Events.frost() else Color(0.85, 0.95, 1.0)
+	var gold: Color = Events.pick(Color(1.0, 0.78, 0.36), Color(0.85, 0.95, 1.0), Color(1.0, 0.78, 0.36))
 	var bw := 46.0
 	var bl := 150.0
 	for side in 2:
@@ -957,7 +967,7 @@ func refresh(cfg: ConfigFile) -> void:
 	# run's size and the casket rules live under QUEEN HUNT · CHAPTERS.
 	_run_sub.visible = false
 	_run_btn.disabled = not live
-	_run_btn.text = ("PLAY " + ("FROSTFALL" if Events.frost(e) else "THE BLOOD MOON")) if live else "OPENS IN %s" % Events.time_text(Events.seconds_left(e)).to_upper()
+	_run_btn.text = ("PLAY " + str(Events.pick("THE BLOOD MOON", "FROSTFALL", "LANTERN NIGHT", e))) if live else "OPENS IN %s" % Events.time_text(Events.seconds_left(e)).to_upper()
 	_title.text = str(e.name)
 	if _wide:
 		_fit_title()
@@ -1073,11 +1083,13 @@ func _tier_medal(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool
 	if eclipse:
 		var halo := TierArt.new(t, eclipse, open or beaten, "back")
 		halo.frost = Events.frost(e)   # (v687: Frostfall's top crown wore the Blood Moon's crimson spikes)
+		halo.lamp = Events.lantern(e)
 		halo.size = Vector2(d, d)
 		holder.add_child(halo)
 	var badge := TierArt.new(t, eclipse, open or beaten, "badge")
 	badge.ring = Hud.GOLD if beaten else (CRIMSON if open else Color(0.32, 0.22, 0.24))
 	badge.frost = Events.frost(e)
+	badge.lamp = Events.lantern(e)
 	badge.size = Vector2(d, d)
 	holder.add_child(badge)
 	if beaten or not open:
@@ -1154,13 +1166,13 @@ func _fill_queen(cfg: ConfigFile, e: Dictionary, open_n: int, live: bool) -> voi
 		if _wide:   # (v721: on the wide panel the foe stands over the crowns, the column's width)
 			room = floorf(screen_w * (1.0 - WIDE_SPLIT)) - 48.0 - 28.0
 		var sz := Vector2(clampf(floorf(room), 140.0, HUNT_STAGE.x), HUNT_STAGE.y)
-		if _hunt_stage == null or not is_instance_valid(_hunt_stage) or _hunt_frost != fr or _hunt_queen.custom_minimum_size != sz:
+		if _hunt_stage == null or not is_instance_valid(_hunt_stage) or _hunt_event != str(e.id) or _hunt_queen.custom_minimum_size != sz:
 			for c in _hunt_queen.get_children():
 				_hunt_queen.remove_child(c)
 				c.queue_free()
 			_hunt_queen.custom_minimum_size = sz
-			_hunt_stage = HuntStage.new(sz, fr)
-			_hunt_frost = fr
+			_hunt_stage = HuntStage.new(sz, fr, Events.lantern(e))
+			_hunt_event = str(e.id)
 			_hunt_queen.add_child(_hunt_stage)
 		_hunt_stage.set_tier(top, top == Events.tiers(e).size() - 1, live)
 		return
@@ -1171,10 +1183,11 @@ func _fill_queen(cfg: ConfigFile, e: Dictionary, open_n: int, live: bool) -> voi
 	var inset := 14.0
 	var halo := TierArt.new(top, top == Events.tiers(e).size() - 1, live, "back")
 	halo.frost = Events.frost(e)
+	halo.lamp = Events.lantern(e)
 	halo.position = Vector2(inset, inset)
 	halo.size = Vector2(d - 2.0 * inset, d - 2.0 * inset)
 	_hunt_queen.add_child(halo)
-	if not Events.frost(e) and ResourceLoader.exists(QUEEN_PIC):
+	if str(e.id) == "blood_moon" and ResourceLoader.exists(QUEEN_PIC):
 		var m := FoeMedal.new(load(QUEEN_PIC), Color(0.9, 0.12, 0.14))
 		m.grade = TIER_GRADE[mini(top, TIER_GRADE.size() - 1)]
 		m.position = halo.position
@@ -1188,7 +1201,7 @@ func _fill_queen(cfg: ConfigFile, e: Dictionary, open_n: int, live: bool) -> voi
 		flake.draw.connect(func():
 			var c := flake.size * 0.5
 			flake.draw_circle(c, c.x, Color(0.08, 0.14, 0.26))
-			EventArt.draw_flake(flake, c, c.x * 0.8, 1.0)
+			EventArt.draw_shard(flake, c, c.x * 0.8, 1.0)
 			flake.draw_arc(c, c.x - 3.0, 0, TAU, 48, Color(0.75, 0.92, 1.0), 6.0, true))
 		_hunt_queen.add_child(flake)
 
@@ -1275,8 +1288,8 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 	var sb := StyleBoxFlat.new()
 	var eclipse := t == Events.tiers().size() - 1
 	var fr := Events.frost(e)
-	sb.bg_color = (Color(0.13, 0.08, 0.09, 0.97) if not fr else Color(0.06, 0.1, 0.17, 0.97)) if open else CARD.darkened(0.2)
-	sb.border_color = ((Color(1.0, 0.45, 0.2) if not fr else Color(0.75, 0.92, 1.0)) if eclipse else EDGE.lightened(0.25)) if open else EDGE.darkened(0.25)
+	sb.bg_color = Events.pick(Color(0.13, 0.08, 0.09, 0.97), Color(0.06, 0.1, 0.17, 0.97), Color(0.14, 0.06, 0.15, 0.97), e) if open else CARD.darkened(0.2)
+	sb.border_color = (Events.pick(Color(1.0, 0.45, 0.2), Color(0.75, 0.92, 1.0), Color(1.0, 0.8, 0.36), e) if eclipse else EDGE.lightened(0.25)) if open else EDGE.darkened(0.25)
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(12)
 	sb.content_margin_left = 10
@@ -1294,6 +1307,7 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 	var badge := TierArt.new(t, eclipse, open, "badge")
 	badge.ring = (Hud.GOLD if beaten else CRIMSON) if open else Color(0.32, 0.22, 0.24)
 	badge.frost = fr
+	badge.lamp = Events.lantern(e)
 	badge.custom_minimum_size = Vector2(50, 50)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(badge)
@@ -1945,6 +1959,7 @@ class TierArt extends Control:
 	## crowns on the Hunt card, and each tier row); `small` makes the tick and lock fit it.
 	var ring := Color(0.9, 0.16, 0.18)
 	var frost := false
+	var lamp := false   # (Lantern Night: gold and jade, a black sun with a gold ring at the top)
 	var small := false
 	func _init(t: int, eclipse: bool, lit: bool, kind: String) -> void:
 		_t = t
@@ -1962,7 +1977,10 @@ class TierArt extends Control:
 			if _eclipse:
 				draw_circle(c, r + 16.0, (Color(0.35, 0.7, 1.0) if frost else Color(0.85, 0.1, 0.12)) * Color(1, 1, 1, 0.35 if _lit else 0.14))
 				draw_circle(c, r + 9.0, Color(0.0, 0.02, 0.05) if frost else Color(0.02, 0.0, 0.01))
-				draw_arc(c, r + 9.0, 0, TAU, 48, (Color(0.75, 0.95, 1.0) if frost else Color(1.0, 0.3, 0.2)) * Color(1, 1, 1, 0.95 if _lit else 0.4), 3.0, true)
+				if lamp:
+					draw_circle(c, r + 16.0, Color(1.0, 0.62, 0.2, 0.35 if _lit else 0.14))
+					draw_circle(c, r + 9.0, Color(0.04, 0.01, 0.05))
+				draw_arc(c, r + 9.0, 0, TAU, 48, (Color(1.0, 0.8, 0.36) if lamp else (Color(0.75, 0.95, 1.0) if frost else Color(1.0, 0.3, 0.2))) * Color(1, 1, 1, 0.95 if _lit else 0.4), 3.0, true)
 			var n := 6 + _t * 2
 			var reach := 4.0 + _t * 3.0 + (6.0 if _eclipse else 0.0)
 			var col := Color(1.0, 0.25 + 0.1 * _t, 0.12, 0.95) if _lit else Color(0.5, 0.3, 0.32, 0.55)
@@ -1970,6 +1988,8 @@ class TierArt extends Control:
 				col = Color(1.0, 0.18, 0.14, 0.95) if _lit else Color(0.55, 0.22, 0.24, 0.6)
 			if frost:
 				col = Color(0.62 + 0.06 * _t, 0.9, 1.0, 0.95) if _lit else Color(0.3, 0.4, 0.5, 0.55)
+			if lamp:
+				col = Color(1.0, 0.46 + 0.09 * _t, 0.18, 0.95) if _lit else Color(0.45, 0.36, 0.4, 0.55)
 			for k in n:
 				var a := TAU * k / n - PI / 2.0
 				var dir := Vector2(cos(a), sin(a))
@@ -1984,7 +2004,7 @@ class TierArt extends Control:
 			return
 		if _kind == "badge":
 			draw_circle(c, r, ink)
-			draw_circle(c, r - 2.0, Color(0.16, 0.05, 0.07) if not frost else Color(0.06, 0.1, 0.2))
+			draw_circle(c, r - 2.0, Color(0.15, 0.05, 0.16) if lamp else (Color(0.16, 0.05, 0.07) if not frost else Color(0.06, 0.1, 0.2)))
 			if _lit:
 				draw_circle(c, r * 0.72, Color(ring, 0.16))
 			draw_arc(c, r - 3.5, 0, TAU, 40, ring, maxf(3.0, r * 0.11), true)
@@ -2048,4 +2068,4 @@ class TierArt extends Control:
 		if _t >= 2:
 			for k in n:
 				var gx := cx - w + 2.0 * w * (k + 0.5) / n
-				draw_circle(Vector2(gx, base_y - h * 0.08), h * (0.09 + 0.01 * _t), (Color(0.9, 0.1, 0.2) if not frost else Color(0.3, 0.6, 1.0)) if _lit else Color(0.4, 0.3, 0.3))
+				draw_circle(Vector2(gx, base_y - h * 0.08), h * (0.09 + 0.01 * _t), (Color(0.2, 0.85, 0.6) if lamp else (Color(0.9, 0.1, 0.2) if not frost else Color(0.3, 0.6, 1.0))) if _lit else Color(0.4, 0.3, 0.3))

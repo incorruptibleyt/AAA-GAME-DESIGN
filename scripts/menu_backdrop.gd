@@ -25,6 +25,7 @@ const THEMES := {
 	"teal": {"key": Color(0.3, 0.9, 1.0), "stone": Color(0.56, 0.64, 0.74), "ambient": Color(0.05, 0.075, 0.11), "dust": Color(0.65, 1.0, 1.0)},
 	"blood": {"key": Color(1.0, 0.28, 0.3), "stone": Color(0.66, 0.56, 0.64), "ambient": Color(0.09, 0.04, 0.07), "dust": Color(1.0, 0.6, 0.55)},
 	"frost": {"key": Color(0.5, 0.82, 1.0), "stone": Color(0.6, 0.66, 0.8), "ambient": Color(0.045, 0.065, 0.12), "dust": Color(0.92, 0.97, 1.0)},   # v243: Frostfall
+	"lantern": {"key": Color(1.0, 0.62, 0.24), "stone": Color(0.66, 0.5, 0.66), "ambient": Color(0.085, 0.035, 0.1), "dust": Color(1.0, 0.78, 0.4), "pieces": "lanterns"},   # Lantern Night
 	"bone": {"key": Color(0.8, 0.86, 1.0), "stone": Color(0.62, 0.62, 0.74), "ambient": Color(0.07, 0.065, 0.12), "dust": Color(0.9, 0.95, 1.0), "wall": 3},
 	# Version 357 (visual review fix 10, "menus with places of their own"): every screen sat
 	# on the same stone wall. Now some are places: the Armory a forge of riveted iron plates
@@ -969,6 +970,13 @@ class _Pieces extends Control:
 			"pennants":
 				_string(Vector2(-10.0, s.y * 0.005), Vector2(s.x + 10.0, s.y * 0.005), s.y * 0.035, 0)
 				_string(Vector2(-10.0, s.y * 0.04), Vector2(s.x + 10.0, s.y * 0.04), s.y * 0.03, 1)
+			"lanterns":
+				# (two short cords in the corners: the screen's title is between them)
+				for side in [0.0, 1.0]:
+					_lanterns(Vector2(s.x * side + (-14.0 if side < 0.5 else 14.0), s.y * 0.03), Vector2(s.x * lerpf(0.27, 0.73, side), -8.0), s.y * 0.008, 3)
+				for side in [0.03, 0.97]:
+					EventArt.draw_lantern(self, Vector2(s.x * side, s.y * 0.13), minf(s.y * 0.06, 70.0), 0.8)
+					draw_line(Vector2(s.x * side, 0), Vector2(s.x * side, s.y * 0.13 - minf(s.y * 0.06, 70.0) * 0.5), Color(0.16, 0.08, 0.1), 2.5)
 			"banners":
 				for side in [0.1, 0.9]:
 					_banner(Vector2(s.x * side, 0.0), s.x * 0.075, s.y * 0.085)
@@ -1203,6 +1211,19 @@ class _Pieces extends Control:
 			var col: Color = cols[(i / step + row) % cols.size()]
 			draw_colored_polygon(PackedVector2Array([p0, p1, mid]), col.darkened(0.15))
 			draw_colored_polygon(PackedVector2Array([p0, p0.lerp(p1, 0.45), mid]), col)
+
+	## Lantern Night: a cord from `a` to `b` sagging `sag`, `n` paper lanterns hung along it.
+	func _lanterns(a: Vector2, b: Vector2, sag: float, n: int) -> void:
+		var pts := PackedVector2Array()
+		for i in 31:
+			var t := i / 30.0
+			pts.append(a.lerp(b, t) + Vector2(0, sag * 4.0 * t * (1.0 - t)))
+		draw_polyline(pts, Color(0.16, 0.08, 0.1), 3.0, true)
+		var h := minf(a.distance_to(b) / n * 0.8, 46.0)
+		for i in n:
+			var t := (i + 0.5) / n
+			var p := a.lerp(b, t) + Vector2(0, sag * 4.0 * t * (1.0 - t))
+			EventArt.draw_lantern(self, p + Vector2(0, h * 0.45), h * (1.0 if i % 2 == 0 else 0.82), 0.5)
 
 	## A note pinned to the board, `w` wide, turned `rot`, centred at `c`: a scrawl and a seal.
 	func _note(c: Vector2, rot: float, w: float, seed_i: int) -> void:

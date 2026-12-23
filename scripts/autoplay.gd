@@ -939,6 +939,8 @@ func _process(delta: float) -> void:
 			if _end_back and Game._state_time > 2.5:
 				_back_at_end()
 				return
+			if runs > 1 and (Game._state_time < 1.8 or Game._celebrating):
+				return   # (the game takes no tap yet: `runs` counted down without going on)
 			if _share and (Game.daily or Game._share_reason != "") and Game._state_time > 2.0:
 				_share = false
 				print("[autoplay] share text:\n" + Game._share_text())

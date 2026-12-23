@@ -15,6 +15,8 @@ const RS := 2.0
 const RED := Color(1.0, 0.22, 0.18)
 const ICE := Color(0.55, 0.9, 1.0)
 var frost := false   # Frostfall: Krampus under a winter moon
+var lamp := false    # Lantern Night: the bone dragon before a gold moon
+var _dragon: DragonShow
 var _vp: SubViewport
 var _cam: Camera3D
 var _pivot: Node3D
@@ -38,8 +40,9 @@ var _stage := Vector2.ZERO
 var bare := false
 
 
-func _init(sz: Vector2, is_frost := false) -> void:
+func _init(sz: Vector2, is_frost := false, is_lamp := false) -> void:
 	frost = is_frost
+	lamp = is_lamp
 	_stage = sz
 	custom_minimum_size = sz
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -111,6 +114,15 @@ func _build() -> void:
 	_pivot = Node3D.new()
 	_pivot.rotation.y = PI - 0.3
 	_vp.add_child(_pivot)
+	if lamp:
+		_pivot.rotation.y = 0.0
+		_dragon = DragonShow.new()
+		_pivot.add_child(_dragon)
+		rim.light_color = Color(1.0, 0.72, 0.36)
+		_pic.texture = _vp.get_texture()
+		_pic.material = HeroStage._see_through()
+		_fit_n = 2
+		return
 	var scr: Script = load("res://scripts/enemies/%s.gd" % ("krampus" if frost else "blood_queen"))
 	_foe = scr.new()
 	_foe.set("team", 1)
@@ -136,6 +148,8 @@ func _build() -> void:
 
 ## Version 656: the event's launch: she walks out to the front, then raises her hand.
 func walk_out() -> void:
+	if _dragon:
+		_dragon.roar = 1.4
 	if _q == null:
 		return
 	for n: String in ["Walking_A", "Walking_B", "Running_A"]:
@@ -158,6 +172,11 @@ func _process(delta: float) -> void:
 		_fit_n -= 1
 		if _fit_n == 0:
 			_fit()
+	if _dragon:
+		_flourish -= delta
+		if _flourish <= 0.0:
+			_flourish = randf_range(5.0, 7.0)
+			_dragon.roar = 1.1
 	if _q and _q._anim:
 		_flourish -= delta
 		if _flourish <= 0.0:
@@ -170,9 +189,10 @@ func _process(delta: float) -> void:
 func _fit() -> void:
 	var box := AABB()
 	var first := true
-	if _q == null:
+	var body: Node = _dragon if _dragon else _q
+	if body == null:
 		return
-	for m in _q.find_children("*", "VisualInstance3D", true, false):
+	for m in body.find_children("*", "VisualInstance3D", true, false):
 		var vi := m as VisualInstance3D
 		if vi is Light3D or vi is MultiMeshInstance3D or not vi.is_visible_in_tree():
 			continue
@@ -214,9 +234,11 @@ func _draw_moon() -> void:
 	var col := Color(1.0, 0.24 + 0.08 * t, 0.12) if _lit else Color(0.5, 0.3, 0.32, 0.6)
 	if frost:
 		col = Color(0.62 + 0.06 * t, 0.9, 1.0) if _lit else Color(0.35, 0.42, 0.5, 0.6)
+	if lamp:
+		col = Color(1.0, 0.5 + 0.08 * t, 0.2) if _lit else Color(0.45, 0.36, 0.38, 0.6)
 	var ink := Color(0.08, 0.02, 0.03)
 	var spin := _t * 0.12
-	var haze := Color(0.5, 0.85, 1.0) if frost else Color(1.0, 0.15, 0.1)
+	var haze := Color(1.0, 0.6, 0.2) if lamp else (Color(0.5, 0.85, 1.0) if frost else Color(1.0, 0.15, 0.1))
 	_back.draw_circle(c, r + reach * 1.1, Color(haze, (0.12 + 0.06 * beat) if _lit else 0.05))
 	for k in n:
 		var a := TAU * k / n - PI / 2.0 + spin
@@ -235,6 +257,9 @@ func _draw_moon() -> void:
 	_back.draw_circle(c, r, ink)
 	var face := (Color(0.82, 0.92, 1.0) if frost else Color(0.85, 0.13, 0.1)) if _lit else Color(0.4, 0.16, 0.16)
 	var sea := Color(0.5, 0.66, 0.85, 0.55) if frost else Color(0.55, 0.06, 0.05, 0.6)
+	if lamp:
+		face = Color(1.0, 0.84, 0.52) if _lit else Color(0.42, 0.33, 0.26)
+		sea = Color(0.85, 0.58, 0.3, 0.5)
 	_back.draw_circle(c, r * 0.96, face)
 	# its dark seas
 	_back.draw_circle(c + Vector2(-r * 0.3, -r * 0.2), r * 0.28, sea)

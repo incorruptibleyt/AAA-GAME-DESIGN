@@ -35,3 +35,6 @@ The extra packs are fetched by `.github/workflows/fetch-audio-extra.yml` to the
   layering the game's bone crunch and old roars, Kenney's Impact Sounds, RPG Audio and Sci-Fi
   Sounds, rubberduck's creature sounds and LEGIT Audio's fire staff with made sounds (ice
   tinkles, bubbles, embers, bat squeaks, a ghostly chord, a whale moan, little bells).
+- Lantern Night (Dec 2026): `roar_dragon_*`, `dance_*`, `cracker_*`, `rocket_*`, `clack_*` and
+  `swing_*` are made by `tools/audio/voices.py` (part `lantern`) from rubberduck's creature
+  sounds and Kenney's Impact Sounds with made drums, cymbals, a gong, whistles and whooshes.

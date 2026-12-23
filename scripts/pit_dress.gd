@@ -55,6 +55,7 @@ static func dress(room: Node3D, rect: Rect2, kind: String, seed_n: int) -> void:
 		"library": _library(root, inner, rng)
 		"foundry": _foundry(root, inner, rng)
 		"abyss": _abyss(root, inner, rng)
+		"roof": LanternDress.gap(root, inner, rng)
 	P._no_shadow(root)
 	# Version 706 (review of 686, fix 6: "on Low the Ember Catacomb loses its heat ... the lava
 	# pits go dull"): on the places whose pits glow, halo cards set down into the hole, shown
@@ -68,7 +69,7 @@ static func dress(room: Node3D, rect: Rect2, kind: String, seed_n: int) -> void:
 const GLOW := {
 	"ember": Color(1.0, 0.45, 0.1, 0.34), "furnace": Color(1.0, 0.4, 0.08, 0.36),
 	"mine": Color(0.54, 0.46, 1.0, 0.3), "abyss": Color(1.0, 0.82, 0.48, 0.22),
-	"fungus": Color(0.4, 0.78, 1.0, 0.22),
+	"fungus": Color(0.4, 0.78, 1.0, 0.22), "roof": Color(1.0, 0.6, 0.25, 0.26),
 }
 
 static func _halos(root: Node3D, r: Rect2, col: Color) -> void:

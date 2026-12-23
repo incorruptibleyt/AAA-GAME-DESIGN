@@ -287,6 +287,10 @@ const EXTRA := {
 		# night cloth with the northern lights rippling up it.
 		"yule_knit": {"name": "Yule Knit", "a": Color(0.05, 0.3, 0.17), "b": Color(0.97, 0.93, 0.84), "pat": 37, "own": true, "event": "frostfall"},
 		"polar_night": {"name": "Polar Night", "a": Color(0.03, 0.06, 0.2), "b": Color(0.3, 1.0, 0.7), "pat": 38, "own": true, "event": "frostfall", "passroad": true},
+		# Lantern Night (the New Year event): a lion dancer's plum cloth hung with rows of white
+		# fringe under a sculpted shawl, and its Pass row's jade scale mail (LanternLooks).
+		"lion_dance": {"name": "Lion Dance", "a": Color(0.42, 0.13, 0.4), "b": Color(1.0, 0.78, 0.34), "pat": 39, "own": true, "event": "lantern"},
+		"jade_dragon": {"name": "Jade Dragon", "a": Color(0.04, 0.36, 0.27), "b": Color(1.0, 0.8, 0.38), "pat": 40, "own": true, "event": "lantern", "passroad": true},
 		# The Bone Bazaar (bazaar.gd, version 152): "bazaar" is the price in coins.
 		"tidecaller": {"name": "Tidecaller", "a": Color(0.93, 0.7, 0.38), "b": Color(0.08, 0.66, 0.72), "pat": 33, "own": true, "bazaar": 900},
 		"sunforged": {"name": "Sunforged", "a": Color(0.8, 0.42, 0.08), "b": Color(1.0, 0.72, 0.2), "pat": 34, "own": true, "bazaar": 900},
@@ -307,6 +311,7 @@ const EXTRA := {
 		"bone_crown": {"name": "Bone Mask", "hat": false, "extras": ["bone_crown"], "drop": 4},
 		"moon_crown": {"name": "Moon Crown", "hat": false, "extras": ["moon_crown"], "event": "blood_moon"},
 		"candle_crown": {"name": "Candle Crown", "hat": false, "extras": ["candle_crown"], "event": "frostfall"},
+		"lion_head": {"name": "Dance Lion", "hat": false, "extras": ["lion_head"], "event": "lantern"},
 	},
 	"glow": {
 		"mirage": {"name": "Mirage", "fx": "storm", "shape": "pentagon", "ring": Color(0.35, 1.0, 0.95), "ring2": Color(1.0, 0.8, 0.45), "bolt": Color(1.0, 1.0, 1.0), "feat": "dodger"},
@@ -328,6 +333,11 @@ const EXTRA := {
 		"snowbound": {"name": "Snowbound", "fx": "snowflake", "ring": Color(0.86, 0.95, 1.0), "ring2": Color(1.0, 0.8, 0.42), "bolt": Color(0.92, 0.97, 1.0), "event": "frostfall"},
 		"polar_night": {"name": "Polar Night", "fx": "aurora", "ring": Color(0.55, 0.95, 1.0), "ring2": Color(0.3, 1.0, 0.5), "bolt": Color(0.6, 1.0, 0.8), "event": "frostfall", "passroad": true},
 		"whiteout": {"name": "Whiteout", "fx": "whirl", "ring": Color(1.0, 1.0, 1.0), "ring2": Color(0.3, 0.85, 1.0), "bolt": Color(0.92, 0.98, 1.0), "event": "frostfall", "hunt": true},
+		# Lantern Night: paper lanterns hung round the ring; the Pass row's dragon chasing its
+		# pearl round it; and the Dragon Hunt's NEW YEAR prize, fireworks going off all round.
+		"lanterns": {"name": "Lantern Light", "fx": "lantern", "ring": Color(1.0, 0.62, 0.22), "ring2": Color(1.0, 0.92, 0.62), "bolt": Color(1.0, 0.86, 0.55), "event": "lantern"},
+		"jade_dragon": {"name": "Jade Dragon", "fx": "dragon", "ring": Color(0.12, 0.85, 0.55), "ring2": Color(1.0, 0.86, 0.42), "bolt": Color(0.6, 1.0, 0.78), "event": "lantern", "passroad": true},
+		"new_year": {"name": "New Year", "fx": "fireworks", "ring": Color(1.0, 0.36, 0.62), "ring2": Color(1.0, 0.85, 0.35), "bolt": Color(1.0, 0.8, 0.9), "event": "lantern", "hunt": true},
 		"candle": {"name": "Candlelight", "fx": "flame", "shape": "clover", "ring": Color(1.0, 0.76, 0.32), "ring2": Color(1.0, 0.97, 0.88), "bolt": Color(1.0, 0.95, 0.8), "bazaar": 450},
 		"sulfur": {"name": "Sulfur", "fx": "runes", "shape": "cog", "ring": Color(1.0, 0.93, 0.2), "ring2": Color(0.3, 0.5, 1.0), "bolt": Color(1.0, 1.0, 0.6), "bazaar": 450},
 		"spectral": {"name": "Spectral", "fx": "runes", "shape": "broken", "ring": Color(0.75, 1.0, 0.62), "ring2": Color(1.0, 1.0, 1.0), "bolt": Color(0.85, 1.0, 0.8), "bazaar": 600},
@@ -363,6 +373,10 @@ const EXTRA := {
 		# hanging round them under a compass star.
 		"snow_globe": {"name": "Snow Globe", "ink": Color(0.78, 0.9, 1.0), "ink2": Color(1.0, 0.82, 0.45), "spark": Color(1.0, 1.0, 1.0), "motif": "globe", "shine": true, "event": "frostfall"},
 		"polar_night": {"name": "Polar Night", "ink": Color(0.3, 1.0, 0.7), "ink2": Color(0.68, 0.45, 1.0), "spark": Color(0.6, 1.0, 0.85), "motif": "aurora", "shine": true, "event": "frostfall", "passroad": true},
+		# Lantern Night: a little paper dragon that dances round its owner, and the Pass row's
+		# great dragon of jade light, rearing up behind them (LanternLooks).
+		"paper_dragon": {"name": "Dragon Dance", "ink": Color(0.2, 0.85, 0.72), "ink2": Color(1.0, 0.85, 0.45), "spark": Color(1.0, 0.9, 0.6), "motif": "dance", "shine": true, "event": "lantern", "piece": "paper_dragon", "charm": {}, "no_shell": true, "alone": true},
+		"jade_dragon": {"name": "Jade Dragon", "ink": Color(0.1, 0.8, 0.5), "ink2": Color(0.75, 1.0, 0.7), "spark": Color(1.0, 0.9, 0.5), "motif": "jade", "shine": true, "event": "lantern", "passroad": true, "piece": "jade_dragon", "charm": {}, "no_shell": true, "alone": true},
 		"wisp": {"name": "Coldfire Lanterns", "ink": Color(0.35, 0.75, 1.0), "ink2": Color(0.6, 1.0, 0.95), "spark": Color(0.6, 0.9, 1.0), "motif": "wisp", "bazaar": 1500},   # (v553: its own flame-spirits, LookFx.wisp_ring; it was the Fireflies drop aura in blue)
 		"golden_souls": {"name": "Golden Souls", "ink": Color(1.0, 0.6, 0.2), "ink2": Color(1.0, 0.88, 0.5), "spark": Color(1.0, 0.8, 0.45), "motif": "skulls", "bazaar": 1500},   # (v582: a halo of gold skulls, LookFx.skull_halo; it was Phantom's souls in gold. Re-score 2 fix 5: amber soul-flames with ghost tails that gulp a soul on kills; pale cream read as bone skulls)
 		# Crypt Race auras: a comet's tail of teal glints streaming behind the hero, and the Bone
@@ -1461,7 +1475,7 @@ static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h 
 	# horns or a halo made for the old head would hang round it like a loose ring. On a bare
 	# sculpted head the look shrinks to the new head's width; over a hat it stays as it was.)
 	var hold: Node3D = att
-	var fit := 1.0 if hat else HeroSculpt.head_fit(id)
+	var fit := 1.0 if hat or kind == "lion_head" else HeroSculpt.head_fit(id)   # (the lion's head has a seat of its own on each: LanternLooks.HOOD)
 	# (production lookover, Dec 8: on the sculpts' full hair a crown or circlet stood on the
 	# top of the hair with a gap under it; it sits down into the hair now)
 	if not hat and HeroSculpt.on(id) and kind != "mage_hood" and kind != "skull_helm":
@@ -1483,7 +1497,7 @@ static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h 
 			hold.add_child(LegendGrand.starfall_crown(id, y))   # version 315: Legend Vault
 		"emperor_crown":
 			hold.add_child(LegendEmperor.crown(id, y))   # version 316: Legend Vault
-		"storm_halo", "star_circlet", "flame_crown", "skull_helm", "antlers", "phantom_horns", "bone_crown", "moon_crown", "candle_crown", "horns", "halo":
+		"storm_halo", "star_circlet", "flame_crown", "skull_helm", "antlers", "phantom_horns", "bone_crown", "moon_crown", "candle_crown", "lion_head", "horns", "halo":
 			hold.add_child(FeatHeads.make(kind, id, y, hat, style))
 		"mage_hood":
 			var o: Dictionary = style.get("outfit", {})
@@ -1499,7 +1513,7 @@ static func _extra(skel: Skeleton3D, id: String, kind: String, hat: bool, hat_h 
 	# (Version 315: the Legend Vault crowns bring their own caps instead.)
 	# (Version 700: the sculpted heroes have real hair, so a crown sits on the hair and the
 	# cap would only hide it under a grey bowl.)
-	if not hat and id in ["knight", "barbarian"] and not kind in ["skull_helm", "mage_hood", "starfall_crown", "emperor_crown"] and not HeroSculpt.on(id):
+	if not hat and id in ["knight", "barbarian"] and not kind in ["skull_helm", "mage_hood", "starfall_crown", "emperor_crown", "lion_head"] and not HeroSculpt.on(id):
 		var oc: Dictionary = style.get("outfit", {})
 		var col := Color(0.6, 0.63, 0.7) if id == "knight" else Color(0.4, 0.28, 0.19)
 		var pick = oc.get("b" if id == "knight" else "a")
@@ -2092,6 +2106,40 @@ void fragment() {
 			float star = twinkle(q * 6.0, 0.08, 3.0) * (1.0 - cur);
 			al = mix(own_a, aur * 0.55, lit * 0.65);
 			em = aur * lit * 1.15 + vec3(0.9, 0.95, 1.0) * star * 2.2 + own_b * edge * 0.4;
+		} else if (pat == 39) {
+			// Lion Dance (Lantern Night): plum cloth hung with rows of shaggy white fringe, a
+			// gold braid over each, and little gold coins glinting between them.
+			float v = q.y * 2.5;
+			float row = fract(v);
+			float rid = floor(v);
+			float hair = hash3(vec3(floor(ang * 26.0), rid, 3.7));
+			float hang = 0.40 + 0.14 * hair + 0.05 * sin(TIME * 2.4 + ang * 5.0 + rid);
+			float top = 0.80;
+			float fringe = smoothstep(top - hang - 0.04, top - hang, row) * (1.0 - smoothstep(top - 0.02, top, row));
+			float strand = 0.74 + 0.26 * abs(sin(ang * 41.0 + hair * 4.0));
+			float braid = smoothstep(top - 0.01, top + 0.01, row) * (1.0 - smoothstep(top + 0.09, top + 0.11, row));
+			float twist = 0.7 + 0.3 * step(0.5, fract(ang * 9.0 + row * 6.0));
+			vec2 cf = vec2(fract(ang * 1.9 + 0.5 * mod(rid, 2.0)) - 0.5, (row - 0.18) * 1.7);
+			float coin = 1.0 - smoothstep(0.10, 0.13, length(cf));
+			float hole = 1.0 - smoothstep(0.03, 0.045, max(abs(cf.x), abs(cf.y)));
+			vec3 cloth = mix(own_a, own_a * 1.5, 0.5 + 0.5 * sin(ang * 3.0 + v));
+			al = mix(cloth, vec3(0.97, 0.95, 0.98) * strand, fringe);
+			al = mix(al, own_b * twist, max(braid, coin * (1.0 - hole) * (1.0 - fringe)));
+			em = own_b * (braid * 0.25 + coin * (1.0 - fringe) * (0.25 + 0.8 * pow(0.5 + 0.5 * sin(TIME * 1.6 - floor(ang * 1.9) * 1.7), 6.0))) + vec3(1.0, 0.75, 0.85) * edge * 0.18;
+			met = braid * 0.4 + coin * (1.0 - fringe) * 0.6;
+		} else if (pat == 40) {
+			// Jade Dragon (its Pass row): polished jade scales edged in gold, a wave of light
+			// running up them.
+			float rw = floor(q.y * 5.2);
+			vec2 f = vec2(fract(ang * 2.2 + 0.5 * mod(rw, 2.0)) - 0.5, fract(q.y * 5.2));
+			float rr = length(vec2(f.x * 1.05, 1.0 - f.y));
+			float scale = smoothstep(0.62, 0.0, rr);
+			float rim = smoothstep(0.075, 0.03, abs(rr - 0.58));
+			float wave = pow(0.5 + 0.5 * sin(rw * 0.9 - TIME * 2.2 + sin(ang * 2.0)), 5.0);
+			vec3 jade = mix(own_a * 0.65, vec3(0.16, 0.74, 0.5), 0.25 + 0.6 * scale);
+			al = mix(jade, own_b, rim * 0.85);
+			em = vec3(0.1, 0.8, 0.5) * (0.06 + 0.55 * wave * scale) + own_b * rim * (0.12 + 0.35 * wave) + vec3(0.4, 1.0, 0.7) * edge * 0.3;
+			met = rim * 0.7;
 		} else if (pat == 15 || pat == 16) {
 			// The Crypt Race outfits (version 153). Pacesetter: black racing cloth with hot
 			// orange speed streaks shooting back round the hero, and a chevron stripe down the

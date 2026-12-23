@@ -42,9 +42,13 @@ const TRACKS := {
 	# The Starfall Abyss (version 255): the tune on crystal glass with a far-off pan flute,
 	# a celesta, a new-age pad and a French horn, with deep booms and star chimes.
 	"abyss": ["res://audio/music/bc_abyss.ogg", "res://audio/music/bc_abyss_fight.ogg"],
+	# Lantern Night (Dec 2026): the tune on a koto and a bamboo flute over plucked strings,
+	# with a street drum; Ninelink's on a fiddle over a lion dance's drums and cymbals.
+	"lantern": ["res://audio/music/bc_lantern.ogg", "res://audio/music/bc_lantern_fight.ogg"],
+	"dragon": ["res://audio/music/bc_dragon.ogg"],
 }
 ## One track per floor theme, in the order of Floors.THEMES.
-const THEMES := ["crypt", "ice", "ember", "drowned", "grotto", "moon", "frost", "tomb", "mine", "library", "foundry", "abyss"]
+const THEMES := ["crypt", "ice", "ember", "drowned", "grotto", "moon", "frost", "tomb", "mine", "library", "foundry", "abyss", "lantern"]
 const VOLUME_DB := -6.0
 ## Seconds of overlap when one track hands over to the next.
 const FADE := 1.5
@@ -78,7 +82,7 @@ var _fight := 0.0
 ## "dungeon" plays the current floor's track, "boss" the boss theme, "title" the title theme.
 static func play(track: String) -> void:
 	if _instance:
-		_instance._play_list(track if track in ["boss", "title", "tavern", "moon", "queen", "frost", "krampus"] else THEMES[Floors.index(Game.floor_num) % THEMES.size()])
+		_instance._play_list(track if track in ["boss", "title", "tavern", "moon", "queen", "frost", "krampus", "lantern", "dragon"] else THEMES[Floors.index(Game.floor_num) % THEMES.size()])
 
 
 static func set_enabled(on: bool) -> void:

@@ -4869,6 +4869,19 @@ func _build_pause() -> void:
 	_walk_button.pressed.connect(func(): tavern_walk_toggled.emit(not BoneTavern.walk_in))
 	sc.add_child(_centered(_walk_button))
 	_pause_rows.append(sc.get_child(sc.get_child_count() - 1))
+	if Events.can_preview():   # (the test app only: play the coming event before its date)
+		var pb := button("Preview Lantern Night: " + ("On" if Events.previewing != "" else "Off"), 18)
+		pb.custom_minimum_size = Vector2(372, 66)
+		pb.pressed.connect(func():
+			if pb.disabled:
+				return
+			Sfx.play("click")
+			Events.set_preview(Events.previewing == "")
+			pb.text = "Closing. Open the game again!"
+			pb.disabled = true
+			get_tree().create_timer(1.6, true, false, true).timeout.connect(func(): get_tree().quit()))
+		sc.add_child(_centered(pb))
+		_pause_rows.append(sc.get_child(sc.get_child_count() - 1))
 	# Full, Reduced, Off, then back to Full.
 	_shake_button = button("Shake: Full", 18)
 	_shake_button.custom_minimum_size = Vector2(212, 66)
@@ -9509,6 +9522,7 @@ const CARD_KINDS := {
 	"frost": {"frame": Color(0.62, 0.93, 1.0), "face": Color(0.05, 0.15, 0.22)},
 	"moon": {"frame": Color(1.0, 0.36, 0.32), "face": Color(0.22, 0.03, 0.06)},
 	"yule": {"frame": Color(0.55, 1.0, 0.74), "face": Color(0.04, 0.17, 0.11)},
+	"lantern": {"frame": Color(1.0, 0.68, 0.28), "face": Color(0.24, 0.045, 0.06)},
 	"hero": {"frame": Color(1.0, 0.8, 0.3), "face": Color(0.14, 0.1, 0.2)},
 }
 
@@ -11957,6 +11971,10 @@ class KindFrame extends Control:
 						for a in 3:
 							var v := Vector2.from_angle(a * PI / 3.0) * 7.5
 							draw_line(p - v, p + v, Color(0.9, 1.0, 0.95), 2.5, true)
+			"lantern":
+				# a paper lantern hung in each corner
+				for p: Vector2 in [Vector2(13, 15), Vector2(w - 13, 15), Vector2(13, h - 17), Vector2(w - 13, h - 17)]:
+					EventArt.draw_lantern(self, p, 30.0, 0.35)
 			"hero":
 				# gold filigree corners with a gem in the hero's own colour, gems down the sides
 				for c: Vector2 in [Vector2(0, 0), Vector2(w, 0), Vector2(0, h), Vector2(w, h)]:

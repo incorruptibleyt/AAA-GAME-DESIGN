@@ -75,7 +75,37 @@ const FROSTFALL := {
 		"rise_title": "Frostfall has begun!", "rise_text": "The snow is falling into the crypt for 14 days. Krampus comes down with it tonight.",
 		"last_title": "Last day of Frostfall", "last_text": "Spend your Snowflakes and claim the road before the snow stops."},
 }
-const LIST := [BLOOD_MOON, FROSTFALL]
+## Lantern Night (the third big event, for the New Year by the moon: February 6, 2027 falls on
+## its double weekend). Its own crypt (the Lantern Rooftops, Floors.LANTERN), rule (the Dragon
+## Dance), skeletons and boss: Ninelink, a dragon of nine links of bone, broken one by one.
+const LANTERN := {
+	"id": "lantern",
+	"name": "LANTERN NIGHT",
+	"start": "2027-01-29",
+	"days": 14,
+	"theme": 12,   # Floors.LANTERN
+	"boss": "D",
+	"guards": "KL",
+	"color": Color(1.0, 0.6, 0.24),
+	"gold": Color(1.0, 0.82, 0.42),
+	"story": "When the year turns, the dead hang lanterns on the crypt's roofs, and the bone dragon comes to dance.",
+	"chapters": [
+		{"name": "FIRST LANTERNS", "day": 1, "text": "The Lantern Night run opens, and the Dragon Hunt's First Lantern and Red Street.", "tiers": 2},
+		{"name": "THE LONG DANCE", "day": 6, "text": "Fireworks and Dragon Gate open. Double lanterns on New Year's weekend!", "tiers": 4},
+		{"name": "NEW YEAR", "day": 11, "text": "Every lantern is lit. Ninelink at full power.", "tiers": 5},
+	],
+	# Saturday and Sunday, Feb 6-7: the New Year itself.
+	"double": [9, 10],
+	"words": {"shard": "Paper Lantern", "shards": "Paper Lanterns", "unit": "lanterns", "casket": "Red Envelope",
+		"caskets": "Red Envelopes", "hunt": "Dragon Hunt", "foe": "Ninelink", "Foe": "Ninelink",
+		"set": "Lantern Night set", "pass_set": "Jade Dragon set", "rule": "Dragon Dance", "top": "New Year",
+		"music": "dragon", "ruler": "The Last Dance of the Year", "guardian": "Guardian of the Lantern Rooftops",
+		"down": "Break every link!", "over": "The lanterns are out: Lantern Night is over.", "fallen": "Ninelink has fallen!",
+		"kills": "Dragons broken",
+		"rise_title": "Lantern Night has begun!", "rise_text": "Lanterns are lit on the crypt's roofs for 14 days. The bone dragon dances tonight.",
+		"last_title": "Last night of the lanterns", "last_text": "Spend your Paper Lanterns and claim the road before they go out."},
+}
+const LIST := [BLOOD_MOON, FROSTFALL, LANTERN]
 
 ## What event `e` calls a thing (its currency, chests, hunt, boss, set): see "words".
 static func word(key: String, e: Dictionary = {}) -> String:
@@ -98,21 +128,33 @@ static func frost(e: Dictionary = {}) -> bool:
 	return str(e.id) == "frostfall"
 
 
+## Lantern Night (the New Year event).
+static func lantern(e: Dictionary = {}) -> bool:
+	if e.is_empty():
+		e = ev()
+	return str(e.id) == "lantern"
+
+
+## One of three things by whose event it is: the Blood Moon's, Frostfall's or Lantern Night's.
+static func pick(moon: Variant, snow: Variant, lamp: Variant, e: Dictionary = {}) -> Variant:
+	return snow if frost(e) else (lamp if lantern(e) else moon)
+
+
 ## Each event's own road, Pass row, hunt tiers and top hunt prize (version 243).
 static func road(e: Dictionary = {}) -> Array:
-	return FROST_ROAD if frost(e) else ROAD
+	return pick(ROAD, FROST_ROAD, LANTERN_ROAD, e)
 
 
 static func pass_road(e: Dictionary = {}) -> Array:
-	return FROST_PASS_ROAD if frost(e) else PASS_ROAD
+	return pick(PASS_ROAD, FROST_PASS_ROAD, LANTERN_PASS_ROAD, e)
 
 
 static func tiers(e: Dictionary = {}) -> Array:
-	return FROST_TIERS if frost(e) else TIERS
+	return pick(TIERS, FROST_TIERS, LANTERN_TIERS, e)
 
 
 static func top_look(e: Dictionary = {}) -> Array:
-	return ["glow", "whiteout"] if frost(e) else ECLIPSE_LOOK
+	return pick(ECLIPSE_LOOK, ["glow", "whiteout"], ["glow", "new_year"], e)
 
 
 ## Days before the start when the title shows what's coming.
@@ -150,7 +192,8 @@ const TIERS := [
 const ECLIPSE_LOOK := ["glow", "blood_eclipse"]
 ## Blessings never given as the Queen Hunt's starting gifts: they do little or nothing in a
 ## fight with one Queen (coins, hearts, the chain, Moon Surge shards).
-const HUNT_NO_GIFT := ["greed", "magnet", "harvest", "links", "marrow", "shardhunter", "ossuary", "gifthunter"]
+const HUNT_NO_GIFT := ["greed", "magnet", "harvest", "links", "marrow", "shardhunter", "ossuary", "gifthunter",
+		"lead_dance", "long_fuse", "lantern_keeper"]   # (the dance never comes to a boss room)
 
 ## The event road: 30 steps, about 2,400 shards in all (a couple of runs a day for the two
 ## weeks). kind: casket (n Moon Caskets), coins, drop (Bone Drops), lucky (Lucky Starts) or
@@ -249,6 +292,55 @@ const FROST_TIERS := [
 	{"name": "DEEP WINTER", "short": "WINTER", "hp": 0.65, "floor": 5, "gifts": 7, "shards": 80},
 	{"name": "WHITEOUT", "short": "WHITEOUT", "hp": 0.6, "floor": 6, "gifts": 8, "shards": 100},
 ]
+## Lantern Night's road: the same pace and prizes again (the economy stays as reviewed), with Red
+## Envelopes for caskets and its own set (LanternLooks): the Lion Dance outfit, the Dance Lion
+## worn as a hood, the Lantern Light glow and the Dragon Dance aura. Its Pass row is the Jade
+## Dragon set (outfit, glow, aura).
+const LANTERN_ROAD := [
+	{"at": 40, "kind": "casket", "n": 1},
+	{"at": 85, "kind": "coins", "n": 40},
+	{"at": 130, "kind": "casket", "n": 1},
+	{"at": 180, "kind": "drop", "n": 1},
+	{"at": 230, "kind": "casket", "n": 1},
+	{"at": 285, "kind": "coins", "n": 50},
+	{"at": 340, "kind": "lucky", "n": 1},
+	{"at": 400, "kind": "casket", "n": 1},
+	{"at": 460, "kind": "coins", "n": 60},
+	{"at": 525, "kind": "look", "look": ["outfit", "lion_dance"]},
+	{"at": 595, "kind": "casket", "n": 1},
+	{"at": 665, "kind": "drop", "n": 2},
+	{"at": 740, "kind": "coins", "n": 75},
+	{"at": 815, "kind": "casket", "n": 2},
+	{"at": 895, "kind": "lucky", "n": 1},
+	{"at": 975, "kind": "coins", "n": 100},
+	{"at": 1060, "kind": "casket", "n": 1},
+	{"at": 1145, "kind": "look", "look": ["head", "lion_head"]},
+	{"at": 1235, "kind": "drop", "n": 2},
+	{"at": 1325, "kind": "casket", "n": 2},
+	{"at": 1420, "kind": "coins", "n": 110},
+	{"at": 1520, "kind": "lucky", "n": 2},
+	{"at": 1620, "kind": "casket", "n": 1},
+	{"at": 1725, "kind": "look", "look": ["glow", "lanterns"]},
+	{"at": 1830, "kind": "coins", "n": 125},
+	{"at": 1940, "kind": "drop", "n": 3},
+	{"at": 2050, "kind": "casket", "n": 2},
+	{"at": 2165, "kind": "coins", "n": 150},
+	{"at": 2280, "kind": "casket", "n": 3},
+	{"at": 2400, "kind": "look", "look": ["aura", "paper_dragon"]},
+]
+const LANTERN_PASS_ROAD := [
+	{"at": 525, "kind": "look", "look": ["outfit", "jade_dragon"]},
+	{"at": 1725, "kind": "look", "look": ["glow", "jade_dragon"]},
+	{"at": 2400, "kind": "look", "look": ["aura", "jade_dragon"]},
+]
+## The Dragon Hunt: from tier III up Ninelink learns more (bone_dragon.gd).
+const LANTERN_TIERS := [
+	{"name": "FIRST LANTERN", "short": "FIRST", "hp": 0.75, "floor": 2, "gifts": 4, "shards": 35},
+	{"name": "RED STREET", "short": "STREET", "hp": 0.85, "floor": 3, "gifts": 5, "shards": 50},
+	{"name": "FIREWORKS", "short": "SPARKS", "hp": 0.8, "floor": 4, "gifts": 6, "shards": 65},
+	{"name": "DRAGON GATE", "short": "GATE", "hp": 0.65, "floor": 5, "gifts": 7, "shards": 80},
+	{"name": "NEW YEAR", "short": "NEW YEAR", "hp": 0.6, "floor": 6, "gifts": 8, "shards": 100},
+]
 
 
 static func pass_claimed(cfg: ConfigFile, i: int, e: Dictionary = {}) -> bool:
@@ -293,10 +385,36 @@ const CASKETS := [
 ## Every casket earned is kept (version 140; before, any past 20 were lost).
 const MAX_CASKETS := 999
 
+## Dec 23 2026: the test app (the APK, export feature "testapk"; never the Play build) can play an
+## event before its date: Settings > Preview writes its id to a file, read once as the game opens.
+## Its progress is kept apart, so the real event starts from nothing there too.
+const PREVIEW_ID := "lantern"
+const PREVIEW_FILE := "user://preview_event.txt"
+static var previewing := _preview()
+
+
 ## Lab and robot: play this day (0 = the real date) of the event with this id (`eday=N`
 ## and `eid=ID`); every other event is then far off.
-static var forced_day := int(_arg("eday=", "0"))
-static var forced_id := _arg("eid=", "blood_moon")
+static var forced_day := int(_arg("eday=", "9" if previewing != "" else "0"))
+static var forced_id := _arg("eid=", previewing if previewing != "" else "blood_moon")
+
+static func can_preview() -> bool:
+	return OS.has_feature("testapk") or "testapk" in OS.get_cmdline_user_args()
+
+
+static func _preview() -> String:
+	if not can_preview() or not FileAccess.file_exists(PREVIEW_FILE):
+		return ""
+	return PREVIEW_ID
+
+
+static func set_preview(on: bool) -> void:
+	if not on:
+		DirAccess.remove_absolute(PREVIEW_FILE)
+		return
+	var f := FileAccess.open(PREVIEW_FILE, FileAccess.WRITE)
+	if f != null:
+		f.store_string(PREVIEW_ID)
 
 
 ## Version 243: read straight from the command line too, so screens built before the robot
@@ -433,7 +551,7 @@ static func boosted(n: int, owned: bool, e: Dictionary = {}) -> int:
 static func section(e: Dictionary = {}) -> String:
 	if e.is_empty():
 		e = ev()
-	return "event_" + str(e.id)
+	return "event_" + str(e.id) + ("_preview" if previewing == str(e.id) else "")
 
 
 static func shards(cfg: ConfigFile, e: Dictionary = {}) -> int:

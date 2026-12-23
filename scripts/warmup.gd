@@ -486,6 +486,35 @@ static func run(core := false, from := 0) -> bool:
 	if not core: steps.append(func():
 		Forgemaster.warm(holder, spots[23] + Vector3(0, 0, 0.6)))
 
+	# Lantern Night, last, and only while it runs (other weeks every phone would wait for looks
+	# it never sees): its two skeletons, the dragon, the paper lanterns and their halos, the
+	# incense smoke, the city below and a rocket's streak. The short warm-up draws them too, since
+	# the phone may have drawn everything else for this build before the event began.
+	if Events.active() and Events.lantern() and not Game.first_run_pending():
+		steps.append(func():
+			for i in 2:
+				var e := Enemy.create(["c", "R"][i], holder, spots[22 + i])
+				e._spawn_timer = 0.0
+				if e._bar:
+					e._bar.reveal()
+				if e.visual:
+					e.visual.set_thin(1)
+				foes.append(e))
+		steps.append(func():
+			var d := DragonShow.new()
+			holder.add_child(d)
+			d.scale = Vector3.ONE * 0.4
+			d.position = spots[24]
+			LanternDress.put(holder, "SmallLantern", spots[25] + Vector3.UP)
+			LanternDress.put(holder, "Pillar", spots[26])
+			LanternDress._halos(holder, [spots[25] + Vector3.UP] as Array[Vector3])
+			U.floor_quad(holder, Vector2(1, 1), LanternDress._city(), spots[27] + Vector3(0, 0.05, 0))
+			var smoke := U.floor_quad(holder, Vector2(1, 1), LanternDress._smoke(), spots[28] + Vector3(0, 1.0, 0))
+			smoke.rotation = Vector3.ZERO
+			var s := Firework.streak(Firework.COLS[0])
+			holder.add_child(s)
+			s.position = spots[29] + Vector3.UP)
+
 	# Draw each batch for two frames. Frames, not frame_post_draw: that signal never comes
 	# without a screen (robot test runs).
 	if from > 0:

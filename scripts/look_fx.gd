@@ -14,7 +14,7 @@ class_name LookFx
 ## (Version 244, the Frostfall set: snowflakes turning round the ring, the northern lights
 ## hanging off it, and a blizzard whirling round it.)
 const STYLES := {"flow": 0, "flame": 1, "frost": 2, "storm": 3, "stars": 4, "runes": 5, "rays": 6, "beads": 7, "wave": 8, "eclipse": 9, "crown": 10,
-	"snowflake": 11, "aurora": 12, "whirl": 13}
+	"snowflake": 11, "aurora": 12, "whirl": 13, "lantern": 14, "fireworks": 15, "dragon": 16}
 ## Version 397 (visual review of 388, fix 7): the ring itself has a shape of its own, so two
 ## glows are told apart by their outline, not only their colour ("shape" in hero_style.gd,
 ## sent with the style as "flame:star5").
@@ -538,7 +538,7 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		var mk := mark(aura, 0.75 + 0.05 * g, 1.0, g >= 3)
 		mk.position = Vector3(0, 0.034, 0)
 		root.add_child(mk)
-	elif not stage and g >= 3 and not str(aura.get("motif", "")) in ["bonechain", "globe", "gaol"] and not aura.get("sigil", false):
+	elif not stage and g >= 3 and not aura.get("alone", false) and not str(aura.get("motif", "")) in ["bonechain", "globe", "gaol"] and not aura.get("sigil", false):
 		# (re-score 2 fix 4: none for the Gaoler, "barcodes and confetti on the floor where the
 		# danger telegraphs land", or the Crypt King, "a field of forks": their pieces, the
 		# iron key ring and the crown and cape, are enough; their prints still mark a dash)
@@ -557,7 +557,7 @@ static func aura_fx(aura: Dictionary, stage := false) -> Node3D:
 		var w := wave(ink, ink2, (0.6 + 0.1 * g) * (1.0 if stage else 0.35), 2 if g >= 4 else 1, 1.5 if stage else 1.0, 0.6 if stage else 0.9)
 		w.position = Vector3(0, 0.03, 0)
 		root.add_child(w)
-	if g >= 3 and not snow_globe:
+	if g >= 3 and not snow_globe and not aura.get("alone", false):   # ("alone": Lantern Night's dragons need no lights beside them)
 		var n := 3 if g >= 4 else 2
 		for i in n:
 			root.add_child(orb(ink2 if i % 2 == 0 else ink, 0.82 if stage else 0.95, 0.55 if stage else 1.25, TAU * i / n, 2.1, 0.15 if stage else 0.19))
@@ -1540,6 +1540,81 @@ void fragment() {
 		float zone = step(-0.06, d) * (1.0 - smoothstep(0.28, 0.4, d));
 		extra = zone * clamp(streak * thin * 1.4 + swirl * 0.35 * gust, 0.0, 1.0);
 		ec = mix(col2.rgb, vec3(1.0), streak * thin);
+	} else if (style == 14) {
+		// Lantern Light (Lantern Night): eight paper lanterns hung round the ring, turning with
+		// it, each swinging a little, ribbed, gold-capped, a tassel under it.
+		float n = 8.0;
+		float s = fract(a * n + t * 0.045);
+		float id = floor(a * n + t * 0.045);
+		vec2 f = vec2((s - 0.5) * 6.2831853 / n * r, d - 0.2);
+		float sw = 0.25 * sin(t * 1.8 + id * 1.9);
+		f = vec2(f.x * cos(sw) - f.y * sin(sw), f.x * sin(sw) + f.y * cos(sw)) / 0.1;
+		float body = length(vec2(f.x, f.y * 1.18));
+		float paper = 1.0 - smoothstep(0.9, 1.0, body);
+		float ribs = 0.78 + 0.22 * smoothstep(0.1, 0.35, abs(fract(f.x * 2.2 / max(sqrt(max(1.0 - f.y * f.y * 1.3, 0.05)), 0.2)) - 0.5) * 2.0);
+		float caps = step(abs(f.x), 0.42) * step(0.74, abs(f.y)) * step(abs(f.y), 1.02);
+		float tassel = step(abs(f.x), 0.12) * step(1.0, f.y) * step(f.y, 1.75);
+		float cord = step(abs(f.x), 0.06) * step(-2.0, f.y) * step(f.y, -1.0);
+		float flick = 0.88 + 0.12 * sin(t * 7.0 + id * 2.7);
+		extra = max(max(paper * flick, caps), max(tassel, cord) * 0.85);
+		ec = mix(vec3(1.0, 0.28, 0.1), vec3(1.0, 0.86, 0.5), smoothstep(1.0, 0.1, body)) * ribs;
+		ec = mix(ec, col2.rgb, max(caps, max(tassel, cord)));
+	} else if (style == 15) {
+		// New Year (the Dragon Hunt's prize): fireworks going off one after another round the
+		// ring, each a flower of sparks in a colour of its own that opens, hangs and falls.
+		for (int i = 0; i < 6; i++) {
+			float fi = float(i);
+			float ph = t * 0.42 + fi / 6.0 + 0.13 * fi;
+			float cyc = floor(ph);
+			float u = fract(ph);
+			float where = 6.2831853 * (hash2(vec2(cyc, fi)) * 0.16 + fi / 6.0);
+			vec2 at = vec2(cos(where), sin(where)) * (r0 + 0.17);
+			vec2 f = p - at;
+			f.y -= u * u * 0.05;
+			float fr = length(f);
+			float fa = atan(f.y, f.x + 1e-5);
+			float open = 0.21 * (1.0 - pow(1.0 - min(u * 1.7, 1.0), 3.0));
+			float spokes = pow(abs(cos(fa * 5.0 + cyc)), 14.0);
+			float head = smoothstep(0.035, 0.0, abs(fr - open)) * spokes;
+			float tail = step(fr, open) * smoothstep(open - 0.13, open, fr) * spokes * 0.7;
+			float inner = smoothstep(0.025, 0.0, abs(fr - open * 0.55)) * pow(abs(cos(fa * 4.0 - cyc)), 18.0);
+			float fade = (1.0 - smoothstep(0.55, 1.0, u)) * smoothstep(0.0, 0.05, u);
+			float pop = smoothstep(0.09, 0.0, fr) * (1.0 - smoothstep(0.0, 0.18, u));
+			float e = clamp((head * 1.6 + tail + inner) * fade + pop, 0.0, 1.0);
+			float h = fract(hash2(vec2(cyc, fi + 9.0)) * 3.0);
+			vec3 fc = h < 0.34 ? col.rgb : (h < 0.67 ? col2.rgb : vec3(0.45, 0.95, 1.0));
+			ec = mix(ec, mix(fc, vec3(1.0), pop * 0.8 + head * 0.35), e / max(extra + e, 0.001));
+			extra = max(extra, e);
+		}
+	} else if (style == 16) {
+		// Jade Dragon: a dragon of light swimming round the ring after its pearl, seen from
+		// above: a long horned head, whiskers, scales, fins down both sides of its back.
+		float lead = fract(-a - t * 0.075);
+		float back = lead * 6.2831853 * r0;   // how far behind the pearl, along the ring
+		float along = back - 0.13;            // from the tip of the snout
+		float y = d - 0.19 - 0.04 * sin(back * 8.0 - t * 5.0) * smoothstep(0.25, 0.8, back);
+		float ay = abs(y);
+		float len = 2.35;
+		float th = 0.062 * smoothstep(len, len * 0.35, along) * smoothstep(0.2, 0.34, along) + 0.0001;
+		float body = step(0.22, along) * step(along, len) * (1.0 - smoothstep(th * 0.8, th, ay));
+		float scales = 0.5 + 0.5 * smoothstep(0.15, 0.5, abs(fract(along * 13.0 - ay * 5.0) - 0.5) * 2.0);
+		float saw = 0.05 * (1.0 - fract(along * 9.0)) * smoothstep(len, len * 0.5, along);
+		float fin = step(0.34, along) * step(along, len * 0.9) * step(th, ay) * (1.0 - smoothstep(saw - 0.012, saw, ay - th));
+		float skull = 1.0 - smoothstep(0.94, 1.0, length(vec2(along - 0.21, y) / vec2(0.115, 0.098)));
+		float snout = 1.0 - smoothstep(0.94, 1.0, length(vec2(along - 0.095, y) / vec2(0.1, 0.062)));
+		vec2 hn = vec2(along - 0.24, ay - 0.05);
+		float horns = smoothstep(0.022, 0.01, abs(hn.y - hn.x * 0.5 - 0.02 * sin(hn.x * 20.0))) * step(0.0, hn.x) * step(hn.x, 0.2);
+		float eye = 1.0 - smoothstep(0.014, 0.022, length(vec2(along - 0.17, ay - 0.05)));
+		float whisk = smoothstep(0.016, 0.006, abs(ay - 0.05 - 0.55 * (along - 0.02) * (1.0 - along * 1.6))) * step(0.02, along) * step(along, 0.24);
+		float pd = length(vec2(back - 0.055, d - 0.19));
+		float pearl = 1.0 - smoothstep(0.05, 0.06, pd);
+		float glow = exp(-pd * 20.0);
+		float beast = max(body, max(skull, snout));
+		extra = clamp(max(max(beast, fin), max(max(horns, whisk), max(pearl, glow * 0.6))), 0.0, 1.0);
+		ec = mix(col.rgb * 0.45, col.rgb * 1.15, scales * smoothstep(1.0, 0.2, ay / th));
+		ec = mix(ec, mix(col.rgb, vec3(0.75, 1.0, 0.8), smoothstep(0.08, 0.0, ay)), max(skull, snout));
+		ec = mix(ec, col2.rgb, max(fin * (1.0 - beast), max(horns, whisk) * (1.0 - snout)));
+		ec = mix(ec, vec3(1.0, 0.97, 0.8), max(max(pearl, glow * (1.0 - beast)), eye));
 	} else {
 		// Runes: a ring of marks turning the other way inside a thin outer line.
 		float seg = fract(a * 14.0 + t * 0.05);

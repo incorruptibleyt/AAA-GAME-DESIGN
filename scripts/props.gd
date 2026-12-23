@@ -106,6 +106,8 @@ static func dress(room: Room, layout: Array) -> void:
 					var n := _place(room, Vector3(side * (Room.HALF_W - 0.02), 0, z), false)
 					n.rotation.y = 0.0 if side < 0 else PI
 					_add_wall_gears(n)
+				"roof":
+					LanternDress.wall_piece(room, side, z)
 				"dial":
 					# A brass sun hung on the wall.
 					var n := _place(room, Vector3(side * (Room.HALF_W - 0.02), 0, z), false)
@@ -117,6 +119,8 @@ static func dress(room: Room, layout: Array) -> void:
 					n.rotation.y = 0.0 if side < 0 else PI
 					_no_shadow(_mesh(n, _great_chain()))
 	_dress_kit(room, layout, "moon" if moon else kind)
+	if kind == "roof":
+		LanternDress.sides(room, layout)
 	_scatter(room, layout, kind)
 	_middle(room, layout, kind)
 	dress_gallery(room, "moon" if moon else kind)
@@ -173,6 +177,8 @@ static func dress(room: Room, layout: Array) -> void:
 				n.rotation.y = -PI / 2
 				_add_piston(n)
 				room._add_obstacle(Vector3(x * 1.2, 0, -Room.HALF_L + 0.3), 0.45)
+			"roof":
+				LanternDress.far_piece(room, x)
 			"dial":
 				# A sun standard either side of the door, a pool of its light at its foot.
 				var n := _place(room, Vector3(x * 1.2, 0, -Room.HALF_L + 0.02), false)
@@ -192,6 +198,8 @@ static func dress(room: Room, layout: Array) -> void:
 ## One corner's own piece (see dress), for the place `kind`.
 static func _corner(room: Room, n: Node3D, p: Vector3, kind: String) -> void:
 	match kind:
+		"roof":
+			LanternDress.corner(n, p)
 		"bone":
 			_mesh(n, _skull_pile(true))
 			var candle := Art.get_model("candle_triple")
@@ -523,6 +531,9 @@ static func _middle_piece(room: Room, p: Vector3, kind: String, rng: RandomNumbe
 	var k := 0.5
 	var pool := Color(0, 0, 0, 0)
 	match kind:
+		"roof":
+			LanternDress.rocket_crate(_place(room, p, false), 0.62)
+			return true
 		"bone":
 			mesh = _crypt_bones()
 			k = 1.0
@@ -621,7 +632,7 @@ static func _scatter(room: Room, layout: Array, kind: String) -> void:
 			var p := at + Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
 			var yaw := Basis(Vector3.UP, rng.randf() * TAU)
 			var roll := rng.randf()
-			if roll < 0.5 and kind != "library" and kind != "foundry":   # (no stones on parquet or iron)
+			if roll < 0.5 and kind != "library" and kind != "foundry" and kind != "roof":   # (no stones on parquet or iron)
 				# Pebbles and broken stone.
 				var sz := rng.randf_range(0.08, 0.17)
 				var m := chip if rng.randf() < 0.4 else stone
@@ -668,6 +679,8 @@ static func _scatter_piece(parts: Array, kind: String, p: Vector3, yaw: Basis, r
 			# Shells: little pale fans.
 			var sz := rng.randf_range(0.1, 0.16)
 			parts.append([_cone(0.0, sz, sz * 0.5, 7), _xf(p + Vector3.UP * sz * 0.15, Vector3(1, 0.6, 1.3), yaw), bone])
+		"roof":
+			LanternDress.scrap(parts, p, yaw, rng)
 		"yule":
 			var roll := rng.randf()
 			if roll < 0.5:
@@ -2657,6 +2670,8 @@ static func add_cover(n: Node3D, cell: String) -> bool:
 			n.rotation.y = randf_range(-0.3, 0.3)   # the carved moon towards the camera
 			_mesh(n, _blood_altar())
 		"moon:b": _mesh(n, _moon_lantern())
+		"roof:c", "roof:b":
+			return LanternDress.cover(n, cell)
 		"yule:c":
 			n.rotation.y = randf_range(-0.35, 0.35) + (PI if randf() < 0.5 else 0.0)   # the rider and the curl to one side or the other
 			_mesh(n, _sleigh())

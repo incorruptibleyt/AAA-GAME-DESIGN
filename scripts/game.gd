@@ -112,7 +112,7 @@ var _mastery_hero := ""
 var _env: Environment
 ## Run report: numbers collected during a run so Jesse can paste them back for balancing.
 const KillChainFx := preload("res://scripts/kill_chain.gd")
-const BUILD := "2026-12-19zz"
+const BUILD := "2026-12-20a"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -691,6 +691,8 @@ const MEET_LINES := {
 	"SnowRoller": "SNOW ROLLER: rolls a snowball. Step aside!",
 	"BellRinger": "BELL RINGER: rings out frost. Dash through it!",
 	"GiftThief": "GIFT THIEF: runs off with gifts. Catch it!",
+	"LionDancer": "LION DANCER: leaps on you. Hit it as it poses!",
+	"Rocketeer": "ROCKETEER: its rockets go off when it falls. Step away!",
 }
 var _meet_queue: Array[String] = []
 
@@ -1106,6 +1108,7 @@ func _setup() -> void:
 	add_child(Music.new())
 	add_child(Ambience.new())
 	add_child(Blizzard.new())   # version 243: Frostfall's rule
+	add_child(DragonDance.new())   # Lantern Night's rule
 	var clock := TrustClock.new()   # version 212: Google's time for the event days
 	_clock = clock
 	add_child(clock)
@@ -2853,8 +2856,9 @@ func _tavern_swiped(dir: int) -> void:
 	elif _view_k < 0.95:
 		return
 	elif _tavern_view.begins_with("plaque_"):
-		var i := BoneTavern.TROPHIES.find(_tavern_view.trim_prefix("plaque_")) - dir
-		_tavern_look("plaque_" + BoneTavern.TROPHIES[i] if i >= 0 and i < BoneTavern.TROPHIES.size() else "")
+		var wall := BoneTavern.on_wall(_load_save())
+		var i := wall.find(_tavern_view.trim_prefix("plaque_")) - dir
+		_tavern_look("plaque_" + str(wall[i]) if i >= 0 and i < wall.size() else "")
 	elif BoneTavern.is_close(_tavern_view) or (_tavern_view == "bar") == (dir < 0):
 		_tavern_look("")
 
@@ -2960,7 +2964,7 @@ func _tavern_plaque(k: String) -> void:
 	if f & BoneTavern.FLAG_BEATEN:
 		_room_note(_plaque_note(k, cfg), 3.0)
 	else:
-		_room_note("Empty plaque: beat %s%s. %s" % [title, " on floor %d" % (i + 1) if i < 10 else (" during the Blood Moon" if k == "Q" else " during Frostfall"), BoneTavern.WHISPERS[k]], 4.0)
+		_room_note("Empty plaque: beat %s%s. %s" % [title, " on floor %d" % (i + 1) if i < 10 else {"Q": " during the Blood Moon", "Y": " during Frostfall", "D": " during Lantern Night"}.get(k, ""), BoneTavern.WHISPERS[k]], 4.0)
 	Sfx.play("click")
 
 
@@ -4261,15 +4265,15 @@ func _room_focus() -> Vector3:
 	var boss_z := INF
 	for b in _bosses:
 		if is_instance_valid(b) and not b.dead:
-			boss_z = minf(boss_z, _focus_for(b.global_position.z, (b as Enemy).head_top(), head_min + BOSS_HEAD_GAP))
+			boss_z = minf(boss_z, _focus_for((b as Enemy).cam_spot().z, (b as Enemy).head_top(), head_min + BOSS_HEAD_GAP))
 	if boss_z != INF and not _intro_focus:
 		z = maxf(minf(z, boss_z), minf(z, _focus_for(hz, 0.0, FRAME_BOSS_LOW)))
 		# Version 450 (review of 446, fix 4): a boss nearer the camera than the hero (the Lich
 		# blinked to the near end, the Colossus chasing up the room) keeps its face above the
 		# thumb buttons too: the aim moves toward it, as far as the hero's band below allows.
 		for b in _bosses:
-			if is_instance_valid(b) and not b.dead and b.global_position.z > hz + 1.0:
-				z = maxf(z, _focus_for(b.global_position.z, (b as Enemy).head_top() * 0.85, deck - 0.08))
+			if is_instance_valid(b) and not b.dead and (b as Enemy).cam_spot().z > hz + 1.0:
+				z = maxf(z, _focus_for((b as Enemy).cam_spot().z, (b as Enemy).head_top() * 0.85, deck - 0.08))
 	# 4. the hero's band, last
 	var z_low := _focus_for(hz, 0.0, feet_low)   # (a smaller aim puts the hero lower on the screen)
 	var z_high := minf(_focus_for(hz, 0.0, FRAME_HIGH), _focus_for(hz, HERO_HEAD, head_min))
@@ -4296,7 +4300,7 @@ func _room_focus() -> Vector3:
 		# lean toward the boss's middle (60% of the way, held 2 m from the hero, left a big boss
 		# at the far wall half off the screen); the pull solver then steps back until both fit.
 		var hx := hero.global_position.x
-		var bx := near_boss.global_position.x
+		var bx := near_boss.cam_spot().x
 		var rb := maxf(maxf(0.9, near_boss.radius * 1.1), near_boss.frame_half)
 		var mid := (minf(hx - 1.0, bx - rb) + maxf(hx + 1.0, bx + rb)) * 0.5
 		x = lerpf(x, mid, k)
@@ -5350,7 +5354,7 @@ func _on_play_pressed() -> void:
 ## The title's music: the Blood Moon's while the event is on.
 func title_track() -> String:
 	if Floors.lobby:
-		return "frost" if Events.frost() else "moon"
+		return Events.pick("moon", "frost", "lantern")
 	# (Bone Tavern step 3: the title is the tavern, so its band plays; not under the first
 	# launch's film or a lab run without the room)
 	return "tavern" if not first_run_pending() and not "notavern" in OS.get_cmdline_user_args() else "title"
@@ -5655,6 +5659,8 @@ func _mode_banner() -> void:
 	elif event == "run":
 		if Floors.frostfall():
 			hud.tip("FROSTFALL  ·  %s\nKill in a Blizzard for bonus snowflakes!" % str(Events.chapter_info().name), 5.5, 1.8)
+		elif Floors.lantern():
+			hud.tip("LANTERN NIGHT  ·  %s\nFight beside the dancing dragon for bonus lanterns!" % str(Events.chapter_info().name), 5.5, 1.8)
 		else:
 			hud.tip("BLOOD MOON  ·  %s\nKill in a Moon Surge for bonus shards!" % str(Events.chapter_info().name), 5.0, 1.8)
 	elif event == "hunt":
@@ -8237,10 +8243,11 @@ func on_enemy_died(e: Enemy) -> void:
 		_add_shards(GiftThief.SHARDS)   # its sack of stolen gifts (Frostfall)
 		EventArt.shard_pop(e.global_position + Vector3(0, 1.2, 0), GiftThief.SHARDS)
 	if event != "" and not e.is_boss:
-		var in_surge := surge > 0.5 or Blizzard.blowing()   # v243: a Blizzard pays like a Surge
+		# (v243: a Blizzard pays like a Surge; Lantern Night's dance pays for kills beside it)
+		var in_surge := surge > 0.5 or Blizzard.blowing() or DragonDance.beside(e.global_position)
 		var n := (Events.ELITE_SHARDS if e.elite else 0) + (Events.SURGE_SHARDS if in_surge else 0)
-		if in_surge and hero and (hero.perks.has("shardhunter") or hero.perks.has("gifthunter")):
-			n += int(Upgrades.num("shardhunter"))   # Shard Hunter, Gift Hunter (Frostfall)
+		if in_surge and hero and (hero.perks.has("shardhunter") or hero.perks.has("gifthunter") or hero.perks.has("lantern_keeper")):
+			n += int(Upgrades.num("shardhunter"))   # Shard Hunter, Gift Hunter (Frostfall), Lantern Keeper
 		if in_surge and hero and hero.perks.has("eclipse_heart") and not hero.dead:
 			hero.heal(1.0)   # Eclipse Heart
 		if n > 0:

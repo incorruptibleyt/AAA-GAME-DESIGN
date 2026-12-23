@@ -23,8 +23,8 @@ const HALF_W := 6.2     # the side walls
 const FRONT := 10.0
 const HIGH := 7.8       # the walls (the title camera stands about 7 m up: there is no ceiling over it)
 
-## The trophy wall: every boss in the order the crypt meets them, then the two event bosses.
-const TROPHIES := ["K", "L", "C", "S", "P", "T", "M", "B", "F", "A", "Q", "Y"]
+## The trophy wall: every boss in the order the crypt meets them, then the event bosses.
+const TROPHIES := ["K", "L", "C", "S", "P", "T", "M", "B", "F", "A", "Q", "Y", "D"]
 const SECTION := "trophies"
 const FLAG_BEATEN := 1
 const FLAG_CLEAN := 2   # beaten without taking a hit in the fight
@@ -103,6 +103,15 @@ var _seed := 0.0
 ## The trophy flags for boss `kind` (FLAG_*), 0 if never beaten.
 static func flags(cfg: ConfigFile, kind: String) -> int:
 	return int(cfg.get_value(SECTION, kind, 0))
+
+
+## The trophies this save's wall has a place for: Ninelink's only while Lantern Night is on, and
+## for good once it is won.
+static func on_wall(cfg: ConfigFile) -> Array:
+	var out: Array = TROPHIES.duplicate()
+	if flags(cfg, "D") == 0 and str(Events.current().get("id", "")) != "lantern":
+		out.erase("D")
+	return out
 
 
 ## A boss beaten: its trophy (and the gold or Heroic touch, kept once earned). True the first
@@ -1135,22 +1144,28 @@ func _table(at: Vector3, stools := [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, -0.
 # ---------------------------------------------------------------- the trophy wall
 
 ## Two rows of six across the wall over the doors and the fire, on a great oak board: the floor
-## bosses in the order the crypt meets them, then the two event bosses.
+## bosses in the order the crypt meets them, then the event bosses (seven in the lower row, a
+## little smaller, when Ninelink has its place).
 func _trophy_wall(cfg: ConfigFile, fresh: Array) -> void:
 	var z := BACK + CHIMNEY_DEEP
 	_box(Vector3(5.5, 2.0, 0.06), Vector3(0, 3.0, z + 0.03), _mat("panel"))
 	_box(Vector3(5.7, 0.14, 0.12), Vector3(0, 4.0, z + 0.06), _mat("beam"))
 	_box(Vector3(5.7, 0.14, 0.12), Vector3(0, 2.0, z + 0.06), _mat("beam"))
 	var goals := 0   # (only the next three empty places ask "?"; twelve looked unfinished)
-	for i in TROPHIES.size():
-		var k: String = TROPHIES[i]
-		var row := i / 6
-		var col := i % 6
+	var wall := on_wall(cfg)
+	for i in wall.size():
+		var k: String = wall[i]
+		var row := mini(i / 6, 1)
+		var col := i - row * 6
+		var many := row == 1 and wall.size() > 12
 		var f := flags(cfg, k)
 		var goal := f & FLAG_BEATEN == 0 and goals < 3
 		if goal:
 			goals += 1
-		var p := _plaque(k, f, str(cfg.get_value(SECTION, "by_" + k, "")), Vector3(-2.2 + col * 0.88, 3.48 - row * 0.94, z + 0.07), k in fresh, goal)
+		var p := _plaque(k, f, str(cfg.get_value(SECTION, "by_" + k, "")), Vector3(-2.31 + col * 0.77 if many else -2.2 + col * 0.88, 3.48 - row * 0.94, z + 0.07), k in fresh, goal)
+		if many:
+			p.scale = Vector3.ONE * 0.87
+			p.set_meta("size", 0.87)
 		_plaques[k] = p
 	# (five critics: "one flat orange light", "picture lamps over the wall"): two brass hooded
 	# lamps on the top beam pour warm pools down over the shields; the gaps between stay dim
@@ -1345,7 +1360,18 @@ var _carved_mat: StandardMaterial3D
 ## sheet, 19zp; the bosses' own bodies, squeezed to a head, were small and brought about 5 MB
 ## of pictures each), as big as the shield and `top` allow. Not beaten yet: carved in its wood.
 func _head(holder: Node3D, kind: String, top: float, beaten: bool) -> void:
-	_piece(holder, "heads", "head_" + kind, _head_mat if beaten else _carved_mat)
+	if kind == "D":   # (Ninelink's relief is with the rest of Lantern Night's own pieces)
+		var d := MeshInstance3D.new()
+		d.mesh = LanternDress.part("head_D", "trophy")
+		var dm := LanternDress.sheet(false, "trophy").duplicate() as StandardMaterial3D
+		if not beaten:
+			dm = _carved_mat.duplicate()
+			dm.normal_texture = LanternDress.sheet(false, "trophy").normal_texture
+		d.material_override = dm
+		d.set_meta("batch", true)
+		holder.add_child(d)
+	else:
+		_piece(holder, "heads", "head_" + kind, _head_mat if beaten else _carved_mat)
 	var mi := holder.get_child(holder.get_child_count() - 1) as MeshInstance3D
 	if mi == null:
 		return
@@ -1665,7 +1691,7 @@ func _close_pose(side: String, aspect: float) -> Transform3D:
 			var eye := c + Vector3(0, 3.0, 2.9)
 			return global_transform * Transform3D(Basis.looking_at(c + Vector3(0, 0.1, 0) - eye, Vector3.UP), eye)
 		_:
-			at = plaque_place(side.trim_prefix("plaque_")) + Vector3(0, -0.06, 0)
+			at = plaque_place(side.trim_prefix("plaque_")) + Vector3(0, -0.15, 0)   # (its name stays over the note)
 			size = Vector2(1.12, 1.2)
 			dir = Vector3(0.0, -0.1, 1.0)
 	var tv := tan(deg_to_rad(VIEW_FOV * 0.5))
@@ -2770,6 +2796,7 @@ const WHISPERS := {
 	"A": "Inside the star shape is safe. Its lines are not.",
 	"Q": "In the dark, break all her shades and she falls stunned.",
 	"Y": "Get out of the ring before his chain spins.",
+	"D": "Break it link by link. Each lost link makes it faster, and shorter.",
 }
 const SKULL_AT := Vector3(0, 1.69, BACK + 0.52)
 const SKULL_EYE := Vector3(0.046, 0.036, 0.135)   # (from SKULL_AT, either side)
@@ -3297,8 +3324,9 @@ func poke_plaque(k: String) -> void:
 	if p == null:
 		return
 	var tw := p.create_tween()
-	tw.tween_property(p, "scale", Vector3.ONE * 1.22, 0.09).set_ease(Tween.EASE_OUT)
-	tw.tween_property(p, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	var size := Vector3.ONE * float(p.get_meta("size", 1.0))
+	tw.tween_property(p, "scale", size * 1.22, 0.09).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "scale", size, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.82, 0.5)
 	l.light_energy = 3.0
@@ -3321,10 +3349,12 @@ func poke_plaque(k: String) -> void:
 	_picked.remove_meta("batch")
 	_picked.position.z = 0.0   # (in front of the wall board, behind the shield)
 	var gt := _picked.create_tween()
-	gt.tween_property(m, "albedo_color:a", 0.95, 0.12)
+	# (right up at it the glow filled the wall: a flat yellow board behind the shield)
+	var most := 0.95 if looking == "" else 0.28
+	gt.tween_property(m, "albedo_color:a", most, 0.12)
 	for i in 3:
-		gt.tween_property(m, "albedo_color:a", 0.55, 0.45).set_trans(Tween.TRANS_SINE)
-		gt.tween_property(m, "albedo_color:a", 0.95, 0.45).set_trans(Tween.TRANS_SINE)
+		gt.tween_property(m, "albedo_color:a", most * 0.58, 0.45).set_trans(Tween.TRANS_SINE)
+		gt.tween_property(m, "albedo_color:a", most, 0.45).set_trans(Tween.TRANS_SINE)
 	gt.tween_property(m, "albedo_color:a", 0.0, 0.4)
 	gt.tween_callback(_picked.queue_free)
 

@@ -155,6 +155,10 @@ func _draw() -> void:
 		"furs": _mitten()
 		"gifthunter": _gift()
 		"winters_heart": _ice_heart()
+		"lead_dance": _dance_dragon()
+		"long_fuse": _crackers()
+		"lantern_keeper": EventArt.draw_lantern(self, _v(Vector2(0, -1)), 40.0 * _k, 0.8)
+		"new_year_fire": _rockets()
 		"door_shrine": _shrine()
 		"door_champion": _crown()
 		"door_dark": _lantern()
@@ -195,6 +199,7 @@ func _draw() -> void:
 				"bone": _bone()
 				"moon": _crescent()
 				"yule": _snowflake()
+				"lantern": EventArt.draw_lantern(self, _v(Vector2(0, -1)), 40.0 * _k, 0.8)
 
 
 # ---------------------------------------------------------------- drawing helpers
@@ -823,6 +828,69 @@ func _gift() -> void:
 	_oval(Vector2(-6, -14), 6.0, 3.5, -0.4, 3.0, gold)
 	_oval(Vector2(6, -14), 6.0, 3.5, 0.4, 3.0, gold)
 	_dot(Vector2(0, -12), 3.0, gold)
+
+
+func _dance_dragon() -> void:
+	# Lead the Dance: the paper dragon winding along on its poles.
+	var pole := Color(0.5, 0.3, 0.16)
+	var red := Color(0.95, 0.24, 0.16)
+	var gold := Color(1.0, 0.82, 0.36)
+	var back := []
+	for i in 13:
+		back.append(Vector2(-19.0 + i * 2.5, -3.0 + 5.5 * sin(i * 0.72)))
+	for i: int in [1, 6, 10]:
+		_ln(back[i], back[i] + Vector2(-1.5, 17), 2.2, pole)
+	for i in 12:
+		_ln(back[i], back[i + 1], 9.0, red)
+	for i in 6:
+		_dot(back[i * 2 + 1], 2.4, gold)
+	var h := Vector2(13, -6)
+	for a in 5:   # its mane
+		_poly([h + Vector2(-1, -6).rotated(-a * 0.55), h + Vector2(-13, -3).rotated(0.5 - a * 0.42), h + Vector2(-1, 6).rotated(-a * 0.2)], gold)
+	_dot(h, 7.0, red)
+	_poly([h + Vector2(2, -4), h + Vector2(10, -2), h + Vector2(10, 1), h + Vector2(3, 2)], red)
+	_poly([h + Vector2(2, 4), h + Vector2(9, 5), h + Vector2(3, 7)], gold)
+	_dot(h + Vector2(2, -4), 2.6, Color.WHITE)
+	_dot(h + Vector2(2.8, -4), 1.3, Color(0.1, 0.03, 0.05))
+
+
+func _crackers() -> void:
+	# Long Fuse: a string of firecrackers, its long fuse burning.
+	var red := Color(0.92, 0.2, 0.16)
+	var gold := Color(1.0, 0.82, 0.36)
+	_ln(Vector2(-6, -8), Vector2(-6, 19), 2.0, Color(0.75, 0.6, 0.4))
+	for i in 3:
+		for side: float in [-1.0, 1.0]:
+			var p := Vector2(-6, -4 + i * 9)
+			var q := p + Vector2(side * 10, 5)
+			_ln(p, q, 6.0, red)
+			_ln(p.lerp(q, 0.78), q, 6.4, gold)
+	var was := Vector2(-6, -8)
+	for i in range(1, 9):   # the fuse, curling up to its spark
+		var t := i / 8.0
+		var at := Vector2(-6 + t * 18, -8 - 9.0 * sin(t * 2.6))
+		_ln(was, at, 2.0, Color(0.85, 0.7, 0.5))
+		was = at
+	for i in 8:
+		var d := Vector2.from_angle(TAU * i / 8.0) * (8.0 if i % 2 == 0 else 5.0)
+		_ln(was, was + d, 2.0, gold)
+	_dot(was, 3.0, Color.WHITE)
+
+
+func _rockets() -> void:
+	# New Year's Fire: three rockets climbing, a flower of sparks over them.
+	var cols := [Color(0.95, 0.26, 0.2), Color(1.0, 0.8, 0.32), Color(0.35, 0.9, 0.7)]
+	for i in 10:
+		var d := Vector2.from_angle(TAU * i / 10.0)
+		_ln(Vector2(0, -11) + d * 4.0, Vector2(0, -11) + d * (10.0 if i % 2 == 0 else 7.0), 2.0, cols[i % 3])
+	for i in 3:
+		var x := (i - 1) * 12.0
+		var y := 6.0 + absf(i - 1) * 3.0
+		var tilt := (i - 1) * 0.35
+		var at := func(p: Vector2) -> Vector2: return Vector2(x, y) + p.rotated(tilt)
+		_ln(at.call(Vector2(0, 2)), at.call(Vector2(0, 13)), 1.8, Color(0.75, 0.6, 0.4))
+		_ln(at.call(Vector2(0, -5)), at.call(Vector2(0, 5)), 7.0, cols[i])
+		_poly([at.call(Vector2(-5, -5)), at.call(Vector2(5, -5)), at.call(Vector2(0, -12))], cols[i].lightened(0.35))
 
 
 func _ice_heart() -> void:

@@ -88,6 +88,13 @@ var _tier := 0
 var gift := false
 var _bone_body: Node3D
 var _lid_bone: Node3D
+## Lantern Night's Red Envelope (casket_look): a stuffed envelope (sculpted, packet.glb) in
+## place of the bone chest. Its gold cords snap where the chains would, and its flap swings
+## back on the chest's own hinge.
+var packet := false
+var _packet_body: Node3D
+var _packet_flap: Node3D
+var _cords: Array = []              # as _ribbons: each cord's front and back half
 var _gift_body: Node3D
 var _gift_lid: Node3D
 var _walls: Array[Node3D] = []      # front, right, left, back (each hinged at its foot)
@@ -1307,19 +1314,54 @@ func casket_look(on: bool) -> void:
 	# Version 245: the Frost Gift is a wrapped present, not the chest (the hand inside is
 	# still the frosted marble above).
 	gift = on and Events.frost()
-	_bone_body.visible = not gift
-	_lid_bone.visible = not gift
+	packet = on and Events.lantern()
+	if packet:
+		_packet_build()
+	_bone_body.visible = not _wrapped()
+	_lid_bone.visible = not _wrapped()
 	_gift_body.visible = gift
 	_gift_lid.visible = gift
-	_links.visible = not gift
+	if _packet_body:
+		_packet_body.visible = packet
+		_packet_flap.visible = packet
+		for r: Dictionary in _cords:
+			(r.mi as Node3D).visible = packet
+	_links.visible = not _wrapped()
 	for l in _locks:
-		l.visible = not gift
+		l.visible = not _wrapped()
 	for c in _cracks:
-		c.position.z = -0.045 if gift else 0.0   # (the paper's front is behind the ribs')
+		c.position.z = -0.045 if _wrapped() else 0.0   # (the paper's front is behind the ribs')
+	_seam_mi.scale = Vector3(0.9, 1.0, 0.45) if packet else Vector3.ONE   # (inside the envelope's mouth)
 	_chain_mat.metallic = 0.55 if gift else 0.9   # satin, not iron
 	chain_glow = 0.12 if gift else 1.0
 	_chain_mat.roughness = 0.36 if gift else 0.32
 	_dust_mat.albedo_color = Color(0.85, 0.93, 1.0) if gift else Color(0.5, 0.46, 0.52)   # powder snow
+	if packet:   # (black lacquer and gold round it, a jade light: LanternDress.sheet for the rest)
+		_relic.set_shader_parameter("base", Color(0.2, 0.05, 0.08))
+		_relic.set_shader_parameter("deep", Color(0.06, 0.01, 0.03))
+		_dust_mat.albedo_color = Color(1.0, 0.72, 0.4)
+
+
+## In another wrapping than the bone chest: the Frost Gift or the Red Envelope.
+func _wrapped() -> bool:
+	return gift or packet
+
+
+func _packet_build() -> void:
+	if _packet_body != null:
+		return
+	var skin := LanternDress.sheet(false, "packet")
+	_packet_body = Node3D.new()
+	_root.add_child(_packet_body)
+	_mesh(_packet_body, LanternDress.part("PkBody", "packet"), skin, Vector3.ZERO)
+	_packet_flap = Node3D.new()
+	_lid.add_child(_packet_flap)
+	_mesh(_packet_flap, LanternDress.part("PkFlap", "packet"), skin, Vector3.ZERO)
+	for side in 2:
+		for front in 2:
+			var mi := _mesh(_root, LanternDress.part("PkCordF" if front == 0 else "PkCordB", "packet"), skin, Vector3(-CHAIN_X if side == 0 else CHAIN_X, 0, 0))
+			_cords.append({"mi": mi, "side": side, "home": _root, "home_xf": mi.transform,
+				"out": Vector3(-0.5 if side == 0 else 0.5, 0, 1.0 if front == 0 else -1.0).normalized()})
 
 
 func reset() -> void:
@@ -1340,12 +1382,12 @@ func reset() -> void:
 	for c in _cracks:
 		c.visible = false
 	_ring.visible = false
-	_links.visible = not gift
+	_links.visible = not _wrapped()
 	for i in _link_rest.size():
 		_links.multimesh.set_instance_transform(i, _link_rest[i])
 	for i in _locks.size():
 		_locks[i].transform = _lock_rest[i]
-		_locks[i].visible = not gift
+		_locks[i].visible = not _wrapped()
 	_wrap()
 	_root.rotation = Vector3(0, -0.38, 0)
 	_root.position = Vector3.ZERO
@@ -1378,7 +1420,7 @@ func snap_chain(side: int, silent := false) -> void:
 		return
 	_chain_t[side] = 0.0
 	_jolt = 1.0 if side == 0 else -1.0
-	if gift:
+	if _wrapped():
 		_snap_ribbon(side)
 		if not silent:
 			Sfx.play("chest_snap" if Sfx.has("chest_snap") else "crack", 0.8, 1.3 if side == 0 else 1.42)
@@ -1413,6 +1455,7 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 		# powder snow is thrown out round it.
 		_pile.position.y = -0.5
 		_glow.position.y = 0.3
+	if _wrapped():
 		_dust.restart()
 		_dust.emitting = true
 	_rays.set_shader_parameter("col", col.lightened(0.25))
@@ -1458,11 +1501,16 @@ func _tint(step: int, col: Color, tier: int, delta: float) -> void:
 	# Iron at Common, turning gold as the rarity climbs.
 	var gold := Color(1.0, 0.76, 0.28)
 	_trim.albedo_color = gold if moon else Color(0.3, 0.27, 0.3).lerp(gold, clampf(float(tier) / 4.0, 0.0, 1.0))
-	_runes.set_shader_parameter("col", (Color(0.5, 0.82, 1.0) if gift else Color(1.0, 0.25, 0.2)) if moon and step == 0 else hot)
+	_runes.set_shader_parameter("col", _event_light(Color(0.5, 0.82, 1.0)) if moon and step == 0 else hot)
 	_rune_spin += delta * rune_rate
 	_runes.set_shader_parameter("spin", _rune_spin)
 	_hit = move_toward(_hit, 0.0, delta * 4.5)
 	_jolt = move_toward(_jolt, 0.0, delta * 5.0)
+
+## The light an event's chest waits in: the Blood Moon's red, Frostfall's ice, the lanterns' gold.
+func _event_light(ice: Color) -> Color:
+	return ice if gift else (Color(1.0, 0.72, 0.28) if packet else Color(1.0, 0.25, 0.2))
+
 
 ## How fast the plinth's runes turn (a show speeds them up).
 var rune_rate := 0.12
@@ -1473,7 +1521,7 @@ var light_cap := 1.0
 ## Closed: eyes breathing, a hop now and then.
 func _idle(t: float) -> void:
 	var breathe := 0.55 + 0.45 * sin(t * 2.2)
-	var eye := (Color(0.55, 0.85, 1.0) if gift else Color(1.0, 0.25, 0.2)) if moon else Color(0.62, 0.52, 1.0)
+	var eye := _event_light(Color(0.55, 0.85, 1.0)) if moon else Color(0.62, 0.52, 1.0)
 	_eye_mat.albedo_color = eye.darkened(0.35 * (1.0 - breathe))
 	_gem_mat.albedo_color = eye
 	_gem_mat.emission = eye * (0.4 + 0.3 * breathe)
@@ -1554,7 +1602,7 @@ func _open_glow(col: Color, tier: int, delta: float) -> void:
 		if rs > 3.6:
 			_ring.visible = false
 	for c in _cracks:
-		c.visible = not gift   # (the Frost Gift's front has fallen open)
+		c.visible = not _wrapped()   # (the Frost Gift's front has fallen open)
 
 
 ## Its shadow stays on the plinth, smaller the higher the chest is.
@@ -1622,9 +1670,10 @@ func _place_camera() -> void:
 
 ## Links and padlocks flying, each chain from the moment it snapped.
 func _fly_chains(delta: float) -> void:
-	if gift:
+	if _wrapped():
 		_fly_ribbons(delta)
-		_unwrap()
+		if gift:
+			_unwrap()
 		return
 	if not _links.visible or (_chain_t[0] < 0.0 and _chain_t[1] < 0.0):
 		return
@@ -1660,12 +1709,12 @@ func _fly_chains(delta: float) -> void:
 ## Wraps the Frost Gift up again: its sides stood up, its ribbons back on, its lid on.
 func _wrap() -> void:
 	_rib_t = [-1.0, -1.0]
-	for r: Dictionary in _ribbons:
+	for r: Dictionary in _ribbons + _cords:
 		var mi: Node3D = r.mi
 		if mi.get_parent() != r.home:
 			mi.reparent(r.home, false)
 		mi.transform = r.home_xf
-		mi.visible = true
+		mi.visible = r.has("out") == packet   # (the envelope's cords are its own)
 		r.erase("vel")
 	for w in _walls:
 		w.rotation = Vector3.ZERO
@@ -1674,21 +1723,21 @@ func _wrap() -> void:
 	_pile.position = Vector3.ZERO
 	_glow.position = Vector3(0, TOP_Y + 0.05, 0)
 	for c in _cracks:
-		c.position.z = -0.045 if gift else 0.0
+		c.position.z = -0.045 if _wrapped() else 0.0
 
 
 ## A ribbon (0 across, 1 front to back) snaps: its pieces spring off, spinning.
 func _snap_ribbon(side: int) -> void:
 	_rib_t[side] = 0.0
 	var rng := RandomNumberGenerator.new()
-	for r: Dictionary in _ribbons:
+	for r: Dictionary in (_cords if packet else _ribbons):
 		if int(r.side) != side:
 			continue
 		var mi: Node3D = r.mi
 		mi.reparent(_root, true)
 		r.rest = mi.transform
 		var out := Vector3(mi.position.x, 0, mi.position.z)
-		out = out.normalized() if out.length() > 0.01 else Vector3.BACK
+		out = r.get("out", out.normalized() if out.length() > 0.01 else Vector3.BACK)
 		r.vel = out * rng.randf_range(1.3, 2.3) + Vector3(0, rng.randf_range(1.8, 3.0), 0)
 		r.spin = Vector3(rng.randf_range(-9, 9), rng.randf_range(-9, 9), rng.randf_range(-9, 9))
 
@@ -1697,7 +1746,7 @@ func _fly_ribbons(delta: float) -> void:
 	for side in 2:
 		if _rib_t[side] >= 0.0:
 			_rib_t[side] += delta
-	for r: Dictionary in _ribbons:
+	for r: Dictionary in (_cords if packet else _ribbons):
 		var tt: float = _rib_t[int(r.side)]
 		if tt < 0.0 or not r.has("vel"):
 			continue

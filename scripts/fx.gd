@@ -252,9 +252,9 @@ static func glow_trail(style: String, col: Color, col2: Variant, tier := 0, run 
 	var p := sparkle_trail(col)
 	p.name = "GlowTrail"
 	var shape := "glint"
-	if kind in ["flame", "storm", "wave"]:
+	if kind in ["flame", "storm", "wave", "lantern"]:
 		shape = "dot"
-	elif kind in ["frost", "snowflake", "whirl"]:
+	elif kind in ["frost", "snowflake", "whirl", "dragon"]:
 		shape = "shard"
 	p.mesh = _shaped(shape)
 	var big := (1.0 + 0.18 * tier) * (1.5 if run else 1.0)
@@ -267,8 +267,17 @@ static func glow_trail(style: String, col: Color, col2: Variant, tier := 0, run 
 	p.position = Vector3(0, 0.08, 0)
 	p.direction = Vector3.UP
 	match kind:
-		"flame":
-			# Ember: sparks flicked up off the ring and dropping back.
+		"lantern":
+			# Lantern Light: warm sparks floating up slowly, as from a candle.
+			p.lifetime = 1.6
+			p.spread = 14.0
+			p.initial_velocity_min = 0.5
+			p.initial_velocity_max = 0.85
+			p.gravity = Vector3.ZERO
+			p.scale_amount_min = 0.09 * big
+			p.scale_amount_max = 0.17 * big
+		"flame", "fireworks":
+			# Ember (and the New Year's fireworks): sparks flicked up off the ring and dropping back.
 			p.lifetime = 0.75
 			p.spread = 30.0
 			p.initial_velocity_min = 1.3
@@ -286,15 +295,15 @@ static func glow_trail(style: String, col: Color, col2: Variant, tier := 0, run 
 			p.scale_amount_min = 0.22 * big
 			p.scale_amount_max = 0.4 * big
 			p.position = Vector3(0, 0.55, 0)
-		"frost", "snowflake", "whirl":
-			# Frost, Snowbound, Whiteout: ice shards whirling up round the hero.
+		"frost", "snowflake", "whirl", "dragon":
+			# Jade Dragon's scales of light too. Frost, Snowbound, Whiteout: ice shards whirling up round the hero.
 			p.lifetime = 1.3
 			p.spread = 10.0
 			p.initial_velocity_min = 0.5
 			p.initial_velocity_max = 0.9
 			p.gravity = Vector3.ZERO
-			p.tangential_accel_min = 1.4 if kind == "whirl" else 0.6
-			p.tangential_accel_max = 2.2 if kind == "whirl" else 1.0
+			p.tangential_accel_min = 1.4 if kind in ["whirl", "dragon"] else 0.6
+			p.tangential_accel_max = 2.2 if kind in ["whirl", "dragon"] else 1.0
 			p.angular_velocity_min = -180.0
 			p.angular_velocity_max = 180.0
 			p.scale_amount_min = 0.22 * big

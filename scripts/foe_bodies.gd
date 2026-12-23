@@ -107,6 +107,7 @@ static func dress(model: Node3D, kind: String) -> void:
 		"howl": _howl(skel)
 		"yoke": _yoke(skel)
 		"snowpack": _snowpack(skel)
+		"rocketeer": _rocketeer(skel)
 		"ears": _ears(skel)
 		"shade": _shade(model, skel)
 		_: BossBodies.dress(model, skel, kind)
@@ -847,6 +848,23 @@ static func _snowpack(skel: Skeleton3D) -> void:
 		cap.scale = Vector3(1.15, 0.5, 1.0)
 		U.sphere(h, 0.18, _m("snow"), Vector3(-0.12, 1.02, 0.02))
 		FeatHeads.bake(h, "foe snowcap")
+
+
+## The Rocketeer (Lantern Night): a wide straw hat with a burnt brim, a frame of rockets on its
+## back and a lit punk stick in its hand (tools/blender/code_sculpt/foes2.py).
+static func _rocketeer(skel: Skeleton3D) -> void:
+	for p: Array in [["head", "RHat", Vector3(0, 0.74, -0.06), 1.02, Vector3(-0.30, 0, 0.09)], ["chest", "RPack", Vector3(0, 0.12, -0.2), 1.1, Vector3(0.08, 0, 0)],
+			["handslot.r", "RStick", Vector3.ZERO, 1.15, Vector3.ZERO]]:
+		var a := _on(skel, p[0])
+		if a == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = LanternDress.part(p[1], "foes2")
+		mi.material_override = LanternDress.sheet(false, "foes2")
+		mi.position = p[2]
+		mi.scale = Vector3.ONE * float(p[3])
+		mi.rotation = p[4]
+		a.add_child(mi)
 
 
 ## The Gift Thief: long pointed imp's ears sticking out sideways from under its cap.

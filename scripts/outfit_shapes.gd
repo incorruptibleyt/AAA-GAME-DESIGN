@@ -225,6 +225,10 @@ static func strip(skel: Skeleton3D) -> void:
 static func dress(skel: Skeleton3D, key: String, wings := false, id := "", no_cloak := false) -> void:
 	var sid := sculpt_of(skel)
 	_sc = sid != ""
+	if key in LanternLooks.OUTFITS:   # (Lantern Night's: sculpted pieces, on every hero)
+		strip(skel)
+		LanternLooks.dress(skel, key, id, wings or no_cloak)
+		return
 	var body := body_ok(sid, key)
 	var head := head_ok(sid, key)
 	var cut := cut_ok(sid, key)

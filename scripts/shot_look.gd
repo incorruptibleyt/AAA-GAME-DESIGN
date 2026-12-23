@@ -93,7 +93,7 @@ const FLAMING := ["fire", "magma"]
 const BOSS_COMET := ["magma"]
 ## How much of the place's colour an enemy shot's trail keeps (Archero 2 review fix 2).
 const TAIL_HINT := 0.2
-const PLACE_SHOT := ["bone", "ice", "fire", "water", "spore", "moon", "snow", "sand", "crystal", "ink", "gear", "star"]
+const PLACE_SHOT := ["bone", "ice", "fire", "water", "spore", "moon", "snow", "sand", "crystal", "ink", "gear", "star", "fire"]
 
 
 ## The shot of the place the run is in.

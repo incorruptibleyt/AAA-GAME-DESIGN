@@ -139,6 +139,8 @@ static func forget() -> void:
 	_kit_floor = -1
 	CrowdVariety.forget()
 	PlaceDress.forget()
+	if not Floors.lantern():
+		LanternDress.forget()
 	CharacterVisual.forget_foe_mats()
 	RoomBatch.forget()   # (round-6 fix 5: the shared room materials hold the place's pictures)
 
