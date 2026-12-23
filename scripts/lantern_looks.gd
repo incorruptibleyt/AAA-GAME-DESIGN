@@ -42,7 +42,8 @@ const HATS := {"jade_helm": ["jade", "JHelm"], "toxic_hood": ["toxic", "THood"],
 	"bat_hood": ["bat", "MBat"], "wolf_hood": ["wolf", "YHood"], "yule_hat": ["yule", "UHat"], "aurora_crown": ["polar", "OCrown"]}
 ## How an event outfit's pieces move and how their light does (LIVE's `move` and `light`).
 const MOVES := {"MWing": Vector2i(1, 1), "MBat": Vector2i(0, 1), "YTail": Vector2i(2, 1), "YHood": Vector2i(0, 1), "YRing": Vector2i(3, 1),
-	"USack": Vector2i(0, 2), "UHat": Vector2i(0, 2), "OVeil": Vector2i(4, 3), "OCrown": Vector2i(0, 3)}
+	"USack": Vector2i(0, 2), "UHat": Vector2i(0, 2), "OVeil": Vector2i(4, 3), "OCrown": Vector2i(0, 3),
+	"LTrain": Vector2i(2, 1), "JBack": Vector2i(2, 1), "JHelm": Vector2i(0, 1)}   # (Lantern Night's two: the lion's train, the dragon's tail and pearl)
 ## Where a piece that turns stands from the chest bone: the ring of moons, round the back of the head.
 const STANDS := {"YRing": Vector3(0.0, 0.78, -0.27)}   # (nearer the back and it lay across the hood from a run's camera)
 ## The wolf's midnight fur against its silver ruff, deepened: a run's lights washed them to one white.
