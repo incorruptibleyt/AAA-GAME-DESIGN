@@ -1394,6 +1394,18 @@ const SCULPT_DYE_HERO := {
 	# paint: near-black Legend Garb, bronze-gold Sunforged. (About
 	# half the measured value: the dye scales the hood's own bright blue, Rogue_Body ref 0.36.)
 	"sunforged": {"rogue": {"a": Color(0.31, 0.19, 0.07), "b": Color(1.0, 0.82, 0.4)}},
+	# (Dec 23, double-check of build 954) under a costume's own helmet her hood is only its
+	# lining: dyed the costume's full colour it shone round her face, bright red under the Yule
+	# hat and royal blue in the wolf's jaws. The dark of each helmet's own inside.
+	"silver_moon": {"rogue": {"a": Color(0.055, 0.065, 0.13), "b": Color(0.86, 0.9, 1.0)}},
+	"polar_night": {"rogue": {"a": Color(0.03, 0.045, 0.14), "b": Color(0.3, 0.95, 0.75)}},
+	"yule_knit": {"rogue": {"a": Color(0.025, 0.13, 0.07), "b": Color(1.0, 0.95, 0.86)}},   # (its cap is green inside)
+	"blood_moon": {"rogue": {"a": Color(0.11, 0.045, 0.1), "b": Color(1.0, 0.56, 0.24)}},
+	"frostbite": {"rogue": {"a": Color(0.075, 0.14, 0.21), "b": Color(0.86, 0.94, 1.0)}},
+	"nightbloom": {"rogue": {"a": Color(0.03, 0.11, 0.05), "b": Color(0.62, 0.3, 0.95)}},
+	"starweave": {"rogue": {"a": Color(0.05, 0.04, 0.13), "b": Color(0.95, 0.76, 0.32)}},
+	"crystal_sprint": {"rogue": {"a": Color(0.03, 0.065, 0.15), "b": Color(0.3, 0.88, 1.0)}},
+	"prism": {"rogue": {"a": Color(0.07, 0.045, 0.15), "b": Color(0.45, 0.75, 1.0)}},
 }
 
 

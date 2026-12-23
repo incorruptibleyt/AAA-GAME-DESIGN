@@ -29,7 +29,7 @@ const SAYS := {
 	"nightbloom": "Your head in a night flower, a petal skirt and four moth wings.",
 	"antlers": "A stag's pelt and great antlers, hung with lit berries.",
 	"phantom_horns": "A ghost ram's horns and a mane of blue fire.",
-	"bone_crown": "A carved bone mask with eyes that glow and a fan of bones.",
+	"bone_crown": "A cracked horned skull, a spine and ribs over your head.",
 	"eclipse": "A ring of dark eclipse light under you, and shots to match.",
 	"venom": "A three-leaf ring of venom green, and violet shots.",
 	"abyss": "A watching eye in a deep blue ring, and sea-green shots.",

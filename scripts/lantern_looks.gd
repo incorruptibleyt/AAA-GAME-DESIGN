@@ -108,6 +108,9 @@ const HOOD := {"knight": Vector3(0.0, 0.0, 1.0), "barbarian": Vector3(0.0, 0.0, 
 	"rogue": Vector3(0.0, 0.0, 1.0), "warden": Vector3(0.0, 0.0, 1.0)}
 const HELM := {"knight": Vector3(0.0, 0.0, 0.96), "barbarian": Vector3(0.0, 0.0, 0.96), "mage": Vector3(-0.02, 0.0, 1.08),
 	"rogue": Vector3(0.02, 0.02, 1.05), "warden": Vector3(0.0, 0.0, 0.96)}
+## Wren's hood is wide at the back, and its two corners came through the closest helmets as dark
+## dots (measured, Dec 23): those sit a little bigger on her.
+const HELM_ROGUE := {"plague": 1.045, "crowns": 1.03, "storm": 1.045, "toxic": 1.03, "jade": 1.02, "polar": 1.02, "bonek": 1.015, "shade": 1.015, "star": 1.01}
 ## The pieces on the chest bone: how far up and how big on each hero.
 const CHEST := {"knight": Vector2(0.0, 1.0), "barbarian": Vector2(0.0, 1.0), "mage": Vector2(-0.02, 0.95),
 	"rogue": Vector2(0.0, 0.95), "warden": Vector2(0.0, 0.95)}
@@ -188,7 +191,7 @@ static func helm(id: String, kind := "jade_helm") -> Node3D:
 	var what: Array = HATS[kind]
 	var m := _piece(root, what[1], false, what[0])
 	m.position = Vector3(0, at.x, -at.y)
-	m.scale = Vector3.ONE * at.z
+	m.scale = Vector3.ONE * at.z * (float(HELM_ROGUE.get(what[0], 1.0)) if id == "rogue" else 1.0)
 	return root
 
 

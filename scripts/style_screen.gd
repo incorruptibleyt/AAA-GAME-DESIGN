@@ -1889,14 +1889,17 @@ class Swatch extends Control:
 					draw_polyline(PackedVector2Array([c + Vector2(sx * r * 0.35, r * 0.1), c + Vector2(sx * r * 0.8, -r * 0.1), c + Vector2(sx * r * 0.95, -r * 0.55), c + Vector2(sx * r * 0.8, -r * 0.9)]), Color(0.6, 0.5, 1.0, 0.9), r * 0.18, true)
 					draw_polyline(PackedVector2Array([c + Vector2(sx * r * 0.35, r * 0.1), c + Vector2(sx * r * 0.8, -r * 0.1), c + Vector2(sx * r * 0.95, -r * 0.55), c + Vector2(sx * r * 0.8, -r * 0.9)]), Color(0.6, 1.0, 0.95, 0.9), r * 0.06, true)
 			"bone_crown":
+				# (Dec 23: the cracked skull with its two great horns, soul light in the eyes)
 				var bone := Color(0.93, 0.9, 0.8)
-				draw_rect(Rect2(c + Vector2(-r * 0.85, r * 0.15), Vector2(r * 1.7, r * 0.3)), bone)
-				for i in 5:
-					var x := -0.68 + i * 0.34
-					var h := 0.85 if i % 2 == 0 else 0.55
-					draw_colored_polygon(PackedVector2Array([c + Vector2((x - 0.1) * r, r * 0.15), c + Vector2((x + 0.1) * r, r * 0.15), c + Vector2(x * r, (0.15 - h) * r)]), bone)
-					if i % 2 == 0:
-						draw_circle(c + Vector2(x * r, (0.05 - h) * r), r * 0.1, Color(0.35, 1.0, 0.55))
+				for sx: float in [-1.0, 1.0]:
+					draw_polyline(PackedVector2Array([c + Vector2(sx * r * 0.42, -r * 0.2), c + Vector2(sx * r * 0.8, -r * 0.34), c + Vector2(sx * r * 0.92, -r * 0.95)]), Color(0.72, 0.58, 0.4), r * 0.17, true)
+				draw_circle(c + Vector2(0, r * 0.05), r * 0.6, bone)
+				draw_rect(Rect2(c + Vector2(-r * 0.34, r * 0.4), Vector2(r * 0.68, r * 0.36)), bone)
+				for sx: float in [-1.0, 1.0]:
+					draw_circle(c + Vector2(sx * r * 0.24, r * 0.05), r * 0.17, Color(0.08, 0.06, 0.08))
+					draw_circle(c + Vector2(sx * r * 0.24, r * 0.05), r * 0.09, Color(0.35, 1.0, 0.8))
+				for i in 3:
+					draw_line(c + Vector2((i - 1) * r * 0.2, r * 0.5), c + Vector2((i - 1) * r * 0.2, r * 0.76), Color(0.2, 0.14, 0.12), r * 0.05)
 			"hood":
 				draw_circle(c, r * 0.8, Color(0.25, 0.45, 0.95))
 				draw_circle(c + Vector2(0, r * 0.15), r * 0.48, skin)

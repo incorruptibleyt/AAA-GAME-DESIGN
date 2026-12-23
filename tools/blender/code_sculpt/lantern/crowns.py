@@ -1,5 +1,5 @@
 """The Bone Drop's legendary heads: CAntler = a stag's pelt and its antlers, CPhantom = a ghost ram's horns and burning
-mane, CMask = a carved bone mask with a fan of bone behind it. (0,0,0 = the head bone; one sheet for the three.)"""
+mane, CMask = a cracked skull with a spine over its crown and ribs round it. (0,0,0 = the head bone; one sheet for the three.)"""
 from jade import *
 def rhorn(ctrl,r0,r1,col,ridges=0,amp=0.,mirror=True,n=7,pw=1.,sides=8,step=2,saw=True,k=.012):
     """a tapering horn with rings; col(p,N,A,cv,u) gets how far along it a point is (0 root .. 1 tip)"""
@@ -102,26 +102,28 @@ for i,(fi,L_,w) in enumerate([(-.10,.52,.120),(.30,.66,.135),(.72,.74,.140),(1.1
         for sx in (1,): CPH.append(lit(lk([(.15,*tuple((c-n_*.08)[1:])),(.22,*tuple((c+n_*.10+ta*.10)[1:])),(.27,*tuple((c+n_*.14+ta*.45*L_)[1:])),(.24,*tuple((c+n_*.26+ta*.85*L_)[1:]))],w*.85,.050,GH,50.+i,True,(1,0,.2)),.15,.95))
 CPH+=[lit(s,.12,1.) for s in nape(11,GH,.56,.110,.050,7)]
 # ================================================================ the bone mask
-BN=bonec('FBEFD2','B4935F',3.); TEA=glow('B8FFF0','12C9A6',.9)
+# (Dec 23, second one: the first had a fan of long bones and painted signs, and read as a feather headdress, which belongs
+# to real peoples. This one is the game's own bone chain: a skull with a spine over its crown and ribs that hold on tight.)
+BN=bonec('FBEFD2','B4935F',3.); TEA=glow('B8FFF0','12C9A6',.9); COAL=metal('4A4D60','16171F',7.)
 def leath(p): return opening(p,hdome(p),.42,.36)
-def leath_c(p,N,A,cv):
-    n=fbm(p,13,4,3); k=mix(rgb('2A1612'),rgb('5E2E20'),sm(.2,.8,n)); s=np.abs(np.modf(np.arctan2(p[:,0],p[:,2]-.42)*3.2/PI+20.5)[0]-.5); k=mix(k,rgb('160B0A'),sm(.05,.02,s)*sm(-.2,0,p[:,1])); st=sm(.10,.07,np.abs(s-.10)*3)*(np.modf(p[:,1]*11+20)[0]>.5); k=mix(k,rgb('D9A85A'),st*.8*sm(-.2,0,p[:,1])); return mix(k,rgb('140A0A'),inside(p)),G0(p)
+def leath_c(p,N,A,cv): k,_=COAL(p,N,A,cv); k=k*(.72+.5*fbm(p,16,4,3))[:,None]; return mix(k,rgb('0C0B10'),inside(p)),G0(p)
 def msk(p):
     q=mir(p); d=ell(q,(0,-.16,.44),(.520,.500,.520)); d=U(d,ell(q,(0,-.60,.35),(.175,.150,.260)),.10)              # the long face
     d=U(d,cap(q,(.02,-.665,.735),(.41,-.41,.945),.080,.090),.07)                                                     # brow
     d=U(d,ell(q,(.360,-.450,.355),(.125,.130,.100),rot(0,.0,.35)),.07); d=U(d,cap(q,(.05,-.655,.115),(.30,-.48,.105),.090,.085),.06)   # cheekbone, upper jaw
     d=S(d,ell(q,(.215,-.660,.545),(.138,.200,.095),rot(0,-.38,.10)),.045); d=S(d,ell(q,(.040,-.760,.350),(.034,.10,.075),rot(0,-.30,0)),.02)    # eyes, nose
     d=S(d,ell(p,(0,.02,.38),(.485,.510,.500)),.02); d=np.maximum(d,p[:,1]+.24+.10*np.cos(p[:,2]*7)); return np.maximum(d,-(p[:,2]-.045))
-def groove(p):
-    """carved lines: spirals on the brow and the cheeks, rays over the eyes, a line down the nose"""
-    q=mir(p); w=np.full(len(p),9.,np.float32)
-    for c,rr in (((.17,.96),(.030,.070)),((.385,.355),(.026,.060))): r=ln(q[:,[0,2]]-V(*c)); w=np.minimum(w,np.minimum(*[np.abs(r-x) for x in rr]))
-    a=np.arctan2(q[:,0]-.215,q[:,2]-.555); r=ln((q-V(.215,0,.555))[:,[0,2]]); m=np.abs(np.modf(a/.42+20.)[0]-.5)*.42*r; w=np.minimum(w,np.where((r>.165)&(r<.235)&(a>-.2)&(a<2.4),m+.0,9.))
-    w=np.minimum(w,np.where((q[:,2]>.52)&(q[:,2]<.95),np.abs(q[:,0]-.022),9.)); return w
-def msk_f(p): return msk(p)+.012*sm(.015,.004,groove(p))*(p[:,1]<-.30)
+SPLIT=[[(-.02,1.05),(.045,.955),(-.01,.890),(.075,.815),(.050,.760),(.130,.690)],[(.045,.955),(.12,.985),(.17,.945)],[(-.315,.455),(-.355,.385),(-.305,.330),(-.345,.255)],[(.075,.815),(.160,.835),(.205,.795)]]
+def split(p):
+    """the cracks its soul light leaks through: down the brow into one eye, and over the other cheek"""
+    q=p[:,[0,2]]+(.020*np.stack([fbm(p,17,5,2)-.5,fbm(p,17,9,2)-.5],1)).astype(np.float32); d=np.full(len(p),9.,np.float32)
+    for L in SPLIT:
+        for i in range(len(L)-1): a,b=V(*L[i]),V(*L[i+1]); ab=b-a; t=np.clip(((q-a)@ab)/(ab@ab),0,1); d=np.minimum(d,ln(q-a-t[:,None]*ab)+.006*(i/len(L)))
+    return d
+def msk_f(p): return msk(p)+.016*sm(.020,.004,split(p))*(p[:,1]<-.30)
 def msk_c(p,N,A,cv):
-    k,_=BN(p,N,A,cv); g=sm(.017,.009,groove(p))*(p[:,1]<-.30); q=mir(p); k=mix(k,rgb('0FA88C'),g); r=np.sqrt(((q-V(.215,-.55,.555))**2*V(1,.0,1.3)).sum(-1)); e=sm(.150,.110,r)*sm(-.40,-.44,p[:,1])*0; crack=sm(.014,.0,np.abs(fbm(p,6,31,3)-.5))*(1-g); k=mix(k,rgb('5A3A22'),.7*crack)
-    k=mix(k,rgb('C22A1E'),sm(.020,.012,np.abs(np.abs(q[:,0]-.0)-.0+9*(p[:,2]>.52)-.0))*0); inn=sm(.03,.0,ell(p,(0,.02,.38),(.485,.510,.500)))*(p[:,1]>-.44); k=mix(k,rgb('1A0E0C'),inn); return k,(rgb('18E0B4')*g[:,None])*.55
+    k,_=BN(p,N,A,cv); fr=p[:,1]<-.30; d=split(p); g=sm(.013,.007,d)*fr; k=mix(k,rgb('4A3018'),.8*sm(.040,.014,d)*fr); k=mix(k,rgb('7CFFE2'),g); crack=sm(.014,.0,np.abs(fbm(p,6,31,3)-.5))*(1-g); k=mix(k,rgb('5A3A22'),.7*crack)
+    inn=sm(.03,.0,ell(p,(0,.02,.38),(.485,.510,.500)))*(p[:,1]>-.44); k=mix(k,rgb('1A0E0C'),inn); return k,(rgb('30F0C8')*g[:,None])*.9
 def mteeth(p):
     q=mir(p); d=[]
     for i,(x,y,l) in enumerate([(.035,-.735,.10),(.105,-.715,.115),(.180,-.665,.190),(.250,-.610,.11),(.310,-.550,.09)]): d.append(cap(q,(x,y,.095),(x*1.02,y-.010,.080-l),.036,.006))
@@ -129,25 +131,24 @@ def mteeth(p):
 CMK=[Shape(leath,leath_c),Shape(msk_f,msk_c),Shape(mteeth,BN,.012,(0,-.65,.0),(.36,.14,.14)),
  Shape(lambda p:ell(mir(p),(.205,-.500,.555),(.150,.035,.130)),lambda p,N,A,cv:(lambda r:(mix(rgb('0B0808'),rgb('C8FFF0'),sm(.052,.030,r)),(rgb('2CF5C4')*sm(.095,.030,r)[:,None])))(ln((mir(p)-V(.205,0,.560))[:,[0,2]])),0.,(0,-.50,.555),(.37,.05,.14))]
 def hb(p,N,A,cv,u): k,_=BN(p,N,A,cv); k=mix(rgb('4A2C1C'),k,sm(.0,.30,u)); b=np.abs(np.modf(u*9)[0]-.5); k=k*(.80+.20*sm(.05,.16,b))[:,None]; return mix(k,rgb('2A1712'),sm(.80,.97,u)),G0(p)
-CMK+=[rhorn([(.36,-.30,.90),(.60,-.34,1.02),(.80,-.44,1.20),(.80,-.56,1.44)],.095,.012,hb,9,.014,True,6),rhorn([(.42,-.36,.24),(.60,-.42,.14),(.68,-.56,.06),(.62,-.70,.08)],.060,.010,hb,6,.010,True,5,sides=6)]
-def tipl(sh):
-    """soul light at a bone's tip"""
-    c0=sh.col
-    def c(p,N,A,cv): k,g=c0(p,N,A,cv); m=sm(.06,.30,k[:,1]-k[:,0]); return k,rgb('30F0C8')*m[:,None]*.7
-    sh.col=c; return sh
-# the fan behind it: long bones like the ribs of a sail, soul light at their tips, a row of lit studs at their feet
-FB=[(0,'6A4E34'),(.18,'DCC79A'),(.52,'FFF3D2'),(.72,'FFFDF0'),(.90,'58F2CC')]
-for i in range(9):
-    a=(i-4)/4*1.42; L_=.78-.10*abs(i-4)*.5+(.06 if i%2==0 else -.05); d=V(np.sin(a),0,np.cos(a)); c=V(0,-.16,.46)+d*V(.50,0,.52); s_=V(np.cos(a),0,-np.sin(a))
-    CMK.append(tipl(lk([tuple(c-d*.06),tuple(c+d*.30*L_+V(0,-.02,0)+s_*.03*np.sign(i-4)),tuple(c+d*.68*L_+V(0,.05,0)),tuple(c+d*1.0*L_+V(0,.20,0)-s_*.10*np.sign(i-4))],.078,.040,FB,60.+i,False,tuple(s_))))
-CMK+=[Shape(lambda p:un([sph(p,(np.sin(a)*.565,-.20,.46+np.cos(a)*.585),.044) for a in np.linspace(-1.34,1.34,10)]),glow('B8FFF0','12C9A6',.7),0.,(0,-.20,.76),(.62,.07,.34))]
-# the back of it: rows of bone blades over the leather, like a dragon's hide
-FB2=[(0,'5A4430'),(.18,'C8AE7C'),(.52,'EAD7AA'),(.74,'F6E9C6'),(.90,'30D8B0')]
-for j,(fi,xs,L_) in enumerate([(.26,(0,.17,.33),.40),(.66,(.09,.27,.42),.44),(1.06,(0,.18,.35,.48),.46),(1.46,(.09,.27,.42),.44)]):
-    for i,x in enumerate(xs):
-        k_=np.sqrt(1-(x/.62)**2); n_=V(x/.60*.9,np.sin(fi)*k_,np.cos(fi)*k_); n_/=np.linalg.norm(n_); ta=V(0,np.cos(fi),-np.sin(fi)); ta=ta-n_*(ta@n_); ta/=np.linalg.norm(ta); c=V(x,.05+.585*np.sin(fi)*k_,.46+.605*np.cos(fi)*k_)
-        CMK.append(tipl(lk([tuple(c-n_*.05-ta*.08),tuple(c+n_*.055+ta*.04),tuple(c+n_*.06+ta*.50*L_),tuple(c+n_*.13+ta*.98*L_)],.098,.030,FB if (i+j)%2==0 else FB2,90.+j*7+i,x>0,tuple(np.cross(n_,ta)))))
-CMK+=[tipl(s) for s in nape(9,FB,.46,.088,.040,9)]
+CMK+=[rhorn([(.36,-.30,.90),(.62,-.30,1.00),(.86,-.38,1.18),(.90,-.52,1.44),(.80,-.62,1.62)],.115,.012,hb,11,.016,True,6),rhorn([(.42,-.36,.24),(.60,-.42,.14),(.68,-.56,.06),(.62,-.70,.08)],.060,.010,hb,6,.010,True,5,sides=6)]
+def dome(fi,th=0.,k=1.):
+    """over the crown: fi 0 the top .. 1.6 the nape, th out to the side; the place and the way out of the head there"""
+    n=V(np.sin(th),np.cos(th)*np.sin(fi),np.cos(th)*np.cos(fi)); return V(0,.05,.46)+n*V(.575,.580,.600)*k,n
+VT=[]   # the spine's bones: place, out, along, size
+for i in range(11): fi=-.24+.195*i; c,n=dome(fi,0,1.055); VT.append((c,n,V(0,np.cos(fi),-np.sin(fi)),1.14-.020*i))
+for c,sz,t in [((0,.715,.235),.80,.25),((0,.755,.115),.72,.35),((0,.805,.005),.64,.50),((0,.865,-.090),.56,.70)]: VT.append((V(*c),V(0,np.cos(t),np.sin(t)),V(0,np.sin(t),-np.cos(t)),sz))
+def vert(c,n,ta,sz):
+    R=np.stack([V(1,0,0),ta,n],1).astype(np.float32)
+    def f(p):
+        q=loc(p,c,R)/sz; m=mir(q); d=ell(m,(0,0,0),(.088,.054,.070)); d=U(d,cap(m,(.05,.0,.010),(.155,.026,.0),.034,.022),.03); d=U(d,cap(m,(0,.0,.05),(0,.078,.150),.038,.014),.03); return d*sz*.9
+    return Shape(f,BN,.0,tuple(float(x) for x in c),(.17*sz,.17*sz,.17*sz))
+CMK+=[vert(*v) for v in VT]
+JN=[(VT[i][0]+VT[i+1][0])*.5-(VT[i][1]+VT[i+1][1])*.5*.004 for i in range(len(VT)-1)]   # soul light in every joint
+CMK+=[Shape(lambda p:un([sph(p,tuple(j),.050 if i<11 else .036) for i,j in enumerate(JN)]),glow('C8FFF2','12D9B0',1.),0.,(0,.36,.50),(.09,.62,.66))]
+def rb(p,N,A,cv,u): k,_=BN(p,N,A,cv); k=mix(k,rgb('8A6A42'),.55*sm(.72,1.,u)+.35*sm(.10,.0,u)); return k,G0(p)
+for i,(fi,ln_) in enumerate([(-.045,.86),(.345,1.02),(.735,1.10),(1.125,1.12),(1.515,1.00)]):
+    CMK.append(rhorn([tuple(dome(fi+.30*t*t,.10+ln_*t,1.05+.055*np.sin(PI*min(t*1.15,1.)))[0]) for t in np.linspace(0,1,6)],.056,.030,rb,0,0.,True,3,1.,6,2))
 QC={'CAntler':PT(CANT,(-1.20,-.80,-.46),(1.20,1.02,2.16),.0125,3600,1.,.024,aow=.6,locks=CANT),'CPhantom':PT(CPH,(-1.10,-.80,-.56),(1.10,1.25,1.56),.0120,3200,1.,.024,aow=.6,locks=CPH),'CMask':PT(CMK,(-1.12,-.92,-.44),(1.12,.98,1.92),.0120,4200,1.05,.024,aow=.6,locks=CMK)}
 if __name__=='__main__':
     alone(); T=int(sys.argv[1]); only=sys.argv[2].split(',') if len(sys.argv)>2 and sys.argv[2] else list(QC); q={k:dict(QC[k]) for k in only}
