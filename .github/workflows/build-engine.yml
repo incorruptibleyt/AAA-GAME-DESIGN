@@ -1,6 +1,7 @@
 # Builds the Godot engine with one small change (engine/free-parse-trees.patch) and posts it
 # on the "engine" release, where the Android build picks it up (engine/README.md says why).
-# It only runs when the change itself or this file changes: about 45 minutes.
+# It only runs when the change itself changes (or by hand): about 15 minutes. Afterwards the
+# new files' sums go into engine/SHA256SUMS, or the Android build stops.
 
 name: Build engine
 
@@ -9,7 +10,6 @@ on:
   push:
     paths:
       - engine/*.patch
-      - .github/workflows/build-engine.yml
 
 permissions:
   contents: write
@@ -29,9 +29,6 @@ jobs:
           - { name: android-arm32, args: "platform=android target=template_release arch=arm32 production=yes swappy=yes" }
           # (for the pretend phone in phone-test.yml only: no phone we ship to uses it)
           - { name: android-x86_64, args: "platform=android target=template_release arch=x86_64 production=yes swappy=yes" }
-          # (for the robot runs: the finished game on a computer, and a copy that still says every script error)
-          - { name: linux-release, args: "platform=linuxbsd target=template_release arch=x86_64 production=yes lto=none" }
-          - { name: linux-debug, args: "platform=linuxbsd target=template_debug arch=x86_64 production=yes lto=none" }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,14 +46,7 @@ jobs:
           cd godot && patch -p1 < ../engine/free-parse-trees.patch
           pip install scons==4.10.1
 
-      - name: Linux tools
-        if: startsWith(matrix.name, 'linux')
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential pkg-config libx11-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev libwayland-dev
-
       - name: Swappy (steady frames, as in Godot's own builds)
-        if: startsWith(matrix.name, 'android')
         run: cd godot && python misc/scripts/install_swappy_android.py
 
       - name: Build
@@ -66,17 +56,9 @@ jobs:
         run: |
           cd godot
           mkdir -p ../out
-          case "${{ matrix.name }}" in
-            android-*)
-              find platform/android/java -name "libgodot_android.so" -print
-              so=$(find platform/android/java -name "libgodot_android.so" | head -n1)
-              ndk=$(ls -d "$ANDROID_HOME"/ndk/29.0.14206865)
-              "$ndk"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded -o "../out/libgodot_android.${{ matrix.name }}.so" "$so"
-              ;;
-            *)
-              strip -o "../out/godot.${{ matrix.name }}" bin/godot.linuxbsd.*
-              ;;
-          esac
+          so=$(find platform/android/java -name "libgodot_android.so" | head -n1)
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/29.0.14206865)
+          "$ndk"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded -o "../out/libgodot_android.${{ matrix.name }}.so" "$so"
           ls -la ../out && sha256sum ../out/*
 
       - name: Post it on the "engine" release
