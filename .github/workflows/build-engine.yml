@@ -1,6 +1,6 @@
-# Builds the Godot engine with one small change (engine/free-parse-trees.patch) and posts it
+# Builds the Godot engine with our small changes (engine/*.patch) and posts it
 # on the "engine" release, where the Android build picks it up (engine/README.md says why).
-# It only runs when the change itself changes (or by hand): about 15 minutes. Afterwards the
+# It only runs when a change itself changes (or by hand): about 15 minutes. Afterwards the
 # new files' sums go into engine/SHA256SUMS, or the Android build stops.
 
 name: Build engine
@@ -39,11 +39,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Get Godot's source and make the change
+      - name: Get Godot's source and make the changes
         run: |
           curl -sSL "https://codeload.github.com/godotengine/godot/tar.gz/refs/tags/${GODOT_VERSION}-stable" | tar xz
           mv "godot-${GODOT_VERSION}-stable" godot
-          cd godot && patch -p1 < ../engine/free-parse-trees.patch
+          cd godot && for p in ../engine/*.patch; do echo "$p"; patch -p1 < "$p" || exit 1; done
           pip install scons==4.10.1
 
       - name: Swappy (steady frames, as in Godot's own builds)
@@ -68,5 +68,5 @@ jobs:
         run: |
           gh release view engine > /dev/null 2>&1 || gh release create engine --prerelease --target "$GITHUB_SHA" \
             --title "Godot ${GODOT_VERSION} for Bone Chain" \
-            --notes "Godot ${GODOT_VERSION} (MIT licence, godotengine.org) with engine/free-parse-trees.patch. Used by the Android build." || true
+            --notes "Godot ${GODOT_VERSION} (MIT licence, godotengine.org) with the changes in engine/. Used by the Android build." || true
           gh release upload engine out/* --clobber

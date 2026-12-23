@@ -1,0 +1,52 @@
+diff -ru a/drivers/gles3/shader_gles3.cpp b/drivers/gles3/shader_gles3.cpp
+--- a/drivers/gles3/shader_gles3.cpp	2026-12-23 13:10:06.117283650 +0000
++++ b/drivers/gles3/shader_gles3.cpp	2026-12-23 13:10:14.977082083 +0000
+@@ -128,6 +128,10 @@
+ 	}
+ 	variant_defines = p_variants;
+ 	variant_count = p_variant_count;
++
++	// Bone Chain: see engine/README.md. The scene shader's default variants (every kind of light at
++	// once, four programs for each material) are never drawn with: compile only what is drawn.
++	compile_defaults = name != "SceneShaderGLES3";
+ 	feedbacks = p_feedback;
+ 	feedback_count = p_feedback_count;
+ 
+@@ -584,6 +588,10 @@
+ 				continue;
+ 			}
+ 			uint32_t variant_format = f->get_32();
++			if (!compile_defaults && specialization_key == specialization_default_mask) {
++				f->seek(f->get_position() + variant_size); // Left by an engine that compiled them.
++				continue;
++			}
+ 			Vector<uint8_t> variant_bytes;
+ 			variant_bytes.resize(variant_size);
+ 
+@@ -709,11 +717,14 @@
+ 	p_version->variants.reserve(variant_count);
+ 	for (int i = 0; i < variant_count; i++) {
+ 		p_version->variants.push_back(AHashMap<uint64_t, Version::Specialization>());
++		if (!compile_defaults) {
++			continue; // _version_bind_shader() compiles each one the first time it is drawn with.
++		}
+ 		Version::Specialization spec;
+ 		_compile_specialization(spec, i, p_version, specialization_default_mask);
+ 		p_version->variants[i].insert(specialization_default_mask, spec);
+ 	}
+-	if (use_cache) {
++	if (use_cache && compile_defaults) {
+ 		_save_to_cache(p_version);
+ 	}
+ }
+diff -ru a/drivers/gles3/shader_gles3.h b/drivers/gles3/shader_gles3.h
+--- a/drivers/gles3/shader_gles3.h	2026-12-23 13:10:06.121943933 +0000
++++ b/drivers/gles3/shader_gles3.h	2026-12-23 13:10:14.977273048 +0000
+@@ -170,6 +170,7 @@
+ 	int specialization_count = 0;
+ 	const Specialization *specializations = nullptr;
+ 	uint64_t specialization_default_mask = 0;
++	bool compile_defaults = true;
+ 	const char **variant_defines = nullptr;
+ 	int variant_count = 0;
+ 
