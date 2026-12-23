@@ -114,6 +114,50 @@ class PhaseLink extends Control:
 		ink.flush()
 
 
+## The armor a boss pulls on at half health (Dec 23 2026, BossArmor), laid over its health bar:
+## six riveted steel plates, eaten away from the right like the bar under them.
+class ArmorStrip extends Control:
+	const PLATES := 6
+	const STEEL := Color(0.45, 0.52, 0.63)
+	const LIGHT := Color(0.74, 0.82, 0.93)
+	const DARK := Color(0.10, 0.12, 0.17)
+	var _left := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+
+	func set_left(k: float) -> void:
+		visible = k > 0.0
+		if absf(k - _left) > 0.002 or (k <= 0.0) != (_left <= 0.0):
+			_left = k
+			queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(4, 4), size - Vector2(8, 8))
+		var end := r.position.x + r.size.x * _left
+		if end < r.position.x + 1.0:
+			return
+		var ink := ShapeBatch.new(self)
+		ink.draw_rect(Rect2(r.position, Vector2(end - r.position.x, r.size.y)), DARK)
+		var w := r.size.x / PLATES
+		for i in PLATES:
+			var x := r.position.x + w * i
+			var to := minf(x + w - 1.5, end - 1.5)
+			if to - x < 2.0:
+				break
+			var one := Rect2(x + 1.0, r.position.y + 1.0, to - x - 1.0, r.size.y - 2.0)
+			ink.draw_rect(one, STEEL)
+			ink.draw_rect(Rect2(one.position, Vector2(one.size.x, 4.0)), LIGHT)
+			ink.draw_rect(Rect2(one.position + Vector2(0, one.size.y - 4.0), Vector2(one.size.x, 4.0)), STEEL.darkened(0.4))
+			for c: Vector2 in [Vector2(7, 9), Vector2(7, one.size.y - 9)]:
+				if c.x + 3.0 < one.size.x:
+					ink.draw_circle(one.position + c, 2.6, DARK)
+					ink.draw_circle(one.position + c + Vector2(-0.4, -0.6), 1.8, LIGHT)
+		ink.draw_line(Vector2(end, r.position.y), Vector2(end, r.end.y), Color(1, 1, 1, 0.9), 2.0)
+		ink.flush()
+
+
 ## Version 695 (12-critic review of 686, fix 2; critic E: "forge the health bar and the chain
 ## meter into one frame"): an iron strap riveted across the seam where two plates meet, so the
 ## chain plate hangs from the health bar's frame instead of floating under it.

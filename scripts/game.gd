@@ -118,7 +118,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd")]
-const BUILD := "2026-12-20o"
+const BUILD := "2026-12-20p"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -5895,6 +5895,8 @@ func run_report(result: String, was_first := false) -> String:
 			arm.append("%s %d" % [u.title, lv])
 	lines.append("Armory: " + (", ".join(arm) if arm else "none"))
 	lines.append("Rooms: " + ", ".join(_rep.get("rooms", [])))
+	if not (_rep.get("armor", []) as Array).is_empty():
+		lines.append("Boss armor: " + ", ".join(_rep.armor))   # (Dec 23 2026: how thick, as a share of the boss's health)
 	if int(_rep.get("stuck_n", 0)) > 0:
 		var more := int(_rep.stuck_n) - (_rep.stuck as Array).size()
 		lines.append("Stuck: %d time%s%s" % [int(_rep.stuck_n), "" if int(_rep.stuck_n) == 1 else "s", " (first %d below)" % STUCK_KEEP if more > 0 else ""])
@@ -8076,6 +8078,7 @@ func _boss_intro() -> void:
 			return
 	_intro_stage = 1
 	var sigil := _intro_sigil(spot, col)
+	BossArmor.warm(spot)
 	Sfx.play("slam", 0.55, 0.55)
 	for i in 3:
 		get_tree().create_timer(0.25 * i * _intro_pace, true, false, true).timeout.connect(func():
@@ -8205,6 +8208,74 @@ func boss_hp_left() -> float:
 		if is_instance_valid(b):
 			hp += maxf(0.0, b.health)
 	return hp
+
+
+## How many bosses are still standing.
+func bosses_up() -> int:
+	return _bosses.filter(func(b): return is_instance_valid(b) and not b.dead).size()
+
+
+## The armor the boss (or bosses) wear now: (what is left of it, how much it was).
+func boss_armor() -> Vector2:
+	var out := Vector2.ZERO
+	for b in _bosses:
+		if is_instance_valid(b) and not b.dead and is_instance_valid(b.armor) and b.armor.left > 0.0:
+			out += Vector2(b.armor.left, b.armor.full)
+	return out
+
+
+## How close this fall was, for the death screen (CloseCall): the boss's health as its bar showed
+## it, or the rooms still to go to it. `cfg` remembers the nearest try at each boss, floor by floor;
+## a win against it wipes that (_close_beaten).
+const CLOSE := "close"
+
+func close_call(cfg: ConfigFile) -> Dictionary:
+	if first_run or race or bench or stand_on():
+		return {}
+	if not _in_boss_room():
+		if quick or rush or event == "hunt" or _combat_rooms() < 2:
+			return {}
+		var info: Array = DoorHall.BOSS_INFO.get(boss_kind(), ["", ""])
+		return {"boss": DoorHall.boss_title(boss_kind()), "pic": info[0], "col": DoorHall.boss_col(boss_kind()),
+			"rooms": _combat_rooms(), "room": _room_index}
+	var up: Array = _bosses.filter(func(b): return is_instance_valid(b) and not b.dead)
+	if up.is_empty():
+		return {}
+	var b: Enemy = up[0]
+	var worn := boss_armor()
+	var done := 0.0
+	var secs := 0.0
+	for e: Enemy in up:
+		done += e.max_health - e.health + e.armor_taken
+		secs = maxf(secs, e._fight_t)
+	var out := {"boss": b.display_name() if up.size() == 1 else "The bosses", "pair": up.size() > 1, "pic": str(b.get_script().get_global_name()), "col": b.boss_color(),
+		"left": boss_bar(), "armor": worn.x / worn.y if worn.y > 0.0 else 0.0,
+		# (not before half health: the armor it would still pull on isn't known yet)
+		"secs": (boss_hp_left() + worn.x) / (done / secs) if done > 0.0 and secs > 2.0 and up.all(func(e: Enemy): return e._half_met or not e.takes_armor()) else 0.0}
+	if not _side_run():
+		var key := "%s%d" % [boss_kind(), floor_num]
+		var now := CloseCall.percent(out.left)
+		var was := int(cfg.get_value(CLOSE, key, 0))
+		out["closest"] = was > 0 and now < was
+		if was == 0 or now < was:
+			cfg.set_value(CLOSE, key, now)
+		cfg.set_value(CLOSE, "last_" + key, now)
+	return out
+
+
+## The win screen's word on a boss that had felled the hero before: "Last time it had 8% left."
+func _close_beaten(cfg: ConfigFile) -> String:
+	var key := "%s%d" % [boss_kind(), floor_num]
+	var was := int(cfg.get_value(CLOSE, "last_" + key, 0))
+	for k in [key, "last_" + key]:
+		if cfg.has_section_key(CLOSE, k):
+			cfg.erase_section_key(CLOSE, k)
+	return "Revenge! It had %d%% left last time." % was if was > 0 else ""
+
+
+func note_armor(what: String) -> void:
+	if not _rep.is_empty():
+		(_rep.get_or_add("armor", []) as Array).append("F%d %s" % [floor_num, what])
 
 
 func boss_bar() -> float:
@@ -9079,6 +9150,7 @@ func _win() -> void:
 	if weekly:
 		_share_reason = "weekly"
 	_note_floor_one(cfg, true)
+	var revenge := "" if _side_run() or first_run else _close_beaten(cfg)
 	if not daily and event == "" and not _side_run() and floor_num > prev_boss:
 		cfg.set_value("stats", "best_boss", floor_num)
 	# The event: shards for the boss, the Queen's fall counted, a hunt's win saved (the day's
@@ -9305,6 +9377,8 @@ func _win() -> void:
 				else ("Your time to beat" if _boss_time_new else "Best  %s" % BoneTavern.clock(_boss_time_was)), _boss_time_new]
 	elif not rush and _boss_time_line() != "":
 		fallen += "\n" + _boss_time_line()
+	if revenge != "":
+		fallen += "\n" + revenge
 	# Version 213 (hardest review fix #18): at the end of the free game, what the Pass opens
 	# comes first (it was the last line, ~3.6 s after the counts).
 	if _free_end:
@@ -9403,6 +9477,8 @@ func on_hero_died() -> void:
 	var best := _save_score(cfg)
 	_note_floor_one(cfg, false)
 	_save_best(cfg, _room_index + 1)
+	var near := close_call(cfg)
+	hud.end_close = near
 	write_save(cfg)
 	var was_first := first_run
 	if was_first and not bool(cfg.get_value("stats", "first_run_done", false)):
@@ -9495,7 +9571,7 @@ func on_hero_died() -> void:
 	if note:
 		hud.show_pass_card(true, pass_hero_def())   # version 122: a card with the hero in the set
 	_state_time = 0.0
-	_last_report = run_report("Died on floor %d, %s" % [floor_num, "boss room" if _in_boss_room() else "room %d of %d" % [_room_index + 1, _combat_rooms()]])
+	_last_report = run_report("Died on floor %d, %s" % [floor_num, "boss room" + (" (%s %d%% left)" % [near.boss, CloseCall.percent(near.left)] if near.has("left") else "") if _in_boss_room() else "room %d of %d" % [_room_index + 1, _combat_rooms()]])
 	print("[report]\n" + _last_report)
 	Telemetry.instance.send("run", _last_report)
 	_reveal_feats_soon()

@@ -672,7 +672,8 @@ static func run(core := false, from := 0, part := Part.ALL) -> bool:
 			for i in 2:
 					await tree.process_frame
 			for e in batch:
-				_drawn(e, lean)
+				if is_instance_valid(e):   # (a freed one can't even be handed over: a script error)
+					_drawn(e, lean)
 			for i in range(heroes_before, heroes.size()):
 				_drawn(heroes[i], false)
 			foes.resize(foes_before)

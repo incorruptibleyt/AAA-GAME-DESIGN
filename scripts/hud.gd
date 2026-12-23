@@ -175,6 +175,7 @@ const BOSS_BADGE_ROOM := 52.0
 const BOSS_FACE := 46.0
 const BOSS_BAR_H := 36.0
 var _boss_bar_holder: Control
+var _armor_strip: HudKit.ArmorStrip   # the armor a boss pulls on at half health, over its bar
 var _boss_name_size := 20
 var _boss_badge: BossBadge
 var _boss_phase: Label
@@ -1721,6 +1722,9 @@ func _build_hud() -> void:
 	_phase_link.offset_top = -1.0   # (v617: at -4 its top crossed the boss's name)
 	_phase_link.offset_bottom = 1.0
 	bar_holder.add_child(_phase_link)
+	_armor_strip = HudKit.ArmorStrip.new()
+	full(_armor_strip)
+	bar_holder.add_child(_armor_strip)
 	_boss_flash = ColorRect.new()
 	_boss_flash.color = Color(1, 1, 1, 0)
 	_boss_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2168,6 +2172,13 @@ func phase_banner(move: String, col := Color(1.0, 0.3, 0.2)) -> void:
 	_boss_flash.color.a = 0.85 * Game.flash_scale   # v219 review: the Flashes setting covers it
 	create_tween().tween_property(_boss_flash, "color:a", 0.0, 0.25)
 	_boss_name.label_settings.font_color = Color(1.0, 0.35, 0.3)
+
+
+## A boss's armor has broken: the bar flashes and says so where the name stands.
+func armor_gone() -> void:
+	_armor_strip.set_left(0.0)
+	_boss_flash.color.a = 0.85 * Game.flash_scale
+	create_tween().tween_property(_boss_flash, "color:a", 0.0, 0.3)
 
 
 var _phase_strip: Panel
@@ -4639,6 +4650,9 @@ func _build_end() -> void:
 	_end_box.resized.connect(_fit_end)
 	_end_title = label("", 60)
 	col.add_child(_end_title)
+	_end_close = CloseCall.new()
+	_end_close.visible = false
+	col.add_child(_end_close)
 	_end_hero_box = Control.new()
 	_end_hero_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_end_hero_box.custom_minimum_size = Vector2(360, 250)
@@ -7826,7 +7840,14 @@ func _process(delta: float) -> void:
 		# Version 614 (review of 609, fix 2: "decimals (91.0%) next to whole numbers (86%)"):
 		# whole numbers only, rounded down, so the first hit already reads 99% (v600's reason
 		# for the tenths) and only an untouched boss shows 100%.
+		var worn := Game.boss_armor()
+		var left := worn.x / worn.y if worn.y > 0.0 else 0.0
+		_armor_strip.set_left(left)
+		if left > 0.0:
+			k = left   # (the number is the armor's while it is on; the steel over the bar says so)
+		_boss_hp.label_settings.font_color = Color(0.82, 0.91, 1.0) if left > 0.0 else Color(1, 0.98, 0.95)
 		_boss_hp.text = "%d%%" % (100 if k >= 0.9995 else clampi(floori(k * 100.0), 1 if k > 0.0 else 0, 99))
+		k = _boss_fill.anchor_right
 		var two := k <= 0.5
 		var snap := 1.0 if two else 0.0
 		if not is_equal_approx(_phase_link.broken, snap):
@@ -8065,6 +8086,7 @@ func set_boss_name(n: String) -> void:
 		_boss_badge.queue_redraw()
 	_boss_trail.anchor_right = 1.0
 	_trail_last = 1.0
+	_armor_strip.set_left(0.0)
 	_boss_badge.phase = 1
 	_boss_name.label_settings.font_color = HudKit.BONE
 	# Version 431 (re-review of v428, fix 2): the boss's bar is filled in its own colour
@@ -12393,6 +12415,8 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 		if end_big[2]:
 			Sfx.play("upgrade", 0.6)
 		end_big = []
+	_end_close.show_call(end_close if not victory else {})
+	end_close = {}
 	_start_tally(stats, score >= 0 and victory and not offer)
 	_end_goal.visible = false
 	_end_mastery.visible = false
@@ -12400,6 +12424,8 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 	_fit_end_soon()
 
 
+var end_close := {}   # how close the fall was (CloseCall.show_call), for the next show_end
+var _end_close: CloseCall
 var end_big: Array = []   # [the big number, the line under it, whether it is a new best], for the next show_end
 
 ## The end screen's line after an event run (Game: any tap goes back to the event screen).

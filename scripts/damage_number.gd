@@ -86,12 +86,12 @@ static func hit(who: Actor, amount: float, crit: bool) -> void:
 
 ## v434 (re-review of v428, fix 6): a short word over a skeleton instead of a number
 ## ("BLOCKED" when a ward bubble takes the hit), in `col`, a little smaller.
-static func word(who: Actor, text: String, col: Color) -> void:
+static func word(who: Actor, text: String, col: Color, big := 0.8) -> void:
 	_add(who, "word", 0.0, col, "", false)
 	var n: Variant = _live.get("%dword" % who.get_instance_id())
 	if is_instance_valid(n):
 		(n as DamageNumber).text = text
-		(n as DamageNumber)._size = 0.8
+		(n as DamageNumber)._size = big
 		(n as DamageNumber)._off = OFFSET + Vector3(-0.75, 1.3, 0)   # (over the skeleton, above its numbers)
 
 

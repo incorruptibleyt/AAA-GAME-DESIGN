@@ -496,6 +496,10 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		took -= got
 
 
+func takes_armor() -> bool:
+	return false
+
+
 ## A link took `amount`: so did the dragon.
 func link_hurt(amount: float) -> void:
 	if dead or amount <= 0.0:

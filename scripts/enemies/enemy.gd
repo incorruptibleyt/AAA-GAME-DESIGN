@@ -2078,6 +2078,8 @@ func _process(delta: float) -> void:
 	if is_boss:
 		_live_t += delta
 		_boss_windup(delta)
+		if health < max_health and Game.state == Game.State.PLAYING:
+			_fight_t += delta
 	_slow_left -= delta
 	if _frozen_left > 0.0:
 		_frozen_left -= delta
@@ -2086,6 +2088,7 @@ func _process(delta: float) -> void:
 			Fx.sparks(center(), ICE_COL)
 	_roar_left -= delta
 	_guard_left -= delta
+	_reel_left -= delta
 
 	var hero := Game.hero
 	if Game.state != Game.State.PLAYING or hero == null or hero.dead:
@@ -2249,12 +2252,25 @@ var _roar_left := 0.0
 const GUARD_TIME := 5.0
 const GUARD_AFTER_MOVE := 1.5
 const ROAR_DAMAGE := 0.25
+## Dec 23 2026 (Jesse: "what would make the game addictive": his own reports say floor 1-3 bosses
+## fell in 6-9 s with 80% of the hero's health left): a boss that is losing its first half too fast
+## pulls on a suit of armor at half health (BossArmor), as thick as this hero's own blows need.
+## And no blow, however strong, takes a boss past its change (one King died in 1 s, unseen).
+var armor: BossArmor
+var armor_taken := 0.0   # what the hero has beaten off it so far
+var _fight_t := 0.0      # seconds of fighting since the first blow landed
+var _half_met := false   # phase two has begun
+const HALF_STOP := 0.42  # the lowest a boss can be hit to before it
 var _guard_left := 0.0
 var _guard_move := ""
 
 
 func phase_two(col: Color, move := "", move_name := "") -> void:
 	_bag.clear()
+	_half_met = true
+	var plates := BossArmor.size_for(self, _fight_t)
+	if plates > 0.0:
+		armor = BossArmor.put_on(self, plates, col)
 	if move != "":
 		_bag = [move]   # the new attack comes right after the roar
 		_guard_move = move
@@ -2600,9 +2616,31 @@ func _boss_flinch() -> void:
 	_flinch_tw.tween_property(visual, "rotation:x", rx, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Its armor has just broken (BossArmor): it reels for `t` seconds and starts nothing new.
+var _reel_left := 0.0
+
+func reel(t: float, dir: Vector3) -> void:
+	_reel_left = t
+	_flinch_left = maxf(_flinch_left, t)
+	if _wind_left > 0.0:
+		_wind_left = 0.0
+	if visual:
+		visual.wind_release()
+		if not visual.play_named("Hit_B"):
+			visual.play_named("Hit_A")
+		visual.stagger(dir if dir.length_squared() > 0.01 else Vector3.BACK, clampf(body_r() * 0.9, 0.8, 1.8), 0.6)
+	_punch_scale(1.1, 0.06, 0.3)
+
+
+## Can this boss be stopped at its change and pull on armor there (BossArmor)? All of them but
+## the bone dragon, whose health is its links'.
+func takes_armor() -> bool:
+	return is_boss
+
+
 ## A boss's brain waits here before choosing a move, so nothing new starts during the roar.
 func roar_done() -> void:
-	while is_instance_valid(self) and not dead and _roar_left > 0.0:
+	while is_instance_valid(self) and not dead and (_roar_left > 0.0 or _reel_left > 0.0):
 		await get_tree().process_frame
 
 
@@ -3287,10 +3325,13 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 			shatter = true
 	if Game.hero and Game.hero.perks.has("executioner") and health < max_health * Upgrades.pct("executioner", 1):
 		amount *= 1.0 + Upgrades.pct("executioner")
+	var plated := is_instance_valid(armor) and armor.left > 0.0 and amount < Actor.KILL
 	if is_boss:
 		if _roar_left > 0.0:
 			amount *= ROAR_DAMAGE
-		if _guard_left > 0.0:
+		if not _half_met and amount < Actor.KILL and takes_armor():
+			amount = minf(amount, maxf(health - max_health * HALF_STOP, 1.0))
+		if _guard_left > 0.0 and not plated:
 			amount = minf(amount, health - 1.0)
 			if amount <= 0.0:
 				Fx.sparks(center())   # still answers the hit, but holds on to its last health
@@ -3310,11 +3351,15 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 				return
 	# v467 (review of 456, fix 8, "a visible push"): a skeleton is shoved a third further by
 	# a hit (it slid about 20 cm, too little to see).
+	if plated:
+		health += amount   # (the armor takes the whole blow; what is under it is not touched)
 	var hp_before := health
 	_last_shove = push * knockback_scale * (1.0 if is_boss else SHOVE)
 	super.take_damage(amount, direction, push * knockback_scale * (1.0 if is_boss else SHOVE), crit)
 	Game.report_event("dealt", maxf(0.0, hp_before - health))   # version 520: damage dealt (match report)
 	Game.note_progress()
+	if plated:
+		armor.hit(hp_before - health, direction)
 	# (round-3 fix 2: a blow on a boss kept the chain alive; round-4 fix 1: a blow on any
 	# skeleton does, and a boss's blows grow it, see Game.hit_keeps_chain)
 	if health < hp_before:
@@ -3512,6 +3557,8 @@ func _on_death() -> void:
 		if is_instance_valid(n):
 			(n as Node).queue_free()
 	_p2_parts.clear()
+	if is_instance_valid(armor):
+		armor.queue_free()
 	_acting = false
 	_act = 0.0
 	_act_glow(0.0)   # (v647: its pool and light go out)
