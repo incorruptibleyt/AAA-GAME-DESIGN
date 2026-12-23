@@ -264,7 +264,7 @@ func _bang(at: Vector3) -> void:
 	var hurt := POP_HURT * Game.health_scale()
 	if _has("long_fuse"):   # (Long Fuse, a blessing)
 		r *= 1.35
-		hurt *= 1.8
+		hurt *= 1.0 + Upgrades.pct("long_fuse")
 	for a: Actor in Actor.all.duplicate():
 		if a is Enemy and not (a as Enemy).is_boss and a.can_be_hit():
 			var e := a.global_position - at

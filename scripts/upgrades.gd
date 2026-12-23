@@ -99,8 +99,8 @@ const LIST := [
 	{"id": "winters_heart", "event": "frostfall", "family": "yule", "rarity": "epic", "title": "Winter's Heart", "text": "Blizzards chill enemies, not you", "max": 1},
 	# Lantern Night's:
 	{"id": "lead_dance", "event": "lantern", "family": "lantern", "rarity": "common", "title": "Lead the Dance", "text": "Dragon Dances come {0}% sooner", "n": [35], "max": 1},
-	{"id": "long_fuse", "event": "lantern", "family": "lantern", "rarity": "common", "title": "Long Fuse", "text": "The dance's firecrackers hit far harder", "max": 1},
-	{"id": "lantern_keeper", "event": "lantern", "family": "lantern", "rarity": "rare", "title": "Lantern Keeper", "text": "Kills by the dance drop {0} more lanterns", "n": [2], "max": 1},
+	{"id": "long_fuse", "event": "lantern", "family": "lantern", "rarity": "common", "title": "Long Fuse", "text": "Dance firecrackers hit {0}% harder", "n": [80], "max": 1},
+	{"id": "lantern_keeper", "event": "lantern", "family": "lantern", "rarity": "rare", "title": "Lantern Keeper", "text": "Dance kills drop +{0} lanterns", "n": [2], "max": 1},
 	{"id": "new_year_fire", "event": "lantern", "family": "lantern", "rarity": "epic", "title": "New Year's Fire", "text": "Your special fires {0} rockets at foes", "n": [3], "max": 1},
 	# Vault blessings: bought once with coins in the Armory, then they can turn up in runs.
 	{"id": "siphon", "vault": true, "family": "bone", "rarity": "rare", "title": "Soul Siphon", "text": "Perfect dashes heal {0}, {1}% a room max", "badge": "Perfect dashes heal {0}", "n": [10, 12], "max": 2},
