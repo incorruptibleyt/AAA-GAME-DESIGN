@@ -260,10 +260,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete latest-build --yes --cleanup-tag || true
+          # (Dec 23 2026: the page used to be deleted and made again, and when GitHub refused the
+          # second half, there was no build to download at all. Now it stays up and is refilled.)
           files=build/crypt-crawl.apk
           [ -f build/crypt-crawl.aab ] && files="$files build/crypt-crawl.aab"
-          gh release create latest-build $files \
-            --prerelease --target "$GITHUB_SHA" \
-            --title "Crypt Crawl (latest build)" \
-            --notes "Newest Android build from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). On your phone: tap crypt-crawl.apk below, then open it to install. crypt-crawl.aab (when present) is the signed file to upload to Google Play."
+          title="Bone Chain build ${GITHUB_RUN_NUMBER} (latest build)"
+          notes="Newest Android build from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). On your phone: tap crypt-crawl.apk below, then open it to install. crypt-crawl.aab (when present) is the signed file to upload to Google Play."
+          if gh release view latest-build > /dev/null 2>&1; then
+            gh release upload latest-build $files --clobber
+            gh release edit latest-build --title "$title" --notes "$notes" --prerelease
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest-build" -f sha="$GITHUB_SHA" -F force=true > /dev/null || true
+          else
+            gh release create latest-build $files --prerelease --target "$GITHUB_SHA" --title "$title" --notes "$notes" \
+              || gh release create latest-build $files --prerelease --title "$title" --notes "$notes"
+          fi
