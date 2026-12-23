@@ -1,0 +1,158 @@
+diff -ru a/modules/gdscript/gdscript.cpp b/modules/gdscript/gdscript.cpp
+--- a/modules/gdscript/gdscript.cpp	2026-12-23 03:49:46.124087832 +0000
++++ b/modules/gdscript/gdscript.cpp	2026-12-23 03:49:46.144233338 +0000
+@@ -738,6 +738,7 @@
+ 	if (reloading) {
+ 		return OK;
+ 	}
++	GDScriptCache::CompilingScope compiling_scope;
+ 	reloading = true;
+ 
+ 	bool has_instances;
+@@ -2609,6 +2610,10 @@
+ }
+ 
+ void GDScriptLanguage::frame() {
++#ifndef TOOLS_ENABLED
++	GDScriptCache::free_idle_parse_trees();
++#endif
++
+ #ifdef DEBUG_ENABLED
+ 	if (profiling) {
+ 		MutexLock lock(mutex);
+diff -ru a/modules/gdscript/gdscript_cache.cpp b/modules/gdscript/gdscript_cache.cpp
+--- a/modules/gdscript/gdscript_cache.cpp	2026-12-23 03:49:46.117745074 +0000
++++ b/modules/gdscript/gdscript_cache.cpp	2026-12-23 03:49:57.166500901 +0000
+@@ -37,8 +37,15 @@
+ 
+ #include "core/io/file_access.h"
+ #include "core/io/resource_loader.h"
++#include "core/string/print_string.h"
+ #include "core/templates/vector.h"
+ 
++#if defined(ANDROID_ENABLED)
++#include <dlfcn.h>
++#elif defined(__GLIBC__)
++#include <malloc.h>
++#endif
++
+ GDScriptParserRef::Status GDScriptParserRef::get_status() const {
+ 	return status;
+ }
+@@ -236,6 +243,7 @@
+ 		ref.instantiate();
+ 		ref->path = p_path;
+ 		singleton->parser_map[p_path] = ref.ptr();
++		has_parse_trees.set();
+ 	}
+ 	r_error = ref->raise_status(p_status);
+ 
+@@ -500,6 +508,78 @@
+ 	singleton->static_gdscript_cache.clear();
+ }
+ 
++SafeNumeric<uint32_t> GDScriptCache::compiling;
++SafeFlag GDScriptCache::has_parse_trees;
++
++void GDScriptCache::free_idle_parse_trees() {
++	static const int IDLE_FRAMES = 60;
++	static int idle = 0; // Only the main thread comes here.
++
++	if (!has_parse_trees.is_set()) {
++		return;
++	}
++	if (compiling.get() > 0) {
++		idle = 0;
++		return;
++	}
++	if (++idle < IDLE_FRAMES) {
++		return;
++	}
++	idle = 0;
++
++	if (singleton == nullptr) {
++		return;
++	}
++
++	int freed = 0;
++	{
++		MutexLock lock(singleton->mutex);
++
++		// A thread that is compiling may have given up the lock for a moment: not now, then.
++		if (singleton->cleared || compiling.get() > 0) {
++			return;
++		}
++
++		// As clear() does, but the scripts stay.
++		RBSet<Ref<GDScriptParserRef>> refs;
++		for (const KeyValue<String, Vector<ObjectID>> &KV : singleton->abandoned_parser_map) {
++			for (const ObjectID &parser_ref_id : KV.value) {
++				Ref<GDScriptParserRef> parser_ref = { ObjectDB::get_instance(parser_ref_id) };
++				if (parser_ref.is_valid()) {
++					refs.insert(parser_ref);
++				}
++			}
++		}
++		for (KeyValue<String, GDScriptParserRef *> &E : singleton->parser_map) {
++			E.value->abandoned = true; // So its destructor leaves parser_map alone.
++			refs.insert(Ref<GDScriptParserRef>(E.value));
++		}
++		singleton->abandoned_parser_map.clear();
++		singleton->parser_map.clear();
++		singleton->parser_inverse_dependencies.clear();
++
++		for (const Ref<GDScriptParserRef> &E : refs) {
++			E->clear();
++			freed++;
++		}
++		refs.clear();
++		has_parse_trees.clear();
++	}
++
++	// Hand the freed pages back to the system now.
++#if defined(ANDROID_ENABLED)
++	typedef int (*MalloptFunc)(int, int);
++	MalloptFunc mallopt_func = (MalloptFunc)dlsym(RTLD_DEFAULT, "mallopt"); // Android 8+.
++	if (mallopt_func != nullptr) {
++		mallopt_func(-101, 0); // M_PURGE (Android 9+; earlier ones ignore it).
++	}
++#elif defined(__GLIBC__)
++	malloc_trim(0);
++#endif
++
++	print_line(vformat("GDScript: freed %d parse trees.", freed));
++}
++
+ GDScriptCache::GDScriptCache() {
+ 	singleton = this;
+ }
+diff -ru a/modules/gdscript/gdscript_cache.h b/modules/gdscript/gdscript_cache.h
+--- a/modules/gdscript/gdscript_cache.h	2026-12-23 03:49:46.121073327 +0000
++++ b/modules/gdscript/gdscript_cache.h	2026-12-23 03:49:46.143769521 +0000
+@@ -36,6 +36,7 @@
+ #include "core/os/safe_binary_mutex.h"
+ #include "core/templates/hash_map.h"
+ #include "core/templates/hash_set.h"
++#include "core/templates/safe_refcount.h"
+ 
+ class GDScriptAnalyzer;
+ class GDScriptParser;
+@@ -130,6 +131,18 @@
+ 
+ 	static void clear();
+ 
++	// Bone Chain: scripts that use each other keep each other's parse trees alive for good
++	// (godotengine/godot#125836), about 2 KB per line of code. An exported game has no use
++	// for them once its scripts are compiled: they are freed when nothing has been compiled
++	// for a while (see GDScriptLanguage::frame()). The compiled scripts stay.
++	static SafeNumeric<uint32_t> compiling; // GDScript::reload() calls under way, on any thread.
++	static SafeFlag has_parse_trees;
++	struct CompilingScope {
++		CompilingScope() { compiling.increment(); }
++		~CompilingScope() { compiling.decrement(); }
++	};
++	static void free_idle_parse_trees();
++
+ 	GDScriptCache();
+ 	~GDScriptCache();
+ };
