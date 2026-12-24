@@ -8,7 +8,7 @@ signal closed
 
 const PAGE := Color(0.93, 0.85, 0.66)
 const PAGE_OLD := Color(0.60, 0.53, 0.42)
-const INK := Color(0.2, 0.11, 0.06)
+const INK := Color(0.12, 0.06, 0.03)
 var _page_w := 232.0
 
 var _sub: Label
@@ -122,7 +122,7 @@ func _page(f: Dictionary) -> Control:
 	v.add_theme_constant_override("separation", 5)
 	p.add_child(v)
 	var hero := Heroes.get_hero(f.hero)
-	v.add_child(_ink(str(hero.get("title", f.hero)).to_upper(), 16, Color(INK, 0.75)))
+	v.add_child(_ink(str(hero.get("title", f.hero)).to_upper(), 16, Color(INK, 0.9)))
 	var pic := TextureRect.new()
 	pic.texture = FinalForms.picture(f.id)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -136,7 +136,7 @@ func _page(f: Dictionary) -> Control:
 	var name_l := _ink(str(f.title) if got else "???", 26, INK)
 	name_l.label_settings.font = Hud.UI_FONT
 	v.add_child(name_l)
-	var t := _ink(str(f.text) if got else "Not found yet", 16, Color(INK, 0.9))
+	var t := _ink(str(f.text) if got else "Not found yet", 16, INK)
 	t.custom_minimum_size.y = 44
 	v.add_child(t)
 	var row := HBoxContainer.new()

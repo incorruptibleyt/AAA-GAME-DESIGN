@@ -16,6 +16,7 @@ signal train(id: String)
 signal closed
 
 const DIM := Color(0.6, 0.58, 0.66)
+const SOFT := Color(0.76, 0.74, 0.82)
 const TEXT := Color(0.88, 0.87, 0.92)
 const DONE := Color(0.45, 0.85, 0.5)
 
@@ -56,14 +57,33 @@ func _init() -> void:
 	visibility_changed.connect(func(): if visible: Hud.safe_pad(col))
 	_title = Hud.label("MASTERY", 38, Color(1, 0.85, 0.55))
 	col.add_child(_title)
+	# (Dec 24: the bar and its words stood bare on the lit stone wall and could hardly be read;
+	# they sit on a dark card of their own now, over the wall's banners.)
+	var top := PanelContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.07, 0.12, 0.95)
+	sb.border_color = Color(0.62, 0.55, 0.78, 0.5)
+	sb.set_corner_radius_all(14)
+	sb.set_border_width_all(2)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 14
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 8
+	top.add_theme_stylebox_override("panel", sb)
+	col.add_child(top)
+	var head := VBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("separation", 2)
+	top.add_child(head)
 	_bar = MasteryBar.new()
 	_bar.custom_minimum_size = Vector2(0, 92)
-	col.add_child(_bar)
+	head.add_child(_bar)
 	# (v617, the copy pass: it ran edge to edge over the backdrop; shorter, in an even column)
-	_how = Hud.label("%d points for each room cleared with this hero, %d for a boss. Never lost." % [HeroMastery.ROOM_POINTS, HeroMastery.BOSS_POINTS], 16, DIM)
+	_how = Hud.label("%d points for each room cleared with this hero, %d for a boss. Never lost." % [HeroMastery.ROOM_POINTS, HeroMastery.BOSS_POINTS], 16, SOFT)
 	_how.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	Hud.balance(_how, 440.0)
-	col.add_child(_how)
+	head.add_child(_how)
 	_style_row = _build_style_row()
 	col.add_child(_style_row)
 	_train_row = _build_train_row()

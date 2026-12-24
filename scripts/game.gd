@@ -118,7 +118,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20v"
+const BUILD := "2026-12-20w"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1771,7 +1771,8 @@ func _notification(what: int) -> void:
 		PhoneReminders.refresh(_load_save())
 		if Telemetry.instance:
 			Telemetry.instance.session_open(false)
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and _tavern_view != "":
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and _tavern_view != "" and not hud.covers_world():
+		# (Dec 24: a screen over the corner closes first; a relic shown over the stairs ignored Back.)
 		if _tavern_view != "stairs":
 			_tavern_look("")   # (Bone Tavern: back from a corner to the room's middle)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -1784,6 +1785,9 @@ func _notification(what: int) -> void:
 			if Telemetry.instance:
 				Telemetry.instance.session_open(false)
 			get_tree().quit()   # a version days out of date can't be played, so back leaves
+			return
+		if hud.pass_lost_visible():
+			hud.show_pass_lost(false)   # (Dec 24: Back on this box used to leave the game)
 			return
 		if hud.feedback_visible():
 			hud.show_feedback(false)

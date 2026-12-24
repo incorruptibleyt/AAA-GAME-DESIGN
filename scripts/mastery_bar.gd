@@ -10,7 +10,7 @@ extends HBoxContainer
 signal tapped
 
 const TEXT := Color(0.88, 0.87, 0.92)
-const DIM := Color(0.62, 0.6, 0.68)
+const DIM := Color(0.76, 0.74, 0.82)
 ## How long the bar takes to fill on the end screen, and how long it waits first (the score
 ## counts up meanwhile).
 const FILL_TIME := 1.3

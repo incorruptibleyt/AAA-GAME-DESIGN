@@ -5725,6 +5725,10 @@ func _build_pass() -> void:
 		face.custom_minimum_size = Vector2(44, 44)
 		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		heroes_row.add_child(face)
+	var gap := Control.new()   # (Dec 24: the first "+" touched the last face)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.custom_minimum_size.x = 8
+	heroes_row.add_child(gap)
 	_pass_more = label("", 17, Color(1.0, 0.9, 0.7))
 	_pass_more.custom_minimum_size.x = 250
 	_pass_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -7277,7 +7281,7 @@ func _overlay_open() -> bool:
 	return _cards_box.visible or _doors_box.visible or form_visible() or _title_box.visible or _end_box.visible or _pause_box.visible or _armory_box.visible or _pass_box.visible \
 		or _daily_box.visible or _omen_box.visible or _ask_box.visible or _rem_box.visible or _modes_box.visible or _heroes_box.visible \
 		or _fb_box.visible or _records_box.visible or (_today_box != null and _today_box.visible) or _drops.visible or _road.visible or _mastery.visible or _style.visible \
-		or _rewards_box.visible or _feats.visible or _form_book.visible or _relics.visible or _relic_won.visible or _event.visible or _splash.visible or _leaders.visible or race_screen.visible or light_visible()
+		or _rewards_box.visible or _feats.visible or _form_book.visible or _relics.visible or _relic_won.visible or _event.visible or _splash.visible or _leaders.visible or race_screen.visible or light_visible() or pass_lost_visible()
 
 
 func _input(event: InputEvent) -> void:
@@ -12748,7 +12752,7 @@ func covers_world() -> bool:
 			or (_rewards_box != null and _rewards_box.visible) or _armory_box.visible or _records_box.visible or (_today_box != null and _today_box.visible) \
 			or _pass_box.visible or _modes_box.visible or _daily_box.visible or _omen_box.visible \
 			or _fb_box.visible or _road.visible or _ask_box.visible or _rem_box.visible or _event.visible or _splash.visible \
-			or (_leaders != null and _leaders.visible) or light_visible()
+			or (_leaders != null and _leaders.visible) or light_visible() or pass_lost_visible()
 
 
 func feats_visible() -> bool:
