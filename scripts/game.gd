@@ -118,7 +118,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20u"
+const BUILD := "2026-12-20v"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -877,7 +877,10 @@ func _on_clock_synced() -> void:
 		_kept_note = Today.kept_line(cfg)
 	write_save(cfg)
 	if state == State.TITLE and hud.title_visible():
-		hud.show_title(true, _best_text(), coins)
+		# (build 966: an event over is only paid out on Google's word, which comes after the title
+		# shows: opening the game on Christmas Day paid nothing until a run had been played)
+		if not _settle_events():
+			hud.show_title(true, _best_text(), coins)
 	if hud.today_visible():
 		hud.refresh_today()
 
@@ -1725,7 +1728,8 @@ func _check_new_day() -> void:
 		return
 	print("[run] a new Daily day: %s" % day)
 	if hud.title_visible():
-		hud.show_title(true, _best_text(), coins)
+		if not _settle_events():   # (an event that ended while the title was up)
+			hud.show_title(true, _best_text(), coins)
 	if hud.modes_visible():
 		hud.show_modes(true)
 	if hud.daily_visible():
@@ -1876,7 +1880,7 @@ func _notification(what: int) -> void:
 				if hud.form_visible():
 					hud.form_next()
 				else:
-					hud.tip("Pick a door to go on" if hud.doors_visible() else "Pick a card to go on", 1.5)
+					hud.menu_note("Pick a door to go on" if hud.doors_visible() else "Pick a card to go on", 1.8)
 			State.DEAD, State.VICTORY:
 				_end_to_title()
 			State.TITLE:
@@ -1889,7 +1893,7 @@ func _notification(what: int) -> void:
 					return   # (from anywhere in the tavern, Back is back to the door's view)
 				if Time.get_ticks_msec() - _back_ms > 2000:
 					_back_ms = Time.get_ticks_msec()
-					hud.tip("Press Back again to leave", 2.0)
+					hud.menu_note("Press Back again to leave", 2.0)
 					return
 				if Telemetry.instance:
 					Telemetry.instance.session_open(false)
@@ -6290,7 +6294,7 @@ func _quit_to_title() -> void:
 	if race:
 		_race_end(false, true)   # leaving a race is a loss
 		_back_to_title(true)
-		hud.tip("You left the Crypt Race: it counted as a loss.", 4.0, 1.0)
+		hud.menu_note("You left the Crypt Race: it counted as a loss.", 4.0, 1.0)
 		return
 	if first_run:
 		Telemetry.step("quit_" + _step_room())
@@ -6306,7 +6310,7 @@ func _quit_to_title() -> void:
 		print("[daily] official run quit on floor %d room %d: score %d kept" % [floor_num, _room_index + 1, score])
 	_back_to_title()   # (its _save_coins keeps the Bone Road bones)
 	if kept_line != "":
-		hud.tip(kept_line, 4.0, 1.0)
+		hud.menu_note(kept_line, 4.0, 1.0)
 
 
 # ---------------------------------------------------------------- speed test
@@ -6489,7 +6493,7 @@ func _back_to_title(keep_run := false) -> void:
 	hud.show_title(true, _best_text(), coins)
 	if mastery_note != "":
 		hud.set_drops(Drops.waiting(_load_save()))
-		hud.tip(mastery_note, 4.5, 0.5)
+		hud.menu_note(mastery_note, 4.5, 0.5)
 	Music.play(title_track())
 	_set_state(State.TITLE)
 	_check_pass_lost()
@@ -7930,7 +7934,7 @@ func _continue_run() -> void:
 		_give_back_held(-1)
 		RunSave.clear()
 		hud._title_continue.visible = false
-		hud.tip("%s That run ended with it." % Events.word("over"), 4.0)
+		hud.menu_note("%s That run ended with it." % Events.word("over"), 4.0)
 		return
 	Sfx.play("click")
 	Floors.lobby = false
@@ -10104,23 +10108,29 @@ func _maybe_event_splash(force := false) -> void:
 
 
 ## Version 135: an event that ended pays out what was left on it, with a note on the title.
-func _settle_events() -> void:
+## True when something was paid (the title is shown again then, with the new coins).
+func _settle_events() -> bool:
 	var cfg := _load_save()
 	var r := Events.settle(cfg)
 	if r.is_empty():
-		return
+		return false
 	coins += int(r.coins)
 	cfg.set_value("stats", "coins", coins)
 	write_save(cfg)
 	record_add("coins", r.coins)
+	if hud.title_visible():
+		hud.show_title(true, _best_text(), coins)   # (before the note: it clears the last one)
 	hud.set_coins(coins)
 	var parts := []
 	if int(r.prizes) > 0:
 		parts.append("%d road prize%s" % [r.prizes, "" if int(r.prizes) == 1 else "s"])
 	if int(r.caskets) > 0:
 		parts.append("%d %s" % [r.caskets, r.casket if int(r.caskets) == 1 else r.casket_n])
-	hud.tip("The %s is over.\nUnclaimed %s: +%s coins" % [str(r.name).capitalize(), " and ".join(parts), Hud.thousands(int(r.coins))], 6.0, 1.2)
+	# (build 966: "The Frostfall is over. Unclaimed 21 road prizes: +675 coins" said nothing of the
+	# looks and Bone Drops among them)
+	hud.menu_note("%s\nPaid out to you: %s%s" % [str(r.over), " and ".join(parts), " (+%s coins)" % Hud.thousands(int(r.coins)) if int(r.coins) > 0 else ""], 6.0, 1.2)
 	hud.set_drops(Drops.waiting(_load_save()))
+	return true
 
 
 func _open_event() -> void:
@@ -10800,7 +10810,7 @@ func _set_reminders(on: bool) -> void:
 	PhoneReminders.refresh(cfg)
 	hud.set_reminders_label(on)
 	if on:
-		hud.tip("Reminders on: at most one a day, in the evening.", 3.0, 0.3)
+		hud.menu_note("Reminders on: at most one a day, in the evening.", 3.0, 0.3)
 	Sfx.play("click")
 
 
@@ -10812,7 +10822,7 @@ func _check_reminders_allowed() -> void:
 	var blocked := PhoneReminders.blocked(cfg)
 	hud.set_reminders_label(PhoneReminders.on(cfg), blocked)
 	if blocked and not _rem_blocked_said and state != State.PLAYING:
-		hud.tip("REMINDERS BLOCKED: allow notifications in phone Settings.", 5.0, 0.3)
+		hud.menu_note("Reminders are blocked: allow notifications in your phone's Settings.", 5.0, 0.3)
 	_rem_blocked_said = blocked
 
 
@@ -11774,7 +11784,7 @@ func _open_race() -> void:
 	var cfg := _load_save()
 	Sfx.play("click")
 	if not Race.unlocked(cfg):
-		hud.tip("CRYPT RACE: opens after %d floor 1 wins. You have %d." % [Race.UNLOCK_CLEARS, mini(f1_clears(cfg), Race.UNLOCK_CLEARS)], 3.5)
+		hud.menu_note("The Crypt Race opens after %d floor 1 wins. You have %d." % [Race.UNLOCK_CLEARS, mini(f1_clears(cfg), Race.UNLOCK_CLEARS)], 3.5)
 		return
 	hud.race_screen.open_lobby(cfg, _race_note)
 	_race_note = ""

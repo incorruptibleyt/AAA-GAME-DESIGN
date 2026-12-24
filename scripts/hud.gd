@@ -7771,6 +7771,7 @@ func _process(delta: float) -> void:
 		if _tip_time <= 0.0:
 			_tip.visible = false
 			_tip.scale = Vector2.ONE
+	_update_menu_note()
 	_update_end_count(delta)
 	_update_tally(delta)
 	if _end_hero_box.visible:
@@ -8502,6 +8503,9 @@ static func thousands(n: int) -> String:
 func callout(text: String, col := Color(0.6, 0.95, 1.0), fight := false) -> void:
 	if fight and Game.state != Game.State.PLAYING:
 		return
+	if Game.state != Game.State.PLAYING and _overlay_open():
+		menu_note(text, 2.4, 0.0, col)   # (a new look claimed on a road, a new league: over the menu)
+		return
 	if Game.state == Game.State.PLAYING and (_callout_time > 0.35 or _banner_time > 0.0 or _phase_showing()):
 		for q in _callout_queue:
 			if q[0] == text:
@@ -8510,6 +8514,96 @@ func callout(text: String, col := Color(0.6, 0.95, 1.0), fight := false) -> void
 			_callout_queue.append([text, col, fight])
 		return
 	_show_callout(text, col)
+
+
+# ---------------------------------------------------------------- notes over a menu
+
+## Build 966: a line over whatever menu is up. tip() and callout() belong to the fight: they
+## lie under the menus and are blanked while one is open, so "Press Back again to leave",
+## "REMINDERS BLOCKED", "You left the Crypt Race" and nine more had never been seen by anybody.
+## `delay` > 0: it waits for a note already up to go; without one it takes its place.
+var _mnote: Panel
+var _mnote_text: Label
+var _mnote_tween: Tween
+var _mnote_wait: Array = []   # ([text, seconds, colour, when] for each that waits)
+
+func menu_note(text: String, seconds := 3.0, delay := 0.0, col := Color(1, 0.96, 0.84)) -> void:
+	if delay > 0.0:
+		_mnote_wait.append([text, seconds, col, Time.get_ticks_msec() + int(delay * 1000.0)])
+		return
+	if _mnote == null:
+		_mnote = Panel.new()
+		_mnote.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.09, 0.05, 0.05, 0.97)
+		sb.border_color = Color(0.86, 0.62, 0.24)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(14)
+		sb.shadow_color = Color(0, 0, 0, 0.55)
+		sb.shadow_size = 10
+		_mnote.add_theme_stylebox_override("panel", sb)
+		_mnote_text = label("", 22)
+		_mnote_text.set_meta("fit_top", true)   # (measured below, Big text too)
+		_mnote_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_mnote_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_mnote.add_child(_mnote_text)
+		add_child(_mnote)
+	move_child(_mnote, -1)   # (over a menu made since)
+	var ls := _mnote_text.label_settings
+	ls.font_size = TextSize.size_for(22)
+	ls.font_color = col
+	var vw := get_viewport().get_visible_rect().size.x
+	var font: Font = ls.font if ls.font != null else _mnote_text.get_theme_font("font")
+	var widest := minf(vw - 32.0, 560.0) - 40.0
+	var tall := func(wide: float) -> float:
+		return font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide, ls.font_size).y
+	var w := minf(ceilf(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, ls.font_size).x) + 6.0, widest)
+	var h: float = tall.call(w)
+	while w > 180.0 and h > ls.font_size * 2.0 and tall.call(w - 12.0) <= h:
+		w -= 12.0   # (lines of about one length: no single word left over)
+	# (the lines are broken here: a wrapping label's first size is as tall as one word a line)
+	var para := TextParagraph.new()
+	para.width = w
+	para.add_string(text, font, ls.font_size)
+	var lines := PackedStringArray()
+	for i in para.get_line_count():
+		var r := para.get_line_range(i)
+		lines.append(text.substr(r.x, r.y - r.x).strip_edges())
+	_mnote_text.text = "\n".join(lines)
+	h = _mnote_text.get_minimum_size().y   # (with the space between lines)
+	_mnote_text.position = Vector2(20, 9)
+	_mnote_text.size = Vector2(w, h)
+	_mnote.size = Vector2(w + 40.0, h + 20.0)
+	var top := (float(_safe.get_theme_constant("margin_top")) if _safe else 0.0) + 96.0
+	if _toast != null and _toast.visible:
+		top += _toast.size.y + 10.0   # (under a Feat's toast)
+	_mnote.position = Vector2((vw - _mnote.size.x) * 0.5, top - 26.0)
+	_mnote.modulate.a = 0.0
+	_mnote.visible = true
+	if _mnote_tween:
+		_mnote_tween.kill()
+	_mnote_tween = create_tween().set_ignore_time_scale(true)
+	_mnote_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_mnote_tween.tween_property(_mnote, "modulate:a", 1.0, 0.12)
+	_mnote_tween.parallel().tween_property(_mnote, "position:y", top, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_mnote_tween.tween_interval(maxf(seconds - 0.4, 0.5))
+	_mnote_tween.tween_property(_mnote, "modulate:a", 0.0, 0.25)
+	_mnote_tween.tween_callback(_mnote.hide)
+
+
+## The notes that wait, and a note that a run leaves behind.
+func _update_menu_note() -> void:
+	var playing: bool = Game.state == Game.State.PLAYING
+	if playing and _mnote != null and _mnote.visible:
+		_mnote.visible = false
+	if _mnote_wait.is_empty() or Time.get_ticks_msec() < int(_mnote_wait[0][3]):
+		return
+	if playing:
+		_mnote_wait.pop_front()   # (its menu is gone)
+	elif (_mnote == null or not _mnote.visible) and Game.state != Game.State.TRANSITION and not _splash.visible \
+			and not is_instance_valid(LoadScreen.current):
+		var n: Array = _mnote_wait.pop_front()
+		menu_note(n[0], n[1], 0.0, n[2])
 
 
 var _callout_queue: Array = []

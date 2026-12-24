@@ -68,6 +68,12 @@ var _list: VBoxContainer
 var _dye_panel: Control
 var _scroll: ScrollContainer
 var _down_at := 0   # where the list was when a card was touched
+## Build 966 ("bugs and fixes": the screen froze for a moment as it opened, and again on every
+## tap, while up to 48 cards were made in one go): a tab's first rows are made at once and the
+## rest a few a frame, and a tap makes again only the cards that change (_card_sig).
+var _fill: Array = []   # [empty place, look] still to be made
+const FILL_A_FRAME := 3
+const CARD_H := 180.0
 ## Version 676 (12-critic review of 662, fix 3; critic K: "wide Style: stage and tabs take the
 ## top half, the grid shows about two rows"): on a wide phone the pedestal stands on the left,
 ## the whole height, and the looks fill the right, under the tabs.
@@ -635,9 +641,7 @@ func _show_tab(slot: String, to_top := false) -> void:
 		for c in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(c, ink)
 	var keep := _scroll.scroll_vertical
-	for c in _grid.get_children():
-		_grid.remove_child(c)
-		c.queue_free()
+	_fill.clear()
 	if _dye_panel != null:
 		_list.remove_child(_dye_panel)
 		_dye_panel.queue_free()
@@ -698,8 +702,7 @@ func _show_tab(slot: String, to_top := false) -> void:
 		new_dyes = list.filter(func(it: Dictionary) -> bool: return HeroStyle.is_dye(_id, str(it.slot), str(it.key)))
 		list = list.filter(func(it: Dictionary) -> bool: return not HeroStyle.is_dye(_id, str(it.slot), str(it.key)))
 	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return order[x.key] < order[y.key])
-	for it: Dictionary in list:
-		_grid.add_child(_card(it))
+	_lay_cards(list, to_top)
 	if not new_dyes.is_empty():
 		_grid.add_child(_dye_card(new_dyes))
 	if not dyes.is_empty():
@@ -710,6 +713,76 @@ func _show_tab(slot: String, to_top := false) -> void:
 	_scroll.scroll_vertical = 0 if to_top else keep
 	if not to_top and keep > 0:
 		_keep_scroll(keep)
+
+
+## The tab's cards, in the order of `list`. From the top (a tab just opened): the rows that show,
+## and an empty place for each of the others, filled a few a frame (_process). Otherwise every
+## card that would come out the same as the one standing there stays.
+func _lay_cards(list: Array, to_top: bool) -> void:
+	var had := {}
+	for c in _grid.get_children():
+		if not to_top and c.has_meta("sig"):
+			had[c.get_meta("sig")] = c
+		else:
+			_grid.remove_child(c)
+			c.queue_free()
+	var now := list.size()
+	if to_top:
+		var rows := ceili(maxf(_scroll.size.y, 400.0) / (CARD_H + 8.0))
+		now = maxi(9, rows * _grid.columns)
+	var cards: Array = []
+	for i in list.size():
+		var it: Dictionary = list[i]
+		var sig := _card_sig(it)
+		if had.has(sig):
+			cards.append(had[sig])
+			had.erase(sig)
+		elif i < now:
+			cards.append(_card(it))
+		else:
+			var spot := Control.new()
+			spot.mouse_filter = Control.MOUSE_FILTER_PASS
+			spot.custom_minimum_size = Vector2(0, CARD_H)
+			spot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cards.append(spot)
+			_fill.append([spot, it])
+	for c: Node in had.values():
+		_grid.remove_child(c)
+		c.queue_free()
+	for i in cards.size():
+		var c: Control = cards[i]
+		if c.get_parent() == null:
+			_grid.add_child(c)
+		if c.get_index() != i:
+			_grid.move_child(c, i)
+	set_process(not _fill.is_empty())
+
+
+func _process(_delta: float) -> void:
+	_fill_places(FILL_A_FRAME)
+
+
+## Makes the next `n` of the cards still waiting, each in its own place in the grid.
+func _fill_places(n: int) -> void:
+	while n > 0 and not _fill.is_empty():
+		n -= 1
+		var job: Array = _fill.pop_front()
+		var spot: Control = job[0]
+		var at := spot.get_index()
+		_grid.remove_child(spot)
+		spot.queue_free()
+		var c := _card(job[1])
+		_grid.add_child(c)
+		_grid.move_child(c, at)
+	if _fill.is_empty():
+		set_process(false)
+
+
+## All a look's card is made from: two of the same are the same card.
+func _card_sig(it: Dictionary) -> String:
+	return "%s/%s/%s %d %s %s %s %s %s %s %s" % [_id, it.slot, it.key, it.hash(), _slot, _got(it), _is_new(it),
+			str(_picks.get(it.slot, "")) == str(it.key), str(_preview.get(it.slot, "")) == str(it.key) and _trying(str(it.slot)),
+			_of_costume(str(it.slot), str(it.key)), str(_preview.get("outfit", "")) if str(it.slot) == "head" else ""]
 
 
 ## Back to where the list was once the new cards are laid out (until then the list is too
@@ -746,7 +819,8 @@ func _card(it: Dictionary) -> Button:
 		if not worn and not trying:
 			edge = Color(0.62, 0.45, 0.16, 0.9)
 	var b := Hud.button("", 16, bg, edge)
-	b.custom_minimum_size = Vector2(0, 180)   # room for the picture and three tag lines (v121, v340)
+	b.set_meta("sig", _card_sig(it))
+	b.custom_minimum_size = Vector2(0, CARD_H)   # room for the picture and three tag lines (v121, v340)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var frame := b.get_theme_stylebox("normal") as StyleBoxFlat
 	frame.set_border_width_all(4 if worn or trying else 2)
@@ -897,7 +971,7 @@ func _card(it: Dictionary) -> Button:
 		var cb: Button = wb.get_ref()
 		var cv: Control = wv.get_ref()
 		if cb != null and cv != null and not cb.is_queued_for_deletion():
-			cb.custom_minimum_size.y = maxf(180.0, cv.get_combined_minimum_size().y + 12.0)
+			cb.custom_minimum_size.y = maxf(CARD_H, cv.get_combined_minimum_size().y + 12.0)
 	v.minimum_size_changed.connect(fit)
 	# (v470, review of 469 fix 1: the lines were all in before the hook was joined, so a card
 	# whose name wrapped kept 180 px and its last line, "WEARING", fell out under the edge)
@@ -1112,6 +1186,7 @@ func _dye_card(items: Array) -> Button:
 
 ## Down to the dye panel once the outfit tab is laid out.
 func _scroll_to_dyes() -> void:
+	_fill_places(_fill.size())   # (every card at its own height, or the panel ends up lower than this)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if is_instance_valid(_scroll) and _dye_panel != null and is_instance_valid(_dye_panel):

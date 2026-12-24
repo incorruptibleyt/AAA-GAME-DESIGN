@@ -473,9 +473,29 @@ const LEGEND := {11: ["glow", "diamond"], 12: ["outfit", "diamond"], 13: ["hold"
 	17: ["outfit", "mythic"], 18: ["glow", "legend"], 19: ["outfit", "legend"]}
 
 
+## (Build 966: made once a hero and kept. Counting the NEW looks made this list again
+## for every look a Mastery level gives, 60 ms on each title, end screen and look put on.)
+static var _items := {}
+static var _item_levels := {}   # hero -> "slot/key" -> level
+
 ## Every look of hero `id`: [{slot, key, name, level}], the plain one of each slot (level 1)
-## first.
+## first. Read only.
 static func items(id: String) -> Array:
+	if not _items.has(id):
+		var made := _make_items(id)
+		var lv := {}
+		for it: Dictionary in made:
+			it.make_read_only()
+			var k := "%s/%s" % [it.slot, it.key]
+			if not lv.has(k):
+				lv[k] = int(it.level)
+		made.make_read_only()
+		_items[id] = made
+		_item_levels[id] = lv
+	return _items[id]
+
+
+static func _make_items(id: String) -> Array:
 	var out := []
 	for slot: String in SLOTS:
 		out.append({"slot": slot, "key": "", "name": item_name(id, slot, ""), "level": 1})
@@ -660,10 +680,8 @@ static func item_label(id: String, slot: String, key: String) -> String:
 static func item_level(id: String, slot: String, key: String) -> int:
 	if key == "" or is_pass(key) or not extra(slot, key).is_empty():
 		return 1
-	for it: Dictionary in items(id):
-		if it.slot == slot and it.key == key:
-			return it.level
-	return 99
+	items(id)   # (makes _item_levels)
+	return int((_item_levels[id] as Dictionary).get("%s/%s" % [slot, key], 99))
 
 
 # ---------------------------------------------------------------- what's worn

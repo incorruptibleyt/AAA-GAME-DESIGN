@@ -23,7 +23,8 @@ const MORE_PLAY := 120.0
 ## Sections and keys that belong to this phone, not the player: kept when a save comes down.
 const PHONE_SECTIONS := ["telemetry"]
 const PHONE_KEYS := [["settings", "graphics"], ["settings", "graphics_auto"], ["settings", "high_graphics"],
-	["stats", "warmed_build"], ["stats", "warm_step"], ["stats", "launches"]]
+	["stats", "warmed_build"], ["stats", "warm_step"], ["stats", "launches"],
+	["clock", "offset"]]   # (how far THIS phone's clock is off)
 
 static var instance: CloudSave
 static var _dirty := false
@@ -217,6 +218,8 @@ func _load_offer() -> void:
 			cfg.erase_section_key(pk[0], pk[1])
 	RunSave.clear()   # (a run left on this phone belongs to the progress being replaced)
 	Game.write_save(cfg)
+	# (build 966: a payout in the second before the restart saved this phone's old coins over them)
+	Game.coins = int(cfg.get_value("stats", "coins", 0))
 	_dirty = false
 	print("[cloud] loaded Google's copy: starting again")
 	for c in _box.get_children():

@@ -779,7 +779,7 @@ static func settle(cfg: ConfigFile) -> Dictionary:
 			n += due
 		coins += n * 20   # v218: was 50, with the casket coins halved
 		if prizes + n > 0:
-			return {"name": e.name, "coins": coins, "prizes": prizes, "caskets": n, "casket": word("casket", e), "casket_n": word("caskets", e)}
+			return {"name": e.name, "over": word("over", e), "coins": coins, "prizes": prizes, "caskets": n, "casket": word("casket", e), "casket_n": word("caskets", e)}
 	return {}
 
 
