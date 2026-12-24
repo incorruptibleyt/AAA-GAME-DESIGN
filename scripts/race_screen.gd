@@ -225,7 +225,7 @@ func _build_lobby() -> void:
 	_l_next = Hud.label("", 16, DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	right.add_child(_l_next)
 	# The race button: big, gold, with what a win is worth under it.
-	var race := Hud.button("RACE!", 34, Color(0.3, 0.2, 0.06, 0.97), Hud.GOLD)
+	var race := Hud.button("RACE", 34, Color(0.3, 0.2, 0.06, 0.97), Hud.GOLD)
 	race.custom_minimum_size = Vector2(320, 96)
 	race.pressed.connect(func():
 		Sfx.play("click")
@@ -314,10 +314,10 @@ func _duel_card(title: String, col: Color) -> TextureRect:
 func open_lobby(cfg: ConfigFile, note := "") -> void:
 	_show_page(_lobby)
 	var mine := Heroes.selected(cfg)
-	_l_me.texture = _hero_pic(mine)
+	_l_me.texture = load("res://art/ui/heroes/stand_%s.webp" % mine)
 	# The rival: someone else's hero, a dark shape until the race finds who it is.
 	var other := "knight" if mine != "knight" else "barbarian"
-	_l_them.texture = _hero_pic(other)
+	_l_them.texture = load("res://art/ui/heroes/stand_%s.webp" % other)
 	_l_them.modulate = Color(0.62, 0.12, 0.15)
 	_l_note.text = note
 	_l_note.visible = note != ""
@@ -896,14 +896,16 @@ func _gui_input(e: InputEvent) -> void:
 
 # ---------------------------------------------------------------- drawn pieces
 
-## A league's badge: a six-sided crest in the league's colour with a gem, and a crown on top
-## for the Bone King league. `pop` makes it swell for a moment (a new league).
+## A league's medal (art/ui/prizes/league_N.webp, sculpted: more of a medal with each league).
+## `pop` makes it swell for a moment (a new league).
 class Badge extends Control:
 	var league := 0
 	var pop := 0.0
+	var _medals := {}   # league -> its picture, held while this shows
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	func _process(delta: float) -> void:
 		if pop > 0.0:
@@ -911,42 +913,12 @@ class Badge extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		var col: Color = Race.LEAGUES[league].col
-		var c := size * 0.5 + Vector2(0, 6)
-		var r := minf(size.x, size.y - 12.0) * 0.46 * (1.0 + 0.18 * pop)
-		var outer := PackedVector2Array()
-		var inner := PackedVector2Array()
-		for i in 6:
-			var a := TAU * i / 6.0 - PI / 2.0
-			outer.append(c + Vector2(cos(a), sin(a)) * r)
-			inner.append(c + Vector2(cos(a), sin(a)) * r * 0.72)
-		draw_colored_polygon(outer, Hud.INK)
-		var mid := PackedVector2Array()
-		for p in outer:
-			mid.append(c + (p - c) * 0.9)
-		draw_colored_polygon(mid, col.darkened(0.25))
-		draw_colored_polygon(inner, col)
-		# A gem in the middle, lit from the top-left.
-		var g := r * 0.36
-		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -g), c + Vector2(g * 0.8, 0), c + Vector2(0, g), c + Vector2(-g * 0.8, 0)]), col.lightened(0.55))
-		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -g), c + Vector2(g * 0.8, 0), c]), Color(1, 1, 1, 0.55))
-		# Stars under the crest: one per league reached past Bronze.
-		for i in league:
-			var x := c.x + (i - (league - 1) * 0.5) * 16.0
-			_star(Vector2(x, c.y + r + 2.0), 7.0, Hud.GOLD)
-		if league == Race.LEAGUES.size() - 1:
-			var cy := c.y - r - 2.0
-			draw_colored_polygon(PackedVector2Array([Vector2(c.x - 18, cy), Vector2(c.x - 18, cy - 14), Vector2(c.x - 9, cy - 6),
-				Vector2(c.x, cy - 18), Vector2(c.x + 9, cy - 6), Vector2(c.x + 18, cy - 14), Vector2(c.x + 18, cy)]), Hud.GOLD)
+		var r := minf(size.x, size.y) * (1.0 + 0.18 * pop) * (1.12 if league > 0 else 0.92)
+		if not _medals.has(league):
+			_medals[league] = load("res://art/ui/prizes/league_%d.webp" % league)
+		draw_texture_rect(_medals[league], Rect2(size * 0.5 - Vector2(r, r) * 0.5, Vector2(r, r)), false)
 		if pop > 0.0:
-			draw_arc(c, r * (1.2 + (1.0 - pop) * 0.5), 0.0, TAU, 40, Color(col, pop), 4.0)
-
-	func _star(p: Vector2, s: float, col: Color) -> void:
-		var pts := PackedVector2Array()
-		for i in 10:
-			var a := TAU * i / 10.0 - PI / 2.0
-			pts.append(p + Vector2(cos(a), sin(a)) * (s if i % 2 == 0 else s * 0.45))
-		draw_colored_polygon(pts, col)
+			draw_arc(size * 0.5, r * (0.5 + (1.0 - pop) * 0.25), 0.0, TAU, 40, Color(Race.LEAGUES[league].col, pop), 4.0)
 
 
 ## A racer's face in a ring (the head of their hero picture).
@@ -991,23 +963,14 @@ class TrophyIcon extends Control:
 		RaceScreen.draw_trophy(self, size * 0.5, minf(size.x, size.y) * 0.5)
 
 
+static var _cup: Texture2D   # (kept: a picture nobody holds draws as a white box)
+
 static func draw_trophy(ci: CanvasItem, c: Vector2, s: float) -> void:
-	var gold := Hud.GOLD
-	var cup := PackedVector2Array([c + Vector2(-s * 0.7, -s * 0.85), c + Vector2(s * 0.7, -s * 0.85), c + Vector2(s * 0.5, -s * 0.05),
-		c + Vector2(s * 0.12, s * 0.25), c + Vector2(-s * 0.12, s * 0.25), c + Vector2(-s * 0.5, -s * 0.05)])
-	ci.draw_arc(c + Vector2(-s * 0.62, -s * 0.45), s * 0.3, PI * 0.5, PI * 1.5, 10, Hud.INK, s * 0.26)
-	ci.draw_arc(c + Vector2(s * 0.62, -s * 0.45), s * 0.3, -PI * 0.5, PI * 0.5, 10, Hud.INK, s * 0.26)
-	ci.draw_arc(c + Vector2(-s * 0.62, -s * 0.45), s * 0.3, PI * 0.5, PI * 1.5, 10, gold.darkened(0.2), s * 0.13)
-	ci.draw_arc(c + Vector2(s * 0.62, -s * 0.45), s * 0.3, -PI * 0.5, PI * 0.5, 10, gold.darkened(0.2), s * 0.13)
-	var edge := PackedVector2Array()
-	for p in cup:
-		edge.append(c + (p - c) * 1.12)
-	ci.draw_colored_polygon(edge, Hud.INK)
-	ci.draw_colored_polygon(cup, gold)
-	ci.draw_rect(Rect2(c + Vector2(-s * 0.12, s * 0.2), Vector2(s * 0.24, s * 0.4)), gold.darkened(0.15))
-	ci.draw_rect(Rect2(c + Vector2(-s * 0.5, s * 0.58), Vector2(s, s * 0.3)), Hud.INK)
-	ci.draw_rect(Rect2(c + Vector2(-s * 0.42, s * 0.62), Vector2(s * 0.84, s * 0.2)), gold.darkened(0.1))
-	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.45, -s * 0.75), c + Vector2(-s * 0.2, -s * 0.75), c + Vector2(-s * 0.3, -s * 0.1)]), Color(1, 1, 1, 0.5))
+	if _cup == null:
+		_cup = load("res://art/ui/prizes/feats.webp")
+	RenderingServer.canvas_item_set_default_texture_filter(ci.get_canvas_item(), RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
+	var h := s * 1.2
+	ci.draw_texture_rect(_cup, Rect2(c - Vector2(h, h), Vector2(h, h) * 2.0), false, Color(1.45, 1.32, 1.05))
 
 
 ## A slim bar: how far through the league.
@@ -1021,9 +984,9 @@ class Meter extends Control:
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0.08, 0.08, 0.14)
-		bg.border_color = Hud.INK
-		bg.set_border_width_all(3)
+		bg.bg_color = Color(0.05, 0.05, 0.1, 0.9)
+		bg.border_color = Color(1, 1, 1, 0.24)   # (an empty one was ink on a dark wall)
+		bg.set_border_width_all(2)
 		bg.set_corner_radius_all(10)
 		draw_style_box(bg, r)
 		var w := (size.x - 6.0) * clampf(frac, 0.0, 1.0)

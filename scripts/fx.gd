@@ -287,14 +287,16 @@ static func glow_trail(style: String, col: Color, col2: Variant, tier := 0, run 
 			p.scale_amount_min = 0.09 * big
 			p.scale_amount_max = 0.16 * big
 		"storm":
-			# Storm: quick sparks crackling out at waist height.
-			p.lifetime = 0.32
+			# Storm: quick sparks crackling out at waist height. (Dec 24 2026: small and many; at
+			# four times the size they stood in front of the hero as pale flat discs)
+			p.amount = 18 + 6 * tier
+			p.lifetime = 0.38
 			p.spread = 180.0
-			p.initial_velocity_min = 1.4
-			p.initial_velocity_max = 2.6
+			p.initial_velocity_min = 1.6
+			p.initial_velocity_max = 3.0
 			p.gravity = Vector3.ZERO
-			p.scale_amount_min = 0.22 * big
-			p.scale_amount_max = 0.4 * big
+			p.scale_amount_min = 0.06 * big
+			p.scale_amount_max = 0.13 * big
 			p.position = Vector3(0, 0.55, 0)
 		"frost", "snowflake", "whirl", "dragon":
 			# Jade Dragon's scales of light too. Frost, Snowbound, Whiteout: ice shards whirling up round the hero.
@@ -332,6 +334,10 @@ static func glow_trail(style: String, col: Color, col2: Variant, tier := 0, run 
 			p.gravity = Vector3.ZERO
 			p.scale_amount_min = 0.3 * big
 			p.scale_amount_max = 0.5 * big
+			if shape == "dot":   # (a wave's drops: round, so small)
+				p.amount = 14 + 5 * tier
+				p.scale_amount_min = 0.06 * big
+				p.scale_amount_max = 0.14 * big
 	if col2 is Color:
 		var g := Gradient.new()
 		g.set_color(0, col)

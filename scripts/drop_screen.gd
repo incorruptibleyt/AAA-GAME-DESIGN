@@ -568,9 +568,7 @@ var _wear_pad: Control
 func _lock_wear(on: bool) -> void:
 	if _wear_off == null:
 		_wear_off = _wear.get_theme_stylebox("disabled")
-		var g := (_wear.get_theme_stylebox("normal") as StyleBoxFlat).duplicate() as StyleBoxFlat
-		g.bg_color = Color(0.25, 0.25, 0.29)
-		g.border_color = Color(0.09, 0.09, 0.11)
+		var g := PlateBox.make(Color(0.22, 0.22, 0.26), Color(0.09, 0.09, 0.11))
 		_wear.set_meta("locked_box", g)
 		_wear_pad = StyleScreen.Padlock.new()
 		_wear_pad.custom_minimum_size = Vector2(46, 46)
@@ -1141,7 +1139,7 @@ func _next_feat() -> void:
 	_await_reveal = false
 	_flash = 1.0
 	_pop = 1.0
-	_head.text = "FEAT DONE!"
+	_head.text = "FEAT COMPLETE"
 	_head.label_settings.font_color = Color(0.5, 0.95, 1.0)
 	_count.text = str(f.text)
 	_pity.text = ""
@@ -1399,7 +1397,7 @@ func _ready_next() -> void:
 		_head.label_settings.font_color = Events.pick(Color(1.0, 0.42, 0.36), Color(0.6, 0.88, 1.0), Color(1.0, 0.74, 0.34))
 		_odds_btn.visible = false
 	_rarity.text = ""
-	_prize.text = "What's inside?\nTap to find out."
+	_prize.text = ""   # (the button under it says TAP TO OPEN)
 	_prize.label_settings.font_color = Color(0.8, 0.78, 0.85)
 	_prize.label_settings.font_size = 22
 	_action.text = "TAP TO OPEN"
@@ -2006,15 +2004,21 @@ func _draw_fx() -> void:
 				var ring_pts := PackedVector2Array()
 				for q in 65:
 					ring_pts.append(_burst_at + Vector2.from_angle(TAU * q / 64.0) * rr)
-				_draw_clear_of(ring_pts, words, Color(bc.lightened(0.25), 0.85 * (1.0 - kk)), 14.0 * (1.0 - kk) + 2.0)
-		for i in 16:
-			var ang := TAU * i / 16.0 + 0.2
-			var r0 := 70.0 + held_r + 220.0 * k
-			var r1 := r0 + 120.0 * (1.0 - k) + 40.0
-			var ray := PackedVector2Array()
-			for q in 9:
-				ray.append(_burst_at + Vector2.from_angle(ang) * lerpf(r0, r1, q / 8.0))
-			_draw_clear_of(ray, words, Color(bc.lightened(0.4), 0.8 * _burst), 6.0 * _burst + 1.0)
+				# (a wide faint band under a narrow bright one: a ring of light, not of paint)
+				var rw := 14.0 * (1.0 - kk) + 2.0
+				for soft: Array in [[4.0, 0.08], [2.4, 0.14], [1.2, 0.24], [0.4, 0.5]]:
+					_draw_clear_of(ring_pts, words, Color(bc.lightened(0.25 + 0.5 * float(soft[1])), float(soft[1]) * (1.0 - kk)), rw * float(soft[0]))
+		# (sparks thrown outward, each with its own speed; sixteen even strokes read as clip art)
+		for i in 26:
+			var ang := TAU * (i + 0.7 * sin(i * 2.7)) / 26.0
+			var far := (90.0 + held_r) + (260.0 + 130.0 * sin(i * 5.1)) * ease(k, 0.45)
+			var at := _burst_at + Vector2.from_angle(ang) * far + Vector2(0, 70.0 * k * k)
+			if words.size != Vector2.ZERO and words.grow(8.0).has_point(at):
+				continue
+			var sr := (9.0 + 5.0 * sin(i * 3.3)) * (0.35 + 0.65 * _burst)
+			var a := clampf(_burst * 1.6, 0.0, 1.0)
+			_fx.draw_texture_rect(U.soft_circle(), Rect2(at - Vector2.ONE * sr * 2.2, Vector2.ONE * sr * 4.4), false, Color(bc, 0.45 * a))
+			_fx.draw_texture_rect(U.soft_circle(), Rect2(at - Vector2.ONE * sr * 0.8, Vector2.ONE * sr * 1.6), false, Color(bc.lightened(0.75), a))
 	for c: Dictionary in _flying:
 		if c.t < 0.0:
 			continue

@@ -228,40 +228,24 @@ func _draw_moon() -> void:
 	var r := _moon_r
 	var beat := 0.5 + 0.5 * sin(_t * 2.2)
 	var t := _tier
-	# the crown of points round the moon: more and longer each tier
+	# the crown of crystal points round the moon: more and longer each tier
 	var n := 6 + 2 * t
-	var reach := r * (0.28 + 0.12 * t) + (r * 0.15 if _eclipse else 0.0)
-	var col := Color(1.0, 0.24 + 0.08 * t, 0.12) if _lit else Color(0.5, 0.3, 0.32, 0.6)
-	if frost:
-		col = Color(0.62 + 0.06 * t, 0.9, 1.0) if _lit else Color(0.35, 0.42, 0.5, 0.6)
-	if lamp:
-		col = Color(1.0, 0.5 + 0.08 * t, 0.2) if _lit else Color(0.45, 0.36, 0.38, 0.6)
-	var ink := Color(0.08, 0.02, 0.03)
-	var spin := _t * 0.12
+	var reach := r * (0.34 + 0.13 * t) + (r * 0.15 if _eclipse else 0.0)
 	var haze := Color(1.0, 0.6, 0.2) if lamp else (Color(0.5, 0.85, 1.0) if frost else Color(1.0, 0.15, 0.1))
-	_back.draw_circle(c, r + reach * 1.1, Color(haze, (0.12 + 0.06 * beat) if _lit else 0.05))
+	var spin := _t * 0.12
+	EventArt.halo(_back, c, (r + reach) * 1.45, Color(haze, (0.5 + 0.12 * beat) if _lit else 0.16))
+	var kind := "point_lamp" if lamp else ("point_frost" if frost else "point_blood")
+	var tint := Color.WHITE.darkened(0.22 - 0.05 * t) if _lit else Color(0.42, 0.38, 0.44)
 	for k in n:
 		var a := TAU * k / n - PI / 2.0 + spin
-		var dir := Vector2(cos(a), sin(a))
-		var side := Vector2(-dir.y, dir.x)
-		var w := r * (0.2 if n < 10 else 0.15)
-		var ln := reach * (1.0 if k % 2 == 0 or t < 2 else 0.7)
-		_back.draw_colored_polygon(PackedVector2Array([c + dir * (r * 0.92) + side * (w + 2.0), c + dir * (r + ln + 3.0), c + dir * (r * 0.92) - side * (w + 2.0)]), ink)
-		_back.draw_colored_polygon(PackedVector2Array([c + dir * (r * 0.94) + side * w, c + dir * (r + ln), c + dir * (r * 0.94) - side * w]), col)
-		if t >= 2 and k % 2 == 0:   # gems on the long points from tier III
-			_back.draw_circle(c + dir * (r + ln * 0.45), maxf(2.0, r * 0.06), Color(1.0, 0.85, 0.45) if _lit else Color(0.4, 0.35, 0.3))
+		var ln := reach * (1.0 if k % 2 == 0 or t < 2 else 0.66)
+		var tall := ln + r * 0.5   # (its foot behind the moon)
+		EventArt.put(_back, kind, c + Vector2(cos(a), sin(a)) * (r + ln - tall * 0.5), tall, tint, a + PI / 2.0 + 0.0001)
+	var e := {"id": "lantern" if lamp else ("frostfall" if frost else "blood_moon")}
 	if _eclipse:
-		_back.draw_circle(c, r, Color(0.02, 0.0, 0.01))
-		_back.draw_arc(c, r, 0, TAU, 48, Color(haze, 0.7 + 0.3 * beat), maxf(3.0, r * 0.09), true)
-		return
-	_back.draw_circle(c, r, ink)
-	var face := (Color(0.82, 0.92, 1.0) if frost else Color(0.85, 0.13, 0.1)) if _lit else Color(0.4, 0.16, 0.16)
-	var sea := Color(0.5, 0.66, 0.85, 0.55) if frost else Color(0.55, 0.06, 0.05, 0.6)
-	if lamp:
-		face = Color(1.0, 0.84, 0.52) if _lit else Color(0.42, 0.33, 0.26)
-		sea = Color(0.85, 0.58, 0.3, 0.5)
-	_back.draw_circle(c, r * 0.96, face)
-	# its dark seas
-	_back.draw_circle(c + Vector2(-r * 0.3, -r * 0.2), r * 0.28, sea)
-	_back.draw_circle(c + Vector2(r * 0.25, r * 0.3), r * 0.2, Color(sea, sea.a * 0.85))
-	_back.draw_circle(c + Vector2(r * 0.35, -r * 0.35), r * 0.12, Color(sea, sea.a * 0.75))
+		EventArt.halo(_back, c, r * (1.4 + 0.05 * beat), Color(haze.lightened(0.15), 0.9))
+	EventArt.draw_moon(_back, c, r, e, _eclipse, 1.0)
+	if not _lit and not _eclipse:
+		EventArt.put(_back, "moon", c, r * 2.12, Color(0.05, 0.03, 0.06, 0.6))
+	if _eclipse:
+		_back.draw_arc(c, r * 0.985, PI * 0.62, PI * 1.72, 48, Color(haze.lightened(0.35), 0.5 + 0.3 * beat), maxf(1.5, r * 0.03), true)

@@ -36,6 +36,7 @@ const HALL_HALF := 7.5
 const BACK_Z := -28.0
 const ARCH_HALF := 3.6
 const ARCH_H := 13.0
+const WALL_H := 34.0   # (up out of the picture: at 16 the wall's top edge stood against the sky like a stage set)
 const HERO_AT := Vector3(0.8, 0, -0.4)
 
 var frost := false
@@ -60,13 +61,14 @@ var _hero: CharacterVisual
 var _hero_def := {}
 var _ring: MeshInstance3D
 var _column: MeshInstance3D
-var _column_mat: StandardMaterial3D
+var _column_mat: ShaderMaterial
 var _hero_lamp: OmniLight3D
 var _sparks: CPUParticles3D
 var _air: CPUParticles3D
 var _flames: Array[MeshInstance3D] = []
 var _fires: Array[OmniLight3D] = []
 var _moon_quad: MeshInstance3D
+var _moon_col := Color.WHITE
 var _title: Label
 var _sub: Label
 var _story: Label
@@ -239,11 +241,12 @@ func _build_place() -> void:
 	sky.material_override = skm
 	sky.position = Vector3(0, 28.0, -95.0)
 	_root.add_child(sky)
+	_moon_col = EventArt.moon_tint(_e)
 	_moon_quad = MeshInstance3D.new()
 	var mq := QuadMesh.new()
 	mq.size = Vector2(13, 13)   # (sized to sit inside the arch as the camera comes down)
 	_moon_quad.mesh = mq
-	var mm := U.unlit(Color.WHITE, _moon_texture()).duplicate() as StandardMaterial3D
+	var mm := U.unlit(Color.WHITE, EventArt.pic("moon")).duplicate() as StandardMaterial3D
 	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mm.disable_fog = true
 	_moon_quad.material_override = mm
@@ -326,21 +329,17 @@ func _hall(wall: Material, trim: Material) -> void:
 	U.floor_quad(_root, Vector2(80, 50), U.mat(out_col, 0.95), Vector3(0, -0.02, BACK_Z - 25.0))
 	# the walls, the far wall with its arch, a cornice of trim
 	for side: float in [-1.0, 1.0]:
-		U.box(_root, Vector3(1.2, 12.0, 8.0 - BACK_Z), wall, Vector3(side * (HALL_HALF + 0.6), 6.0, mid_z))
+		U.box(_root, Vector3(1.2, WALL_H, 8.0 - BACK_Z), wall, Vector3(side * (HALL_HALF + 0.6), WALL_H * 0.5, mid_z))
 		U.box(_root, Vector3(0.5, 0.35, 8.0 - BACK_Z), trim, Vector3(side * (HALL_HALF - 0.1), 9.6, mid_z))
 		var w := HALL_HALF - ARCH_HALF
-		U.box(_root, Vector3(w, 16.0, 1.4), wall, Vector3(side * (ARCH_HALF + w * 0.5), 8.0, BACK_Z))
+		U.box(_root, Vector3(w, WALL_H, 1.4), wall, Vector3(side * (ARCH_HALF + w * 0.5), WALL_H * 0.5, BACK_Z))
 	# a round arch (lab 1: a square window cut the moon into a white square): the wall over
 	# it, two posts of trim up to where it springs, a ring of trim stones, a keystone
 	_arch_fill(wall)
 	var spring := ARCH_H - ARCH_HALF
 	for side: float in [-1.0, 1.0]:
 		U.box(_root, Vector3(0.7, spring, 1.7), trim, Vector3(side * (ARCH_HALF + 0.1), spring * 0.5, BACK_Z + 0.05))
-	for k in 9:
-		var ang := PI * (k + 0.5) / 9.0
-		var stone := U.box(_root, Vector3(0.7, 1.4, 1.75), trim, Vector3(cos(ang) * (ARCH_HALF + 0.1), spring + sin(ang) * (ARCH_HALF + 0.1), BACK_Z + 0.05))
-		stone.rotation.z = ang - PI * 0.5
-	U.box(_root, Vector3(1.0, 1.5, 1.95), trim, Vector3(0, ARCH_H + 0.35, BACK_Z + 0.15))
+	_arch_ring(trim, spring)
 	# pillars down both sides, a fire (or a frozen lamp) on every other one
 	# (lab 1: blue lamps in a blue hall were lost; warm lamps in the cold hall now, and gold
 	# fire in the red one)
@@ -484,7 +483,7 @@ func _arch_fill(m: Material) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 18
 	var cy := ARCH_H - ARCH_HALF
-	var top := 16.0
+	var top := WALL_H
 	var c := Vector2(0, cy)
 	for i in n:
 		var p0 := c + Vector2.from_angle(PI * i / n) * ARCH_HALF
@@ -494,6 +493,41 @@ func _arch_fill(m: Material) -> void:
 			_quad(st, Vector3(p0.x, p0.y, z), Vector3(p1.x, p1.y, z), Vector3(p1.x, top, z), Vector3(p0.x, top, z), Vector3(0, 0, signf(face)))
 		var nm := -Vector3((p0 + p1).x * 0.5 - c.x, (p0 + p1).y * 0.5 - c.y, 0).normalized()
 		_quad(st, Vector3(p0.x, p0.y, BACK_Z + 0.7), Vector3(p0.x, p0.y, BACK_Z - 0.7), Vector3(p1.x, p1.y, BACK_Z - 0.7), Vector3(p1.x, p1.y, BACK_Z + 0.7), nm)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = m
+	_root.add_child(mi)
+
+
+## The arch's ring: wedge-shaped stones, each second one a little proud, under a keystone
+## (they were nine square blocks set round the hole like teeth).
+func _arch_ring(m: Material, spring: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 17
+	var gap := 0.012
+	for k in n:
+		var key := k == n / 2
+		var a0 := PI * k / n + gap
+		var a1 := PI * (k + 1) / n - gap
+		var r0 := ARCH_HALF - 0.12
+		var r1 := ARCH_HALF + (1.45 if key else (0.86 if k % 2 == 0 else 0.98))
+		var z1 := BACK_Z + (1.12 if key else (0.9 if k % 2 == 0 else 0.98))
+		var z0 := BACK_Z - 0.8
+		var at := func(a: float, r: float, z: float) -> Vector3: return Vector3(cos(a) * r, spring + sin(a) * r, z)
+		var e := 0.05   # (the front face a little smaller than the block: a worn edge)
+		var mid := (a0 + a1) * 0.5
+		var out := Vector3(cos(mid), sin(mid), 0)
+		var along := Vector3(-sin(mid), cos(mid), 0)
+		var f := [at.call(a0 + e / r0, r0 + e, z1), at.call(a1 - e / r0, r0 + e, z1), at.call(a1 - e / r1, r1 - e, z1), at.call(a0 + e / r1, r1 - e, z1)]
+		var g := [at.call(a0, r0, z1 - e), at.call(a1, r0, z1 - e), at.call(a1, r1, z1 - e), at.call(a0, r1, z1 - e)]
+		var h := [at.call(a0, r0, z0), at.call(a1, r0, z0), at.call(a1, r1, z0), at.call(a0, r1, z0)]
+		_quad(st, f[0], f[1], f[2], f[3], Vector3.BACK)
+		var ns := [-out, along, out, -along]
+		for i in 4:
+			var j := (i + 1) % 4
+			_quad(st, g[i], g[j], f[j], f[i], ((ns[i] as Vector3) + Vector3.BACK).normalized())
+			_quad(st, h[i], h[j], g[j], g[i], ns[i])
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = m
@@ -556,35 +590,13 @@ func _frost_dress(_trim: Material) -> void:
 		var c := U.cone(_root, 0.14, ln, ice, Vector3(side * (HALL_HALF - 0.2), 9.45 - ln, z))
 		c.rotation = Vector3(PI, 0, 0)
 		c.position.y = 9.45
-	for k in 9:
-		var ln := 0.6 + 0.6 * absf(sin(k * 2.1))
-		var c := U.cone(_root, 0.16, ln, ice, Vector3(-ARCH_HALF + k * ARCH_HALF / 4.0, ARCH_H - 0.2, BACK_Z + 0.95))
+	# Icicles under the arch, in clusters that follow its curve, long and short.
+	for k in 26:
+		var ang := PI * (0.12 + 0.76 * (k + 0.35 * sin(k * 3.7)) / 25.0)
+		var ln := (0.35 + 0.95 * pow(absf(sin(k * 2.17 + 0.4)), 2.0)) * (0.5 + 0.5 * sin(ang))
+		var c := U.cone(_root, 0.05 + 0.07 * ln, ln, ice, Vector3.ZERO)
 		c.rotation = Vector3(PI, 0, 0)
-		c.position.y = ARCH_H - 0.2
-
-
-## The event's moon: the Blood Moon's red with dark seas, Frostfall's ice-white with blue ones.
-func _moon_texture() -> ImageTexture:
-	var n := 256
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var face: Color = _by(Color(0.92, 0.16, 0.1), Color(0.86, 0.93, 1.0), Color(1.0, 0.84, 0.5))
-	var sea: Color = _by(Color(0.5, 0.04, 0.04), Color(0.6, 0.72, 0.9), Color(0.86, 0.58, 0.28))
-	var seas := [[Vector2(-0.3, -0.2), 0.3], [Vector2(0.25, 0.3), 0.22], [Vector2(0.35, -0.35), 0.13], [Vector2(-0.2, 0.42), 0.12]]
-	for y in n:
-		for x in n:
-			var p := Vector2(x + 0.5, y + 0.5) / (n * 0.5) - Vector2.ONE
-			var d := p.length()
-			if d > 1.0:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-				continue
-			var col := face
-			for s: Array in seas:
-				var sd := (p - (s[0] as Vector2)).length() / float(s[1])
-				if sd < 1.0:
-					col = col.lerp(sea, 0.75 * (1.0 - sd * sd))
-			col = col.darkened(0.25 * pow(d, 3.0))   # the limb a little darker
-			img.set_pixel(x, y, Color(col, clampf((1.0 - d) * 40.0, 0.0, 1.0)))
-	return ImageTexture.create_from_image(img)
+		c.position = Vector3(cos(ang) * (ARCH_HALF - 0.1), ARCH_H - ARCH_HALF + sin(ang) * (ARCH_HALF - 0.1), BACK_Z + 0.55 + 0.35 * sin(k * 5.1))
 
 
 # ---------------------------------------------------------------- the foe and the hero
@@ -674,9 +686,20 @@ func _build_hero() -> void:
 	cm.cap_top = false
 	cm.cap_bottom = false
 	_column.mesh = cm
-	_column_mat = U.unlit(Color(_pal.light, 0.0)).duplicate() as StandardMaterial3D
-	_column_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_column_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# (Dec 24 2026: a flat see-through tube with hard sides; now light that is brightest down
+	# its middle and gone at its edges, its top and its foot.)
+	var cs := Shader.new()
+	cs.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 col : source_color = vec4(0.0);
+void fragment() {
+	float mid = pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
+	float ends = smoothstep(0.0, 0.25, UV.y * 2.0) * smoothstep(1.0, 0.8, UV.y * 2.0);
+	ALBEDO = col.rgb;
+	ALPHA = col.a * mid * ends * 2.0;
+}"""
+	_column_mat = ShaderMaterial.new()
+	_column_mat.shader = cs
 	_column.material_override = _column_mat
 	_column.position = HERO_AT + Vector3(0, 7.0, 0)
 	_root.add_child(_column)
@@ -869,7 +892,7 @@ func _pose(delta: float) -> void:
 	_foe_light.position = _foe_pivot.position + Vector3(0, 4.5, -2.2)
 	_foe_light.light_energy = 3.0 + 4.0 * _flash_k()
 	# the moon brightens as the camera comes down
-	(_moon_quad.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, smoothstep(0.0, 0.8, t))
+	(_moon_quad.material_override as StandardMaterial3D).albedo_color = Color(_moon_col, smoothstep(0.0, 0.8, t))
 	for i in _flames.size():
 		var f := _flames[i]
 		f.scale = Vector3(1.0 + 0.12 * sin(t * 17.0 + i), 1.0 + 0.2 * sin(t * 13.0 + i * 2.1), 1.0)
@@ -879,7 +902,7 @@ func _pose(delta: float) -> void:
 		_air.speed_scale = 1.0 + 1.6 * smoothstep(0.6, 1.4, t) * (1.0 - smoothstep(2.2, 3.0, t))   # a gust as he comes
 	# the hero's column of light
 	var c := clampf((t - CUT + 0.05) / 0.5, 0.0, 1.0)
-	_column_mat.albedo_color = Color(_pal.glow.lerp(_pal.light, 0.4), 0.2 * sin(c * PI))   # (lab 1: 0.55 of white burned the hero out)
+	_column_mat.set_shader_parameter("col", Color(_pal.glow.lerp(_pal.light, 0.4), 0.3 * sin(c * PI)))   # (lab 1: 0.55 of white burned the hero out)
 	if _hero_lamp:
 		_hero_lamp.visible = t >= CUT
 		_hero_lamp.light_energy = lerpf(0.9, REST_LAMP, rest)

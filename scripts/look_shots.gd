@@ -40,6 +40,14 @@ const PRE_GAP := 0.3   # seconds between two pictures made ahead (a slow phone k
 ## `on` (build 958): an outfit to show a head on, the one worn or tried on in Style: the HEAD
 ## tab's cards showed every head on the hero's blue garb, whatever the hero was wearing.
 static func want(id: String, slot: String, key: String, done: Callable, on := "") -> void:
+	# BUILD 2026-12-20t (Jesse: "Improve anything and everything that looks cheesy"): the prizes
+	# are sculpted pictures now (art/ui/prizes, made by tools/blender/menu_art/prizes.py); they
+	# were put together here from balls, boxes and cones. Only the Bone Drop's chest is still
+	# photographed: it is the very chest that opens.
+	if slot == "prize" and key != "drop":
+		var art := "res://art/ui/prizes/%s.webp" % key
+		done.call(load(art if ResourceLoader.exists(art) else "res://art/ui/prizes/lucky.webp"))
+		return
 	if _me == null:
 		var tree := Engine.get_main_loop() as SceneTree
 		if tree == null:
@@ -50,8 +58,8 @@ static func want(id: String, slot: String, key: String, done: Callable, on := ""
 
 
 ## Version 363 (visual review v357 fix 5): a picture of a prize that isn't a look: "coins"
-## (a heap of skull coins), "coin" (one), "drop" (the Bone Drop's bone reliquary) or "lucky"
-## (a Lucky Start's green star). Kept like the looks' pictures.
+## (a heap of skull coins), "gems", "purse", "hoard" (bigger sums), "coin" (one), "drop" (the
+## Bone Drop's bone reliquary), "lucky" (a Lucky Start's clover), "bones", "goals", "feats".
 static func want_prize(kind: String, done: Callable) -> void:
 	want("", "prize", kind, done)
 
@@ -65,7 +73,10 @@ static func prize_rect(kind: String, px: float, dim := false) -> TextureRect:
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pic.material = HeroStage._see_through()
+	if kind == "drop":   # (a photograph from the game; the rest are plain see-through pictures)
+		pic.material = HeroStage._see_through()
+	else:
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if dim:
 		# Version 509 (review of 499, fix 10): a prize not reached yet in its own colours with a
 		# small padlock (dimmed to half it read as mud: a brown pot, a brown lump).
@@ -324,7 +335,7 @@ func _take(job: Array) -> void:
 	var def: Dictionary = job[1]
 	var slot: String = job[2]
 	if slot.begins_with("prize:"):
-		_take_prize(k, slot.substr(6))
+		_take_drop(k)
 		return
 	var v := CharacterVisual.new()
 	var th: AuraThings = null
@@ -471,311 +482,24 @@ func _take(job: Array) -> void:
 	_send(cbs, tex)
 
 
-func _take_prize(k: String, kind: String) -> void:
-	var img: Image
-	if kind == "drop":
-		# The Bone Drop's own chest, as on its screen: its viewport is borrowed for one picture.
-		var r := Reliquary.new()
-		r.reset()
-		var vp: SubViewport = r._vp
-		r.remove_child(vp)
-		add_child(vp)
-		vp.size = SIZE * DRAW
-		vp.msaa_3d = Viewport.MSAA_DISABLED
-		r.cam_eye = Vector3(0, 1.75, 3.1)
-		r.cam_at = Vector3(0, 0.55, 0)
-		r.cam_zoom = 1.45
-		r._place_camera()
-		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		await RenderingServer.frame_post_draw
-		img = vp.get_texture().get_image()
-		vp.queue_free()
-		r.queue_free()
-	else:
-		_ring.visible = false
-		_pivot.rotation.y = 0.0
-		var thing := Node3D.new()
-		_pivot.add_child(thing)
-		var cm := LegendFinish.coin_mesh()
-		var mat := LegendFinish.coin_material()
-		if kind in ["coins", "purse", "hoard", "coin", "gems"]:
-			# Version 509 (review of 499, fix 10, "bright coin piles"): the coins lit from within
-			# a little, bright gold (the plain coin metal came out brown in a row's small picture).
-			mat = mat.duplicate() as StandardMaterial3D
-			mat.albedo_color = Color(1.0, 0.8, 0.26)
-			mat.emission_enabled = true
-			mat.emission = Color(1.0, 0.68, 0.12)
-			mat.emission_energy_multiplier = 0.55
-			mat.roughness = 0.3
-		match kind:
-			"coins", "gems":
-				# A heap: coins lying in a mound, two standing up in front.
-				var rng := RandomNumberGenerator.new()
-				rng.seed = 7
-				for i in 14:
-					var a := TAU * i / 7.0 + rng.randf() * 0.4
-					var rr := 0.06 + 0.17 * float(i % 7) / 6.0 if i < 7 else 0.1 * rng.randf()
-					var c := MeshInstance3D.new()
-					c.mesh = cm
-					c.material_override = mat
-					c.position = Vector3(cos(a) * rr, 0.03 + (0.0 if i < 7 else 0.07 + 0.03 * (i % 3)), sin(a) * rr)
-					c.rotation = Vector3(-PI / 2.0 + rng.randf_range(-0.35, 0.35), rng.randf() * TAU, 0)
-					thing.add_child(c)
-				for x in [-0.12, 0.14]:
-					var c := MeshInstance3D.new()
-					c.mesh = cm
-					c.material_override = mat
-					c.position = Vector3(x, 0.13, 0.24)
-					c.rotation = Vector3(-0.55, x * 2.5, x)
-					c.scale = Vector3.ONE * 0.8
-					thing.add_child(c)
-				if kind == "gems":
-					# Version 650 (review of 633, fix 4): a bigger sum is the heap with cut gems
-					# of three colours stuck in it, one big one on top.
-					var gm := SphereMesh.new()
-					gm.radius = 0.07
-					gm.height = 0.14
-					gm.radial_segments = 6
-					gm.rings = 2
-					var gcols := [Color(1.0, 0.2, 0.25), Color(0.3, 0.6, 1.0), Color(0.75, 0.35, 1.0)]
-					for i in 5:
-						var gmat := StandardMaterial3D.new()
-						gmat.albedo_color = gcols[i % 3]
-						gmat.emission_enabled = true
-						gmat.emission = (gcols[i % 3] as Color) * 0.6
-						gmat.roughness = 0.08
-						gmat.metallic = 0.3
-						var g := MeshInstance3D.new()
-						g.mesh = gm
-						g.material_override = gmat
-						var a := PI * (0.15 + 0.7 * float(i) / 4.0)
-						g.position = Vector3(cos(a) * 0.16, 0.12 + (0.08 if i == 2 else 0.0), sin(a) * 0.1 + 0.08) if i != 2 else Vector3(0, 0.22, 0.02)
-						g.scale = Vector3(1.0, 1.45, 1.0) * (1.7 if i == 2 else 1.0)
-						g.rotation = Vector3(0.3 * cos(a), 0, -0.4 * cos(a))
-						thing.add_child(g)
-				_cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.1, 0.03) - Vector3(0, 0.78, 1.1)), Vector3(0, 0.78, 1.1))
-			"coin":
-				var c := MeshInstance3D.new()
-				c.mesh = cm
-				c.material_override = mat
-				c.position = Vector3(0, 0.15, 0)
-				c.rotation = Vector3(0, 0.45, 0)
-				thing.add_child(c)
-				_cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.15, 0) - Vector3(0, 0.2, 0.75)), Vector3(0, 0.2, 0.75))
-			"bones":
-				# Version 436 (re-review of v428, fix 9: "every reward is a coin pile or a chest"):
-				# the Bone Road's own picture, a heap of skulls and long bones (its currency).
-				# A skull over two crossed long bones, as on a pirate's flag: big dark eyes, so it
-				# reads as bones even at the size of a road row.
-				var ivory := StandardMaterial3D.new()
-				ivory.albedo_color = Color(0.93, 0.88, 0.74)
-				ivory.roughness = 0.6
-				var dark := StandardMaterial3D.new()
-				dark.albedo_color = Color(0.08, 0.05, 0.06)
-				dark.roughness = 0.9
-				for sd in [-1.0, 1.0]:
-					var bone := Node3D.new()
-					bone.position = Vector3(0, 0.36, -0.12)
-					bone.rotation = Vector3(0, 0, sd * 0.8)
-					thing.add_child(bone)
-					var shaft := MeshInstance3D.new()
-					shaft.mesh = Props._cone(0.045, 0.045, 0.9, 8)
-					shaft.material_override = ivory
-					bone.add_child(shaft)
-					for e in [-0.45, 0.45]:
-						for kx in [-0.045, 0.045]:
-							var knob := MeshInstance3D.new()
-							knob.mesh = Props._sphere()
-							knob.material_override = ivory
-							knob.scale = Vector3.ONE * 0.065
-							knob.position = Vector3(kx, e, 0)
-							bone.add_child(knob)
-				var skull := MeshInstance3D.new()
-				skull.mesh = Props._sphere()
-				skull.material_override = ivory
-				skull.scale = Vector3(0.25, 0.23, 0.23)
-				skull.position = Vector3(0, 0.42, 0.05)
-				thing.add_child(skull)
-				var jaw := MeshInstance3D.new()
-				var jm := BoxMesh.new()
-				jm.size = Vector3(0.26, 0.12, 0.2)
-				jaw.mesh = jm
-				jaw.material_override = ivory
-				jaw.position = Vector3(0, 0.24, 0.1)
-				thing.add_child(jaw)
-				for ex in [-0.085, 0.085]:
-					var eye := MeshInstance3D.new()
-					eye.mesh = Props._sphere()
-					eye.material_override = dark
-					eye.scale = Vector3(0.065, 0.075, 0.04)
-					eye.position = Vector3(ex, 0.43, 0.25)
-					thing.add_child(eye)
-				var nose := MeshInstance3D.new()
-				nose.mesh = Props._sphere()
-				nose.material_override = dark
-				nose.scale = Vector3(0.025, 0.035, 0.02)
-				nose.position = Vector3(0, 0.33, 0.27)
-				thing.add_child(nose)
-				for tx in [-0.06, -0.02, 0.02, 0.06]:
-					var tooth := MeshInstance3D.new()
-					var tb := BoxMesh.new()
-					tb.size = Vector3(0.012, 0.05, 0.01)
-					tooth.mesh = tb
-					tooth.material_override = dark
-					tooth.position = Vector3(tx, 0.25, 0.205)
-					thing.add_child(tooth)
-				_cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.36, 0) - Vector3(0, 0.55, 1.75)), Vector3(0, 0.55, 1.75))
-			"purse", "hoard":
-				# Version 436: a bigger heap of coins its own prop: a tied leather purse with coins
-				# spilling out (80 to 160), an open chest brimming with them (180 and up).
-				var wood := StandardMaterial3D.new()
-				wood.albedo_color = Color(0.5, 0.29, 0.14) if kind == "hoard" else Color(0.6, 0.38, 0.2)
-				wood.roughness = 0.85
-				if kind == "purse":
-					var bag := MeshInstance3D.new()
-					bag.mesh = Props._sphere()
-					bag.material_override = wood
-					bag.scale = Vector3(0.3, 0.27, 0.28)
-					bag.position = Vector3(0, 0.27, 0)
-					thing.add_child(bag)
-					var neck := MeshInstance3D.new()
-					neck.mesh = Props._cone(0.13, 0.07, 0.16, 10)
-					neck.material_override = wood
-					neck.position = Vector3(0, 0.58, 0)
-					thing.add_child(neck)
-					var tie := MeshInstance3D.new()
-					var tm := TorusMesh.new()
-					tm.inner_radius = 0.065
-					tm.outer_radius = 0.1
-					tie.mesh = tm
-					tie.material_override = mat
-					tie.position = Vector3(0, 0.52, 0)
-					thing.add_child(tie)
-					for i in 12:   # (v509: a spill twice the size, so the pile reads as coins)
-						var c := MeshInstance3D.new()
-						c.mesh = cm
-						c.material_override = mat
-						c.position = Vector3(0.1 + 0.1 * (i % 4), 0.03 + 0.04 * (i / 4), 0.18 + 0.07 * (i % 3))
-						c.rotation = Vector3(-PI / 2.0 + 0.3 * (i % 2), i * 1.1, 0)
-						thing.add_child(c)
-					thing.rotation = Vector3(0, -0.35, 0)
-				else:
-					var box := MeshInstance3D.new()
-					var bm2 := BoxMesh.new()
-					bm2.size = Vector3(0.78, 0.38, 0.5)
-					box.mesh = bm2
-					box.material_override = wood
-					box.position = Vector3(0, 0.19, 0)
-					thing.add_child(box)
-					for x in [-0.3, 0.3]:   # gold bands
-						var band := MeshInstance3D.new()
-						var bb := BoxMesh.new()
-						bb.size = Vector3(0.07, 0.4, 0.52)
-						band.mesh = bb
-						band.material_override = mat
-						band.position = Vector3(x, 0.19, 0)
-						thing.add_child(band)
-					var lid := MeshInstance3D.new()
-					var lm2 := BoxMesh.new()
-					lm2.size = Vector3(0.78, 0.07, 0.5)
-					lid.mesh = lm2
-					lid.material_override = wood
-					lid.position = Vector3(0, 0.5, -0.36)
-					lid.rotation = Vector3(-1.2, 0, 0)
-					thing.add_child(lid)
-					var rng2 := RandomNumberGenerator.new()
-					rng2.seed = 11
-					for i in 22:   # the mound of coins over the brim
-						var c := MeshInstance3D.new()
-						c.mesh = cm
-						c.material_override = mat
-						var u := rng2.randf_range(-1.0, 1.0)
-						var w := rng2.randf_range(-1.0, 1.0)
-						c.position = Vector3(u * 0.32, 0.4 + 0.14 * (1.0 - u * u) * (1.0 - w * w), w * 0.2)
-						c.scale = Vector3.ONE * 1.25
-						c.rotation = Vector3(-PI / 2.0 + rng2.randf_range(-0.5, 0.5), rng2.randf() * TAU, 0)
-						thing.add_child(c)
-					thing.rotation = Vector3(0, 0.3, 0)
-				# (from higher up for the chest, so the coins over its brim show)
-				var eye_at := Vector3(0, 1.35, 1.45) if kind == "hoard" else Vector3(0, 0.95, 1.7)
-				_cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.3, 0) - eye_at), eye_at)
-			"goals":
-				# Version 421: Today's Goals, a little slate with three ticks (it was the same gold
-				# coin as the Bone Road's tile beside it).
-				var slate := MeshInstance3D.new()
-				var bm := BoxMesh.new()
-				bm.size = Vector3(0.62, 0.74, 0.06)
-				slate.mesh = bm
-				var sm := StandardMaterial3D.new()
-				sm.albedo_color = Color(0.2, 0.15, 0.1)
-				sm.roughness = 0.8
-				slate.material_override = sm
-				slate.position = Vector3(0, 0.4, 0)
-				thing.add_child(slate)
-				var frame := MeshInstance3D.new()
-				var fm := BoxMesh.new()
-				fm.size = Vector3(0.7, 0.82, 0.04)
-				frame.mesh = fm
-				frame.material_override = mat
-				frame.position = Vector3(0, 0.4, -0.02)
-				thing.add_child(frame)
-				var tick_m := StandardMaterial3D.new()
-				tick_m.albedo_color = Color(0.4, 1.0, 0.5)
-				tick_m.emission_enabled = true
-				tick_m.emission = Color(0.15, 0.6, 0.2)
-				var short_m := BoxMesh.new()
-				short_m.size = Vector3(0.09, 0.045, 0.05)
-				var long_m := BoxMesh.new()
-				long_m.size = Vector3(0.17, 0.045, 0.05)
-				for i in 3:
-					var y := 0.62 - i * 0.22
-					var tk := Node3D.new()
-					tk.position = Vector3(-0.17, y, 0.05)
-					thing.add_child(tk)
-					for part in [[short_m, Vector3(-0.045, 0.0, 0), -0.8], [long_m, Vector3(0.04, 0.03, 0), 0.9]]:
-						var pm := MeshInstance3D.new()
-						pm.mesh = part[0]
-						pm.material_override = tick_m
-						pm.position = part[1]
-						pm.rotation.z = part[2]
-						tk.add_child(pm)
-					var line := MeshInstance3D.new()
-					var lm := BoxMesh.new()
-					lm.size = Vector3(0.28, 0.035, 0.02)
-					line.mesh = lm
-					line.material_override = mat
-					line.position = Vector3(0.1, y, 0.04)
-					thing.add_child(line)
-				thing.rotation = Vector3(0, 0.3, 0)
-				_cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.4, 0) - Vector3(0, 0.55, 1.6)), Vector3(0, 0.55, 1.6))
-			_:
-				# A Lucky Start: a cut star of green glass with a gold rim light.
-				var st := SurfaceTool.new()
-				st.begin(Mesh.PRIMITIVE_TRIANGLES)
-				var sp := PackedVector2Array()
-				for i in 10:
-					sp.append(Vector2.from_angle(PI / 2.0 + TAU * i / 10.0) * (0.36 if i % 2 == 0 else 0.155))
-				ChestShow._extrude(st, sp, Vector2.ZERO, 0.05, 0.1)
-				st.generate_normals()
-				var m := StandardMaterial3D.new()
-				m.albedo_color = Color(0.35, 0.95, 0.45)
-				m.metallic = 0.35
-				m.roughness = 0.16
-				m.emission_enabled = true
-				m.emission = Color(0.15, 0.6, 0.2)
-				m.rim_enabled = true
-				m.rim = 0.8
-				var mi := MeshInstance3D.new()
-				mi.mesh = st.commit()
-				mi.material_override = m
-				mi.position = Vector3(0, 0.4, 0)
-				mi.rotation = Vector3(-0.15, 0.45, 0.15)
-				thing.add_child(mi)
-				_cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.4, 0) - Vector3(0, 0.62, 1.75)), Vector3(0, 0.62, 1.75))
-		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		await RenderingServer.frame_post_draw
-		img = _vp.get_texture().get_image()
-		thing.queue_free()
+func _take_drop(k: String) -> void:
+	# The Bone Drop's own chest, as on its screen: its viewport is borrowed for one picture.
+	var r := Reliquary.new()
+	r.reset()
+	var vp: SubViewport = r._vp
+	r.remove_child(vp)
+	add_child(vp)
+	vp.size = SIZE * DRAW
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	r.cam_eye = Vector3(0, 1.75, 3.1)
+	r.cam_at = Vector3(0, 0.55, 0)
+	r.cam_zoom = 1.45
+	r._place_camera()
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	vp.queue_free()
+	r.queue_free()
 	var cbs: Array = _waiting.get(k, [])
 	_waiting.erase(k)
 	_busy = false

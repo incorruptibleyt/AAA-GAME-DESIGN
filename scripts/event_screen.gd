@@ -82,6 +82,7 @@ const WIDE_SPLIT := 0.45
 var _wide := false
 var _outer: VBoxContainer
 var _plate: Panel
+var _foot: TextureRect
 var _pieces: GridContainer
 var _last_cfg: ConfigFile   # (v721: to fill again when the layout turns wide)
 var _tag: Control
@@ -137,6 +138,25 @@ func _build_main() -> void:
 	_main.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Hud.full(_main)
 	add_child(_main)
+	# The hall's floor runs under the page's buttons right up to the camera, a blurred smear
+	# there: it goes down into the dark.
+	_foot = TextureRect.new()
+	var fg := Gradient.new()
+	fg.set_color(0, Color(color, 0.0))
+	fg.set_color(1, Color(color, 0.94))
+	fg.add_point(0.45, Color(color, 0.8))
+	var ft := GradientTexture2D.new()
+	ft.gradient = fg
+	ft.width = 8
+	ft.height = 128
+	ft.fill_to = Vector2(0, 1)
+	_foot.texture = ft
+	_foot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_foot.stretch_mode = TextureRect.STRETCH_SCALE
+	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Hud.full(_foot)
+	_foot.anchor_top = 0.5
+	_main.add_child(_foot)
 	var outer := _page(_main)
 	_outer = outer
 	# (v721: the wide layout's panel, behind the page column)
@@ -1724,6 +1744,7 @@ func _check_wide() -> void:
 	_more_btn.custom_minimum_size.x = narrow if on else 380.0
 	_caskets.custom_minimum_size.x = minf(narrow, 360.0)
 	_plate.visible = on
+	_foot.visible = not on
 	# (the chapter over the time left; the Hunt's foe over its crowns; the chapters one a row)
 	(_chapter.get_parent() as BoxContainer).vertical = on
 	(_ladder.get_parent() as BoxContainer).vertical = on

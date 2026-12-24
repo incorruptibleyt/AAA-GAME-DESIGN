@@ -58,7 +58,7 @@ const FROSTFALL := {
 	"guards": "LK",
 	"color": Color(0.5, 0.85, 1.0),
 	"gold": Color(1.0, 0.8, 0.45),
-	"story": "Each midwinter the snow falls into the crypt, and Krampus comes with it, his sack open for your gifts.",   # (v608: two lines at most)
+	"story": "Each midwinter the snow finds its way into the crypt, and Krampus comes to collect.",   # (v608: two lines at most)
 	"chapters": [
 		{"name": "FIRST SNOW", "day": 1, "text": "The Frostfall run opens, and the Krampus Hunt's First Frost and Snowdrift.", "tiers": 2},
 		{"name": "THE LONG NIGHT", "day": 6, "text": "Ice Storm and Deep Winter open. Double snowflakes on the weekend!", "tiers": 4},

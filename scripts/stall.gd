@@ -11,14 +11,43 @@ extends Container
 const ROW_H := 236.0   # one shelf: name, figure, plinth and the board under it
 const GAP := 12.0   # between two plinths, and between two shelves
 const BOARD := 14.0
-const WOOD := Color(0.2, 0.12, 0.07)
-const WOOD_LIGHT := Color(0.42, 0.27, 0.14)
 
 var tint := Color(1.0, 0.62, 0.3)   # the stall's own light: amber in the Bazaar, gold in the Vault
 ## v661: the plinths drawn this much of their size (the Bazaar's shelf of tomorrow's covered
 ## looks stands smaller under today's).
 var zoom := 1.0
 var _cols := 3
+var _board: Texture2D = load(MenuBackdrop.PLACES + "shop_shelf.webp")
+
+
+## A wooden shelf's front (the picture shop_shelf: tools/blender/menu_art/sets.py) filling `r`, its
+## iron ends kept in shape and the board between them stretched; `brackets`: with the irons under it.
+static func board(on: CanvasItem, t: Texture2D, r: Rect2, brackets := true) -> void:
+	var sz := t.get_size()
+	var top := sz.y * 0.17   # (the board's own face in the picture)
+	var face := sz.y * 0.50
+	var k := r.size.y / face
+	var end := 72.0          # an iron end, in the picture
+	var src_h := (sz.y - top) if brackets else face
+	var h := src_h * k
+	on.draw_texture_rect_region(t, Rect2(r.position, Vector2(end * k, h)), Rect2(0, top, end, src_h))
+	on.draw_texture_rect_region(t, Rect2(r.position + Vector2(end * k, 0), Vector2(r.size.x - end * k * 2.0, h)), Rect2(end, top, sz.x - end * 2.0, src_h))
+	on.draw_texture_rect_region(t, Rect2(Vector2(r.end.x - end * k, r.position.y), Vector2(end * k, h)), Rect2(sz.x - end, top, end, src_h))
+
+
+## A frame's picture `t` round `r`: its corners (`from` wide in the picture) drawn `to` wide, the
+## beams between them stretched, nothing in the middle.
+static func frame(on: CanvasItem, t: Texture2D, r: Rect2, from: float, to: float) -> void:
+	var sz := t.get_size()
+	var sx := [0.0, from, sz.x - from, sz.x]
+	var sy := [0.0, from, sz.y - from, sz.y]
+	var dx := [r.position.x, r.position.x + to, r.end.x - to, r.end.x]
+	var dy := [r.position.y, r.position.y + to, r.end.y - to, r.end.y]
+	for i in 3:
+		for j in 3:
+			if i == 1 and j == 1:
+				continue
+			on.draw_texture_rect_region(t, Rect2(dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j]), Rect2(sx[i], sy[j], sx[i + 1] - sx[i], sy[j + 1] - sy[j]))
 
 
 func _init() -> void:
@@ -83,14 +112,9 @@ func _draw() -> void:
 		var y := top + rh - BOARD
 		# the stall's back wall, lit warm behind the shelf
 		draw_texture_rect(glow, Rect2(Vector2(-size.x * 0.1, top + 10.0), Vector2(size.x * 1.2, rh * 0.9)), false, Color(tint, 0.13))
-		# the shelf board: lit edge on top, its shade under it, two iron brackets
-		draw_rect(Rect2(Vector2(0, y), Vector2(size.x, BOARD)), WOOD_LIGHT.darkened(0.22))
-		draw_rect(Rect2(Vector2(0, y), Vector2(size.x, 3)), WOOD_LIGHT.lightened(0.3))
-		draw_rect(Rect2(Vector2(0, y + BOARD - 3.0), Vector2(size.x, 3)), WOOD.darkened(0.3))
-		draw_rect(Rect2(Vector2(0, y + BOARD), Vector2(size.x, 7)), Color(0, 0, 0, 0.35))
-		for x: float in [16.0, size.x - 30.0]:
-			draw_colored_polygon(PackedVector2Array([Vector2(x, y + BOARD), Vector2(x + 14, y + BOARD), Vector2(x + 14, y + BOARD + 4),
-					Vector2(x + 4, y + BOARD + 14), Vector2(x, y + BOARD + 14)]), Color(0.22, 0.2, 0.24))
+		# the shelf, its shade on the wall under it
+		draw_texture_rect_region(glow, Rect2(Vector2(0, y + BOARD), Vector2(size.x, 14)), Rect2(glow.get_width() * 0.3, glow.get_height() * 0.5, glow.get_width() * 0.4, glow.get_height() * 0.5), Color(0, 0, 0, 0.7))
+		board(self, _board, Rect2(0, y - 1.0, size.x, BOARD + 1.0))
 
 
 ## One look on its plinth: the hero wearing it (a LookShots picture, gently floating in a
@@ -121,6 +145,8 @@ class Plinth extends Button:
 	var _runs: Label   # (hard-pass fix 7a: "about 46 runs" on a tag on the shelf's edge under a Vault look)
 	var _runs_tag: PanelContainer
 	var _t := 0.0
+	var _stand: Texture2D = load(MenuBackdrop.PLACES + "shop_plinth.webp")
+	var _cover: Texture2D
 
 	func _init() -> void:
 		flat = true
@@ -147,6 +173,7 @@ class Plinth extends Button:
 		_name.label_settings.font_color = tint.lightened(0.45) if not (st in ["soon", "covered"]) else Color(0.62, 0.6, 0.66)
 		if st == "covered":
 			mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_cover = load(MenuBackdrop.PLACES + "shop_cover.webp")
 		for c in _price.get_children():
 			_price.remove_child(c)
 			c.queue_free()
@@ -208,7 +235,8 @@ class Plinth extends Button:
 		sw.setup(hero, slot, key, base)
 		_set_fig(sw)
 
-	## The hero wearing Legend look `id`: the Vault's round symbol until the picture is taken.
+	## The hero wearing Legend look `id`: in shadow until the picture is taken (the Vault's round
+	## symbol if it can't be, or while the look is locked).
 	func legend_figure(id: String, slot: String, hero: String, ready: bool) -> void:
 		var box := Control.new()
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -233,6 +261,18 @@ class Plinth extends Button:
 			icon.size = Vector2(s, s)
 			icon.position = (box.size - icon.size) * 0.5)
 		if ready and hero != "":
+			# (Dec 24 2026: its hero in shadow until then, not the flat drawn symbol)
+			if LookShots.working() and ResourceLoader.exists("res://art/ui/heroes/stand_%s.webp" % hero):
+				icon.visible = false
+				var dark := TextureRect.new()
+				dark.name = "Shadow"
+				dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				dark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				dark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				dark.texture = StyleScreen.Swatch._shadow_of(hero)
+				dark.modulate = Color(0.17, 0.14, 0.23, 0.95)
+				Hud.full(dark)
+				box.add_child(dark)
 			# (held weakly: the stall can be rebuilt before the picture comes back, and a lambda
 			# holding freed nodes is an engine error even when it checks them)
 			var wp: WeakRef = weakref(pic)
@@ -242,6 +282,9 @@ class Plinth extends Button:
 				var ic := wi.get_ref() as CanvasItem
 				if p != null and not p.is_queued_for_deletion():
 					p.texture = t
+					var dk := p.get_parent().get_node_or_null("Shadow") as CanvasItem
+					if dk != null:
+						dk.visible = false
 					if ic != null:
 						ic.visible = false)
 		_set_fig(box)
@@ -279,7 +322,7 @@ class Plinth extends Button:
 		# (Dec 22 2026: the row is taller than the plate, and it hung from the plate's top: the
 		# numbers sat on its lower edge, cut through) in the middle of the plate _draw makes
 		var ph := _price.get_combined_minimum_size().y
-		_price.position = Vector2(w * 0.5 - _plinth_rx(w) + 6.0, TOP_Y + 9.0 + (FRONT_H - 16.0 - ph) * 0.5 - 1.0)
+		_price.position = Vector2(w * 0.5 - _plinth_rx(w) + 6.0, TOP_Y + 14.0 + (26.0 - ph) * 0.5)
 		_price.size = Vector2(_plinth_rx(w) * 2.0 - 12.0, ph)
 		if _runs_tag:
 			_runs_tag.reset_size()
@@ -331,82 +374,38 @@ class Plinth extends Button:
 			return
 		var cx := w * 0.5
 		var rx := _plinth_rx(w)
-		var ry := 9.0
 		var dim := state in ["soon", "covered"]
 		var lit := tint if not dim else Color(0.4, 0.38, 0.46)
 		var glow := DropScreen._soft_glow()
-		# the spotlight from above, and its glow on the figure
-		draw_colored_polygon(PackedVector2Array([Vector2(cx - 12, NAME_H), Vector2(cx + 12, NAME_H),
-				Vector2(cx + rx + 6, TOP_Y), Vector2(cx - rx - 6, TOP_Y)]), Color(1.0, 0.9, 0.7, 0.05 if dim else 0.08))
-		draw_texture_rect(glow, Rect2(Vector2(cx - 90, 30), Vector2(180, 150)), false, Color(lit, 0.16 if dim else 0.32))
-		# the plinth: a round block, dark stone with a band of the stall's colour
-		var body := Color(0.13, 0.1, 0.09).lerp(lit, 0.08)
-		var bot := TOP_Y + FRONT_H
-		draw_rect(Rect2(Vector2(cx - rx, TOP_Y), Vector2(rx * 2.0, FRONT_H)), body)
-		_ellipse(Vector2(cx, bot), rx, ry, body.darkened(0.25))
-		# light from the left on its side, shade on the right
-		draw_rect(Rect2(Vector2(cx - rx, TOP_Y), Vector2(rx * 0.3, FRONT_H)), Color(1, 1, 1, 0.05))
-		draw_rect(Rect2(Vector2(cx + rx * 0.62, TOP_Y), Vector2(rx * 0.38, FRONT_H)), Color(0, 0, 0, 0.22))
-		# the band near its foot, in the stall's colour
-		draw_rect(Rect2(Vector2(cx - rx, bot - 6.0), Vector2(rx * 2.0, 3.0)), Color(lit, 0.75))
-		# its top, lit, with a rim of the stall's colour and the figure's shade on it
-		_ellipse(Vector2(cx, TOP_Y), rx, ry, body.lightened(0.28))
-		_ellipse(Vector2(cx, TOP_Y), rx * 0.46, ry * 0.5, Color(0, 0, 0, 0.35))
-		_ring(Vector2(cx, TOP_Y), rx, ry, Color(lit, 0.9), 2.0)
-		# the price plate on its face
-		var plate := Rect2(Vector2(cx - rx + 5.0, TOP_Y + 9.0), Vector2(rx * 2.0 - 10.0, FRONT_H - 16.0))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.07, 0.04, 0.03, 0.95)
-		sb.border_color = lit if state in ["buy", "worn"] else Color(0.45, 0.38, 0.32)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(9)
-		draw_style_box(sb, plate)
+		# the light on the figure
+		draw_texture_rect(glow, Rect2(Vector2(cx - 95, 22), Vector2(190, 172)), false, Color(lit, 0.16 if dim else 0.36))
+		# the plinth: turned wood between two brass rings, a dark plate in front for the price
+		# (the picture shop_plinth: tools/blender/menu_art/sets.py)
+		var pr := Rect2(cx - rx - 2.0, TOP_Y - 10.0, rx * 2.0 + 4.0, FRONT_H + 20.0)
+		draw_texture_rect(glow, Rect2(pr.position + Vector2(-8, pr.size.y - 14.0), Vector2(pr.size.x + 16.0, 20)), false, Color(0, 0, 0, 0.7))
+		draw_texture_rect(_stand, pr, false, Color(0.55, 0.53, 0.6) if dim else (Color(1.06, 1.02, 0.98) if state in ["buy", "worn"] else Color(0.74, 0.72, 0.74)))
+		draw_texture_rect(glow, Rect2(cx - rx * 0.8, TOP_Y - 8.0, rx * 1.6, 15.0), false, Color(lit, 0.12 if dim else 0.42))
+		draw_texture_rect(glow, Rect2(cx - rx * 0.55, TOP_Y - 6.0, rx * 1.1, 11.0), false, Color(0, 0, 0, 0.55))
 		if state == "covered":
 			_cloth(cx, rx)
 		if on_stall:
 			var pulse := 0.7 + 0.3 * sin(_t * 4.0)
 			draw_texture_rect(glow, Rect2(Vector2(cx - rx - 30, TOP_Y - 40), Vector2(rx * 2.0 + 60, 80)), false, Color(1.0, 0.82, 0.45, 0.6 * pulse))
-			_ring(Vector2(cx, TOP_Y), rx + 6.0, ry + 3.5, Color(1.0, 0.92, 0.6, pulse), 4.0)
-			_ring(Vector2(cx, bot), rx + 5.0, ry + 2.5, Color(1.0, 0.84, 0.48, 0.75 * pulse), 3.0)
-			draw_rect(Rect2(Vector2(cx - rx, TOP_Y), Vector2(rx * 2.0, FRONT_H)), Color(1.0, 0.8, 0.4, 0.1 * pulse))
+			_ring(Vector2(cx, TOP_Y), rx + 2.0, 9.5, Color(1.0, 0.92, 0.6, pulse), 3.0)
 
 	## Version 661 (the v660 check: "the Bazaar's three looks on one shelf over a half-empty
 	## panel"): tomorrow's look, under a cloth thrown over its plinth, a question mark on it.
 	func _cloth(cx: float, rx: float) -> void:
-		var base := TOP_Y + 5.0
-		var top := FIG_TOP + 34.0
+		# (the picture shop_cover; its hem falls just over the plinth's top ring)
+		var top := FIG_TOP + 26.0
+		draw_texture_rect(_cover, Rect2(cx - rx * 1.02, top, rx * 2.04, TOP_Y + 6.0 - top), false)
 		var dome := rx * 0.62
-		var pts := PackedVector2Array()
-		pts.append(Vector2(cx - rx * 1.06, base))
-		for i in 13:   # up the left side, over the dome, down the right
-			var a := PI + PI * i / 12.0
-			pts.append(Vector2(cx + cos(a) * dome, top + dome + sin(a) * dome))
-		pts.append(Vector2(cx + rx * 1.06, base))
-		for i in range(8, -1, -1):   # the hem, hanging in loose folds
-			var x := cx - rx * 1.06 + rx * 2.12 * i / 8.0
-			pts.append(Vector2(x, base + (5.0 if i % 2 == 1 else 0.0)))
-		var cloth := Color(0.3, 0.15, 0.1).lerp(tint, 0.14)
-		draw_colored_polygon(pts, cloth)
-		# light from the left, shade on the right, and three folds down from the crown
-		draw_colored_polygon(PackedVector2Array([Vector2(cx - dome, top + dome), Vector2(cx - dome * 0.35, top + dome * 0.2),
-				Vector2(cx - rx * 0.4, base), Vector2(cx - rx * 1.0, base)]), Color(1, 1, 1, 0.06))
-		draw_colored_polygon(PackedVector2Array([Vector2(cx + dome * 0.45, top + dome * 0.25), Vector2(cx + dome, top + dome),
-				Vector2(cx + rx * 1.04, base), Vector2(cx + rx * 0.5, base)]), Color(0, 0, 0, 0.25))
-		for f: float in [-0.55, 0.05, 0.6]:
-			draw_line(Vector2(cx + dome * f * 0.6, top + dome * 0.5), Vector2(cx + rx * f, base + 3.0), cloth.darkened(0.35), 2.0, true)
 		var font := get_theme_default_font()
 		var q := "?"
 		var fs := 44
 		var qs := font.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		draw_string_outline(font, Vector2(cx - qs.x * 0.5, top + dome + qs.y * 0.3), q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0.06, 0.03, 0.02, 0.9))
 		draw_string(font, Vector2(cx - qs.x * 0.5, top + dome + qs.y * 0.3), q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(tint.lightened(0.3), 0.85))
-
-	func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
-		var pts := PackedVector2Array()
-		for i in 28:
-			var a := TAU * i / 28.0
-			pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-		draw_colored_polygon(pts, col)
 
 	func _ring(c: Vector2, rx: float, ry: float, col: Color, wd: float) -> void:
 		var pts := PackedVector2Array()

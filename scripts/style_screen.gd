@@ -1424,9 +1424,18 @@ class Swatch extends Control:
 	const WAIT_MAX := 20.0   # (v468: was 6 s; a long list's last cards gave up and showed an empty disc)
 	var _hurry_t := 0.0
 
+	var _who := ""
+	static var _shadows := {}   # (kept: a picture nobody holds draws as a white box)
+
+	static func _shadow_of(id: String) -> Texture2D:
+		if not _shadows.has(id):
+			_shadows[id] = load("res://art/ui/heroes/stand_%s.webp" % id)
+		return _shadows[id]
+
 	func _ask_picture(id: String) -> void:
 		if id == "":
 			return
+		_who = id if ResourceLoader.exists("res://art/ui/heroes/stand_%s.webp" % id) else ""
 		if _pic == null:
 			_pic = TextureRect.new()
 			_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1464,9 +1473,13 @@ class Swatch extends Control:
 			# the drawn symbols showed first and read as grey placeholder discs)
 			var tint := a if slot in ["outfit", "glow", "aura"] else Color(0.75, 0.7, 0.9)
 			var lift := 1.0 if picture else 1.6 + 0.8 * sin(_wait_t * 4.0)
-			for i in 6:
-				var k := 1.0 - i / 6.0
-				draw_circle(c + Vector2(0, 4), r * (0.55 + 0.6 * k), Color(tint, 0.05 * lift))
+			var gr := r * 1.7
+			draw_texture_rect(DropScreen._soft_glow(), Rect2(c + Vector2(-gr, 4.0 - gr), Vector2.ONE * gr * 2.0), false, Color(tint, 0.24 * lift))
+			if waiting and _who != "":   # (its hero in shadow, standing where the picture will be)
+				var sil := _shadow_of(_who)
+				var h := r * 1.9
+				var sz := Vector2(h * sil.get_width() / float(sil.get_height()), h)
+				draw_texture_rect(sil, Rect2(c - sz * 0.5 + Vector2(0, 2), sz), false, Color(0.17, 0.14, 0.23, 0.95))
 			return
 		# v485 (review of 479, fix 9, "the real thing on the hero"): a glow or aura whose
 		# picture is not made yet shows the hero standing in it (its colour round them and a

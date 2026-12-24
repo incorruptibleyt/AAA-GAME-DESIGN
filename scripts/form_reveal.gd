@@ -2,14 +2,14 @@ class_name FormReveal
 extends ColorRect
 ## Build 960: the moment two blessings make a Final Form (final_forms.gd). The two badges
 ## slide together over the dark, crash, and the hero's picture with the great weapon slams in
-## before turning rays, with the form's name in gold. A tap goes on; the run waits meanwhile.
+## before the light (reveal_stage.gd), with the form's name in gold. A tap goes on; the run waits meanwhile.
 
 signal done
 
 const TAP_AFTER := 1.35     # seconds before a tap counts (a thumb still picking a card)
 const CRASH := 0.62         # when the two badges meet
 
-var _rays: Rays
+var _rays: RevealStage
 var _pic: TextureRect
 var _hold: Control          # the picture's place, in the column
 var _stamp: Label
@@ -36,8 +36,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS   # (the run is paused under it)
 	visible = false
-	_rays = Rays.new()
-	_rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rays = RevealStage.new()
 	add_child(_rays)
 	_pic = TextureRect.new()
 	_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -172,8 +171,7 @@ func _lay() -> void:
 		fs -= 2
 	_name.label_settings.font_size = fs
 	var mid := _pic.position + _pic.size * 0.5
-	_rays.position = mid
-	_rays.reach = size.length() * 0.75
+	_rays.place(mid, p * 0.5)
 	_sparks.position = mid
 
 
@@ -212,7 +210,9 @@ func _play() -> void:
 	_pic.scale = Vector2.ONE * 2.1
 	_tw.tween_property(_pic, "modulate:a", 1.0, 0.08).set_delay(CRASH)
 	_tw.tween_property(_pic, "scale", Vector2.ONE, 0.26).set_delay(CRASH).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_tw.tween_property(_rays, "modulate:a", 1.0, 0.3).set_delay(CRASH)
+	_rays.modulate.a = 1.0
+	_rays.rise = 0.0
+	_tw.tween_property(_rays, "rise", 1.0, 0.45).from(0.0).set_delay(CRASH).set_ease(Tween.EASE_OUT)
 	_name.pivot_offset = Vector2(_words_size.x * 0.5, 34)
 	_name.scale = Vector2.ONE * 1.6
 	_tw.tween_property(_stamp, "modulate:a", 1.0, 0.12).set_delay(CRASH + 0.18)
@@ -229,7 +229,6 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_age += delta
-	_rays.rotation += delta * 0.16
 	if _age > TAP_AFTER:
 		_hint.modulate.a = 0.78 + 0.22 * sin((_age - TAP_AFTER) * 4.0)
 		_pic.scale = Vector2.ONE * (1.0 + 0.012 * sin((_age - TAP_AFTER) * 2.2))
@@ -253,37 +252,37 @@ func close() -> void:
 	_pic.texture = null   # (a megabyte of graphics memory)
 
 
-## Long rays turning behind the picture.
-class Rays extends Control:
-	const N := 14
-	var reach := 900.0
-	var col := Color.WHITE:
-		set(v):
-			col = v
-			queue_redraw()
-	func _draw() -> void:
-		var clear := Color(col, 0.0)
-		for k in N:
-			var a := TAU * k / N
-			var w := 0.13 if k % 2 == 0 else 0.07
-			draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2.from_angle(a - w) * reach, Vector2.from_angle(a + w) * reach]),
-				PackedColorArray([Color(col.lightened(0.25), 0.6 if k % 2 == 0 else 0.42), clear, clear]))
-
-
-## The crash's shards of light.
+## The crash's sparks: embers thrown out that slow, sink and go out, and a breath of light.
 class Sparks extends Control:
-	const LIFE := 0.7
+	const LIFE := 1.1
 	var t := -1.0
 	var col := Color.WHITE
+
+	func _init() -> void:
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = add
+
 	func _draw() -> void:
 		if t < 0.0 or t >= LIFE:
 			return
+		var dot := MenuBackdrop.dot()
 		var k := t / LIFE
-		var out := 1.0 - pow(1.0 - k, 3.0)
-		for i in 26:
-			var a := i * 2.399 + 0.3 * sin(i * 7.0)
-			var far := 120.0 + 210.0 * fposmod(i * 0.618, 1.0)
-			var p := Vector2.from_angle(a) * far * out
-			var long := (26.0 + 30.0 * fposmod(i * 0.37, 1.0)) * (1.0 - k)
-			draw_line(p, p + Vector2.from_angle(a) * long, Color(col, 1.0 - k * k), 4.0 * (1.0 - k) + 1.0)
-		draw_arc(Vector2.ZERO, 60.0 + 260.0 * out, 0.0, TAU, 48, Color(col, 0.9 * (1.0 - k)), 14.0 * (1.0 - k) + 1.0)
+		var hot := col.lerp(Color(1.0, 0.9, 0.7), 0.5)
+		var w := lerpf(260.0, 900.0, 1.0 - pow(1.0 - k, 4.0))
+		var a := pow(1.0 - k, 3.0)
+		draw_texture_rect(dot, Rect2(-w * 0.5, -w * 0.5, w, w), false, Color(hot, 0.7 * a))
+		for i in 44:
+			var life := LIFE * (0.45 + 0.55 * fposmod(i * 0.754, 1.0))
+			if t >= life:
+				continue
+			var q := t / life
+			var out := 1.0 - pow(1.0 - q, 3.5)
+			var dir := Vector2.from_angle(i * 2.399 + 0.5 * sin(i * 7.0))
+			var far := 110.0 + 290.0 * fposmod(i * 0.618, 1.0)
+			var at := dir * far * out + Vector2(0, 120.0 * q * q)
+			var s := (4.0 + 7.0 * fposmod(i * 0.37, 1.0)) * (1.0 - q * 0.6)
+			var stretch := 1.0 + 5.0 * pow(1.0 - q, 4.0)
+			draw_set_transform(at, dir.angle(), Vector2(stretch, 1.0))
+			draw_texture_rect(dot, Rect2(-s, -s, s * 2.0, s * 2.0), false, Color(hot.lerp(col, q), 1.0 - q * q))
+		draw_set_transform(Vector2.ZERO)

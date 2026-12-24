@@ -13,11 +13,13 @@ const H := 214.0
 ## phone (the Armory sets it, _fit_armory).
 const TALL_EXTRA := 150.0
 const AWNING := 34.0
-const WOOD := Color(0.2, 0.12, 0.07)
-const WOOD_LIGHT := Color(0.42, 0.27, 0.14)
 const AMBER := Color(1.0, 0.62, 0.3)
-const STRIPE_A := Color(0.62, 0.12, 0.1)
-const STRIPE_B := Color(0.95, 0.78, 0.5)
+const FRAME := 14.0   # how wide the window's wooden frame is
+
+var _planks: Texture2D = load(MenuBackdrop.PLACES + "planks_c.webp")
+var _awning: Texture2D = load(MenuBackdrop.PLACES + "shop_awning.webp")
+var _board: Texture2D = load(MenuBackdrop.PLACES + "shop_shelf.webp")
+var _frame: Texture2D = load(MenuBackdrop.PLACES + "shop_frame.webp")
 
 var _stage: HeroStage
 var _tag: Label
@@ -27,7 +29,6 @@ var _price: HBoxContainer
 var _try: Label
 var _glass: Control
 var _key := ""
-var _t := 0.0
 var _col := AMBER
 var _tag_full := ""
 
@@ -311,14 +312,12 @@ func _place() -> void:
 
 ## The glass window inside the frame (under the awning).
 func _window() -> Rect2:
-	return Rect2(Vector2(12.0, AWNING + 6.0), Vector2(size.x - 24.0, size.y - AWNING - 16.0))
+	return Rect2(Vector2(FRAME, AWNING + 6.0), Vector2(size.x - FRAME * 2.0, size.y - AWNING - 6.0 - FRAME))
 
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
-	_t += delta
-	_glass.queue_redraw()
 	if trying() and _tries.size() > 1:
 		_try_t += delta
 		if _try_t >= TRY_EVERY and not _stage.revealing():
@@ -329,61 +328,41 @@ func _draw() -> void:
 	var w := size.x
 	if w < 10.0:
 		return
-	# the shop's front: a dark wood frame, a little lit from the window
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = WOOD
-	sb.border_color = WOOD_LIGHT
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(12)
-	sb.shadow_color = Color(0, 0, 0, 0.45)
-	sb.shadow_size = 8
-	draw_style_box(sb, Rect2(Vector2(0, AWNING * 0.5), Vector2(w, size.y - AWNING * 0.5)))
-	# the window: a warm-lit room behind the glass, a spotlight on the pedestal
+	# the window: a room of dark planks, warm-lit, a spotlight on the pedestal
 	var win := _window()
-	draw_rect(win, Color(0.07, 0.04, 0.03))
+	draw_rect(win.grow(6.0), Color(0.05, 0.03, 0.025))
+	var pk := minf(2.4, 1000.0 / maxf(win.size.x, win.size.y))   # (never past the picture's edge)
+	draw_texture_rect_region(_planks, win, Rect2(Vector2(12, 12), win.size * pk), Color(0.52, 0.42, 0.36))
 	var glow := DropScreen._soft_glow()
+	draw_texture_rect(glow, Rect2(win.position - Vector2(win.size.x * 0.3, win.size.y * 0.5), Vector2(win.size.x * 1.6, win.size.y)), false, Color(0.0, 0.0, 0.0, 0.55))   # (the awning's shade)
 	var spot := Vector2(_stage.position.x + _stage.size.x * 0.5, (_stage.position.y + _stage.size.y * 0.6) if stacked else win.position.y + win.size.y * 0.55)
-	draw_texture_rect(glow, Rect2(spot - Vector2(150, 130), Vector2(300, 260)), false, Color(_col, 0.38))
-	draw_texture_rect(glow, Rect2(Vector2(win.end.x - win.size.x * 0.55, win.position.y - 30), Vector2(win.size.x * 0.7, win.size.y + 40)), false, Color(1.0, 0.75, 0.45, 0.12))
-	# the spotlight's cone from the top of the window
-	var top := Vector2(spot.x - 10.0, win.position.y)
-	draw_colored_polygon(PackedVector2Array([top + Vector2(-14, 0), top + Vector2(24, 0), spot + Vector2(80, 60), spot + Vector2(-80, 60)]),
-			Color(1.0, 0.85, 0.6, 0.07))
+	draw_texture_rect(glow, Rect2(spot - Vector2(170, 150), Vector2(340, 300)), false, Color(_col.lerp(Color(1.0, 0.72, 0.42), 0.5), 0.36))
+	# behind the words: darker, so they read
+	if not stacked:
+		draw_texture_rect(glow, Rect2(Vector2(win.end.x - win.size.x * 0.72, win.position.y - win.size.y * 0.2), Vector2(win.size.x * 0.9, win.size.y * 1.4)), false, Color(0.04, 0.02, 0.02, 0.8))
 	# the shelf the pedestal stands on (v676: under the stage, with the words below it, when stacked)
 	var shelf := (_stage.position.y + _stage.size.y) if stacked else win.end.y - 14.0
-	draw_rect(Rect2(Vector2(win.position.x, shelf), Vector2(win.size.x, 14.0)), WOOD_LIGHT.darkened(0.25))
-	draw_rect(Rect2(Vector2(win.position.x, shelf), Vector2(win.size.x, 2.0)), WOOD_LIGHT.lightened(0.2))
+	Stall.board(self, _board, Rect2(win.position.x - 8.0, shelf, win.size.x + 16.0, 15.0), false)
 
 
+## Over the glass: the window's wooden frame and the awning (pictures of real ones: shop_frame and
+## shop_awning in tools/blender/menu_art/sets.py).
 func _draw_glass() -> void:
 	var w := size.x
 	if w < 10.0:
 		return
 	var win := _window()
-	# glass: two soft streaks of light, drifting slowly
-	var drift := fmod(_t * 0.04, 1.0)
-	for k in 2:
-		var x := win.position.x + win.size.x * fmod(0.62 + 0.22 * k + drift, 1.2) - win.size.x * 0.1
-		var wd := 26.0 if k == 0 else 12.0
-		var pts := PackedVector2Array([Vector2(x, win.position.y), Vector2(x + wd, win.position.y),
-				Vector2(x + wd - 60.0, win.end.y), Vector2(x - 60.0, win.end.y)])
-		var clip := Geometry2D.intersect_polygons(pts, PackedVector2Array([win.position, Vector2(win.end.x, win.position.y), win.end, Vector2(win.position.x, win.end.y)]))
-		for poly in clip:
-			_glass.draw_colored_polygon(poly, Color(1, 1, 1, 0.05))
-	# the window's frame bars, over the glass
-	_glass.draw_rect(win, WOOD_LIGHT, false, 4.0)
-	# the awning: red and cream stripes, scalloped at the bottom
-	var n := maxi(6, int(w / 44.0))
-	var sw := w / n
-	for i in n:
-		var c := STRIPE_A if i % 2 == 0 else STRIPE_B
-		var x0 := i * sw
-		_glass.draw_rect(Rect2(Vector2(x0, 0), Vector2(sw, AWNING - 8.0)), c)
-		var pts := PackedVector2Array()
-		for j in 9:
-			var a := PI * j / 8.0
-			pts.append(Vector2(x0 + sw * 0.5 - cos(a) * sw * 0.5, AWNING - 8.0 + sin(a) * 9.0))
-		_glass.draw_colored_polygon(pts, c)
-	_glass.draw_rect(Rect2(Vector2(0, 0), Vector2(w, 5)), WOOD_LIGHT)
-	# (the awning's shade on the top of the window)
-	_glass.draw_rect(Rect2(Vector2(win.position.x, win.position.y), Vector2(win.size.x, 10)), Color(0, 0, 0, 0.25))
+	Stall.frame(_glass, _frame, win.grow(FRAME), 80.0, FRAME * 1.77)
+	# the awning's shade on the top of the window
+	var glow := DropScreen._soft_glow()
+	_glass.draw_texture_rect_region(glow, Rect2(win.position.x, win.position.y, win.size.x, 26.0), Rect2(glow.get_width() * 0.3, glow.get_height() * 0.5, glow.get_width() * 0.4, glow.get_height() * 0.5), Color(0, 0, 0, 0.8))
+	# the awning, as many stripes as the width takes, a knob at each end
+	var t := _awning.get_size()
+	var h := AWNING + 12.0
+	var k := h / t.y   # (drawn at one scale: its middle stripes left out or repeated)
+	var half := w * 0.5 / k
+	if half <= t.x * 0.5:
+		_glass.draw_texture_rect_region(_awning, Rect2(0, -4.0, w * 0.5, h), Rect2(0, 0, half, t.y))
+		_glass.draw_texture_rect_region(_awning, Rect2(w * 0.5, -4.0, w * 0.5, h), Rect2(t.x - half, 0, half, t.y))
+	else:
+		_glass.draw_texture_rect(_awning, Rect2(0, -4.0, w, h), false)

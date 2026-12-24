@@ -11,6 +11,11 @@ extends SubViewportContainer
 ## out of a pile of gold (and gems from Super Rare up) and coins fountain out.
 ##
 ## Built from merged meshes (one per material), so it stays about 30 draws on a phone.
+##
+## Dec 24 2026 (Jesse: "improve anything that looks cheesey"): the chest, its skull and the
+## plinth are sculpted (tools/blender/code_sculpt/lantern/chest.py), where they were plain
+## boxes, balls and tubes. Dark oak between the bones; as it strains, light breaks out through
+## the gaps between its planks, where white zigzags used to be drawn on it.
 
 var _vp: SubViewport
 var _root: Node3D
@@ -18,21 +23,20 @@ var _lid: Node3D
 ## A Moon Casket (the Blood Moon event): black marble veined in gold, crimson, gold trim.
 var moon := false
 
-var _relic: ShaderMaterial      # the bone (or marble) of the body and lid
+var _relic: ShaderMaterial      # the wood and bone (or marble) of the body and lid
 var _horn_mat: ShaderMaterial
-var _velvet: StandardMaterial3D
 var _trim: StandardMaterial3D
 var _chain_mat: StandardMaterial3D
 var _eye_mat: StandardMaterial3D
 var _seam: StandardMaterial3D
-var _crack_mat: StandardMaterial3D
+var _crack_mat: ShaderMaterial
 var _gem_mat: StandardMaterial3D
 var _runes: ShaderMaterial
 var _rays: ShaderMaterial
 var _glow_mat: ShaderMaterial
-var _gold: StandardMaterial3D
 
 var _cracks: Array[MeshInstance3D] = []
+var _lid_cracks: Array[MeshInstance3D] = []
 var _links: MultiMeshInstance3D
 var _link_rest: Array[Transform3D] = []
 var _link_vel: Array[Vector3] = []
@@ -124,6 +128,10 @@ const GIFT := Vector3(1.12, TOP_Y, 0.76)   # the Frost Gift's box: width, height
 const GIFT_T := 0.05                       # its sides' thickness
 const LID_TOP := 0.07                      # its lid's top and bottom (from where it closes)
 const LID_BOT := -0.09
+const IRON := Color(0.44, 0.41, 0.46)
+const EYE := Vector3(0.069, 0.092, 0.845)   # an eye of the lid's skull, from the lid's hinge
+const PLANK := 0.112                       # how high a plank of the box is
+const PLANKS := 7                          # how many there are over the lid
 const RIBBON := 0.15                       # how wide its ribbons are
 const CAM_EYE := Vector3(0, 1.42, 2.95)
 const CAM_AT := Vector3(0, 0.8, 0)
@@ -178,16 +186,18 @@ func _init() -> void:
 
 # ---------------------------------------------------------------- materials
 
+## The sculpted chest's skin: its painted sheet, or (`recolour` 1, the event chests) black or
+## white marble in place of it, dark where the sheet is dark.
 const RELIC_CODE := """
 shader_type spatial;
-render_mode cull_disabled;
+uniform sampler2D skin : source_color, filter_linear_mipmap;
+uniform sampler2D bumps : hint_normal, filter_linear_mipmap;
+uniform float recolour = 0.0;
 uniform vec3 base : source_color = vec3(0.86, 0.79, 0.66);
 uniform vec3 deep : source_color = vec3(0.40, 0.31, 0.24);
 uniform vec3 vein : source_color = vec3(1.0, 0.75, 0.3);
 uniform float marble = 0.0;
-uniform float grain = 1.0;
 varying vec3 lp;
-varying vec3 wp;
 float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float n3(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -196,60 +206,68 @@ float n3(vec3 p) {
 }
 void vertex() {
 	lp = VERTEX;
-	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-	float n = n3(lp * 7.0) * 0.6 + n3(lp * 19.0) * 0.4;
-	float streak = n3(lp * 45.0);
-	vec3 c = mix(deep, base, smoothstep(0.15, 0.75, n * 0.8 + 0.25));
-	c *= 1.0 + (streak - 0.5) * 0.08 * grain;
-	// Older and darker toward the floor, as if the crypt's damp has crept up it.
-	c *= mix(0.55, 1.0, smoothstep(0.0, 0.45, wp.y));
+	vec3 c = texture(skin, UV).rgb;
 	float v = 0.0;
-	if (marble > 0.5) {
-		float w = abs(sin(lp.x * 9.0 + lp.y * 5.0 + n * 7.0));
-		v = smoothstep(0.06, 0.0, w);
-		c = mix(c, vein, v);
+	if (recolour > 0.5) {
+		float k = dot(c, vec3(0.3, 0.6, 0.1));
+		c = mix(deep, base, smoothstep(0.0, 0.5, k));
+		if (marble > 0.5) {
+			float n = n3(lp * 7.0) * 0.6 + n3(lp * 19.0) * 0.4;
+			v = smoothstep(0.06, 0.0, abs(sin(lp.x * 9.0 + lp.y * 5.0 + n * 7.0))) * smoothstep(0.04, 0.3, k);
+			c = mix(c, vein, v);
+		}
 	}
 	ALBEDO = c;
-	ROUGHNESS = mix(0.62, 0.18, marble) - v * 0.1;
+	NORMAL_MAP = texture(bumps, UV).xyz;
+	ROUGHNESS = mix(0.66, 0.2, marble) - v * 0.1;
 	METALLIC = v * 0.8;
 	SPECULAR = mix(0.35, 0.7, marble);
-	RIM = 0.35;
+	RIM = 0.3;
 	RIM_TINT = 0.6;
 	EMISSION = vein * v * 0.35;
 }
 """
 
-const RUNE_CODE := """
+## Light breaking out through a gap: a hot thread down the strip's middle, a soft glow to its
+## sides (UV.x across it, UV.y along it, where it breaks up and flickers).
+const CRACK_CODE := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 uniform vec4 col : source_color = vec4(1.0);
+uniform float power = 1.0;
+float h1(float x) { return fract(sin(x * 91.17) * 4373.13); }
+float n1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
+void fragment() {
+	float x = abs(UV.x * 2.0 - 1.0);
+	float n = n1(UV.y * 9.0 + COLOR.r * 40.0) * 0.65 + n1(UV.y * 31.0 + 7.0) * 0.35;
+	float ends = smoothstep(0.0, 0.16, UV.y) * smoothstep(1.0, 0.84, UV.y);
+	float wide = ends * smoothstep(0.18, 0.62, n);
+	float thread = smoothstep(0.16 * wide + 0.02, 0.0, x) * step(0.02, wide);
+	float glow = pow(1.0 - x, 2.6) * wide;
+	float beat = 0.88 + 0.12 * sin(TIME * 21.0 + UV.y * 9.0 + COLOR.r * 20.0);
+	ALBEDO = mix(col.rgb, mix(col.rgb, vec3(1.0), 0.72), thread);
+	ALPHA = clamp(thread + glow * 0.62, 0.0, 1.0) * power * beat;
+}
+"""
+
+## The ring of signs cut in the plinth (skulls, bones, keys, coins, gems), lit in the drop's
+## colour and slowly turning.
+const RUNE_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+uniform sampler2D ring : filter_linear_mipmap;
+uniform vec4 col : source_color = vec4(1.0);
 uniform float glow = 0.3;
 uniform float spin = 0.0;
-float h1(float x) { return fract(sin(x * 91.17) * 4373.13); }
 void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	float a = atan(p.y, p.x) + spin;
-	float lines = smoothstep(0.012, 0.0, abs(r - 0.70)) + smoothstep(0.012, 0.0, abs(r - 0.93));
-	// A band of runes between the two circles: each cell a stroke and one of four marks.
-	float cells = 28.0;
-	float ca = a / 6.2831853 * cells;
-	float id = floor(ca);
-	float u = fract(ca) - 0.5;
-	float v = (r - 0.815) / 0.09;
-	float hv = h1(id);
-	float rune = 0.0;
-	if (abs(v) < 1.0) {
-		rune += smoothstep(0.07, 0.0, abs(u + 0.12 * (hv - 0.5)));
-		if (hv > 0.25) rune += smoothstep(0.08, 0.0, abs(v - (hv - 0.6) * 1.2)) * step(abs(u), 0.28);
-		if (hv > 0.55) rune += smoothstep(0.07, 0.0, abs(u - v * 0.3 - 0.15)) * step(abs(v), 0.7);
-		if (hv > 0.8) rune += smoothstep(0.1, 0.06, abs(length(vec2(u, v * 0.35)) - 0.18));
-	}
-	float halo = smoothstep(1.0, 0.65, r) * smoothstep(0.55, 0.8, r) * 0.25;
-	ALBEDO = col.rgb;
-	ALPHA = clamp(lines * 0.9 + clamp(rune, 0.0, 1.0) + halo, 0.0, 1.0) * glow;
+	vec2 p = UV - 0.5;
+	float c = cos(spin);
+	float s = sin(spin);
+	float g = texture(ring, vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5).r;
+	ALBEDO = mix(col.rgb, vec3(1.0), smoothstep(0.75, 1.0, g) * 0.25);
+	ALPHA = g * glow * smoothstep(0.5, 0.49, length(p));
 }
 """
 
@@ -295,27 +313,6 @@ void fragment() {
 	ALPHA = smoothstep(1.0, 0.35, length(p)) * 0.7;
 }
 """
-
-const STONE_CODE := """
-shader_type spatial;
-varying vec3 lp;
-float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-float n3(vec3 p) {
-	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
-			mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-void vertex() { lp = VERTEX; }
-void fragment() {
-	float n = n3(lp * 6.0) * 0.6 + n3(lp * 17.0) * 0.4;
-	vec3 c = mix(vec3(0.09, 0.08, 0.11), vec3(0.27, 0.25, 0.3), n);
-	// The top's worn edge catches the light.
-	c += vec3(0.12, 0.1, 0.12) * smoothstep(0.85, 1.0, NORMAL.y) * smoothstep(0.86, 1.0, length(lp.xz));
-	ALBEDO = c;
-	ROUGHNESS = 0.85;
-}
-"""
-
 
 ## Version 245, the Frost Gift's wrapping paper: a print of six-armed snowflakes in foil
 ## (each turned its own way, with dots between), glitter twinkling in it, and red velvet
@@ -369,15 +366,19 @@ void fragment() {
 	float d = flake(fr / sz) * sz;
 	float mark = smoothstep(0.028 + aa, 0.028, d);
 	// small dots between the flakes
-	vec2 f2 = fract(g + vec2(0.5, 0.5)) - 0.5;
-	mark = max(mark, smoothstep(0.045 + aa, 0.045, length(f2)) * step(0.4, fract(hv * 7.3)));
+	vec2 f2 = fract(g + vec2(0.5, 0.0)) - 0.5;
+	mark = max(mark, smoothstep(0.045 + aa, 0.045, length(f2)));
 	// paper fibre and a soft sheen band
 	float fib = h2(floor(uv * 160.0)) * 0.06;
 	vec3 c = paper * (0.94 + fib);
 	c = mix(c, ink, mark);
-	// glitter
-	float sp = h2(floor(uv * 70.0) + 2.3);
-	float tw = step(0.962, sp) * pow(0.5 + 0.5 * sin(TIME * (2.0 + sp * 3.0) + sp * 40.0), 6.0);
+	// glitter: round grains with a faint glow, not squares
+	vec2 gg = uv * 34.0;
+	float sp = h2(floor(gg) + 2.3);
+	vec2 gp = fract(gg) - 0.5 - 0.5 * (vec2(fract(sp * 91.7), fract(sp * 57.3)) - 0.5);
+	float gr = length(gp);
+	float tw = step(0.9, sp) * (smoothstep(0.11, 0.05, gr) + 0.25 * smoothstep(0.25, 0.0, gr))
+			* pow(0.5 + 0.5 * sin(TIME * (2.0 + fract(sp * 37.0) * 3.0) + sp * 400.0), 6.0);
 	float lin = step(0.5, COLOR.r);
 	// The velvet inside is quilted in diamonds, a gold stud where the seams cross.
 	vec2 qd = vec2(uv.x + uv.y, uv.x - uv.y) * 6.0;
@@ -392,7 +393,7 @@ void fragment() {
 	SPECULAR = mix(0.55, 0.1, lin);
 	RIM = mix(0.25, 0.0, lin);
 	RIM_TINT = 0.5;
-	EMISSION = (vec3(1.0) * tw * 1.1 + ink * mark * 0.4) * (1.0 - lin);
+	EMISSION = (vec3(1.0) * tw * 1.1 + ink * mark * 0.4 + c * vec3(0.06, 0.1, 0.17)) * (1.0 - lin);
 }
 """
 
@@ -414,20 +415,18 @@ func _unlit(c := Color.WHITE) -> StandardMaterial3D:
 
 func _materials() -> void:
 	_relic = _shader(RELIC_CODE)
-	_horn_mat = _shader(RELIC_CODE)
-	_horn_mat.set_shader_parameter("base", Color(0.32, 0.27, 0.25))
-	_horn_mat.set_shader_parameter("deep", Color(0.08, 0.06, 0.07))
-	_horn_mat.set_shader_parameter("grain", 2.5)
-	_velvet = StandardMaterial3D.new()
-	_velvet.albedo_color = Color(0.2, 0.03, 0.06)
-	_velvet.roughness = 1.0
-	_velvet.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_trim = StandardMaterial3D.new()
-	_trim.albedo_color = Color(0.3, 0.27, 0.3)
-	_trim.metallic = 0.85
-	_trim.roughness = 0.28
+	_relic.set_shader_parameter("skin", LanternDress.sheet(false, "chest").albedo_texture)
+	_relic.set_shader_parameter("bumps", LanternDress.sheet(false, "chest").normal_texture)
+	_horn_mat = _relic.duplicate()
+	# Its metal is painted grey: the game tints it, iron at first, gold as the rarity climbs.
+	_trim = LanternDress.sheet(false, "chest").duplicate()
+	_trim.emission_enabled = false
+	_trim.albedo_color = IRON
+	_trim.metallic = 0.6
+	_trim.roughness = 0.34
+	_trim.metallic_specular = 0.7
 	_trim.rim_enabled = true
-	_trim.rim = 0.3
+	_trim.rim = 0.35
 	_chain_mat = StandardMaterial3D.new()
 	_chain_mat.albedo_color = Color(0.2, 0.18, 0.22)
 	_chain_mat.metallic = 0.9
@@ -436,26 +435,20 @@ func _materials() -> void:
 	_chain_mat.emission = Color.BLACK
 	_eye_mat = _unlit(Color(0.6, 0.5, 1.0))
 	_seam = _unlit()
-	_crack_mat = _unlit()
+	_crack_mat = _shader(CRACK_CODE)
 	_gem_mat = StandardMaterial3D.new()
 	_gem_mat.albedo_color = Color.WHITE
 	_gem_mat.metallic = 0.3
 	_gem_mat.roughness = 0.08
 	_gem_mat.emission_enabled = true
 	_gem_mat.rim_enabled = true
-	_gem_mat.rim = 1.0
+	_gem_mat.rim = 0.5
+	_gem_mat.vertex_color_use_as_albedo = true   # (each cut face its own shade)
 	_gem_mat.rim_tint = 0.0
 	_runes = _shader(RUNE_CODE)
+	_runes.set_shader_parameter("ring", load(LanternDress.DIR % "chest_ring.webp"))
 	_rays = _shader(RAYS_CODE)
 	_glow_mat = _shader(GLOW_CODE)
-	_gold = StandardMaterial3D.new()
-	_gold.albedo_color = Color(1.0, 0.74, 0.24)
-	_gold.metallic = 0.9
-	_gold.roughness = 0.28
-	_gold.emission_enabled = true
-	_gold.emission = Color(0.55, 0.32, 0.05)
-	_gold.rim_enabled = true
-	_gold.rim = 0.5
 
 
 # ---------------------------------------------------------------- meshes
@@ -570,221 +563,123 @@ func _build() -> void:
 	_effects()
 
 
-## The rune-cut stone plinth under it, and its shadow.
+## The round stone plinth under it, its ring of signs, and the chest's shadow.
 func _plinth() -> void:
-	var stone := CylinderMesh.new()
-	stone.top_radius = 0.9
-	stone.bottom_radius = 0.98
-	stone.height = 0.22
-	stone.radial_segments = 8
-	stone.rings = 1
-	var p := _mesh(_vp, stone, _shader(STONE_CODE), Vector3(0, -0.11, 0))
-	p.rotation.y = PI / 8.0
+	_mesh(_vp, LanternDress.part("CPlinth", "chest"), LanternDress.sheet(false, "chest"), Vector3.ZERO)
 	var runes := PlaneMesh.new()
 	runes.size = Vector2(1.84, 1.84)
-	_mesh(_vp, runes, _runes, Vector3(0, 0.004, 0))
+	_mesh(_vp, runes, _runes, Vector3(0, 0.007, 0))
 	var sh := PlaneMesh.new()
 	sh.size = Vector2(1.7, 1.25)
 	_shadow = _mesh(_root, sh, _shader(SHADOW_CODE), Vector3(0, 0.008, 0))
 
 
-## The box: bone walls, velvet inside, femur posts at the corners with knobbed ends, a
-## ribcage on the front, crossed bones on the sides, trim bands with studs, and the jaw.
+## The box: oak planks and red velvet between femur posts, a ribcage on the front, crossed
+## bones on the sides, the skull's jaw, and its iron bands.
 func _body() -> void:
 	_bone_body = Node3D.new()
 	_root.add_child(_bone_body)
 	var w := BODY.x
-	var h := BODY.y
 	var d := BODY.z
-	var cy := BASE_Y + h * 0.5
-	var t := 0.06
-	var bone := _new_st()
-	_add(bone, _boxm(Vector3(w, t, d)), _at(Vector3(0, BASE_Y + t * 0.5, 0)))
-	_add(bone, _boxm(Vector3(w, h, t)), _at(Vector3(0, cy, d * 0.5 - t * 0.5)))
-	_add(bone, _boxm(Vector3(w, h, t)), _at(Vector3(0, cy, -d * 0.5 + t * 0.5)))
-	_add(bone, _boxm(Vector3(t, h, d)), _at(Vector3(w * 0.5 - t * 0.5, cy, 0)))
-	_add(bone, _boxm(Vector3(t, h, d)), _at(Vector3(-w * 0.5 + t * 0.5, cy, 0)))
-	# Femur posts: a shaft with a double knuckle at each end; the bottom knuckles are its feet.
-	for x in [-1.0, 1.0]:
-		for z in [-1.0, 1.0]:
-			var px: float = x * (w * 0.5 + 0.01)
-			var pz: float = z * (d * 0.5 + 0.01)
-			_tube(bone, PackedVector3Array([Vector3(px, BASE_Y - 0.02, pz), Vector3(px, cy, pz), Vector3(px, TOP_Y + 0.02, pz)]),
-					PackedFloat32Array([0.05, 0.04, 0.05]), 10)
-			for yy in [BASE_Y - 0.03, TOP_Y + 0.03]:
-				for s in [-1.0, 1.0]:
-					_ball(bone, Vector3(px + s * 0.03 * x, yy, pz - s * 0.03 * z), 0.05)
-	# The ribcage: a breastbone and three pairs of ribs curving out and down from it.
-	var fz := d * 0.5 + 0.02
-	_tube(bone, PackedVector3Array([Vector3(0, BASE_Y + 0.08, fz), Vector3(0, BASE_Y + 0.3, fz + 0.015), Vector3(0, TOP_Y - 0.12, fz)]),
-			PackedFloat32Array([0.03, 0.036, 0.032]), 8)
-	for i in 3:
-		var y0 := TOP_Y - 0.17 - i * 0.12
-		for s in [-1.0, 1.0]:
-			var pts := PackedVector3Array()
-			var rad := PackedFloat32Array()
-			for k in 7:
-				var f := k / 6.0
-				pts.append(Vector3(s * (0.04 + f * (0.38 - i * 0.03)), y0 + 0.03 - f * f * 0.1 - sin(f * PI) * -0.025, fz + sin(f * PI) * 0.03))
-				rad.append(lerpf(0.026, 0.017, f))
-			_tube(bone, pts, rad, 7)
-	# Crossed bones on each side.
-	for x in [-1.0, 1.0]:
-		var sx: float = x * (w * 0.5 + 0.02)
-		for s in [-1.0, 1.0]:
-			_tube(bone, PackedVector3Array([Vector3(sx, cy - 0.17, s * 0.24), Vector3(sx, cy + 0.17, -s * 0.24)]),
-					PackedFloat32Array([0.026, 0.026]), 7)
-			for e in [-1.0, 1.0]:
-				for o in [-1.0, 1.0]:
-					_ball(bone, Vector3(sx, cy + e * 0.17 + o * 0.025, -e * s * 0.24 + o * 0.02 * s), 0.032)
-	# The skull's jaw, hanging under the lid's skull, with a row of teeth along its top.
-	var jaw_z := d * 0.5 + 0.06
-	_ball(bone, Vector3(0, TOP_Y - 0.06, jaw_z - 0.02), 0.1, Vector3(1.15, 0.55, 0.7))
-	for i in 6:
-		_add(bone, _boxm(Vector3(0.026, 0.04, 0.025)), _at(Vector3(-0.07 + i * 0.028, TOP_Y - 0.02, jaw_z + 0.035)))
-	_put(_bone_body, bone, _relic)
-	# Velvet inside (seen once it opens).
-	var vel := _new_st()
-	var iw := w - t * 2.0 - 0.004
-	var idp := d - t * 2.0 - 0.004
-	_add(vel, PlaneMesh.new(), _at(Vector3(0, BASE_Y + t + 0.002, 0), Vector3.ZERO, Vector3(iw * 0.5, 1, idp * 0.5)))
-	var q := QuadMesh.new()
-	q.size = Vector2(1, 1)
-	_add(vel, q, _at(Vector3(0, cy, -idp * 0.5), Vector3.ZERO, Vector3(iw, h, 1)))
-	_add(vel, q, _at(Vector3(0, cy, idp * 0.5), Vector3(0, PI, 0), Vector3(iw, h, 1)))
-	_add(vel, q, _at(Vector3(-iw * 0.5, cy, 0), Vector3(0, PI / 2, 0), Vector3(idp, h, 1)))
-	_add(vel, q, _at(Vector3(iw * 0.5, cy, 0), Vector3(0, -PI / 2, 0), Vector3(idp, h, 1)))
-	_put(_bone_body, vel, _velvet)
-	# Iron (gold, as the rarity climbs) bands round the bottom and the rim, studded.
-	var tr := _new_st()
-	_add(tr, _boxm(Vector3(w + 0.03, 0.06, d + 0.03)), _at(Vector3(0, BASE_Y + 0.05, 0)))
-	_add(tr, _boxm(Vector3(w + 0.03, 0.05, d + 0.03)), _at(Vector3(0, TOP_Y - 0.03, 0)))
-	for y in [BASE_Y + 0.05, TOP_Y - 0.03]:
-		for i in 7:
-			var sx := -w * 0.42 + i * w * 0.14
-			if absf(sx) < 0.1 and y > cy:
-				continue   # the jaw sits there
-			_ball(tr, Vector3(sx, y, d * 0.5 + 0.02), 0.022, Vector3(1, 1, 0.6), 6)
-	_put(_bone_body, tr, _trim)
-	# The glowing seam under the lid, and cracks of light across the ribs (one per step up).
+	_mesh(_bone_body, LanternDress.part("CBody", "chest"), _relic, Vector3.ZERO)
+	_mesh(_bone_body, LanternDress.part("CBodyT", "chest"), _trim, Vector3.ZERO)
+	# The glowing seam under the lid, and light breaking out between the planks (one more gap
+	# per step up).
 	# (a frame round the rim, not a slab, so the open chest shows its gold, not a white lid)
 	var sm := _new_st()
 	for zz in [-1.0, 1.0]:
-		_add(sm, _boxm(Vector3(w - 0.02, 0.03, 0.035)), _at(Vector3(0, TOP_Y + 0.004, zz * (d * 0.5 - 0.03))))
+		_add(sm, _boxm(Vector3(w - 0.02, 0.022, 0.03)), _at(Vector3(0, TOP_Y - 0.004, zz * (d * 0.5 - 0.032))))
 	for xx in [-1.0, 1.0]:
-		_add(sm, _boxm(Vector3(0.035, 0.03, d - 0.02)), _at(Vector3(xx * (w * 0.5 - 0.03), TOP_Y + 0.004, 0)))
+		_add(sm, _boxm(Vector3(0.03, 0.022, d - 0.02)), _at(Vector3(xx * (w * 0.5 - 0.032), TOP_Y - 0.004, 0)))
 	_seam_mi = _put(_root, sm, _seam)
-	var crack_at := [Vector3(-0.22, BASE_Y + 0.2, fz + 0.035), Vector3(0.26, BASE_Y + 0.33, fz + 0.035),
-			Vector3(-0.3, BASE_Y + 0.38, fz + 0.035), Vector3(0.2, BASE_Y + 0.14, fz + 0.035)]
-	for i in crack_at.size():
+	for i in 4:
+		var y: float = BASE_Y + PLANK * [3, 2, 4, 1][i]
 		var c := _new_st()
-		var p0: Vector3 = crack_at[i]
-		var zig := PackedVector3Array([p0 + Vector3(-0.05, -0.08, 0), p0 + Vector3(0.01, -0.02, 0), p0 + Vector3(-0.02, 0.03, 0), p0 + Vector3(0.05, 0.09, 0)])
-		for k in 3:
-			var a := zig[k]
-			var b := zig[k + 1]
-			var mid := (a + b) * 0.5
-			var dirv := b - a
-			_add(c, _boxm(Vector3(0.012, dirv.length() + 0.01, 0.01)), _at(mid, Vector3(0, 0, -atan2(dirv.x, dirv.y))))
+		var z := d * 0.5 + 0.004
+		var x := w * 0.5 + 0.004
+		_gap(c, Vector3(-0.55, y, z), Vector3(0.55, y, z), Vector3(0, 0.055, 0), 0.13 * i)
+		for sx: float in [-1.0, 1.0]:
+			_gap(c, Vector3(sx * x, y, 0.35), Vector3(sx * x, y, -0.35), Vector3(0, 0.05, 0), 0.4 + 0.1 * i + 0.05 * sx)
 		var mi := _put(_root, c, _crack_mat)
 		mi.visible = false
 		_cracks.append(mi)
 
 
-## Half a barrel of bone, hinged at the back: three bone hoops over it, metal edges, velvet
-## inside, a gem in a claw mount on top, and the horned skull on the front.
+## A strip of light from `a` to `b`, `half` to each side of the line (CRACK_CODE).
+static func _gap(st: SurfaceTool, a: Vector3, b: Vector3, half: Vector3, seed_v: float) -> void:
+	for k: Array in [[a - half, 0, 0], [b - half, 0, 1], [b + half, 1, 1], [a - half, 0, 0], [b + half, 1, 1], [a + half, 1, 0]]:
+		st.set_color(Color(seed_v, 0, 0))
+		st.set_uv(Vector2(k[1], k[2]))
+		st.set_normal(Vector3.UP)
+		st.add_vertex(k[0])
+
+
+## The barrel lid, hinged at the back: oak, two bone hoops and a spine over it, a cut gem in a
+## claw mount on top, and the horned skull on the front, its eyes alight. Its jaw is on the
+## body, so its mouth gapes when the lid opens.
 func _lid_build() -> void:
 	_lid = Node3D.new()
 	_lid.position = Vector3(0, TOP_Y, -LID_R)
 	_root.add_child(_lid)
 	_lid_bone = Node3D.new()
 	_lid.add_child(_lid_bone)
-	var w := BODY.x + 0.02
-	var seg := 18
-	var outer := _new_st()
-	var inner := _new_st()
-	for i in seg:
-		var a0 := PI * i / seg
-		var a1 := PI * (i + 1) / seg
-		var p0 := Vector3(0, sin(a0) * LID_R * LID_SQUASH, LID_R + cos(a0) * LID_R)
-		var p1 := Vector3(0, sin(a1) * LID_R * LID_SQUASH, LID_R + cos(a1) * LID_R)
-		var n0 := Vector3(0, sin(a0) / LID_SQUASH, cos(a0)).normalized()
-		var n1 := Vector3(0, sin(a1) / LID_SQUASH, cos(a1)).normalized()
-		var hx := w * 0.5
-		for k in [[-hx, p0, n0], [hx, p1, n1], [hx, p0, n0], [-hx, p0, n0], [-hx, p1, n1], [hx, p1, n1]]:
-			outer.set_normal(k[2])
-			outer.add_vertex(Vector3(k[0], k[1].y, k[1].z))
-		for k in [[-hx, p0, n0], [hx, p0, n0], [hx, p1, n1], [-hx, p0, n0], [hx, p1, n1], [-hx, p1, n1]]:
-			inner.set_normal(-k[2])
-			inner.add_vertex(Vector3(k[0], k[1].y * 0.92, LID_R + (k[1].z - LID_R) * 0.94))
-		# The end caps (half discs).
-		for sx in [-hx, hx]:
-			var nn := Vector3(signf(sx), 0, 0)
-			var tri := [Vector3(sx, 0, LID_R), Vector3(sx, p0.y, p0.z), Vector3(sx, p1.y, p1.z)]
-			if sx < 0.0:
-				tri.reverse()   # clockwise from outside, so it's lit as a front face
-			for v in tri:
-				outer.set_normal(nn)
-				outer.add_vertex(v)
-	# Three bone hoops over the barrel (ribs again), with knobs where they meet the rim.
-	for x in [-0.42, 0.0, 0.42]:
-		var pts := PackedVector3Array()
-		var rad := PackedFloat32Array()
-		for k in 13:
-			var a := PI * k / 12.0
-			pts.append(Vector3(x, sin(a) * (LID_R * LID_SQUASH + 0.025), LID_R + cos(a) * (LID_R + 0.025)))
-			rad.append(0.032 if x != 0.0 else 0.026)
-		_tube(outer, pts, rad, 7)
-	_put(_lid_bone, outer, _relic)
-	_put(_lid_bone, inner, _velvet)
-	# Metal edges along the lid's front and back rims, and its gem mount.
-	var tr := _new_st()
-	_add(tr, _boxm(Vector3(w + 0.03, 0.04, 0.045)), _at(Vector3(0, 0.02, LID_R * 2.0 + 0.005)))
-	_add(tr, _boxm(Vector3(w + 0.03, 0.04, 0.045)), _at(Vector3(0, 0.02, -0.005)))
-	var top := LID_R * LID_SQUASH
-	_add(tr, _cyl(0.07, 0.09, 0.05, 8), _at(Vector3(0, top + 0.03, LID_R)))
-	for i in 4:
-		var a := TAU * i / 4.0 + PI / 4.0
-		_tube(tr, PackedVector3Array([Vector3(cos(a) * 0.07, top + 0.04, LID_R + sin(a) * 0.07),
-				Vector3(cos(a) * 0.075, top + 0.11, LID_R + sin(a) * 0.075), Vector3(cos(a) * 0.045, top + 0.16, LID_R + sin(a) * 0.045)]),
-				PackedFloat32Array([0.014, 0.012, 0.008]), 5)
-	_put(_lid_bone, tr, _trim)
-	var gem := SphereMesh.new()
-	gem.radius = 0.075
-	gem.height = 0.15
-	gem.radial_segments = 6
-	gem.rings = 2
-	_mesh(_lid_bone, gem, _gem_mat, Vector3(0, top + 0.12, LID_R)).scale = Vector3(1.0, 1.45, 1.0)
-	# The skull: a cranium with brow and cheekbones, deep sockets and glowing eyes, upper
-	# teeth, and two curling horns. Its jaw is on the body, so it gapes when the lid opens.
-	var sz := LID_R * 2.0 + 0.07
-	var sk := _new_st()
-	_ball(sk, Vector3(0, 0.07, sz - 0.03), 0.16, Vector3(1.0, 0.9, 0.72), 12)
-	_ball(sk, Vector3(0, 0.1, sz + 0.06), 0.1, Vector3(1.25, 0.32, 0.4), 8)        # brow
-	for x in [-1.0, 1.0]:
-		_ball(sk, Vector3(x * 0.085, 0.0, sz + 0.05), 0.05, Vector3(1.0, 0.75, 0.7))  # cheek
-	for i in 6:
-		_add(sk, _boxm(Vector3(0.026, 0.045, 0.025)), _at(Vector3(-0.07 + i * 0.028, -0.045, sz + 0.065)))
-	_put(_lid_bone, sk, _relic)
-	var dark := _new_st()
-	for x in [-1.0, 1.0]:
-		_ball(dark, Vector3(x * 0.058, 0.055, sz + 0.065), 0.045, Vector3(1.0, 0.85, 0.5))
-	_ball(dark, Vector3(0, -0.008, sz + 0.085), 0.02, Vector3(1.0, 1.3, 0.5))      # nose
-	_put(_lid_bone, dark, _unlit(Color(0.03, 0.01, 0.03)))
+	_mesh(_lid_bone, LanternDress.part("CLid", "chest"), _relic, Vector3.ZERO)
+	_mesh(_lid_bone, LanternDress.part("CLidT", "chest"), _trim, Vector3.ZERO)
+	_mesh(_lid_bone, LanternDress.part("CHorns", "chest"), _horn_mat, Vector3.ZERO)
+	var gem := _new_st()
+	_cut_gem(gem, _at(Vector3(0, LID_R * LID_SQUASH + 0.145, LID_R), Vector3(0.12, 0.3, 0)), 0.078, 1.25)
+	_put(_lid_bone, gem, _gem_mat)
 	var eyes := _new_st()
 	for x in [-1.0, 1.0]:
-		_ball(eyes, Vector3(x * 0.058, 0.055, sz + 0.085), 0.02)
+		_ball(eyes, Vector3(x * EYE.x, EYE.y, EYE.z), 0.0135, Vector3(1.2, 0.9, 0.6), 10)
 	_put(_lid_bone, eyes, _eye_mat)
-	var horns := _new_st()
-	for x in [-1.0, 1.0]:
-		var pts := PackedVector3Array()
-		var rad := PackedFloat32Array()
-		for k in 9:
-			var f := k / 8.0
-			pts.append(Vector3(x * (0.11 + 0.2 * sin(f * 1.9)), 0.1 + 0.27 * f - 0.05 * sin(f * PI), sz - 0.04 + 0.08 * f * f - 0.06 * sin(f * PI)))
-			rad.append(lerpf(0.045, 0.006, f))
-		_tube(horns, pts, rad, 8)
-	_put(_lid_bone, horns, _horn_mat)
+	# Light between its planks too, each with a gap of the box.
+	for i in 4:
+		var c := _new_st()
+		for a: int in ([1] if i == 0 else ([2] if i == 1 else ([3, 6] if i == 2 else [4, 5]))):
+			var an := PI * float(a) / float(PLANKS)
+			var p := Vector3(0, sin(an) * (LID_R * LID_SQUASH + 0.004), LID_R + cos(an) * (LID_R + 0.004))
+			var along := Vector3(0, cos(an) * LID_SQUASH, -sin(an)).normalized() * 0.045
+			_gap(c, p + Vector3(-0.57, 0, 0), p + Vector3(0.57, 0, 0), along, 0.2 * i + 0.07 * a)
+		var mi := _put(_lid_bone, c, _crack_mat)
+		mi.visible = false
+		_lid_cracks.append(mi)
+
+
+## A cut gem placed by `xf` (its point down its own -y): six sides, a flat table, a crown
+## of facets and a long pavilion below, every facet flat so it flashes as it turns.
+static func _cut_gem(st: SurfaceTool, xf: Transform3D, r: float, tall := 1.0) -> void:
+	var g: Array[Vector3] = []
+	var t: Array[Vector3] = []
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		g.append(Vector3(cos(a) * r, 0.0, sin(a) * r))
+		t.append(Vector3(cos(a + PI / 6.0) * r * 0.58, 0.36 * r * tall, sin(a + PI / 6.0) * r * 0.58))
+	var top := Vector3(0, 0.36 * r * tall, 0)
+	var low := Vector3(0, -1.05 * r * tall, 0)
+	for i in 6:
+		var j := (i + 1) % 6
+		var mid := (g[i] + g[j]) * 0.5
+		_facet(st, xf * top, xf * t[i], xf * t[j], xf.basis * Vector3.UP)
+		_facet(st, xf * g[i], xf * g[j], xf * t[i], xf.basis * (mid + Vector3(0, 0.5 * r, 0)))
+		_facet(st, xf * g[j], xf * t[j], xf * t[i], xf.basis * (g[j] + Vector3(0, 0.5 * r, 0)))
+		_facet(st, xf * g[i], xf * g[j], xf * low, xf.basis * (mid + Vector3(0, -0.4 * r, 0)))
+
+
+## One flat triangle whose face looks towards `out`.
+static func _facet(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, out: Vector3) -> void:
+	var nrm := (b - a).cross(c - a).normalized()
+	if nrm.dot(out) > 0.0:   # (a face is seen from the side its corners run clockwise)
+		var k := b
+		b = c
+		c = k
+	else:
+		nrm = -nrm
+	var k2 := 0.62 + 0.38 * absf(sin(nrm.x * 7.0 + nrm.y * 3.0 + nrm.z * 11.0))
+	for v: Vector3 in [a, b, c]:
+		st.set_normal(nrm)
+		st.set_color(Color(k2, k2, k2))
+		st.add_vertex(v)
 
 
 static func _cyl(top: float, bottom: float, h: float, sides: int) -> CylinderMesh:
@@ -839,18 +734,9 @@ func _chains() -> void:
 			n += 1
 		# The padlock where the chain ends on the front.
 		var lock := Node3D.new()
-		lock.position = path[path.size() - 1] + Vector3(0, -0.09, 0.02)
+		lock.position = path[path.size() - 1] + Vector3(0, -0.10, 0.035)
 		_root.add_child(lock)
-		var st := _new_st()
-		_add(st, _boxm(Vector3(0.12, 0.1, 0.045)), _at(Vector3.ZERO))
-		var sh := TorusMesh.new()
-		sh.inner_radius = 0.03
-		sh.outer_radius = 0.045
-		sh.rings = 12
-		sh.ring_segments = 5
-		_add(st, sh, _at(Vector3(0, 0.055, 0), Vector3(PI / 2, 0, 0)))
-		_put(lock, st, _trim)
-		_mesh(lock, _boxm(Vector3(0.018, 0.035, 0.01)), _unlit(Color(0.03, 0.01, 0.03)), Vector3(0, -0.01, 0.024))
+		_mesh(lock, LanternDress.part("CLock", "chest"), _trim, Vector3.ZERO)
 		_locks.append(lock)
 		_lock_rest.append(lock.transform)
 	var link := TorusMesh.new()
@@ -895,26 +781,43 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3
 		st.add_vertex(p)
 
 
-## A flat ribbon along `pts`, `wide` across (along `across`), seen from both sides; `notch`
-## cuts a V into its end, as ribbon tails are cut.
-static func _strip(st: SurfaceTool, pts: PackedVector3Array, across: PackedVector3Array, wide: float, notch := 0.0) -> void:
+## A satin ribbon along `pts`, `wide` across (along `across`), seen from both sides; `notch`
+## cuts a V into its end, as ribbon tails are cut. `cup` lifts its middle (it bends as cloth
+## does) and `pinch` gathers it where it goes into the knot. (Dec 24 2026: it was flat pieces
+## side by side, each with its own shade.)
+static func _strip(st: SurfaceTool, pts: PackedVector3Array, across: PackedVector3Array, wide: float, notch := 0.0, cup := 0.0, pinch := 0) -> void:
 	var n := pts.size()
-	for i in n - 1:
-		var t := (pts[i + 1] - pts[i]).normalized()
-		var a0 := pts[i] - across[i] * wide * 0.5
-		var b0 := pts[i] + across[i] * wide * 0.5
-		var a1 := pts[i + 1] - across[i + 1] * wide * 0.5
-		var b1 := pts[i + 1] + across[i + 1] * wide * 0.5
+	var rows: Array[PackedVector3Array] = []
+	var norms: Array[PackedVector3Array] = []
+	for i in n:
+		var t := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
 		var nm := t.cross(across[i]).normalized()
-		for side: float in [1.0, -1.0]:
-			if i == n - 2 and notch > 0.0:
-				var mid := pts[i + 1] - t * notch
-				_tri(st, a0, a1, mid, nm * side)
-				_tri(st, a0, mid, b0, nm * side)
-				_tri(st, b0, mid, b1, nm * side)
-			else:
-				_tri(st, a0, a1, b1, nm * side)
-				_tri(st, a0, b1, b0, nm * side)
+		var f := i / float(n - 1)
+		var w := wide
+		if pinch > 0:   # (1: gathered where it starts, 2: at both ends)
+			w *= lerpf(0.4, 1.0, smoothstep(0.0, 0.3, f if pinch == 1 else minf(f, 1.0 - f)))
+		var row := PackedVector3Array()
+		var nrow := PackedVector3Array()
+		for k in 5:
+			var x := k * 0.5 - 1.0
+			row.append(pts[i] + across[i] * x * w * 0.5 + nm * cup * (1.0 - x * x))
+			nrow.append((nm + across[i] * x * cup * 4.0 / w).normalized())
+		if notch > 0.0 and i == n - 1:
+			for k in 5:
+				row[k] -= t * notch * (1.0 - absf(k * 0.5 - 1.0))
+		rows.append(row)
+		norms.append(nrow)
+	for i in n - 1:
+		for k in 4:
+			for side: float in [1.0, -1.0]:
+				for tri: Array in [[[i, k], [i + 1, k], [i + 1, k + 1]], [[i, k], [i + 1, k + 1], [i, k + 1]]]:
+					var v := [rows[tri[0][0]][tri[0][1]], rows[tri[1][0]][tri[1][1]], rows[tri[2][0]][tri[2][1]]]
+					var q := [norms[tri[0][0]][tri[0][1]], norms[tri[1][0]][tri[1][1]], norms[tri[2][0]][tri[2][1]]]
+					var face: Vector3 = (q[0] + q[1] + q[2]) * side
+					var turn := ((v[1] - v[0]) as Vector3).cross(v[2] - v[0]).dot(face) < 0.0
+					for j: int in ([0, 1, 2] if turn else [0, 2, 1]):
+						st.set_normal(q[j] * side)
+						st.add_vertex(v[j])
 
 
 ## Version 245, the Frost Gift (casket_look): a box wrapped in blue snowflake paper with an
@@ -999,10 +902,15 @@ func _gift_build() -> void:
 			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			piece.position = along * half * 0.5 + Vector3(0, LID_TOP, 0)
 			var st := _new_st()
-			var top_size := Vector3(half, 0.012, RIBBON) if side == 0 else Vector3(RIBBON, 0.012, half)
-			_add(st, _boxm(top_size), _at(Vector3(0, 0.006 + lift, 0)))
-			var drop_size := Vector3(0.012, lh + 0.012, RIBBON) if side == 0 else Vector3(RIBBON, lh + 0.012, 0.012)
-			_add(st, _boxm(drop_size), _at(along * (half * 0.5 + 0.006) + Vector3(0, -lh * 0.5 + 0.006, 0)))
+			# (one length of cloth, bent round the lid's edge)
+			var rp := PackedVector3Array()
+			var ra := PackedVector3Array()
+			var edge := half * 0.5 + 0.006
+			for q: Vector2 in [Vector2(-half * 0.5, 0.008), Vector2(0, 0.008), Vector2(edge - 0.05, 0.008), Vector2(edge - 0.022, 0.006),
+					Vector2(edge - 0.007, -0.004), Vector2(edge, -0.02), Vector2(edge, -0.05), Vector2(edge, -lh * 0.6), Vector2(edge, -lh)]:
+				rp.append(along * q.x + Vector3(0, q.y + lift, 0))
+				ra.append(Vector3.UP.cross(along))
+			_strip(st, rp, ra, RIBBON, 0.0, 0.009)
 			piece.mesh = st.commit()
 			_gift_lid.add_child(piece)
 			_ribbons.append({"mi": piece, "side": side, "home": _gift_lid, "home_xf": piece.transform})
@@ -1015,26 +923,26 @@ func _gift_build() -> void:
 		var u: Vector3 = w.cross(o).normalized() * sgn
 		var pts := PackedVector3Array()
 		var acr := PackedVector3Array()
-		for k in 17:
-			var f := k / 16.0
+		for k in 37:
+			var f := k / 36.0
 			var a := 0.3 * pow(sin(PI * f), 2.0)
 			var b := 0.11 * sin(TAU * f)
 			pts.append(knot + o * a + u * b)
 			acr.append(w)
-		_strip(bow, pts, acr, 0.13)
+		_strip(bow, pts, acr, 0.15, 0.0, 0.014, 2)
 		# A tail: out of the knot, over the lid and down its front edge.
 		var tp := PackedVector3Array()
 		var ta := PackedVector3Array()
 		var dir := Vector3(sgn * 0.45, 0, 1.0).normalized()
 		var side_dir := Vector3.UP.cross(dir).normalized()
-		for k in 7:
-			var f := k / 6.0
+		for k in 21:
+			var f := k / 20.0
 			var p := knot + dir * ((lz + 0.016) / dir.z) * minf(f * 1.25, 1.0) + Vector3(0, -0.036 - 0.01 * sin(f * 9.0), 0)
 			if f > 0.8:
 				p += Vector3(0, -(f - 0.8) * 0.55, 0)
 			tp.append(p)
 			ta.append(side_dir)
-		_strip(bow, tp, ta, 0.1, 0.05)
+		_strip(bow, tp, ta, 0.11, 0.05, 0.01, 1)
 	_ball(bow, knot, 0.062, Vector3(1.3, 0.85, 1.05), 10)
 	_put(_gift_lid, bow, _chain_mat)
 	var gem := SphereMesh.new()
@@ -1067,33 +975,29 @@ func _treasure() -> void:
 	_root.add_child(_pile)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1337
-	var coin := _cyl(0.065, 0.065, 0.016, 12)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = coin
+	mm.mesh = LanternDress.part("Coin", "prizes")
 	mm.instance_count = 110
 	for i in 110:
 		var x := rng.randf_range(-0.5, 0.5)
 		var z := rng.randf_range(-0.27, 0.27)
 		var hump := clampf(1.0 - pow(x / 0.5, 2) - pow(z / 0.3, 2), 0.0, 1.0)
 		var y := TOP_Y - 0.06 + 0.2 * hump + rng.randf_range(-0.02, 0.02)
-		mm.set_instance_transform(i, _at(Vector3(x, y, z), Vector3(rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6))))
+		mm.set_instance_transform(i, _at(Vector3(x, y, z), Vector3(rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6)), Vector3.ONE * 0.74))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.material_override = _gold
+	mi.material_override = LanternDress.sheet(false, "prizes")
 	_pile.add_child(mi)
-	var gem := SphereMesh.new()
-	gem.radius = 0.06
-	gem.height = 0.12
-	gem.radial_segments = 6
-	gem.rings = 2
+	var cut := _new_st()
+	_cut_gem(cut, Transform3D.IDENTITY, 0.062)
 	var gm := MultiMesh.new()
 	gm.transform_format = MultiMesh.TRANSFORM_3D
-	gm.mesh = gem
+	gm.mesh = cut.commit()
 	gm.instance_count = 4
 	for i in 4:
 		var p: Vector3 = [Vector3(-0.2, TOP_Y + 0.06, 0.05), Vector3(0.22, TOP_Y + 0.05, -0.04), Vector3(0.02, TOP_Y + 0.1, -0.08), Vector3(-0.32, TOP_Y + 0.0, -0.1)][i]
-		gm.set_instance_transform(i, _at(p, Vector3(rng.randf(), rng.randf() * TAU, rng.randf()), Vector3(1, 1.4, 1)))
+		gm.set_instance_transform(i, _at(p, Vector3(rng.randf(), rng.randf() * TAU, rng.randf())))
 	_pile_gems = MultiMeshInstance3D.new()
 	_pile_gems.multimesh = gm
 	_pile_gems.material_override = _gem_mat
@@ -1135,8 +1039,8 @@ func _effects() -> void:
 	_burst.initial_velocity_min = 2.5
 	_burst.initial_velocity_max = 5.0
 	_burst.gravity = Vector3(0, -6.0, 0)
-	_burst.scale_amount_min = 0.4
-	_burst.scale_amount_max = 1.1
+	_burst.scale_amount_min = 0.25
+	_burst.scale_amount_max = 1.25
 	_burst.angle_min = -40.0
 	_burst.angle_max = 40.0
 	var fade := Curve.new()
@@ -1144,13 +1048,13 @@ func _effects() -> void:
 	fade.add_point(Vector2(0.55, 0.8))
 	fade.add_point(Vector2(1, 0.0))
 	_burst.scale_amount_curve = fade
-	# (Dec 23 2026: four-pointed stars of light, where there were white six-sided balls)
+	# (Dec 24 2026: embers, a hot point in a soft glow, where there were four-pointed stars)
 	var spark := QuadMesh.new()
-	spark.size = Vector2(0.17, 0.17)
+	spark.size = Vector2(0.13, 0.13)
 	_burst_mat = _unlit()
 	_burst_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_burst_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_burst_mat.albedo_texture = star_tex()
+	_burst_mat.albedo_texture = ember_tex()
 	_burst_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	_burst_mat.billboard_keep_scale = true
 	_burst_mat.particles_anim_h_frames = 1
@@ -1318,6 +1222,27 @@ static func star_tex() -> ImageTexture:
 	return _star_tex
 
 
+static var _ember_tex: GradientTexture2D
+
+## A spark: a small hot point in the middle of a soft glow.
+static func ember_tex() -> GradientTexture2D:
+	if _ember_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.16, Color(1, 1, 1, 0.95))
+		g.add_point(0.27, Color(1, 1, 1, 0.34))
+		g.add_point(0.55, Color(1, 1, 1, 0.1))
+		_ember_tex = GradientTexture2D.new()
+		_ember_tex.gradient = g
+		_ember_tex.fill = GradientTexture2D.FILL_RADIAL
+		_ember_tex.fill_from = Vector2(0.5, 0.5)
+		_ember_tex.fill_to = Vector2(1.0, 0.5)
+		_ember_tex.width = 64
+		_ember_tex.height = 64
+	return _ember_tex
+
+
 static var _soft_tex: GradientTexture2D
 
 ## A soft round puff (white, fading out to its edge).
@@ -1392,19 +1317,16 @@ func casket_look(on: bool) -> void:
 	_relic.set_shader_parameter("base", Color(0.16, 0.13, 0.19) if on else Color(0.86, 0.79, 0.66))
 	_relic.set_shader_parameter("deep", Color(0.04, 0.03, 0.06) if on else Color(0.4, 0.31, 0.24))
 	_relic.set_shader_parameter("marble", 1.0 if on else 0.0)
-	_horn_mat.set_shader_parameter("base", Color(0.55, 0.06, 0.08) if on else Color(0.32, 0.27, 0.25))
-	_horn_mat.set_shader_parameter("deep", Color(0.18, 0.01, 0.03) if on else Color(0.08, 0.06, 0.07))
-	_velvet.albedo_color = Color(0.3, 0.02, 0.05) if on else Color(0.2, 0.03, 0.06)
+	_relic.set_shader_parameter("recolour", 1.0 if on else 0.0)
+	_horn_mat.set_shader_parameter("recolour", 1.0 if on else 0.0)
+	_horn_mat.set_shader_parameter("base", Color(0.75, 0.08, 0.1))
+	_horn_mat.set_shader_parameter("deep", Color(0.3, 0.01, 0.04))
 	_chain_mat.albedo_color = Color(0.85, 0.6, 0.2) if on else Color(0.2, 0.18, 0.22)
 	if on and Events.frost():
-		# Version 243, a Frost Gift: white marble veined in ice blue, frosted horns, a red
-		# velvet lining and gold chains like ribbon.
+		# Version 243, a Frost Gift: white marble veined in ice blue and gold chains like ribbon.
 		_relic.set_shader_parameter("base", Color(0.78, 0.86, 0.95))
 		_relic.set_shader_parameter("deep", Color(0.2, 0.36, 0.6))
-		_horn_mat.set_shader_parameter("base", Color(0.55, 0.8, 1.0))
-		_horn_mat.set_shader_parameter("deep", Color(0.08, 0.2, 0.4))
-		_velvet.albedo_color = Color(0.55, 0.04, 0.06)
-		_chain_mat.albedo_color = Color(1.0, 0.75, 0.25)
+		_chain_mat.albedo_color = Color(1.0, 0.75, 0.3)
 	# Version 245: the Frost Gift is a wrapped present, not the chest (the hand inside is
 	# still the frosted marble above).
 	gift = on and Events.frost()
@@ -1423,16 +1345,17 @@ func casket_look(on: bool) -> void:
 	_links.visible = not _wrapped()
 	for l in _locks:
 		l.visible = not _wrapped()
-	for c in _cracks:
-		c.position.z = -0.045 if _wrapped() else 0.0   # (the paper's front is behind the ribs')
 	_seam_mi.visible = not packet
 	_glow.scale = Vector3(0.62, 1.0, 0.42) if packet else Vector3.ONE
 	_burst.position.y = (PACKET_HINGE.y if packet else TOP_Y) + 0.1
 	_coins.position.y = _burst.position.y + 0.02
 	_lid.position = _lid_home()
-	_chain_mat.metallic = 0.55 if gift else 0.9   # satin, not iron
+	_chain_mat.metallic = 0.15 if gift else 0.9   # satin, not iron
+	_chain_mat.rim_enabled = gift
+	_chain_mat.rim = 0.6
+	_chain_mat.rim_tint = 0.5
 	chain_glow = 0.12 if gift else 1.0
-	_chain_mat.roughness = 0.36 if gift else 0.32
+	_chain_mat.roughness = 0.42 if gift else 0.32
 	_dust_mat.albedo_color = Color(0.85, 0.93, 1.0) if gift else Color(0.5, 0.46, 0.52)   # powder snow
 	if packet:   # (black lacquer and gold round it, a jade light: LanternDress.sheet for the rest)
 		_relic.set_shader_parameter("base", Color(0.2, 0.05, 0.08))
@@ -1488,8 +1411,7 @@ func reset() -> void:
 	_glow.visible = false
 	_pile.visible = false
 	_light.light_energy = 0.0
-	for c in _cracks:
-		c.visible = false
+	_show_cracks(0)
 	_ring.visible = false
 	_links.visible = not _wrapped()
 	for i in _link_rest.size():
@@ -1590,7 +1512,7 @@ func open_up(col: Color, tier := 0, silent := false) -> void:
 				_ring.scale = Vector3(0.3, 0.2, 0.3))
 	_light.light_color = col.lightened(0.2)
 	_light.light_energy = 3.0
-	_burst_mat.albedo_color = col.lightened(0.45) * 1.3
+	_burst_mat.albedo_color = col.lightened(0.12) * 1.25
 	_burst.restart()
 	_burst.emitting = true
 	_coins.amount = 16 + 6 * tier
@@ -1606,12 +1528,13 @@ func _tint(step: int, col: Color, tier: int, delta: float) -> void:
 	var t := _clock
 	var hot := col.lightened(0.3)
 	_seam.albedo_color = hot * (1.0 + 0.6 * float(tier))
-	_crack_mat.albedo_color = col.lightened(0.45) * 1.7
+	_crack_mat.set_shader_parameter("col", col.lightened(0.12))
+	_crack_mat.set_shader_parameter("power", 1.0)
 	_gem_mat.albedo_color = col.lightened(0.15)
-	_gem_mat.emission = col * (0.6 + 0.35 * float(tier) + 0.25 * sin(t * 3.0))
+	_gem_mat.emission = col * (0.3 + 0.18 * float(tier) + 0.12 * sin(t * 3.0))
 	# Iron at Common, turning gold as the rarity climbs.
 	var gold := Color(1.0, 0.76, 0.28)
-	_trim.albedo_color = gold if moon else Color(0.3, 0.27, 0.3).lerp(gold, clampf(float(tier) / 4.0, 0.0, 1.0))
+	_trim.albedo_color = gold if moon else IRON.lerp(gold, clampf(float(tier) / 4.0, 0.0, 1.0))
 	_runes.set_shader_parameter("col", _event_light(Color(0.5, 0.82, 1.0)) if moon and step == 0 else hot)
 	_rune_spin += delta * rune_rate
 	_runes.set_shader_parameter("spin", _rune_spin)
@@ -1635,7 +1558,7 @@ func _idle(t: float) -> void:
 	var eye := _event_light(Color(0.55, 0.85, 1.0)) if moon else Color(0.62, 0.52, 1.0)
 	_eye_mat.albedo_color = eye.darkened(0.35 * (1.0 - breathe))
 	_gem_mat.albedo_color = eye
-	_gem_mat.emission = eye * (0.4 + 0.3 * breathe)
+	_gem_mat.emission = eye * (0.25 + 0.2 * breathe)
 	_runes.set_shader_parameter("glow", 0.25 + 0.15 * breathe)
 	_chain_mat.emission = Color.BLACK
 	var hop := fmod(t, 2.4)
@@ -1664,8 +1587,7 @@ func animate(step: int, k: float, col: Color, tier: int, delta: float, _since :=
 		_root.position.x = sin(t * 61.0) * amp
 		_root.scale = Vector3(1.0 + 0.04 * kk, 1.0 - 0.03 * kk, 1.0 + 0.04 * kk)
 		_lid.rotation.x = -absf(sin(t * 30.0)) * amp * 1.6
-		for i in _cracks.size():
-			_cracks[i].visible = i < tier and not packet
+		_show_cracks(tier)
 		_eye_mat.albedo_color = hot
 		_chain_mat.emission = col * (0.3 + 1.6 * kk) * (0.8 + 0.2 * sin(t * 40.0)) * chain_glow
 		_runes.set_shader_parameter("glow", 0.5 + 0.5 * kk)
@@ -1714,8 +1636,15 @@ func _open_glow(col: Color, tier: int, delta: float) -> void:
 		_ring_mat.albedo_color = Color(col, maxf(0.0, 0.8 - (rs - 0.3) * 0.25))
 		if rs > 3.6:
 			_ring.visible = false
-	for c in _cracks:
-		c.visible = not _wrapped()   # (the Frost Gift's front has fallen open)
+	_show_cracks(_cracks.size())
+	_crack_mat.set_shader_parameter("power", 0.45 + 0.75 * exp(-1.6 * _snap))
+
+
+## Light through the first `n` gaps between the planks (a wrapped event chest has none).
+func _show_cracks(n: int) -> void:
+	for i in _cracks.size():
+		_cracks[i].visible = i < n and not _wrapped()
+		_lid_cracks[i].visible = _cracks[i].visible
 
 
 ## Its shadow stays on the plinth, smaller the higher the chest is.

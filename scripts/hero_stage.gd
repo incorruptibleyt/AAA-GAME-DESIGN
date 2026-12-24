@@ -571,9 +571,6 @@ func _set_tick(delta: float) -> void:
 			continue
 		var ph: float = a[2]
 		match str(a[1]):
-			"banner":   # (cloth stirring in a draught)
-				n.rotation.x = sin(_time * 1.3 + ph) * 0.07
-				n.rotation.z = sin(_time * 0.9 + ph * 1.7) * 0.035
 			"swing":   # (the lantern on its chain)
 				n.rotation.z = sin(_time * 1.6 + ph) * 0.16
 				n.rotation.x = sin(_time * 1.1 + ph) * 0.05
@@ -583,8 +580,8 @@ func _set_tick(delta: float) -> void:
 				if not n.has_meta("y0"):
 					n.set_meta("y0", n.position.y)
 				n.position.y = float(n.get_meta("y0")) + sin(_time * 1.8 + ph) * 0.06
-			"page":   # (a page lifting over the spine and falling back)
-				n.rotation.z = -PI * 0.5 + (0.5 - 0.5 * cos(fmod(_time * 0.7 + ph, TAU))) * PI
+			"halo":   # (the light round a flame, never quite still)
+				n.scale = Vector3.ONE * (1.0 + 0.05 * sin(_time * 11.0 + ph) * sin(_time * 6.3 + ph) + 0.03 * sin(_time * 2.1 + ph))
 			"flicker":
 				(n as OmniLight3D).light_energy = float(n.get_meta("e", 1.0)) * (0.82 + 0.18 * sin(_time * 13.0 + ph) * sin(_time * 7.3))
 
@@ -624,9 +621,9 @@ var _flare := 0.0              # the forge's roar, 1 at its height
 var _fire: Array = []          # [flame, scale as built]
 var _forge_light: OmniLight3D
 var _forge_e := 2.4
-var _hot_bar: StandardMaterial3D
+var _hot_bar: StandardMaterial3D   # (the light on the red-hot bar)
 var _anvil: Node3D
-var _books: Array = []         # [book, transform in the stack]
+var _books: Array = []         # [book, transform in the stack, its picture shut, open]
 var _target: Node3D            # the Rogue's target's face
 var _stuck: Array[Node3D] = [] # her knives in it
 const MOMENT_BOOKS := 2.9      # how long the books are up
@@ -690,7 +687,7 @@ func _fit_set() -> void:
 	var f := _framing_far()
 	var eye_z: float = f[1].z + (f[0].z - f[1].z) * _close_k()
 	var half := absf(eye_z - SET_Z) * tan(deg_to_rad(_cam.fov * 0.5)) * (_stage_size.x / _stage_size.y)
-	var k := clampf((half - 0.55) / SET_X, 0.62, 1.0)
+	var k := clampf((half - 0.78) / SET_X, 0.6, 1.0)
 	for p in _set_sides:
 		if is_instance_valid(p[0]):
 			(p[0] as Node3D).position.x = float(p[1]) * k
@@ -750,8 +747,7 @@ func _moment_tick(delta: float) -> void:
 	if _forge_light != null and is_instance_valid(_forge_light):
 		_forge_light.set_meta("e", _forge_e * (1.0 + 2.2 * _flare))
 	if _hot_bar != null:
-		_hot_bar.emission = Color(1.0, 0.45, 0.12).lerp(Color(1.0, 0.92, 0.7), _flare)
-		_hot_bar.emission_energy_multiplier = 2.5 + 3.0 * _flare
+		_hot_bar.albedo_color = Color(1.0, 0.45, 0.12, 0.45).lerp(Color(1.0, 0.92, 0.7, 1.0), _flare)
 	if _moment_t < 0.0:
 		return
 	_moment_t += delta
@@ -849,6 +845,8 @@ func _books_fly(t: float) -> void:
 		if not is_instance_valid(bk):
 			continue
 		var home: Transform3D = _books[i][1]
+		(_books[i][2] as Node3D).visible = up < 0.25   # (shut on the stack, open in the air)
+		(_books[i][3] as Node3D).visible = up >= 0.25
 		if up <= 0.001:
 			bk.transform = home
 			continue
@@ -856,8 +854,9 @@ func _books_fly(t: float) -> void:
 		var a := TAU * float(i) / float(_books.size()) + t * 2.3
 		var p := Vector3(cos(a) * 0.95, 1.25 - 0.5 * sin(a), sin(a) * 0.75 - 0.1)
 		var local := (stack.global_transform.affine_inverse() * _root.global_transform) * p
-		var flap := Basis.from_euler(Vector3(sin(t * 15.0 + i) * 0.55, -a + PI * 0.5, sin(t * 9.0 + i * 1.7) * 0.25))
-		bk.transform = Transform3D(home.basis.slerp(flap, up), home.origin.lerp(local, up))
+		# (a card, so it faces us: it flaps by closing and opening, and leans into its turn)
+		var flap := Basis.from_euler(Vector3(0.0, 0.0, sin(t * 9.0 + i * 1.7) * 0.25)).scaled_local(Vector3(0.78 + 0.22 * sin(t * 15.0 + i), 1.0, 1.0))
+		bk.transform = Transform3D(flap if up > 0.25 else home.basis, home.origin.lerp(local, up))
 
 
 ## The Rogue: she throws, and a knife spins into her target and stays there.
@@ -980,272 +979,91 @@ func _spark_burst(at: Vector3, col: Color, n: int, speed: float) -> void:
 	pt.tween_callback(p.queue_free)
 
 
-## The Knight's keep: two banners in his colours with a gold lion's ring, and a rack of swords
-## and a spear behind his shoulder.
-func _set_keep(root: Node3D, ring: Color) -> void:
-	var pole := U.mat(Color(0.32, 0.22, 0.14), 0.7)
-	var gold := U.mat(Color(1.0, 0.76, 0.3), 0.35, 0.25)
-	var cloth := U.mat(Color(ring.r * 0.55, ring.g * 0.55, ring.b * 0.75), 0.85)
-	var steel := U.mat(Color(0.78, 0.8, 0.86), 0.3)
-	for side in [-1.0, 1.0]:
-		var x: float = side * SET_X
-		U.cylinder(root, 0.045, 3.1, pole, Vector3(x, SET_FLOOR, SET_Z))
-		var bar := U.cylinder(root, 0.03, 0.95, pole, Vector3(x, 2.55, SET_Z))
-		bar.rotation.z = PI * 0.5
-		bar.position = Vector3(x, 2.6, SET_Z + 0.05)
-		U.sphere(root, 0.07, gold, Vector3(x, 2.83, SET_Z))
-		var hang := Node3D.new()
-		hang.position = Vector3(x, 2.58, SET_Z + 0.08)
-		root.add_child(hang)
-		U.box(hang, Vector3(0.82, 1.55, 0.03), cloth, Vector3(0, -0.8, 0))
-		U.box(hang, Vector3(0.84, 0.07, 0.04), gold, Vector3(0, -0.06, 0.01))
-		# (a swallowtail foot)
-		for k in [-1.0, 1.0]:
-			var tail := U.box(hang, Vector3(0.3, 0.42, 0.03), cloth, Vector3(k * 0.24, -1.68, 0))
-			tail.rotation.z = k * 0.32
-		var crest := MeshInstance3D.new()
-		var t := TorusMesh.new()
-		t.inner_radius = 0.17
-		t.outer_radius = 0.25
-		crest.mesh = t
-		crest.material_override = gold
-		crest.rotation.x = PI * 0.5
-		crest.position = Vector3(0, -0.75, 0.04)
-		hang.add_child(crest)
-		U.sphere(hang, 0.1, gold, Vector3(0, -0.75, 0.05)).scale = Vector3(1, 1, 0.4)
-		_set_anim(hang, "banner", side * 1.7)
-	# the weapon rack, behind his right shoulder
-	var rack := Node3D.new()
-	rack.position = Vector3(-1.05, SET_FLOOR, SET_Z - 0.75)
-	rack.rotation.y = 0.35
-	root.add_child(rack)
-	for k in [-1.0, 1.0]:
-		U.box(rack, Vector3(0.08, 1.5, 0.08), pole, Vector3(k * 0.55, 0.75, 0))
-	U.box(rack, Vector3(1.25, 0.07, 0.1), pole, Vector3(0, 1.3, 0))
-	U.box(rack, Vector3(1.25, 0.07, 0.1), pole, Vector3(0, 0.25, 0.05))
-	for k in 3:
-		var sw := Node3D.new()
-		sw.position = Vector3(-0.3 + 0.3 * k, 0.28, 0.08)
-		sw.rotation.z = (k - 1) * 0.06
-		rack.add_child(sw)
-		U.box(sw, Vector3(0.09, 1.25, 0.025), steel, Vector3(0, 0.75, 0))
-		U.box(sw, Vector3(0.32, 0.05, 0.06), gold, Vector3(0, 0.12, 0))
-		U.box(sw, Vector3(0.05, 0.2, 0.05), pole, Vector3(0, 0.0, 0))
-	var spear := Node3D.new()
-	# (Dec 16 cosmetics fix 6: at the rack's inner end its tip stood up over the Knight's bare
-	# head like a white spike; at the outer end it leans away from him)
-	spear.position = Vector3(-0.72, 0.0, 0.12)
-	spear.rotation.z = 0.12
-	rack.add_child(spear)
-	U.cylinder(spear, 0.025, 2.2, pole, Vector3.ZERO)
-	U.cone(spear, 0.07, 0.3, steel, Vector3(0, 2.2, 0))
+## The Knight's keep: his weapon rack on one side, and on the other the straw dummy he trains
+## on, in a dented helm. (His banners hang on the wall behind: MenuBackdrop.)
+func _set_keep(root: Node3D, _ring: Color) -> void:
+	var l := _side(root, -1.0)
+	SetCards.shade(l, Vector3(0, SET_FLOOR, 0.0), 1.7)
+	SetCards.card(l, "rack", Vector3(0.0, SET_FLOOR, 0.0), 1.02)
+	var r := _side(root, 1.0)
+	SetCards.shade(r, Vector3(0, SET_FLOOR, 0.0), 1.3)
+	SetCards.card(r, "dummy", Vector3(0.0, SET_FLOOR, 0.0), 1.08)
 
 
-## The Rogue's den: crates stacked under a swinging lantern, a barrel with a coil of rope,
-## and a sack.
-func _set_den(root: Node3D, ring: Color) -> void:
-	var wood := U.mat(Color(0.5, 0.33, 0.19), 0.85)
-	var dark := U.mat(Color(0.24, 0.15, 0.09), 0.9)
-	var rope := U.mat(Color(0.78, 0.64, 0.42), 0.9)
-	var iron := U.mat(Color(0.2, 0.2, 0.24), 0.5)
-	for c in [[Vector3(SET_X - 0.05, 0, SET_Z), 0.78, 0.2], [Vector3(SET_X + 0.05, 0.78, SET_Z - 0.05), 0.6, -0.35], [Vector3(SET_X + 0.75, 0, SET_Z - 0.7), 0.7, 0.5]]:
-		var at: Vector3 = c[0]
-		var s: float = c[1]
-		var cr := Node3D.new()
-		cr.position = Vector3(at.x, SET_FLOOR + at.y, at.z)
-		cr.rotation.y = float(c[2])
-		root.add_child(cr)
-		U.box(cr, Vector3(s, s, s), wood, Vector3(0, s * 0.5, 0))
-		for k in [-1.0, 1.0]:   # (the planks' dark edges and a cross brace)
-			U.box(cr, Vector3(s + 0.02, 0.06, s + 0.02), dark, Vector3(0, s * 0.5 + k * s * 0.42, 0))
-		var brace := U.box(cr, Vector3(0.07, s * 1.3, 0.02), dark, Vector3(0, s * 0.5, s * 0.5 + 0.01))
-		brace.rotation.z = 0.78
-	# the barrel and its coil of rope
-	var bx := -SET_X
-	var barrel := U.cylinder(root, 0.4, 0.95, wood, Vector3(bx, SET_FLOOR, SET_Z))
-	barrel.scale = Vector3(1, 1, 1)
-	for y in [0.15, 0.8]:
-		var band := U.cylinder(root, 0.415, 0.06, iron, Vector3(bx, SET_FLOOR + y, SET_Z))
-		band.scale = Vector3(1, 1, 1)
-	for k in 3:
-		var coil := MeshInstance3D.new()
-		var t := TorusMesh.new()
-		t.inner_radius = 0.16 - 0.025 * k
-		t.outer_radius = 0.24 - 0.025 * k
-		coil.mesh = t
-		coil.material_override = rope
-		coil.position = Vector3(bx, SET_FLOOR + 1.0 + 0.07 * k, SET_Z)
-		root.add_child(coil)
-	U.sphere(root, 0.32, U.mat(Color(0.55, 0.46, 0.32), 0.95), Vector3(bx + 0.55, SET_FLOOR + 0.25, SET_Z - 0.55)).scale = Vector3(1, 0.8, 1)   # (a sack)
-	# the lantern, swinging on its chain over the crates
+## One side of a set (-1 left, 1 right): what stands there moves together (_fit_set).
+func _side(root: Node3D, side: float) -> Node3D:
+	var g := Node3D.new()
+	g.position = Vector3(side * SET_X, 0, SET_Z)
+	root.add_child(g)
+	return g
+
+
+## Something that hangs from `at` and swings there.
+func _hung(parent: Node3D, at: Vector3, ph: float) -> Node3D:
 	var pivot := Node3D.new()
-	pivot.position = Vector3(SET_X - 0.5, 2.85, SET_Z + 0.2)
-	root.add_child(pivot)
-	U.cylinder(pivot, 0.015, 0.75, iron, Vector3(0, -0.75, 0))
-	U.box(pivot, Vector3(0.24, 0.05, 0.24), iron, Vector3(0, -0.78, 0))
-	U.box(pivot, Vector3(0.24, 0.05, 0.24), iron, Vector3(0, -1.12, 0))
-	for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		U.box(pivot, Vector3(0.03, 0.34, 0.03), iron, Vector3(k.x * 0.1, -0.95, k.y * 0.1))
-	var flame := U.sphere(pivot, 0.09, U.unlit(Color(1.0, 0.75, 0.35)), Vector3(0, -0.95, 0))
-	flame.scale = Vector3(1, 1.3, 1)
-	var halo := U.sphere(pivot, 0.2, U.unlit(Color(1.0, 0.6, 0.2, 0.25)), Vector3(0, -0.95, 0))
-	halo.material_override = halo.material_override
-	_glow_light(pivot, Color(1.0, 0.7, 0.35), 1.6, 3.2, Vector3(0, -0.95, 0.1))
-	_set_anim(pivot, "swing", 0.0)
+	pivot.position = at
+	parent.add_child(pivot)
+	_set_anim(pivot, "swing", ph)
+	return pivot
+
+
+## The Rogue's den: a barrel with her rope and a sack of what she found, a target behind it for
+## her knives, crates with a skull for a candlestick, and a lantern swinging over them.
+func _set_den(root: Node3D, _ring: Color) -> void:
+	var l := _side(root, -1.0)
 	# Version 659 (12-critic review of 633, fix 6: "the Rogue flicks a knife into a crate"):
-	# a round target of sawn wood on a post, by the barrel; her knives stay in it.
-	var tg := Node3D.new()
-	tg.name = "Target"
-	tg.position = Vector3(-SET_X + 0.15, SET_FLOOR, SET_Z - 0.45)
-	tg.rotation.y = 0.45
-	root.add_child(tg)
-	U.box(tg, Vector3(0.09, 1.55, 0.09), dark, Vector3(0, 0.78, -0.08))
-	var face := Node3D.new()
-	face.position = Vector3(0, 1.45, 0)
-	face.rotation.x = PI * 0.5   # (a cylinder on its side: its round face to the front)
-	tg.add_child(face)
-	U.cylinder(face, 0.34, 0.08, wood, Vector3(0, -0.04, 0))
-	for k in 3:   # (painted rings, red and cream, and the bull's eye)
-		var ring_c := Color(0.75, 0.16, 0.12) if k % 2 == 0 else Color(0.92, 0.85, 0.7)
-		U.cylinder(face, 0.27 - 0.085 * k, 0.012, U.mat(ring_c, 0.8), Vector3(0, 0.04 + 0.002 * k, 0))
-	_target = face
+	# a round target on its stand, behind the barrel; her knives stay in it.
+	SetCards.card(l, "target", Vector3(0.22, SET_FLOOR, -0.45), 1.12)
+	_target = Node3D.new()
+	_target.name = "Target"
+	_target.position = Vector3(0.22, SET_FLOOR + 1.6, -0.43)
+	_target.rotation.x = PI * 0.5   # (its own up is the way the target faces)
+	l.add_child(_target)
+	SetCards.shade(l, Vector3(-0.1, SET_FLOOR, 0.0), 1.3)
+	SetCards.card(l, "barrel", Vector3(-0.12, SET_FLOOR, 0.0), 0.98)
+	var r := _side(root, 1.0)
+	SetCards.shade(r, Vector3(0.2, SET_FLOOR, 0.0), 1.7)
+	SetCards.card(r, "crates", Vector3(-0.1, SET_FLOOR, 0.0), 1.0)
+	_set_anim(SetCards.halo(r, Vector3(-0.19, SET_FLOOR + 1.93, 0.02), 0.5, Color(1.0, 0.6, 0.25, 0.4)), "halo", 2.0)
+	var pivot := _hung(r, Vector3(-0.42, 3.35, 0.2), 0.0)
+	_set_anim(SetCards.halo(pivot, Vector3(0, -1.12, -0.02), 1.1, Color(1.0, 0.6, 0.24, 0.42)), "halo", 0.0)
+	SetCards.card(pivot, "lantern", Vector3.ZERO, 1.2)
+	_glow_light(pivot, Color(1.0, 0.7, 0.35), 1.6, 3.2, Vector3(0, -1.12, 0.1))
 
 
 ## 40-critic review of 759, fix 3 ("Hollis has no room of his own: he stands in the Rogue's
-## den, crates and her target"): the Warden's gaol. A barred cell door in a stone jamb with
-## his great ring of keys swinging from its lock, a rack of chains and manacles that sway,
-## and a jailer's lamp burning his teal over them.
+## den, crates and her target"): the Warden's gaol. A barred cell door in a stone arch with his
+## ring of keys swinging from its lock, and a beam with chains and a jailer's lamp that burns
+## his teal.
 func _set_gaol(root: Node3D, ring: Color) -> void:
-	var iron := U.mat(Color(0.2, 0.21, 0.25), 0.45)
-	var steel := U.mat(Color(0.62, 0.65, 0.72), 0.3)
-	var stone := U.mat(Color(0.33, 0.31, 0.35), 0.95)
-	var wood := U.mat(Color(0.38, 0.25, 0.15), 0.85)
-	var brass := U.mat(Color(0.95, 0.72, 0.3), 0.35, 0.25)
 	var flame := Color(ring.r * 0.4 + 0.3, 1.0, ring.b * 0.5 + 0.5)
-	# the cell door, left: stone jambs and lintel, six iron bars and two bands, a lock plate
-	var door := Node3D.new()
-	door.position = Vector3(-SET_X, SET_FLOOR, SET_Z)
-	door.rotation.y = 0.3
-	root.add_child(door)
-	for k in [-1.0, 1.0]:
-		U.box(door, Vector3(0.24, 2.7, 0.32), stone, Vector3(k * 0.7, 1.35, 0))
-		for y in [0.5, 1.25, 2.0]:   # (the jamb's blocks)
-			U.box(door, Vector3(0.26, 0.04, 0.34), U.mat(Color(0.22, 0.21, 0.24), 0.95), Vector3(k * 0.7, y + (0.2 if k > 0 else 0.0), 0))
-	U.box(door, Vector3(1.66, 0.28, 0.34), stone, Vector3(0, 2.78, 0))
-	for i in 6:
-		U.cylinder(door, 0.035, 2.62, iron, Vector3(-0.47 + 0.188 * i, 0.0, 0.03))
-	for y in [0.45, 1.75]:
-		U.box(door, Vector3(1.18, 0.09, 0.07), iron, Vector3(0, y, 0.03))
-	U.box(door, Vector3(0.22, 0.3, 0.09), iron, Vector3(0.44, 1.12, 0.08))
-	U.sphere(door, 0.03, U.unlit(Color(0.02, 0.02, 0.03)), Vector3(0.44, 1.14, 0.13))
-	# his ring of keys, hanging from the lock and swinging
-	var keys := Node3D.new()
-	keys.position = Vector3(0.44, 1.02, 0.13)
-	keys.scale = Vector3.ONE * 0.78
-	door.add_child(keys)
-	var kr := MeshInstance3D.new()
-	var kt := TorusMesh.new()
-	kt.inner_radius = 0.12
-	kt.outer_radius = 0.15
-	kr.mesh = kt
-	kr.material_override = brass
-	kr.rotation.x = PI * 0.5
-	kr.position = Vector3(0, -0.14, 0)
-	keys.add_child(kr)
-	for k in 3:
-		var a := -0.5 + 0.5 * k
-		var key := Node3D.new()
-		key.position = Vector3(sin(a) * 0.14, -0.14 - cos(a) * 0.14, 0.01)
-		key.rotation.z = a
-		keys.add_child(key)
-		U.box(key, Vector3(0.035, 0.3, 0.03), brass, Vector3(0, -0.17, 0))
-		U.box(key, Vector3(0.1, 0.045, 0.03), brass, Vector3(0.04, -0.29, 0))
-		U.box(key, Vector3(0.07, 0.04, 0.03), brass, Vector3(0.03, -0.22, 0))
-	_set_anim(keys, "swing", 1.3)
-	# the chain rack, right: a beam on two posts, three chains with manacles, swaying
-	var rack := Node3D.new()
-	rack.position = Vector3(SET_X, SET_FLOOR, SET_Z)
-	rack.rotation.y = -0.3
-	root.add_child(rack)
-	for k in [-1.0, 1.0]:
-		U.box(rack, Vector3(0.14, 2.5, 0.14), wood, Vector3(k * 0.62, 1.25, 0))
-	U.box(rack, Vector3(1.5, 0.16, 0.18), wood, Vector3(0, 2.42, 0))
-	var link := TorusMesh.new()
-	link.inner_radius = 0.03
-	link.outer_radius = 0.065
-	for i in 3:
-		var hang := Node3D.new()
-		hang.position = Vector3(-0.4 + 0.4 * i, 2.32, 0.04)
-		rack.add_child(hang)
-		var n := 7 + 3 * (i % 2)
-		for j in n:
-			var l := MeshInstance3D.new()
-			l.mesh = link
-			l.material_override = steel
-			l.position = Vector3(0, -0.1 * j, 0)
-			l.rotation = Vector3(0, PI * 0.5 * (j % 2), PI * 0.5)
-			l.scale = Vector3(1, 1, 1.5)
-			hang.add_child(l)
-		var end := Vector3(0, -0.1 * n - 0.1, 0)
-		if i == 1:   # (an iron ball on the middle one)
-			U.sphere(hang, 0.15, iron, end + Vector3(0, -0.06, 0))
-		else:   # (a manacle)
-			var cuff := MeshInstance3D.new()
-			var ct := TorusMesh.new()
-			ct.inner_radius = 0.09
-			ct.outer_radius = 0.13
-			cuff.mesh = ct
-			cuff.material_override = iron
-			cuff.rotation = Vector3(PI * 0.5, 0.5, 0)
-			cuff.position = end + Vector3(0, -0.05, 0)
-			hang.add_child(cuff)
-		_set_anim(hang, "swing", 0.8 + 1.7 * i)
-	# the jailer's lamp on the rack's post, burning his colour
-	var lamp := Node3D.new()
-	lamp.position = Vector3(SET_X - 0.62, SET_FLOOR + 2.15, SET_Z + 0.2)
-	root.add_child(lamp)
-	U.box(lamp, Vector3(0.24, 0.04, 0.24), iron, Vector3(0, 0.17, 0))
-	U.box(lamp, Vector3(0.24, 0.04, 0.24), iron, Vector3(0, -0.17, 0))
-	for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		U.box(lamp, Vector3(0.03, 0.34, 0.03), iron, Vector3(k.x * 0.1, 0, k.y * 0.1))
-	var fl := U.sphere(lamp, 0.08, U.unlit(flame), Vector3(0, -0.02, 0))
-	fl.scale = Vector3(1, 1.4, 1)
-	U.sphere(lamp, 0.18, U.unlit(Color(flame, 0.22)), Vector3(0, -0.02, 0))
-	_glow_light(lamp, flame, 1.5, 3.2, Vector3(0, 0, 0.15))
-	# a bucket and a stool by the door, so the cell is lived in
-	U.cylinder(root, 0.2, 0.32, wood, Vector3(-SET_X + 0.95, SET_FLOOR, SET_Z - 0.35))
-	U.cylinder(root, 0.215, 0.05, iron, Vector3(-SET_X + 0.95, SET_FLOOR + 0.22, SET_Z - 0.35))
+	var l := _side(root, -1.0)
+	SetCards.shade(l, Vector3(0, SET_FLOOR, 0.0), 1.9)
+	SetCards.card(l, "gate", Vector3(-0.05, SET_FLOOR, 0.0), 0.92)
+	SetCards.card(_hung(l, Vector3(0.32, SET_FLOOR + 1.0, 0.1), 1.3), "keys", Vector3.ZERO, 0.8)
+	var r := _side(root, 1.0)
+	SetCards.shade(r, Vector3(0, SET_FLOOR, 0.0), 1.7)
+	SetCards.card(r, "beam", Vector3(0, SET_FLOOR, 0.0), 1.05)
+	var hook := SET_FLOOR + 2.4
+	SetCards.card(_hung(r, Vector3(0.42, hook, 0.03), 4.2), "chain_cuff", Vector3.ZERO, 1.0)
+	SetCards.card(_hung(r, Vector3(0.0, hook, 0.03), 2.5), "chain_hook", Vector3.ZERO, 0.9)
+	var lamp := _hung(r, Vector3(-0.42, hook, 0.06), 0.8)
+	_set_anim(SetCards.halo(lamp, Vector3(0, -0.8, -0.02), 1.0, Color(flame, 0.4)), "halo", 0.0)
+	SetCards.card(lamp, "lamp", Vector3.ZERO, 0.85)
+	_glow_light(lamp, flame, 1.5, 3.2, Vector3(0, -0.8, 0.15))
 
 
 ## The Barbarian's forge: a fire in a stone hearth spitting embers, an anvil with his hammer
-## leaning on it, and an axe bitten into a stump.
-func _set_forge(root: Node3D, ring: Color) -> void:
-	var stone := U.mat(Color(0.3, 0.27, 0.27), 0.95)
-	var iron := U.mat(Color(0.17, 0.17, 0.2), 0.45)
-	var wood := U.mat(Color(0.42, 0.28, 0.17), 0.85)
-	# the hearth: a ring of stones round glowing coals and flames
-	# Version 659 (12-critic review of 633, fix 6: "the forge fire is three flat orange cones
-	# on a yellow disc"): a bed of dark coals glowing through their cracks, rough stones round
-	# it, and tall licking flames (Flame) that sway and flare, all in one hearth group.
-	var hx := -SET_X
-	var hearth := Node3D.new()
+## leaning on it and a red-hot bar on it, and an axe bitten into a stump.
+func _set_forge(root: Node3D, _ring: Color) -> void:
+	var hearth := _side(root, -1.0)
 	hearth.name = "Hearth"
-	hearth.position = Vector3(hx, SET_FLOOR, SET_Z)
-	root.add_child(hearth)
-	U.cylinder(hearth, 0.6, 0.36, stone, Vector3.ZERO)
-	for k in 9:   # (the rim's rough stones)
-		var a := TAU * k / 9.0 + 0.2
-		var rs := U.sphere(hearth, 0.15 + 0.03 * (k % 3), stone, Vector3(cos(a) * 0.56, 0.4, sin(a) * 0.56))
-		rs.scale = Vector3(1.2, 0.75, 1.0)
-	U.cylinder(hearth, 0.5, 0.06, U.mat(Color(0.6, 0.13, 0.03), 0.8, 1.6), Vector3(0, 0.36, 0))
-	var coal := U.mat(Color(0.09, 0.06, 0.05), 0.95)
-	var ember := U.mat(Color(1.0, 0.36, 0.08), 0.7, 2.2)
-	for k in 11:
-		var a := TAU * k / 11.0
-		var rr := 0.12 + 0.26 * float((k * 7) % 5) / 4.0
-		U.sphere(hearth, 0.07 + 0.025 * (k % 3), coal if k % 3 != 0 else ember, Vector3(cos(a) * rr, 0.43, sin(a) * rr))
+	hearth.position.y = SET_FLOOR
+	SetCards.shade(hearth, Vector3.ZERO, 1.7)
+	_set_anim(SetCards.halo(hearth, Vector3(0, 0.95, -0.05), 2.3, Color(1.0, 0.42, 0.12, 0.42)), "halo", 0.0)
+	SetCards.card(hearth, "hearth", Vector3.ZERO, 1.0)
 	_fire.clear()
-	for f in [[Vector3(0.0, 0.42, 0.05), 0.55, 1.15, 0.0], [Vector3(-0.2, 0.42, -0.05), 0.42, 0.85, 1.7], [Vector3(0.21, 0.42, -0.02), 0.4, 0.8, 3.1], [Vector3(0.02, 0.42, 0.16), 0.3, 0.6, 4.4]]:
+	for f in [[Vector3(0.0, 0.44, 0.05), 0.55, 1.15, 0.0], [Vector3(-0.22, 0.44, 0.03), 0.42, 0.85, 1.7], [Vector3(0.23, 0.44, 0.04), 0.4, 0.8, 3.1], [Vector3(0.02, 0.44, 0.08), 0.3, 0.6, 4.4]]:
 		var fl := _flame(hearth, f[0], f[1], f[2], f[3])
 		_fire.append([fl, fl.scale])
 	_forge_light = _glow_light(hearth, Color(1.0, 0.5, 0.18), 2.4, 3.6, Vector3(0.2, 1.1, 0.4))
@@ -1268,213 +1086,77 @@ func _set_forge(root: Node3D, ring: Color) -> void:
 	em.emission_sphere_radius = 0.3
 	em.position = Vector3(0, 0.9, 0)
 	hearth.add_child(em)
-	# the anvil and his hammer
-	# Version 667 (12-critic review of 633, art: "the anvil a grey block"): a real smith's
-	# anvil, its side profile extruded (a flat face with a step down to the horn, a pointed
-	# horn, the heel with its hardy hole, a waist pinched in and four splayed feet), worn
-	# bright along the face's edge, on an iron-banded oak block; tongs, a quench bucket and a
-	# pair of leather bellows by the hearth.
+	var r := _side(root, 1.0)
+	SetCards.card(r, "stump", Vector3(0.42, SET_FLOOR, -0.8), 1.15)
+	SetCards.shade(r, Vector3(0.1, SET_FLOOR, 0.1), 1.6)
 	var av := Node3D.new()
-	av.position = Vector3(SET_X - 0.05, SET_FLOOR, SET_Z + 0.1)
-	av.rotation.y = PI - 0.45   # (the horn points in toward the hero, its profile to the camera)
-	av.scale = Vector3(1.15, 1.15, 1.15)
-	root.add_child(av)
-	var oak := U.mat(Color(0.36, 0.23, 0.14), 0.9)
-	var band := U.mat(Color(0.12, 0.12, 0.14), 0.4, 0.0)
-	U.cylinder(av, 0.3, 0.34, oak, Vector3(0.0, 0.0, 0))
-	for y in [0.06, 0.27]:
-		U.cylinder(av, 0.31, 0.04, band, Vector3(0.0, y, 0))
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color(0.4, 0.42, 0.48)
-	steel.metallic = 0.35
-	steel.roughness = 0.45
-	steel.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var body := MeshInstance3D.new()
-	body.mesh = _anvil_mesh()
-	body.material_override = steel
-	body.position = Vector3(0, 0.34, 0)
-	av.add_child(body)
-	var bright := StandardMaterial3D.new()   # (the face, polished by the hammer)
-	bright.albedo_color = Color(0.62, 0.64, 0.68)
-	bright.metallic = 0.95
-	bright.roughness = 0.18
-	U.box(av, Vector3(0.6, 0.012, 0.25), bright, Vector3(-0.07, 0.34 + 0.4, 0))
-	U.box(av, Vector3(0.05, 0.014, 0.05), U.mat(Color(0.02, 0.02, 0.02), 0.9), Vector3(-0.3, 0.34 + 0.401, 0))   # the hardy hole
-	var ham := Node3D.new()
-	ham.position = Vector3(-0.36, 0.0, 0.32)
-	ham.rotation.z = -0.32
-	av.add_child(ham)
-	U.cylinder(ham, 0.035, 0.95, wood, Vector3.ZERO)
-	U.box(ham, Vector3(0.3, 0.17, 0.17), iron, Vector3(0, 0.95, 0))
-	U.cylinder(ham, 0.04, 0.06, band, Vector3(0, 0.12, 0))
-	_hot_bar = U.mat(Color(1.0, 0.45, 0.12), 0.6, 2.5).duplicate() as StandardMaterial3D   # (v659: its own, it flashes white in the moment)
-	U.box(av, Vector3(0.5, 0.04, 0.07), _hot_bar, Vector3(0.0, 0.34 + 0.425, 0.02))   # (a bar of red-hot iron on it)
-	# tongs leaning on the anvil block
-	var tongs := Node3D.new()
-	tongs.position = Vector3(0.22, 0.0, 0.3)
-	tongs.rotation = Vector3(0.0, 0.3, 0.25)
-	av.add_child(tongs)
-	for sd in [-1.0, 1.0]:
-		var arm := U.cylinder(tongs, 0.016, 0.75, band, Vector3(sd * 0.025, 0.0, 0))
-		arm.rotation.z = sd * 0.05
-		var jaw := U.box(tongs, Vector3(0.03, 0.12, 0.03), band, Vector3(sd * 0.03, 0.8, 0.02))
-		jaw.rotation.x = 0.5
-	# the quench bucket, steaming
-	var bucket := Node3D.new()
-	bucket.position = Vector3(SET_X + 0.65, SET_FLOOR, SET_Z + 0.55)
-	root.add_child(bucket)
-	U.cylinder(bucket, 0.2, 0.32, oak, Vector3.ZERO)
-	for y in [0.05, 0.25]:
-		U.cylinder(bucket, 0.205, 0.035, band, Vector3(0, y, 0))
-	U.cylinder(bucket, 0.18, 0.02, U.mat(Color(0.05, 0.08, 0.1), 0.05, 0.0), Vector3(0, 0.3, 0))
-	# the bellows beside the hearth, mouth to the fire
-	var bel := Node3D.new()
-	bel.position = Vector3(-SET_X + 0.75, SET_FLOOR + 0.25, SET_Z + 0.25)
-	bel.rotation = Vector3(0, -0.5, 0.15)
-	root.add_child(bel)
-	var leather := U.mat(Color(0.36, 0.2, 0.12), 0.8)
-	var bag := U.sphere(bel, 0.22, leather, Vector3.ZERO)
-	bag.scale = Vector3(1.4, 0.45, 1.0)
-	for sd in [-1.0, 1.0]:
-		var board := U.box(bel, Vector3(0.6, 0.03, 0.42), oak, Vector3(0.0, sd * 0.1, 0))
-		board.rotation.z = -sd * 0.08
-	var nozzle := U.cone(bel, 0.05, 0.26, band, Vector3.ZERO, 0.02)
-	nozzle.rotation.z = -PI * 0.5
-	nozzle.position = Vector3(0.3, 0, 0)
-	U.cylinder(bel, 0.025, 0.3, oak, Vector3(-0.42, 0.1, 0)).rotation.z = PI * 0.5
+	av.position = Vector3(-0.08, SET_FLOOR, 0.1)
+	r.add_child(av)
+	SetCards.card(av, "anvil", Vector3.ZERO, 1.15)
 	_anvil = av
-	# the stump with an axe bitten in
-	var st := U.cylinder(root, 0.36, 0.5, wood, Vector3(SET_X + 0.55, SET_FLOOR, SET_Z - 0.85))
-	st.scale = Vector3(1, 1, 1)
-	var axe := Node3D.new()
-	axe.position = Vector3(SET_X + 0.55, SET_FLOOR + 0.5, SET_Z - 0.85)
-	axe.rotation = Vector3(0, 0.6, 0.45)
-	root.add_child(axe)
-	U.cylinder(axe, 0.035, 0.9, wood, Vector3(0, 0.0, 0))
-	U.box(axe, Vector3(0.36, 0.3, 0.04), U.mat(Color(0.72, 0.74, 0.8), 0.3), Vector3(0.12, 0.08, 0))
+	# (v659: the bar's own glow, it flashes white in the moment)
+	var bar := SetCards.halo(av, Vector3(0.08, 0.99, 0.02), 0.8, Color(1.0, 0.45, 0.12, 0.45))
+	bar.scale = Vector3(1.0, 0.42, 1.0)
+	_hot_bar = bar.material_override as StandardMaterial3D
 
 
-## Version 667: the anvil's side profile (x along it, the horn at +x), extruded 0.28 wide
-## at the face and narrower at the waist, as one mesh.
-static func _anvil_mesh() -> ArrayMesh:
-	var prof := PackedVector2Array([
-		Vector2(-0.3, 0.0), Vector2(0.28, 0.0), Vector2(0.24, 0.05), Vector2(0.12, 0.08),
-		Vector2(0.1, 0.26), Vector2(0.2, 0.3), Vector2(0.62, 0.36), Vector2(0.2, 0.38),
-		Vector2(0.2, 0.36), Vector2(0.23, 0.4), Vector2(-0.37, 0.4), Vector2(-0.44, 0.33),
-		Vector2(-0.2, 0.29), Vector2(-0.1, 0.25), Vector2(-0.12, 0.08), Vector2(-0.26, 0.05)])
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hw := func(p: Vector2) -> float:
-		# half width: the face and feet full, the waist pinched, the horn tapering to its point
-		var w := 0.14
-		if p.y < 0.28 and p.y > 0.06:
-			w = 0.09
-		if p.x > 0.24:
-			w = lerpf(0.13, 0.01, clampf((p.x - 0.24) / 0.38, 0.0, 1.0))
-		if p.y <= 0.05:
-			w = 0.17
-		return w
-	var tris := Geometry2D.triangulate_polygon(prof)
-	for side in [1.0, -1.0]:
-		st.set_normal(Vector3(0, 0, side))
-		for i in range(0, tris.size(), 3):
-			var idx := [tris[i], tris[i + 1], tris[i + 2]] if side > 0 else [tris[i], tris[i + 2], tris[i + 1]]
-			for j in idx:
-				var p: Vector2 = prof[j]
-				st.add_vertex(Vector3(p.x, p.y, side * hw.call(p)))
-	var n := prof.size()
-	for i in n:
-		var a: Vector2 = prof[i]
-		var b: Vector2 = prof[(i + 1) % n]
-		var a0 := Vector3(a.x, a.y, hw.call(a))
-		var a1 := Vector3(a.x, a.y, -hw.call(a))
-		var b0 := Vector3(b.x, b.y, hw.call(b))
-		var b1 := Vector3(b.x, b.y, -hw.call(b))
-		var nrm := (b0 - a0).cross(a1 - a0).normalized()
-		st.set_normal(nrm)
-		for v in [a0, b0, b1, a0, b1, a1]:
-			st.add_vertex(v)
-	return st.commit()
-
-
-## The Mage's study under the stars: an orrery slowly turning on its stand, a lectern with a
-## book floating over it, turning its own pages, and candles floating in the air.
+## The Mage's study under the stars: an orrery whose planets go slowly round, a lectern with a
+## book floating over it, and candles floating in the air.
 func _set_study(root: Node3D, ring: Color) -> void:
-	var brass := U.mat(Color(0.9, 0.68, 0.3), 0.35, 0.15)
-	var wood := U.mat(Color(0.34, 0.22, 0.16), 0.8)
 	var glow := Color(ring.r * 0.6 + 0.4, ring.g * 0.6 + 0.4, 1.0)
-	# the orrery
-	var ox := SET_X
-	U.cylinder(root, 0.035, 1.3, brass, Vector3(ox, SET_FLOOR, SET_Z))
-	U.cylinder(root, 0.26, 0.06, brass, Vector3(ox, SET_FLOOR, SET_Z))
-	var orr := Node3D.new()
-	orr.position = Vector3(ox, SET_FLOOR + 1.55, SET_Z)
-	root.add_child(orr)
-	U.sphere(orr, 0.13, U.unlit(Color(1.0, 0.85, 0.45)), Vector3.ZERO)
-	for k in 2:
+	var r := _side(root, 1.0)
+	SetCards.shade(r, Vector3(0, SET_FLOOR, 0.0), 0.9)
+	_set_anim(SetCards.halo(r, Vector3(0, SET_FLOOR + 1.55, -0.02), 1.0, Color(1.0, 0.7, 0.3, 0.35)), "halo", 0.0)
+	SetCards.card(r, "orrery", Vector3(0, SET_FLOOR, 0), 1.0)
+	for k in 2:   # (each planet rides its own ring: ORR in tools/blender/menu_art/sets.py)
 		var arm := Node3D.new()
-		arm.rotation = Vector3(0.35 * (k * 2 - 1), 0, 0.25 * k)
-		orr.add_child(arm)
-		var t := TorusMesh.new()
-		t.inner_radius = 0.33 + 0.16 * k
-		t.outer_radius = 0.355 + 0.16 * k
-		var rm := MeshInstance3D.new()
-		rm.mesh = t
-		rm.material_override = brass
-		arm.add_child(rm)
+		arm.position = Vector3(0, SET_FLOOR + 1.55, 0)
+		arm.rotation = [Vector3(-0.35, 0, 0.0), Vector3(0.35, 0, 0.25)][k]
+		r.add_child(arm)
 		var spin := Node3D.new()
 		arm.add_child(spin)
-		U.sphere(spin, 0.07 + 0.02 * k, U.mat(glow if k == 0 else Color(0.85, 0.45, 0.3), 0.5, 0.6), Vector3(0.345 + 0.16 * k, 0, 0))
+		var p := SetCards.card(spin, "planet_%d" % k, Vector3([0.36, 0.54][k], 0, 0), 1.0)
+		(p.material_override as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		_set_anim(spin, "spin", 0.9 - 0.4 * k)
-	_glow_light(root, glow, 1.2, 2.6, Vector3(ox, SET_FLOOR + 1.6, SET_Z + 0.3))
+	_glow_light(r, glow, 1.2, 2.6, Vector3(0, SET_FLOOR + 1.6, 0.3))
 	# the lectern and its floating book
-	var lx := -SET_X
-	U.cylinder(root, 0.07, 1.0, wood, Vector3(lx, SET_FLOOR, SET_Z))
-	U.cylinder(root, 0.3, 0.06, wood, Vector3(lx, SET_FLOOR, SET_Z))
-	var top := U.box(root, Vector3(0.6, 0.05, 0.42), wood, Vector3(lx, SET_FLOOR + 1.02, SET_Z))
-	top.rotation.x = 0.35
+	var l := _side(root, -1.0)
+	SetCards.shade(l, Vector3(0, SET_FLOOR, 0.0), 1.0)
+	SetCards.card(l, "lectern", Vector3(0, SET_FLOOR, 0), 1.0)
+	for x in [-0.33, 0.25]:
+		_set_anim(SetCards.halo(l, Vector3(x, SET_FLOOR + 1.36, 0.01), 0.4, Color(1.0, 0.6, 0.25, 0.4)), "halo", x * 9.0)
+	var cover := Color(ring.r * 0.62, ring.g * 0.5, ring.b * 0.95)
 	var book := Node3D.new()
-	book.position = Vector3(lx, SET_FLOOR + 1.45, SET_Z + 0.05)
-	book.rotation = Vector3(0.5, 0.2, 0)
-	root.add_child(book)
-	var cover := U.mat(Color(ring.r * 0.5, ring.g * 0.4, ring.b * 0.8), 0.7)
-	var paper := U.mat(Color(0.95, 0.9, 0.78), 0.9)
-	for k in [-1.0, 1.0]:
-		var half := U.box(book, Vector3(0.3, 0.02, 0.4), cover, Vector3(k * 0.16, 0, 0))
-		half.rotation.z = -k * 0.18
-		var pg := U.box(book, Vector3(0.28, 0.04, 0.37), paper, Vector3(k * 0.15, 0.02, 0))
-		pg.rotation.z = -k * 0.18
-	var hinge := Node3D.new()
-	hinge.position = Vector3(0, 0.04, 0)
-	book.add_child(hinge)
-	U.box(hinge, Vector3(0.27, 0.008, 0.36), paper, Vector3(0.14, 0, 0))
-	_set_anim(hinge, "page", 0.0)
+	book.position = Vector3(0.0, SET_FLOOR + 1.78, 0.06)
+	l.add_child(book)
+	_set_anim(SetCards.halo(book, Vector3(0, 0, -0.02), 1.3, Color(glow, 0.36)), "halo", 1.0)
+	SetCards.card(book, "book_open", Vector3.ZERO, 0.92, false, cover)
 	_set_anim(book, "bob", 0.5)
 	# Version 659 (12-critic review of 633, fix 6: "the Mage's books fly"): a stack of her
-	# books on the floor by the lectern; when she casts, they rise and wheel round her.
+	# books on the floor by the lectern; when she casts, they open, rise and wheel round her.
 	var stack := Node3D.new()
 	stack.name = "Books"
-	stack.position = Vector3(lx + 0.5, SET_FLOOR, SET_Z + 0.4)
-	root.add_child(stack)
+	stack.position = Vector3(0.52, SET_FLOOR, 0.4)
+	l.add_child(stack)
+	SetCards.shade(stack, Vector3.ZERO, 0.6)
 	_books.clear()
-	var covers := [Color(0.62, 0.14, 0.16), Color(0.14, 0.42, 0.46), Color(ring.r * 0.55, ring.g * 0.45, ring.b * 0.85), Color(0.22, 0.4, 0.18), Color(0.66, 0.46, 0.16)]
+	var covers := [Color(0.72, 0.18, 0.2), Color(0.16, 0.5, 0.54), cover, Color(0.26, 0.48, 0.22), Color(0.78, 0.54, 0.2)]
 	for k in covers.size():
 		var bk := Node3D.new()
-		bk.position = Vector3(0.03 * sin(k * 2.3), 0.045 + 0.085 * k, 0.03 * cos(k * 1.7))
-		bk.rotation.y = 0.5 * sin(k * 1.9)
+		bk.position = Vector3(0.035 * sin(k * 2.3), 0.035 + 0.088 * k, 0.004 * k)
 		stack.add_child(bk)
-		U.box(bk, Vector3(0.36, 0.08, 0.27), U.mat(covers[k], 0.75), Vector3.ZERO)
-		U.box(bk, Vector3(0.33, 0.06, 0.28), paper, Vector3(0.02, 0, 0))
-		_books.append([bk, bk.transform])
-	var bg := U.sphere(book, 0.3, U.unlit(Color(glow, 0.18)), Vector3(0, 0.05, 0))
-	bg.scale = Vector3(1, 0.5, 1)
+		var shut := SetCards.card(bk, "book_shut", Vector3.ZERO, 0.95, k % 2 == 1, covers[k])
+		var open := SetCards.card(bk, "book_open", Vector3.ZERO, 0.62, false, covers[k])
+		open.visible = false
+		_books.append([bk, bk.transform, shut, open])
 	# candles floating in the air behind
-	for c in [Vector3(-1.2, 2.25, SET_Z - 0.6), Vector3(-0.55, 2.55, SET_Z - 0.9), Vector3(0.6, 2.5, SET_Z - 0.9), Vector3(1.25, 2.2, SET_Z - 0.6)]:
+	for c in [Vector3(-1.2, 2.3, SET_Z - 0.6), Vector3(-0.55, 2.6, SET_Z - 0.9), Vector3(0.6, 2.55, SET_Z - 0.9), Vector3(1.25, 2.25, SET_Z - 0.6)]:
 		var cn := Node3D.new()
 		cn.position = c
 		root.add_child(cn)
-		U.cylinder(cn, 0.045, 0.22, U.mat(Color(0.92, 0.88, 0.76), 0.8), Vector3(0, -0.22, 0))
-		U.sphere(cn, 0.045, U.unlit(Color(1.0, 0.8, 0.4)), Vector3(0, 0.03, 0)).scale = Vector3(1, 1.5, 1)
+		SetCards.candle(cn, 1 if absf(c.x) > 1.0 else 2, Vector3.ZERO, 0.36)
+		_set_anim(SetCards.halo(cn, Vector3(0, 0.05, 0.01), 0.55, Color(1.0, 0.58, 0.22, 0.42)), "halo", c.x)
+		_flame(cn, Vector3(0, -0.01, 0.02), 0.09, 0.17, c.x * 3.0)
 		_set_anim(cn, "bob", c.x * 2.0)
 
 
@@ -1484,184 +1166,25 @@ func _set_study(root: Node3D, ring: Color) -> void:
 ## lantern swinging under it, a rail of hanging cloaks and a tall mirror on one side; crates
 ## with coins spilling off them, an open chest of gold and a hat on its stand on the other.
 func _set_bazaar(root: Node3D) -> void:
-	var wood := U.mat(Color(0.46, 0.29, 0.15), 0.85)
-	var dark := U.mat(Color(0.22, 0.13, 0.07), 0.9)
-	var red := U.mat(Color(0.06, 0.46, 0.5), 0.8)   # (teal: the shop window's own awning over it is red)
-	var cream := U.mat(Color(0.96, 0.82, 0.56), 0.8)
-	var gold := U.mat(Color(1.0, 0.76, 0.3), 0.35, 0.3)
-	var iron := U.mat(Color(0.2, 0.2, 0.24), 0.5)
-	# the awning: its stripes slope down towards us from high at the back, a scalloped edge
-	var back_y := 2.72
-	var front := Vector3(0, 2.36, -0.95)
-	var depth := Vector2(front.z - (SET_Z - 0.35), back_y - front.y).length()
-	var tilt := atan2(back_y - front.y, front.z - (SET_Z - 0.35))
-	var aw := Node3D.new()
-	aw.position = front
-	aw.rotation.x = tilt
-	root.add_child(aw)
-	var n := 11
-	var sw := 0.46
-	for i in n:
-		var x := (i - (n - 1) * 0.5) * sw
-		var m := red if i % 2 == 0 else cream
-		U.box(aw, Vector3(sw + 0.002, 0.035, depth), m, Vector3(x, 0, -depth * 0.5))
-	var val := Node3D.new()
-	val.position = front
-	root.add_child(val)
-	for i in n:
-		var x := (i - (n - 1) * 0.5) * sw
-		var m := red if i % 2 == 0 else cream
-		U.box(val, Vector3(sw + 0.002, 0.12, 0.02), m, Vector3(x, -0.06, 0))
-		var sc := MeshInstance3D.new()
-		var cy := CylinderMesh.new()
-		cy.top_radius = sw * 0.5
-		cy.bottom_radius = sw * 0.5
-		cy.height = 0.02
-		cy.radial_segments = 16
-		sc.mesh = cy
-		sc.material_override = m
-		sc.rotation.x = PI * 0.5   # (a disc facing us: its lower half the scallop)
-		sc.position = Vector3(x, -0.12, 0)
-		sc.scale = Vector3(1.0, 1.0, 0.5)
-		val.add_child(sc)
-	U.box(val, Vector3(sw * n, 0.05, 0.05), wood, Vector3(0, 0.0, 0.0))   # (the awning's front rail)
+	SetCards.card(root, "awning", Vector3(0, 2.86, -0.95), 1.3)
 	# each side's things together, so that a narrow picture draws them in as one (_fit_set)
 	for side in [-1.0, 1.0]:
 		var g := Node3D.new()
 		g.position = Vector3(side * 1.95, 0, 0)
 		root.add_child(g)
-		U.cylinder(g, 0.06, front.y - SET_FLOOR, dark, Vector3(side * 0.42, SET_FLOOR, front.z))
-		U.sphere(g, 0.08, gold, Vector3(side * 0.42, front.y + 0.04, front.z))
 		if side < 0.0:
-			_bazaar_rail(g, wood, dark, gold)
-			_bazaar_mirror(g, gold)
+			SetCards.shade(g, Vector3(0, SET_FLOOR, SET_Z), 1.6)
+			SetCards.card(g, "cloaks", Vector3(-0.05, SET_FLOOR, SET_Z), 1.0)
+			SetCards.shade(g, Vector3(0.62, SET_FLOOR, -0.5), 0.8)
+			SetCards.card(g, "mirror", Vector3(0.62, SET_FLOOR, -0.5), 0.9)
 		else:
-			_bazaar_goods(g, wood, dark, gold)
+			SetCards.shade(g, Vector3(0, SET_FLOOR, SET_Z + 0.2), 2.0)
+			SetCards.card(g, "goods", Vector3(-0.05, SET_FLOOR, SET_Z + 0.2), 1.05)
 	# the lantern, swinging on its chain from the awning over the goods
-	var pivot := Node3D.new()
-	pivot.position = Vector3(1.32, 2.5, -1.05)
-	root.add_child(pivot)
-	U.cylinder(pivot, 0.015, 0.36, iron, Vector3(0, -0.36, 0))
-	U.box(pivot, Vector3(0.22, 0.05, 0.22), iron, Vector3(0, -0.38, 0))
-	U.box(pivot, Vector3(0.22, 0.05, 0.22), iron, Vector3(0, -0.7, 0))
-	for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		U.box(pivot, Vector3(0.03, 0.32, 0.03), iron, Vector3(k.x * 0.09, -0.54, k.y * 0.09))
-	U.sphere(pivot, 0.08, U.unlit(Color(1.0, 0.78, 0.4)), Vector3(0, -0.54, 0)).scale = Vector3(1, 1.3, 1)
-	_glow_light(pivot, Color(1.0, 0.68, 0.32), 1.4, 3.0, Vector3(0, -0.56, 0.12))
-	_set_anim(pivot, "swing", 0.6)
-
-
-## (v712) The stall's rail of cloaks for trying on, behind the mirror.
-func _bazaar_rail(g: Node3D, wood: Material, dark: Material, gold: Material) -> void:
-	var z := SET_Z + 0.05
-	var top := SET_FLOOR + 1.9
-	for x in [-0.62, 0.5]:
-		U.cylinder(g, 0.035, top - SET_FLOOR, dark, Vector3(x, SET_FLOOR, z))
-		U.box(g, Vector3(0.34, 0.04, 0.3), dark, Vector3(x, SET_FLOOR + 0.02, z))
-	var bar := U.cylinder(g, 0.025, 1.2, gold, Vector3.ZERO)
-	bar.rotation.z = PI * 0.5
-	bar.position = Vector3(-0.06, top, z)
-	var cloths := [Color(0.1, 0.55, 0.62), Color(0.5, 0.22, 0.66), Color(0.86, 0.6, 0.16), Color(0.2, 0.5, 0.24)]
-	for k in cloths.size():
-		var hg := Node3D.new()
-		hg.position = Vector3(-0.48 + 0.29 * k, top - 0.02, z + 0.02 * k)
-		hg.rotation.y = 0.12 * (k - 1.5)
-		g.add_child(hg)
-		var c: Color = cloths[k]
-		U.box(hg, Vector3(0.24, 0.03, 0.03), dark, Vector3(0, -0.05, 0))   # (the hanger)
-		U.box(hg, Vector3(0.27, 0.9 - 0.08 * (k % 2), 0.05), U.mat(c, 0.85), Vector3(0, -0.52 + 0.04 * (k % 2), 0))
-		U.box(hg, Vector3(0.28, 0.05, 0.06), U.mat(c.lightened(0.45), 0.7), Vector3(0, -0.12, 0.0))   # (a bright collar)
-		_set_anim(hg, "banner", k * 1.3)
-
-
-## (v712) A tall standing mirror, turned towards the hero.
-func _bazaar_mirror(g: Node3D, gold: Material) -> void:
-	var mr := Node3D.new()
-	mr.position = Vector3(0.62, SET_FLOOR, -0.5)
-	mr.rotation.y = 0.62
-	g.add_child(mr)
-	for x in [-0.3, 0.3]:
-		U.box(mr, Vector3(0.05, 0.08, 0.36), gold, Vector3(x, 0.04, 0))   # (its feet)
-	var face := Node3D.new()
-	face.position = Vector3(0, 1.0, 0)
-	face.scale = Vector3(0.62, 1.0, 1.0)
-	mr.add_child(face)
-	var rim := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.66
-	t.outer_radius = 0.75
-	rim.mesh = t
-	rim.material_override = gold
-	rim.rotation.x = PI * 0.5
-	face.add_child(rim)
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.55, 0.66, 0.78)
-	glass.metallic = 0.85
-	glass.roughness = 0.06
-	glass.emission_enabled = true
-	glass.emission = Color(0.2, 0.27, 0.36)
-	var gl := MeshInstance3D.new()
-	var cy := CylinderMesh.new()
-	cy.top_radius = 0.67
-	cy.bottom_radius = 0.67
-	cy.height = 0.02
-	cy.radial_segments = 24
-	gl.mesh = cy
-	gl.material_override = glass
-	gl.rotation.x = PI * 0.5
-	face.add_child(gl)
-	# a streak of light across the glass
-	var streak := U.box(face, Vector3(0.1, 0.9, 0.005), U.unlit(Color(1, 1, 1, 0.22)), Vector3(-0.18, 0.1, 0.02))
-	streak.rotation.z = -0.5
-
-
-## (v712) Crates of goods with coins spilling off them, an open chest of gold and a hat on
-## its stand.
-func _bazaar_goods(g: Node3D, wood: Material, dark: Material, gold: Material) -> void:
-	for c in [[Vector3(0.18, 0, SET_Z + 0.05), 0.72, 0.18], [Vector3(0.2, 0.72, SET_Z + 0.02), 0.5, -0.3]]:
-		var at: Vector3 = c[0]
-		var s: float = c[1]
-		var cr := Node3D.new()
-		cr.position = Vector3(at.x, SET_FLOOR + at.y, at.z)
-		cr.rotation.y = float(c[2])
-		g.add_child(cr)
-		U.box(cr, Vector3(s, s, s), wood, Vector3(0, s * 0.5, 0))
-		for k in [-1.0, 1.0]:
-			U.box(cr, Vector3(s + 0.02, 0.05, s + 0.02), dark, Vector3(0, s * 0.5 + k * s * 0.42, 0))
-	# coins: a heap on the top crate and a few spilt down its side
-	var heap := U.sphere(g, 0.2, gold, Vector3(0.2, SET_FLOOR + 1.22, SET_Z + 0.02))
-	heap.scale = Vector3(1.0, 0.45, 1.0)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 712
-	for k in 9:
-		var coin := U.cylinder(g, 0.065, 0.02, gold, Vector3.ZERO)
-		coin.position = Vector3(rng.randf_range(-0.25, 0.6), SET_FLOOR + 0.01 + (0.73 if k < 4 else 0.0), SET_Z + rng.randf_range(0.2, 0.55))
-		coin.rotation = Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
-	# the open chest, gold shining out of it
-	var ch := Node3D.new()
-	ch.position = Vector3(-0.32, SET_FLOOR, -0.42)
-	ch.rotation.y = -0.45
-	g.add_child(ch)
-	U.box(ch, Vector3(0.56, 0.32, 0.36), wood, Vector3(0, 0.16, 0))
-	for x in [-0.22, 0.22]:
-		U.box(ch, Vector3(0.05, 0.34, 0.38), gold, Vector3(x, 0.17, 0))
-	U.box(ch, Vector3(0.5, 0.06, 0.3), U.mat(Color(1.0, 0.8, 0.32), 0.3, 0.9), Vector3(0, 0.31, 0))
-	var lid := Node3D.new()
-	lid.position = Vector3(0, 0.32, -0.18)
-	lid.rotation.x = -1.15
-	ch.add_child(lid)
-	U.box(lid, Vector3(0.56, 0.05, 0.36), wood, Vector3(0, 0, 0.18))
-	_glow_light(ch, Color(1.0, 0.75, 0.3), 0.9, 1.6, Vector3(0, 0.55, 0.15))
-	# a hat on its stand
-	var hs := Node3D.new()
-	hs.position = Vector3(0.78, SET_FLOOR, -0.55)
-	g.add_child(hs)
-	U.cylinder(hs, 0.16, 0.04, dark, Vector3.ZERO)
-	U.cylinder(hs, 0.025, 1.45, dark, Vector3(0, 0.04, 0))
-	var hat := U.mat(Color(0.32, 0.16, 0.5), 0.8)
-	U.cylinder(hs, 0.26, 0.03, hat, Vector3(0, 1.48, 0))
-	U.cone(hs, 0.15, 0.42, hat, Vector3(0, 1.5, 0), 0.02).rotation.z = 0.12
-	U.cylinder(hs, 0.152, 0.05, gold, Vector3(0, 1.5, 0))
+	var pivot := _hung(root, Vector3(1.32, 2.62, -1.05), 0.6)
+	_set_anim(SetCards.halo(pivot, Vector3(0, -0.66, -0.02), 0.9, Color(1.0, 0.6, 0.24, 0.42)), "halo", 0.0)
+	SetCards.card(pivot, "lantern", Vector3.ZERO, 0.7)
+	_glow_light(pivot, Color(1.0, 0.68, 0.32), 1.4, 3.0, Vector3(0, -0.66, 0.12))
 
 
 ## Version 606 (12-critic review of 598, fix 8: "a 1,000,000 look gets the same arch room,
@@ -2304,6 +1827,27 @@ func _fx_ring(fx: Node3D, at: Vector3, c: Color, from: float, to: float, life: f
 	tw.tween_property(mi.material_override, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
 
 
+## A chip of broken stone about `sz` across (Dec 24 2026: they were plain grey cubes): a ball
+## of twelve points pushed in and out, its faces left flat as split stone is.
+static func _rock_mesh(kind: int, sz: float) -> ArrayMesh:
+	var g := (1.0 + sqrt(5.0)) * 0.5
+	var pts: Array[Vector3] = []
+	for v: Vector3 in [Vector3(-1, g, 0), Vector3(1, g, 0), Vector3(-1, -g, 0), Vector3(1, -g, 0), Vector3(0, -1, g), Vector3(0, 1, g),
+			Vector3(0, -1, -g), Vector3(0, 1, -g), Vector3(g, 0, -1), Vector3(g, 0, 1), Vector3(-g, 0, -1), Vector3(-g, 0, 1)]:
+		var n := pts.size()
+		var far := 0.62 + 0.34 * fmod((n + 1) * (0.618 + 0.13 * kind), 1.0)
+		pts.append(v.normalized() * far * Vector3(1.0, 0.72, 1.2 - 0.15 * kind) * sz * 0.85)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for f: Array in [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+			[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]:
+		for k: int in [0, 2, 1]:
+			st.add_vertex(pts[f[k]])
+	st.generate_normals()
+	return st.commit()
+
+
 ## Stones (or embers) thrown up and out from `at`, tumbling, falling back.
 func _fx_rocks(fx: Node3D, at: Vector3, c: Color, n: int, reach: float, life: float, glow := false) -> void:
 	if not is_instance_valid(fx):
@@ -2312,11 +1856,10 @@ func _fx_rocks(fx: Node3D, at: Vector3, c: Color, n: int, reach: float, life: fl
 	if glow:   # (Dec 22 2026: embers were flat orange boxes; now soft round sparks)
 		m = _fx_glow(c)
 	for i in n:
-		var b := BoxMesh.new()
 		var sz := 0.09 + 0.06 * fmod(i * 0.618, 1.0)
-		b.size = Vector3(sz, sz * 0.8, sz * 1.1)
 		var mi := MeshInstance3D.new()
-		mi.mesh = b
+		if not glow:
+			mi.mesh = _rock_mesh(i % 3, sz)
 		mi.material_override = m
 		if glow:
 			var spark := QuadMesh.new()

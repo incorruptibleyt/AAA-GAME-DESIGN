@@ -143,13 +143,14 @@ const UI_FONT := preload("res://fonts/LilitaOne-Regular.ttf")
 const INK := Color(0.1, 0.05, 0.14)
 ## Button colours by job: [face, dark edge]. green = go, gold = buy and rewards, blue = normal,
 ## purple = looks, slate = quiet choices (later, back to title), red = danger.
+## (Dec 24 2026: calmer enamels; gold is the one bright one, for a screen's main button.)
 const ROLES := {
-	"green": [Color(0.36, 0.76, 0.2), Color(0.1, 0.32, 0.05)],
-	"gold": [Color(1.0, 0.7, 0.12), Color(0.48, 0.24, 0.02)],
-	"blue": [Color(0.22, 0.5, 0.94), Color(0.06, 0.15, 0.42)],
-	"purple": [Color(0.58, 0.32, 0.92), Color(0.22, 0.07, 0.42)],
-	"slate": [Color(0.3, 0.31, 0.43), Color(0.1, 0.1, 0.17)],
-	"red": [Color(0.88, 0.26, 0.2), Color(0.4, 0.06, 0.04)],
+	"green": [Color(0.3, 0.58, 0.18), Color(0.1, 0.32, 0.05)],
+	"gold": [Color(0.94, 0.62, 0.14), Color(0.48, 0.24, 0.02)],
+	"blue": [Color(0.19, 0.34, 0.58), Color(0.06, 0.15, 0.42)],
+	"purple": [Color(0.42, 0.24, 0.66), Color(0.22, 0.07, 0.42)],
+	"slate": [Color(0.24, 0.24, 0.32), Color(0.1, 0.1, 0.17)],
+	"red": [Color(0.72, 0.18, 0.14), Color(0.4, 0.06, 0.04)],
 }
 ## The game's name on the title screen (and in the opening animation, which lands on it), drawn
 ## by tools/store/make_logo.py at twice the size it is shown, glow and edge included.
@@ -1206,55 +1207,16 @@ static func _role_for(text: String, bg: Color, border: Color) -> String:
 static func paint(b: Button, role: String) -> void:
 	var face: Color = ROLES[role][0]
 	var edge: Color = ROLES[role][1]
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = face
-	normal.border_color = edge
-	normal.set_corner_radius_all(18)
-	normal.set_border_width_all(3)
-	normal.border_width_bottom = 9   # the lip under the face, like a thick toy button
-	normal.shadow_color = Color(0, 0, 0, 0.35)
-	normal.shadow_size = 2
-	normal.shadow_offset = Vector2(0, 4)
-	normal.content_margin_left = 14
-	normal.content_margin_right = 14
-	normal.anti_aliasing_size = 1.2
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = face.darkened(0.1)
-	pressed.border_width_bottom = 4
-	pressed.border_width_top = 7   # the face sinks into its lip
-	pressed.shadow_offset = Vector2(0, 1)
-	var off := normal.duplicate() as StyleBoxFlat
-	off.bg_color = face.lerp(Color(0.35, 0.35, 0.4), 0.7)
-	off.border_color = edge.lerp(Color(0.1, 0.1, 0.12), 0.6)
+	var normal := PlateBox.make(face, edge)
+	var pressed := normal.pressed_one()
+	var off := normal.off_one()
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", normal)
 	b.add_theme_stylebox_override("pressed", pressed)
 	b.add_theme_stylebox_override("hover_pressed", pressed)
 	b.add_theme_stylebox_override("disabled", off)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	# A soft shine across the top half of the face.
-	var gloss := b.get_node_or_null("Gloss") as Panel
-	if gloss == null:
-		gloss = Panel.new()
-		gloss.name = "Gloss"
-		gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var g := StyleBoxFlat.new()
-		g.bg_color = Color(1, 1, 1, 0.14)
-		g.corner_radius_top_left = 14
-		g.corner_radius_top_right = 14
-		g.corner_radius_bottom_left = 6
-		g.corner_radius_bottom_right = 6
-		gloss.add_theme_stylebox_override("panel", g)
-		gloss.anchor_right = 1.0
-		gloss.anchor_bottom = 0.42
-		gloss.offset_left = 6
-		gloss.offset_top = 5
-		gloss.offset_right = -6
-		b.add_child(gloss, false, Node.INTERNAL_MODE_FRONT)
-	if not b.has_meta("gloss_hooked"):
-		b.set_meta("gloss_hooked", true)
-		b.button_down.connect(func(): gloss.offset_top = 9)
-		b.button_up.connect(func(): gloss.offset_top = 5)
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # (its plate is drawn far smaller than its picture)
 
 
 ## A quick squash when pressed and a bounce back on release.
@@ -1304,15 +1266,18 @@ static func coin_icon(size: float) -> Control:
 	return p
 
 
-## A shaded gold coin: an ink edge, a darker rim, a raised face with a ring pressed into it
-## and a shine on its upper left.
+## The game's gold coin (Dec 24 2026: a struck coin with the skull on it, as in the chests and on
+## the goals; it was a yellow button with a ring), on an ink edge so it reads on any wall.
+static var _coin_pic: Texture2D
+
 static func draw_coin(c: CanvasItem, centre: Vector2, r: float) -> void:
+	if _coin_pic == null:
+		_coin_pic = load("res://art/ui/prizes/coin.webp")
+	RenderingServer.canvas_item_set_default_texture_filter(c.get_canvas_item(), RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
 	c.draw_circle(centre + Vector2(0, r * 0.12), r, Color(0, 0, 0, 0.35))
 	c.draw_circle(centre, r, INK)
-	c.draw_circle(centre, r * 0.86, Color(0.82, 0.5, 0.06))
-	c.draw_circle(centre + Vector2(0, -r * 0.06), r * 0.72, GOLD)
-	c.draw_arc(centre + Vector2(0, -r * 0.04), r * 0.5, 0.0, TAU, 24, Color(0.85, 0.55, 0.08), maxf(1.0, r * 0.1), true)
-	c.draw_arc(centre, r * 0.62, PI * 1.05, PI * 1.6, 12, Color(1, 1, 0.9, 0.85), maxf(1.0, r * 0.13), true)
+	var h := r * 0.97
+	c.draw_texture_rect(_coin_pic, Rect2(centre - Vector2(h, h), Vector2(h, h) * 2.0), false, Color(1.5, 1.28, 0.9))
 
 
 ## A coin icon with a number next to it.
@@ -4136,7 +4101,7 @@ func _build_modes() -> void:
 	cards.add_child(weekly[0])
 	_mode_weekly_line = weekly[1]
 	_mode_weekly_tag = weekly[2]
-	# (Dec 23 2026) the week's three mugs on its card: won ones bright, the rest a dark shape
+	# (Dec 23 2026) the week's three mugs on its card, the ones won
 	var shelf := HBoxContainer.new()
 	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shelf.add_theme_constant_override("separation", -4)
@@ -4179,7 +4144,7 @@ func _build_modes() -> void:
 	_modes_box.add_child(_modes_tutorial)
 
 
-## A big mode button: a picture (art/ui/pass_<pic>.png), the name, a line about it and a tag.
+## A big mode button: a picture (art/ui/places/mode_<pic>.webp), the name, a line about it and a tag.
 ## Returns [button, line, tag].
 func _mode_card(pic: String, title: String, col: Color, on_press: Callable) -> Array:
 	var b := button("", 20, Color(0.12, 0.1, 0.16, 0.98), Color(col, 0.75))
@@ -4191,23 +4156,27 @@ func _mode_card(pic: String, title: String, col: Color, on_press: Callable) -> A
 		var sb := b.get_theme_stylebox(state) as StyleBoxFlat
 		sb.set_border_width_all(3)
 	b.pressed.connect(on_press)
+	# BUILD 2026-12-20t (Jesse: "Improve anything and everything that looks cheesy"): the picture
+	# was a thin strip of flat shapes over the words; each mode is a sculpted place now that
+	# fills its card, with the game's own heroes or bosses in it (art/ui/places/mode_*.webp),
+	# and the words stand on its dark lower left.
+	var img := PlacePic.new("mode_" + pic, Vector2(0.6, 0.42), 14.0, 1.12)
+	full(img)
+	img.offset_left = 3
+	img.offset_right = -3
+	img.offset_top = 3
+	img.offset_bottom = -7   # (over the button's thick lower edge)
+	b.add_child(img)
 	var m := MarginContainer.new()
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 8)
+		m.add_theme_constant_override("margin_" + side, 14)
 	full(m)
 	b.add_child(m)
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 4)
+	v.alignment = BoxContainer.ALIGNMENT_END
 	m.add_child(v)
-	# Version 608 (review of 598, fix 10: "the Modes banners crop the heroes at the chin and
-	# are plain gradients"): the whole picture, every hero head to toe, standing on a band
-	# painted for the mode: a race's speed lines and finish flag, the day's sun, a curse's fire.
-	var img := ModeArt.new(pic, col)
-	img.custom_minimum_size = Vector2(0, 48)
-	img.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(img)
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 8)
@@ -4265,7 +4234,7 @@ func show_modes(v: bool) -> void:
 	_mode_daily_tag.text = "READY" if Curses.official_open(cfg) else "PLAYED"
 	_mode_weekly_line.text = Weekly.card_line(cfg)
 	for i in _mode_weekly_mugs.size():
-		_mode_weekly_mugs[i].modulate = Color.WHITE if Weekly.mug(cfg) > i else Color(0.16, 0.14, 0.24, 0.85)
+		_mode_weekly_mugs[i].visible = Weekly.mug(cfg) > i
 	_mode_weekly_tag.text = "NEW" if Weekly.tries(cfg) == 0 else ("BEAT IT" if Weekly.cleared(cfg) else "CLEAR IT")
 	if not Game.quick_open(cfg):
 		_mode_weekly_line.text = "The same crypt for everyone all week.\nOpens after your first run."
@@ -4280,7 +4249,7 @@ func show_modes(v: bool) -> void:
 	if Race.unlocked(cfg):
 		var t := Race.trophies(cfg)
 		_mode_race_line.text = "Race a rival through the same crypt.\n%s League  ·  %d trophies" % [str(Race.league(t).name).capitalize(), t]
-		_mode_race_tag.text = "NEW" if Race.stat(cfg, "races") == 0 else ("CLAIM!" if Race.road_ready(cfg) > 0 else "RACE!")
+		_mode_race_tag.text = "NEW" if Race.stat(cfg, "races") == 0 else ("CLAIM!" if Race.road_ready(cfg) > 0 else "RACE")
 	else:
 		_mode_race_line.text = "Race a rival through the same crypt.\nOpens after %d floor 1 wins." % Race.UNLOCK_CLEARS
 		_mode_race_tag.text = "LOCKED"
@@ -4462,7 +4431,7 @@ func _build_today() -> void:
 	col.add_child(inside)
 	inside.add_child(LookShots.prize_rect("coins", 120))
 	inside.add_child(LookShots.prize_rect("drop", 170))
-	_today_chest = button("OPEN THE TODAY CHEST", 24, Color(0.3, 0.2, 0.06, 0.97), GOLD)
+	_today_chest = button("OPEN DAILY CHEST", 24, Color(0.3, 0.2, 0.06, 0.97), GOLD)
 	_today_chest.custom_minimum_size = Vector2(420, 78)
 	_today_chest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_today_chest.pressed.connect(func(): today_chest_pressed.emit())
@@ -4501,7 +4470,7 @@ func refresh_today() -> void:
 	var ready := Today.chest_ready(cfg)
 	var opened := Today.chest_open(cfg)
 	_today_chest.disabled = not ready
-	_today_chest.text = "CHEST OPENED" if opened else "OPEN THE TODAY CHEST"
+	_today_chest.text = "CHEST OPENED" if opened else "OPEN DAILY CHEST"
 	_today_chest_note.text = "All done for today! Three new goals come tomorrow." if opened else \
 		("Inside: %d coins and a Bone Drop" % Today.CHEST_COINS if ready else \
 		"Finish all 3 to open it: %d coins and a Bone Drop" % Today.CHEST_COINS)
@@ -4578,7 +4547,7 @@ func _today_card(g: Dictionary, done: bool, progress: String, k: float) -> Contr
 	return panel
 
 
-## After OPEN THE TODAY CHEST: the screen again, and a banner.
+## After OPEN DAILY CHEST: the screen again, and a banner.
 func today_opened(chest_coins: int) -> void:
 	refresh_today()
 	set_drops(Drops.waiting(Game._load_save()))
@@ -5716,7 +5685,7 @@ func _build_pass() -> void:
 	var pass_title := label("CRYPT PASS", 48, GOLD)
 	pass_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	words.add_child(pass_title)
-	var twice := label("TWICE THE CRYPT", 24, Color(1.0, 0.55, 0.3))
+	var twice := label("FLOORS 6 TO 10", 24, Color(1.0, 0.55, 0.3))
 	twice.autowrap_mode = TextServer.AUTOWRAP_OFF
 	chunky(twice.label_settings)
 	words.add_child(twice)
@@ -6093,7 +6062,7 @@ func _pass_tile(pic: String, title: String) -> Control:
 	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_pass_tile_imgs.append(img)
-	var path := "res://art/ui/pass_%s.png" % pic
+	var path := "res://art/ui/places/pass_%s.webp" % pic   # (Dec 24 2026: real scenes, see tools/blender/menu_art)
 	if ResourceLoader.exists(path):
 		img.texture = load(path)
 		# Version 439 (12-critic review fix 10: "Modes banners crop heads"): the picture is
@@ -10097,6 +10066,19 @@ func _reward_tile(grid: GridContainer, key: String, title: String, bg: Color, fg
 	var b := button("", 22, bg, Color(fg, 0.75))
 	b.custom_minimum_size = Vector2(232, 262)
 	grid.add_child(b)
+	# BUILD 2026-12-20t (Jesse: "Improve anything and everything that looks cheesy"): the tiles
+	# were flat slabs of colour; each prize stands in a niche of the crypt now, lit in its own
+	# colour (RevealStage, as when a new Relic is shown).
+	var niche := RevealStage.new(13.0)
+	full(niche)
+	niche.offset_left = 3
+	niche.offset_right = -3
+	niche.offset_top = 3
+	niche.offset_bottom = -7
+	niche.col = fg
+	niche.rise = 0.5
+	niche.resized.connect(func(): niche.place(Vector2(niche.size.x * 0.5, niche.size.y * 0.36), niche.size.x * 0.46))
+	b.add_child(niche)
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.alignment = BoxContainer.ALIGNMENT_BEGIN   # (every tile's name on the same line)
@@ -10290,7 +10272,7 @@ func refresh_rewards() -> void:
 				if is_instance_valid(fp):
 					fp.texture = t)
 		else:
-			_tile_pic("feats", LookShots.prize_rect("coins", 120))
+			_tile_pic("feats", LookShots.prize_rect("feats", 120))   # (all done: the cup)
 	var ready := BoneRoad.ready_count(cfg)
 	if ready > 0:
 		_rw_road_sub.text = "%d prize%s ready" % [ready, "" if ready == 1 else "s"]
@@ -11991,17 +11973,21 @@ class TileBar extends Control:
 		pips = of
 		queue_redraw()
 	func _draw() -> void:
+		# (Dec 24 2026: an empty bar was black on the new dark walls, and could not be seen)
 		var ink := Color(0.03, 0.02, 0.05, 0.85)
+		var trough := _box(ink, 7)
+		trough.border_color = Color(1, 1, 1, 0.24)
+		trough.set_border_width_all(2)
 		if pips > 0:
 			var w := (size.x - (pips - 1) * 8.0) / pips
 			for i in pips:
 				var r := Rect2(Vector2(i * (w + 8.0), 0), Vector2(w, size.y))
-				draw_style_box(_box(ink, 7), r)
+				draw_style_box(trough, r)
 				if i < lit:
 					draw_style_box(_box(col, 7), r.grow(-3))
 			return
 		var full := Rect2(Vector2.ZERO, size)
-		draw_style_box(_box(ink, 7), full)
+		draw_style_box(trough, full)
 		if edge.a > 0.0:
 			var e := _box(Color(0, 0, 0, 0), 7)
 			e.draw_center = false
@@ -12032,14 +12018,23 @@ class RarityBurst extends Control:
 	var col := Color.WHITE
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# (Dec 24 2026, Jesse: "Improve anything and everything that looks "cheesey"": it was
+	# twelve flat paper rays; now a glow, with light that thins out to nothing on every side.)
 	func _draw() -> void:
 		var c := size * 0.5
 		var r := size.x * 0.5
-		for k in 12:
-			var a := TAU * k / 12.0
-			var w := 0.11
-			var pts := PackedVector2Array([c + Vector2.from_angle(a - w) * r * 0.32, c + Vector2.from_angle(a) * r, c + Vector2.from_angle(a + w) * r * 0.32])
-			draw_colored_polygon(pts, Color(col.lightened(0.4), 0.62 if k % 2 == 0 else 0.34))
+		var soft := U.soft_circle()
+		draw_texture_rect(soft, Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0), false, Color(col.lightened(0.25), 0.75))
+		draw_texture_rect(soft, Rect2(c - Vector2.ONE * r * 0.6, Vector2.ONE * r * 1.2), false, Color(col.lightened(0.7), 0.6))
+		for k in 9:
+			var a := TAU * k / 9.0 + 0.21 * sin(k * 2.3)
+			var far := r * (0.8 + 0.2 * sin(k * 1.7 + 0.6))
+			var w := 0.13 + 0.05 * sin(k * 3.1)
+			var hot := Color(col.lightened(0.6), 0.3 + 0.1 * sin(k * 2.1))
+			var none := Color(hot, 0.0)
+			var tip := c + Vector2.from_angle(a) * far
+			for side: float in [-w, w]:   # (brightest down the ray's middle)
+				draw_polygon(PackedVector2Array([c, tip, c + Vector2.from_angle(a + side) * far * 0.9]), PackedColorArray([hot, none, none]))
 
 
 ## v427: a cut gem in the rarity's colour on a rare or epic card's top corner.
@@ -12063,9 +12058,10 @@ class RarityGem extends Control:
 		draw_colored_polygon(PackedVector2Array([c, rt, bot]), col.darkened(0.3))
 		draw_line(lt + Vector2(r * 0.25, -r * 0.1), top + Vector2(-r * 0.1, r * 0.3), Color(1, 1, 1, 0.8), 3.0)
 		if big:   # a four-point sparkle on the epic gem
-			var s := c + Vector2(r * 0.55, -r * 0.75)
-			for v in [Vector2(1, 0), Vector2(0, 1)]:
-				draw_line(s - v * r * 0.55, s + v * r * 0.55, Color(1, 1, 1, 0.95), 3.0)
+			var s := c + Vector2(r * 0.5, -r * 0.7)
+			draw_texture_rect(U.soft_circle(), Rect2(s - Vector2.ONE * r * 0.7, Vector2.ONE * r * 1.4), false, Color(col.lightened(0.6), 0.8))
+			for v: Vector2 in [Vector2(1, 0), Vector2(0, 1)]:   # (thin points, not a plus sign)
+				draw_colored_polygon(PackedVector2Array([s - v * r * 0.62, s + v.orthogonal() * r * 0.07, s + v * r * 0.62, s - v.orthogonal() * r * 0.07]), Color.WHITE)
 
 
 ## The ornaments on a blessing card's frame, by kind (version 420).
@@ -12772,7 +12768,7 @@ func _show_toast(feat_name: String, look: String) -> void:
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_theme_constant_override("separation", 0)
 		_toast.add_child(v)
-		v.add_child(label("FEAT DONE!", 18, Color(0.5, 0.95, 1.0)))
+		v.add_child(label("FEAT COMPLETE", 18, Color(0.5, 0.95, 1.0)))
 		_toast_name = label("", 32, GOLD)
 		v.add_child(_toast_name)
 		_toast_look = label("", 19, Color(0.9, 0.95, 1.0))
@@ -14388,144 +14384,6 @@ class FightDeck extends TextureRect:
 			var vs := get_viewport().get_visible_rect().size
 			position = Vector2(0, r.position.y - 70.0)
 			size = Vector2(vs.x, vs.y - position.y)
-
-
-## Version 608 (review of 598, fix 10): a Modes card's picture band. The mode's picture
-## whole (heroes head to toe), its edges melting into a band painted for the mode: Crypt
-## Race's speed streaks and chequered finish, the Daily Crypt's turning sun rays and
-## dial, the Curses' flames along the floor and skulls in the dark either side.
-class ModeArt extends Control:
-	var kind := ""
-	var col := Color.WHITE
-	var _t := 0.0
-	static var _fade: Shader
-
-	func _init(k: String, c: Color) -> void:
-		kind = k
-		col = c
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		clip_contents = true
-		var path := "res://art/ui/pass_%s.png" % ({"weekly": "floors", "rush": "boss_tyrant"}.get(k, k))
-		if ResourceLoader.exists(path):
-			if _fade == null:
-				_fade = Shader.new()
-				_fade.code = "shader_type canvas_item;\nvoid fragment() {\n\tvec4 c = texture(TEXTURE, UV);\n\tfloat e = smoothstep(0.0, 0.2, UV.x) * smoothstep(1.0, 0.8, UV.x) * smoothstep(0.0, 0.06, UV.y) * smoothstep(1.0, 0.9, UV.y);\n\tCOLOR = vec4(c.rgb, c.a * e);\n}\n"
-			var pic := TextureRect.new()
-			pic.texture = load(path)
-			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			# (the picture's dark top and bottom run past the band, so the heroes stand
-			# bigger in it, still head to toe)
-			pic.offset_top = -12
-			pic.offset_bottom = 16
-			var m := ShaderMaterial.new()
-			m.shader = _fade
-			pic.material = m
-			add_child(pic)
-		visibility_changed.connect(func(): set_process(is_visible_in_tree()))
-
-	func _ready() -> void:
-		set_process(is_visible_in_tree())
-
-	func _process(delta: float) -> void:
-		_t += delta
-		queue_redraw()
-
-	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		if r.size.x < 2.0 or r.size.y < 2.0:
-			return
-		var c := r.size * 0.5
-		var h := r.size.y
-		# the ground: the card's dark, warmed by the mode's colour toward the middle
-		draw_rect(r, Color(col.darkened(0.88), 1.0))
-		for i in 6:
-			var k := float(6 - i) / 6.0
-			draw_circle(c + Vector2(0, h * 0.1), h * (0.5 + 1.1 * k), Color(col.darkened(0.55), 0.05 + 0.03 * (1.0 - k)))
-		match kind:
-			"race":
-				# speed streaks racing left, either side of the runners
-				for i in 14:
-					var y := h * (0.12 + 0.76 * fmod(i * 0.618, 1.0))
-					var ln := r.size.x * (0.08 + 0.1 * fmod(i * 0.37, 1.0))
-					var x := fmod(r.size.x * fmod(i * 0.41, 1.0) - _t * (160.0 + 60.0 * fmod(i * 0.29, 1.0)), r.size.x + ln)
-					if x < 0.0:
-						x += r.size.x + ln
-					draw_line(Vector2(x - ln, y), Vector2(x, y), Color(col.lightened(0.2), 0.12 + 0.14 * fmod(i * 0.53, 1.0)), 2.0 + 2.0 * fmod(i * 0.7, 1.0), true)
-				# a chequered finish flag down the right-hand side, a start line on the left
-				var sq := maxf(h / 9.0, 8.0)
-				for row in int(ceil(h / sq)):
-					for cc in 2:
-						if (row + cc) % 2 == 0:
-							draw_rect(Rect2(r.size.x - sq * (2 - cc) - 10.0, row * sq, sq, sq), Color(0.9, 0.95, 1.0, 0.3))
-				draw_line(Vector2(14, 0), Vector2(14, h), Color(col, 0.35), 4.0)
-			"daily":
-				# the day's sun: long rays turning slowly behind the heroes, a dial ring
-				var sc := c + Vector2(0, h * 0.18)
-				for i in 16:
-					var a := TAU * i / 16.0 + _t * 0.12
-					var w := 0.07
-					var pts := PackedVector2Array([sc, sc + Vector2(cos(a - w), sin(a - w)) * r.size.x, sc + Vector2(cos(a + w), sin(a + w)) * r.size.x])
-					draw_colored_polygon(pts, Color(col.lightened(0.1), 0.07 if i % 2 == 0 else 0.035))
-				for ring in 2:
-					draw_arc(sc, h * (0.72 + 0.32 * ring), PI, TAU, 48, Color(col, 0.22 - 0.08 * ring), 3.0, true)
-				# the week's seven days as pips along the floor, today's lit
-				var today: int = int(Time.get_date_dict_from_system().weekday)
-				for d in 7:
-					var px := r.size.x * (0.06 + 0.035 * d)
-					draw_circle(Vector2(px, h * 0.86), 4.5, Color(col, 0.95) if d == today else Color(col, 0.25))
-					draw_circle(Vector2(r.size.x - px, h * 0.86), 4.5, Color(col, 0.95) if 6 - d == today else Color(col, 0.25))
-			"rush":
-				# a row of boss skulls marching along the floor, embers rising behind them
-				for i in 12:
-					var ex := r.size.x * fmod(i * 0.37 + 0.05, 1.0)
-					var ey := h - fmod(_t * (30.0 + 9.0 * (i % 4)) + i * 17.0, h)
-					draw_circle(Vector2(ex, ey), 2.0 + (i % 3), Color(1.0, 0.55, 0.2, 0.35))
-				for side in 2:
-					for j in 3:
-						var sx := r.size.x * (0.07 + 0.075 * j) if side == 0 else r.size.x * (0.93 - 0.075 * j)
-						var sy := h * 0.8
-						var sr := h * 0.09
-						draw_circle(Vector2(sx, sy), sr, Color(col, 0.35))
-						draw_rect(Rect2(sx - sr * 0.55, sy + sr * 0.55, sr * 1.1, sr * 0.5), Color(col, 0.35))
-						for ex2 in [-1.0, 1.0]:
-							draw_circle(Vector2(sx + ex2 * sr * 0.38, sy), sr * 0.24, Color(0.1, 0.05, 0.02, 0.8))
-			"weekly":
-				# a podium either side (the week's ranking) and the week's seven days along
-				# the floor, the days gone by lit
-				var wd := Curses.weekday()
-				for d in 7:
-					var px := r.size.x * (0.5 + 0.045 * (d - 3))
-					draw_circle(Vector2(px, h * 0.9), 4.0, Color(col, 0.95) if d <= wd else Color(col, 0.22))
-				for side in 2:
-					for j in 3:
-						var bh: float = h * [0.42, 0.3, 0.2][j]
-						var bw := r.size.x * 0.045
-						var bx := r.size.x * (0.03 + 0.05 * j) if side == 0 else r.size.x * (0.97 - 0.05 * j) - bw
-						draw_rect(Rect2(bx, h - bh, bw, bh), Color(col, 0.28 - 0.06 * j))
-						draw_rect(Rect2(bx, h - bh, bw, 3.0), Color(col.lightened(0.3), 0.6 - 0.12 * j))
-			"curses":
-				# fire along the floor, flickering, and dim skulls watching from either side
-				for i in 22:
-					var x := r.size.x * (i + 0.5) / 22.0
-					var fl := 0.5 + 0.5 * sin(_t * (5.0 + fmod(i * 1.3, 3.0)) + i * 1.7)
-					var tall := h * (0.16 + 0.16 * fmod(i * 0.61, 1.0) + 0.06 * fl)
-					var w := r.size.x / 22.0 * 0.75
-					draw_colored_polygon(PackedVector2Array([Vector2(x - w, h), Vector2(x + 0.25 * w * sin(_t * 3.0 + i), h - tall), Vector2(x + w, h)]), Color(1.0, 0.3 + 0.25 * fl, 0.15, 0.32))
-					draw_colored_polygon(PackedVector2Array([Vector2(x - w * 0.5, h), Vector2(x, h - tall * 0.55), Vector2(x + w * 0.5, h)]), Color(1.0, 0.75, 0.3, 0.3))
-				for side in 2:
-					for j in 2:
-						var sx := r.size.x * (0.09 + 0.1 * j) if side == 0 else r.size.x * (0.91 - 0.1 * j)
-						var sy := h * (0.34 + 0.2 * j)
-						var sr := h * (0.11 - 0.025 * j)
-						var a := 0.2 + 0.1 * sin(_t * 1.5 + side + j)
-						draw_circle(Vector2(sx, sy), sr, Color(col.darkened(0.3), a))
-						draw_rect(Rect2(sx - sr * 0.55, sy + sr * 0.6, sr * 1.1, sr * 0.55), Color(col.darkened(0.3), a))
-						for ex in [-1.0, 1.0]:
-							draw_circle(Vector2(sx + ex * sr * 0.38, sy + sr * 0.05), sr * 0.24, Color(1.0, 0.8, 0.3, a * 1.6))
-
 
 
 ## Version 693: the Daily hero line ("Knight · 3 floors · score x1.3") breaks before the

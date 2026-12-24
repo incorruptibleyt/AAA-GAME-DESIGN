@@ -9,7 +9,7 @@ signal chosen(go: bool)     # the big button (true), or LATER
 const TAP_AFTER := 1.5      # seconds before a tap counts (a thumb already on its way to TRY AGAIN)
 const BURST := 0.85
 
-var _rays: FormReveal.Rays
+var _rays: RevealStage
 var _sparks: FormReveal.Sparks
 var _pic: TextureRect
 var _stamp: Label
@@ -33,8 +33,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	_rays = FormReveal.Rays.new()
-	_rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rays = RevealStage.new()
 	add_child(_rays)
 	_pic = TextureRect.new()
 	_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -144,8 +143,7 @@ func _lay() -> void:
 		fs -= 2
 	_name.label_settings.font_size = fs
 	var mid := _pic.position + _pic.size * 0.5
-	_rays.position = mid
-	_rays.reach = size.length() * 0.75
+	_rays.place(mid, p * 0.5)
 	_sparks.position = mid
 
 
@@ -155,7 +153,7 @@ func _play() -> void:
 	for c: CanvasItem in [_stamp, _name, _text, _strip, _go, _later, _note]:
 		c.modulate = Color(1, 1, 1, 0)
 	_rays.modulate = Color(1, 1, 1, 0)
-	_rays.scale = Vector2.ONE * 0.4
+	_rays.rise = 0.0
 	_sparks.t = -1.0
 	_pic.modulate = Color(0.02, 0.01, 0.03, 0.0)
 	_pic.scale = Vector2.ONE * 0.7
@@ -164,7 +162,8 @@ func _play() -> void:
 	_tw.set_ignore_time_scale(true)
 	_tw.set_parallel()
 	_tw.tween_property(_pic, "modulate:a", 1.0, 0.2)
-	_tw.tween_property(_rays, "modulate:a", 0.55, BURST)
+	_tw.tween_property(_rays, "modulate:a", 1.0, 0.3)
+	_tw.tween_property(_rays, "rise", 0.22, BURST)
 	_tw.tween_property(_pic, "scale", Vector2.ONE * 0.86, BURST).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_tw.tween_callback(func():
 		_pic.modulate = Color.WHITE
@@ -175,8 +174,7 @@ func _play() -> void:
 		Game.buzz(60)).set_delay(BURST)
 	_tw.tween_property(_white, "color:a", 0.0, 0.26).from(0.75 * Game.flash_scale).set_delay(BURST)
 	_tw.tween_property(_pic, "scale", Vector2.ONE, 0.34).from(Vector2.ONE * 1.35).set_delay(BURST).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_tw.tween_property(_rays, "scale", Vector2.ONE, 0.3).set_delay(BURST).set_ease(Tween.EASE_OUT)
-	_tw.tween_property(_rays, "modulate:a", 1.0, 0.2).set_delay(BURST)
+	_tw.tween_property(_rays, "rise", 1.0, 0.4).from(0.22).set_delay(BURST).set_ease(Tween.EASE_OUT)
 	_name.pivot_offset = Vector2(_words_size.x * 0.5, 34)
 	_name.scale = Vector2.ONE * 1.6
 	_tw.tween_property(_stamp, "modulate:a", 1.0, 0.12).set_delay(BURST + 0.1)
@@ -193,7 +191,6 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_age += delta
-	_rays.rotation += delta * 0.16
 	if _age < BURST:   # the shape shakes harder and harder
 		var k := _age / BURST
 		_pic.rotation = sin(_age * 46.0) * 0.07 * k * k
