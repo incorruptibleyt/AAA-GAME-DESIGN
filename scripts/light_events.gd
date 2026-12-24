@@ -225,3 +225,34 @@ static func claim(cfg: ConfigFile, e: Dictionary, i: int) -> Dictionary:
 			var lk: Array = e.look
 			cfg.set_value(Drops.LOOK_SECTION, "%s/%s" % [str(lk[0]), str(lk[1])], true)
 			return {"kind": "look", "look": lk, "coins": 0}
+
+
+## Build 968: a light event that is over pays what was reached and never claimed, like the big
+## events (Events.settle). Before, a player who filled the road on its last evening and came
+## back the next morning lost the look at its end. On Google's word only, or well after the
+## end. {} if nothing was left; else {name, coins, prizes, look} (coins for the caller to add).
+static func settle(cfg: ConfigFile) -> Dictionary:
+	if forced >= 0 or not cfg.has_section(SECTION):
+		return {}
+	for k: String in cfg.get_section_keys(SECTION):
+		if not k.ends_with("_rooms"):
+			continue
+		var n := k.get_slice("_", 0).to_int()
+		var over := _day_of(n) - DAYS   # days since its last one (0: the day after)
+		if over < 0 or (not TrustClock.confirmed and over < TrustClock.SETTLE_OFFLINE_DAYS):
+			continue
+		var e := get_n(n)
+		var coins := 0
+		var prizes := 0
+		var look := ""
+		for i in STEPS.size():
+			var got := claim(cfg, e, i)
+			if got.is_empty():
+				continue
+			prizes += 1
+			coins += int(got.get("coins", 0))
+			if str(got.kind) == "look":
+				look = look_label(cfg, e)
+		if prizes > 0:
+			return {"name": title(e), "coins": coins, "prizes": prizes, "look": look}
+	return {}

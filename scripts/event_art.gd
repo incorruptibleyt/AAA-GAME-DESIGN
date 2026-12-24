@@ -556,23 +556,59 @@ class Banner extends Button:
 	## under it down to 11) before they are ever cut.
 	var _chip := false
 
+	## Build 968: "HUNTER'S WE..." with no days under it (and LANTERN NIGHT the same): a name too
+	## long for one line stands on two, and the line under it has a shorter wording to fall
+	## back on ("7 days left" for "Ends in 7 days") before it is left out.
+	var _full := ""
+	var _line := ""
+
 	func _fit_chip() -> void:
-		if not _chip:
+		if not _chip or _name.label_settings == null or _sub.label_settings == null:
 			return
-		for pair in [[_name, 18, 12], [_sub, 14, 11]]:
-			var l: Label = pair[0]
-			if l.label_settings == null:
-				continue
-			var f: Font = l.label_settings.font if l.label_settings.font else ThemeDB.fallback_font
-			var w := l.size.x - 2.0 * l.label_settings.outline_size
-			var fs: int = pair[1]
-			while fs > int(pair[2]) and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
-				fs -= 1
-			l.label_settings.font_size = fs
-			# (19zs: with a million coins the row has no room for the line under the name)
-			if l == _sub:
-				_sub.visible = f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w + 2.0
-				_name.position.y = 9.0 if _sub.visible else 21.0
+		var w := _name.size.x - 2.0 * _name.label_settings.outline_size
+		var one := _chip_font(_name, _full, 18, 12, w)
+		var two := one == 0 and " " in _full
+		if two:
+			var words := _full.split(" ")
+			var longest := ""
+			for t: String in words:
+				longest = t if t.length() > longest.length() else longest
+			_name.text = "\n".join(words)
+			_name.label_settings.font_size = maxi(_chip_font(_name, longest, 14, 10, w), 10)
+			_name.label_settings.line_spacing = -5.0
+		else:
+			_name.text = _full
+			_name.label_settings.font_size = one if one > 0 else maxi(_chip_font(_name, _full, 11, 9, w), 9)
+		w = _sub.size.x - 2.0 * _sub.label_settings.outline_size + 2.0
+		var fs := 0
+		for t: String in [_line, _short_line(_line)]:
+			_sub.text = t
+			fs = _chip_font(_sub, t, 12 if two else 14, 11, w)
+			if fs > 0:
+				break
+		_sub.visible = fs > 0   # (19zs: with a million coins the row may have no room for it)
+		_sub.label_settings.font_size = maxi(fs, 11)
+		# (the words stand round these heights in the chip's 66 px, clear of the tag on its corner)
+		var name_mid := 35.0
+		if _sub.visible:
+			name_mid = 26.0 if two else 23.0
+		_name.size.y = _name.get_minimum_size().y
+		_name.position.y = name_mid - _name.size.y * 0.5
+		_sub.size.y = _sub.get_minimum_size().y
+		_sub.position.y = (51.0 if two else 46.0) - _sub.size.y * 0.5
+
+	## The biggest size from `big` down to `least` at which `t` fits `w`, or 0.
+	func _chip_font(l: Label, t: String, big: int, least: int, w: float) -> int:
+		var f: Font = l.label_settings.font if l.label_settings.font else ThemeDB.fallback_font
+		for fs in range(big, least - 1, -1):
+			if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w:
+				return fs
+		return 0
+
+	static func _short_line(t: String) -> String:
+		if t.begins_with("Ends in "):
+			return t.trim_prefix("Ends in ") + " left"
+		return t.replace("Begins in ", "In ")
 
 	## `sub`: the line under the name ("Ends in 6d 4h"); `badge`: a gold tag ("CLAIM!", "2X").
 	## Round-6 fix 6: the chip of a light event (its colour, one of its rules' pictures in
@@ -601,6 +637,8 @@ class Banner extends Button:
 		queue_redraw()
 
 	func set_info(title: String, sub: String, badge: String, eclipse: bool) -> void:
+		_full = title
+		_line = sub
 		_name.text = title
 		_sub.text = sub
 		_badge.text = badge

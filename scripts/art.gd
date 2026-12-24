@@ -27,7 +27,10 @@ const ALIASES := {
 }
 
 ## Folders of sculpts that load by path, never by name (see _scan).
-const SCULPT_DIRS := ["res://art/original/foes", "res://art/original/king", "res://art/original/heroes", "res://art/original/tavern"]
+## (Dec 24: the Bone Drop's casket, art/original/lantern/chest.glb, had taken the KayKit chest's
+## name since build 964: every Treasure Room's chest stood there white and unpainted.)
+const SCULPT_DIRS := ["res://art/original/foes", "res://art/original/king", "res://art/original/heroes", "res://art/original/tavern",
+	"res://art/original/lantern", "res://art/original/armor", "res://art/original/forms", "res://art/original/relics"]
 
 static var _index := {}       # lower-case file name (no extension) -> res path
 static var _scanned := false

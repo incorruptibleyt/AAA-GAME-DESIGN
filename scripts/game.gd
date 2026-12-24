@@ -118,7 +118,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20w"
+const BUILD := "2026-12-20x"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8893,6 +8893,7 @@ func _room_cleared() -> void:
 	get_tree().paused = true
 	hud.clear_banner()
 	hud.show_cards(_choices, rerolls if step >= 3 else 0, step >= 2, lv_line, _taken)
+	DoorHall.fetch()   # (what stands behind the two doors that come next)
 	if _warm_second and not _win_warmed:
 		_win_warmed = true
 		add_child(WinWarm.new())   # (the first win's chest and hero, prepared behind the cards)
@@ -9013,7 +9014,7 @@ func _after_pick() -> void:
 		# far wall and down the passage, to the doors (_dolly_blend); the words come up as it
 		# lands. Before a boss the hall is the boss's own (DoorHall._boss).
 		var from := _camera.global_transform
-		var hall := DoorHall.open(Room.current, shown.map(func(d): return d.color), _doors.map(func(d): return str(d.get("kind", ""))),
+		var hall := DoorHall.open(Room.current, shown.map(func(d): return d.color), _doors.map(func(d): return str(d.get("kind", "")) + (":" + str(d.family) if str(d.get("family", "")) != "" else "")),
 			boss_kind() if boss_next else "")
 		if hall != null:
 			_dolly_from = from
@@ -10116,6 +10117,9 @@ func _maybe_event_splash(force := false) -> void:
 func _settle_events() -> bool:
 	var cfg := _load_save()
 	var r := Events.settle(cfg)
+	var small := r.is_empty()
+	if small:
+		r = LightEvents.settle(cfg)   # (build 968: a one-week event's prizes left unclaimed)
 	if r.is_empty():
 		return false
 	coins += int(r.coins)
@@ -10128,11 +10132,13 @@ func _settle_events() -> bool:
 	var parts := []
 	if int(r.prizes) > 0:
 		parts.append("%d road prize%s" % [r.prizes, "" if int(r.prizes) == 1 else "s"])
-	if int(r.caskets) > 0:
+	if small and str(r.look) != "":
+		parts[0] = "the " + str(r.look) if int(r.prizes) == 1 else "%s, the %s among them" % [parts[0], str(r.look)]
+	if not small and int(r.caskets) > 0:
 		parts.append("%d %s" % [r.caskets, r.casket if int(r.caskets) == 1 else r.casket_n])
 	# (build 966: "The Frostfall is over. Unclaimed 21 road prizes: +675 coins" said nothing of the
 	# looks and Bone Drops among them)
-	hud.menu_note("%s\nPaid out to you: %s%s" % [str(r.over), " and ".join(parts), " (+%s coins)" % Hud.thousands(int(r.coins)) if int(r.coins) > 0 else ""], 6.0, 1.2)
+	hud.menu_note("%s\nPaid out to you: %s%s" % ["%s is over." % str(r.name) if small else str(r.over), " and ".join(parts), " (+%s coins)" % Hud.thousands(int(r.coins)) if int(r.coins) > 0 else ""], 6.0, 1.2)
 	hud.set_drops(Drops.waiting(_load_save()))
 	return true
 

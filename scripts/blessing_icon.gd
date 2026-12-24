@@ -169,6 +169,7 @@ func _draw() -> void:
 		"lantern_keeper": EventArt.draw_lantern(self, _v(Vector2(0, -1)), 40.0 * _k, 0.8)
 		"new_year_fire": _rockets()
 		"door_shrine": _shrine()
+		"door_curse": _skull()
 		"door_champion": _crown()
 		"door_dark": _lantern()
 		"door_traps": _spike_row()

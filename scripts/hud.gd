@@ -392,7 +392,7 @@ var _coins_quiet := 0.0
 var _chain_slide := 1.0   # (v614: no longer used; the chain stays in its slot)
 var _coins_fit := ""
 var _wave_quiet := 0.0
-var _coins_last := ""   # v392: 200 -> 216, the score on one line
+var _coins_last := 0   # v392: 200 -> 216, the score on one line
 var _chain_label: Label
 var _chain_pop := 0.0
 var _spine: ChainSpine
@@ -2811,7 +2811,19 @@ func _build_doors() -> void:
 	_doors_box.add_child(col)
 	_doors_title = label("CHOOSE YOUR DOOR", 40, Color(1, 0.85, 0.55))
 	col.add_child(_doors_title)
-	_doors_next = label("", 18, Color(0.86, 0.86, 0.93))
+	# (Dec 24: grey words lying on the skulls and stones of the wall; a dark plate of its own now)
+	_doors_next = label("", 18, Color(0.95, 0.94, 0.98))
+	_doors_next.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_doors_next.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_doors_next.label_settings.outline_size = 0
+	var nsb := StyleBoxFlat.new()
+	nsb.bg_color = Color(0.03, 0.02, 0.06, 0.86)
+	nsb.set_corner_radius_all(10)
+	nsb.content_margin_left = 14
+	nsb.content_margin_right = 14
+	nsb.content_margin_top = 2
+	nsb.content_margin_bottom = 3
+	_doors_next.add_theme_stylebox_override("normal", nsb)
 	col.add_child(_doors_next)
 	_doors_clock = label("", 20, Color(1.0, 0.62, 0.62))
 	chunky(_doors_clock.label_settings)
@@ -2936,7 +2948,7 @@ func show_doors(doors: Array, boss_next := false, dolly := false) -> void:
 	_doors_shade.visible = hall
 	_doors_shade.offset_bottom = maxf(rects[0].position.y - 10.0, 160.0)
 	# The title sits over the stone above the doorways.
-	_doors_head.offset_top = maxf(rects[0].position.y - (150.0 if hall else 130.0), _safe.offset_top + 54.0)
+	_doors_head.offset_top = maxf(rects[0].position.y - (178.0 if hall else 130.0), _safe.offset_top + 54.0)   # (Dec 24: was 150, the line lay over the skulls on the frames)
 	for i in _door_buttons.size():
 		var b := _door_buttons[i]
 		b.visible = i < doors.size()
@@ -7593,8 +7605,9 @@ func _process(delta: float) -> void:
 	if _coins_box:
 		_coins_box.position = Vector2(64, 54)
 		# (v527: shown for QUIET_AFTER s when the count changes, then gone; "0" sat there all fight)
-		if _coin_label.text != _coins_last:
-			_coins_last = _coin_label.text
+		# (Dec 24: by the count, not its words, which stay "1.23M" for thousands of coins)
+		if _coin_target - _coins_flying != _coins_last:
+			_coins_last = _coin_target - _coins_flying
 			_coins_quiet = 0.0
 		_coins_quiet += delta
 		# (production lookover, Dec 8: the coin count, drawn over overlays, sat on the
@@ -7606,7 +7619,10 @@ func _process(delta: float) -> void:
 			_coins_fit = _coin_label.text
 			var cf: Font = _coin_label.label_settings.font if _coin_label.label_settings.font else ThemeDB.fallback_font
 			var cw: float = cf.get_string_size(_coins_fit, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-			_coin_label.label_settings.font_size = clampi(floori(24.0 * minf(1.0, 58.0 / maxf(cw, 1.0))), 15, 24)
+			var cfs := clampi(floori(24.0 * minf(1.0, 58.0 / maxf(cw, 1.0))), 14, 24)
+			_coin_label.label_settings.font_size = cfs
+			# (Dec 24: "109,076" touched the chain's plate: a small count sits closer to its coin)
+			(_coin_label.get_parent() as HBoxContainer).add_theme_constant_override("separation", 8 if cfs > 17 else 3)
 		_coins_box.modulate.a = move_toward(_coins_box.modulate.a, coins_want, delta * (4.0 if coins_want > 0.0 else 2.0))
 		if _omen_box.visible:
 			_coins_box.modulate.a = 0.0
@@ -8488,6 +8504,15 @@ func _tip_up_goal() -> float:
 ## A tip is showing, or waiting to show.
 func tip_busy() -> bool:
 	return _tip_time > 0.0 or _tip_delay > 0.0
+
+
+## A count for a narrow place (the coins in a fight): whole up to 999,999, then "1.23M".
+static func short_count(n: int) -> String:
+	if absi(n) < 1000000:
+		return thousands(n)
+	var m := absi(n) / 1000000.0
+	var t := "%.2f" % (floorf(m * 100.0) / 100.0) if m < 10.0 else ("%.1f" % (floorf(m * 10.0) / 10.0) if m < 100.0 else str(int(m)))
+	return ("-" if n < 0 else "") + t + "M"
 
 
 ## 12345 -> "12,345"
@@ -10712,7 +10737,7 @@ func title_hero_space() -> Rect2:
 
 func set_coins(n: int) -> void:
 	_coin_target = n
-	_coin_label.text = Hud.thousands(n - _coins_flying)
+	_coin_label.text = Hud.short_count(n - _coins_flying)
 	_title_coins.text = Hud.thousands(n)
 
 
@@ -10730,7 +10755,7 @@ func fly_coin(world_pos: Vector3, value: int, held := false) -> void:
 	if cam == null or not visible or _flights >= MAX_FLIGHTS or cam.is_position_behind(world_pos):
 		if held:
 			_coins_flying = maxi(0, _coins_flying - value)
-			_coin_label.text = Hud.thousands(_coin_target - _coins_flying)
+			_coin_label.text = Hud.short_count(_coin_target - _coins_flying)
 		return
 	var from := cam.unproject_position(world_pos)
 	var to: Vector2 = (_coin_label.get_parent() as Control).get_global_rect().position + Vector2(11, 14)
@@ -10757,7 +10782,7 @@ func fly_coin(world_pos: Vector3, value: int, held := false) -> void:
 		dot.queue_free()
 		_flights -= 1
 		_coins_flying = maxi(0, _coins_flying - value)
-		_coin_label.text = Hud.thousands(_coin_target - _coins_flying)
+		_coin_label.text = Hud.short_count(_coin_target - _coins_flying)
 		_bump_coins())
 
 
@@ -10766,13 +10791,13 @@ func fly_coin(world_pos: Vector3, value: int, held := false) -> void:
 ## they fly out of it (fly_coin with `held`).
 func hold_coins(n: int) -> void:
 	_coins_flying += maxi(0, n)
-	_coin_label.text = Hud.thousands(_coin_target - _coins_flying)
+	_coin_label.text = Hud.short_count(_coin_target - _coins_flying)
 
 
 ## Any coins still held show at once (the end screen covers the counter anyway).
 func release_coins() -> void:
 	_coins_flying = 0
-	_coin_label.text = Hud.thousands(_coin_target)
+	_coin_label.text = Hud.short_count(_coin_target)
 
 
 ## Where the boss chest's bone tally goes: under the coin counter (under the Moon Shards in

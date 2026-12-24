@@ -85,7 +85,7 @@ static func describe(door: Dictionary, rerolls := -1) -> Dictionary:
 				"color": Color(1.0, 0.5, 0.38), "icon": "door_traps", "family": "flame"}
 		"cursed":
 			return {"title": "Cursed Door", "text": "%s\n+%d%% coins" % [omen_text(str(door.get("omen", "blades"))), roundi(CURSED_COINS * 100)],
-				"color": Color(0.85, 0.5, 1.0), "icon": "greed", "family": "bolt"}
+				"color": Color(0.85, 0.5, 1.0), "icon": "door_curse", "family": "bolt"}   # (the Treasure Room's coins before)
 	return {}
 
 

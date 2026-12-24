@@ -2994,12 +2994,17 @@ void vertex() {
 	VERTEX.x *= 1.0 - k * 0.5;
 }
 void fragment() {
+	// (Dec 24: it was a still kite, pointed at its foot, that hung over every torch and bowl.
+	// Now a round foot sitting on what burns, and tongues that lick up and sway.)
 	float t = 1.0 - UV.y;
-	float x = abs(UV.x * 2.0 - 1.0);
-	float w = 0.85 * (1.0 - t) * smoothstep(0.0, 0.3, t) + 0.03;
-	float inside = (1.0 - smoothstep(w * 0.45, w, x)) * smoothstep(0.0, 0.12, t);
-	ALBEDO = mix(hot.rgb, cool.rgb, smoothstep(0.1, 0.8, t)) * (1.2 - t * 0.5);
-	ALPHA = inside;   // (v230) only the flame itself counts, so a see-through picture gets no black box
+	float x = UV.x * 2.0 - 1.0 + sin(t * 5.0 - TIME * 7.0 + seed) * 0.2 * t * t;
+	float w = 0.74 * sqrt(clamp(t * 5.0, 0.0, 1.0)) * pow(max(1.0 - t, 0.0), 0.85);
+	w *= 1.0 + sin(t * 13.0 - TIME * 11.0 + seed * 2.3 + sign(x) * 1.3) * 0.2 * t;
+	w += 0.01;
+	float e = abs(x) / w;
+	float core = (1.0 - smoothstep(0.1, 0.75, e)) * (1.0 - smoothstep(0.25, 0.75, t));
+	ALBEDO = mix(cool.rgb, hot.rgb, clamp(core + (1.0 - t) * 0.35, 0.0, 1.0)) * (0.95 + core * 0.35);
+	ALPHA = (1.0 - smoothstep(0.62, 1.0, e)) * smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.8, 1.0, t) * 0.6);   // (v230) only the flame itself counts, so a see-through picture gets no black box
 }
 """
 		_flame_mat = ShaderMaterial.new()

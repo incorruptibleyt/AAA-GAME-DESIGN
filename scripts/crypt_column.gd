@@ -54,7 +54,7 @@ static func add(anchor: Node3D, kind: String) -> void:
 				var c := U.cylinder(anchor, 0.045, tall, U.mat(Color(0.94, 0.9, 0.78), 0.7), at)
 				c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if not low:
-					Fx.flame(anchor, Vector2(0.14, 0.22), at + Vector3(0, tall + 0.08, 0))
+					Fx.flame(anchor, Vector2(0.14, 0.22), at + Vector3(0, tall + 0.02, 0))
 		"brazier":
 			var bowl := U.cylinder(anchor, 0.3, 0.12, U.mat(Color(0.18, 0.15, 0.14), 0.5), Vector3(0, H, 0))
 			bowl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -630,12 +630,23 @@ static func _join_meshes(parts: Array) -> ArrayMesh:
 
 
 func _collect_meshes(n: Node) -> void:
-	if n is GeometryInstance3D and not n.has_meta("fx"):   # not glow quads: the hit flash made them white squares
+	if _glow_card(n):
+		pass   # (Dec 24: the Cinder Skeleton's head fire, the Rootbinder's bud and the Mummy's scarab glow flashed as grey squares on every hit)
+	elif n is GeometryInstance3D and not n.has_meta("fx"):   # not glow quads: the hit flash made them white squares
 		_meshes.append(n)
 	elif n is GeometryInstance3D and n.has_meta("mark"):
 		_marked.append(n)
 	for c in n.get_children():
 		_collect_meshes(c)
+
+
+## A flat see-through picture (a flame, a soft glow): anything laid over its whole square, such
+## as the white hit flash, shows as a grey box round it.
+static func _glow_card(n: Node) -> bool:
+	if not (n is MeshInstance3D and (n.mesh is QuadMesh or n.mesh is PlaneMesh)):
+		return false
+	var mat: Material = n.material_override if n.material_override else n.mesh.surface_get_material(0)
+	return mat is ShaderMaterial or (mat is BaseMaterial3D and mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
 
 
 # ---------------------------------------------------------------- API

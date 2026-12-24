@@ -29,7 +29,7 @@ var _lights: Array[OmniLight3D] = []
 var _press: Array[float] = [0.0, 0.0]
 var _press_to: Array[float] = [0.0, 0.0]
 var _age := 0.0
-var _orbs: Array[Node3D] = []
+var _turning: Array[Node3D] = []   # what turns slowly over its plinth behind a door
 var _inner: Array[OmniLight3D] = []
 ## Version 506: how deep each door's passage runs back.
 const CORRIDOR := 5.0
@@ -146,7 +146,7 @@ func _build(colors: Array) -> void:
 	U.box(bowl, Vector3(0.16, 0.16, 0.7), iron, Vector3(0, 0.0, 0.3))
 	U.cylinder(bowl, 0.34, 0.2, iron, Vector3(0, 0.02, 0.62))
 	U.cylinder(bowl, 0.26, 0.06, U.mat(Color(1.0, 0.55, 0.15), 1.0, 3.0), Vector3(0, 0.2, 0.62))
-	Fx.flame(bowl, Vector2(0.75, 1.15), Vector3(0, 0.72, 0.62))
+	Fx.flame(bowl, Vector2(0.8, 1.25), Vector3(0, 0.24, 0.62))   # (Dec 24: it hung half a metre over its bowl)
 	var fl := Flicker.new()
 	fl.light_color = look.torch
 	fl.omni_range = 8.0
@@ -206,7 +206,7 @@ func _dress_floor(look: Dictionary, trim: Material) -> void:
 			var at: Vector3 = base + (c[0] as Vector3)
 			var ht: float = c[1]
 			U.cylinder(self, 0.07, ht, wax, at)
-			Fx.flame(self, Vector2(0.13, 0.24), at + Vector3(0, ht + 0.1, 0), false, false)
+			Fx.flame(self, Vector2(0.14, 0.26), at + Vector3(0, ht + 0.02, 0), false, false)
 		U.cylinder(self, 0.36, 0.03, U.mat(Color(0.93, 0.88, 0.76), 0.7), base)   # (the wax pooled under them)
 
 
@@ -288,8 +288,7 @@ func _dress_wall(look: Dictionary, trim: Material, iron: Material) -> void:
 			add_child(mask)
 	else:
 		# this place's gem, set in a ring of bone links
-		var gem := U.sphere(self, 0.36, U.mat(look.torch, 0.3, 1.2), Vector3(0, cy, WALL_Z + 0.2))
-		gem.scale = Vector3(1.0, 1.0, 0.55)
+		BossBodies._gem(self, Vector3(0, cy, WALL_Z + 0.2), Vector3(0.36, 0.84, 0.24), U.mat(look.torch, 0.3, 0.8), 8)
 		for k in 10:
 			var a := TAU * k / 10.0
 			var lk := MeshInstance3D.new()
@@ -390,7 +389,7 @@ func _passage(look: Dictionary, trim: Material, iron: Material) -> void:
 				add_child(bowl)
 				U.cylinder(bowl, 0.3, 0.2, iron, Vector3(0, 0.0, 0))
 				U.cylinder(bowl, 0.22, 0.05, U.mat(Color(1.0, 0.5, 0.14), 1.0, 2.0), Vector3(0, 0.17, 0))
-				Fx.flame(bowl, Vector2(0.5, 0.8), Vector3(0, 0.55, 0))
+				Fx.flame(bowl, Vector2(0.55, 0.9), Vector3(0, 0.2, 0))
 		k += 1
 		z += PILLAR_STEP
 	# Two of the place's own fire-lights along it, so the stone is lit as the camera passes.
@@ -422,8 +421,7 @@ func _doorway(x: float, col: Color, trim: Material, dark: Material, kind := "", 
 	_frame(d, FRAME.get(props, "corbel"), trim)
 	var gem := U.mat(col.lerp(Color(col.r * 0.6, col.g * 0.6, col.b * 0.6), 0.5), 0.3, 0.35)
 	_gems.append(gem)
-	var g := U.sphere(d, 0.2, gem, Vector3(0, ARCH_H + 0.4, 0.5))
-	g.scale = Vector3(1.0, 1.25, 0.6)
+	var g := BossBodies._gem(d, Vector3(0, ARCH_H + 0.4, 0.5), Vector3(0.24, 0.56, 0.17), gem)   # (Dec 24: a smooth egg before)
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the step
 	U.box(d, Vector3(ARCH_W + 0.2, 0.16, 1.5), trim, Vector3(0, 0.08, 0.3))
@@ -442,21 +440,14 @@ func _doorway(x: float, col: Color, trim: Material, dark: Material, kind := "", 
 	var pf := U.floor_quad(d, Vector2(ARCH_W, deep), _passage_floor(), Vector3(0, 0.015, -deep * 0.5))
 	pf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	U.box(d, Vector3(ARCH_W + 0.4, ARCH_H + 0.2, 0.2), dark, Vector3(0, ARCH_H * 0.5, -deep - 0.3))
-	# what waits there: a bright orb of the door's colour hanging at the far end
-	var orb_m := StandardMaterial3D.new()
-	orb_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	orb_m.albedo_color = col.lerp(Color.WHITE, 0.45)
-	var orb := U.sphere(d, 0.34, orb_m, Vector3(0, 1.5, -deep + 0.6))
-	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_orbs.append(orb)
 	# v535 (review of 519, fix 7, "doors peek at the next room"): down each passage stands
-	# what waits behind the door, dark against its light (a skeleton, spikes, a chest...);
-	# the floating orb stays only for a blessing path.
+	# what waits behind the door, against its light (a skeleton, spikes, a chest...).
+	# Dec 24 2026: a blessing path had only a flat pale ball there, the Shrine a white egg and
+	# the Cursed Door a ball with two dots; each is a real thing now (_peek).
 	if _boss != "":
-		orb.visible = false
 		_boss_waits(d, hw)
-	elif _peek(d, kind, col):
-		orb.visible = false
+	else:
+		_peek(d, kind, col)
 	_frame_extras(d, props, trim, col)
 	var inner := OmniLight3D.new()
 	inner.light_color = col
@@ -497,14 +488,28 @@ func _boss_waits(d: Node3D, hw: float) -> void:
 	var shade := StandardMaterial3D.new()
 	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shade.albedo_color = Color(0.02, 0.01, 0.02)
-	var body := U.sphere(d, 1.0, shade, Vector3(0, 2.0, -CORRIDOR + 0.9))
-	body.scale = Vector3(1.25, 1.45, 0.5)
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var eye_m := U.mat(col.lerp(Color.WHITE, 0.25), 0.3, 5.0)
+	# (Dec 24: it was one black egg, and the door's badge hung right over its eyes. A horned
+	# thing crouches there now, low enough that its eyes look out under the badge.)
+	var z := -CORRIDOR + 0.9
+	var hulk := Node3D.new()
+	hulk.position = Vector3(0, 0, z)
+	d.add_child(hulk)
+	U.sphere(hulk, 1.0, shade, Vector3(0, 0.2, 0)).scale = Vector3(1.32, 0.92, 0.5)
+	U.sphere(hulk, 0.46, shade, Vector3(0, 1.02, 0.3)).scale = Vector3(1.05, 0.95, 0.8)
+	var eye_m := U.unlit(col.lerp(Color.WHITE, 0.3))
 	for s: float in [-1.0, 1.0]:
-		var e := U.sphere(d, 0.13, eye_m, Vector3(s * 0.34, 2.6, -CORRIDOR + 1.45))
-		e.scale = Vector3(1.4, 0.8, 0.5)
-		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		U.sphere(hulk, 0.42, shade, Vector3(s * 0.88, 0.72, 0.1))
+		var horn := U.cone(hulk, 0.16, 0.62, shade, Vector3.ZERO, 0.12)   # (a bull's horns: out, then up)
+		horn.position = Vector3(s * 0.62, 1.16, 0.3)
+		horn.rotation.z = -s * 1.38
+		var tip := U.cone(hulk, 0.125, 0.52, shade, Vector3.ZERO)
+		tip.position = Vector3(s * 0.94, 1.45, 0.3)
+		tip.rotation.z = s * 0.12
+		var e := U.sphere(hulk, 0.13, eye_m, Vector3(s * 0.2, 1.02, 0.72))
+		e.scale = Vector3(1.25, 0.6, 0.5)
+		e.rotation.z = s * 0.38
+	for m: Node in hulk.get_children():
+		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bars := Node3D.new()
 	d.add_child(bars)
 	_bars.append(bars)
@@ -702,8 +707,10 @@ func _process(delta: float) -> void:
 		_lights[i].light_energy = 3.4 * lit
 		_gems[i].emission_energy_multiplier = 0.35 + 0.55 * lit   # (a lit jewel, not a white lamp)
 		_inner[i].light_energy = 1.3 * minf(lit, 1.15)   # (v510: at 2.6 the hero walking in washed out to white)
-		_orbs[i].position.y = 1.5 + 0.12 * sin(_age * 2.2 + i * 1.7)
-		_orbs[i].scale = Vector3.ONE * (0.6 + 0.4 * lit) * (1.0 + 0.25 * _press[i])
+	for i in _turning.size():
+		var tn := _turning[i]
+		tn.rotation.y = _age * 1.1 + i * 1.7
+		tn.position.y = float(tn.get_meta("y")) + 0.07 * sin(_age * 2.2 + i * 1.7)
 	if _walk_door >= 0 and _walk_door < _bars.size():
 		_bars[_walk_door].position.y = (ARCH_H + 0.3) * clampf(_walk * 2.2, 0.0, 1.0)
 	if _walk_door >= 0:
@@ -830,18 +837,74 @@ func door_rect(cam: Camera3D, i: int) -> Rect2:
 	return Rect2(a, b - a)
 
 
-## v535: what waits behind a door, at the far end of its passage. False if nothing (the orb
-## stays).
-func _peek(d: Node3D, kind: String, col: Color) -> bool:
+## The sculpts that stand behind the doors, read from storage while the blessing cards are up.
+static func fetch() -> void:
+	RelicFight.fetch_relics()
+	FormAttack.fetch()
+
+
+## A stepped stone plinth, `h` high.
+func _plinth(d: Node3D, z: float, h: float, stone: Material, x := 0.0, w := 0.72) -> void:
+	U.box(d, Vector3(w * 1.36, 0.14, w * 1.36), stone, Vector3(x, 0.07, z))
+	U.box(d, Vector3(w, h - 0.26, w), stone, Vector3(x, h * 0.5, z))
+	U.box(d, Vector3(w * 1.24, 0.12, w * 1.24), stone, Vector3(x, h - 0.06, z))
+
+
+## One of the sculpted ice shards, crystals or bones of the relics and final forms.
+func _sculpt(d: Node3D, piece: String, size: float, at: Vector3, turn := 0.0) -> MeshInstance3D:
+	var mi: MeshInstance3D
+	if piece.begins_with("F"):
+		mi = MeshInstance3D.new()
+		mi.mesh = FormAttack.mesh(piece)
+		mi.material_override = FormAttack.skin()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.scale = Vector3.ONE * size
+		mi.position = at
+		d.add_child(mi)
+	else:
+		mi = RelicFight.part(piece, size, d, at)
+	mi.rotation.y = turn
+	return mi
+
+
+## v535: what waits behind a door, at the far end of its passage. `kind` is the door's kind; a
+## blessing path's names its family too ("path:frost").
+func _peek(d: Node3D, kind: String, col: Color) -> void:
 	var z := -CORRIDOR + 1.1
 	var shade := U.mat(Color(0.05, 0.04, 0.06), 0.9)
+	var stone := U.mat(Color(0.34, 0.32, 0.37), 0.9)
+	var iron := U.mat(Color(0.14, 0.13, 0.15), 0.45)
 	var glow := U.mat(col.lerp(Color.WHITE, 0.3), 0.4, 3.0)
 	match kind:
+		"path:flame":
+			# a great fire bowl, roaring
+			_plinth(d, z, 0.6, stone)
+			U.cone(d, 0.3, 0.34, iron, Vector3(0, 0.6, z), 0.62)
+			U.cylinder(d, 0.68, 0.12, iron, Vector3(0, 0.92, z))
+			U.cylinder(d, 0.56, 0.05, U.mat(Color(1.0, 0.5, 0.14), 1.0, 2.4), Vector3(0, 1.02, z))
+			Fx.flame(d, Vector2(1.3, 1.5), Vector3(0, 1.02, z))
+			Fx.flame(d, Vector2(0.75, 0.95), Vector3(-0.32, 1.0, z + 0.1), false, false)
+			Fx.flame(d, Vector2(0.7, 0.85), Vector3(0.34, 1.0, z + 0.1), false, false)
+		"path:frost":
+			# ice grown up out of the floor
+			_sculpt(d, "FIce", 1.55, Vector3(0.05, 0.1, z - 0.1), 0.4)
+			_sculpt(d, "FIce", 0.85, Vector3(-0.85, 0.05, z + 0.35), 2.1)
+			_sculpt(d, "FIce", 0.7, Vector3(0.9, 0.05, z + 0.4), -1.2)
+		"path:bolt":
+			# the great crossbow on its post, drawn, looking out of the door
+			_plinth(d, z, 0.3, stone, 0.0, 0.95)
+			_sculpt(d, "RPost", 1.5, Vector3(0, 0.3, z), 0.3)
+			_sculpt(d, "RBow", 1.5, Vector3(0, 0.3 + 0.69 * 1.5, z), 0.62).rotation.x = 0.28
+		"path:bone":
+			# old skulls, heaped
+			_sculpt(d, "RSkull", 1.0, Vector3(-0.55, 0.5, z + 0.05), 0.35)
+			_sculpt(d, "RSkull", 0.95, Vector3(0.58, 0.48, z + 0.1), -0.45)
+			_sculpt(d, "RSkull", 1.15, Vector3(0.02, 1.3, z - 0.1), 0.08)
 		"champion":
 			# a skeleton warrior waiting, its eyes lit, a shield on its arm
 			var sc := Art.get_model(Art.SKELETON_WARRIOR)
 			if sc == null:
-				return false
+				return
 			var m := sc.instantiate() as Node3D
 			Art.bind_skins(m)
 			d.add_child(m)
@@ -868,30 +931,49 @@ func _peek(d: Node3D, kind: String, col: Color) -> bool:
 					U.cone(d, 0.14, 0.55, shade, Vector3(px, 0, pz))
 					U.cone(d, 0.05, 0.16, tip, Vector3(px, 0.47, pz))
 		"treasure":
-			# an open chest spilling coins
-			var wood := U.mat(Color(0.28, 0.15, 0.07), 0.8)
-			var gold := U.mat(Color(1.0, 0.8, 0.3), 0.35, 1.6)
-			U.box(d, Vector3(1.1, 0.6, 0.7), wood, Vector3(0, 0.3, z))
-			var lid := U.box(d, Vector3(1.1, 0.12, 0.7), wood, Vector3(0, 0.85, z - 0.32))
-			lid.rotation.x = 1.1
-			U.box(d, Vector3(1.0, 0.1, 0.6), gold, Vector3(0, 0.62, z))
-			for k in 9:
-				var a := TAU * k / 9.0
-				var c := U.cylinder(d, 0.11, 0.03, gold, Vector3(cos(a) * (0.55 + 0.2 * (k % 2)), 0.0, z + 0.55 + sin(a) * 0.3))
-				c.rotation.z = 0.25 * (k % 3)
+			# an open chest, gold heaped in it and round it
+			var chest := Art.get_model("chest")
+			var coins := Art.get_model("coin_stack_small")
+			if chest != null:
+				var c := chest.instantiate() as Node3D
+				d.add_child(c)
+				c.scale = Vector3.ONE * 1.05
+				c.position = Vector3(0, 0, z - 0.1)
+				var lid := c.find_child("chest_lid", true, false) as Node3D
+				if lid != null:
+					lid.rotation.x = -1.15
+			U.sphere(d, 0.6, U.mat(Color(1.0, 0.78, 0.28), 0.35, 0.9), Vector3(0, 0.42, z - 0.08)).scale = Vector3(1.15, 0.55, 0.8)
+			if coins != null:
+				for at: Vector3 in [Vector3(-0.95, 0, z + 0.55), Vector3(0.9, 0, z + 0.75), Vector3(0.1, 0.62, z - 0.05)]:
+					var cs := coins.instantiate() as Node3D
+					d.add_child(cs)
+					cs.position = at
+					cs.rotation.y = at.x * 2.0
+					cs.scale = Vector3.ONE * (0.75 if at.y == 0.0 else 0.6)
 		"spring":
-			# a stone basin brimming with light
-			var stone := U.mat(Color(0.35, 0.38, 0.4), 0.9)
-			U.cylinder(d, 0.85, 0.45, stone, Vector3(0, 0, z))
-			U.cylinder(d, 0.72, 0.05, glow, Vector3(0, 0.42, z))
-			U.cylinder(d, 0.12, 1.0, stone, Vector3(0, 0.4, z))
-			U.sphere(d, 0.2, glow, Vector3(0, 1.45, z))
+			# a fountain: a wide basin, a smaller one on a stem, and the water falling between
+			var wet := U.mat(Color(0.42, 0.46, 0.47), 0.7)
+			U.cylinder(d, 1.02, 0.14, wet, Vector3(0, 0, z))
+			U.cone(d, 0.78, 0.42, wet, Vector3(0, 0.12, z), 0.98)
+			U.cylinder(d, 0.86, 0.02, glow, Vector3(0, 0.535, z))
+			U.cylinder(d, 0.15, 0.9, wet, Vector3(0, 0.4, z))
+			U.cone(d, 0.16, 0.26, wet, Vector3(0, 1.2, z), 0.5)
+			U.cylinder(d, 0.42, 0.02, glow, Vector3(0, 1.455, z))
+			U.cone(d, 0.09, 0.5, glow, Vector3(0, 1.46, z), 0.02)
+			var fall := U.unlit(Color(col.lerp(Color.WHITE, 0.45), 0.42))
+			fall.cull_mode = BaseMaterial3D.CULL_DISABLED
+			for k in 7:   # (threads of water off the upper rim, not one sheet)
+				var a := TAU * k / 7.0 + 0.25
+				U.cylinder(d, 0.045, 0.92, fall, Vector3(cos(a) * 0.55, 0.53, z + sin(a) * 0.55))
 		"shrine":
-			# a plinth with a crystal turning above it
-			U.box(d, Vector3(0.7, 0.95, 0.7), shade, Vector3(0, 0.475, z))
-			U.box(d, Vector3(0.9, 0.12, 0.9), shade, Vector3(0, 0.96, z))
-			var cr := U.sphere(d, 0.26, glow, Vector3(0, 1.45, z))
-			cr.scale = Vector3(0.7, 1.4, 0.7)
+			# the loaded die (a reroll), turning over its plinth
+			_plinth(d, z, 0.85, stone)
+			var die := Node3D.new()
+			die.position = Vector3(0, 1.43, z)
+			die.set_meta("y", die.position.y)
+			d.add_child(die)
+			_sculpt(die, "RDie", 1.35, Vector3.ZERO).rotation = Vector3(0.6, 0.0, 0.62)
+			_turning.append(die)
 		"dark":
 			# nothing lit; eyes in the dark
 			for k in 3:
@@ -899,17 +981,16 @@ func _peek(d: Node3D, kind: String, col: Color) -> bool:
 				for side: float in [-1.0, 1.0]:
 					U.sphere(d, 0.06, glow, at + Vector3(side * 0.13, 0, 0))
 		"cursed":
-			# a crowned skull on a plinth between two candles
-			var bone := U.mat(Color(0.75, 0.7, 0.62), 0.8)
-			U.box(d, Vector3(0.7, 0.8, 0.7), shade, Vector3(0, 0.4, z))
-			U.sphere(d, 0.32, bone, Vector3(0, 1.12, z))
+			# a skull on a plinth between burning candles
+			_plinth(d, z, 0.85, stone, 0.0, 0.8)
+			_sculpt(d, "RSkull", 0.95, Vector3(0, 1.36, z), 0.12)
+			var wax := U.mat(Color(0.72, 0.66, 0.55), 0.8)
 			for side: float in [-1.0, 1.0]:
-				U.sphere(d, 0.07, glow, Vector3(side * 0.11, 1.15, z + 0.27))
-				U.cylinder(d, 0.07, 0.6, bone, Vector3(side * 0.95, 0, z + 0.3))
-				U.sphere(d, 0.08, glow, Vector3(side * 0.95, 0.68, z + 0.3))
-		_:
-			return false
-	return true
+				for k in 3:
+					var h: float = [0.78, 0.5, 0.34][k]
+					var at := Vector3(side * (0.86 + 0.24 * (k % 2)), 0, z + 0.1 + 0.24 * k)
+					U.cylinder(d, 0.095, h, wax, at)
+					Fx.flame(d, Vector2(0.2, 0.34), at + Vector3(0, h + 0.01, 0), false, false)
 
 
 ## v535 (review of 519, fix 7, "frames per floor"): each place dresses its doorways its own
@@ -919,13 +1000,9 @@ func _frame_extras(d: Node3D, props: String, trim: Material, col: Color) -> void
 	var top := ARCH_H + 0.62
 	match props:
 		"bone":
-			# a skull on each jamb
-			var bone := U.mat(Color(0.86, 0.82, 0.72), 0.8)
+			# a skull on each jamb (Dec 24: the sculpted one; a white ball with two dots before)
 			for side: float in [-1.0, 1.0]:
-				var x := side * (hw + 0.21)
-				U.sphere(d, 0.3, bone, Vector3(x, top + 0.25, 0.15))
-				for e: float in [-1.0, 1.0]:
-					U.sphere(d, 0.07, U.mat(Color(0.05, 0.03, 0.03), 1.0), Vector3(x + e * 0.1, top + 0.27, 0.42))
+				_sculpt(d, "RSkull", 0.62, Vector3(side * (hw + 0.21), top + 0.36, 0.15), -side * 0.3)
 		"sand":
 			# little pyramids on the jambs, and a scarab gem on the lintel
 			for side: float in [-1.0, 1.0]:
@@ -976,8 +1053,13 @@ func _frame_extras(d: Node3D, props: String, trim: Material, col: Color) -> void
 			var shell := U.mat(Color(0.95, 0.82, 0.75), 0.5)
 			var weed := U.mat(Color(0.12, 0.42, 0.3), 0.9)
 			for side: float in [-1.0, 1.0]:
-				var sh := U.sphere(d, 0.26, shell, Vector3(side * (hw + 0.21), top + 0.18, 0.2))
-				sh.scale = Vector3(1.0, 0.8, 0.4)
+				# (Dec 24: a scallop, five ribs fanned out; a white egg before)
+				for k in 5:
+					var a := (k - 2) * 0.42
+					var rib := U.cone(d, 0.04, 0.5, shell, Vector3.ZERO, 0.115)
+					rib.position = Vector3(side * (hw + 0.21) + sin(a) * 0.25, top + 0.04 + cos(a) * 0.25, 0.2)
+					rib.rotation.z = -a
+					rib.scale.z = 0.5
 			for k in 6:
 				U.box(d, Vector3(0.08, 0.5 + 0.25 * (k % 3), 0.06), weed, Vector3(-1.3 + k * 0.52, ARCH_H - 0.3 - 0.12 * (k % 3), 0.42))
 		"mine":
