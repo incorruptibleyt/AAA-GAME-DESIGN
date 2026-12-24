@@ -123,9 +123,9 @@ func play_words(text: String, sub: String) -> void:
 	_play_sub.visible = sub != ""
 	_play.add_theme_font_size_override("font_size", 28 if text.length() > 5 else 34)
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		var sb := _play.get_theme_stylebox(st) as StyleBoxFlat
+		var sb := _play.get_theme_stylebox(st) as PlateBox
 		if sb:
-			sb.content_margin_bottom = 24.0 if sub != "" else -1.0
+			sb.second_line(24.0 if sub != "" else 0.0)
 
 
 func note(text: String, seconds := 3.0) -> void:

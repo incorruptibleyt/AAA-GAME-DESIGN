@@ -491,9 +491,9 @@ func _take_drop(k: String) -> void:
 	add_child(vp)
 	vp.size = SIZE * DRAW
 	vp.msaa_3d = Viewport.MSAA_DISABLED
-	r.cam_eye = Vector3(0, 1.75, 3.1)
-	r.cam_at = Vector3(0, 0.55, 0)
-	r.cam_zoom = 1.45
+	r.cam_eye = Vector3(0, 1.75, 3.1)   # (its whole round plinth in the picture: the sculpted one is wider, and was cut off flat)
+	r.cam_at = Vector3(0, 0.19, 0)
+	r.cam_zoom = 1.3
 	r._place_camera()
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw

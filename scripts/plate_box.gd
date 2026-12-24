@@ -42,6 +42,11 @@ func pressed_one() -> PlateBox:
 	return b
 
 
+## Room under the button's word for a second line `room` high (0: none).
+func second_line(room: float) -> void:
+	content_margin_bottom = maxf(room, 8.0) - (3.0 if down else 0.0)
+
+
 func off_one() -> PlateBox:
 	var b := make(bg_color, border_color)
 	b.off = true

@@ -2186,7 +2186,7 @@ var _head_aside := 0.0   # (see _fit_head)
 func _fit_head() -> void:
 	var want := HEAD_SIZE
 	var aside := 0.0   # (over 0: the title stands in the gap beside the counter, this far from the right)
-	if size.y < 1040.0 and _purse.visible:
+	if size.y < 1040.0 and _purse.visible and _offer.is_empty():   # (at a look on sale the counter is under BACK, not beside the title)
 		var font := _head.get_theme_font("font") if _head.label_settings.font == null else _head.label_settings.font
 		var wide := font.get_string_size(_head.text, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_SIZE).x + 12.0
 		# (the counter as wide as it will be once the coins have flown in)

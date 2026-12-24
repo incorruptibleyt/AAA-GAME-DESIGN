@@ -116,6 +116,8 @@ static var _cheap := false
 static var _all: Array[MenuBackdrop] = []
 static var _kept: Array = []   # the last walls shown, so going back to a menu doesn't load them again
 var _worn := ""                # the wall this backdrop has on
+var _up := 1.0                 # how far the wall has come up out of the dark (it was on its way)
+static var _asked := {}        # the walls on their way from storage
 
 
 ## Low graphics: flatter, cheaper light on every backdrop.
@@ -249,28 +251,65 @@ func _apply() -> void:
 		_dust.scale_amount_max = 0.42
 
 
-## Puts this place's wall on (a menu that is hidden holds none: they are big pictures).
+## Puts this place's wall on (a menu that is hidden holds none: they are big pictures). One that
+## is not in memory comes up out of the dark a moment later: _process asks again.
 func _wear() -> void:
 	var w := str(WALLS[int((THEMES.get(look, THEMES.crypt) as Dictionary).get("wall", 0))])
 	if w == _worn:
 		return
-	_worn = w
 	var pair := place_wall(w)
-	_mat.set_shader_parameter("wall_c", pair[0])
-	_mat.set_shader_parameter("wall_n", pair[1])
+	_worn = w if not pair.is_empty() else ""
+	if pair.is_empty():
+		_up = 0.0
+	else:
+		_mat.set_shader_parameter("wall_c", pair[0])
+		_mat.set_shader_parameter("wall_n", pair[1])
+	_mat.set_shader_parameter("up", _up)
 
 
+## Wall `w`'s two pictures, or [] while they are on their way (then ask again next frame).
+## Build 965: they are read beside the game; read at the tap, two pictures this big held the
+## screen still for up to a tenth of a second as a menu opened.
 static func place_wall(w: String) -> Array:
 	for k in _kept:
 		if k[0] == w:
 			_kept.erase(k)
 			_kept.append(k)
 			return [k[1], k[2]]
-	var got := [w, load(PLACES + w + "_c.webp"), load(PLACES + w + "_n.webp")]
+	var files := [PLACES + w + "_c.webp", PLACES + w + "_n.webp"]
+	if not fetch(files):
+		return []
+	var got := [w, load(files[0]), load(files[1])]
+	for f: String in files:
+		_asked.erase(f)
 	_kept.append(got)
 	if _kept.size() > 2:
 		_kept.pop_front()
 	return [got[1], got[2]]
+
+
+## True once every picture in `files` is in memory (held in _asked until it is taken: erase it
+## there); before that it asks storage for them, and a later call sees them arrive.
+static func fetch(files: Array) -> bool:
+	var all := true
+	for f: String in files:
+		if _asked.get(f) is Texture2D:
+			continue
+		if not _asked.has(f) and ResourceLoader.has_cached(f):
+			_asked[f] = load(f)
+			continue
+		match ResourceLoader.load_threaded_get_status(f):
+			ResourceLoader.THREAD_LOAD_LOADED:
+				_asked[f] = ResourceLoader.load_threaded_get(f)
+			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				all = false
+			_:
+				if _asked.has(f) or ResourceLoader.load_threaded_request(f) != OK:
+					_asked[f] = load(f)   # (it could not be read that way)
+				else:
+					_asked[f] = true
+					all = false
+	return all
 
 
 func _notification(what: int) -> void:
@@ -314,6 +353,7 @@ func _on_shown() -> void:
 		get_tree().create_timer(0.15).timeout.connect(_layout)
 	else:
 		_worn = ""
+		_up = 1.0
 		_mat.set_shader_parameter("wall_c", null)
 		_mat.set_shader_parameter("wall_n", null)
 	_shrine.set_process(on and _shrine.visible)
@@ -392,6 +432,11 @@ func _layout() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _worn == "":
+		_wear()
+	elif _up < 1.0:
+		_up = minf(1.0, _up + delta / 0.22)
+		_mat.set_shader_parameter("up", _up)
 	_key = _key.lerp(_key_to, minf(1.0, delta * 4.0))
 	# Torch flicker: a few slow waves on top of each other, a different mix for each torch.
 	var f1 := 1.0 + 0.09 * sin(_t * 7.3) + 0.06 * sin(_t * 13.1 + 1.7) + 0.04 * sin(_t * 23.0)
@@ -484,6 +529,7 @@ uniform int kind = 0;   // the wall (WALLS): 0 the crypt's stones, 1 forge, 2 va
 uniform sampler2D wall_c : repeat_enable, filter_linear_mipmap;               // its colour, shade in the joints
 uniform sampler2D wall_n : hint_default_black, repeat_enable, filter_linear_mipmap;         // its slope (r, g) and shine (b)
 uniform float ptile = 560.0;
+uniform float up = 1.0;   // 0: the wall's picture is not here yet
 
 vec3 lamp(vec3 lp, vec3 col, float radius, vec3 p, vec3 n, float gloss, inout vec3 shine) {
 	vec3 l = lp - p;
@@ -526,8 +572,8 @@ void fragment() {
 		lift = exp(-dot(q, q) * 1.6) * 0.75;
 	} else {
 		vec3 t = texture(wall, p / tile).rgb;
-		vec3 c = texture(wall_c, p / ptile).rgb;
-		vec3 m = texture(wall_n, p / ptile).rgb;
+		vec3 c = texture(wall_c, p / ptile).rgb * up;
+		vec3 m = texture(wall_n, p / ptile).rgb * vec3(1.0, 1.0, up);
 		alb = 1.0;
 		// (the crypt's own wall takes the stone of its screen: sand, ice, blood)
 		tint = kind == 0 ? c * stone * 1.5 : c * 1.15;
@@ -781,6 +827,13 @@ class _Pieces extends Control:
 			kind = v
 	var key := Color.WHITE
 	var _pics := {}   # (held while the menu is open)
+	## The pictures each kind is drawn with: read beside the game (MenuBackdrop.fetch), and shown
+	## together when they are all here.
+	const NEEDS := {"chains": ["chain"], "wheels": ["vaultdoor"], "pennants": ["pennants"], "lanterns": ["paper_lantern"],
+		"banners": ["banner", "banner_paint"], "wanted": ["note_0", "note_1", "note_2"], "notes": ["note_0", "note_2"],
+		"trophies": ["shield", "shield_paint"], "heraldry": ["shield", "shield_paint"], "signs": ["sign"], "sundial": ["sundial"],
+		"runes": ["skull_lantern"], "pillars": ["pillar", "pillar_top"], "hoard": ["hoard"], "oculus": ["shaft", "night_round", "oculus"],
+		"kelp": ["kelp"], "vines": ["vines"]}
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -797,6 +850,29 @@ class _Pieces extends Control:
 		if not _pics.has(n):
 			_pics[n] = MenuBackdrop.thing(n)
 		return _pics[n]
+
+	## Takes this kind's pictures once they are all here.
+	func _here() -> bool:
+		var names: Array = NEEDS.get(kind, [])
+		if _pics.size() >= names.size():
+			return true
+		var files := names.map(func(n: String) -> String: return MenuBackdrop.PLACES + n + ".webp")
+		if not MenuBackdrop.fetch(files):
+			return false
+		for n: String in names:
+			_pics[n] = MenuBackdrop.thing(n)
+		for f: String in files:
+			MenuBackdrop._asked.erase(f)
+		return true
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree():
+			set_process(false)
+		elif _here():
+			if modulate.a < 0.05:
+				queue_redraw()
+			modulate.a = minf(1.0, modulate.a + delta / 0.22)
+			set_process(modulate.a < 1.0)
 
 	## Draws thing `n` `w` wide with the point `at` (parts of the picture) on `p`, turned by
 	## `rot`, mirrored if `flip`. Its shadow falls on the wall behind. `paint` colours the
@@ -823,6 +899,10 @@ class _Pieces extends Control:
 	func _draw() -> void:
 		var s := size
 		if s.x < 2.0 or not is_visible_in_tree():
+			return
+		if not _here():   # (on their way: _process shows them)
+			modulate.a = 0.0
+			set_process(true)
 			return
 		match kind:
 			"chains":

@@ -4402,6 +4402,8 @@ func records_visible() -> bool:
 
 # ---------------------------------------------------------------- today's goals (version 311)
 
+const TODAY_PICS := [["coins", 120.0], ["drop", 170.0]]
+
 func _build_today() -> void:
 	_today_box = overlay(Color(0.03, 0.02, 0.05, 1.0), "board")
 	add_child(_today_box)
@@ -4429,8 +4431,20 @@ func _build_today() -> void:
 	inside.alignment = BoxContainer.ALIGNMENT_CENTER
 	inside.add_theme_constant_override("separation", -10)
 	col.add_child(inside)
-	inside.add_child(LookShots.prize_rect("coins", 120))
-	inside.add_child(LookShots.prize_rect("drop", 170))
+	for pic: Array in TODAY_PICS:
+		inside.add_child(LookShots.prize_rect(pic[0], pic[1]))
+	# (Big text on a short phone, or a chest kept from yesterday: the page was too tall and its
+	# last line stood behind BACK. The pictures give up height until it fits.)
+	var fit := func():
+		var over := col.get_combined_minimum_size().y - inside.get_combined_minimum_size().y + TODAY_PICS[1][1] - (_today_box.size.y - FRAME_TOP - FRAME_BOTTOM)
+		var k := clampf(1.0 - over / TODAY_PICS[1][1], 0.4, 1.0)
+		for i in TODAY_PICS.size():
+			var px := roundf(float(TODAY_PICS[i][1]) * k)
+			var pic := inside.get_child(i) as Control
+			if absf(pic.custom_minimum_size.x - px) > 1.0:
+				pic.custom_minimum_size = Vector2(px, px)
+	col.minimum_size_changed.connect(fit)
+	_today_box.resized.connect(fit)
 	_today_chest = button("OPEN DAILY CHEST", 24, Color(0.3, 0.2, 0.06, 0.97), GOLD)
 	_today_chest.custom_minimum_size = Vector2(420, 78)
 	_today_chest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -9281,6 +9295,14 @@ func set_cards_clock(text: String) -> void:
 			l.text = text
 
 
+## The width of the longest piece of `text` that can't be broken over two lines.
+static func widest_word(text: String, font: Font, px: int) -> float:
+	var widest := 0.0
+	for w: String in text.replace("\n", " ").split(" ", false):
+		widest = maxf(widest, font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	return widest
+
+
 ## Version 388 (v383 review fix 10): a card's words always fit. The last two words of each
 ## line of text are held together (no word alone on the last line), a name with a word too
 ## long for the card steps down in size, and words that would run past the card's bottom
@@ -10437,9 +10459,9 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	_title_play.add_theme_font_size_override("font_size", (26 if _title_play.text.length() > 8 else 32) if _title_continue.visible else (32 if show_start else 38))
 	# (round-2 review) with the floor under it, PLAY's word sits a little higher
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		var sb := _title_play.get_theme_stylebox(st) as StyleBoxFlat
+		var sb := _title_play.get_theme_stylebox(st) as PlateBox
 		if sb:
-			sb.content_margin_bottom = 22.0 if show_start else -1.0
+			sb.second_line(22.0 if show_start else 0.0)
 	_title_play.remove_meta("armed")
 	_tavern_layout()
 
@@ -11935,7 +11957,13 @@ func _curse_card(r: Dictionary) -> Button:
 	# Version 693 (12-critic review of 686, fix 2: "Curse tiles show only a name, LEVEL 1 and
 	# OFF, so what each Curse does is hidden"): what it does, in two short lines at most, and
 	# what it adds to the Curse Level in the altar's own words.
-	var fx := label(no_widow(str(r.get("short", r.text))), 16, Color(0.62, 0.6, 0.64) if locked else Color(0.86, 0.84, 0.9))
+	# (Text size Big: as big on every card, and the card as tall as its words)
+	var words := str(r.get("short", r.text))
+	var fs := TextSize.size_for(16)
+	if widest_word(no_widow(words), ThemeDB.fallback_font, fs) <= 124.0:
+		words = no_widow(words)
+	var fx := label(words, fs, Color(0.62, 0.6, 0.64) if locked else Color(0.86, 0.84, 0.9))
+	fx.set_meta("fit_top", fs)
 	fx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fx.custom_minimum_size = Vector2(124, 0)
 	fx.label_settings.line_spacing = -3
@@ -11948,6 +11976,7 @@ func _curse_card(r: Dictionary) -> Button:
 	chunky(tag.label_settings)
 	tag.label_settings.outline_size = 4
 	v.add_child(tag)
+	v.minimum_size_changed.connect(func(): b.custom_minimum_size.y = maxf(196.0, v.get_combined_minimum_size().y + 16.0))
 	return b
 
 

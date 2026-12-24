@@ -156,8 +156,10 @@ func _page(f: Dictionary) -> Control:
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		one.add_child(ic)
 		var w := _ink(Heroes.shot_words(str(u.title), f.hero), 16, INK)
-		if _cols > 2:   # (narrow pages, on a big screen: "Sharpened" must fit in one piece)
-			w.label_settings.font_size = 14
+		# (narrow pages, on a big screen: "Sharpened" must fit in one piece)
+		var wf: Font = w.label_settings.font if w.label_settings.font else ThemeDB.fallback_font
+		while w.label_settings.font_size > 11 and Hud.widest_word(w.text, wf, w.label_settings.font_size) > one.custom_minimum_size.x - 2.0:
+			w.label_settings.font_size -= 1
 		w.custom_minimum_size.y = 38
 		w.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		one.add_child(w)
