@@ -14381,7 +14381,32 @@ func set_surge(k: float, warn: bool, eclipse := false) -> void:
 	_surge_edge.set_meta("k", k)
 
 
+## Bone Feast's plate (feast_plate.gd): under the blessings, on the left.
+var _plate: PlateMeter
+
+## A dish landed on it.
+func plate_pop() -> void:
+	if _plate != null:
+		_plate.pop = 1.0
+
+
+func _tick_plate(delta: float) -> void:
+	var on := FeastPlate.on() and (Game.state == Game.State.PLAYING or Game.state == Game.State.PAUSED or Game.state == Game.State.TRANSITION)
+	if not on:
+		if _plate != null:
+			_plate.visible = false
+		return
+	if _plate == null:
+		_plate = PlateMeter.new()
+		_coins_box.get_parent().add_child(_plate)
+	_plate.visible = true
+	var y := maxf(BLESS_Y, _bless_row.position.y if _bless_row.visible else 0.0) + (BLESS_SIZE + 8.0 if _bless_row.visible else 0.0)
+	_plate.position = Vector2(8.0, lerpf(_plate.position.y, y, minf(1.0, delta * 10.0)) if _plate.position.y > 0.0 else y)
+	_plate.tick(delta)
+
+
 func _event_process(delta: float) -> void:
+	_tick_plate(delta)
 	if _shard_box.visible:
 		_shard_pop = move_toward(_shard_pop, 0.0, delta * 3.0)
 		var sc := 1.0 + 0.3 * _shard_pop
@@ -14396,6 +14421,56 @@ func _event_process(delta: float) -> void:
 
 ## Version 413 (re-review of v410, fix 3): the boss bar's badge, a crowned skull on a dark
 ## disc ringed in the boss's own colour.
+## Bone Feast (build 974): the hero's plate, a roast on a dish in an iron ring with a notch
+## for each dish. Full, the ring turns gold and drains while the hero is a giant.
+class PlateMeter extends Control:
+	const D := 74.0
+	const PIC := "res://art/ui/feast_plate.png"
+	var pop := 0.0
+	var _shown := 0.0
+	var _pic: Texture2D
+
+	func _init() -> void:
+		size = Vector2(D, D)
+		pivot_offset = size * 0.5
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _ready() -> void:
+		_pic = load(PIC) as Texture2D
+
+	func tick(delta: float) -> void:
+		pop = move_toward(pop, 0.0, delta * 3.2)
+		var big := FeastPlate.giant()
+		var want := FeastPlate.left / FeastPlate.LASTS if big else float(FeastPlate.plate) / FeastPlate.FULL
+		_shown = want if big else move_toward(_shown, want, delta * 1.6)
+		var beat := 0.05 * absf(sin(Time.get_ticks_msec() * 0.009)) if big or FeastPlate.plate >= FeastPlate.FULL else 0.0
+		scale = Vector2.ONE * (1.0 + 0.28 * sin(pop * PI) + beat)
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := D * 0.5 - 2.0
+		var big := FeastPlate.giant()
+		draw_circle(c + Vector2(0, 2), r + 1.0, Color(0, 0, 0, 0.45))
+		draw_circle(c, r, HudKit.IRON_LIP)
+		draw_circle(c, r - 2.0, Color(0.06, 0.035, 0.05))
+		var w := 7.0
+		var ring := r - 6.0
+		draw_arc(c, ring, 0.0, TAU, 48, Color(0.24, 0.16, 0.13), w, true)
+		if _shown > 0.001:
+			var col := Color(1.0, 0.86, 0.34) if big else Color(1.0, 0.62, 0.2)
+			draw_arc(c, ring, -PI * 0.5, -PI * 0.5 + TAU * minf(_shown, 1.0), 48, col, w, true)
+		if not big:
+			for i in FeastPlate.FULL:
+				var v := Vector2.UP.rotated(TAU * i / FeastPlate.FULL)
+				draw_line(c + v * (ring - w * 0.5 - 0.5), c + v * (ring + w * 0.5 + 0.5), Color(0.06, 0.035, 0.05), 2.4)
+		draw_circle(c, ring - w * 0.5 - 1.0, Color(0.5, 0.2, 0.08) if big else Color(0.17, 0.1, 0.1))
+		if _pic != null:
+			var k := (ring - w * 0.5) * 2.0 * (1.06 if big else 0.96)
+			var dim := 1.0 if big or FeastPlate.plate > 0 else 0.55
+			draw_texture_rect(_pic, Rect2(c - Vector2(k, k) * 0.5, Vector2(k, k)), false, Color(dim, dim, dim))
+
+
 class BossBadge extends Control:
 	var col := Color(1.0, 0.36, 0.26)
 	## Version 424 (re-review of v420, fix 4): the boss's own face (art/ui/bosses/<Class>.png),

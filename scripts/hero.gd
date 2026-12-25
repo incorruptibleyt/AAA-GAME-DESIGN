@@ -626,7 +626,12 @@ func place_at(pos: Vector3) -> void:
 
 
 func can_be_hit() -> bool:
-	return not dead and down_left <= 0.0 and _invulnerable <= 0.0 and _dash_left <= 0.0 and _safe_left <= 0.0 and fling_left <= 0.0 and Game.state == Game.State.PLAYING
+	return not dead and down_left <= 0.0 and _invulnerable <= 0.0 and _dash_left <= 0.0 and _safe_left <= 0.0 and fling_left <= 0.0 and Game.state == Game.State.PLAYING and not FeastPlate.giant()
+
+
+## Nothing hurts the hero for `seconds` (no blinking).
+func safe_for(seconds: float) -> void:
+	_safe_left = maxf(_safe_left, seconds)
 
 
 func heal(amount: float, show := true) -> float:
@@ -2879,6 +2884,7 @@ func _process(delta: float) -> void:
 	if down_left > 0.0:
 		_lie_down(delta)
 		return
+	FeastPlate.tick(self, delta)
 	_update_ward_bubble()
 	_update_dash_ring()
 	_update_find_ring(delta)

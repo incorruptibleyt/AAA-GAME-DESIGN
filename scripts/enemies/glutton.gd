@@ -31,7 +31,7 @@ const BURP_TIME := 0.75
 const ENTER_TIME := 1.05
 const FIT := [0.25, 3.0]
 const LASTS := [13.0, 21.0]  # seconds the fight should take (_pace)
-const PACE_AT := [2.5, 5.0, 8.0, 12.0, 17.0, 22.0]   # seconds into it when that is looked at
+const PACE_AT := [2.5, 5.0, 8.0, 12.0, 17.0, 22.0, 26.0, 30.0, 35.0]   # seconds into it when that is looked at
 const LEAP := 10.0           # metres his belly flop reaches
 const SPECIAL_MOST := 0.22   # of his health, the most one special takes
 const SECOND_MOST := 0.10    # of his health in one second: blows past it do a third
@@ -50,7 +50,7 @@ var _swell := 0.0
 var _dir := Vector3.FORWARD
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
-var _meal: BoneHeap
+var _meal: Node3D        # a BoneHeap or a FeastFood
 var _meals := 0
 var _air := AIR_TIME
 var _fight := 0.0
@@ -157,7 +157,7 @@ func _pace() -> void:
 	var whole := _fight + (health / rate if rate > 0.0 else 999.0)   # (at this rate, first blow to last)
 	var k := 1.0
 	if whole > LASTS[1]:
-		k = maxf(0.4, maxf(3.0, LASTS[1] - _fight) / (whole - _fight))
+		k = clampf(maxf(3.0, LASTS[1] - _fight) / (whole - _fight), 0.4, 1.0)
 	elif whole < LASTS[0]:
 		k = minf(1.6 if _paced == 1 and whole > 6.0 else 2.5, (LASTS[0] - _fight) / maxf(0.5, whole - _fight))
 	if absf(k - 1.0) < 0.05:
@@ -296,8 +296,8 @@ func _go(goal: Vector3, delta: float, k: float) -> void:
 	visual.set_moving(true)
 
 
-func _nearest_meal() -> BoneHeap:
-	var best: BoneHeap = null
+func _nearest_meal() -> Node3D:
+	var best: Node3D = null
 	var best_d := 11.0
 	for h: BoneHeap in BoneHeap.all:
 		if h.claimed or h.is_queued_for_deletion():
@@ -306,6 +306,13 @@ func _nearest_meal() -> BoneHeap:
 		if d < best_d:
 			best_d = d
 			best = h
+	for f: FeastFood in FeastFood.all:
+		if f.claimed or f.is_queued_for_deletion():
+			continue
+		var d := f.global_position.distance_to(global_position) - 1.5   # (roast before bones)
+		if d < best_d:
+			best_d = d
+			best = f
 	return best
 
 
@@ -370,6 +377,12 @@ func robbed() -> void:
 		_meal = null
 		DamageNumber.word(self, "HEY!", Color(1.0, 0.85, 0.5))
 		_rest(0.5)
+
+
+## A giant hero's foot came down on him: the wind goes out of him.
+func stamped() -> void:
+	if not dead and _mode != Mode.ENTER and _mode != Mode.AIR:
+		_choke()
 
 
 func _choke() -> void:

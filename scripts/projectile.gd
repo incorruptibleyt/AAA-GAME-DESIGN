@@ -162,6 +162,8 @@ static func stick_knife(e: Enemy, at: Vector3, d: Vector3, col: Color) -> void:
 
 static func fire(team: int, origin: Vector3, direction: Vector3, dmg: float, spd: float, col: Color, size := 0.22, src := "Shot", style := "") -> Projectile:
 	var hero_shot := team == Actor.Team.HERO
+	if hero_shot:
+		size *= FeastPlate.shot_size()   # (Bone Feast: a giant's shots)
 	if hero_shot and style == "":
 		style = ShotLook.HERO_KIND.get(Game.hero.hero_id if Game.hero else "", "bolt")
 	# Undead orbs put their floor glow at the height they were fired from.

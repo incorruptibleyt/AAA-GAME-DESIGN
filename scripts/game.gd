@@ -120,7 +120,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zc"
+const BUILD := "2026-12-20zd"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -219,7 +219,7 @@ func chain_damage() -> float:
 		d *= 1.0 + Upgrades.pct("overcharge")   # Overcharge
 	if surge > 0.5 and hero and hero.perks.has("eclipse_heart"):
 		d *= 1.0 + Upgrades.pct("eclipse_heart")   # Eclipse Heart (a Blood Moon blessing)
-	return d
+	return d * FeastPlate.shot_gain()
 
 
 ## Coins get the same quarter share of the chain: up to x1.5 (x1.75 with Marrow).
@@ -702,6 +702,7 @@ const MEET_LINES := {
 	"BellRinger": "BELL RINGER: rings out frost. Dash through it!",
 	"GiftThief": "GIFT THIEF: runs off with gifts. Catch it!",
 	"Glutton": "THE GLUTTON eats bones and grows. Step on the bones first!",
+	"FeastFood": "DISHES: eat six and you turn GIANT!",
 	"LionDancer": "LION DANCER: leaps on you. Hit it as it poses!",
 	"Rocketeer": "ROCKETEER: its rockets go off when it falls. Step away!",
 }
@@ -713,6 +714,12 @@ func _meet(e: Enemy) -> void:
 	var n := str(e.get_script().get_global_name())
 	if MEET_LINES.has(n) and not taught("meet_" + n) and not _meet_queue.has(n):
 		_meet_queue.append(n)
+
+
+## The first dish a skeleton drops (Bone Feast).
+func met_food() -> void:
+	if not taught("meet_FeastFood") and not _meet_queue.has("FeastFood"):
+		_meet_queue.push_front("FeastFood")   # (a new rule first, then the skeletons)
 
 
 func _meet_tick() -> void:
@@ -4664,6 +4671,7 @@ const RUN_PULL := 1.12
 ## the top bar the gate is then.
 const COURT_PULL := 0.07
 const GATE_PULL := 0.16
+const GIANT_PULL := 0.15     # (Bone Feast: while the hero is a giant)
 const GATE_LOOK_Y := 0.15
 var _gate_look := 0.0   # seconds left
 var _gate_k := 0.0
@@ -4717,10 +4725,10 @@ func _hero_boss_size(real_delta: float) -> void:
 	var want := 1.0
 	if (state == State.PLAYING or state == State.TRANSITION or state == State.PAUSED) and boss_fight_on():
 		want = clampf(_boss_pull / HERO_BOSS_FROM, 1.0, HERO_BOSS_MAX)
-	if absf(want - _hero_grow) < 0.002 and is_equal_approx(hero.visual.scale.x, _hero_grow):
+	if absf(want - _hero_grow) < 0.002 and is_equal_approx(hero.visual.scale.x, _hero_grow * FeastPlate.k):
 		return
 	_hero_grow = lerpf(_hero_grow, want, 1.0 - exp(-3.0 * real_delta)) if absf(want - _hero_grow) >= 0.002 else want
-	hero.visual.scale = Vector3.ONE * _hero_grow
+	hero.visual.scale = Vector3.ONE * _hero_grow * FeastPlate.k   # (Bone Feast: a giant)
 
 
 func _update_camera(real_delta: float) -> void:
@@ -4758,6 +4766,8 @@ func _update_camera(real_delta: float) -> void:
 			if Room.cols > Layouts.COLUMNS:
 				pull_goal += COURT_PULL * (1.0 - wide)
 			pull_goal += GATE_PULL * _gate_k
+			if FeastPlate.giant():
+				pull_goal += GIANT_PULL
 		else:
 			_crowd_k = 0.0
 	# (out quickly, so a face never waits under the bar; back in slowly, so it doesn't pump)
@@ -6048,6 +6058,7 @@ func _score_race_text() -> String:
 
 
 func _reset_run_stats() -> void:
+	FeastPlate.reset()
 	_stand_left = STAND_SECONDS
 	_weekly_clean = 0
 	_stand_wave = 1
@@ -8069,6 +8080,7 @@ func _checkpoint(next_floor := false, loop_end := false) -> void:
 		"curse": "" if next_floor or loop_end else _curse_omen,
 		"event": event, "event_id": str(Events.current().get("id", "")) if event != "" else "",
 		"light": light,   # round-6 fix 6
+		"plate": FeastPlate.plate,
 		"start_floor": start_floor,   # (fix 3, Dec 19: Curse Rank counts only runs from floor 1)
 		"plan_seed": _plan_seed,   # (fix 4: this floor's room plans, in their shuffled order)
 		# version 211: the softer floor 2 after the tutorial, and its gifts' banner, survive CONTINUE
@@ -8181,6 +8193,7 @@ func _continue_run() -> void:
 	_run_time = float(s.time)
 	curses = (s.curses as Array).duplicate()
 	light = int(s.get("light", -1))   # (round-6 fix 6: its rules are the curses just above)
+	FeastPlate.reset(int(s.get("plate", 0)))
 	daily = bool(s.daily)
 	_daily_date = str(s.daily_date)
 	_daily_practice = bool(s.practice)
@@ -8730,6 +8743,7 @@ func on_enemy_died(e: Enemy) -> void:
 		LegendFinish.play(hero.finisher, e.global_position, world, hero)   # version 314: Legend Vault
 	if state != State.PLAYING:
 		return
+	FeastPlate.on_kill(e)
 	if _omen("graves") > 0 and not e.is_boss:
 		GraveSpikes.mark(e.global_position, _omen("graves"))   # v241: the Omen of Graves
 	if week_rule() == "powder" and not e.is_boss and not e.crumbled():
@@ -8882,6 +8896,8 @@ func _finish_room(at: Vector3) -> void:
 	finisher(at, 0.25, 0.6)
 	_clear_enemy_attacks()
 	Pickup.collect_all()
+	FeastPlate.room_over()
+	FeastFood.collect_all()
 	_room_cleared()
 
 

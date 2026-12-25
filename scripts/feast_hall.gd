@@ -65,9 +65,15 @@ static var _parts := {}
 static var _mats := {}
 
 
-## Whether this run's long hall is a feast.
+static var _run_n := -2      # the light event asked about last, and whether it was Bone Feast
+static var _run_feast := false
+
+## Whether this run is a Bone Feast run (its long hall is a feast, its skeletons drop dishes).
 static func due() -> bool:
-	return Game.light >= 0 and str(LightEvents.get_n(Game.light).get("id", "")) == "bone_feast"
+	if Game.light != _run_n:
+		_run_n = Game.light
+		_run_feast = _run_n >= 0 and str(LightEvents.get_n(_run_n).get("id", "")) == "bone_feast"
+	return _run_feast
 
 
 ## Whether Bone Feast is on today.
@@ -142,9 +148,21 @@ static func sheet(file := "feast") -> StandardMaterial3D:
 	return _mats[file]
 
 
-## Lets the art go once the feast is over (Game, back at the title).
+## A dish on the floor of any room: as `sheet()`, a little brighter.
+static func dish_mat() -> StandardMaterial3D:
+	if not _mats.has("dish"):
+		var m := sheet().duplicate() as StandardMaterial3D
+		m.albedo_color = Color(1.12, 1.08, 1.02)
+		_mats["dish"] = m
+	return _mats["dish"]
+
+
+## Back at the title: the crypt's own look again. The art goes once the event is over (kept
+## until then: the first dish of a run must not wait for it to load).
 static func forget() -> void:
 	open(false)
+	if live():
+		return
 	_parts.clear()
 	_mats.clear()
 	_post = null
@@ -348,4 +366,6 @@ static func warm(holder: Node3D, at: Array) -> void:
 	mi.position = at[1]
 	U.floor_quad(holder, Vector2(1, 1), Room._floor_material(LOOK), (at[0] as Vector3) + Vector3(0, 0.02, 0.6))
 	U.box(holder, Vector3(0.6, 0.6, 0.6), Room._wall_material(LOOK, U.mat(Color.GRAY)), (at[2] as Vector3) + Vector3(0.6, 0.3, 0.6))
+	var dish := put(holder, "FCake", (at[1] as Vector3) + Vector3(0.6, 0, 0.6), 0.4)
+	dish.material_override = dish_mat()
 	U.floor_quad(holder, Vector2(1, 1), BoneHeap._ring_mat(), (at[1] as Vector3) + Vector3(0, 0.05, 0.6))

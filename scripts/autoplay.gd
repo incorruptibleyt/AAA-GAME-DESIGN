@@ -82,6 +82,7 @@ var _curse_menu := false
 var _free_end_test := false
 var _free_end_done := false
 var _kill_at := 0
+var _plate := 0
 var _continue := false
 var _trial := ""
 var _daily_menu := false
@@ -360,6 +361,8 @@ func _ready() -> void:
 		elif a.begins_with("event="):
 			Game._event_requested = a.substr(6)
 			_skip_first_run()
+		elif a.begins_with("plate="):   # (Bone Feast: start with so many dishes on the plate)
+			_plate = int(a.substr(6))
 		elif a == "light":   # Dec 25 2026: a run of the one-week event that is on
 			Game._light_requested = true
 			_skip_first_run()
@@ -1102,6 +1105,9 @@ func _process(delta: float) -> void:
 				print("[autoplay] closing the game on floor %d room %d: hp %d/%d score %d coins %d run coins %d" % [Game.floor_num, Game._room_index + 1, Game.hero.health, Game.hero.max_health, Game.score, Game.coins, Game.run_coins])
 				get_tree().quit()
 				return
+			if _plate > 0:
+				FeastPlate.reset(_plate)
+				_plate = 0
 			if not _paused_once and Game._room_index == 1 and Game._state_time > 2.0:
 				_paused_once = true
 				print("[autoplay] pause test")
@@ -1407,6 +1413,13 @@ func _drive(delta: float) -> void:
 					move += out * 2.5
 					if tg.duration - tg.elapsed < 0.3 and hero.dash_ready():
 						hero.dash(out)
+		# Bone Feast: a dish close by is worth a step or two.
+		for f: FeastFood in FeastFood.all:
+			var fd := f.global_position - hero.global_position
+			fd.y = 0.0
+			if fd.length() < 5.0 and fd.length() > 0.3:
+				move += fd.normalized() * 1.2
+				break
 		# Glowcap Grotto: keep out of spore clouds and away from crawling roots, and dash
 		# free when held.
 		for c in SporeCloud.all:
