@@ -109,7 +109,7 @@ static func build(parent: Node, layout: Array, label: String) -> Room:
 	current = room
 	var t := Time.get_ticks_usec()
 	room._build_shell()
-	CharacterVisual.foe_rim_place(str(Floors.THEMES[Floors.index(Game.floor_num)].get("name", "")))   # (766 review fix 1)
+	CharacterVisual.foe_rim_place(_rim_place())   # (766 review fix 1)
 	t = _lap("shell", t)
 	room._read_layout(layout)
 	t = _lap("layout", t)
@@ -141,7 +141,7 @@ static func build_staged(parent: Node, layout: Array, label: String) -> Room:
 	build_ms = {}
 	var t := Time.get_ticks_usec()
 	room._build_shell()
-	CharacterVisual.foe_rim_place(str(Floors.THEMES[Floors.index(Game.floor_num)].get("name", "")))
+	CharacterVisual.foe_rim_place(_rim_place())
 	_lap("shell", t)
 	await tree.process_frame
 	if not _still(room):
@@ -170,6 +170,11 @@ static func build_staged(parent: Node, layout: Array, label: String) -> Room:
 	room.batch = RoomBatch.build(room)
 	_lap("batch", t)
 	return room
+
+
+## Whose rim light the skeletons wear: the place's (the feast hall is timber, as Frostfall's).
+static func _rim_place() -> String:
+	return "Frostfall Hall" if FeastHall.active else str(Floors.THEMES[Floors.index(Game.floor_num)].get("name", ""))
 
 
 ## The room being built in parts is still the one wanted (not dropped by a quit to the title).
@@ -453,7 +458,7 @@ static func _floor_material(look: Dictionary, style := -1) -> Material:
 
 ## Version 337: the usual brightness of each floor style's stone (see the shader's first
 ## colour in each style), and the styles whose stone is multiplied by the place's floor tint.
-const CALM_MID := {0: 0.34, 1: 0.2, 2: 0.157, 3: 0.196, 4: 0.14, 5: 0.103, 6: 0.17, 7: 0.23, 8: 0.25, 9: 0.19, 10: 0.22, 11: 0.27, 12: 0.25, 13: 0.09, 14: 0.19}
+const CALM_MID := {0: 0.34, 1: 0.2, 2: 0.157, 3: 0.196, 4: 0.14, 5: 0.103, 6: 0.17, 7: 0.23, 8: 0.25, 9: 0.19, 10: 0.22, 11: 0.27, 12: 0.25, 13: 0.09, 14: 0.19, 15: 0.16}
 const CALM_TINTED := [0, 1, 5, 7, 8, 10, 11]
 const CALM_DEPTH := 0.3
 const CALM_GRIME := 0.55
@@ -974,7 +979,9 @@ void fragment() {
 		em += vec3(1.0, 0.7, 0.3) * max(ring, ray) * 0.15;
 	}
 	n = normalize(vec3((r - 0.5) * 0.05, 1.0, (h(dcell + 3.0) - 0.5) * 0.05));
-#elif STYLE == 6
+#elif STYLE == 6 || STYLE == 15
+	// (Style 15 is the Bone Feast's hall, feast_hall.gd: the same planks, swept and waxed, with
+	// a burgundy runner woven with crossed forks and knives, and no snow.)
 	// Frostfall Hall (the winter event): no stone at all. A great hall of dark timber, long
 	// planks running door to door, snow blown in under the walls and lying in drifts, and
 	// a long pine-green carpet with gold and crimson borders down the middle, woven with
@@ -1007,9 +1014,17 @@ void fragment() {
 	float cxa = abs(pos.x);
 	float caa = fwidth(cxa) + 0.004;
 	float carpet = (1.0 - smoothstep(CW - caa, CW + caa, cxa)) * (1.0 - ledge);
+#if STYLE == 15
+	c *= vec3(0.78, 0.72, 0.76);   // (dark, so bones and gold stand out on it)
+	rough = 0.5;
+	vec3 cc = vec3(0.19, 0.028, 0.06) * (0.85 + 0.3 * fine) * (0.9 + 0.2 * texture(grain, pos * 1.7).r);
+	const vec3 CGOLD = vec3(0.6, 0.43, 0.17);
+	const vec3 CRED = vec3(0.11, 0.02, 0.04);
+#else
 	vec3 cc = vec3(0.06, 0.15, 0.1) * (0.85 + 0.3 * fine) * (0.9 + 0.2 * texture(grain, pos * 1.7).r);
 	const vec3 CGOLD = vec3(0.55, 0.41, 0.16);
 	const vec3 CRED = vec3(0.36, 0.05, 0.06);
+#endif
 	cc = mix(cc, CRED * (0.85 + 0.3 * fine), smoothstep(CW - 0.13 - caa, CW - 0.13 + caa, cxa));
 	cc = mix(cc, CGOLD, 1.0 - smoothstep(0.018, 0.018 + caa, abs(cxa - (CW - 0.15))));
 	cc = mix(cc, CGOLD * 0.8, 1.0 - smoothstep(0.008, 0.008 + caa, abs(cxa - (CW - 0.24))));
@@ -1019,6 +1034,24 @@ void fragment() {
 	vec2 fp = R0 < 1.6 ? pos : vec2(pos.x, sy);
 	float fs = R0 < 1.6 ? 1.0 : 0.3;
 	float flake = 9.0;
+#if STYLE == 15
+	// a fork and a knife, crossed, under a little crown of dots
+	if (carpet > 0.0 && length(fp) < fs * 0.95) {
+		vec2 q = fp / fs;
+		vec2 fa = vec2((q.x + q.y) * 0.7071, (q.y - q.x) * 0.7071);   // (along the fork: y)
+		vec2 kn = vec2((q.x - q.y) * 0.7071, (q.y + q.x) * 0.7071);   // (along the knife: y)
+		flake = seg(fa, vec2(0.0, 0.62), vec2(0.0, -0.22)) - 0.035;
+		flake = min(flake, seg(fa, vec2(-0.1, -0.26), vec2(0.1, -0.26)) - 0.035);
+		for (int k = -1; k <= 1; k++) {
+			flake = min(flake, seg(fa, vec2(0.1 * float(k), -0.26), vec2(0.1 * float(k), -0.6)) - 0.022);
+		}
+		flake = min(flake, seg(kn, vec2(0.0, 0.62), vec2(0.0, 0.1)) - 0.042);
+		flake = min(flake, max(seg(kn, vec2(0.02, 0.05), vec2(0.02, -0.52)) - 0.075, -(kn.x + 0.045)));
+		flake = min(flake, length(q - vec2(0.0, -0.62)) - 0.055);
+		flake = min(flake, min(length(q - vec2(-0.16, -0.55)), length(q - vec2(0.16, -0.55))) - 0.04);
+		flake *= fs;
+	}
+#else
 	if (carpet > 0.0 && length(fp) < fs * 0.8) {
 		for (int k = 0; k < 6; k++) {
 			float an = float(k) * 1.0471976;
@@ -1031,6 +1064,7 @@ void fragment() {
 		}
 		flake = min(flake, length(fp) - fs * 0.09);
 	}
+#endif
 	float faa = fwidth(flake) + 0.002;
 	float woven = 1.0 - smoothstep(-faa, faa, flake);
 	cc = mix(cc, CGOLD * (0.85 + 0.25 * fine), woven * (R0 < 1.6 ? 0.8 : 0.7));
@@ -1046,6 +1080,9 @@ void fragment() {
 	float patchy = smoothstep(0.74, 0.86, big2) * (1.0 - carpet);
 	float snow = clamp(max(drift, patchy * 0.85) * grime_amount * 1.3, 0.0, 1.0);
 	snow *= smoothstep(0.2, 0.5, snow + fine * 0.35);
+#if STYLE == 15
+	snow = 0.0;
+#endif
 	vec3 sc = grime.rgb * (0.86 + 0.28 * fine) * mix(0.62, 1.0, drift);
 	c = mix(c, sc, snow);
 	rough = mix(rough, 0.55, snow);
@@ -2304,6 +2341,28 @@ void fragment() {
 		em += vec3(1.0, 0.7, 0.3) * moon * 0.25;
 	}
 	rough = mix(0.25, 0.4, joint);
+#elif STYLE == 15
+	// The Feast Hall: burgundy cloth with a gold bone-lily woven in it over oak panels, a gold
+	// rail between the two.
+	const float RAIL = 1.12;
+	float wg = texture(grain, vec2(uv.x * 1.1, uv.y * 0.12)).r;
+	vec2 pn = vec2((fract(uv.x / 0.8) - 0.5) * 0.8, height - 0.56);
+	float frame = max(abs(pn.x) - 0.30, abs(pn.y) - 0.36);
+	c = vec3(0.23, 0.125, 0.065) * (0.75 + 0.5 * wg) * (0.9 + 0.2 * h(vec2(floor(uv.x / 0.8), 3.0)));
+	c *= mix(1.0, 0.72, smoothstep(0.01, -0.03, frame));
+	c *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.022, abs(frame)));
+	if (height > RAIL && top < 0.5) {
+		vec2 dm = vec2((fract(uv.x / 0.52 + 0.5 * mod(floor(height / 0.45), 2.0)) - 0.5) * 0.52, (fract(height / 0.45) - 0.5) * 0.45);
+		float lily = min(length(dm * vec2(1.6, 1.0)) - 0.085, min(length(dm - vec2(0.07, 0.09)) - 0.035, length(dm - vec2(-0.07, 0.09)) - 0.035));
+		c = vec3(0.24, 0.035, 0.06) * (0.8 + 0.4 * fine);
+		c = mix(c, vec3(0.42, 0.24, 0.1), (1.0 - smoothstep(-0.006, 0.006, lily)) * 0.75);
+	}
+	float rail = 1.0 - smoothstep(0.045, 0.055, abs(height - RAIL));
+	c = mix(c, vec3(0.62, 0.42, 0.17) * (0.7 + 0.6 * smoothstep(RAIL - 0.05, RAIL + 0.05, height)), rail * (1.0 - top));
+	if (top > 0.5) {
+		c = vec3(0.26, 0.15, 0.08) * (0.75 + 0.5 * wg);
+	}
+	rough = 0.7;
 #elif STYLE == 6
 	// Frostfall Hall: walls of dark logs laid one on another, snow piled at the foot and on
 	// top, and a pine garland hung with little warm lights running round the hall.
@@ -3124,6 +3183,8 @@ func _read_layout(layout: Array) -> void:
 						while end + 1 < line.length() and line[end + 1] == "G":
 							end += 1
 						_build_gate(row, col, end)
+				FeastHall.TABLE, FeastHall.KEGS, FeastHall.POT, FeastHall.THRONE:
+					FeastHall.piece(self, ch, row, col, layout)
 				"m", "w", "a", "g", "K", "L", "x", "t", "s":
 					# (a long hall's far part holds its skeletons back until the gate opens)
 					(far_spawns if is_hall() and p.z < 0.0 else spawns).append({"kind": ch, "pos": p})
@@ -3154,10 +3215,11 @@ func _pillar_body(p: Vector3, stone: Material) -> void:
 		Props.add_furnace_column(_anchor(p))   # (v417: floor 12's own)
 	elif kind == "drift":
 		Props.add_drift_column(_anchor(p))
-	elif kind == "timber" or kind == "lotus" or kind == "rock" or kind == "shelf" or kind == "sunpost":
+	elif kind == "timber" or kind == "feast" or kind == "lotus" or kind == "rock" or kind == "shelf" or kind == "sunpost":
 		var post := MeshInstance3D.new()
 		match kind:
 			"timber": post.mesh = Props.timber_post()
+			"feast": post.mesh = FeastHall.post()
 			"lotus": post.mesh = Props.lotus_column()
 			"rock": post.mesh = Props.rock_column()
 			"sunpost": post.mesh = Props.sun_column()

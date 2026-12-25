@@ -835,6 +835,9 @@ func _process(delta: float) -> void:
 					if Game._daily_requested:
 						Game.daily = true
 						Game._begin_daily()
+					if Game._light_requested and not LightEvents.current().is_empty():
+						Game.light = int(LightEvents.current().n)   # (build 973: a jump inside the one-week event)
+						Game._light_requested = false
 					Game._reset_report()   # so the run report counts damage from the jumped-to room
 					Game._pick_curses()
 					Game._apply_armory()

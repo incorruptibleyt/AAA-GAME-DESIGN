@@ -193,6 +193,7 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 		"N": e = DragonLink.new()
 		"c": e = LionDancer.new()
 		"R": e = Rocketeer.new()
+		"E": e = Glutton.new()   # the Bone Feast's own (feast_hall.gd, build 973)
 		_: e = SkeletonMinion.new()
 	e.team = Team.UNDEAD
 	parent.add_child(e)
@@ -3654,5 +3655,6 @@ func _on_death() -> void:
 		Game.chest_coins += coins   # v688: the last boss's coins are in the chest it leaves (game.gd _win)
 	else:
 		Pickup.drop_coins(global_position, coins)
+	FeastHall.fell(self)
 	Game.on_enemy_died(self)
 	get_tree().create_timer(2.5, false).timeout.connect(queue_free)

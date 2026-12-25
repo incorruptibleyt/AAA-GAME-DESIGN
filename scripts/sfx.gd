@@ -215,7 +215,7 @@ func _load_samples() -> void:
 			"whoosh", "play",
 			# Lantern Night (Dec 2026): the paper dragon's drums, its firecrackers, rockets, the
 			# Lion Dancer's jaws, Ninelink's roar; and Death's swing, which had no sound.
-			"dance", "cracker", "rocket", "clack", "swing", "roar_dragon",
+			"dance", "cracker", "rocket", "clack", "swing", "roar_dragon", "roar_glutton", "burp", "chomp", "gulp", "choke",
 			"roar_king", "roar_lich", "roar_colossus", "roar_tide", "roar_spore", "roar_queen", "roar_krampus", "roar_star", "roar_pharaoh", "roar_tyrant", "roar_archivist", "roar_forge"]:
 		var found := []
 		for i in 10:

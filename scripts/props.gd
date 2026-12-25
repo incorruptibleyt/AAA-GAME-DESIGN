@@ -20,6 +20,9 @@ static var _baked := {}
 
 static func dress(room: Room, layout: Array) -> void:
 	var kind: String = Floors.current().get("props", "")
+	if kind == "feast":
+		FeastHall.dress(room, layout)   # (the Bone Feast's hall is dressed by its own hand)
+		return
 	# The Blood Moon crypt (the event) is dressed like the Bone Crypt, with its own banners
 	# and a pool of blood light round each corner's candles.
 	var moon := kind == "moon"

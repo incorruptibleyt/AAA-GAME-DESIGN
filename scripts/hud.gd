@@ -7866,7 +7866,7 @@ func _process(delta: float) -> void:
 		if low > 0.4 and Game.state == Game.State.PLAYING and phase < _beat_phase:
 			Sfx.play("heart", 0.35 + 0.4 * low)
 		_beat_phase = phase
-	var boss := Game.boss
+	var boss := _bar_foe()
 	if boss and is_instance_valid(boss):
 		var k := Game.boss_bar()
 		_boss_fill.anchor_right = k
@@ -7897,8 +7897,9 @@ func _process(delta: float) -> void:
 		if not is_equal_approx(_phase_link.broken, snap):
 			_phase_link.broken = move_toward(_phase_link.broken, snap, delta * 6.0)
 			_phase_link.queue_redraw()
-		if _boss_badge.phase != (2 if two else 1):
-			_boss_badge.phase = 2 if two else 1
+		var pips := 0 if not is_instance_valid(Game.boss) and is_instance_valid(Game.mini_foe) else 2 if two else 1   # (the Glutton has no phases)
+		if _boss_badge.phase != pips:
+			_boss_badge.phase = pips
 			_boss_badge.queue_redraw()
 		if _boss_phase.text != ("PHASE 2" if two else "PHASE 1"):
 			_boss_phase.text = "PHASE 2" if two else "PHASE 1"
@@ -8011,6 +8012,8 @@ func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 	_wave_total = 0   # (the room's waves come with set_wave)
 	_room_line()
 	_boss_box.visible = boss
+	_boss_phase.visible = true
+	_phase_link.visible = true
 	_place_score_race()
 
 
@@ -8120,6 +8123,29 @@ func _room_line() -> void:
 	_room_label.label_settings.font_size = int(tries[-1][1])
 
 
+## Whose health the bar at the top shows: the boss's, or a foe's that fights with one (the
+## Bone Feast's Glutton, Game.show_mini_foe).
+func _bar_foe() -> Enemy:
+	return Game.boss if is_instance_valid(Game.boss) else Game.mini_foe if is_instance_valid(Game.mini_foe) else null
+
+
+## The bar for a foe that is no boss: no phases, its name with whatever it has grown to.
+func show_mini(e: Enemy, n: String) -> void:
+	var fresh := not _boss_box.visible
+	_boss_box.visible = true
+	_boss_phase.visible = false
+	_phase_link.visible = false
+	if fresh:
+		set_boss_name(n)
+		_boss_box.modulate.a = 0.0
+		create_tween().tween_property(_boss_box, "modulate:a", 1.0, 0.3)
+	else:
+		_boss_name_text = n
+		_boss_name.text = n
+		_fit_boss_name()
+	print("[hud] bar: %s (%s)" % [n, e.kind_name()])
+
+
 func set_boss_name(n: String) -> void:
 	_boss_name_text = n
 	if _phase_strip != null and _phase_strip.visible:
@@ -8127,9 +8153,10 @@ func set_boss_name(n: String) -> void:
 	_boss_name.text = n
 	_boss_name.modulate.a = 1.0
 	_fit_boss_name()
-	if is_instance_valid(Game.boss):
-		_boss_badge.col = Game.boss.boss_color()
-		var pic := "res://art/ui/bosses/%s.png" % str(Game.boss.get_script().get_global_name())
+	var foe := _bar_foe()
+	if foe != null:
+		_boss_badge.col = foe.boss_color()
+		var pic := "res://art/ui/bosses/%s.png" % str(foe.get_script().get_global_name())
 		_boss_badge.tex = load(pic) as Texture2D if ResourceLoader.exists(pic) else null
 		_boss_badge.queue_redraw()
 	_boss_trail.anchor_right = 1.0
@@ -8140,8 +8167,8 @@ func set_boss_name(n: String) -> void:
 	# Version 431 (re-review of v428, fix 2): the boss's bar is filled in its own colour
 	# (it was the same red as the hero's health bar just above it).
 	var col := Color(0.75, 0.1, 0.12)
-	if is_instance_valid(Game.boss):
-		var bc: Color = Game.boss.boss_color()
+	if foe != null:
+		var bc: Color = foe.boss_color()
 		col = Color.from_hsv(bc.h, clampf(bc.s * 1.1, 0.55, 0.9), 0.78)
 	var sb := _boss_fill.get_theme_stylebox("panel") as StyleBoxFlat
 	if sb != null:

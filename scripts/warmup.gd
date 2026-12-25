@@ -601,6 +601,15 @@ static func run(core := false, from := 0, part := Part.ALL) -> bool:
 			gift.open_up(Color(1.0, 0.8, 0.3), 2, true)
 			gift.warm())
 
+	# Bone Feast, only while it runs (build 973): the Glutton, the hall's dishes, its post,
+	# floor and wall, the bones with their ring and his circles.
+	if FeastHall.live() and not Game.first_run_pending() and not second:
+		steps.append(func():
+			var e := Enemy.create("E", holder, spots[22])
+			e._spawn_timer = 0.0
+			foes.append(e)
+			FeastHall.warm(holder, [spots[23], spots[24], spots[25]]))
+
 	steps.append_array(soon)
 	steps.append_array(later)
 	steps.append_array(looks_last)

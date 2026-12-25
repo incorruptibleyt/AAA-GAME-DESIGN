@@ -474,8 +474,13 @@ static func _deeper(t: Dictionary, loop: int, own_light := false) -> Dictionary:
 	return d
 
 
+## A room with a look of its own inside the crypt (the Bone Feast's hall, feast_hall.gd): while
+## this is set, it stands in for the crypt's. The crypt's skeletons, dangers and boss stay.
+static var own := {}
+
+
 static func current() -> Dictionary:
-	return theme(Game.floor_num)
+	return own if not own.is_empty() else theme(Game.floor_num)
 
 
 ## The Ember Catacomb and the Blood Moon crypt, where red warnings would melt into the

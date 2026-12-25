@@ -63,7 +63,7 @@ const FLOOR_BODY_KINDS := ["skeleton_warrior", "skeleton_minion"]
 static func floor_body(kind: String) -> String:
 	if kind not in FLOOR_BODY_KINDS or Game.event != "" or Floors.lobby:
 		return ""
-	var id: String = FLOOR_BODY.get(str(Floors.current().get("props", "")), "")
+	var id: String = FLOOR_BODY.get(str(Floors.theme(Game.floor_num).get("props", "")), "")
 	return id if has(id) else ""
 
 
