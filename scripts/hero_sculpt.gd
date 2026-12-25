@@ -98,7 +98,8 @@ const OUTFIT_SHARED := {"lion_dance": ["lion", "LBody"], "jade_dragon": ["jade",
 	"bonecarved": ["bonek", "BBody"], "frostbite": ["frost", "FBody"], "magma": ["cinder", "CBody"],
 	"ghostwalk": ["ghost", "GBody"], "thunder": ["storm", "SBody"], "shadowflame": ["shade", "DBody"],
 	"starweave": ["star", "WBody"], "pacesetter": ["pace", "RBody"], "crystal_sprint": ["sprint", "VBody"],   # the Feats' seven and the Race Road's two,
-	"blood_moon": ["bat", "MBody"], "silver_moon": ["wolf", "YBody"], "yule_knit": ["yule", "UBody"], "polar_night": ["polar", "OBody"]}   # and the Blood Moon's and Frostfall's two each)
+	"blood_moon": ["bat", "MBody"], "silver_moon": ["wolf", "YBody"], "yule_knit": ["yule", "UBody"], "polar_night": ["polar", "OBody"],   # and the Blood Moon's and Frostfall's two each;
+	"feast_lord": ["lord", "EBody"]}   # and the Bone Feast's own)
 const SHARED_FILE := "res://art/original/lantern/%s_body.glb"
 ## KayKit parts an outfit sculpt goes without (Dec 16: the Yule Knit Mage is a knit coat with
 ## no cape; her KayKit cape took the frost-white trim and from the run camera her back read

@@ -590,6 +590,10 @@ var _light_bar: ProgressBar
 var _light_steps: VBoxContainer
 var _light_play: Button
 var _light_scroll: ScrollContainer
+var _light_view: Control        # (build 975) the picture of an event that has one
+var _light_gap: Control
+var _light_road: VBoxContainer
+var _light_news: VBoxContainer
 var _today_rows: VBoxContainer
 var _today_chest: Button
 var _today_chest_note: Label
@@ -718,7 +722,12 @@ func _ready() -> void:
 		event_hunt.emit(maxi(1, Events.tiers_open(Game._load_save()))))
 	_drops = DropScreen.new()
 	add_child(_drops)
-	_drops.closed.connect(func(): drops_closed.emit())
+	_drops.closed.connect(func():
+		drops_closed.emit()
+		if _light_after:   # (back to the light event it was claimed on: reveal_light)
+			_light_after = false
+			refresh_light()
+			_light_box.visible = true)
 	_drops.wear.connect(func(id: String, slot: String, key: String): found_wear.emit(id, slot, key))
 	_drops.buy_look.connect(func(slot: String, key: String): bazaar_buy.emit(slot, key))
 	_road = RoadScreen.new()
@@ -12792,6 +12801,16 @@ func reveal_feats(list: Array) -> void:
 		_next_toast()
 
 
+## A light event's own outfit, claimed on its screen: the same big reveal, then that screen again.
+var _light_after := false
+
+func reveal_light(it: Dictionary) -> void:
+	_light_after = true
+	_light_box.visible = false
+	_light_picture("")
+	reveal_feats([it])
+
+
 ## The Bone Bazaar's preview of a look (drop_screen.gd show_offer), and after buying it.
 func show_offer(o: Dictionary) -> void:
 	_drops.show_offer(o)
@@ -14116,6 +14135,11 @@ func _light_chip() -> void:
 func _build_light() -> void:
 	_light_box = overlay(Color(0.03, 0.02, 0.05, 1.0), "hall")
 	add_child(_light_box)
+	_light_view = Control.new()   # (build 975: the picture an event's screen opens on, behind its name)
+	_light_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_light_view.clip_contents = true
+	_light_view.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_light_box.add_child(_light_view)
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -14127,6 +14151,9 @@ func _build_light() -> void:
 	col.add_child(_light_title)
 	_light_when = label("", 18, Color(0.8, 0.78, 0.85))
 	col.add_child(_light_when)
+	_light_gap = Control.new()
+	_light_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(_light_gap)
 	var scroll := ScrollContainer.new()
 	_light_scroll = scroll
 	col.add_child(scroll_window(scroll))
@@ -14137,18 +14164,22 @@ func _build_light() -> void:
 	scroll.add_child(inner)
 	_light_story = label("", 19, Color(0.95, 0.93, 1.0))
 	inner.add_child(_light_story)
-	var rh := label("THIS WEEK'S RULES, ON FOR EVERY RUN YOU START HERE", 15, GOLD)
-	inner.add_child(rh)
+	var rules := VBoxContainer.new()
+	rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rules.add_theme_constant_override("separation", 10)
+	inner.add_child(rules)
+	rules.add_child(label("THIS WEEK'S RULES, ON FOR EVERY RUN YOU START HERE", 15, GOLD))
 	_light_rules = VBoxContainer.new()
 	_light_rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_light_rules.add_theme_constant_override("separation", 6)
-	inner.add_child(_light_rules)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 4)
-	inner.add_child(gap)
-	inner.add_child(label("EVENT ROAD", 15, GOLD))
+	rules.add_child(_light_rules)
+	_light_road = VBoxContainer.new()
+	_light_road.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_light_road.add_theme_constant_override("separation", 10)
+	inner.add_child(_light_road)
+	_light_road.add_child(label("EVENT ROAD", 15, GOLD))
 	_light_count = label("", 18, Color(0.95, 0.93, 1.0))
-	inner.add_child(_light_count)
+	_light_road.add_child(_light_count)
 	_light_bar = ProgressBar.new()
 	_light_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_light_bar.show_percentage = false
@@ -14161,11 +14192,15 @@ func _build_light() -> void:
 	fill_sb.set_corner_radius_all(7)
 	_light_bar.add_theme_stylebox_override("background", back_sb)
 	_light_bar.add_theme_stylebox_override("fill", fill_sb)
-	inner.add_child(_light_bar)
+	_light_road.add_child(_light_bar)
 	_light_steps = VBoxContainer.new()
 	_light_steps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_light_steps.add_theme_constant_override("separation", 8)
-	inner.add_child(_light_steps)
+	_light_road.add_child(_light_steps)
+	_light_news = VBoxContainer.new()
+	_light_news.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_light_news.add_theme_constant_override("separation", 6)
+	inner.add_child(_light_news)
 	_light_play = button("PLAY WITH THESE RULES", 26, Color(0.12, 0.3, 0.16, 0.97), Color(0.6, 1.0, 0.65))
 	_light_play.custom_minimum_size = Vector2(460, 82)
 	_light_play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -14175,6 +14210,7 @@ func _build_light() -> void:
 	back.pressed.connect(func(): show_light(false))
 	_frame(_light_box, col, back)
 	_light_box.visible = false
+	_light_box.resized.connect(_place_light)
 
 
 func show_light(v: bool) -> void:
@@ -14184,8 +14220,56 @@ func show_light(v: bool) -> void:
 		_light_scroll.scroll_vertical = 0
 		_light_to_claim.call_deferred()
 	_light_box.visible = v
-	if not v and _title_box.visible:
-		refresh_event_banner()
+	if not v:
+		_light_picture("")
+		if _title_box.visible:
+			refresh_event_banner()
+
+
+## The event's picture ("" none: the screen is closed, or this event has none). It lives only
+## while the screen shows it.
+func _light_picture(what: String) -> void:
+	var now := _light_view.get_child(0) as LightScene if _light_view.get_child_count() > 0 else null
+	if (now.kind if now else "") != what:
+		for c in _light_view.get_children():
+			_light_view.remove_child(c)
+			c.queue_free()
+		if what != "":
+			_light_view.add_child(full(LightScene.new(what)))
+			# (its foot fades into the list under it, its head is darker behind the name)
+			for foot: bool in [true, false]:
+				var g := Gradient.new()
+				g.set_color(0, Color(0.03, 0.02, 0.05, 0.0 if foot else 0.8))
+				g.set_color(1, Color(0.03, 0.02, 0.05, 1.0 if foot else 0.0))
+				var gt := GradientTexture2D.new()
+				gt.gradient = g
+				gt.width = 4
+				gt.height = 64
+				gt.fill_from = Vector2(0, 0)
+				gt.fill_to = Vector2(0, 1)
+				var shade := TextureRect.new()
+				shade.texture = gt
+				shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				shade.stretch_mode = TextureRect.STRETCH_SCALE
+				shade.anchor_right = 1.0
+				shade.anchor_top = 0.78 if foot else 0.0
+				shade.anchor_bottom = 1.0 if foot else 0.34
+				_light_view.add_child(shade)
+	_light_view.visible = what != ""
+	_place_light()
+
+
+## The picture takes the top of the screen, down to the list: more of a tall phone than of an
+## open foldable, where the list needs the room.
+func _place_light() -> void:
+	if _light_gap == null:
+		return
+	var h := _light_box.size.y
+	var tall := clampf(h * 0.4, 330.0, 640.0) if _light_view.visible else 0.0
+	_light_view.offset_bottom = tall
+	_light_gap.custom_minimum_size.y = maxf(0.0, tall - 150.0)
+	_light_gap.visible = _light_view.visible
 
 
 ## A prize waiting on the road: the list opens scrolled down to its CLAIM (the rules above it
@@ -14197,7 +14281,7 @@ func _light_to_claim() -> void:
 		return
 	for b in _light_steps.find_children("*", "Button", true, false):
 		if (b as Button).text == "CLAIM":
-			_light_scroll.scroll_vertical = maxi(0, int(_light_count.position.y) - 44)   # the road from its heading
+			_light_scroll.scroll_vertical = maxi(0, int(_light_road.position.y) - 8)   # the road from its heading
 			_light_scroll.ensure_control_visible(b.get_parent().get_parent() as Control)
 			return
 
@@ -14225,6 +14309,36 @@ func refresh_light() -> void:
 	for id: String in LightEvents.rules(le):
 		var r := Curses.get_curse(id)
 		_light_rules.add_child(_rule_row({"id": id, "title": r.title, "text": Curses.words(r), "kind": r.get("kind", "harm")}))
+	# (build 975: an event with a picture opens on it; then its road and its own prize, what is
+	# new in its runs, and the rules last. The others keep their words first.)
+	var scene := str(le.get("scene", ""))
+	_light_picture(scene)
+	if scene != "":   # (over a picture its line needs a dark ground of its own)
+		var pill := StyleBoxFlat.new()
+		pill.bg_color = Color(0.03, 0.02, 0.05, 0.72)
+		pill.set_corner_radius_all(14)
+		pill.content_margin_left = 16
+		pill.content_margin_right = 16
+		pill.content_margin_top = 2
+		pill.content_margin_bottom = 3
+		_light_when.add_theme_stylebox_override("normal", pill)
+		_light_when.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_light_when.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	else:
+		_light_when.remove_theme_stylebox_override("normal")
+	var inner := _light_road.get_parent()
+	var rules := _light_rules.get_parent()
+	inner.move_child(rules, inner.get_child_count() - 1 if scene != "" else 1)
+	_light_story.visible = scene == ""
+	for c in _light_news.get_children():
+		_light_news.remove_child(c)
+		c.queue_free()
+	var news: Array = le.get("news", [])
+	_light_news.visible = not news.is_empty()
+	if not news.is_empty():
+		_light_news.add_child(label("ONLY IN THESE RUNS", 15, GOLD))
+		for w: Array in news:
+			_light_news.add_child(_news_row(str(w[0]), str(w[1]), str(w[2])))
 	var n := int(le.n)
 	var have := LightEvents.rooms(cfg, n)
 	var top := int(LightEvents.STEPS[LightEvents.STEPS.size() - 1].at)
@@ -14235,10 +14349,147 @@ func refresh_light() -> void:
 		_light_steps.remove_child(c)
 		c.queue_free()
 	var got := LightEvents.claimed(cfg, n)
-	for i in LightEvents.STEPS.size():
-		_light_steps.add_child(_light_step(cfg, le, i, have, got.has(i), live))
+	var steps := LightEvents.STEPS.size()
+	if scene != "":
+		# the small prizes side by side, and the outfit on a big card of its own
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 8)
+		_light_steps.add_child(row)
+		for i in steps - 1:
+			row.add_child(_light_tile(i, have, got.has(i), live))
+		_light_steps.add_child(_light_prize(cfg, le, steps - 1, have, got.has(steps - 1), live))
+	else:
+		for i in steps:
+			_light_steps.add_child(_light_step(cfg, le, i, have, got.has(i), live))
 	_light_play.disabled = not live
-	_light_play.text = "PLAY WITH THESE RULES" if live else "BEGINS IN " + Events.time_text(LightEvents.seconds_left(le)).to_upper()
+	_light_play.text = str(le.get("play", "PLAY WITH THESE RULES")) if live else "BEGINS IN " + Events.time_text(LightEvents.seconds_left(le)).to_upper()
+
+
+## One thing only this event's runs have: its picture, its name and what it does.
+func _news_row(pic: String, title: String, text: String) -> Control:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.17, 0.08, 0.1, 0.97)
+	sb.border_color = Color(1.0, 0.62, 0.3, 0.55)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 14
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	panel.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 14)
+	panel.add_child(h)
+	var img := TextureRect.new()
+	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	img.texture = load(pic)
+	img.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	img.custom_minimum_size = Vector2(92, 92)
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	img.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(img)
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 0)
+	h.add_child(words)
+	words.add_child(label(title, 21, Color(1.0, 0.8, 0.5), HORIZONTAL_ALIGNMENT_LEFT))
+	words.add_child(label(text, 17, Color(0.9, 0.87, 0.92), HORIZONTAL_ALIGNMENT_LEFT))
+	return panel
+
+
+func _light_plate(claimed: bool, reached: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.16, 0.09, 0.97) if claimed else Color(0.1, 0.08, 0.13, 0.95)
+	sb.border_color = Color(0.5, 1.0, 0.6, 0.85) if claimed else (Color(GOLD, 0.9) if reached else Color(GOLD, 0.35))
+	sb.set_border_width_all(3 if reached and not claimed else 2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 8
+	return sb
+
+
+## The foot of a prize: CLAIM once it is reached, CLAIMED after, the rooms it takes before.
+func _light_foot(i: int, have: int, claimed: bool, live: bool, wide: float, words := "%d / %d") -> Control:
+	var at := int(LightEvents.STEPS[i].at)
+	if claimed or have < at or not live:
+		var l := label("CLAIMED" if claimed else words % [mini(have, at), at], 16, Color(0.6, 1.0, 0.65) if claimed else Color(0.78, 0.75, 0.84))
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		return l
+	var b := button("CLAIM", 20, Color(0.3, 0.2, 0.06, 0.97), GOLD)
+	b.custom_minimum_size = Vector2(wide, 50)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func(): light_claim.emit(i), CONNECT_DEFERRED)
+	return b
+
+
+## A small prize of the road: its picture, how much of it, its rooms.
+func _light_tile(i: int, have: int, claimed: bool, live: bool) -> Control:
+	var st: Dictionary = LightEvents.STEPS[i]
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", _light_plate(claimed, have >= int(st.at)))
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	panel.add_child(v)
+	var pic := LookShots.prize_rect(str(st.kind), 76, have < int(st.at))
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(pic)
+	var what := label("%s coins" % thousands(int(st.n)) if str(st.kind) == "coins" else "Bone Drop", 18, Color(0.6, 1.0, 0.65) if claimed else Color(0.95, 0.93, 1.0))
+	what.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.add_child(what)
+	v.add_child(_light_foot(i, have, claimed, live, 100))
+	return panel
+
+
+## The road's last prize, an outfit of the event's own, big: the player's hero wearing it.
+func _light_prize(cfg: ConfigFile, le: Dictionary, i: int, have: int, claimed: bool, live: bool) -> Control:
+	var lk: Array = le.look
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := _light_plate(claimed, have >= int(LightEvents.STEPS[i].at))
+	if not claimed:
+		sb.bg_color = Color(0.13, 0.07, 0.2, 0.97)
+		sb.border_color = Color(GOLD, 0.95)
+		sb.set_border_width_all(3)
+	panel.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 10)
+	panel.add_child(h)
+	var pic := TextureRect.new()
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.custom_minimum_size = Vector2(200, 250)   # (the square picture's empty sides are cut)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pic.material = HeroStage._see_through()
+	LookShots.want(Heroes.selected(cfg), str(lk[0]), str(lk[1]), func(t: Texture2D) -> void:
+		if is_instance_valid(pic):
+			pic.texture = t)
+	h.add_child(pic)
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 6)
+	h.add_child(words)
+	words.add_child(label("THE LAST PRIZE", 15, GOLD))
+	words.add_child(label(LightEvents.look_label(cfg, le), 26, Color(0.6, 1.0, 0.65) if claimed else Color.WHITE))
+	words.add_child(label("It moves, every hero can wear it, and only this event gives it.", 16, Color(0.85, 0.82, 0.92)))
+	words.add_child(_light_foot(i, have, claimed, live, 200, "%d / %d rooms"))
+	return panel
 
 
 func _light_step(cfg: ConfigFile, le: Dictionary, i: int, have: int, claimed: bool, live: bool) -> Control:

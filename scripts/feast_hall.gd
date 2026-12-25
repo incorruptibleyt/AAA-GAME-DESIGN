@@ -166,6 +166,7 @@ static func forget() -> void:
 	_parts.clear()
 	_mats.clear()
 	_post = null
+	TavernFeast.forget()
 
 
 static func put(parent: Node3D, name: String, at := Vector3.ZERO, k := 1.0, turn := 0.0) -> MeshInstance3D:

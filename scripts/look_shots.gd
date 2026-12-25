@@ -531,7 +531,7 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			# (Build 958: a costume's own head, the Storm Halo and the Flame Horns stand taller than
 			# a hat, and the card cut their tops off)
 			if extras.any(func(x): return LanternLooks.HATS.has(x) or x in ["storm_halo", "flame_crown"]):
-				var up := 0.16 if extras.has("aurora_crown") else 0.0
+				var up := 0.16 if extras.has("aurora_crown") or extras.has("feast_hat") else 0.0
 				return [Vector3(0.0, 2.12 + up, 4.5 + up * 4.0), Vector3(0, 1.84 + up, 0)]
 			# (v426, re-review of v420 fix 9: closer, the hat or crown fills the card)
 			# (Version 625, 12-critic review of 609 fix 4: "head cards chop faces at the nose

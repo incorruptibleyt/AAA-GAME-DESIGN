@@ -1139,13 +1139,13 @@ func _next_feat() -> void:
 	_await_reveal = false
 	_flash = 1.0
 	_pop = 1.0
-	_head.text = "FEAT COMPLETE"
+	_head.text = str(f.get("head", "FEAT COMPLETE"))   # (a light event's own outfit: its name)
 	_head.label_settings.font_color = Color(0.5, 0.95, 1.0)
 	_count.text = str(f.text)
 	_pity.text = ""
 	_rarity.text = str(f.name).to_upper()
 	_rarity.label_settings.font_color = Hud.GOLD
-	_prize.text = "NEW LOOK: %s\nWear it now, or later in Style." % str(f.label)   # (v709, review of 708 critic L: three lines, "STYLE." alone on the last)
+	_prize.text = "%s\nWear it now, or later in Style." % str(f.get("won", "NEW LOOK: %s" % str(f.label)))   # (v709, review of 708 critic L: three lines, "STYLE." alone on the last)
 	_prize.label_settings.font_color = Color(0.75, 0.97, 1.0)
 	_prize.label_settings.font_size = 22
 	_odds.visible = false

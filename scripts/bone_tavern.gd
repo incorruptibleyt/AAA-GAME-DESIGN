@@ -214,10 +214,13 @@ static func door_place(id: String) -> Vector3:
 	return MODES_IN if walk_in and id == "modes" else DOORS[id].at
 
 
+var feast: TavernFeast   # (build 975: the room is laid while the Bone Feast is on)
+var _laid := false
 var front: TavernFront   # (the front half of the room, when it is walked in)
 
 
 func build(cfg: ConfigFile, fresh: Array) -> void:
+	_laid = TavernFeast.due()
 	_font = load("res://fonts/LilitaOne-Regular.ttf") as Font
 	_medals = Weekly.mugs(cfg)
 	_has_book = not walk_in and FinalForms.book_out(cfg)
@@ -237,6 +240,10 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 		front = TavernFront.new()
 		add_child(front)
 		front.build(self)
+	if _laid:
+		feast = TavernFeast.new()
+		add_child(feast)
+		feast.build(self)
 	_batch()
 	_feat_items(cfg)   # (not merged: each answers a tap)
 	# (not merged: they move to wherever PLAY is on this screen, place_props)
@@ -255,9 +262,19 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 ## about 150 more draws a frame than the old title. Every plain shape is merged into one mesh
 ## per material (the surfaces' shader works in world space, so nothing changes to the eye).
 func _batch() -> void:
+	merge(self)
+
+
+## The hearth's light passes by what is on `layer` (the feast's roast hangs right in front of it).
+func spare_fire(layer: int) -> void:
+	_fire_light.light_cull_mask &= ~layer
+
+
+## Every plain shape under `under` as one mesh per material there.
+func merge(under: Node3D) -> void:
 	var groups := {}
-	var inv := global_transform.affine_inverse()
-	for n in find_children("*", "MeshInstance3D", true, false):
+	var inv := under.global_transform.affine_inverse()
+	for n in under.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var m := mi.mesh
 		if not (m is BoxMesh or m is CylinderMesh or m is TorusMesh or m is SphereMesh or mi.has_meta("batch")) or mi.material_override == null or not mi.is_visible_in_tree() or mi.has_meta("moves"):
@@ -277,7 +294,7 @@ func _batch() -> void:
 		out.mesh = (groups[mat] as SurfaceTool).commit()
 		out.material_override = mat
 		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(out)
+		under.add_child(out)
 
 
 func _mat(kind: String) -> Material:
@@ -1126,15 +1143,17 @@ func _sign(id: String, at: Vector3, turn: float, parent: Node3D, mat: Material) 
 ## Tables, stools and barrels round the room.
 func _furniture() -> void:
 	if walk_in:
-		_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
-		_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
+		if not _laid:
+			_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
+			_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
 		return   # (tavern_front.gd)
 	_table(Vector3(1.75, 0, -2.25))
 	_table(Vector3(-3.3, 0, 1.4), [Vector3(-0.95, 0, 0.1)] if _has_book else [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, -0.1)])   # (its right stool stood before the Book of Forms)
 	_table(Vector3(3.6, 0, 1.0))
 	_prop("crates_stacked", Vector3(5.3, 0, -0.6), 1.0, 0.2)   # (19zc: out of the way of the Feats cabinet)
-	_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
-	_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
+	if not _laid:
+		_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
+		_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
 
 
 func _table(at: Vector3, stools := [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, -0.1)]) -> void:
@@ -1149,6 +1168,8 @@ func _table(at: Vector3, stools := [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, -0.
 		for k in 3:
 			var a := TAU * k / 3.0
 			_box(Vector3(0.05, 0.46, 0.05), at + s + Vector3(cos(a) * 0.13, 0.23, sin(a) * 0.13), beam)
+	if _laid:
+		return   # (TavernFeast lays it)
 	_mug(at + Vector3(-0.25, 0.83, 0.1))
 	_prop("candle_triple", at + Vector3(0.25, 0.83, -0.05), 0.24)
 
@@ -1535,6 +1556,10 @@ var looking := "":
 		looking = side
 var turned := 0.0   # (0..1: how far the camera is turned from the middle: game.gd's _view_k)
 var _looked := ""   # (the side it is coming home from: its words stay till it is there)
+
+func last_look() -> String:
+	return _looked if looking == "" and turned > 0.02 else ""
+
 var _corner_words := {"bar": [], "feats": []}
 
 
@@ -2796,6 +2821,9 @@ static func _bubble_side_pic(body: Vector2, tail_y: float) -> ImageTexture:
 
 const KEEPER_LINES := ["Another round?", "Mind the trapdoor, hero.", "We don't serve the living. Usually.",
 		"Wipe your boots. Bones everywhere.", "Heads on the wall? Bring me more.", "The cat bites. I don't."]
+## And while the Bone Feast is on (TavernFeast).
+const FEAST_LINES := ["Eat! You look all bones.", "The Glutton sent the cake. Don't ask.", "Seconds? The dead are on thirds.",
+		"Six plates and you'll hit the roof.", "The cat is NOT on the menu.", "Mind the candles, hero."]
 
 ## What the skull cut in the chimney says of each boss (game.gd _skull_line): each one's own
 ## attack, and the way out of it, as its script has it.
@@ -2883,9 +2911,10 @@ func poke(id: String) -> void:
 			_cat_jump(0.2 if not was_awake else 0.3)
 			say("cat", _cat_head.global_position + Vector3(0.2, 0.1, 0), ["mrrp?", "prrr...", "mew!"][randi() % 3] if not was_awake else "HSS!", true)
 		"keeper":
-			_keeper_line = (_keeper_line + 1 + randi() % 2) % KEEPER_LINES.size()
+			var lines := FEAST_LINES if _laid else KEEPER_LINES
+			_keeper_line = (_keeper_line + 1 + randi() % 2) % lines.size()
 			var up_close := looking == "keeper"
-			say("keeper", _keeper.global_position + (Vector3(0.05, 1.72, 0) if up_close else Vector3(0.3, 1.25, 0)), KEEPER_LINES[_keeper_line], not up_close)   # (say() keeps it on screen)
+			say("keeper", _keeper.global_position + (Vector3(0.05, 1.72, 0) if up_close else Vector3(0.3, 1.25, 0)), lines[_keeper_line], not up_close)   # (say() keeps it on screen)
 			Sfx.play("clink", 0.6)
 			_keep_look = KEEP_TOAST   # (_keeper_tick: he looks up from his tankard)
 		"skull":

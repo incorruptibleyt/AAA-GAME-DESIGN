@@ -564,6 +564,11 @@ func _show_preview() -> void:
 				_note.text = "Trying on: %s  ·  %s" % [HeroStyle.item_label(_id, slot, key), how]
 				_note.label_settings.font_color = (e.color as Color).lerp(Color.WHITE, 0.25)
 				return
+			if x.has("light"):
+				var lt := LightEvents.theme(str(x.light))
+				_note.text = "Trying on: %s  ·  the last prize on the %s's road, at %d rooms" % [HeroStyle.item_label(_id, slot, key), LightEvents.title(lt), int(LightEvents.STEPS[-1].at)]
+				_note.label_settings.font_color = (lt.color as Color).lerp(Color.WHITE, 0.25)
+				return
 			if x.has("road"):
 				_note.text = "Trying on: %s  ·  the Bone Road's last prize, at %s bones" % [HeroStyle.item_label(_id, slot, key), Hud.thousands(int(BoneRoad.STEPS[-1].at))]
 				_note.label_settings.font_color = ROAD
@@ -660,7 +665,8 @@ func _show_tab(slot: String, to_top := false) -> void:
 			return false
 		if slot == "new":
 			return _is_new(it)
-		return it.slot == slot and (not it.has("event") or (event_on and str(it.event) == str(Events.ev().id)) or _got(it)))
+		return it.slot == slot and (not it.has("event") or (event_on and str(it.event) == str(Events.ev().id)) or _got(it)) \
+				and (not it.has("light") or LightEvents.near(str(it.light)) or _got(it)))
 	# (Build 958: under a costume with a head of its own, "Classic" put on that head, a dragon's
 	# skull, with a blue hood on its card. Now the costume's head is the first card, by its own
 	# name, and the hero's usual head the second.)
@@ -942,6 +948,9 @@ func _card(it: Dictionary) -> Button:
 		else:
 			var ev := Events.by_id(str(it.event))
 			v.add_child(Hud.label(str(ev.name), 14, (ev.color as Color).lerp(Color.WHITE, 0.2)))
+	elif it.has("light"):
+		var lt := LightEvents.theme(str(it.light))
+		v.add_child(Hud.label(str(lt.name), 14, (lt.color as Color).lerp(Color.WHITE, 0.2)))
 	elif it.has("feat"):
 		v.add_child(Hud.label("FEAT", 14, Color(0.5, 0.95, 1.0)))
 	elif it.has("drop"):
@@ -1009,7 +1018,7 @@ func _chip(text: String, col: Color) -> Control:
 ## don't stand out"): an outfit with a shape of its own (a sculpt, HeroSculpt) is a card; the
 ## hero's own garb in its colours is the dye panel. (Build 958: their violet frame and SCULPTED
 ## ribbon are gone: every card on the tab had both, so they told a player nothing.)
-const DYE_GROUPS := [["free", "FREE COLOURS"], ["level", "MASTERY"], ["feat", "FEATS"], ["drop", "BONE DROP"], ["event", "EVENTS"],
+const DYE_GROUPS := [["free", "FREE COLOURS"], ["level", "MASTERY"], ["feat", "FEATS"], ["drop", "BONE DROP"], ["event", "EVENTS"], ["light", "EVENTS"],
 		["bazaar", "BONE BAZAAR"], ["race", "CRYPT RACE"], ["road", "BONE ROAD"]]
 const DOT := 60.0
 
@@ -1019,7 +1028,7 @@ func _is_sculpt(it: Dictionary) -> bool:
 
 
 func _dye_group(it: Dictionary) -> String:
-	for g: String in ["feat", "drop", "event", "bazaar", "race", "road"]:
+	for g: String in ["feat", "drop", "event", "light", "bazaar", "race", "road"]:
 		if it.has(g):
 			return g
 	return "free" if str(it.key) == "" or HeroStyle.is_free(str(it.slot), str(it.key)) else "level"
@@ -1035,6 +1044,9 @@ func _source(it: Dictionary) -> Array:
 			return ["PASS · EVENT", Color(0.8, 0.88, 1.0)]
 		var ev := Events.by_id(str(it.event))
 		return [str(ev.name).to_upper(), (ev.color as Color).lerp(Color.WHITE, 0.2)]
+	if it.has("light"):
+		var lt := LightEvents.theme(str(it.light))
+		return [str(lt.name), (lt.color as Color).lerp(Color.WHITE, 0.2)]
 	if it.has("feat"):
 		var f := Feats.get_feat(str(it.feat))
 		return ["FEAT" if got or f.is_empty() else "FEAT: %s" % str(f.get("short", f.get("name", ""))), Color(0.5, 0.95, 1.0)]

@@ -26,16 +26,24 @@ const STEPS := [
 	{"at": 30, "kind": "drop", "n": 1},
 	{"at": 45, "kind": "look"},
 ]
+## The looks only a light event gives (HeroStyle.EXTRA, "light"), kept apart from the Bone Drop's
+## (Drops counts those).
+const LOOK_SECTION := "light_looks"
 ## A look already found pays this instead.
 const LOOK_COINS := 600
 
 ## The events in turn. "rules": three Daily rule cards (Curses.DAILY_RULES ids), "curse": one
 ## Curse (never a pair Curses.CLASHES forbids), "look": [slot, key] of a drop-only look
-## (HeroStyle.EXTRA, "drop"); no dyes (a recolour isn't a prize worth a week).
+## (HeroStyle.EXTRA, "drop"); no dyes (a recolour isn't a prize worth a week). Build 975: or an
+## outfit of its own (EXTRA, "light") that nothing else gives; "scene": the picture its screen
+## opens on (LightScene), "news": what is new in its runs, [picture, heading, words].
 const THEMES := [
 	{"id": "bone_feast", "name": "BONE FEAST", "color": Color(1.0, 0.78, 0.4),
 		"story": "The dead throw a feast: more skeletons, more coins, twice the elites, and hearts that heal double.",
-		"rules": ["swarm", "rich", "hearty"], "curse": "gilded", "look": ["head", "bone_crown"]},
+		"rules": ["swarm", "rich", "hearty"], "curse": "gilded", "look": ["outfit", "feast_lord"],
+		"scene": "feast", "play": "JOIN THE FEAST", "news": [
+			["res://art/ui/bosses/Glutton.png", "THE GLUTTON", "Third room of every floor. He eats the skeletons you fell and grows, so step on their bones first."],
+			["res://art/ui/feast_plate.png", "FILL YOUR PLATE", "The dead drop food. Eat six dishes and you turn giant for a few seconds."]]},
 	{"id": "hunters_week", "name": "HUNTER'S WEEK", "color": Color(0.55, 0.95, 0.5),
 		"story": "Elites roam every hall, each worth triple points. Free rerolls and a longer Chain to hunt them.",
 		"rules": ["hunt", "dice", "longlinks"], "curse": "restless", "look": ["head", "antlers"]},
@@ -159,7 +167,37 @@ static func rooms(cfg: ConfigFile, n: int) -> int:
 
 
 static func claimed(cfg: ConfigFile, n: int) -> Array:
-	return cfg.get_value(SECTION, "%d_claimed" % n, [])
+	var c: Array = cfg.get_value(SECTION, "%d_claimed" % n, [])
+	# (build 975: whoever claimed the Bone Feast's old last prize, the Bone Mask that Bone Drops
+	# give too, can claim the outfit that took its place)
+	var e := get_n(n)
+	var last := STEPS.size() - 1
+	if c.has(last) and own_look(e) and not look_owned(cfg, e):
+		return c.filter(func(i: int) -> bool: return i != last)
+	return c
+
+
+## Event `e`'s look at the road's end is an outfit of its own (nothing else gives it).
+static func own_look(e: Dictionary) -> bool:
+	return HeroStyle.extra(str(e.look[0]), str(e.look[1])).has("light")
+
+
+static func has_look(cfg: ConfigFile, slot: String, key: String) -> bool:
+	return bool(cfg.get_value(LOOK_SECTION, slot + "/" + key, false))
+
+
+## The theme with id `id` (a look's "light"), the first when unknown.
+static func theme(id: String) -> Dictionary:
+	for t: Dictionary in THEMES:
+		if str(t.id) == id:
+			return t
+	return THEMES[0]
+
+
+## The event `id` is on, or the next to begin (its look can be seen in Style then).
+static func near(id: String) -> bool:
+	var e := current()
+	return str((coming() if e.is_empty() else e).get("id", "")) == id
 
 
 ## Rooms counted in `pending` go to light event `n` (the run's own, even if it ended mid-run).
@@ -192,7 +230,7 @@ static func ready_count(cfg: ConfigFile, e: Dictionary) -> int:
 ## The look at the road's end: the event's own, or the coins if it was found already.
 static func look_owned(cfg: ConfigFile, e: Dictionary) -> bool:
 	var lk: Array = e.look
-	return Drops.has_look(cfg, str(lk[0]), str(lk[1]))
+	return has_look(cfg, str(lk[0]), str(lk[1])) if own_look(e) else Drops.has_look(cfg, str(lk[0]), str(lk[1]))
 
 
 ## "Bone Mask" (its name on the selected hero), "+ hat" words by slot.
@@ -223,7 +261,7 @@ static func claim(cfg: ConfigFile, e: Dictionary, i: int) -> Dictionary:
 			if look_owned(cfg, e):
 				return {"kind": "coins", "coins": LOOK_COINS, "had": true}
 			var lk: Array = e.look
-			cfg.set_value(Drops.LOOK_SECTION, "%s/%s" % [str(lk[0]), str(lk[1])], true)
+			cfg.set_value(LOOK_SECTION if own_look(e) else Drops.LOOK_SECTION, "%s/%s" % [str(lk[0]), str(lk[1])], true)
 			return {"kind": "look", "look": lk, "coins": 0}
 
 

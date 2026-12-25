@@ -120,7 +120,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zd"
+const BUILD := "2026-12-20ze"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2961,7 +2961,9 @@ func _tavern_tapped(pos: Vector2) -> void:
 		_tavern_guest(guest)
 		return
 	var thing := _tavern.thing_at(cam, pos)
-	if thing != "":
+	if thing in ["", "fire"] and _tavern.feast != null and _tavern.feast.at(cam, pos):
+		_open_light()   # (build 975: the laid table is the event; it stands before the fire)
+	elif thing != "":
 		_tavern_look(thing)
 
 
@@ -7301,9 +7303,27 @@ func _claim_light(i: int) -> void:
 		"drop":
 			hud.banner("+%d Bone Drop%s: open %s in REWARDS" % [int(got.n), "" if int(got.n) == 1 else "s", "it" if int(got.n) == 1 else "them"], Hud.GOLD)
 		"look":
-			hud.banner("NEW LOOK: %s!  Wear it in Style." % LightEvents.look_label(cfg, e), Hud.GOLD)
+			if LightEvents.own_look(e):
+				_reveal_light_look(cfg, e)
+			else:
+				hud.banner("NEW LOOK: %s!  Wear it in Style." % LightEvents.look_label(cfg, e), Hud.GOLD)
 	print("[light] claimed step %d of %s: %s" % [i + 1, str(e.name), str(got)])
-	hud.refresh_light()
+	if hud.light_visible():
+		hud.refresh_light()
+
+
+## The outfit only this event gives: the hero in it on the pedestal, with WEAR IT.
+func _reveal_light_look(cfg: ConfigFile, e: Dictionary) -> void:
+	var id := hero.hero_id if hero else Heroes.selected(cfg)
+	var lk: Array = e.look
+	var picks := HeroStyle.picks(cfg, id)
+	for slot: String in HeroStyle.PASS_SLOTS:
+		if picks.get(slot, "") == HeroStyle.pass_key(slot):
+			picks[slot] = ""
+	picks = HeroStyle.with_look(picks, str(lk[0]), str(lk[1]))   # (its own hood too, as WEAR IT puts it on)
+	hud.reveal_light({"head": str(e.name), "name": HeroStyle.item_label(id, str(lk[0]), str(lk[1])), "look": lk, "hero": id,
+		"text": "All %d rooms cleared" % int(LightEvents.STEPS[-1].at), "label": HeroStyle.item_label(id, str(lk[0]), str(lk[1])),
+		"won": "Only the %s gives it." % str(e.name).capitalize(), "preview": HeroStyle.dressed(Heroes.get_hero(id), picks)})
 
 
 ## Round-6 fix 6 ("reasons to come back"): the reminders question at a happy moment, right
@@ -10875,7 +10895,7 @@ func _prewarm_looks(id: String) -> void:
 	if graphics_level > 0:
 		var event_on := Events.active() or not Events.coming().is_empty()
 		for it: Dictionary in HeroStyle.items(id):
-			if it.has("event") and not event_on:
+			if it.has("event") and not event_on or it.has("light") and not LightEvents.near(str(it.light)):
 				continue
 			style.append([id, str(it.slot), str(it.key)])
 	var jobs: Array = vault + style if coins >= Legends.LIST[0].price else style + vault

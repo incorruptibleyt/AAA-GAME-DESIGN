@@ -23,6 +23,10 @@ extends RefCounted
 ## outfits should be better", so they are the ones that MOVE: wings beat, a tail sways, a ring of
 ## moons turns, bulbs twinkle and the northern lights ripple (MOVES, one small shader).
 
+## Dec 25: the Feast Lord (lord.*), the Bone Feast's own prize (light_events.gd): a roast on a
+## silver dish for a hat with its candles burning, a tablecloth for a cape, the great knife and
+## fork crossed on it, and a feast that circles its owner.
+
 ## outfit -> the piece on its back [file, part, and more parts of the same file].
 const BACKS := {"lion_dance": ["lion", "LTrain"], "jade_dragon": ["jade", "JBack"], "toxic": ["toxic", "TTank"],
 	"prism": ["prism", "PWing"], "abyssal": ["abyss", "AArms"], "plaguebone": ["plague", "KBack"],
@@ -31,7 +35,7 @@ const BACKS := {"lion_dance": ["lion", "LTrain"], "jade_dragon": ["jade", "JBack
 	"ghostwalk": ["ghost", "GBack"], "thunder": ["storm", "SBolt"], "shadowflame": ["shade", "DBack"],
 	"starweave": ["star", "WMoon"], "pacesetter": ["pace", "RJet"], "crystal_sprint": ["sprint", "VFin"],
 	"blood_moon": ["bat", "MWing"], "silver_moon": ["wolf", "YTail", "YRing"], "yule_knit": ["yule", "USack"],
-	"polar_night": ["polar", "OVeil"]}
+	"polar_night": ["polar", "OVeil"], "feast_lord": ["lord", "ECape", "EFork", "ERing"]}
 ## A whole head to wear (FeatHeads): an outfit's own helmet (HeroStyle.OUTFIT_HEAD) or a head look.
 const HATS := {"jade_helm": ["jade", "JHelm"], "toxic_hood": ["toxic", "THood"], "prism_crown": ["prism", "PCrown"],
 	"abyss_hood": ["abyss", "AHood"], "antlers": ["crowns", "CAntler"], "phantom_horns": ["crowns", "CPhantom"],
@@ -39,23 +43,25 @@ const HATS := {"jade_helm": ["jade", "JHelm"], "toxic_hood": ["toxic", "THood"],
 	"dragon_skull": ["bonek", "BSkull"], "yeti_hood": ["frost", "FHood"], "cinder_crown": ["cinder", "CHead"],
 	"ghost_hood": ["ghost", "GHood"], "storm_hood": ["storm", "SHood"], "shade_helm": ["shade", "DHelm"],
 	"star_hood": ["star", "WHood"], "race_helm": ["pace", "RHelm"], "sprint_helm": ["sprint", "VHelm"],
-	"bat_hood": ["bat", "MBat"], "wolf_hood": ["wolf", "YHood"], "yule_hat": ["yule", "UHat"], "aurora_crown": ["polar", "OCrown"]}
+	"bat_hood": ["bat", "MBat"], "wolf_hood": ["wolf", "YHood"], "yule_hat": ["yule", "UHat"], "aurora_crown": ["polar", "OCrown"],
+	"feast_hat": ["lord", "EHat"]}
 ## How an event outfit's pieces move and how their light does (LIVE's `move` and `light`).
 const MOVES := {"MWing": Vector2i(1, 1), "MBat": Vector2i(0, 1), "YTail": Vector2i(2, 1), "YHood": Vector2i(0, 1), "YRing": Vector2i(3, 1),
 	"USack": Vector2i(0, 2), "UHat": Vector2i(0, 2), "OVeil": Vector2i(4, 3), "OCrown": Vector2i(0, 3),
-	"LTrain": Vector2i(2, 1), "JBack": Vector2i(2, 1), "JHelm": Vector2i(0, 1)}   # (Lantern Night's two: the lion's train, the dragon's tail and pearl)
+	"LTrain": Vector2i(2, 1), "JBack": Vector2i(2, 1), "JHelm": Vector2i(0, 1),   # (Lantern Night's two: the lion's train, the dragon's tail and pearl)
+	"ECape": Vector2i(4, 1), "EHat": Vector2i(0, 4), "ERing": Vector2i(5, 4), "EFork": Vector2i(0, 4)}   # (the Feast Lord's: the cloth, the candles, the dishes that circle)
 ## Where a piece that turns stands from the chest bone: the ring of moons, round the back of the head.
 const STANDS := {"YRing": Vector3(0.0, 0.78, -0.27)}   # (nearer the back and it lay across the hood from a run's camera)
 ## The wolf's midnight fur against its silver ruff, deepened: a run's lights washed them to one white.
-const DEEP := {"YHood": 1.6, "YTail": 1.6}
+const DEEP := {"YHood": 1.6, "YTail": 1.6, "EHat": 1.45, "ECape": 1.4, "EFork": 1.4, "ERing": 1.4}
 const LIVE := """
 shader_type spatial;
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap;
 uniform sampler2D glow : source_color, filter_linear_mipmap;
-uniform int move = 0;     // 1 wings beat, 2 a tail and a cape sway, 3 a ring turns, 4 a curtain ripples
+uniform int move = 0;     // 1 wings beat, 2 a tail and a cape sway, 3 a ring turns, 4 a curtain ripples, 5 a table of dishes goes round
 uniform float deep = 1.0;
-uniform int light = 1;    // 1 breathes, 2 twinkles bulb by bulb, 3 runs like the northern lights
+uniform int light = 1;    // 1 breathes, 2 twinkles bulb by bulb, 3 runs like the northern lights, 4 candles flicker
 varying vec3 at;
 void vertex() {
 	at = VERTEX;
@@ -80,6 +86,15 @@ void vertex() {
 		float t = clamp((0.13 - v.y) / 0.98, 0.0, 1.0);
 		v.z -= t * (0.03 + 0.055 * sin(TIME * 2.4 + v.x * 6.5 - v.y * 4.0));
 		v.x += t * t * 0.055 * sin(TIME * 1.7 + v.y * 3.0);
+	} else if (move == 5) {
+		// six dishes on one ring: each keeps its own bob, by which sixth of the ring it stands in
+		float k = floor(fract(atan(v.x, v.z) / 6.2832 + 1.0 / 12.0) * 6.0);
+		v.y += 0.05 * sin(TIME * 2.2 + k * 2.1);
+		float a = TIME * 0.7;
+		mat2 m = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+		v.xz = m * v.xz;
+		NORMAL.xz = m * NORMAL.xz;
+		TANGENT.xz = m * TANGENT.xz;
 	}
 	VERTEX = v;
 }
@@ -90,6 +105,10 @@ void fragment() {
 	} else if (light == 2) {
 		vec3 c = floor(at * 9.0);
 		g = 0.75 + 0.6 * sin(TIME * 3.1 + fract(sin(dot(c, vec3(12.99, 78.23, 37.72))) * 4375.85) * 6.283);
+	} else if (light == 4) {
+		vec3 c = floor(at * 4.0);
+		float p = fract(sin(dot(c, vec3(12.99, 78.23, 37.72))) * 4375.85) * 6.283;
+		g = 1.15 + 0.22 * sin(TIME * 9.0 + p) + 0.16 * sin(TIME * 14.3 + p * 2.0);
 	} else {
 		g = 0.95 + 0.38 * sin(at.x * 7.0 + TIME * 1.5) + 0.27 * sin(at.x * 13.0 - at.y * 3.0 - TIME * 2.3);
 	}
@@ -110,7 +129,7 @@ const HELM := {"knight": Vector3(0.0, 0.0, 0.96), "barbarian": Vector3(0.0, 0.0,
 	"rogue": Vector3(0.02, 0.02, 1.05), "warden": Vector3(0.0, 0.0, 0.96)}
 ## Wren's hood is wide at the back, and its two corners came through the closest helmets as dark
 ## dots (measured, Dec 23): those sit a little bigger on her.
-const HELM_ROGUE := {"plague": 1.045, "crowns": 1.03, "storm": 1.045, "toxic": 1.03, "jade": 1.02, "polar": 1.02, "bonek": 1.015, "shade": 1.015, "star": 1.01}
+const HELM_ROGUE := {"plague": 1.045, "crowns": 1.03, "storm": 1.045, "toxic": 1.03, "jade": 1.02, "polar": 1.02, "lord": 1.02, "bonek": 1.015, "shade": 1.015, "star": 1.01}
 ## The pieces on the chest bone: how far up and how big on each hero.
 const CHEST := {"knight": Vector2(0.0, 1.0), "barbarian": Vector2(0.0, 1.0), "mage": Vector2(-0.02, 0.95),
 	"rogue": Vector2(0.0, 0.95), "warden": Vector2(0.0, 0.95)}

@@ -37,7 +37,8 @@ const OUTFIT_HEAD := {"jade_dragon": {"name": "Jade Helm", "hat": false, "extras
 	"starweave": {"name": "Star Hood", "hat": false, "extras": ["star_hood"]}, "pacesetter": {"name": "Race Helm", "hat": false, "extras": ["race_helm"]},
 	"crystal_sprint": {"name": "Sprint Helm", "hat": false, "extras": ["sprint_helm"]},
 	"blood_moon": {"name": "Bat Hood", "hat": false, "extras": ["bat_hood"]}, "silver_moon": {"name": "Wolf Hood", "hat": false, "extras": ["wolf_hood"]},
-	"yule_knit": {"name": "Yule Hat", "hat": false, "extras": ["yule_hat"]}, "polar_night": {"name": "Aurora Crown", "hat": false, "extras": ["aurora_crown"]}}
+	"yule_knit": {"name": "Yule Hat", "hat": false, "extras": ["yule_hat"]}, "polar_night": {"name": "Aurora Crown", "hat": false, "extras": ["aurora_crown"]},
+	"feast_lord": {"name": "Feast Hood", "hat": false, "extras": ["feast_hat"]}}
 ## (Build 958, Jesse: "outfits and heads.. are getting confusing") The head pick of a hero who wears
 ## a costume with a head of its own but their own hood, helmet or hat on it: "" is the costume's
 ## head then (its first card on the HEAD tab), OWN_HEAD the hero's usual one (the second).
@@ -306,6 +307,8 @@ const EXTRA := {
 		# fringe under a sculpted shawl, and its Pass row's jade scale mail (LanternLooks).
 		"lion_dance": {"name": "Lion Dance", "a": Color(0.42, 0.13, 0.4), "b": Color(1.0, 0.78, 0.34), "pat": 39, "own": true, "event": "lantern"},
 		"jade_dragon": {"name": "Jade Dragon", "a": Color(0.04, 0.36, 0.27), "b": Color(1.0, 0.8, 0.38), "pat": 40, "own": true, "event": "lantern", "passroad": true},
+		# A one-week event's own outfit (light_events.gd): "light" is the event's id.
+		"feast_lord": {"name": "Feast Lord", "a": Color(0.2, 0.08, 0.42), "b": Color(1.0, 0.78, 0.34), "pat": 21, "own": true, "light": "bone_feast"},
 		# The Bone Bazaar (bazaar.gd, version 152): "bazaar" is the price in coins.
 		"tidecaller": {"name": "Tidecaller", "a": Color(0.93, 0.7, 0.38), "b": Color(0.08, 0.66, 0.72), "pat": 33, "own": true, "bazaar": 900},
 		"sunforged": {"name": "Sunforged", "a": Color(0.8, 0.42, 0.08), "b": Color(1.0, 0.72, 0.2), "pat": 34, "own": true, "bazaar": 900},
@@ -518,6 +521,8 @@ static func _make_items(id: String) -> Array:
 				it.feat = e.feat
 			elif e.has("event"):
 				it.event = e.event
+			elif e.has("light"):
+				it.light = e.light
 			elif e.has("bazaar"):
 				it.bazaar = int(e.bazaar)
 			elif e.has("race"):
@@ -539,7 +544,7 @@ static func is_mastery(it: Dictionary) -> bool:
 
 ## A Feat, Bone Drop, event or Bone Bazaar look: won or bought, not a Mastery level.
 static func is_special(it: Dictionary) -> bool:
-	return it.has("feat") or it.has("drop") or it.has("event") or it.has("bazaar") or it.has("race") or it.has("road")
+	return it.has("feat") or it.has("drop") or it.has("event") or it.has("light") or it.has("bazaar") or it.has("race") or it.has("road")
 
 
 ## How much there is to a glow's ring (LookFx.set_ring): 0 a Mastery glow, 1 a Feat, Bone
@@ -602,6 +607,8 @@ static func has_look(cfg: ConfigFile, id: String, slot: String, key: String) -> 
 		return Race.has_look(cfg, slot, key)
 	if e.has("road"):
 		return BoneRoad.has_prize(cfg)
+	if e.has("light"):
+		return LightEvents.has_look(cfg, slot, key)
 	if e.has("event"):
 		# v220 (v219 review): the Silver Moon set from the Pass row goes with the Pass (a
 		# refund used to leave it on).
@@ -1399,6 +1406,7 @@ const SCULPT_DYE := {
 	"polar_night": {"a": Color(0.07, 0.11, 0.34), "b": Color(0.3, 0.95, 0.75)},
 	"crypt": {"a": Color(0.16, 0.1, 0.22), "b": Color(1.0, 0.78, 0.3)},
 	"legend": {"a": Color(0.9, 0.84, 0.7), "b": Color(1.0, 0.76, 0.28)},   # (Quill's Sunfire sculpt: ivory hat, gold band)
+	"feast_lord": {"a": Color(0.15, 0.07, 0.34), "b": Color(1.0, 0.76, 0.32)},   # (grape velvet and gold)
 	"yule_knit": {"a": Color(0.52, 0.06, 0.08), "b": Color(1.0, 0.95, 0.86)},
 	# (Dec 20 sculpts) night blue and moon silver; sun gold and white-hot gold
 	"silver_moon": {"a": Color(0.07, 0.13, 0.34), "b": Color(0.86, 0.9, 1.0)},
@@ -1445,6 +1453,7 @@ const SCULPT_DYE_HERO := {
 	# hat and royal blue in the wolf's jaws. The dark of each helmet's own inside.
 	"silver_moon": {"rogue": {"a": Color(0.055, 0.065, 0.13), "b": Color(0.86, 0.9, 1.0)}},
 	"polar_night": {"rogue": {"a": Color(0.03, 0.045, 0.14), "b": Color(0.3, 0.95, 0.75)}},
+	"feast_lord": {"rogue": {"a": Color(0.05, 0.025, 0.12), "b": Color(1.0, 0.76, 0.32)}},
 	"yule_knit": {"rogue": {"a": Color(0.025, 0.13, 0.07), "b": Color(1.0, 0.95, 0.86)}},   # (its cap is green inside)
 	"blood_moon": {"rogue": {"a": Color(0.11, 0.045, 0.1), "b": Color(1.0, 0.56, 0.24)}},
 	"frostbite": {"rogue": {"a": Color(0.075, 0.14, 0.21), "b": Color(0.86, 0.94, 1.0)}},

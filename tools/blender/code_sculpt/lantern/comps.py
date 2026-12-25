@@ -70,7 +70,7 @@ def flame(ctrl,w,t,col,k=0.,n=8,mirror=False,side=(1,0,0),comb=0.,pw=2.):
     s.raw=(pts,ws,w,t,S_,mirror); lv,lt=lock_mesh(pts,ws,w,t,S_); s.low=join_([(lv,lt),(lv*V(-1,1,1),lt[:,::-1].copy())]) if mirror else (lv,lt); return s
 def with_locks(comps,lo,hi,h,tris):
     """low mesh: the solid shapes cut down to `tris`, every lock by its own clean low mesh"""
-    L=[s for s in comps if hasattr(s,'low')]; B=[s for s in comps if not hasattr(s,'low')]; f,_=model(B); return join_([lower(*mesh(f,lo,hi,h),tris)]+[s.low for s in L])
+    L=[s for s in comps if hasattr(s,'low')]; B=[s for s in comps if not hasattr(s,'low')]; f,_=model(B) if B else (None,0); return join_(([lower(*mesh(f,lo,hi,h),tris)] if B else [])+[s.low for s in L])
 def silk(base,tip,o,L,s=1.,g=0.):
     """dyed silk: dark at the root o, bright at the tip, L metres on"""
     a,b=rgb(base),rgb(tip); mid=mix(a,b,.45); o=V(*o)

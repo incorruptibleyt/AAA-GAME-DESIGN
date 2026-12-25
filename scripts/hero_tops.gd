@@ -171,7 +171,7 @@ const BARB_HELM := {"crimson": "plume", "royal": "plume", "gold": "plume", "lege
 	# Version 554 (review of 552, critic K: "the green horned helm under all 20 prize
 	# outfits"): the prize outfits each take one of the four helms too, in their colours.
 	"starweave": "plume", "sunforged": "plume", "nightbloom": "plume", "pacesetter": "plume",
-	"blood_moon": "wolf", "silver_moon": "wolf", "yule_knit": "wolf", "polar_night": "wolf", "lion_dance": "wolf", "jade_dragon": "spiked",
+	"blood_moon": "wolf", "silver_moon": "wolf", "yule_knit": "wolf", "polar_night": "wolf", "lion_dance": "wolf", "jade_dragon": "spiked", "feast_lord": "plume",
 	"bonecarved": "spiked", "magma": "spiked", "shadowflame": "spiked", "toxic": "spiked", "abyssal": "spiked", "plaguebone": "spiked",
 	"frostbite": "winged", "ghostwalk": "winged", "thunder": "winged", "prism": "winged", "tidecaller": "winged", "crystal_sprint": "winged"}
 

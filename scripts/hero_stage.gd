@@ -59,6 +59,7 @@ var _tall := false
 ## (Dec 16 cosmetics fix 6: the Crypt Crown on a hood stands higher than any other crown;
 ## its points were cut off by the top of the picture)
 var _taller := false
+var _platter := false   # (the Feast Lord's roast on its dish: as high as a crown, and wide)
 var _wide := false   # holding a great two-handed weapon (version 230)
 ## v583 (review of 582: the Bone Emperor's moment ended cut off at the brow): a hero seated
 ## on the Emperor's throne sits higher and wears a tall crown, framed whole.
@@ -370,6 +371,8 @@ func _zoomed(slot: String) -> Array:
 			return [Vector3(0, 3.0, 5.5), Vector3(0, 0.55, 0)]
 	if _seated:
 		return [Vector3(0, 2.2, 6.0), Vector3(0, 1.75, 0)]
+	if _platter:
+		return [Vector3(0, 1.7, 5.9), Vector3(0, 1.3, 0)]
 	if _tall:
 		return [Vector3(0, 1.55, 5.0), Vector3(0, 1.2, 0)]
 	return [Vector3(0, 1.35, 4.6), Vector3(0, 1.0, 0)]
@@ -1340,7 +1343,8 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		tall = tall or extras.has(x)
 	# (version 332: the Bone Wyrm flies its loop above the hero's shoulder: frame it whole too)
 	tall = tall or str(def.get("style", {}).get("legend", {}).get("pet", "")) == "wyrm"
-	_taller = extras.has("crypt_crown")
+	_platter = extras.has("feast_hat")
+	_taller = _platter or extras.has("crypt_crown")
 	_visual = CharacterVisual.new()
 	_visual.outline_me = true
 	_pivot.add_child(_visual)
