@@ -30,7 +30,7 @@ static func _m(key: String) -> Material:
 				var g := U.unlit(Color(0.62, 0.35, 1.0, 0.5), U.soft_circle(), true).duplicate()
 				g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				_mats[key] = g
-			"soul_calm": _mats[key] = U.unlit(Color(0.66, 0.5, 0.92))
+			"soul_calm": _mats[key] = orb(Color(0.3, 0.12, 0.6), Color(0.62, 0.42, 0.95), Color(0.92, 0.84, 1.0))
 			"soul_glow_calm":
 				var g := U.unlit(Color(0.5, 0.3, 0.9, 0.3), U.soft_circle(), true).duplicate()
 				g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -46,6 +46,10 @@ static func _m(key: String) -> Material:
 			"spore_gill": _mats[key] = U.mat(Color(0.95, 0.82, 0.86), 0.8, 0.2)
 			"moss": _mats[key] = U.mat(Color(0.32, 0.48, 0.22), 0.9, 0.1)
 			"water": _mats[key] = U.mat(Color(0.15, 0.6, 0.7), 0.15, 0.35)
+			"driftwood": _mats[key] = U.mat(Color(0.36, 0.22, 0.15), 0.9)
+			"tide_bronze": _mats[key] = _aged(Color(0.62, 0.36, 0.14), Color(0.16, 0.42, 0.36), Color(0.3, 0.15, 0.07))
+			"tide_point": _mats[key] = _aged(Color(0.95, 0.88, 0.7), Color(0.8, 0.62, 0.42), Color(0.6, 0.42, 0.28))
+			"tide_rope": _mats[key] = U.mat(Color(0.82, 0.72, 0.5), 0.95)
 			"foam": _mats[key] = U.mat(Color(0.85, 1.0, 1.0), 0.6, 0.5)
 			"shell": _mats[key] = U.mat(Color(0.95, 0.75, 0.62), 0.5, 0.1)
 			"shell_in": _mats[key] = U.mat(Color(0.95, 0.45, 0.5), 0.5, 0.15)
@@ -247,11 +251,107 @@ static func sculpt_extras(skel: Skeleton3D, id: String) -> void:
 				_lich_souls(h, true)
 		"star_eater":
 			_planet(skel, 0.72)   # its turning star ring stays round the sculpt (tighter: the sculpt is wide)
+		"tidecaller":
+			_trident(skel)
 		"archivist":
 			# (Weave plan, Dec 11: the four box-built books circling the sculpt read as floating
 			# boxes of paper and crossed its face; the sculpt carries its own books, and its page
 			# wings and loose pages stay.)
 			pass
+
+
+## A glowing ball with a shape: `hot` where it faces you, `edge` round its rim, with a slow
+## swirl in it and a small glint. (Dec 25 2026: the Tidecaller's lamp and the Lich's souls
+## were balls of one plain colour, flat discs on the screen.)
+static var _orb_shader: Shader
+
+static func orb(edge: Color, mid: Color, hot: Color) -> ShaderMaterial:
+	if _orb_shader == null:
+		_orb_shader = Shader.new()
+		_orb_shader.code = """
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+uniform vec3 edge : source_color;
+uniform vec3 mid : source_color;
+uniform vec3 hot : source_color;
+varying vec3 p;
+void vertex() { p = normalize(VERTEX); }
+void fragment() {
+	float face = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float a = atan(p.z, p.x) + p.y * 3.0 + TIME * 0.9;
+	float band = 0.5 + 0.5 * sin(a * 2.0 + sin(p.y * 5.0 + TIME) * 1.3);
+	vec3 col = mix(edge, mid, smoothstep(0.1, 0.65, face));
+	col = mix(col, hot, smoothstep(0.6, 1.0, face - 0.22 * band));
+	float glint = smoothstep(0.93, 0.97, dot(normalize(NORMAL), normalize(vec3(-0.45, 0.6, 0.66))));
+	ALBEDO = mix(col, vec3(1.0), glint);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = _orb_shader
+	m.set_shader_parameter("edge", edge)
+	m.set_shader_parameter("mid", mid)
+	m.set_shader_parameter("hot", hot)
+	return m
+
+
+## Dec 25 2026: the Tidecaller's own trident, the one it throws: driftwood bound with rope,
+## a head of coral bronze and a lamp-pearl set where its prongs meet (PEARL_AT up the hand).
+## (It held the common skeleton mage's staff by the wrong end, a stub beside a flat orange
+## disc: its lamp was hung on that staff before the staff was turned round, in October.)
+const PEARL_AT := 0.62
+
+## Old metal (or bone) from the sea bed: `col`, spotted with `spot` and pitted with `pit`.
+static func _aged(col: Color, spot: Color, pit: Color) -> StandardMaterial3D:
+	var s := 64
+	var img := Image.create(s, s, false, Image.FORMAT_RGB8)
+	for y in s:
+		for x in s:
+			var u := TAU * x / s   # (whole waves, so it repeats without a seam)
+			var v := TAU * y / s
+			var n := sin(u * 2.0 + 1.7 * sin(v * 3.0)) + sin(v * 2.0 + 1.3 * sin(u * 3.0 + 1.0)) + 0.6 * sin(u * 7.0 + 2.0 * sin(v * 5.0))
+			var c := col.lerp(spot, smoothstep(0.7, 1.5, n)).lerp(pit, 0.8 * smoothstep(-0.9, -1.8, n))
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 1.6
+	m.roughness = 0.7
+	m.rim_enabled = true
+	m.rim = 0.3
+	return m
+
+
+static func _trident(skel: Skeleton3D) -> void:
+	var h := FoeBodies._on(skel, "handslot.r")
+	if h == null:
+		return
+	U.cylinder(h, 0.062, 1.7, _m("driftwood"), Vector3(0, -1.2, 0))
+	U.cone(h, 0.09, 0.2, _m("tide_bronze"), Vector3(0, -1.36, 0), 0.05)   # the shoe on its foot
+	for y: float in [-0.5, 0.2, 0.28]:   # rope where it is held, and under the head
+		U.cylinder(h, 0.085, 0.055, _m("tide_rope"), Vector3(0, y, 0))
+	U.cone(h, 0.075, 0.16, _m("tide_bronze"), Vector3(0, 0.36, 0), 0.15)
+	# the fork: a bar that bends up into two side prongs, and a longer one in the middle
+	var bend: Array[Vector2] = [Vector2(0.0, 0.5), Vector2(0.2, 0.53), Vector2(0.34, 0.66), Vector2(0.38, 0.86), Vector2(0.36, 1.06)]
+	for side: float in [-1.0, 1.0]:
+		for i in bend.size() - 1:
+			var a := Vector3(bend[i].x * side, bend[i].y, 0)
+			var b := Vector3(bend[i + 1].x * side, bend[i + 1].y, 0)
+			var seg := U.cylinder(h, 0.062, a.distance_to(b) + 0.05, _m("tide_bronze"), a)
+			seg.transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
+		_barb(h, Vector3(0.355 * side, 1.06, 0), 0.4)
+	U.cylinder(h, 0.066, 0.42, _m("tide_bronze"), Vector3(0, 0.78, 0))
+	_barb(h, Vector3(0, 1.22, 0), 0.5)
+	for c in h.get_children():   # (the fork's flat side to the player)
+		(c as Node3D).transform = Transform3D(Basis(Vector3.UP, PI * 0.5)) * (c as Node3D).transform
+	FeatHeads.bake(h, "boss tide trident")
+	h.set_meta("no_reach", true)   # (as the King's sword: it is not his body)
+
+
+## A prong's point: a flat arrowhead `tall` high.
+static func _barb(h: Node3D, at: Vector3, tall: float) -> void:
+	for c: MeshInstance3D in [U.cone(h, 0.13, tall, _m("tide_point"), at), U.cone(h, 0.05, 0.1, _m("tide_point"), at + Vector3.DOWN * 0.09, 0.13)]:
+		c.scale = Vector3(1.0, 1.0, 0.55)
 
 
 static func _lich(model: Node3D, skel: Skeleton3D) -> void:

@@ -103,6 +103,11 @@ func _dress() -> void:
 		_bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		hand.add_child(_bulb)
 		_bulb.position = Vector3(0, 1.2, 0)
+		# (Dec 25 2026: her sculpted hands are empty, so the staff's light hung in the air beside
+		# her, down by the floor. It glows in her hand now, as the Rootbinder's does.)
+		if sculpted:
+			q.size = Vector2(0.6, 0.6)
+			_bulb.position = Vector3(0, 0.08, 0)
 
 
 ## Mushrooms growing out of her shoulders and back.

@@ -7609,7 +7609,8 @@ func _process(delta: float) -> void:
 	# Version 431 (re-review of v428, fix 2): in a boss fight the coins step aside (they sat
 	# jammed into the plate's corner beside the boss's name) and come back after it.
 	if _coins_box:
-		_coins_box.position = Vector2(64, 54)
+		# (Dec 25: a six-figure count touched the chain's plate: it starts nearer the portrait)
+		_coins_box.position = Vector2(64 if _coin_label.label_settings.font_size > 15 else 56, 54)
 		# (v527: shown for QUIET_AFTER s when the count changes, then gone; "0" sat there all fight)
 		# (Dec 24: by the count, not its words, which stay "1.23M" for thousands of coins)
 		if _coin_target - _coins_flying != _coins_last:

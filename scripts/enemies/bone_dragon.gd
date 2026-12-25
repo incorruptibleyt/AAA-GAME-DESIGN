@@ -1116,7 +1116,7 @@ func _pearl() -> void:
 	var root: Node3D = Room.current if Room.current else self
 	var pearl := Node3D.new()
 	root.add_child(pearl)
-	U.sphere(pearl, 0.36, U.unlit(Color(1.0, 0.93, 0.75)), Vector3.ZERO)
+	U.sphere(pearl, 0.36, BossBodies.orb(Color(0.95, 0.3, 0.25), Color(1.0, 0.74, 0.4), Color(1.0, 0.97, 0.85)), Vector3.ZERO)
 	Fx.flame(pearl, Vector2(1.7, 2.1), Vector3(0, 0.35, 0))
 	var pool := U.floor_quad(pearl, Vector2(2.0, 2.0), U.unlit(Color(1.0, 0.4, 0.6, 0.55), U.ring()).duplicate(), Vector3(0, -0.95, 0))
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

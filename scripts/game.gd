@@ -120,7 +120,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20za"
+const BUILD := "2026-12-20zb"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -4300,7 +4300,7 @@ func _focus_goal() -> Vector3:
 			# the card's top bar and the hero's feet over its bottom bar; the fixed lerp cut the
 			# King's crown and the hero's body)
 			return Vector3(lerpf(boss.global_position.x, hero.global_position.x, 0.5) * 0.5, 0, _intro_wide_z)
-		return Vector3(boss.global_position.x * 0.5, 0, boss.global_position.z + 1.5)
+		return Vector3(boss.global_position.x * 0.5, 0, boss.global_position.z + _intro_near)
 	var goal := _room_focus()
 	if _zoom_hold > 0.0:
 		# (v595, review of 582 fix 7: "the Shield Slam close-up pushes the Knight half off the
@@ -4833,7 +4833,7 @@ func _update_camera(real_delta: float) -> void:
 	_wide_hold -= real_delta
 	if _zoom_hold <= 0.0 or state != State.VICTORY:
 		_push_in = 0.0
-	var zoom_goal := shake_scale * (1.0 + _push_in) if _zoom_hold > 0.0 else ((_intro_wide_zoom if _intro_wide else 0.55) if _intro_focus else (-_wide_amt if _wide_hold > 0.0 else 0.0))
+	var zoom_goal := shake_scale * (1.0 + _push_in) if _zoom_hold > 0.0 else ((_intro_wide_zoom if _intro_wide else _intro_near_zoom) if _intro_focus else (-_wide_amt if _wide_hold > 0.0 else 0.0))
 	# (v490: the boss card's wide shot pulls out as fast as the card slides in, so the crown
 	# and the hero are framed by the time the name shows)
 	_zoom = lerpf(_zoom, zoom_goal, 1.0 - exp(-(10.0 if zoom_goal > _zoom or _intro_wide or _wide_hold > 0.0 else 4.0) * real_delta))
@@ -8285,6 +8285,29 @@ func _chain_moment() -> void:
 ## camera pulls back to show it and the hero together, while its name rides in on a band.
 const INTRO_WAIT := 0.75   # the ground shaking before it bursts out
 const INTRO_RISE := 0.6
+const INTRO_ZOOM := 0.55   # the close-up on the spot a boss breaks out of
+const INTRO_AIM := 1.5       # and how far in front of that spot it aims
+var _intro_near := INTRO_AIM
+var _intro_near_zoom := INTRO_ZOOM
+
+
+## Dec 25 2026: on a Fold's square screen a boss burst out with its head above the picture. The
+## close-up aims farther back there and, for the tallest ones, stands farther off, so the crown
+## the boss will have fits. (A head as high as the camera has no aim that fits: farther off.)
+func _solve_close(b: Enemy) -> void:
+	_intro_near = INTRO_AIM
+	_intro_near_zoom = INTRO_ZOOM
+	var z := b.global_position.z
+	var top := b.head_top()
+	var zoom := INTRO_ZOOM
+	while zoom > -1.0:
+		var dmul := 1.0 - 0.32 * zoom
+		var aim := _focus_for(z, top, 0.045, dmul)
+		if absf(_screen_y(aim, z, top, dmul) - 0.045) < 0.01 and aim - z >= 0.3:
+			_intro_near = minf(INTRO_AIM, aim - z)
+			_intro_near_zoom = zoom
+			return
+		zoom -= 0.05
 var _intro_wide := false
 var _intro_wide_zoom := -0.5
 var _intro_wide_z := 0.0
@@ -8334,6 +8357,7 @@ func _boss_intro() -> void:
 	for e: Enemy in _bosses:
 		if is_instance_valid(e):
 			e.hold_under()
+	_solve_close(b)
 	hud.fade_hud(false)
 	# Dec 20 glitch hunt (Boss Rush): a run whose first room is a boss room built under the
 	# launch screen's look; the entrance ran on its own clock while the room's first frames

@@ -63,6 +63,12 @@ func display_name() -> String:
 	return "Dragon Link"
 
 
+## Dec 25 2026: a link is a twelfth of the dragon's health, not a skeleton. One Meteor broke
+## seven of them at once and took 70% of the dragon before its first move.
+func one_shots() -> bool:
+	return false
+
+
 func chunk_col() -> Color:
 	return Color(0.96, 0.88, 0.7)
 

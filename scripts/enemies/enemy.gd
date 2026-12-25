@@ -2638,6 +2638,12 @@ func takes_armor() -> bool:
 	return is_boss
 
 
+## May a special (or Deep Freeze) finish this one off whatever health it has left? Every
+## skeleton, no boss, and no piece of one (DragonLink).
+func one_shots() -> bool:
+	return not is_boss
+
+
 ## A boss's brain waits here before choosing a move, so nothing new starts during the roar.
 func roar_done() -> void:
 	while is_instance_valid(self) and not dead and (_roar_left > 0.0 or _reel_left > 0.0):
@@ -2806,6 +2812,8 @@ func head_top() -> float:
 		_head_at = now
 		var top := center_height * 2.0
 		var cap := center_height * 3.2 + 0.6   # (not a thrown rock or a spell high overhead)
+		# (Dec 25 2026: a boss still under the floor is measured as it will stand)
+		var floor_y := global_position.y + (minf(visual.position.y, 0.0) if _entrance_held and visual != null else 0.0)
 		if visual != null:
 			for mi in visual.find_children("*", "MeshInstance3D", true, false):
 				var m := mi as MeshInstance3D
@@ -2813,7 +2821,7 @@ func head_top() -> float:
 					continue
 				var box := m.global_transform * m.get_aabb()
 				if box.size.length() < 14.0:
-					top = maxf(top, box.end.y - global_position.y)
+					top = maxf(top, box.end.y - floor_y)
 		_head_top = clampf(top, 0.5, cap)
 	return _head_top
 
@@ -3315,10 +3323,10 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 	# Version 307: Deep Freeze shatters a chilled skeleton that falls to 20% health (a boss
 	# only takes +30%, as the card used to give everyone).
 	var shatter := false
-	if special_hit and special_share > 0.0 and not is_boss and amount < Actor.KILL:
+	if special_hit and special_share > 0.0 and one_shots() and amount < Actor.KILL:
 		amount = maxf(amount, max_health * special_share * (0.5 if elite else 1.0) + 0.5)
 	if _slow_left > 0.0 and Game.hero and Game.hero.perks.has("deepfreeze") and amount < Actor.KILL:
-		if is_boss:
+		if not one_shots():
 			amount *= 1.3
 		elif health - amount <= max_health * Upgrades.pct("deepfreeze"):
 			amount = maxf(amount, health)

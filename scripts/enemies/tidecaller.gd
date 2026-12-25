@@ -91,8 +91,11 @@ func _dress() -> void:
 		_staff_glow.material_override = glow
 		_staff_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		hand.add_child(_staff_glow)
-		_staff_glow.position = Vector3(0, 1.2, 0)
-		var core := U.sphere(hand, 0.16, U.unlit(Color(1.0, 0.78, 0.4)), Vector3(0, 1.2, 0))
+		# (Dec 25 2026: it hung 0.4 past the wrong end of his staff, a flat orange disc in the
+		# air. The pearl sits in his trident's fork now, BossBodies._trident, and has a shape.)
+		var up := BossBodies.PEARL_AT if FoeSculpt.has("tidecaller") else 1.2
+		_staff_glow.position = Vector3(0, up, 0)
+		var core := U.sphere(hand, 0.17, BossBodies.orb(Color(0.62, 0.2, 0.03), Color(1.0, 0.62, 0.2), Color(1.0, 0.95, 0.78)), Vector3(0, up, 0))
 		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
