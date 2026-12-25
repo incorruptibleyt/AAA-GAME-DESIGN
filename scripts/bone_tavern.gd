@@ -139,24 +139,31 @@ static func record_win(cfg: ConfigFile, kind: String, clean: bool, heroic: bool,
 
 ## Dec 22 2026 (Jesse: "Do everything numbered on both lists"): the fastest win over each boss,
 ## in seconds of fighting (0 = none yet), kept beside its trophy with the hero who did it.
-static func best_time(cfg: ConfigFile, kind: String) -> float:
-	return float(cfg.get_value(SECTION, "time_" + kind, 0.0))
+## Dec 25 2026: a rematch (a few blessings, no armor on the boss) and the same boss in a run are two
+## different fights, and one list for both left runs with a time no run could beat. Rematches keep
+## the times there were (nearly all from before the bosses' armor); runs start their own.
+static func _time_key(rematch: bool) -> String:
+	return "time_" if rematch else "run_time_"
 
 
-static func best_time_hero(cfg: ConfigFile, kind: String) -> String:
-	return str(cfg.get_value(SECTION, "time_by_" + kind, ""))
+static func best_time(cfg: ConfigFile, kind: String, rematch := false) -> float:
+	return float(cfg.get_value(SECTION, _time_key(rematch) + kind, 0.0))
+
+
+static func best_time_hero(cfg: ConfigFile, kind: String, rematch := false) -> String:
+	return str(cfg.get_value(SECTION, _time_key(rematch) + "by_" + kind, ""))
 
 
 ## A win over `kind` in `secs`: true if it is the fastest so far (or the first timed one).
-static func record_time(cfg: ConfigFile, kind: String, secs: float, hero_id: String) -> bool:
+static func record_time(cfg: ConfigFile, kind: String, secs: float, hero_id: String, rematch := false) -> bool:
 	if not kind in TROPHIES or secs <= 0.0:
 		return false
 	var t := maxf(snappedf(secs, 0.1), 0.1)
-	var was := best_time(cfg, kind)
+	var was := best_time(cfg, kind, rematch)
 	if was > 0.0 and t >= was:
 		return false
-	cfg.set_value(SECTION, "time_" + kind, t)
-	cfg.set_value(SECTION, "time_by_" + kind, hero_id)
+	cfg.set_value(SECTION, _time_key(rematch) + kind, t)
+	cfg.set_value(SECTION, _time_key(rematch) + "by_" + kind, hero_id)
 	return true
 
 

@@ -119,8 +119,27 @@ static func best_text(cfg: ConfigFile, owned: bool) -> String:
 	return "Best: %d of %d in %s" % [bc, n, clock(best_time(cfg, owned))]
 
 
+## Dec 25 2026 (Jesse's own report: a Boss Rush was left after seven bosses, and all of it was gone,
+## the best included): a rush the phone closed, as Game._save_rush left it, or {} if there is none
+## that can go on (one of ten bosses can't once the Crypt Pass is gone).
+static func saved(owned: bool) -> Dictionary:
+	var s := RunSave.read(RunSave.RUSH_PATH)
+	var o: Array = s.get("order", [])
+	if o.size() != last_floor(owned) or int(s.get("beaten", 0)) <= 0 or int(s.beaten) >= o.size():
+		return {}
+	return s
+
+
+## "Boss 8 of 10, 3:12 on the clock"
+static func saved_line(s: Dictionary) -> String:
+	return "Boss %d of %d, %s on the clock" % [int(s.beaten) + 1, (s.order as Array).size(), clock(float(s.time))]
+
+
 ## The Modes card's line.
 static func card_line(cfg: ConfigFile, owned: bool) -> String:
 	var n := last_floor(owned)
+	var s := saved(owned)
+	if not s.is_empty():
+		return "Goes on. Next: the %s.\n%s." % [boss_name(int(s.order[int(s.beaten)])), saved_line(s)]
 	var best := best_text(cfg, owned)
 	return "%s\n%s" % [order_line(owned), best if best != "" else "All %d bosses, a new order every day." % n]

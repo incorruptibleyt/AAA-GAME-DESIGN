@@ -120,7 +120,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20y"
+const BUILD := "2026-12-20z"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1314,6 +1314,7 @@ func _setup() -> void:
 	var cfg := _load_save()
 	coins = int(cfg.get_value("stats", "coins", 0))
 	_end_closed_daily(cfg)   # (hard-pass fix 3a; before the held coins, as it replays no room)
+	_note_saved_rush()
 	var spendable := RunSave.hold_replayed(coins)
 	if spendable != coins:
 		coins = spendable
@@ -1753,6 +1754,7 @@ func _notification(what: int) -> void:
 		away = true
 		if what == NOTIFICATION_APPLICATION_PAUSED:
 			_keep_daily_health()
+			_keep_rush_clock()
 			_report_left()
 			PhoneReminders.refresh(_load_save())
 			if not _feats_unsaved.is_empty() or not _taught_unsaved.is_empty():
@@ -3022,7 +3024,7 @@ func _room_note(line: String, secs: float) -> void:
 var _look_touched := false   # (a finger on the room since the new trophy moment began)
 
 
-func _tavern_still(t: BoneTavern) -> bool:
+func _tavern_still(t) -> bool:   # (no type: a run begun right after a new trophy has freed the room by then)
 	return is_instance_valid(t) and _tavern == t and _walk == null and state == State.TITLE and is_instance_valid(hero)
 
 
@@ -3088,10 +3090,15 @@ func _plaque_note(k: String, cfg: ConfigFile = null) -> String:
 	if f & BoneTavern.FLAG_HEROIC:
 		out += " · Heroic"
 	var by := str(cfg.get_value(BoneTavern.SECTION, "by_" + k, ""))
-	var best := BoneTavern.best_time(cfg, k)
-	if best > 0.0:
-		var who := Heroes.get_hero(BoneTavern.best_time_hero(cfg, k))
-		out += "\nFastest win %s%s" % [BoneTavern.clock(best), " with " + Heroes.hero_name(who) if not who.is_empty() else ""]
+	var timed := false
+	for rematch: bool in [false, true]:
+		var best := BoneTavern.best_time(cfg, k, rematch)
+		if best > 0.0:
+			var who := Heroes.get_hero(BoneTavern.best_time_hero(cfg, k, rematch))
+			out += "\nFastest %s %s%s" % ["rematch" if rematch else "in a run", BoneTavern.clock(best), " with " + Heroes.hero_name(who) if not who.is_empty() else ""]
+			timed = true
+	if timed:
+		pass
 	elif by != "" and not Heroes.get_hero(by).is_empty():
 		out += "\nSlain by " + Heroes.hero_name(Heroes.get_hero(by))
 	elif _rematch_floor(k, cfg) > 0:
@@ -3245,10 +3252,11 @@ func _boss_trophy() -> void:
 	if BoneTavern.record_win(cfg, boss_kind(), clean, curses.has("heroic"), hero.hero_id):
 		print("[tavern] new trophy: %s" % boss_kind())
 	_boss_time = 0.0
-	if not first_run and not quick and not dive and not bench and not _rep.is_empty():
+	# (Dec 25 2026: a Boss Rush has its own clock, and a rematch its own list: _time_key there)
+	if not first_run and not quick and not dive and not rush and not bench and not _rep.is_empty():
 		_boss_time = _run_time - float(_rep.room_start)
-		_boss_time_was = BoneTavern.best_time(cfg, boss_kind())
-		_boss_time_new = BoneTavern.record_time(cfg, boss_kind(), _boss_time, hero.hero_id)
+		_boss_time_was = BoneTavern.best_time(cfg, boss_kind(), duel)
+		_boss_time_new = BoneTavern.record_time(cfg, boss_kind(), _boss_time, hero.hero_id, duel)
 		print("[tavern] %s beaten in %.1f s (best before %.1f%s)" % [boss_kind(), _boss_time, _boss_time_was, ", NEW BEST" if _boss_time_new else ""])
 	write_save(cfg)
 
@@ -4782,8 +4790,10 @@ func _update_camera(real_delta: float) -> void:
 	if not _lobby_on and _lobby_edge != null and _lobby_edge.visible:
 		_lobby_glamour(0.0)
 	if state != State.TITLE or Warmup.busy:
-		for l: SpotLight3D in [_lobby_kface, _lobby_kback, _lobby_hrim, _lobby_pool, _lobby_edge]:
-			if l != null:
+		# (Dec 25 2026: no type here. The warm-up's clean-up takes the ones made while it ran, and a
+		# freed one in a typed list wrote two errors to the phone's log every frame of every run.)
+		for l in [_lobby_kface, _lobby_kback, _lobby_hrim, _lobby_pool, _lobby_edge]:
+			if is_instance_valid(l):
 				l.visible = false
 	if lobby:
 		# (v410: a three-quarter turn, not straight on: the hero reads as a figure, not a badge)
@@ -5531,6 +5541,7 @@ func _start_run() -> void:
 	_rush_new_best = false
 	if rush:
 		_rush_order = BossRush.order(Store.owned())
+		RunSave.clear(RunSave.RUSH_PATH)
 		var rcfg := _load_save()
 		BossRush.add_try(rcfg)
 		write_save(rcfg)
@@ -5759,9 +5770,14 @@ func _keep_daily_health() -> void:
 	if s.is_empty() or not bool(s.get("daily", false)) or bool(s.get("practice", true)):
 		return
 	var h: Dictionary = s.get("hero", {})
-	if h.is_empty() or hero.health >= float(h.get("health", 0.0)):
+	if h.is_empty():
 		return
-	h.health = maxf(1.0, hero.health)
+	# (Dec 25 2026: a Second Wind already used in that room came back with the return)
+	var wind_gone := bool(h.get("second_wind", false)) and not hero.second_wind
+	if hero.health >= float(h.get("health", 0.0)) and not wind_gone:
+		return
+	h.health = maxf(1.0, minf(hero.health, float(h.get("health", 0.0))))
+	h.second_wind = hero.second_wind
 	s.hero = h
 	RunSave.write(s)
 	print("[daily] app put away mid-room: saved health %d" % roundi(hero.health))
@@ -6249,6 +6265,7 @@ func _restart() -> void:
 		_rush_splits = []
 		_rush_new_best = false
 		_rush_order = BossRush.order(Store.owned())
+		RunSave.clear(RunSave.RUSH_PATH)
 		var rcfg := _load_save()
 		BossRush.add_try(rcfg)
 		write_save(rcfg)
@@ -6348,6 +6365,8 @@ func _quit_to_title() -> void:
 		write_save(cfg)
 		kept_line = "Official Daily over: %s points kept." % Hud.thousands(score)
 		print("[daily] official run quit on floor %d room %d: score %d kept" % [floor_num, _room_index + 1, score])
+	if rush and _rush_beaten > 0:
+		kept_line = "Boss Rush over: %d of %d bosses.%s" % [_rush_beaten, _rush_order.size(), " That's your best!" if _rush_new_best else ""]
 	_back_to_title()   # (its _save_coins keeps the Bone Road bones)
 	if kept_line != "":
 		hud.menu_note(kept_line, 4.0, 1.0)
@@ -6466,6 +6485,8 @@ func _back_to_title(keep_run := false) -> void:
 	if not keep_run and not _side_run():
 		_give_back_held(run_coins)
 		RunSave.clear()
+	if rush and not keep_run:
+		RunSave.clear(RunSave.RUSH_PATH)   # (quit from the pause menu, or fallen)
 	_closed_note = ""
 	_free_end = false
 	await _fade(0.0, 1.0, 0.4)
@@ -6770,7 +6791,7 @@ static func duel_gifts(f: int) -> int:
 func _begin_duel(f: int) -> void:
 	_duel_floor = f
 	_rush_clock_t = 0.0
-	_boss_time_was = BoneTavern.best_time(_load_save(), BoneTavern.TROPHIES[f - 1])
+	_boss_time_was = BoneTavern.best_time(_load_save(), BoneTavern.TROPHIES[f - 1], true)
 	Telemetry.step("rematch_start")
 
 
@@ -6785,8 +6806,111 @@ func start_rush() -> void:
 		return
 	Sfx.play("click")
 	hud.show_modes(false)
+	if not BossRush.saved(Store.owned()).is_empty():
+		_continue_rush()
+		return
 	_rush_requested = true
 	_start_run()
+
+
+## Dec 25 2026: a Boss Rush is one long run (ten bosses, five minutes), and a phone call or the
+## phone closing the game lost all of it. It is saved as each boss falls and as each next one's
+## room opens, in a file of its own (a saved run stays as it is), and MODES > BOSS RUSH goes on
+## from the boss it stood at. `won`: saved as a boss falls, before the health and the blessing
+## that come with the next room.
+func _save_rush(won: bool) -> void:
+	if hero == null or hero.dead:
+		return
+	RunSave.write({"order": _rush_order.duplicate(), "beaten": _rush_beaten, "splits": _rush_splits.duplicate(),
+		"time": _run_time, "won": won, "hero_id": hero.hero_id, "hero": RunSave.hero_state(hero), "taken": _taken.duplicate(),
+		"score": score, "kills": _kills, "run_coins": run_coins, "relic_counted": _relic_counted, "best": _rush_new_best}, RunSave.RUSH_PATH)
+
+
+## The phone puts the game away in the middle of a rush: its clock runs on from here, so the
+## seconds already fought against this boss still count when the fight starts again.
+func _keep_rush_clock() -> void:
+	if not rush or _rush_done or hero == null or not is_instance_valid(hero) or hero.dead:
+		return
+	var s := RunSave.read(RunSave.RUSH_PATH)
+	if s.is_empty() or int(s.get("beaten", 0)) != _rush_beaten or _run_time <= float(s.time):
+		return
+	s.time = _run_time
+	RunSave.write(s, RunSave.RUSH_PATH)
+
+
+## The title says once where a rush the phone closed can be found.
+func _note_saved_rush() -> void:
+	var s := BossRush.saved(Store.owned())
+	if s.is_empty() or bool(s.get("noted", false)) or _closed_note != "":
+		return
+	s.noted = true
+	RunSave.write(s, RunSave.RUSH_PATH)
+	_closed_note = "Your Boss Rush is saved: MODES goes on at boss %d of %d" % [int(s.beaten) + 1, (s.order as Array).size()]
+
+
+## Back into a saved Boss Rush, at the door of the boss it stood at (as _continue_run does it).
+func _continue_rush() -> void:
+	if state == State.TITLE and _relic_first(_continue_rush, false):
+		return
+	var s := BossRush.saved(Store.owned())
+	if s.is_empty() or state != State.TITLE:
+		return
+	Floors.lobby = false
+	first_run = false
+	_tutorial_requested = false
+	_after_tutorial = false
+	_gift_names = []
+	race = false
+	dive = false
+	quick = false
+	weekly = false
+	duel = false
+	daily = false
+	event = ""
+	light = -1
+	_run_hero_id = ""
+	rush = true
+	_rush_done = false
+	_rush_new_best = bool(s.get("best", false))
+	_rush_order = (s.order as Array).duplicate()
+	_rush_beaten = int(s.beaten)
+	_rush_splits = (s.splits as Array).duplicate()
+	hud.show_title(false)
+	hud.show_armory(false)
+	hud.show_pass(false)
+	hud.show_daily(false)
+	hud.show_hud(true)
+	_reset_run_stats()
+	_check_newcomer()
+	_pick_curses()   # (none, as in any side run)
+	_taken = (s.taken as Dictionary).duplicate()
+	score = int(s.score)
+	run_coins = int(s.run_coins)
+	_kills = int(s.kills)
+	_run_time = float(s.time)
+	start_floor = 1
+	var cfg := _load_save()
+	vault = Armory.vault_owned(cfg)
+	heart_bonus = Armory.heart_bonus(cfg)
+	_read_armory_bonus(cfg)
+	_build_run()
+	if hero:
+		hero.queue_free()
+		hero = null
+	_swap_hero(str(s.hero_id))
+	RunSave.apply_hero(hero, s.hero)
+	_relic_counted = bool(s.get("relic_counted", false))
+	_give_relic()
+	_continued_floor = floor_num
+	var gift := ""
+	if bool(s.get("won", false)):
+		hero.heal(maxf(hero.max_health * BossRush.HEAL, hero.max_health * 0.5 - hero.health))
+		gift = _free_blessing()
+		_save_rush(false)
+	Telemetry.step("rush_back")
+	_go_to_room(0)
+	hud.tip("BOSS RUSH GOES ON  ·  %s\n%s" % [BossRush.saved_line(s), ("New blessing: " + gift) if gift != "" else "Next: the " + BossRush.boss_name(floor_num)], 4.0, 1.2)
+	print("[rush] goes on at boss %d of %d (%s), %.1f s, hp %d/%d" % [_rush_beaten + 1, _rush_order.size(), BossRush.boss_name(floor_num), _run_time, hero.health, hero.max_health])
 
 
 func rush_open(cfg: ConfigFile = null) -> bool:
@@ -6802,6 +6926,7 @@ func _rush_next() -> void:
 		return
 	hero.heal(maxf(hero.max_health * BossRush.HEAL, hero.max_health * 0.5 - hero.health))
 	var gift := _free_blessing()
+	_save_rush(false)
 	hud.tip("BOSS %d OF %d  ·  %s  ·  %s\n%s" % [_rush_beaten + 1, _rush_order.size(), BossRush.boss_name(floor_num).to_upper(), BossRush.clock(_run_time),
 		("New blessing: " + gift) if gift != "" else "Keep going!"], 3.0, 0.6)
 	_form_as_room_opens()   # (this gift may be a form's other half)
@@ -8268,7 +8393,7 @@ func _boss_intro() -> void:
 	elif event != "":
 		sub = Events.word("ruler") if boss_kind() == str(Events.ev().get("boss", "Q")) else Events.word("guardian")
 	# Dec 22 2026: a boss beaten before shows the time to beat (_boss_trophy's rules).
-	var mine := BoneTavern.best_time(_load_save(), boss_kind()) if event != "hunt" and not race and not quick and not dive else 0.0
+	var mine := BoneTavern.best_time(_load_save(), boss_kind(), duel) if event != "hunt" and not race and not quick and not dive and not rush else 0.0
 	if duel:
 		sub = "Rematch  ·  " + ("your best %s" % BoneTavern.clock(mine) if mine > 0.0 else "set your time")
 	elif mine > 0.0:
@@ -9582,8 +9707,13 @@ func _win() -> void:
 		_rush_beaten += 1
 		print("[rush] boss %d down in %.1f s (hero %s)" % [_rush_beaten, _run_time - before, hero.hero_id if hero else "-"])
 		_rush_done = _rush_beaten >= _rush_order.size()
-		if _rush_done:
-			_rush_new_best = BossRush.record(cfg, Store.owned(), _rush_beaten, _run_time)
+		# (Dec 25 2026: the best counts as each boss falls, with the clock as it stood then: it was
+		# kept only at a fall or at the end, so a rush that was left had never happened)
+		_rush_new_best = BossRush.record(cfg, Store.owned(), _rush_beaten, _run_time)
+		if not _rush_done:
+			_save_rush(true)
+		else:
+			RunSave.clear(RunSave.RUSH_PATH)
 			if BossRush.first_clear_today(cfg):
 				_earn_drop(cfg)   # the day's first full Boss Rush
 	elif duel:
@@ -9903,9 +10033,7 @@ func on_hero_died() -> void:
 			hud.end_big = _stand_big()
 	if rush:
 		where = "Boss Rush, boss %d of %d" % [_rush_beaten + 1, BossRush.last_floor(Store.owned())]
-		var rcfg := _load_save()
-		_rush_new_best = BossRush.record(rcfg, Store.owned(), _rush_beaten, _run_time)
-		write_save(rcfg)
+		RunSave.clear(RunSave.RUSH_PATH)   # (its best was kept as each boss fell)
 	if duel:
 		where = "the rematch with the " + DoorHall.boss_title(boss_kind()).trim_prefix("The ")
 	if quick:
@@ -9930,7 +10058,7 @@ func on_hero_died() -> void:
 		coin_line = (_weekly_best_line() + "\n" + coin_line).strip_edges()
 	if rush:
 		var rbest := BossRush.best_text(_load_save(), Store.owned())
-		coin_line = ("NEW BEST: %d bosses in %s!" % [_rush_beaten, BossRush.clock(_run_time)] if _rush_new_best else (rbest if rbest != "" else "Beat a boss to set your best.")) + _rush_split_line() + "\n" + coin_line
+		coin_line = ("NEW BEST: %d bosses in %s!" % [_rush_beaten, BossRush.clock(BossRush.best_time(_load_save(), Store.owned()))] if _rush_new_best else (rbest if rbest != "" else "Beat a boss to set your best.")) + _rush_split_line() + "\n" + coin_line
 	if duel:
 		coin_line = ("Your best  %s\n" % BoneTavern.clock(_boss_time_was) if _boss_time_was > 0.0 else "") + coin_line
 	if tutorial_again:

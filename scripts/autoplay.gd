@@ -360,6 +360,9 @@ func _ready() -> void:
 		elif a.begins_with("event="):
 			Game._event_requested = a.substr(6)
 			_skip_first_run()
+		elif a == "light":   # Dec 25 2026: a run of the one-week event that is on
+			Game._light_requested = true
+			_skip_first_run()
 		elif a.begins_with("tier="):
 			Game._event_tier_requested = int(a.substr(5))
 		elif a.begins_with("shards="):
@@ -790,6 +793,10 @@ func _process(delta: float) -> void:
 				return
 			if _continue and _t > 1.2:
 				_continue = false
+				if Game._rush_requested:   # (Dec 25 2026: "rush continue" goes on with a Boss Rush the game closed on)
+					Game._rush_requested = false
+					Game._continue_rush()
+					return
 				print("[autoplay] title says CONTINUE %s" % Game.continue_text())
 				if shots_dir != "":
 					_shot()
@@ -1085,7 +1092,10 @@ func _process(delta: float) -> void:
 					_shot.call_deferred()
 					get_tree().create_timer(2.0).timeout.connect(_shot)
 					get_tree().create_timer(4.6).timeout.connect(_shot)
-			if _kill_at > 0 and Game._room_index == _kill_at - 1 and Game._state_time > 1.0:
+			if _kill_at > 0 and (Game._rush_beaten if Game.rush else Game._room_index) == _kill_at - 1 and Game._state_time > (4.0 if Game.rush else 1.0):
+				if Game.rush:
+					Game._keep_rush_clock()   # (as when the phone puts the game away)
+					print("[autoplay] closing the rush at boss %d: %.1f s, %d blessings" % [Game._rush_beaten + 1, Game._run_time, Game._taken.size()])
 				print("[autoplay] closing the game on floor %d room %d: hp %d/%d score %d coins %d run coins %d" % [Game.floor_num, Game._room_index + 1, Game.hero.health, Game.hero.max_health, Game.score, Game.coins, Game.run_coins])
 				get_tree().quit()
 				return

@@ -36,6 +36,7 @@ var obstacles: Array = []   # [{pos: Vector3, r: float}]
 ## the floor (x, z): nothing walks into them, shots fly over them. Each pit cell also stands in
 ## `obstacles` as a circle marked "pit", so the dangers and props laid later keep off it.
 var pits: Array[Rect2] = []
+var crossings: Array[Rect2] = []   # the bridges over them, the same way (the Trap Hall keeps off both)
 var spawns: Array = []      # [{kind: String, pos: Vector3}]
 var far_spawns: Array = []  # (a long hall) the ones past the gate, sent when it opens
 ## v631: the Foundry's conveyor belts in this room (PlacePlans.build_belt), each {z, dir, w}.
@@ -3592,6 +3593,7 @@ func _build_pits(cells: Array[Vector2i], deck: Array[Vector2i]) -> void:
 		# v702 (review of 686, fix 6): the place's own things in the hole (PitDress)
 		PitDress.dress(self, rect, _rim_kind(look), int(rect.position.x * 31.0 + rect.position.y * 17.0) + Game.floor_num * 101 + i)
 	for br in bridges:
+		crossings.append(br)
 		_bridge_visual(br, look, trim)
 
 

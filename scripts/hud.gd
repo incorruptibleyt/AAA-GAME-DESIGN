@@ -4252,7 +4252,7 @@ func show_modes(v: bool) -> void:
 		_mode_weekly_line.text = "The same crypt for everyone all week.\nOpens after your first run."
 		_mode_weekly_tag.text = "LOCKED"
 	_mode_rush_line.text = BossRush.card_line(cfg, owned)
-	_mode_rush_tag.text = "NEW" if BossRush.tries(cfg) == 0 else ("BEAT IT" if BossRush.best_count(cfg, owned) > 0 else "RUSH!")
+	_mode_rush_tag.text = "GO ON" if not BossRush.saved(owned).is_empty() else "NEW" if BossRush.tries(cfg) == 0 else ("BEAT IT" if BossRush.best_count(cfg, owned) > 0 else "RUSH!")
 	if not Game.rush_open(cfg):
 		_mode_rush_line.text = "Every boss back to back, against the clock.\nOpens after you beat the floor 1 boss."
 		_mode_rush_tag.text = "LOCKED"
@@ -5165,6 +5165,12 @@ func _fill_pause_run() -> void:
 	_pause_hero.text = Heroes.full_name(Heroes.get_hero(h.hero_id))
 	var look := Floors.current()
 	_pause_where.text = "Floor %d  ·  %s" % [Game.floor_num, str(look.get("name", "Crypt"))]
+	# (Dec 25 2026: a run is saved room by room, most other modes aren't, and nothing said so)
+	var mode := "Weekly Crypt" if Game.weekly else "Quick Play" if Game.quick else "Rematch" if Game.duel else "Free Dive" if Game.dive else ""
+	if Game.rush:
+		_pause_where.text = "Boss Rush  ·  " + ("saved at this boss" if Game._rush_beaten > 0 else "saved once a boss falls")
+	elif mode != "":
+		_pause_where.text = mode + "  ·  isn't saved"
 	_pause_room.text = _room_text
 	_pause_hp.text = "%d / %d" % [ceili(h.health), roundi(h.max_health)]
 	_pause_hp_fill.anchor_right = clampf(h.health / maxf(h.max_health, 1.0), 0.0, 1.0)

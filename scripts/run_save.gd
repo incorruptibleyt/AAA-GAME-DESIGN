@@ -8,6 +8,9 @@ class_name RunSave
 
 const PATH := "user://run.cfg"
 const VERSION := 1
+## Dec 25 2026: a Boss Rush has a file of its own, so it never costs the player their saved run
+## (Game._save_rush; MODES > BOSS RUSH goes on with it).
+const RUSH_PATH := "user://rush.cfg"
 
 ## The hero's numbers that the Armory and blessings change during a run.
 const HERO_PROPS := ["max_health", "health", "move_speed", "damage", "shots_per_second", "bolt_speed",
@@ -17,15 +20,15 @@ const HERO_PROPS := ["max_health", "health", "move_speed", "damage", "shots_per_
 
 
 ## The saved run, or {} if there isn't one (or it's from an older version of the game).
-static func read() -> Dictionary:
+static func read(path := PATH) -> Dictionary:
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK or int(cfg.get_value("run", "version", 0)) != VERSION:
+	if cfg.load(path) != OK or int(cfg.get_value("run", "version", 0)) != VERSION:
 		return {}
 	var data = cfg.get_value("run", "data", {})
 	return data if data is Dictionary else {}
 
 
-static func write(data: Dictionary) -> void:
+static func write(data: Dictionary, path := PATH) -> void:
 	if Game.bench:
 		return   # the SPEED TEST leaves a saved run alone
 	var cfg := ConfigFile.new()
@@ -33,18 +36,18 @@ static func write(data: Dictionary) -> void:
 	cfg.set_value("run", "data", data)
 	# Written beside it and then swapped in (like save.cfg), so a crash or a flat battery
 	# mid-write can't leave half a file, which would lose the run and any coins held for it.
-	var tmp := PATH + ".tmp"
+	var tmp := path + ".tmp"
 	if cfg.save(tmp) != OK:
 		push_error("couldn't write " + tmp)
 		return
-	DirAccess.rename_absolute(tmp, PATH)
+	DirAccess.rename_absolute(tmp, path)
 
 
-static func clear() -> void:
+static func clear(path := PATH) -> void:
 	if Game.bench:
 		return
-	if FileAccess.file_exists(PATH):
-		DirAccess.remove_absolute(PATH)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
 
 
 ## Coins are saved as soon as they're picked up. Remembering how many this run had when they

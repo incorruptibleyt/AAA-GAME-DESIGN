@@ -217,6 +217,7 @@ func _load_offer() -> void:
 		elif cfg.has_section_key(pk[0], pk[1]):
 			cfg.erase_section_key(pk[0], pk[1])
 	RunSave.clear()   # (a run left on this phone belongs to the progress being replaced)
+	RunSave.clear(RunSave.RUSH_PATH)
 	Game.write_save(cfg)
 	# (build 966: a payout in the second before the restart saved this phone's old coins over them)
 	Game.coins = int(cfg.get_value("stats", "coins", 0))

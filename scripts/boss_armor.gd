@@ -17,8 +17,12 @@ const PLATES := 6
 const AIM: Array[float] = [18.0, 21.0, 24.0, 27.0, 30.0]   # seconds a boss should last, by floor
 const FORM_AIM := 0.85    # a hero in their Final Form (final_forms.gd) should feel it here too
 const NEW_AIM := 0.7      # a new player's floor-1 boss, while the floor-1 help is on
-const PACE := 0.85        # the hero's opening burst is quicker than the pace they can keep up
-const MOST := 4.0         # at most this many whole health bars
+# Dec 25 2026: the second half is mostly quicker than the first, by nothing or by 1.8 times (80 robot
+# fights: the chain, burns and specials build up in some and not in others), so this first guess is
+# only that: _refit sizes the plates that are left each time one breaks.
+const PACE := 1.0
+const MOST := 4.0         # at most this many whole health bars, as it goes on
+const REFIT := [0.5, 1.75]   # how much thinner or thicker than planned the later plates may get
 const LEAST := 0.15       # thinner than this isn't worth putting on
 const REEL := 1.7         # seconds a boss reels when the last plate breaks
 const COINS := 0.5        # of the boss's own coins, for breaking it
@@ -27,6 +31,10 @@ var boss: Enemy
 var col := Color.WHITE
 var left := 0.0
 var full := 1.0
+var _planned := 1.0       # what a plate was to take when it went on
+var _aim := 18.0          # seconds this fight should last
+var _from := 0.0          # seconds into the fight when it went on
+var _taken := 0.0         # what it has taken since
 var _plates: Array[MeshInstance3D] = []
 var _rise: Array[Tween] = []   # what brings them up round the boss
 var _mat: StandardMaterial3D
@@ -46,14 +54,19 @@ static func size_for(e: Enemy, secs: float) -> float:
 	var rate := (e.max_health - e.health) / maxf(secs, 1.5)
 	if rate <= 0.0:
 		return 0.0
-	var aim := AIM[clampi(Game.strength_floor(), 1, AIM.size()) - 1]
-	if Game.newcomer_mult() < 1.0:
-		aim *= NEW_AIM
-	if Game.hero.form != null:
-		aim *= FORM_AIM
-	var hp := minf(rate * PACE * (aim - secs - e.health / rate), e.max_health * MOST)
+	var hp := minf(rate * PACE * (aim() - secs) - e.health, e.max_health * MOST)
 	hp /= maxf(1.0, Game.bosses_up())   # (two bosses at once share it)
 	return hp if hp >= e.max_health * LEAST else 0.0
+
+
+## How long this boss should last, against this hero.
+static func aim() -> float:
+	var secs := AIM[clampi(Game.strength_floor(), 1, AIM.size()) - 1]
+	if Game.newcomer_mult() < 1.0:
+		secs *= NEW_AIM
+	if Game.hero.form != null:
+		secs *= FORM_AIM
+	return secs
 
 
 static func put_on(e: Enemy, hp: float, color: Color) -> BossArmor:
@@ -62,6 +75,9 @@ static func put_on(e: Enemy, hp: float, color: Color) -> BossArmor:
 	a.col = color
 	a.left = hp
 	a.full = hp
+	a._planned = hp / PLATES
+	a._aim = aim()
+	a._from = e._fight_t
 	e.add_child(a)
 	print("[armor] %s: half gone in %.1f s, armor %.0f%% of its health" % [e.display_name(), e._fight_t, 100.0 * hp / e.max_health])
 	Game.note_armor("%d%%" % roundi(100.0 * hp / e.max_health))
@@ -169,12 +185,32 @@ func hit(amount: float, dir: Vector3) -> void:
 	if left <= 0.0:
 		return
 	boss.armor_taken += minf(left, amount)
+	_taken += minf(left, amount)
 	left = maxf(0.0, left - amount)
 	_flash = 1.0
+	var were := _plates.size()
 	while _plates.size() > ceili(left / full * PLATES):
 		_shatter(dir)
 	if left <= 0.0:
 		_broken(dir)
+	elif _plates.size() < were:
+		_refit()
+
+
+## A plate has broken: the ones that are left are made for the pace the hero has shown against the
+## armor itself, so the fight ends near its AIM however much quicker (or slower) that is than the
+## first half was. The bar over the boss's health doesn't jump: it counts plates.
+func _refit() -> void:
+	var secs := boss._fight_t - _from
+	if secs < 1.0 or Game.bosses_up() > 1:
+		return
+	var rate := _taken / secs
+	var part := left / full
+	# (what is left of its health goes quicker than the armor did: it reels when the last plate breaks)
+	var each := (rate * (_aim - boss._fight_t) - 0.7 * boss.health) / (part * PLATES)
+	each = clampf(each, _planned * REFIT[0], _planned * REFIT[1])
+	full = each * PLATES
+	left = part * full
 
 
 ## The plate that faced the blow breaks off and goes tumbling along it.
@@ -219,7 +255,7 @@ func _shatter(dir: Vector3) -> void:
 
 
 func _broken(dir: Vector3) -> void:
-	print("[armor] broken after %.1f s of the fight, hero at %d of %d" % [boss._fight_t, roundi(Game.hero.health), roundi(Game.hero.max_health)])
+	print("[armor] broken after %.1f s of the fight, it took %.0f%% of its health, hero at %d of %d" % [boss._fight_t, 100.0 * _taken / boss.max_health, roundi(Game.hero.health), roundi(Game.hero.max_health)])
 	boss.reel(REEL, dir)
 	DamageNumber.word(boss, "ARMOR BROKEN!", Color(1.0, 0.86, 0.4), 1.25)
 	Fx.impact(boss.center(), Color(1.0, 0.95, 0.8), 3.0, 0.06)
