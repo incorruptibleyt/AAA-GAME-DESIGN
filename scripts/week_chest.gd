@@ -241,8 +241,9 @@ class Strip extends Button:
 		_prize.visible = lk.size() == 2
 		if lk.size() == 2:
 			var who := Heroes.selected(cfg)
-			# (hard-pass fix 2: its coins too, which only the tap's tip named)
-			_prize.text = "Wins the %s, a Bone Drop + %d coins" % [WeekChest.look_name(who, lk), WeekChest.COINS]
+			# (hard-pass fix 2: its coins too, which only the tap's tip named. Two lines since
+			# Dec 25 2026: on a phone the one line ran off the screen, "+ 300 coi")
+			_prize.text = "Wins the %s,\na Bone Drop + %d coins" % [WeekChest.look_name(who, lk), WeekChest.COINS]
 			var k := "%s/%s/%s" % [who, lk[0], lk[1]]
 			if k != _look_key:
 				_look_key = k

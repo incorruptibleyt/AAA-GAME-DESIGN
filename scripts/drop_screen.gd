@@ -1583,6 +1583,7 @@ func _process(delta: float) -> void:
 		_burst = move_toward(_burst, 0.0, delta * 1.4)
 		_fx.queue_redraw()
 	_tick_reel(delta)
+	MenuBackdrop.of(self).lean(_look.lean_in() if _look.visible else 0.0)
 	if _step == Step.OPEN and not _haul_on and not _await_reveal and _result.has("haul"):
 		var reel: Array = _result.get("reel", [])
 		if reel.size() < 2 or _reel_i >= reel.size() - 1:

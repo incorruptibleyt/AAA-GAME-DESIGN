@@ -49,8 +49,8 @@ static var _mesh: ArrayMesh
 
 ## How thick the armor of `e` would be, when its first half took `secs` of fighting. 0 = none.
 static func size_for(e: Enemy, secs: float) -> float:
-	if not e.takes_armor() or Game.first_run or Game.race or Game.rush or Game.duel or Game.quick or Game.dive or Game.bench or Game.event == "hunt":
-		return 0.0   # (a rematch, Boss Rush and the Hunts are timed or tuned on their own)
+	if not e.takes_armor() or Game.first_run or Game.race or Game.rush or Game.duel or Game.weekly or Game.dive or Game.bench or Game.event == "hunt":
+		return 0.0   # (a rematch, Boss Rush, the Weekly and the Hunts are timed or tuned on their own)
 	var rate := (e.max_health - e.health) / maxf(secs, 1.5)
 	if rate <= 0.0:
 		return 0.0

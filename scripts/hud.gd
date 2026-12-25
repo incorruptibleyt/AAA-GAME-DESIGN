@@ -10436,16 +10436,10 @@ func refresh_rewards() -> void:
 	var ready := BoneRoad.ready_count(cfg)
 	if ready > 0:
 		_rw_road_sub.text = "%d prize%s ready" % [ready, "" if ready == 1 else "s"]
-	elif ni < BoneRoad.STEPS.size():
-		_rw_road_sub.text = "%s / %s bones" % [thousands(BoneRoad.bones(cfg)), thousands(int(BoneRoad.STEPS[ni].at))]
 	else:
-		_rw_road_sub.text = "All claimed"
+		_rw_road_sub.text = "%s / %s bones" % [thousands(BoneRoad.bones(cfg)), thousands(int(BoneRoad.step(ni).at))]
 	var road_bar := _rw_tiles.road.bar as TileBar
-	if ni < BoneRoad.STEPS.size():
-		var from := 0 if ni == 0 else int(BoneRoad.STEPS[ni - 1].at)
-		road_bar.set_ratio(1.0 if ready > 0 else inverse_lerp(float(from), float(BoneRoad.STEPS[ni].at), float(BoneRoad.bones(cfg))))
-	else:
-		road_bar.set_ratio(1.0)
+	road_bar.set_ratio(1.0 if ready > 0 else BoneRoad.progress(cfg))
 	(_rw_tiles.feats.bar as TileBar).set_ratio(float(Feats.count(cfg)) / maxf(1.0, float(Feats.LIST.size())))
 	(_rw_tiles.drops.bar as TileBar).set_ratio(1.0 if n > 0 else clampf(float(Drops.dry(cfg)) / float(Drops.PITY), 0.0, 1.0))
 	(_rw_tiles.today.bar as TileBar).set_pips(Today.done_count(cfg), Today.COUNT)
@@ -10514,7 +10508,7 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 		set_drops(0 if locked else Drops.waiting(cfg))
 		refresh_rewards()
 		var ni := BoneRoad.next_index(cfg)
-		_title_road.set_road(BoneRoad.bones(cfg), int(BoneRoad.STEPS[ni].at) if ni < BoneRoad.STEPS.size() else 0,
+		_title_road.set_road(BoneRoad.bones(cfg), int(BoneRoad.step(ni).at),
 				BoneRoad.progress(cfg), BoneRoad.ready_count(cfg))
 	refresh_title_daily()
 	_modes_news(tcfg)

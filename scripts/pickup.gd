@@ -20,6 +20,7 @@ var _speed := 0.0
 var _vel := Vector3.ZERO
 var _hop := 0.0   # how high a dropped coin hops (m); 0 = no hop
 const HOP_TIME := 0.42
+const LEAF := Color(0.22, 0.95, 0.18)
 
 
 static func drop(pos: Vector3) -> void:
@@ -65,7 +66,6 @@ func _ready() -> void:
 	# Green since version 116: pink hearts looked like the pink enemy shots.
 	# Version 593 (review of 582, fix 5: "the heal hearts are the mint of the Lich's wisps"):
 	# a leaf green well away from mint and cyan, with a white shine on the left bump.
-	const LEAF := Color(0.22, 0.95, 0.18)
 	var red := U.mat(LEAF, 0.3, 2.2)
 	# Two bumps and a point: a little heart.
 	U.sphere(_gem, 0.17, red, Vector3(-0.12, 0.08, 0))
@@ -210,5 +210,5 @@ func _process(delta: float) -> void:
 		else:
 			hero.heal(heart_heal(hero))
 			Sfx.play("pickup", 0.6)
-			Fx.magic(hero.center(), Color(1, 0.35, 0.45), 14)
+			Fx.magic(hero.center(), LEAF.lightened(0.2), 14)   # (it was still the old pink heart's burst)
 		queue_free()

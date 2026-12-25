@@ -120,7 +120,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20z"
+const BUILD := "2026-12-20za"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8993,7 +8993,7 @@ func _plan_wave(wave: int) -> bool:
 	if Room.is_hall() and Room.zone == 0:
 		var least: int = rules[1]
 		var most: int = rules[2]
-		if n <= least or (n <= most and _part_t + 0.5 * _part_t / maxf(n - 1, 1.0) < float(rules[0])):
+		if not LongFloor.drags(n, _part_t, rules[0]) and (n <= least or (n <= most and _part_t + 0.5 * _part_t / maxf(n - 1, 1.0) < float(rules[0]))):
 			return false
 		_open_gate()
 		_part_wave = wave
@@ -10813,7 +10813,7 @@ func _claim_road_all() -> void:
 	var gained := 0
 	var n := 0
 	var prize := []
-	for i in BoneRoad.STEPS.size():
+	for i in BoneRoad.next_index(cfg):
 		var s := BoneRoad.claim(cfg, i)
 		if s.is_empty():
 			continue

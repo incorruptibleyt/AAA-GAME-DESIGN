@@ -187,7 +187,14 @@ func _place() -> void:
 			if it.tag:
 				(it.tag as Label).visible = false
 			it.landed = true
+			it.cut = true
 			continue
+		if it.get("cut", false):
+			# (Dec 25 2026: there was no room for it, and now there is: the shelf was laid out
+			# again, taller, or a folding phone was opened. It stayed away and left a gap.)
+			it.cut = false
+			it.landed = false
+			set_process(true)
 		var r := i / _cols
 		var c := i % _cols
 		var in_row := mini(_cols, shown - r * _cols)
@@ -208,6 +215,7 @@ func _place() -> void:
 			var tag: Label = it.tag
 			tag.size = Vector2(_cell + 10.0, 22)
 			tag.position = Vector2(it.at.x - tag.size.x * 0.5, shelf_y + 1.0)
+	_more.text = ""
 	if n > shown:
 		var i := shown
 		var r := i / _cols

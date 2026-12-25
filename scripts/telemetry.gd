@@ -51,6 +51,8 @@ class ErrorCatcher extends Logger:
 	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, script_backtraces: Array[ScriptBacktrace]) -> void:
 		if error_type == ERROR_TYPE_WARNING:
 			return   # warnings are noise on players' phones
+		if file.begins_with("core/io/stream_peer") or file.begins_with("core/io/http") or file.begins_with("modules/mbedtls"):
+			return   # (no signal for a moment: not the game's fault, and it used up one of the five)
 		var text := "ERROR %s (%s:%d %s)" % [rationale if rationale != "" else code, file, line, function]
 		if not script_backtraces.is_empty():
 			text += "\n" + script_backtraces[0].format()

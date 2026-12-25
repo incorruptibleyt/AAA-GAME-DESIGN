@@ -125,6 +125,7 @@ func _init(coins: int, cfg: ConfigFile, week := "") -> void:
 		Sfx.play("click")
 		_close())
 	for b: Button in [open, later]:
+		b.disabled = true   # (until they can be seen: a tap while the chest shook closed the lot)
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -173,6 +174,9 @@ func _ready() -> void:
 	tw.parallel().tween_property(self, "_rays_a", 1.0, 0.4)
 	tw.tween_callback(func() -> void: Sfx.play("upgrade", 0.8))
 	tw.tween_property(_gains, "modulate:a", 1.0, 0.3)
+	tw.tween_callback(func() -> void:
+		for b in _buttons.find_children("*", "Button", true, false):
+			(b as Button).disabled = false)
 	tw.tween_property(_buttons, "modulate:a", 1.0, 0.3)
 
 
@@ -224,6 +228,8 @@ static func _one_line(l: Label) -> Label:
 
 
 func _close() -> void:
+	for b in _buttons.find_children("*", "Button", true, false):
+		(b as Button).disabled = true   # (once: it fades for a moment)
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(self, "modulate:a", 0.0, 0.18)

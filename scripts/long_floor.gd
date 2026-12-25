@@ -28,6 +28,8 @@ const HALL_TIME := [10.5, 12.5]
 const WAVES := [3, 6]
 const FIRST_WAVES := [2, 5]
 const HALL_WAVES := [2, 4]
+## A wave this many times as long as its whole room should be: the room ends a wave sooner.
+const DRAG := 1.1
 ## The Daily Crypt is the same for everyone: always this many (a hall: each part).
 const DAILY_WAVES := 5
 const DAILY_HALL := [3, 3]
@@ -142,10 +144,17 @@ static func kinds(layout: Array) -> Array:
 ## Whether the wave about to be sent (the `n`th of this part, `t` seconds in) should be its last.
 static func last(n: int, t: float, aim: float, least: int, most: int) -> bool:
 	if n < least:
-		return false
+		return drags(n, t, aim)
 	if n >= most:
 		return true
 	return t + 1.5 * t / float(maxi(n - 1, 1)) >= aim
+
+
+## Dec 25 2026 (Jesse: "Bugs and fixes whole game"): one wave has taken as long as the whole room
+## should, so the next is the last, even short of the fewest. A hero without upgrades who starts
+## on floor 8 or 9 fought over a minute for each room. (The Daily has no aim: always all of them.)
+static func drags(n: int, t: float, aim: float) -> bool:
+	return n >= 2 and aim > 0.0 and t >= aim * DRAG
 
 
 ## Where a wave climbs out, so it is not always the same scatter: how well `p` suits `form`

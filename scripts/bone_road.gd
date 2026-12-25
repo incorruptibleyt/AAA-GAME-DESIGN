@@ -5,6 +5,8 @@ class_name BoneRoad
 ##
 ## A run that dies on floor 1 is worth about 3 bones; a whole floor about 9. The first
 ## steps come in the first runs; the last one takes about a hundred runs.
+## Dec 25 2026 (Jesse's own save reached the end): past the last one the road goes on, with a
+## prize every ON_EVERY bones for as long as anyone walks it. Bones used to stop paying there.
 
 const SECTION := "road"
 const ROOM_BONES := 1
@@ -47,6 +49,25 @@ const STEPS := [
 	{"at": 950, "kind": "drop", "n": 5},
 	{"at": 1000, "kind": "coins", "n": 1000, "prize": ["aura", "bone_chain"]},
 ]
+const ON_EVERY := 60
+const ON := [{"kind": "drop", "n": 3}, {"kind": "coins", "n": 400}, {"kind": "lucky", "n": 2}]
+const AHEAD := 3   # how many stops past the last one reached the screen shows
+
+
+## Stop `i` of the road: one of STEPS, or one of those that go on past them.
+static func step(i: int) -> Dictionary:
+	if i < STEPS.size():
+		return STEPS[i]
+	var past := i - STEPS.size()
+	var s: Dictionary = ON[past % ON.size()].duplicate()
+	s["at"] = int(STEPS[-1].at) + ON_EVERY * (past + 1)
+	return s
+
+
+## How many stops there are to show: the road's own until its end is reached, then a few more
+## than have been walked.
+static func count(cfg: ConfigFile) -> int:
+	return STEPS.size() if bones(cfg) < int(STEPS[-1].at) else next_index(cfg) + AHEAD
 
 
 static func bones(cfg: ConfigFile) -> int:
@@ -66,28 +87,26 @@ static func claimed(cfg: ConfigFile, i: int) -> bool:
 static func ready_count(cfg: ConfigFile) -> int:
 	var b := bones(cfg)
 	var n := 0
-	for i in STEPS.size():
-		if b >= int(STEPS[i].at) and not claimed(cfg, i):
+	for i in next_index(cfg):
+		if b >= int(step(i).at) and not claimed(cfg, i):
 			n += 1
 	return n
 
 
-## The first step not reached yet (STEPS.size() when the road is done).
+## The first step not reached yet.
 static func next_index(cfg: ConfigFile) -> int:
 	var b := bones(cfg)
 	for i in STEPS.size():
 		if b < int(STEPS[i].at):
 			return i
-	return STEPS.size()
+	return STEPS.size() + (b - int(STEPS[-1].at)) / ON_EVERY
 
 
 ## How far along to the next step, 0..1, for the bar on the title.
 static func progress(cfg: ConfigFile) -> float:
 	var i := next_index(cfg)
-	if i >= STEPS.size():
-		return 1.0
-	var from := 0 if i == 0 else int(STEPS[i - 1].at)
-	return clampf(float(bones(cfg) - from) / float(int(STEPS[i].at) - from), 0.0, 1.0)
+	var from := 0 if i == 0 else int(step(i - 1).at)
+	return clampf(float(bones(cfg) - from) / float(int(step(i).at) - from), 0.0, 1.0)
 
 
 ## The Bone Chain aura: the last step claimed.
@@ -114,9 +133,9 @@ static func reward_text(s: Dictionary) -> String:
 ## Claims step `i` into `cfg` (drops and Lucky Starts; the caller adds coins, which it
 ## holds). Returns the step, or {} if it can't be claimed.
 static func claim(cfg: ConfigFile, i: int) -> Dictionary:
-	if i < 0 or i >= STEPS.size() or claimed(cfg, i) or bones(cfg) < int(STEPS[i].at):
+	if i < 0 or claimed(cfg, i) or bones(cfg) < int(step(i).at):
 		return {}
-	var s: Dictionary = STEPS[i]
+	var s := step(i)
 	cfg.set_value(SECTION, "got_%d" % i, true)
 	match str(s.kind):
 		"drop":

@@ -421,13 +421,31 @@ func _layout() -> void:
 	_mat.set_shader_parameter("torch_l", Vector3(torch_l.x, torch_l.y, 46.0))
 	_mat.set_shader_parameter("torch_r", Vector3(torch_r.x, torch_r.y, 46.0))
 	_mat.set_shader_parameter("torch_radius", s.x * (0.55 if show_torches else 0.75))
-	_mat.set_shader_parameter("horizon", horizon)
+	_horizon = horizon
+	_horizon_h = _focus.size.y if _focus else 0.0
+	_mat.set_shader_parameter("horizon", _horizon + _lean * _horizon_h * LEAN_DROP)
 	_mat.set_shader_parameter("arch", arch)
 	_torches[0].position = torch_l
 	_torches[1].position = torch_r
 	for t in _torches:
 		t.visible = show_torches
 		t.set_process(show_torches and is_visible_in_tree())
+
+
+## (Dec 25 2026: with the camera in close on a new hat, the floor stayed where it was, and the
+## hero looked buried in it to the neck) `k`, 0 to 1: how far the stage's camera has leaned in;
+## the floor sinks out of the picture with it.
+const LEAN_DROP := 0.32
+var _horizon := -1.0
+var _horizon_h := 0.0
+var _lean := 0.0
+
+func lean(k: float) -> void:
+	if k == _lean:
+		return
+	_lean = k
+	if _horizon > 0.0:
+		_mat.set_shader_parameter("horizon", _horizon + _lean * _horizon_h * LEAN_DROP)
 
 
 func _process(delta: float) -> void:

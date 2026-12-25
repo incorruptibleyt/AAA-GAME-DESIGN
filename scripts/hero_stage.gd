@@ -1657,6 +1657,13 @@ func _light(dim: float, flare: float) -> void:
 		_visual.rim_boost(1.0 + 0.9 * dim + 2.2 * flare)
 
 
+## How far the camera is in on the head right now, 0 to 1 (MenuBackdrop.lean).
+func lean_in() -> float:
+	return _lean_k if _reveal_t >= 0.0 else 0.0
+
+
+var _lean_k := 0.0
+
 func _update_reveal(delta: float) -> void:
 	_reveal_t += delta
 	var x := clampf(_reveal_t / _reveal_len, 0.0, 1.0)
@@ -1674,6 +1681,7 @@ func _update_reveal(delta: float) -> void:
 	var eye: Vector3 = a[0].lerp(b[0], z)
 	var at: Vector3 = a[1].lerp(b[1], z)
 	_cam.transform = Transform3D(Basis.looking_at(at - eye), eye)
+	_lean_k = z if _reveal_slot == "head" else 0.0
 	var glowing := _reveal_slot == "glow" or _reveal_slot == "aura"
 	var flare := exp(-pow((x - 0.1) / 0.07, 2.0)) * (1.0 if glowing else 0.55)
 	_settle = 0.55 if _reveal_slot == "glow" else 0.0
@@ -1684,6 +1692,7 @@ func _update_reveal(delta: float) -> void:
 		_visual.emote(h.get("emote", []))
 	if x >= 1.0:
 		_reveal_t = -1.0
+		_lean_k = 0.0
 		_time = 0.0   # the sway starts again from the front
 		_frame_camera(_tall)
 		_light(_settle, 0.0)

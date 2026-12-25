@@ -153,16 +153,25 @@ func open_road(cfg: ConfigFile) -> void:
 	_all.text = "CLAIM ALL %d" % claimable
 	if claimable > 0:
 		_sub.text = "%d reward%s ready to claim!" % [claimable, "" if claimable == 1 else "s"]
-	elif ni < BoneRoad.STEPS.size():
+	elif ni >= BoneRoad.STEPS.size():
+		_sub.text = "You walked it all, and the road goes on:\na prize every %d bones." % BoneRoad.ON_EVERY
+	else:
 		# (v617: "3 bones" was said three times, here, on the road and on its row)
 		_sub.text = "A bone for every room cleared, %d more for a boss.\nBones are never lost." % BoneRoad.BOSS_BONES
-	else:
-		_sub.text = "You walked the whole Bone Road!"
 	var focus: Control = null
-	for i in BoneRoad.STEPS.size():
-		var row := _row(cfg, i, b)
+	var own := BoneRoad.STEPS.size()
+	var stops := BoneRoad.count(cfg)
+	# (past the road's own end, stops claimed long ago are left out, two at a time so that the
+	# road still winds from side to side)
+	var from := own
+	while from + 2 <= ni - 2 and BoneRoad.claimed(cfg, from) and BoneRoad.claimed(cfg, from + 1):
+		from += 2
+	for i in stops:
+		if i >= own and i < from:
+			continue
+		var row := _row(cfg, i, b, i == stops - 1)
 		_list.add_child(row)
-		if focus == null and (i == ni or (b >= int(BoneRoad.STEPS[i].at) and not BoneRoad.claimed(cfg, i))):
+		if focus == null and (i == ni or (b >= int(BoneRoad.step(i).at) and not BoneRoad.claimed(cfg, i))):
 			focus = row
 	if focus:
 		_scroll_to(focus)
@@ -184,8 +193,8 @@ func _scroll_to(row: Control) -> void:
 	_scroll.scroll_vertical = int(maxf(0.0, row.position.y - _scroll.size.y * 0.35))
 
 
-func _row(cfg: ConfigFile, i: int, b: int) -> Control:
-	var s: Dictionary = BoneRoad.STEPS[i]
+func _row(cfg: ConfigFile, i: int, b: int, last: bool) -> Control:
+	var s := BoneRoad.step(i)
 	var reached := b >= int(s.at)
 	var got := BoneRoad.claimed(cfg, i)
 	var panel := PanelContainer.new()
@@ -245,6 +254,7 @@ func _row(cfg: ConfigFile, i: int, b: int) -> Control:
 	stop.index = i
 	stop.bones = b
 	stop.got = got
+	stop.last = last
 	line.add_child(stop)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(panel)
@@ -257,6 +267,7 @@ class Stop extends Control:
 	var index := 0
 	var bones := 0
 	var got := false
+	var last := false   # (no road out of it)
 	const W := 86.0
 	const GAP := 8.0   # the list's own gap between rows
 	const ROAD := Color(0.24, 0.22, 0.3)
@@ -269,7 +280,7 @@ class Stop extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _ready() -> void:
-		var at := int(BoneRoad.STEPS[index].at)
+		var at := int(BoneRoad.step(index).at)
 		_num = Hud.label(str(at), 19 if at < 1000 else 16, Color.WHITE)
 		_num.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_num.size = Vector2(60, 30)
@@ -286,10 +297,8 @@ class Stop extends Control:
 
 	## How much of the road from stop `i` to the next one is walked (0 to 1).
 	func _walked(i: int) -> float:
-		var from := 0 if i < 0 else int(BoneRoad.STEPS[i].at)
-		if i + 1 >= BoneRoad.STEPS.size():
-			return 0.0
-		var to := int(BoneRoad.STEPS[i + 1].at)
+		var from := 0 if i < 0 else int(BoneRoad.step(i).at)
+		var to := int(BoneRoad.step(i + 1).at)
 		return clampf(float(bones - from) / float(maxi(to - from, 1)), 0.0, 1.0)
 
 	## A stretch of road through `pts`, the first `share` of it in gold.
@@ -317,7 +326,6 @@ class Stop extends Control:
 
 	func _draw() -> void:
 		var here := Vector2(_x(index), size.y * 0.5)
-		var last := BoneRoad.STEPS.size() - 1
 		# The road in: from half way down from the stop before (the very start for the first).
 		var into := PackedVector2Array()
 		var before := _walked(index - 1)
@@ -327,14 +335,14 @@ class Stop extends Control:
 			into.append(Vector2(lerpf(_x(index - 1), here.x, sx), lerpf(-GAP * 0.5, here.y, t)))
 		_stretch(into, clampf(before * 2.0 - 1.0, 0.0, 1.0) if index > 0 else before)
 		# The road out: half way to the next stop.
-		if index < last:
+		if not last:
 			var out := PackedVector2Array()
 			for k in 9:
 				var t := k / 8.0
 				out.append(Vector2(lerpf(here.x, _x(index + 1), smoothstep(0.0, 1.0, 0.5 * t)), lerpf(here.y, size.y + GAP * 0.5, t)))
 			_stretch(out, clampf(_walked(index) * 2.0, 0.0, 1.0))
 		# The stop itself: gold once reached, green once claimed.
-		var reached := bones >= int(BoneRoad.STEPS[index].at)
+		var reached := bones >= int(BoneRoad.step(index).at)
 		var face := (RoadScreen.DONE.darkened(0.35) if got else WALKED.darkened(0.2)) if reached else Color(0.2, 0.18, 0.26)
 		if reached and not got:
 			draw_circle(here, 31.0, Color(1.0, 0.85, 0.4, 0.3))
@@ -371,10 +379,8 @@ class Bar extends Button:
 		waiting = ready_n
 		if ready_n > 0:
 			_text.text = "BONE ROAD: CLAIM!"
-		elif next_at > 0:
-			_text.text = "BONE ROAD  %d / %d" % [bones, next_at]
 		else:
-			_text.text = "BONE ROAD: DONE!"
+			_text.text = "BONE ROAD  %d / %d" % [bones, next_at]
 		queue_redraw()
 
 	func _draw() -> void:

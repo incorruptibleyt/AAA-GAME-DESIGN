@@ -119,7 +119,9 @@ func say(who: String, text: String, col: Color, pitch: float, follow: Node3D = n
 			_text.custom_minimum_size.x = minf(w + PLAY, room)   # (a little play: the label's own wrap may measure a hair wider; v664: was 4)
 	else:
 		_text.autowrap_mode = TextServer.AUTOWRAP_OFF
-		_text.custom_minimum_size.x = 0.0
+		# (Dec 25 2026: a one-line card was as wide as the letters typed so far: it opened as an
+		# empty sliver and crept sideways with every letter) Its full width from the start.
+		_text.custom_minimum_size.x = ceilf(width) + 1.0
 	_text.visible_characters = 0
 	_last_ms = 0
 	_shown = 0.0
