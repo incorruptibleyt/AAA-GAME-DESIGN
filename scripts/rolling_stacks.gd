@@ -42,7 +42,7 @@ static func lay(room: Room) -> void:
 	var cands: Array[float] = []
 	var z := -4.5
 	while z <= 3.8:
-		cands.append(z)
+		cands.append(Room.mid_z() + z)
 		z += 0.5
 	cands.shuffle()
 	for c in cands:

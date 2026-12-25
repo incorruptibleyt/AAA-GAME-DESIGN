@@ -39,7 +39,7 @@ static func lay(room: Room) -> void:
 	for attempt in 120:
 		if placed.size() >= want:
 			break
-		var p := Vector3(randi_range(-3, 3) * CELL, 0, randi_range(-5, 3) * CELL)
+		var p := Vector3(randi_range(-3, 3) * CELL, 0, Room.mid_z() + randi_range(-5, 3) * CELL)
 		if Game.near_hero(p, 1.6):   # v297: may be laid mid-fight (a boss's phase 2)
 			continue
 		if not _open(room, p, placed):

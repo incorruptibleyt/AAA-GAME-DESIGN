@@ -111,11 +111,11 @@ func _process(delta: float) -> void:
 		else:
 			Game.hud.callout_at_hero("TIDE!", SEA)
 	if _warned and randf() < delta * 14.0:
-		Fx.magic(Vector3(randf_range(-Room.HALF_W, Room.HALF_W), 0.3, -Room.HALF_L + 0.4), SEA, 3)
+		Fx.magic(Vector3(randf_range(-Room.HALF_W, Room.HALF_W), 0.3, Room.far_z + 0.4), SEA, 3)
 	if _t >= EVERY:
 		_t = 0.0
 		_warned = false
-		front = -Room.HALF_L
+		front = Room.far_z   # (a long hall: from its gate while that is shut)
 		_hit.clear()
 		_crest.visible = true
 		Sfx.play("splash", 1.0, 0.7)

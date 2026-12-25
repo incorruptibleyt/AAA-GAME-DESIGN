@@ -27,7 +27,7 @@ static func lay(room: Room) -> void:
 		if placed.size() >= count:
 			break
 		var h := Vector2(randf_range(1.6, 2.4), randf_range(1.2, 1.8))
-		var p := Vector3(randf_range(-Room.HALF_W + h.x * 0.6, Room.HALF_W - h.x * 0.6), 0, randf_range(-7.0, 4.0))
+		var p := Vector3(randf_range(-Room.HALF_W + h.x * 0.6, Room.HALF_W - h.x * 0.6), 0, Room.mid_z() + randf_range(-7.0, 4.0))
 		if Game.near_hero(p, maxf(h.x, h.y) + 0.8):   # v297: may be laid mid-fight (a boss's phase 2)
 			continue
 		var ok := true

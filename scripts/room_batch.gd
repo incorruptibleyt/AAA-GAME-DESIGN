@@ -15,7 +15,7 @@ extends Node3D
 ## Parts of the room across and along (each part its own mesh, so each is lit by the
 ## lights near it, as the pieces were, and is not drawn when off screen).
 const COLS := 2
-const ROWS := 3
+const ROWS := 3   # (in a usual room; a long hall is cut in twice as many)
 ## A part whose box more lights reach than this is split again (the phone lights a mesh
 ## with at most 16; room lights must leave room for the fight's own flashes).
 const MAX_LIGHTS := 10
@@ -240,7 +240,8 @@ static func _base_sig(b: BaseMaterial3D, no_colour: bool) -> String:
 
 func _part_of(p: Vector3) -> Vector2i:
 	var cx := clampi(int(floor((p.x + Room.HALF_W) / (2.0 * Room.HALF_W) * COLS)), 0, COLS - 1)
-	var cz := clampi(int(floor((p.z + Room.HALF_L) / (2.0 * Room.HALF_L) * ROWS)), 0, ROWS - 1)
+	var rows := ROWS * Room.zones.size()
+	var cz := clampi(int(floor((p.z + Room.HALF_L) / (2.0 * Room.HALF_L) * rows)), 0, rows - 1)
 	return Vector2i(cx, cz)
 
 

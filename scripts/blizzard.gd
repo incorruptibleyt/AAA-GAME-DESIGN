@@ -288,6 +288,11 @@ static func dress(room: Room) -> void:
 			spikes.append((c as Node3D).position)
 	var up := rng.randf() < 0.5
 	var placed: Array = []
+	for mid in Room.zones:   # (a long hall: a pair in each of its parts)
+		_dress_part(room, mid, rng, spikes, up, placed)
+
+
+static func _dress_part(room: Room, mid: float, rng: RandomNumberGenerator, spikes: Array, up: bool, placed: Array) -> void:
 	for side in [-1.0, 1.0]:
 		var far: bool = (side < 0.0) == up
 		var tries: Array = []
@@ -296,7 +301,7 @@ static func dress(room: Room) -> void:
 			for x in [4.3, 3.9, 3.4, 2.8]:
 				for i in 13:
 					var z: float = (-7.0 + (i + start) % 13 * 0.5) if band else (-2.0 + (i + start) % 13 * 0.45)
-					tries.append(Vector3(side * x, 0, z))
+					tries.append(Vector3(side * x, 0, mid + z))
 		for j in tries.size():
 			var p: Vector3 = tries[j]
 			if not room.is_walkable(p, 1.2):
@@ -305,7 +310,7 @@ static func dress(room: Room) -> void:
 			for q in spikes + placed:
 				if (q as Vector3).distance_to(p) < 2.2:
 					ok = false
-			for sp in room.spawns:
+			for sp in room.spawns + room.far_spawns:
 				if (sp.pos as Vector3).distance_to(p) < 1.3:
 					ok = false
 			if ok:

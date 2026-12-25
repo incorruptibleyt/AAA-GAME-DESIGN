@@ -12,8 +12,6 @@ class_name Props
 ## into one mesh per material and add no lights, so they stay cheap on phones. A corner
 ## piece only goes where the room's layout leaves that corner empty.
 
-const CORNERS := [Vector2i(0, 0), Vector2i(Layouts.COLUMNS - 1, 0), Vector2i(0, Layouts.ROWS - 1),
-	Vector2i(Layouts.COLUMNS - 1, Layouts.ROWS - 1)]
 ## Spots along the side walls between the torches (which are at -6, 0 and 6).
 const WALL_Z := [-3.0, 3.0]
 
@@ -33,7 +31,7 @@ static func dress(room: Room, layout: Array) -> void:
 		partner = str(Floors.THEMES[pidx].get("props", ""))
 		if partner == kind:
 			partner = ""
-	for c: Vector2i in CORNERS:
+	for c: Vector2i in [Vector2i(0, 0), Vector2i(Room.cols - 1, 0), Vector2i(0, Room.rows - 1), Vector2i(Room.cols - 1, Room.rows - 1)]:
 		var row: String = layout[c.y] if c.y < layout.size() else ""
 		if c.x < row.length() and row[c.x] != ".":
 			continue
@@ -56,7 +54,7 @@ static func dress(room: Room, layout: Array) -> void:
 		var corner := Vector3(signf(p.x) * Room.HALF_W, 0, signf(p.z) * Room.HALF_L)
 		room._add_obstacle(corner, 0.55 + Vector2(p.x - corner.x, p.z - corner.z).length())
 	for side in [-1.0, 1.0]:
-		for z in WALL_Z:
+		for z: float in Room.along(WALL_Z):
 			if room.pit_at(Vector3(side * (Room.HALF_W - 0.6), 0, z), 0.5):
 				continue   # (v507: a chasm runs into the wall here)
 			match kind:
@@ -93,7 +91,7 @@ static func dress(room: Room, layout: Array) -> void:
 				"mine":
 					# Crystals breaking out of the rock between the timber posts (which stand
 					# every 3 m, under the torches).
-					var n := _place(room, Vector3(side * (Room.HALF_W - 0.02), 0, z * 1.5), false)
+					var n := _place(room, Vector3(side * (Room.HALF_W - 0.02), 0, z + 1.5 * signf(z - Room.near_mid(z))), false)
 					n.rotation.y = 0.0 if side < 0 else PI
 					_mesh(n, _wall_crystals())
 				"library":
@@ -326,10 +324,11 @@ static func _dress_kit(room: Room, layout: Array, kind: String) -> void:
 			_no_shadow(Art.place_prop(banner, n, 1.75))
 	for s in 2:
 		var side := -1.0 if s == 0 else 1.0
-		var col := 0 if s == 0 else Layouts.COLUMNS - 1
-		for i in KIT_Z.size():
-			var z: float = KIT_Z[i]
-			var row := roundi(z / Room.CELL + (Layouts.ROWS - 1) * 0.5)
+		var col := 0 if s == 0 else Room.cols - 1
+		var zs := Room.along(KIT_Z)
+		for i in zs.size():
+			var z: float = zs[i]
+			var row := roundi(z / Room.CELL + (Room.rows - 1) * 0.5)
 			var line: String = layout[row] if row >= 0 and row < layout.size() else ""
 			if col < line.length() and line[col] != ".":
 				continue
@@ -466,13 +465,13 @@ static func _middle(room: Room, layout: Array, kind: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(layout)) + Game.floor_num * 104729 + 17
 	var spots: Array[Vector3] = []
-	for row in range(3, Layouts.ROWS - 3):
+	for row in range(3, Room.rows - 3):
 		var line: String = layout[row] if row < layout.size() else ""
-		for col in range(1, Layouts.COLUMNS - 1):
+		for col in range(1, Room.cols - 1):
 			if col < line.length() and line[col] != ".":
 				continue
 			var p := Room.cell_to_world(col, row)
-			if absf(p.x) < 1.8 and absf(p.z) < 2.6:
+			if absf(p.x) < 1.8 and absf(p.z - Room.near_mid(p.z)) < 2.6:
 				continue
 			if p.distance_to(room.player_start()) < 2.6:
 				continue
@@ -498,20 +497,20 @@ static func _middle(room: Room, layout: Array, kind: String) -> void:
 	# Version 417 (re-review of v410, fix 7: "floors 4 and 10 have an empty lower half"): the
 	# lower third of the screen gets one too, the nearest spot past z 3 going first of all.
 	for i in spots.size():
-		if spots[i].z > 1.2:
+		if spots[i].z > 1.2 + Room.near_dz():
 			var t := spots[i]
 			spots.remove_at(i)
 			spots.push_front(t)
 			break
 	for i in spots.size():
-		if spots[i].z > 3.0:
+		if spots[i].z > 3.0 + Room.near_dz():
 			var t := spots[i]
 			spots.remove_at(i)
 			spots.push_front(t)
 			break
 	var placed: Array[Vector3] = []
 	for p in spots:
-		if placed.size() >= MIDDLE_PIECES:
+		if placed.size() >= MIDDLE_PIECES * Room.zones.size():
 			break
 		var far := true
 		for q in placed:
@@ -618,14 +617,15 @@ static func _scatter(room: Room, layout: Array, kind: String) -> void:
 		if absf(p.x) < Room.HALF_W - 0.8 and absf(p.z) < Room.HALF_L - 0.8:
 			var a := rng.randf() * TAU
 			spots.append(p + Vector3(cos(a), 0, sin(a)) * (float(o.r) + 0.15))
-	while spots.size() < SCATTER_CLUSTERS:
+	var clusters := SCATTER_CLUSTERS * Room.zones.size()
+	while spots.size() < clusters:
 		if rng.randf() < 0.45:
 			var side := -1.0 if rng.randf() < 0.5 else 1.0
 			spots.append(Vector3(side * (Room.HALF_W - rng.randf_range(0.25, 0.7)), 0, rng.randf_range(-Room.HALF_L + 1.0, Room.HALF_L - 1.5)))
 		else:
 			spots.append(Vector3(rng.randf_range(-Room.HALF_W + 1.0, Room.HALF_W - 1.0), 0, rng.randf_range(-Room.HALF_L + 1.5, Room.HALF_L - 2.0)))
 	spots.shuffle()
-	for i in mini(spots.size(), SCATTER_CLUSTERS):
+	for i in mini(spots.size(), clusters):
 		var at: Vector3 = spots[i]
 		var n := rng.randi_range(1, 3)
 		for j in n:

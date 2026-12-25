@@ -1219,7 +1219,7 @@ static func low_wall(room: Room, row: int, a: int, b: int) -> bool:
 	var x1 := Room.cell_to_world(b, row).x + Room.CELL * 0.5
 	if a == 0:
 		x0 = -Room.HALF_W
-	if b == Layouts.COLUMNS - 1:
+	if b == Room.cols - 1:
 		x1 = Room.HALF_W
 	var z := Room.cell_to_world(a, row).z
 	var w := x1 - x0

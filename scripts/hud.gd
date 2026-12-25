@@ -8088,7 +8088,11 @@ func _room_line() -> void:
 		_room_label.label_settings.font_size = 20
 		return
 	var base := "Boss" if _room_boss else "Room %d/%d" % [_room_at.x, _room_at.y]
-	var wave := "" if _room_boss or _wave_total <= 1 else " · Wave %d/%d" % [clampi(_wave_now, 1, _wave_total), _wave_total]
+	var wave := "" if _room_boss or _wave_total in [0, 1] else " · Wave %d/%d" % [clampi(_wave_now, 1, _wave_total), _wave_total]
+	if _wave_total == OPEN_WAVES:
+		wave = " · Wave %d" % _wave_now
+	elif _wave_total == LAST_WAVE:
+		wave = " · Last wave"
 	var floor_tag := "F%d · " % _room_floor if _room_floor >= 1 else ""
 	var vw := get_viewport().get_visible_rect().size.x
 	var room := vw - 84.0 - ROOM_LEFT
@@ -8156,6 +8160,11 @@ func _hide_phase() -> void:
 		_phase_tw.kill()
 	_phase_box.visible = false
 
+
+## For `total` in set_wave, in a longer room (LongFloor): how many waves are still to come
+## isn't settled, or this one is the last.
+const OPEN_WAVES := -1
+const LAST_WAVE := -2
 
 ## "Wave 2 / 3" under the room name; hidden in one-wave rooms.
 func set_wave(wave: int, total: int) -> void:

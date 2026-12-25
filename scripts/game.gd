@@ -8,6 +8,8 @@ enum State { TITLE, PLAYING, UPGRADE, TRANSITION, PAUSED, DEAD, VICTORY }
 const EASY_ROOMS := 2
 const MEDIUM_ROOMS := 2
 const HARD_ROOMS := 1
+## Dec 24 2026 (review of 968, fix 1): those five layouts make four longer rooms (LongFloor).
+const LongFloor := preload("res://scripts/long_floor.gd")
 const TUTORIAL_ROOMS := 2   # version 169: room 1 move and shoot, room 2 dash, then the boss
 const SAVE_PATH := "user://save.cfg"
 const SAVE_BACKUP := "user://save.cfg.bak"
@@ -118,7 +120,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20x"
+const BUILD := "2026-12-20y"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -554,7 +556,7 @@ func danger_step() -> int:
 		return 3 if _boss_turned else 2
 	if _room_index == 0:
 		return 0
-	return 2 if _room_index >= _run.size() - 3 else 1
+	return 2 if _room_index >= _run.size() - (2 if LongFloor.is_long(_run) else 3) else 1
 
 
 ## How fast the danger's beat runs at this step (its waits between eruptions, waves, rolls).
@@ -1077,6 +1079,14 @@ var _waves_left := 0
 var _wave_total := 1
 var _wave_kinds: Array = []
 var _wave_pending := false
+## Dec 24 2026 (review of 968, fix 1, LongFloor): on a floor of longer rooms the waves keep
+## coming until the room has lasted about as long as it should.
+var _long := false        # this fight is one of those
+var _part_t := 0.0        # seconds of fighting in the room (a long hall: in this part of it)
+var _part_wave := 1       # the wave this part began with
+var _packs: Array = []    # the packs its waves take turns with
+var _far_packs: Array = []   # and the ones past a long hall's gate
+var _wave_form := "any"   # where the last wave climbed out
 var _moon: DirectionalLight3D
 var _still: DirectionalLight3D
 
@@ -1640,6 +1650,8 @@ func _process(delta: float) -> void:
 		_place_t -= delta
 		if _place_t <= 0.0:
 			_note_place()
+		if _long and alive_enemies > 0:
+			_part_t += gdt   # (LongFloor: how long this room's fight has been going)
 		if curses.has("hourglass") and not _hourglass_out and alive_enemies > 0:
 			_hourglass_left -= gdt
 			if _hourglass_left <= 0.0:
@@ -2081,7 +2093,9 @@ const BRAVE_ROOM := 10
 func _brave_coins() -> int:
 	if floor_num != 1 or first_run or daily or event != "" or not (_newcomer or _struggling):
 		return 0
-	return maxi(0, BRAVE_BASE + BRAVE_ROOM * _room_index - run_coins)
+	# (a long hall counts as the two rooms it is)
+	var rooms := _room_index + (1 if LongFloor.is_long(_run) and _room_index > LongFloor.HALL else 0)
+	return maxi(0, BRAVE_BASE + BRAVE_ROOM * rooms - run_coins)
 
 
 ## Counts a floor-1 win or fall (not the Daily Crypt or the event). `cfg` is written by the caller.
@@ -2103,7 +2117,7 @@ func speed_scale() -> float:
 func coin_mult() -> float:
 	var treasure := 1.0 + Doors.TREASURE_COINS if _door.get("kind", "") == "treasure" else 1.0
 	return (1.0 + Curses.pct("rich") if curses.has("rich") else 1.0) * (1.0 + Curses.pct("heroic", 1) if curses.has("heroic") else 1.0) * pow(1.0 + Loops.pct("gold"), _omen("gold")) * treasure \
-		* (1.0 + Doors.CURSED_COINS if _curse_omen != "" else 1.0)
+		* (1.0 + Doors.CURSED_COINS if _curse_omen != "" else 1.0) * _wave_worth(LongFloor.COINS)
 
 
 ## Hearts heal 20% more per floor, so they keep up with skeletons that hit harder deeper
@@ -4369,6 +4383,10 @@ func _room_focus() -> Vector3:
 		for b in _bosses:
 			if is_instance_valid(b) and not b.dead and (b as Enemy).cam_spot().z > hz + 1.0:
 				z = maxf(z, _focus_for((b as Enemy).cam_spot().z, (b as Enemy).head_top() * 0.85, deck - 0.08))
+	# (a long hall's gate: the camera looks up the hall to it, the hero low on the screen)
+	if _gate_k > 0.0 and Room.current != null and Room.is_hall():
+		feet_low = lerpf(feet_low, maxf(feet_low, deck - 0.02), _gate_k)
+		z = lerpf(z, minf(z, _focus_for(Room.current.gate_z(), 1.0, head_min + GATE_LOOK_Y)), _gate_k)
 	# 4. the hero's band, last
 	var z_low := _focus_for(hz, 0.0, feet_low)   # (a smaller aim puts the hero lower on the screen)
 	var z_high := minf(_focus_for(hz, 0.0, FRAME_HIGH), _focus_for(hz, HERO_HEAD, head_min))
@@ -4624,6 +4642,14 @@ var _foe_k := 0.0
 ## (Round-3 review fix 4, 40 critics on build 791: "the camera still sits close; the top of the
 ## room hides under the bars": 1.12, was 1.08.)
 const RUN_PULL := 1.12
+## Dec 25 2026 (LongFloor): how much further back the camera stands in a wide court and while
+## it shows a long hall's gate (as the hall begins, and as the gate opens), and how far under
+## the top bar the gate is then.
+const COURT_PULL := 0.07
+const GATE_PULL := 0.16
+const GATE_LOOK_Y := 0.15
+var _gate_look := 0.0   # seconds left
+var _gate_k := 0.0
 const CROWD_PULL := 0.1
 const CROWD_NEAR := 6.0
 const CROWD_FROM := 2
@@ -4711,6 +4737,10 @@ func _update_camera(real_delta: float) -> void:
 			var vs := get_viewport().get_visible_rect().size
 			var wide := clampf((vs.x / maxf(vs.y, 1.0) - WIDEST) / (0.75 - WIDEST), 0.0, 1.0)
 			pull_goal = 1.0 + (RUN_PULL - 1.0 + CROWD_PULL * _crowd_k) * (1.0 - CROWD_WIDE_CUT * wide)
+			# (a wide court is seen from a little further back; so is a long hall's gate)
+			if Room.cols > Layouts.COLUMNS:
+				pull_goal += COURT_PULL * (1.0 - wide)
+			pull_goal += GATE_PULL * _gate_k
 		else:
 			_crowd_k = 0.0
 	# (out quickly, so a face never waits under the bar; back in slowly, so it doesn't pump)
@@ -4801,6 +4831,8 @@ func _update_camera(real_delta: float) -> void:
 	if foe != INF:
 		_foe_far = foe if _foe_k <= 0.0 else lerpf(_foe_far, foe, 1.0 - exp(-2.5 * real_delta))
 	_foe_k = move_toward(_foe_k, 1.0 if foe != INF else 0.0, real_delta * 1.2)
+	_gate_look -= real_delta
+	_gate_k = move_toward(_gate_k, 1.0 if _gate_look > 0.0 else 0.0, real_delta * (5.0 if _gate_look > 0.0 else 1.6))
 	_cam_focus = _cam_focus.lerp(_focus_goal(), 1.0 - exp(-8.0 * real_delta))
 	_shake = move_toward(_shake, 0.0, real_delta * 2.5)
 	if _dolly_k >= 0.0:
@@ -5289,6 +5321,9 @@ func _build_run() -> void:
 			_twist_id = "EMH"[p] + str(left[i])
 			_run.append(_twist_room(all[left[i]], all, rng))
 			_run_ids.append(_twist_id)
+	if not (first_run or race or weekly or quick):
+		_run = LongFloor.rooms(_run)
+		_run_ids = LongFloor.names(_run_ids)
 	_run.append(Layouts.BOSS)
 	_run_ids.append("Boss")
 
@@ -5864,18 +5899,19 @@ func report_event(what: String, amount := 1.0) -> void:
 		_feat_check()
 
 
-func _report_room_done(label: String) -> void:
+## `worth`: how many rooms it counts as in the day's goals and a light event's road.
+func _report_room_done(label: String, worth := 1) -> void:
 	if _rep.is_empty():
 		return
 	_rep.rooms.append("%s %s" % [label, _format_time(_run_time - _rep.room_start)])
 	if not bench:
-		Today.add("rooms")   # version 311
+		Today.add("rooms", worth)   # version 311
 		if daily:
-			Today.add("daily")   # round-6 fix 6: the day's mode goal
+			Today.add("daily", worth)   # round-6 fix 6: the day's mode goal
 		if event != "" or light >= 0:
-			Today.add("event")
+			Today.add("event", worth)
 		if light >= 0:
-			LightEvents.pending += 1   # round-6 fix 6: the light event's road
+			LightEvents.pending += worth   # round-6 fix 6: the light event's road
 	_rep.chains.append(_rep.room_chain)
 
 
@@ -7428,8 +7464,8 @@ var _place_t := 0.0
 func _note_place() -> void:
 	_place_t = 20.0
 	_note_memory()
-	Telemetry.place("F%d R%d%s, wave %d/%d, %d skeletons, %s" % [floor_num, _room_index + 1, " boss" if _in_boss_room() else "",
-		_wave_total - _waves_left, _wave_total, alive_enemies, memory_text()])
+	Telemetry.place("F%d R%d%s, wave %d%s, %d skeletons, %s" % [floor_num, _room_index + 1, " boss" if _in_boss_room() else "",
+		_wave_total - _waves_left, "" if _long else "/%d" % _wave_total, alive_enemies, memory_text()])
 
 
 func _build_line() -> String:
@@ -7484,15 +7520,23 @@ func _room_plan(index: int) -> Array:
 	_room_index = index
 	var lay: Array = _run[index]
 	var plan := ""
-	if not _in_boss_room() and ftue_room() >= 99:
+	if LongFloor.is_hall(lay):
+		# (two of the floor's five plans, one in each part)
+		plan = "hall"
+		lay = LongFloor.join(Room.plan_layout(lay.slice(0, Layouts.ROWS), Room.plan_for(index + 1, floor_num)),
+			Room.plan_layout(lay.slice(Layouts.ROWS), Room.plan_for(index, floor_num)))
+	elif not _in_boss_room() and ftue_room() >= 99:
 		# (v507, review of 499 fix 8: each place its own three plans, a pit, a chasm or a ring)
 		var plans := Room.plan_set()
-		plan = Room.plan_for(index, floor_num)   # (v631: rooms 2 and 4 are the place's own, PlacePlans)
+		var long := LongFloor.is_long(_run)
+		plan = Room.plan_for(index + (1 if long and index > LongFloor.HALL else 0), floor_num)   # (v631: rooms 2 and 4 are the place's own, PlacePlans)
 		if plan == "shrine" and state == State.TITLE:
 			plan = plans[(index + floor_num + 1) % plans.size()]   # (v549: the title hero stands where the shrine's piece would hide him)
 		elif state == State.TITLE and PlacePlans.has_dais(plan):
 			plan = Room.plan_for(index + 1, floor_num)   # (v649: nor a place's own dais room; the next room's plan)
 		lay = Room.plan_layout(lay, plan)
+		if long and index == LongFloor.wide_room(_plan_seed, floor_num):
+			lay = LongFloor.widen(lay)
 	elif not _in_boss_room() and ftue_room() == 2:
 		# Version 549 (review of 539, fix 7, "floor 1, the floor every player sees first, has
 		# no standing centre piece"): the tutorial's second room is built round the King's
@@ -7508,6 +7552,49 @@ func _build_staged(index: int) -> Array:
 	var lp := _room_plan(index)
 	var room: Room = await Room.build_staged(world, lp[0], lp[2])
 	return [room, lp]
+
+
+## Which of a pack's skeletons (`kinds`, one letter each) become the place's own (`theme_kind`,
+## its letters in this room's order): [{index: letter}, {index: true} for the lighter ones].
+func _own_swaps(kinds: Array, theme_kind: String) -> Array:
+	# Version 295 (deep review fix 3): the floor's own skeletons used to replace minions only,
+	# and 7 of the 11 hard rooms have none, so the floor's own skeleton was missing from about
+	# two rooms in three. Now every room gets each of them: a minion changes first, then a
+	# warrior, archer, mage, spitter or spider (never the boss or a bomber).
+	# Hard-pass fix 4c: in the Crypt Pass places (floors 6-10, and when they come back in the
+	# endless remix) about half of every room is the place's own skeletons, not one a room
+	# (about 1 in 5); the Library's two of its own take turns.
+	var own := theme_kind
+	if own != "" and _own_half():
+		var can := 0
+		for k in kinds:
+			if str(k) in ["m", "w", "a", "g", "t", "s"]:
+				can += 1
+		own = ""
+		for i in maxi(theme_kind.length(), roundi(can * OWN_SHARE)):
+			own += theme_kind[i % theme_kind.length()]
+	var swap := {}
+	var taken := {}
+	var light := {}
+	for n in own.length():
+		var k := own[n]
+		var got := -1
+		# (fix 4c: the extra ones stand in for the toughest skeletons first and come in
+		# lighter, so a room takes about as long as before)
+		var order := ["m", "w", "a", "g", "t", "s"] if n < theme_kind.length() else ["w", "m", "t", "g", "a", "s"]
+		for want: String in order:
+			for i in kinds.size():
+				if not taken.has(i) and str(kinds[i]) == want:
+					got = i
+					break
+			if got >= 0:
+				break
+		if got >= 0:
+			taken[got] = true
+			swap[got] = k
+			if n >= theme_kind.length():
+				light[got] = true
+	return [swap, light]
 
 
 func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
@@ -7547,7 +7634,7 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 	var lay: Array = lp[0]
 	var plan: String = lp[1]
 	var room: Room = built if built != null else Room.build(world, lay, lp[2])
-	if (plan == "hall" or plan == "ring") and state != State.TITLE:
+	if (plan == "hall" or plan == "ring") and state != State.TITLE and not Room.is_hall():
 		room.hall_seal()   # (v427: the open hall's floor seal; not under the title hero)
 	if event != "" and Floors.frostfall():
 		Blizzard.dress(room)   # version 243: two braziers against the Blizzard
@@ -7557,6 +7644,8 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 	# boss gate, light shafts and ritual circles), so a floor's rooms stop looking alike.
 	var mood := RoomMood.pick(index, _run.size(), _door, floor_num)
 	RoomMood.apply(room, mood, lay)
+	room.shut_gate()   # (a long hall: dressed from end to end first)
+	_gate_look = 1.7 if room.gate_shut() and spawn_enemies else 0.0
 	if mood == "approach":
 		_env.ambient_light_energy *= 0.6
 	var air := Fx.ambience(room, Room.HALF_W - 0.5, Room.HALF_L - 0.5, [14, 14, 24, 36][graphics_level], look.motes, look.motes_fall, look.get("motes_size", 1.0))
@@ -7607,7 +7696,7 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		if index == 0:
 			_floor_hits = int(_rep.hits)
 	if not _in_boss_room() and not (race and index == 0) and not (quick and not weekly):   # (a race's first room has its 3-2-1)
-		hud.banner("Room %d" % (index + 1))
+		hud.banner("Room %d" % (index + 1) if not Room.is_hall() else "The Long Hall")
 	# A new run (not the tutorial): the hero says something as they step in (version 129).
 	# (Version 211, Tweaks report #3: no "hello" line in room 1 any more. Its speech card sat
 	# right over the first wave; the hero still speaks on the title.)
@@ -7639,6 +7728,12 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		get_tree().create_timer(3.4, false).timeout.connect(func(): hud.banner("Lucky Start: " + Upgrades.title_of(u), Upgrades.color(u)))
 	_wave_kinds.clear()
 	_wave_elites = 0
+	_long = LongFloor.is_long(_run) and not _in_boss_room()
+	_part_t = 0.0
+	_part_wave = 1
+	_packs = []
+	_far_packs = []
+	_wave_form = "any"
 	_room_tips = 0
 	var mages := 0
 	var spitters := 0
@@ -7659,43 +7754,9 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 	for s in room.spawns:
 		if s.kind != "s" and s.kind != "x":
 			plain += 1
-	# Version 295 (deep review fix 3): the floor's own skeletons used to replace minions only,
-	# and 7 of the 11 hard rooms have none, so the floor's own skeleton was missing from about
-	# two rooms in three. Now every room gets each of them: a minion changes first, then a
-	# warrior, archer, mage, spitter or spider (never the boss or a bomber).
-	# Hard-pass fix 4c: in the Crypt Pass places (floors 6-10, and when they come back in the
-	# endless remix) about half of every room is the place's own skeletons, not one a room
-	# (about 1 in 5); the Library's two of its own take turns.
-	var own := theme_kind
-	if own != "" and _own_half():
-		var can := 0
-		for s in room.spawns:
-			if str(s.kind) in ["m", "w", "a", "g", "t", "s"]:
-				can += 1
-		own = ""
-		for i in maxi(theme_kind.length(), roundi(can * OWN_SHARE)):
-			own += theme_kind[i % theme_kind.length()]
-	var swap := {}
-	var taken := {}
-	var light := {}
-	for n in own.length():
-		var k := own[n]
-		var got := -1
-		# (fix 4c: the extra ones stand in for the toughest skeletons first and come in
-		# lighter, so a room takes about as long as before)
-		var order := ["m", "w", "a", "g", "t", "s"] if n < theme_kind.length() else ["w", "m", "t", "g", "a", "s"]
-		for want: String in order:
-			for i in room.spawns.size():
-				if not taken.has(i) and str(room.spawns[i].kind) == want:
-					got = i
-					break
-			if got >= 0:
-				break
-		if got >= 0:
-			taken[got] = true
-			swap[got] = k
-			if n >= theme_kind.length():
-				light[got] = true
+	var swaps := _own_swaps(room.spawns.map(func(sp): return str(sp.kind)), theme_kind)
+	var swap: Dictionary = swaps[0]
+	var light: Dictionary = swaps[1]
 	var spawn_i := -1
 	var giants := week_rule() == "giants"
 	for s in room.spawns:
@@ -7788,12 +7849,19 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		# player isn't swarmed before the dash lesson); later and deeper rooms get three waves.
 		if first_run and index == 0:
 			_wave_total = 1
+		elif _long:
+			_wave_total = 20   # (_plan_wave says which is the last)
+			var pools := [Layouts.EASY, Layouts.MEDIUM, Layouts.EASY, Layouts.HARD]
+			_packs = _deal_packs(_wave_kinds, pools[index], theme_kind)
+			if Room.is_hall():
+				var past := _with_own(room.far_spawns.map(func(sp): return str(sp.kind)), theme_kind)
+				_far_packs = _deal_packs(past, Layouts.MEDIUM, theme_kind)
 		else:
 			_wave_total = 2 if first_run or (index == 0 and floor_num == 1) else (3 if index >= 2 or floor_num > 1 else 2)
 	if quick and not weekly and _wave_total > 1:
 		_wave_total = 99   # the stand: they come until 0:00
 	_waves_left = _wave_total - 1
-	hud.set_wave(1, _wave_total)
+	hud.set_wave(1, _wave_total if not _long else Hud.OPEN_WAVES)
 	if is_instance_valid(boss):
 		_boss_intro()
 	elif race and not _race_live:
@@ -7882,7 +7950,7 @@ func continue_text() -> String:
 		return ""
 	if _event_save_stale(s):
 		return ""   # a Blood Moon run whose event has ended (the next run replaces it)
-	var where := "Floor %d · %s" % [s.floor, "Boss" if s.room >= EASY_ROOMS + MEDIUM_ROOMS + HARD_ROOMS else "Room %d" % (s.room + 1)]
+	var where := "Floor %d · %s" % [s.floor, "Boss" if s.room > 0 and s.room >= (s.get("rooms", []) as Array).size() - 1 else "Room %d" % (s.room + 1)]
 	if s.get("loop_end", false):
 		where = "Loop %d cleared" % Loops.loop_of(int(s.floor))
 		if not Store.owned() and int(s.floor) <= Store.FREE_FLOORS:
@@ -8018,7 +8086,8 @@ func _continue_run() -> void:
 	# The same rooms as before the game was closed. Building new ones would change the rest
 	# of the floor (and of a Daily Crypt) and use up five more rooms each time.
 	var rooms: Array = s.get("rooms", [])
-	if rooms.size() == EASY_ROOMS + MEDIUM_ROOMS + HARD_ROOMS + 1 and int(s.room) < rooms.size():
+	# (a run saved before the longer rooms plays its floor out in the five it had)
+	if (rooms.size() == EASY_ROOMS + MEDIUM_ROOMS + HARD_ROOMS + 1 or LongFloor.is_long(rooms)) and int(s.room) < rooms.size():
 		_run = rooms.duplicate(true)
 		_plan_seed = int(s.get("plan_seed", 0))
 	else:
@@ -8396,18 +8465,24 @@ func twin_bosses() -> bool:
 	return curses.has("twin") or week_rule() == "twin"
 
 
-func _roll_elite(e: Enemy, room_index: int) -> bool:
-	if week_rule() == "giants":
-		return not e.is_boss and not (e is SkeletonBomber)
-	if e.is_boss or e is SkeletonBomber or (floor_num == 1 and room_index == 0):
-		return false
-	# Version 298 (deep review fix 6): floor 1 has no surprise elites until the player has
-	# reached floor 3 once; a Champion's Door still brings its own.
+## Version 298 (deep review fix 6): floor 1 has no surprise elites until the player has
+## reached floor 3 once; a Champion's Door still brings its own.
+func _elites_here() -> bool:
 	if floor_num == 1 and not (curses.has("gilded") or curses.has("hunt")):
 		if _best_floor_seen < 0:
 			_best_floor_seen = int(_load_save().get_value("stats", "best_floor", 1))
 		if _best_floor_seen < 3:
 			return false
+	return true
+
+
+func _roll_elite(e: Enemy, room_index: int) -> bool:
+	if week_rule() == "giants":
+		return not e.is_boss and not (e is SkeletonBomber)
+	if e.is_boss or e is SkeletonBomber or (floor_num == 1 and room_index == 0):
+		return false
+	if not _elites_here():
+		return false
 	# Version 295 (deep review fix 2): it was up to 30% (27% on floor 5), so a deep wave was
 	# often half purple and an elite stopped being special. Now 5% on floor 1 up to 12%, and
 	# never more than two elites in one wave.
@@ -8429,7 +8504,16 @@ func _kill_points(e: Enemy) -> float:
 		p *= 2.0
 	if curses.has("swarm"):
 		p *= 1.0 + Curses.pct("swarm")
-	return p
+	return p * _wave_worth(LongFloor.POINTS)
+
+
+## What the skeletons standing now are worth on a long floor (LongFloor.POINTS and COINS): the
+## waves every hero gets, or the ones that only a strong hero's speed brings.
+func _wave_worth(pay: Array) -> float:
+	if not _long:
+		return 1.0
+	var usual: int = (LongFloor.HALL_WAVES if Room.is_hall() else LongFloor.FIRST_WAVES if floor_num == 1 and _room_index < 2 else LongFloor.WAVES)[0]
+	return pay[0] if _wave_total - _waves_left - _part_wave < usual else pay[1]
 
 
 ## A skeleton that got away (a Gift Thief): the room stops waiting for it, but it is no kill.
@@ -8443,11 +8527,16 @@ func enemy_escaped(e: Enemy) -> void:
 		return
 	if stand_on():
 		return   # (its own clock sends the next wave)
-	if _waves_left > 0 and not _wave_pending and alive_enemies <= (1 if _wave_kinds.size() <= 4 else 2):
+	if _wave_due():
 		_wave_pending = true
 		_next_wave()
 	elif alive_enemies == 0 and _waves_left == 0 and not _wave_pending:
 		_finish_room(e.global_position)
+
+
+## Whether so few are left standing that the next wave should climb out.
+func _wave_due() -> bool:
+	return _waves_left > 0 and not _wave_pending and alive_enemies <= (1 if _wave_kinds.size() <= 4 else 2)
 
 
 func on_enemy_died(e: Enemy) -> void:
@@ -8567,7 +8656,7 @@ func on_enemy_died(e: Enemy) -> void:
 		_win()
 	elif stand_on():
 		pass   # (Quick Play: its own clock sends the next wave)
-	elif not _in_boss_room() and _waves_left > 0 and not _wave_pending and alive_enemies <= (1 if _wave_kinds.size() <= 4 else 2):
+	elif not _in_boss_room() and _wave_due():
 		_wave_pending = true
 		_next_wave()
 	elif alive_enemies == 0 and not _in_boss_room() and _waves_left == 0 and not _wave_pending:
@@ -8584,7 +8673,10 @@ func _finish_room(at: Vector3) -> void:
 		return
 	_cleared_serial = _room_serial
 	if hero and not hero.dead and float(_armory_bonus.get("mender", 0.0)) > 0.0:
-		hero.heal(float(_armory_bonus.mender))   # (fix 3: the Armory's Mender)
+		hero.heal(float(_armory_bonus.mender) * (2.0 if _long and Room.is_hall() else 1.0))   # (fix 3: the Armory's Mender)
+	if _long and _room_index == LongFloor.ROOMS - 1 and hero and not hero.dead:
+		# (the old fifth room had a door here, often a Healing Spring)
+		hero.heal(maxf(0.0, hero.max_health * LongFloor.BOSS_DOOR_HEALTH - hero.health))
 	finisher(at, 0.25, 0.6)
 	_clear_enemy_attacks()
 	Pickup.collect_all()
@@ -8669,14 +8761,21 @@ func _reachable(e: Enemy) -> bool:
 ## The next wave climbs out of the floor away from the hero, after a short warning.
 func _next_wave() -> void:
 	var wave := _wave_total - _waves_left + 1
+	var last := false
+	var form := "any"
+	if _long:
+		last = _plan_wave(wave)
+		form = _wave_form
 	# Version 544 (review of 539, fix 2: "Wave 2" was stamped mid-screen over the Tide's danger
 	# strip and an elite): the wave is called in the slim strip at the top, clear of the fight.
 	# (40-critic review of 766, fix 6: the wave is told on the room line, which stays up, with
 	# a punch; its call took the chain's plate, then the notice strip)
-	hud.set_wave(wave, _wave_total)
+	hud.set_wave(wave, _wave_total if not _long else (Hud.LAST_WAVE if last else Hud.OPEN_WAVES))
 	Sfx.play("warn")
-	_wave_elites = 0
-	var kinds := _wave_kinds.duplicate()
+	# (the last wave of a floor's long hall and of its last room is led by an elite)
+	var led := last and _room_index >= LongFloor.HALL and _elites_here()
+	_wave_elites = 1 if led else 0
+	var kinds: Array = (_wave_kinds if _packs.is_empty() else _packs[(wave - _part_wave) % _packs.size()]).duplicate()
 	U.shuffle(kinds, _room_rng)
 	# Later waves bring one extra skeleton (two with the Swarm rule, and one per Omen of the Horde).
 	# Version 168: not in the tutorial, where new players took 1-3 minutes a room.
@@ -8700,7 +8799,7 @@ func _next_wave() -> void:
 			if kinds[i] == "g" and i != first:
 				kinds[i] = "m"
 	_mix_pack(kinds)
-	var spots := _wave_spots(kinds.size())
+	var spots := _wave_spots(kinds.size(), form)
 	for p in spots:
 		Fx.dust(p, 10)
 	await get_tree().create_timer(0.8, false).timeout
@@ -8725,15 +8824,130 @@ func _next_wave() -> void:
 			own_n += 1
 			if own_n > own_kinds.length():
 				_own_light(e)
-		if _roll_elite(e, _room_index) or (stand_on() and i == 0 and wave % 4 == 0 and not (e is SkeletonBomber)):
+		var leads := led and not (e is SkeletonBomber)
+		if leads:
+			led = false
+		if leads or _roll_elite(e, _room_index) or (stand_on() and i == 0 and wave % 4 == 0 and not (e is SkeletonBomber)):
 			e.make_elite()   # (the stand: every fourth wave brings one for sure)
 	if _cleared_serial == serial:
 		_wave_pending = false
 		return   # (0:00 came while they climbed out)
 	_waves_left -= 1
 	_wave_pending = false
-	hud.set_wave(wave, _wave_total)
+	if not _long:
+		hud.set_wave(wave, _wave_total)
 	_note_place()
+
+
+# ------------------------------------------------ longer rooms (LongFloor, Dec 24 2026)
+
+## How long this room (or this part of a long hall) should last, and its fewest and most waves.
+func _wave_rules() -> Array:
+	var hall := Room.is_hall()
+	if daily:
+		# (the same for everyone, however strong)
+		var n: int = LongFloor.DAILY_HALL[Room.zone] if hall else LongFloor.DAILY_WAVES - (1 if floor_num == 1 and _room_index == 0 else 0)
+		return [0.0, n, n]
+	if hall:
+		return [LongFloor.HALL_TIME[Room.zone]] + LongFloor.HALL_WAVES
+	if floor_num == 1 and _room_index < 2:
+		return [LongFloor.FIRST_TIME if _room_index == 0 else LongFloor.ROOM_TIME] + LongFloor.FIRST_WAVES
+	return [LongFloor.ROOM_TIME] + LongFloor.WAVES
+
+
+## Wave `wave` is due: whether it is the room's last. In a long hall whose near part has gone
+## on for long enough, the gate opens and the wave comes from past it.
+func _plan_wave(wave: int) -> bool:
+	var rules := _wave_rules()
+	var n := wave - _part_wave + 1
+	if wave == 4 and _part_wave == 1 and _part_t < 10.0 and floor_num >= 2 and not _rep.is_empty():
+		_feat("rusher")   # (three waves in ten seconds)
+	var was := _wave_form
+	while _wave_form == was:
+		_wave_form = LongFloor.FORMS[_room_rng.randi() % LongFloor.FORMS.size()]
+	if Room.is_hall() and Room.zone == 0:
+		var least: int = rules[1]
+		var most: int = rules[2]
+		if n <= least or (n <= most and _part_t + 0.5 * _part_t / maxf(n - 1, 1.0) < float(rules[0])):
+			return false
+		_open_gate()
+		_part_wave = wave
+		_part_t = 0.0
+		_wave_form = "beyond"
+		return false
+	if not LongFloor.last(n, _part_t, rules[0], rules[1], rules[2]):
+		return false
+	_wave_total = wave
+	_waves_left = 1
+	return true
+
+
+## The gate of a long hall goes down: its far part counts as a new room for the hero (wards,
+## heals and the like are ready again), with the place's danger laid in it too.
+func _open_gate() -> void:
+	var room := Room.current
+	_rest_dangers(room)
+	_gate_look = 1.5
+	room.open_gate()
+	_lay_floor_danger(room)
+	_packs = _far_packs
+	_wave_kinds = _packs[0].duplicate()
+	hero.new_room()
+	if hero.perks.has("opening_volley"):
+		hero.special_charge = 1.0
+	elif float(_armory_bonus.get("ready_special", 0.0)) > 0.0:
+		hero.special_charge = maxf(hero.special_charge, float(_armory_bonus.ready_special) / 100.0)
+	if curses.has("hourglass"):
+		_hourglass_out = false
+		_hourglass_left = Curses.num("hourglass")
+		hud.set_timer(_hourglass_left)
+	hud.banner("The gate opens!", Color(1.0, 0.82, 0.45))
+	buzz(40)
+	print("[run] the hall's gate opens after %d waves, %.1f s" % [_wave_total - _waves_left, _part_t])
+
+
+## The dangers of a long hall's near part stop once the gate is open: the fight moves on, and
+## those with a beat of their own (fire seams, gas, shelves, magnets) would share it.
+func _rest_dangers(room: Room) -> void:
+	for c in room.get_children():
+		if c is FireSeam:
+			(c as FireSeam)._calm()
+			FireSeam.all.erase(c)
+		elif c is MineGas:
+			for cl in MineGas.all.duplicate():
+				if is_instance_valid(cl.node) and (cl.node as Node).get_parent() == c:
+					MineGas.all.erase(cl)
+					(cl.node as Node).queue_free()
+		elif c is ElectroMagnet:
+			(c as ElectroMagnet).rest()
+		elif not (c is RollingStacks):
+			continue
+		c.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## The packs a longer room's waves take turns with: the room's own, and another room's of the
+## same strength, so six waves are not the same six skeletons six times.
+func _deal_packs(own_pack: Array, pool: Array, theme_kind: String) -> Array:
+	var other: Array = LongFloor.kinds(pool[_room_rng.randi() % pool.size()])
+	U.shuffle(other, _room_rng)
+	while other.size() > own_pack.size():
+		other.pop_back()
+	for i in range(other.size(), own_pack.size()):
+		other.append(own_pack[i])
+	return [own_pack.duplicate(), _with_own(other, theme_kind)]
+
+
+func _with_own(kinds: Array, theme_kind: String) -> Array:
+	var out := kinds.duplicate()
+	var swap: Dictionary = _own_swaps(kinds, theme_kind)[0]
+	for i: int in swap:
+		out[i] = swap[i]
+	# (floor 1 is for learning: never more than one skeleton mage in a wave, as in _load_room)
+	if floor_num == 1:
+		for i in range(out.find("g") + 1, out.size() if out.has("g") else 0):
+			if str(out[i]) == "g":
+				out[i] = "m"
+	return out
 
 
 ## Quick Play's waves: a new blessing with each one, and packs that grow and mix as the clock
@@ -8799,21 +9013,39 @@ func _one_spitter(kinds: Array) -> void:
 			kinds[i] = "m"
 
 
-func _wave_spots(count: int) -> Array:
+## `form` (LongFloor.FORMS): how a longer room's wave stands; "beyond" is past the gate that
+## has just opened, nearest first. In a long hall every wave from then on climbs out past the
+## gate, so the fight draws the hero on into the far part and none comes up behind them.
+func _wave_spots(count: int, form := "any") -> Array:
 	var room := Room.current
 	var spots := []
-	for row in Layouts.ROWS:
-		for col in Layouts.COLUMNS:
+	var past := room.gate_z() - 1.0 if Room.is_hall() and Room.zone == 1 else INF
+	if past != INF and hero and hero.global_position.z > past:
+		form = "beyond"
+	for row in Room.rows:
+		for col in Room.cols:
 			var p := Room.cell_to_world(col, row)
 			if absf(p.x) > Room.HALF_W - 1.0 or absf(p.z) > Room.HALF_L - 1.2:
 				continue
 			if room.blocks_shot(p, 0.7) or not room.is_walkable(p, 0.7):
 				continue   # (v507: not in a pit either)
-			if hero and p.distance_to(hero.global_position) < 4.5:
+			var far := p.distance_to(hero.global_position) if hero else 9.0
+			if far < 4.5:
 				continue
+			if p.z > past or (past != INF and form != "beyond" and far > HALL_REACH):
+				continue   # (never so far off that they are a walk away)
 			spots.append(p)
 	spots.shuffle()
+	if form != "any" and hero:
+		var at := hero.global_position
+		var fit := {}
+		for p: Vector3 in spots:
+			fit[p] = randf() * 1.6 + (p.distance_to(at) if form == "beyond" else LongFloor.suits(form, p, at, Room.HALF_W))
+		spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return fit[a] < fit[b])
 	return spots.slice(0, count)
+
+
+const HALL_REACH := 12.0
 
 
 func _room_cleared() -> void:
@@ -8822,18 +9054,19 @@ func _room_cleared() -> void:
 			_feat("rusher")
 		if int(_rep.hits) == _room_hits:
 			_feat("untouched")
+	var hall := _long and Room.is_hall()   # (a long hall is two rooms' worth, and pays as two)
 	if not _rep.is_empty() and not bench and int(_rep.hits) == _room_hits:
-		Today.add("untouched")   # (bug-fix pass Dec 1: a skill goal)
+		Today.add("untouched", 2 if hall else 1)   # (bug-fix pass Dec 1: a skill goal)
 		_weekly_clean += 1
-	_report_room_done("F%dR%d" % [floor_num, _room_index + 1])
+	_report_room_done("F%dR%d" % [floor_num, _room_index + 1], 2 if hall else 1)
 	if daily and not _daily_practice and floor_num == 1 and _room_index == 0:
 		_daily_credit()   # hard-pass fix 3a: the day counts once the Official run clears room 1
 	if race and _race and not _race.over:
 		_race.legs = _room_index + 1
 		_race.leg_frac = 0.0
-	_add_bones(BoneRoad.ROOM_BONES)
-	_add_shards(Events.ROOM_SHARDS)
-	_add_mastery(HeroMastery.ROOM_POINTS, true)
+	_add_bones(BoneRoad.ROOM_BONES * (2 if hall else 1))
+	_add_shards(Events.ROOM_SHARDS * (2 if hall else 1))
+	_add_mastery(HeroMastery.ROOM_POINTS * (2 if hall else 1), true)
 	_save_coins()
 	hud.set_wave(0, 0)
 	# Straight to the blessing cards once the slow-motion finish has played. The wait stops
@@ -8867,6 +9100,10 @@ func _room_cleared() -> void:
 			_extra_pick = true
 			if _mastery_callout == "":
 				_mastery_callout = "DARK ROOM WON: pick two blessings!"
+	if hall:
+		_extra_pick = true
+		if _mastery_callout == "":
+			_mastery_callout = "LONG HALL WON: pick two blessings!"
 	_door = {}
 	_pick_rng = Curses.daily_rng(500 + floor_num * 10 + _room_index, _daily_date) if daily or race or weekly else null
 	_choices = Upgrades.roll_first(_taken) if step == 1 else Upgrades.roll(_taken, 2 if curses.has("narrow") else 3, step == 4, _pick_family, _pick_better, _pick_rng)
@@ -8999,8 +9236,8 @@ func _after_pick() -> void:
 		_extra_pick = false
 		_choices = Upgrades.roll(_taken, 2 if curses.has("narrow") else 3, false, "", false, _pick_rng)
 		if not _choices.is_empty():
-			print("[run] dark room: second pick after %s" % _picked.id)
-			hud.show_cards(_choices, rerolls, true, "DARK ROOM: pick one more blessing!", _taken)
+			print("[run] second pick after %s" % _picked.id)
+			hud.show_cards(_choices, rerolls, true, "%s: pick one more blessing!" % ("LONG HALL" if Room.is_hall() else "DARK ROOM"), _taken)
 			return
 	# Then two doors to the next room (still paused), except in the first run.
 	_doors = _door_offer()
@@ -9032,6 +9269,8 @@ func _after_pick() -> void:
 func _door_offer() -> Array:
 	if first_run or _room_index + 1 >= _run.size():
 		return []
+	if LongFloor.is_long(_run) and not LongFloor.DOORS_AFTER.has(_room_index):
+		return []   # (review of 968, fix 1: doors twice a floor, not after every room)
 	var rng := RandomNumberGenerator.new()
 	if daily or race or weekly:
 		rng = Curses.daily_rng(300 + floor_num * 10 + _room_index, _daily_date)

@@ -31,6 +31,8 @@ static func pick(index: int, count: int, door: Dictionary, floor_num: int) -> St
 			return "champion"
 	if count >= 3 and index == count - 2:
 		return "approach"
+	if Room.is_hall():
+		return "shaft"   # (a cold light down each part; a circle would lie under the gate)
 	return ["plain", "shaft", "circle"][(index + floor_num) % 3]
 
 
@@ -44,14 +46,14 @@ static func apply(room: Room, mood: String, layout: Array) -> void:
 			_light(room, Vector3(0, 2.6, 0), GOLD, 1.3, 8.5)
 			var coins := Art.get_model("coin_stack_small")
 			var chest := Art.get_model("chest")
-			var spots := [Vector2i(0, 5), Vector2i(8, 5), Vector2i(0, 9), Vector2i(8, 9), Vector2i(1, 7), Vector2i(7, 7)]
+			var spots := [Vector2i(0, 5), Vector2i(Room.cols - 1, 5), Vector2i(0, 9), Vector2i(Room.cols - 1, 9), Vector2i(1, 7), Vector2i(Room.cols - 2, 7)]
 			for i in spots.size():
 				var c: Vector2i = spots[i]
 				if not _free(layout, c):
 					continue
 				var p := Room.cell_to_world(c.x, c.y)
-				p.x = signf(p.x) * (Room.HALF_W - 0.45) if c.x in [0, 8] else p.x
-				if not c.x in [0, 8] and not room.leaves_gap(p, 0.45):
+				p.x = signf(p.x) * (Room.HALF_W - 0.45) if c.x in [0, Room.cols - 1] else p.x
+				if not c.x in [0, Room.cols - 1] and not room.leaves_gap(p, 0.45):
 					continue   # (version 164: never closing a gap between two props)
 				var scene := chest if i == 4 and chest else coins
 				if scene == null:
@@ -60,7 +62,7 @@ static func apply(room: Room, mood: String, layout: Array) -> void:
 				Art.place_prop(scene, n, 0.7 if scene == chest else 0.38)
 				# Against a wall the circle sits on the wall line (as props.gd does), so a push out of
 				# it always points into the room and never towards the wall behind it.
-				if c.x in [0, 8]:
+				if c.x in [0, Room.cols - 1]:
 					room._add_obstacle(Vector3(signf(p.x) * Room.HALF_W, 0, p.z), 0.75)
 				else:
 					room._add_obstacle(p, 0.45 if scene == chest else 0.3)
@@ -89,7 +91,7 @@ static func apply(room: Room, mood: String, layout: Array) -> void:
 			_light(room, Vector3(0, 1.8, door_z + 1.3), Color(1.0, 0.45, 0.2), 1.8, 6.5)
 			for side in [-1.0, 1.0]:
 				var p := Vector3(side * (Room.DOOR_HALF + 1.1), 0, door_z + 0.6)
-				if not _free(layout, Vector2i(2 if side < 0 else 6, 0)):
+				if not _free(layout, Room.cell_of(Vector3(side * 2.7, 0, door_z))):
 					continue   # a pillar, trap or skeleton already stands there
 				var n := _place(room, p, 0.0)
 				Props._mesh(n, Props._brazier())
@@ -99,13 +101,16 @@ static func apply(room: Room, mood: String, layout: Array) -> void:
 		"shaft":
 			# A cold light falling through a crack in the ceiling, off to one side.
 			var x := -2.2 if randf() < 0.5 else 2.2
-			_pool(room, Vector3(x, 0, -1.5), Vector2(4.4, 4.4), Color(0.6, 0.75, 1.0, 0.2), false)
-			_pool(room, Vector3(x, 0, -1.5), Vector2(2.4, 2.4), Color(0.75, 0.85, 1.0, 0.2), false)
+			for z: float in Room.along([-1.5]):
+				_pool(room, Vector3(x, 0, z), Vector2(4.4, 4.4), Color(0.6, 0.75, 1.0, 0.2), false)
+				_pool(room, Vector3(x, 0, z), Vector2(2.4, 2.4), Color(0.75, 0.85, 1.0, 0.2), false)
+				x = -x
 		"circle":
 			_pool(room, Vector3(0, 0, -0.7), Vector2(5.2, 5.2), Color(torch, 0.45), true)
 			var candle := Art.get_model("candle_triple")
 			if candle:
 				for c: Vector2i in [Vector2i(4, 4), Vector2i(2, 6), Vector2i(6, 6), Vector2i(4, 8)]:
+					c.x += (Room.cols - Layouts.COLUMNS) / 2
 					var p := Room.cell_to_world(c.x, c.y)
 					if not _free(layout, c) or not room.is_walkable(p, 0.6) or not room.leaves_gap(p, 0.3):
 						continue

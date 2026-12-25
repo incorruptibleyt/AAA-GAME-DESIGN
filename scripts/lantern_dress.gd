@@ -197,14 +197,14 @@ static func surround(room: Room) -> void:
 	room.add_child(mi)
 	var spots: Array[Vector3] = []
 	for side in [-1.0, 1.0]:
-		for z in [-8.9, -7.6, -4.6, -1.5, 1.5, 4.6, 7.6]:
+		for z: float in Room.along([-8.9, -7.6, -4.6, -1.5, 1.5, 4.6, 7.6]):
 			spots.append(Vector3(side * (Room.HALF_W - 0.34), 2.3 - 0.12 * absf(sin(z * 2.1)), z))
 	for x in [-5.0, -3.9, -1.95, 1.95, 3.9, 5.0]:
 		spots.append(Vector3(x, 2.34 - 0.1 * absf(sin(x * 1.7)), -Room.HALF_L + 0.42))
 	for s in spots:
 		put(room, "SmallLantern", s, 1.05, randf() * TAU).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for side in [-1.0, 1.0]:
-		for z in [-6.0, 0.0, 6.0]:
+		for z: float in Room.along([-6.0, 0.0, 6.0]):
 			spots.append(Vector3(side * (Room.HALF_W - 0.4), 1.9, z))
 	_halos(room, spots)
 	var city := U.floor_quad(room, Vector2(120, 130), _city(), Vector3(0, -11.0, -14.0))
@@ -254,8 +254,9 @@ void fragment() {
 ## Glazed half-round tiles laid down a slope along the tops of the side walls and the far wall,
 ## a gold disc on the end of every row and a dark ridge behind them.
 static func _eaves() -> ArrayMesh:
-	if P._baked.has("roof_eaves"):
-		return P._baked["roof_eaves"]
+	var key := "roof_eaves_%dx%d" % [Room.cols, Room.rows]
+	if P._baked.has(key):
+		return P._baked[key]
 	var st := _begin()
 	var tiles := st[0]
 	var gold := st[1]
@@ -276,8 +277,8 @@ static func _eaves() -> ArrayMesh:
 			var x: float = side * (from + (i + 0.5) * step)
 			_tile_row(tiles, gold, Vector3(x, 3.06, -Room.HALF_L - 1.0), Vector3(x, 2.6, -Room.HALF_L + 0.42), step, rng)
 		_slab(under, Vector3(side * (from + count * step * 0.5), 2.98, -Room.HALF_L - 1.0), Vector3(side * (from + count * step * 0.5), 2.52, -Room.HALF_L + 0.4), count * step * 0.5)
-	P._baked["roof_eaves"] = _finish(st)
-	return P._baked["roof_eaves"]
+	P._baked[key] = _finish(st)
+	return P._baked[key]
 
 
 ## One row of tiles from `a` (the ridge) down to `b` (the edge over the room), four overlapping.
@@ -494,10 +495,11 @@ static func _finish(st: Array[SurfaceTool]) -> ArrayMesh:
 static func sides(room: Room, layout: Array) -> void:
 	for s in 2:
 		var side := -1.0 if s == 0 else 1.0
-		var col := 0 if s == 0 else Layouts.COLUMNS - 1
-		for i in P.KIT_Z.size():
-			var z: float = P.KIT_Z[i]
-			var row := roundi(z / Room.CELL + (Layouts.ROWS - 1) * 0.5)
+		var col := 0 if s == 0 else Room.cols - 1
+		var zs := Room.along(P.KIT_Z)
+		for i in zs.size():
+			var z: float = zs[i]
+			var row := roundi(z / Room.CELL + (Room.rows - 1) * 0.5)
 			var line: String = layout[row] if row >= 0 and row < layout.size() else ""
 			if (col < line.length() and line[col] != ".") or not room.leaves_gap(Vector3(side * Room.HALF_W, 0, z), 0.7):
 				continue

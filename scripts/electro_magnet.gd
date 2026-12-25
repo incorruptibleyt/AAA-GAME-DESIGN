@@ -56,7 +56,7 @@ func _build(room: Room) -> void:
 	for side: float in [-1.0, 1.0]:
 		var spot := Vector3.INF
 		for attempt in 30:
-			var p := Vector3(side * randf_range(2.4, 4.2), 0, randf_range(-6.0, 3.0))
+			var p := Vector3(side * randf_range(2.4, 4.2), 0, Room.mid_z() + randf_range(-6.0, 3.0))
 			var ok := true
 			for o: Dictionary in room.obstacles:
 				if Vector2(p.x - o.pos.x, p.z - o.pos.z).length() < float(o.r) + 1.6:
@@ -76,6 +76,14 @@ func _build(room: Room) -> void:
 
 
 func _exit_tree() -> void:
+	if live == self:
+		live = null
+
+
+## Both coils off for good (a long hall's near part, once its gate is open).
+func rest() -> void:
+	for c in _coils:
+		_switch_off(c)
 	if live == self:
 		live = null
 

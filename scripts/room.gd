@@ -8,8 +8,20 @@ extends Node3D
 
 const CryptColumnArt := preload("res://scripts/crypt_column.gd")
 const CELL := 4.0 / 3.0
-const HALF_W := Layouts.COLUMNS * CELL * 0.5   # 6
-const HALF_L := Layouts.ROWS * CELL * 0.5      # 10
+## The size of the room now in play. Dec 24 2026 (review of 968, fix 1 "longer rooms, fewer
+## stops"): every room was 9 x 15 cells and these were constants. Rooms come in three sizes
+## now (long_floor.gd): the usual one, a wide court (11 cells across) and a long hall (26
+## cells deep, a gate across its middle), so the size is set from the layout as a room is built.
+static var cols := Layouts.COLUMNS
+static var rows := Layouts.ROWS
+static var HALF_W := Layouts.COLUMNS * CELL * 0.5   # 6 (a wide court 7.3)
+static var HALF_L := Layouts.ROWS * CELL * 0.5      # 10 (a long hall 17.3)
+## The long hall's two parts: the middle (z) of each, the near one (where the hero comes in)
+## first, and the one the fight is in. A usual room is one part with its middle at 0.
+static var zones: Array[float] = [0.0]
+static var zone := 0
+## How far up the room anyone can go: the far wall, or a long hall's gate while it is shut.
+static var far_z := -Layouts.ROWS * CELL * 0.5
 const LEDGE_DEPTH := 4.5   # v336: the near ledge, deep enough to fill the bottom of the screen
 ## Version 358: the near wall is a low parapet this tall and deep; the place goes on past it.
 const PARAPET_H := 0.5
@@ -25,6 +37,7 @@ var obstacles: Array = []   # [{pos: Vector3, r: float}]
 ## `obstacles` as a circle marked "pit", so the dangers and props laid later keep off it.
 var pits: Array[Rect2] = []
 var spawns: Array = []      # [{kind: String, pos: Vector3}]
+var far_spawns: Array = []  # (a long hall) the ones past the gate, sent when it opens
 ## v631: the Foundry's conveyor belts in this room (PlacePlans.build_belt), each {z, dir, w}.
 var belts: Array = []
 ## v632: the arcade along the bottom edge (NearDress), hidden while the title's camera stands in it.
@@ -43,7 +56,50 @@ var _torch_lights: Array[OmniLight3D] = []
 var _exit_glow: MeshInstance3D
 
 
+## The size of a room drawn as `layout`, set before it is built.
+static func set_size(layout: Array) -> void:
+	rows = maxi(layout.size(), Layouts.ROWS)
+	cols = maxi((layout[0] as String).length() if not layout.is_empty() else 0, Layouts.COLUMNS)
+	HALF_W = cols * CELL * 0.5
+	HALF_L = rows * CELL * 0.5
+	far_z = -HALF_L
+	zone = 0
+	zones.assign([0.0] if rows == Layouts.ROWS else [HALF_L * 0.5, -HALF_L * 0.5])
+
+
+## Whether this is a long hall (two parts with a gate between them).
+static func is_hall() -> bool:
+	return zones.size() > 1
+
+
+## The middle (z) of the part of the room the fight is in: 0 in a usual room.
+static func mid_z() -> float:
+	return zones[zone]
+
+
+## Places along the room (z, measured from the middle of a usual room), once for each part.
+static func along(zs: Array) -> Array:
+	if zones.size() == 1:
+		return zs
+	var out := []
+	for mid in zones:
+		for z: float in zs:
+			out.append(mid + z)
+	return out
+
+
+## The middle of the part of the room `z` lies in.
+static func near_mid(z: float) -> float:
+	return zones[1] if zones.size() > 1 and z < 0.0 else zones[0]
+
+
+## How much further from the middle the near wall stands than in a usual room.
+static func near_dz() -> float:
+	return HALF_L - Layouts.ROWS * CELL * 0.5
+
+
 static func build(parent: Node, layout: Array, label: String) -> Room:
+	set_size(layout)
 	if current and is_instance_valid(current):
 		current.queue_free()
 	var room := Room.new()
@@ -73,6 +129,7 @@ static func build(parent: Node, layout: Array, label: String) -> Room:
 ## graphics chip handed every new mesh at once): the same build, one part a frame, for room
 ## changes under the black screen or the door's light (Game._go_to_room and _descend).
 static func build_staged(parent: Node, layout: Array, label: String) -> Room:
+	set_size(layout)
 	var tree := parent.get_tree()
 	if current and is_instance_valid(current):
 		current.queue_free()
@@ -144,11 +201,11 @@ static func build_text(parts: Dictionary) -> String:
 
 ## The layout cell (column, row) a point stands in: the reverse of cell_to_world.
 static func cell_of(p: Vector3) -> Vector2i:
-	return Vector2i(roundi(p.x / CELL + (Layouts.COLUMNS - 1) * 0.5), roundi(p.z / CELL + (Layouts.ROWS - 1) * 0.5))
+	return Vector2i(roundi(p.x / CELL + (cols - 1) * 0.5), roundi(p.z / CELL + (rows - 1) * 0.5))
 
 
 static func cell_to_world(col: int, row: int) -> Vector3:
-	return Vector3((col - (Layouts.COLUMNS - 1) * 0.5) * CELL, 0.0, (row - (Layouts.ROWS - 1) * 0.5) * CELL)
+	return Vector3((col - (cols - 1) * 0.5) * CELL, 0.0, (row - (rows - 1) * 0.5) * CELL)
 
 
 ## Version 501 (review of 499, fix 2, "hero never lost, part 2"): the near parapet sinks
@@ -262,8 +319,13 @@ func _build_shell() -> void:
 	var dark := U.mat(Color(0.02, 0.02, 0.04), 1.0)
 
 	# Floor: textured flagstones, plus a dark surround so the room edges read clearly.
-	var f := U.floor_quad(self, Vector2(HALF_W * 2, HALF_L * 2), _floor_material(look))
-	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# (a long hall: a floor for each of its parts, so each has the place's pattern in its middle)
+	var fl := HALF_L / zones.size()
+	for mid in zones:
+		var fm := _floor_material(look)
+		(fm as ShaderMaterial).set_shader_parameter("half_size", Vector2(HALF_W, fl))
+		var f := U.floor_quad(self, Vector2(HALF_W * 2, fl * 2), fm, Vector3(0, 0, mid))
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not LanternDress.on():   # (a rooftop: past its walls the city shows far below)
 		U.floor_quad(self, Vector2(70, 90), dark, Vector3(0, -0.05, 0))
 
@@ -297,7 +359,7 @@ func _build_shell() -> void:
 
 	_build_door(trim, dark)
 
-	for z in [-6.0, 0.0, 6.0]:
+	for z in along([-6.0, 0.0, 6.0]):
 		_add_torch(Vector3(-HALF_W + 0.05, 1.7, z), 1.0)
 		_add_torch(Vector3(HALF_W - 0.05, 1.7, z), -1.0)
 	apply_graphics(Game._high_graphics)
@@ -2720,7 +2782,12 @@ func apply_graphics(high: bool) -> void:
 	_apply_low(not high)
 	FloorShade.apply(self)
 	for i in _torch_lights.size():
-		var keep := (i != 2 and i != 3) if high else (i == 2 or i == 3)
+		# (a long hall has three pairs in each part: the far part's come on as the gate opens,
+		# and then the pair at the hero's back goes out, so no more than usual are ever in sight)
+		var pair := i % 6
+		var keep := (pair != 2 and pair != 3) if high else (pair == 2 or pair == 3)
+		if is_hall():
+			keep = keep and (i < 6 if gate_shut() else (i >= 6 or not high or pair < 2))
 		_torch_lights[i].visible = keep
 		_torch_lights[i].omni_range = 9.5 if high else 11.0
 		_torch_lights[i].light_energy = Floors.current().torch_energy * (1.0 if high else 1.2) * torch_k
@@ -2897,7 +2964,7 @@ func _build_wall_trims(trim: Material) -> void:
 	for side in [-1.0, 1.0]:
 		var x: float = side * HALF_W
 		pieces.append([Vector3(0.16, 0.26, HALF_L * 2), Vector3(x - side * 0.08, 0.13, 0)])   # skirting
-		for z in [-8.4, -4.5, 4.5, 8.4]:
+		for z in along([-8.4, -4.5, 4.5, 8.4]):
 			pieces.append([Vector3(0.22, WALL_H, 0.46), Vector3(x - side * 0.11, WALL_H * 0.5, z)])   # pilaster
 			pieces.append([Vector3(0.32, 0.16, 0.6), Vector3(x - side * 0.15, WALL_H - 0.12, z)])   # its cap
 			pieces.append([Vector3(0.3, 0.3, 0.58), Vector3(x - side * 0.14, 0.15, z)])   # its foot
@@ -2940,8 +3007,10 @@ func _apply_low(on: bool) -> void:
 		var tc: Color = Floors.current().get("torch", Color(1.0, 0.7, 0.4))
 		warm.albedo_color = Color(tc.r, tc.g * 0.9, tc.b * 0.75, 0.2)
 		warm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		var pools := [[Vector3(0, BLOB_Y - 0.01, -1.0), 8.5]]
-		for z in [-6.0, 0.0, 6.0]:
+		var pools := []
+		for z in along([-1.0]):
+			pools.append([Vector3(0, BLOB_Y - 0.01, z), 8.5])
+		for z in along([-6.0, 0.0, 6.0]):
 			pools.append([Vector3(-HALF_W + 0.6, BLOB_Y - 0.01, z), 3.6])
 			pools.append([Vector3(HALF_W - 0.6, BLOB_Y - 0.01, z), 3.6])
 		for pl in pools:
@@ -2979,9 +3048,9 @@ func _read_layout(layout: Array) -> void:
 	var stone := U.mat(Color(0.44, 0.42, 0.48), 0.9)
 	var wood := U.mat(Color(0.47, 0.3, 0.16), 0.85)
 	var iron := U.mat(Color(0.2, 0.2, 0.22), 0.4)
-	for row in mini(Layouts.ROWS, layout.size()):
+	for row in mini(rows, layout.size()):
 		var line: String = layout[row]
-		for col in mini(Layouts.COLUMNS, line.length()):
+		for col in mini(cols, line.length()):
 			var ch := line[col]
 			var p := cell_to_world(col, row)
 			match ch:
@@ -3045,8 +3114,18 @@ func _read_layout(layout: Array) -> void:
 						var trap := SpikeTrap.new()
 						add_child(trap)
 						trap.position = p
+				"G":
+					# (long_floor.gd) the gate across a long hall, built once from its first cell
+					_add_obstacle(p, 0.72, "box", 1.1)
+					obstacles[-1]["gate"] = true
+					if col == 0 or line[col - 1] != "G":
+						var end := col
+						while end + 1 < line.length() and line[end + 1] == "G":
+							end += 1
+						_build_gate(row, col, end)
 				"m", "w", "a", "g", "K", "L", "x", "t", "s":
-					spawns.append({"kind": ch, "pos": p})
+					# (a long hall's far part holds its skeletons back until the gate opens)
+					(far_spawns if is_hall() and p.z < 0.0 else spawns).append({"kind": ch, "pos": p})
 	if not pit_cells.is_empty():
 		_build_pits(pit_cells, bridge_cells)
 
@@ -3352,7 +3431,7 @@ func _low_wall(row: int, a: int, b: int) -> void:
 	var x1 := cell_to_world(b, row).x + CELL * 0.5
 	if a == 0:
 		x0 = -HALF_W
-	if b == Layouts.COLUMNS - 1:
+	if b == cols - 1:
 		x1 = HALF_W
 	var z := cell_to_world(a, row).z
 	var h := 1.25
@@ -3360,13 +3439,15 @@ func _low_wall(row: int, a: int, b: int) -> void:
 	var wb := U.box(self, Vector3(w, h, 0.95), wall, Vector3((x0 + x1) * 0.5, h * 0.5, z))
 	wb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	U.box(self, Vector3(w + 0.1, 0.14, 1.1), trim, Vector3((x0 + x1) * 0.5, h + 0.07, z))
-	# (v427, bolder pass: a lit brazier on the wall's open end, so an aisle room reads at a glance)
-	var br := MeshInstance3D.new()
-	br.mesh = Props._brazier()
-	br.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	br.scale = Vector3.ONE * 0.7
-	br.position = Vector3((x1 - 0.45) if a == 0 else (x0 + 0.45), h + 0.12, z)
-	add_child(br)
+	# (v427, bolder pass: a lit brazier on the wall's open end, so an aisle room reads at a glance.
+	# Not in a long hall: there a pair of them marks its gate, and nothing else)
+	if not is_hall():
+		var br := MeshInstance3D.new()
+		br.mesh = Props._brazier()
+		br.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		br.scale = Vector3.ONE * 0.7
+		br.position = Vector3((x1 - 0.45) if a == 0 else (x0 + 0.45), h + 0.12, z)
+		add_child(br)
 	if Props._furnace():
 		# (floor 12: a furnace mouth glows in the wall's end, where the fight is)
 		var n := Node3D.new()
@@ -3675,6 +3756,12 @@ func _bridge_visual(rect: Rect2, look: Dictionary, trim: Material) -> void:
 		var dark := U.mat(Color(0.2, 0.13, 0.07), 0.9)
 		for i in int(len / 0.45):
 			U.box(self, Vector3(rect.size.x - 0.04, 0.02, 0.04), dark, Vector3(c.x, 0.125, c.y - len * 0.5 + 0.22 + i * 0.45))
+	else:
+		# (Dec 25 2026: a dark deck over a dark pit read as more pit; pale slabs show the way over)
+		var slab := U.mat((look.trim as Color).lerp(Color(0.74, 0.69, 0.6), 0.55), 0.85)
+		var n := maxi(1, roundi(len / 0.7))
+		for i in n:
+			U.box(self, Vector3(rect.size.x - 0.42, 0.03, len / n - 0.1), slab, Vector3(c.x, 0.13, c.y - len * 0.5 + (i + 0.5) * len / n)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for sx: float in [-1.0, 1.0]:
 		var x := c.x + sx * (rect.size.x * 0.5 - 0.08)
 		for sz: float in [-1.0, 1.0]:
@@ -3955,7 +4042,7 @@ func resolve_move(pos: Vector3, delta: Vector3, r: float) -> Vector3:
 
 func _clamp_walls(p: Vector3, r: float) -> Vector3:
 	p.y = 0.0
-	var min_z := -HALF_L + r
+	var min_z := far_z + r
 	if door_open and absf(p.x) < DOOR_HALF - r * 0.5:
 		min_z = -HALF_L - 1.2
 	p.x = clampf(p.x, -HALF_W + r, HALF_W - r)
@@ -4002,7 +4089,7 @@ func _push_out(p: Vector3, c: Vector3, m: float, r: float) -> Vector3:
 ## True when a circle of radius `r` at `p` is inside the walls and not inside an obstacle,
 ## where hero bolts can reach it.
 func is_walkable(p: Vector3, r: float) -> bool:
-	if absf(p.x) > HALF_W - r + 0.05 or p.z > HALF_L - r + 0.05 or p.z < -HALF_L + r - 0.05:
+	if absf(p.x) > HALF_W - r + 0.05 or p.z > HALF_L - r + 0.05 or p.z < far_z + r - 0.05:
 		return false
 	for o in obstacles:
 		if o.has("pit"):
@@ -4038,7 +4125,7 @@ func steer(pos: Vector3, dir: Vector3, r: float) -> Vector3:
 	# The gap is measured from the pillar itself (measured from the skeleton, one a little
 	# to the side of a pillar one column in from the wall flipped its mind every frame).
 	var probe: Vector3 = o.pos + tangent * (o.r + r + 0.1)
-	if absf(probe.x) > HALF_W - r or absf(probe.z) > HALF_L - r:
+	if absf(probe.x) > HALF_W - r or probe.z > HALF_L - r or probe.z < far_z + r:
 		tangent = -tangent
 	var bent := (dir + tangent * 1.5).normalized()
 	if _blocker(pos, bent, r) == null:
@@ -4092,8 +4179,9 @@ func leaves_gap(p: Vector3, r: float, gap := 1.4) -> bool:
 ## worked out again only when the hero has moved to another square (and at most four times
 ## a second).
 const NAV := 0.5
-const NAV_W := int(HALF_W * 2.0 / NAV)   # 24
-const NAV_L := int(HALF_L * 2.0 / NAV)   # 40
+## The map's size, taken from the room's as the map is made (24 x 40 squares in a usual room).
+var NAV_W := 0
+var NAV_L := 0
 const NAV_CLEAR := 0.5                   # room a skeleton needs round its middle
 
 ## Whether the last route() call found the straight line clear (steer() then still bends
@@ -4116,6 +4204,8 @@ func _nav_center(i: int) -> Vector3:
 
 
 func _nav_build() -> void:
+	NAV_W = int(HALF_W * 2.0 / NAV + 0.01)
+	NAV_L = int(HALF_L * 2.0 / NAV + 0.01)
 	_nav_open.resize(NAV_W * NAV_L)
 	for i in NAV_W * NAV_L:
 		_nav_open[i] = 1 if is_walkable(_nav_center(i), NAV_CLEAR) else 0
@@ -4257,7 +4347,7 @@ func route(pos: Vector3, goal: Vector3, r: float) -> Vector3:
 
 
 func blocks_shot(p: Vector3, r: float) -> bool:
-	if absf(p.x) > HALF_W - r or absf(p.z) > HALF_L - r:
+	if absf(p.x) > HALF_W - r or p.z > HALF_L - r or p.z < far_z + r:
 		return true
 	for o in obstacles:
 		if o.has("pit"):
@@ -4283,6 +4373,97 @@ func clear_shot(a: Vector3, b: Vector3) -> bool:
 			if d.length_squared() < m * m:
 				return false
 	return true
+
+
+# ---------------------------------------------------------------- the long hall's gate
+
+var _gate: Node3D        # the bars, which sink into the floor
+var _gate_lamps: Array[Node3D] = []
+
+## Where the gate stands (z), or stood.
+func gate_z() -> float:
+	return _gate.position.z if _gate != null else 0.0
+
+
+func gate_shut() -> bool:
+	return _gate != null and is_hall() and zone == 0
+
+
+## The gate across a long hall, over cells `a`..`b` of `row`: spiked iron bars between two of
+## the place's own pillars (the layout's), low enough to see the far part of the hall over.
+func _build_gate(row: int, a: int, b: int) -> void:
+	var z := cell_to_world(a, row).z
+	var x0 := cell_to_world(a, row).x - CELL * 0.5
+	var x1 := cell_to_world(b, row).x + CELL * 0.5
+	_gate = Node3D.new()
+	_gate.name = "HallGate"
+	_gate.position = Vector3(0, 0, z)
+	add_child(_gate)
+	var look := Floors.current()
+	# (pale steel with gold points: black iron was lost against every floor)
+	var iron := U.mat((look.trim as Color).lerp(Color(0.52, 0.53, 0.6), 0.8), 0.45)
+	var gold := U.mat(Color(1.0, 0.74, 0.3), 0.4, 0.25)
+	var bone := U.mat(Color(0.95, 0.91, 0.8), 0.5)
+	var dark := U.mat(look.torch, 0.6, 2.2)   # (its eyes burn like the place's torches)
+	var bits := []
+	var n := 9
+	for i in n:
+		var k := i / float(n - 1)
+		var x := lerpf(x0 + 0.12, x1 - 0.12, k)
+		var tall := 1.5 + 0.4 * sin(PI * k)   # (a shallow arch of points)
+		bits.append([Props._cone(0.075, 0.075, tall), Props._xf(Vector3(x, tall * 0.5, 0), Vector3.ONE), iron])
+		bits.append([Props._cone(0.0, 0.15, 0.4, 6), Props._xf(Vector3(x, tall + 0.18, 0), Vector3.ONE), gold])
+	for y: float in [0.35, 1.25]:
+		bits.append([Props._cube(), Props._xf(Vector3((x0 + x1) * 0.5, y, 0), Vector3(x1 - x0, 0.17, 0.18)), iron])
+	Props._skull(bits, Vector3((x0 + x1) * 0.5, 1.2, 0.26), 0.42, Vector3(0, 0.35, 1), bone, dark)
+	var mi := MeshInstance3D.new()
+	mi.mesh = Props._bake(bits)
+	_gate.add_child(mi)
+	_gate.set_meta("no_batch", true)
+	# a brazier on the wall by each gatepost: dark now, lit when the gate opens
+	for sx: float in [-1.0, 1.0]:
+		var at := Vector3((x1 if sx > 0.0 else x0) + sx * CELL * 1.5, 0.0, z)
+		var br := MeshInstance3D.new()
+		br.mesh = Props._brazier()
+		br.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		br.scale = Vector3.ONE * 0.7
+		br.position = at + Vector3(0, 1.37, 0)
+		add_child(br)
+		_gate_lamps.append(br)
+
+
+## The fight stays on this side of the gate (called once the room is dressed: its own things
+## go in both parts).
+func shut_gate() -> void:
+	if _gate != null and zone == 0:
+		far_z = _gate.position.z + 0.5
+
+
+## The gate goes down into the floor and the whole hall is open: the skeletons past it, its
+## torches and the way out.
+func open_gate() -> void:
+	if not gate_shut():
+		return
+	zone = 1
+	far_z = -HALF_L
+	var z := _gate.position.z
+	obstacles = obstacles.filter(func(o: Dictionary) -> bool: return not o.has("gate"))
+	_nav_open = PackedByteArray()   # (the skeletons' map of the room, made again)
+	_big_open = PackedByteArray()
+	_nav_goal = -1
+	_big_goal = -1
+	Sfx.play("door")
+	Game.shake(0.3)
+	for x: float in [-1.4, 0.0, 1.4]:
+		Fx.dust(Vector3(x, 0, z), 12)
+	var tw := create_tween()
+	tw.tween_property(_gate, "position:y", -2.3, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(_gate.hide)
+	for br in _gate_lamps:
+		Fx.flame(br, Vector2(0.75, 1.1), Vector3(0, 1.05, 0))
+		Fx.magic(br.global_position + Vector3.UP * 0.8, Floors.current().torch, 10)
+	apply_graphics(Game._high_graphics)
+	flare(Floors.current().torch, 1.6)
 
 
 func is_at_exit(p: Vector3) -> bool:

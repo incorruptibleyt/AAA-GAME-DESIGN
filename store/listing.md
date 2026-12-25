@@ -32,7 +32,7 @@ Bone Chain is a fast, one-thumb action roguelite that plays offline. Drag to mov
 • After each room, choose one of three blessings.
 • Set skeletons on fire, freeze them solid, or turn your chain into a weapon.
 • Pair blessings to unlock synergies like Shatter and Bone Storm.
-• Pick your door after every room: treasure, a healing spring, a champion fight or the blessings you want.
+• Pick your door twice a floor: treasure, a healing spring, a champion fight or the blessings you want.
 
 ★ FIVE HEROES, FIVE WAYS TO FIGHT
 • Sir Bram the Knight: a sword and a shield that blocks shots.

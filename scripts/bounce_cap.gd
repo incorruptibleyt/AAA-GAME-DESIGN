@@ -44,7 +44,7 @@ static func lay(room: Room) -> void:
 	for attempt in 120:
 		if placed.size() >= count:
 			break
-		var p := Vector3(randf_range(-3.2, 3.2), 0, randf_range(-6.5, 3.0))
+		var p := Vector3(randf_range(-3.2, 3.2), 0, Room.mid_z() + randf_range(-6.5, 3.0))
 		if Game.near_hero(p, 2.0):   # v297: may be laid mid-fight (a boss's phase 2)
 			continue
 		if not _clear(room, p, 1.1):
@@ -67,7 +67,7 @@ static func lay(room: Room) -> void:
 			var a := randf() * TAU
 			dir = Vector3(sin(a), 0, cos(a))
 			var land := p + dir * THROW
-			if absf(land.x) > Room.HALF_W - 0.9 or land.z < -8.0 or land.z > 4.5:
+			if absf(land.x) > Room.HALF_W - 0.9 or land.z - Room.mid_z() < -8.0 or land.z - Room.mid_z() > 4.5:
 				continue
 			if not _clear(room, land, 0.9) or not _clear(room, p + dir * THROW * 0.5, 0.3):
 				continue

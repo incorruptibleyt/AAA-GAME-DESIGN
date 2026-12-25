@@ -47,7 +47,7 @@ static func lay(room: Room) -> void:
 		if placed.size() >= 2:
 			break
 		var ln := randf_range(5.0, 7.0) if attempt < 50 else randf_range(3.8, 5.0)
-		var c := Vector3(randf_range(-1.6, 1.6), 0, randf_range(-6.5, 2.5))
+		var c := Vector3(randf_range(-1.6, 1.6), 0, Room.mid_z() + randf_range(-6.5, 2.5))
 		var ang := randf_range(-0.55, 0.55)
 		var along := Vector3(cos(ang), 0, -sin(ang))
 		var ok := true

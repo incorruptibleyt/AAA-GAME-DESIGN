@@ -47,6 +47,7 @@ static func dress(room: Room, layout: Array) -> void:
 
 static func _near_half(room: Room, kind: String, look: Dictionary, rng: RandomNumberGenerator) -> void:
 	var side := -1.0 if rng.randf() < 0.5 else 1.0
+	var dz := Room.near_dz()   # (the spots below are a usual room's; a long hall's near wall is further out)
 	# (the floors already paint their own runners, rugs, rails and plates: the Frostfall
 	# runner, the Library's rugs, the Mine's tracks, the Foundry's plates; what the near half
 	# lacked was things lying in it and a light of its own. They lie within about 3 m of the
@@ -54,52 +55,52 @@ static func _near_half(room: Room, kind: String, look: Dictionary, rng: RandomNu
 	match kind:
 		"bone":
 			_runner(room, 2.0, [Color(0.3, 0.05, 0.05), Color(0.42, 0.3, 0.12), Color(0.72, 0.64, 0.46)])
-			_chain(room, Vector3(side * 2.9, 0, 6.6), side, rng)
-			_candles(room, Vector3(-side * 2.9, 0, 8.2), look)
+			_chain(room, Vector3(side * 2.9, 0, 6.6 + dz), side, rng)
+			_candles(room, Vector3(-side * 2.9, 0, 8.2 + dz), look)
 		"moon":
 			_runner(room, 2.0, [Color(0.22, 0.02, 0.03), Color(0.5, 0.1, 0.08), Color(0.86, 0.76, 0.6)])
-			_chain(room, Vector3(side * 2.9, 0, 6.6), side, rng)
-			_candles(room, Vector3(-side * 2.9, 0, 8.2), look)
+			_chain(room, Vector3(side * 2.9, 0, 6.6 + dz), side, rng)
+			_candles(room, Vector3(-side * 2.9, 0, 8.2 + dz), look)
 		"roof":
-			LanternDress.put(P._place(room, Vector3(side * 2.9, 0, 8.2), false), "Rockets", Vector3.ZERO, 0.62, -side * 0.5)
-			_candles(room, Vector3(-side * 2.9, 0, 7.4), look)
+			LanternDress.put(P._place(room, Vector3(side * 2.9, 0, 8.2 + dz), false), "Rockets", Vector3.ZERO, 0.62, -side * 0.5)
+			_candles(room, Vector3(-side * 2.9, 0, 7.4 + dz), look)
 		"yule":
-			_patch(room, Vector3(-4.6, 0, 7.4), Vector2(3.2, 4.2), "snow", rng)
-			_patch(room, Vector3(4.6, 0, 6.2), Vector2(3.0, 3.6), "snow", rng)
-			_candles(room, Vector3(side * 2.9, 0, 8.4), look)
+			_patch(room, Vector3(-4.6, 0, 7.4 + dz), Vector2(3.2, 4.2), "snow", rng)
+			_patch(room, Vector3(4.6, 0, 6.2 + dz), Vector2(3.0, 3.6), "snow", rng)
+			_candles(room, Vector3(side * 2.9, 0, 8.4 + dz), look)
 		"ice":
-			_chain(room, Vector3(side * 2.9, 0, 7.0), side, rng, true)
-			_piece(room, Vector3(-side * 2.9, 0, 8.0), P._crystals(), 0.5, Color(0.5, 0.75, 1.0, 0.24))
+			_chain(room, Vector3(side * 2.9, 0, 7.0 + dz), side, rng, true)
+			_piece(room, Vector3(-side * 2.9, 0, 8.0 + dz), P._crystals(), 0.5, Color(0.5, 0.75, 1.0, 0.24))
 		"ember", "furnace":
-			_grate(room, Vector3(side * 2.9, 0, 6.8), look)
-			_patch(room, Vector3(-side * 2.9, 0, 7.8), Vector2(2.8, 2.6), "cinders", rng)
+			_grate(room, Vector3(side * 2.9, 0, 6.8 + dz), look)
+			_patch(room, Vector3(-side * 2.9, 0, 7.8 + dz), Vector2(2.8, 2.6), "cinders", rng)
 		"fungus":
-			_piece(room, Vector3(side * 2.9, 0, 7.2), P._mushroom_clump(), 0.45, Color(0.4, 0.9, 1.0, 0.15))
-			_patch(room, Vector3(-side * 2.9, 0, 8.2), Vector2(2.2, 2.0), "spores", rng)
+			_piece(room, Vector3(side * 2.9, 0, 7.2 + dz), P._mushroom_clump(), 0.45, Color(0.4, 0.9, 1.0, 0.15))
+			_patch(room, Vector3(-side * 2.9, 0, 8.2 + dz), Vector2(2.2, 2.0), "spores", rng)
 		"sand":
-			_piece(room, Vector3(side * 2.9, 0, 7.4), P._jars(), 0.75, Color(0, 0, 0, 0))
-			_candles(room, Vector3(-side * 2.9, 0, 8.0), look)
-			_patch(room, Vector3(side * 4.6, 0, 5.6), Vector2(2.6, 3.4), "sand", rng)
+			_piece(room, Vector3(side * 2.9, 0, 7.4 + dz), P._jars(), 0.75, Color(0, 0, 0, 0))
+			_candles(room, Vector3(-side * 2.9, 0, 8.0 + dz), look)
+			_patch(room, Vector3(side * 4.6, 0, 5.6 + dz), Vector2(2.6, 3.4), "sand", rng)
 		"water":
-			_chain(room, Vector3(side * 2.9, 0, 7.0), side, rng)
-			_candles(room, Vector3(-side * 2.9, 0, 8.2), look)
-			_patch(room, Vector3(-side * 2.9, 0, 5.8), Vector2(2.6, 2.4), "weed", rng)
+			_chain(room, Vector3(side * 2.9, 0, 7.0 + dz), side, rng)
+			_candles(room, Vector3(-side * 2.9, 0, 8.2 + dz), look)
+			_patch(room, Vector3(-side * 2.9, 0, 5.8 + dz), Vector2(2.6, 2.4), "weed", rng)
 		"mine":
-			_piece(room, Vector3(side * 2.9, 0, 7.6), P._ore_pile(), 0.6, Color(0.56, 0.5, 1.0, 0.24))
-			_patch(room, Vector3(side * 2.9, 0, 6.6), Vector2(2.4, 2.2), "ore", rng)
-			_candles(room, Vector3(-side * 2.9, 0, 8.0), look)
+			_piece(room, Vector3(side * 2.9, 0, 7.6 + dz), P._ore_pile(), 0.6, Color(0.56, 0.5, 1.0, 0.24))
+			_patch(room, Vector3(side * 2.9, 0, 6.6 + dz), Vector2(2.4, 2.2), "ore", rng)
+			_candles(room, Vector3(-side * 2.9, 0, 8.0 + dz), look)
 		"library":
-			_piece(room, Vector3(side * 2.9, 0, 7.2), P._book_pile(), 0.6, Color(0, 0, 0, 0))
-			_candles(room, Vector3(-side * 2.9, 0, 8.2), look)
+			_piece(room, Vector3(side * 2.9, 0, 7.2 + dz), P._book_pile(), 0.6, Color(0, 0, 0, 0))
+			_candles(room, Vector3(-side * 2.9, 0, 8.2 + dz), look)
 		"foundry":
-			_chain(room, Vector3(-side * 2.9, 0, 7.4), -side, rng)
-			_piece(room, Vector3(side * 2.9, 0, 7.0), P._cog_pile(), 0.6, Color(1.0, 0.72, 0.3, 0.22))
+			_chain(room, Vector3(-side * 2.9, 0, 7.4 + dz), -side, rng)
+			_piece(room, Vector3(side * 2.9, 0, 7.0 + dz), P._cog_pile(), 0.6, Color(1.0, 0.72, 0.3, 0.22))
 		"abyss":
-			_piece(room, Vector3(-side * 2.9, 0, 7.8), P._star_rubble(), 0.7, Color(0, 0, 0, 0))
-			_ring(room, Vector3(side * 2.9, 0, 7.0), 1.8)
+			_piece(room, Vector3(-side * 2.9, 0, 7.8 + dz), P._star_rubble(), 0.7, Color(0, 0, 0, 0))
+			_ring(room, Vector3(side * 2.9, 0, 7.0 + dz), 1.8)
 		"dial":
-			_candles(room, Vector3(side * 2.9, 0, 8.0), look)
-			_candles(room, Vector3(-side * 2.9, 0, 6.4), look)
+			_candles(room, Vector3(side * 2.9, 0, 8.0 + dz), look)
+			_candles(room, Vector3(-side * 2.9, 0, 6.4 + dz), look)
 
 
 ## One of the place's own low pieces, shrunk so it never hides anyone, with a pool of its
@@ -142,7 +143,7 @@ static func _free(room: Room, p: Vector3, r: float) -> bool:
 ## where a pit comes into it (and left out when that leaves too little of it).
 static func _runner(room: Room, w: float, cols: Array) -> void:
 	var z1 := Room.HALF_L - 0.35
-	var z0 := NEAR_Z
+	var z0 := NEAR_Z + Room.near_dz()
 	while z1 - z0 >= 3.0 and not _clear(room, Vector3(0, 0, (z0 + z1) * 0.5), Vector2(w, z1 - z0)):
 		z0 += 0.5
 	if z1 - z0 < 3.0:

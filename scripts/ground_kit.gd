@@ -70,7 +70,7 @@ static func dress(room: Room, kind: String, rng: RandomNumberGenerator) -> void:
 ## A free spot in the near half for something `size` big (x across, z along), or INF.
 static func _spot(room: Room, rng: RandomNumberGenerator, size: Vector2) -> Vector3:
 	for t in 24:
-		var c := Vector3(rng.randf_range(-HALF_X + size.x * 0.4, HALF_X - size.x * 0.4), 0, rng.randf_range(NEAR_Z0 + size.y * 0.4, NEAR_Z1 - size.y * 0.4))
+		var c := Vector3(rng.randf_range(-HALF_X + size.x * 0.4, HALF_X - size.x * 0.4), 0, Room.near_dz() + rng.randf_range(NEAR_Z0 + size.y * 0.4, NEAR_Z1 - size.y * 0.4))
 		if NearDress._clear(room, c, size * 0.85) and _taken_free(c, size, 2):
 			_taken.append(Rect2(c.x - size.x * 0.5, c.z - size.y * 0.5, size.x, size.y))
 			return c
@@ -92,8 +92,8 @@ static func _taken_free(c: Vector3, size: Vector2, skip := 0) -> bool:
 static func begin() -> void:
 	_taken.clear()
 	_veins.clear()
-	_taken.append(Rect2(-HALF_X - 0.5, 5.6, 1.9, 4.2))
-	_taken.append(Rect2(1.6, 5.6, 1.9, 4.2))
+	_taken.append(Rect2(-HALF_X - 0.5, 5.6 + Room.near_dz(), 1.9, 4.2))
+	_taken.append(Rect2(1.6, 5.6 + Room.near_dz(), 1.9, 4.2))
 
 
 ## A piece laid at `at` (a spot already found), turned `yaw`.
@@ -109,7 +109,7 @@ static func _put(room: Room, mesh: Mesh, at: Vector3, yaw: float) -> void:
 ## A piece of the kit laid at a free spot `rad` round, clear of every obstacle.
 static func _lay(room: Room, rng: RandomNumberGenerator, mesh: Mesh, rad: float, y: float, sc := 1.0) -> void:
 	for t in 24:
-		var c := Vector3(rng.randf_range(-HALF_X + rad * 0.5, HALF_X - rad * 0.5), 0, rng.randf_range(NEAR_Z0 + rad * 0.5, NEAR_Z1 - rad * 0.5))
+		var c := Vector3(rng.randf_range(-HALF_X + rad * 0.5, HALF_X - rad * 0.5), 0, Room.near_dz() + rng.randf_range(NEAR_Z0 + rad * 0.5, NEAR_Z1 - rad * 0.5))
 		if NearDress._clear(room, c, Vector2(rad, rad)) and NearDress._free(room, c, rad * 0.5) and _taken_free(c, Vector2(rad, rad) * 0.7):
 			_taken.append(Rect2(c.x - rad * 0.35, c.z - rad * 0.35, rad * 0.7, rad * 0.7))
 			var mi := MeshInstance3D.new()
@@ -409,7 +409,7 @@ static func _anchor() -> ArrayMesh:
 ## Rails across the near half with a wagon standing on them, laid where they fit.
 static func _track(room: Room, rng: RandomNumberGenerator, wagon: ArrayMesh, chip: Color) -> void:
 	for t in 16:
-		var z := rng.randf_range(NEAR_Z0 + 0.6, NEAR_Z1 - 0.6)
+		var z := Room.near_dz() + rng.randf_range(NEAR_Z0 + 0.6, NEAR_Z1 - 0.6)
 		var c := Vector3(0, 0, z)
 		if not NearDress._clear(room, c, Vector2(6.8, 0.9)) or not _taken_free(c, Vector2(6.8, 0.9)):
 			continue

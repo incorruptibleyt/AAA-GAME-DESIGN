@@ -90,7 +90,9 @@ func _build() -> void:
 ## The spot furthest from the hero along the room, a little to one side.
 func _far_spot() -> Vector3:
 	var hz := Game.hero.global_position.z if Game.hero else Room.HALF_L
-	var z := -signf(hz if absf(hz) > 0.5 else 1.0) * (Room.HALF_L - 1.6)
+	# (a long hall's gate: never beyond it while it is shut, and at most a room's length off)
+	var z := maxf(hz - Room.CELL * 13.0, Room.far_z + 1.6) if hz > Room.mid_z() \
+		else minf(hz + Room.CELL * 13.0, Room.HALF_L - 1.6)
 	var x := randf_range(-Room.HALF_W + 1.6, Room.HALF_W - 1.6)
 	return Vector3(x, 0.0, z)
 

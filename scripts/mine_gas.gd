@@ -67,7 +67,7 @@ func _build(room: Room) -> void:
 	sides.shuffle()
 	for i in 2:
 		var side: float = sides[i]
-		var z := randf_range(-6.0, 3.0)
+		var z := Room.mid_z() + randf_range(-6.0, 3.0)
 		for attempt in 12:
 			var ok := true
 			for o: Dictionary in room.obstacles:
@@ -75,7 +75,7 @@ func _build(room: Room) -> void:
 					ok = false
 			if ok:
 				break
-			z = randf_range(-6.0, 3.0)
+			z = Room.mid_z() + randf_range(-6.0, 3.0)
 		var pos := Vector3(side * (Room.HALF_W - 0.15), 0, z)
 		_vents.append({"pos": pos, "out": Vector3(-side, 0, randf_range(-0.25, 0.25)).normalized(),
 			"t": EVERY - FIRST - i * 2.2, "glow": _vent_look(pos, side)})

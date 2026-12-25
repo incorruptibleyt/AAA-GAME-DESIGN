@@ -13,7 +13,7 @@ const LIST := [
 	{"id": "dodger", "name": "Quick Feet", "text": "Reach floor 3 with 15 perfect dashes", "short": "15 perfect dashes by floor 3", "look": ["glow", "mirage"], "goal": 15, "stat": "perfect3"},
 	{"id": "linked", "name": "Iron Chain", "text": "Hold the chain at x3 for 30 seconds", "short": "Hold a x3 chain for 30 s", "look": ["glow", "inferno"], "goal": 30, "stat": "chain_hold"},
 	{"id": "untouched", "name": "Untouched", "text": "Take no hits in a room on floor 2 or deeper", "short": "A room with no hits", "look": ["glow", "glacier"]},
-	{"id": "rusher", "name": "Room Rusher", "text": "Clear a room on floor 2 or deeper in 10 seconds", "short": "Clear a room in 10 s", "look": ["aura", "quickstep"]},
+	{"id": "rusher", "name": "Room Rusher", "text": "Beat 3 waves in 10 seconds on floor 2 or deeper", "short": "3 waves in 10 s", "look": ["aura", "quickstep"]},
 	{"id": "centurion", "name": "Centurion", "text": "Destroy 150 skeletons in one run", "short": "150 kills in one run", "look": ["outfit", "bonecarved"], "goal": 150, "stat": "kills"},
 	{"id": "blessed", "name": "Blessed", "text": "Hold 12 blessings in one run", "short": "Hold 12 blessings", "look": ["glow", "aurora"], "goal": 12, "stat": "blessings"},
 	{"id": "halfway", "name": "Halfway Hero", "text": "Beat a boss on floor 3 or deeper", "short": "Beat a floor 3 boss", "look": ["outfit", "frostbite"]},
