@@ -53,7 +53,8 @@ export class Run {
     this.trail(1, 30, 6); this.add('low', 1, 78); this.trail(2, 66, 5);
     this.add('capsule', 2, 118, { power: 'magnet' }); this.trail(0, 134, 4); this.trail(1, 152, 4);
     this.add('glass', 1, 214); this.trail(1, 224, 5);
-    this.add('capsule', 1, 268, { power: 'jump' }); for (const l of [0, 1, 2]) this.add('low', l, 318); this.trail(1, 330, 5);
+    for (const l of [0, 1, 2]) this.add('capsule', l, 268, { power: 'jump' });   // one in every lane: the barriers after it cannot be steered around
+    for (const l of [0, 1, 2]) this.add('low', l, 318); this.trail(1, 330, 5);
     this.next = 380; this.path = 1;
   }
   trail(lane, at, n = 5, more) { const trail = ++this.id; this.trails[trail] = n; for (let i = 0; i < n; i++) this.add('spark', lane, at + i * 3.2, { trail, ...more }); }
@@ -108,7 +109,7 @@ export class Run {
     while (this.next < this.dist + VIEW) this.row();
     if (!this.coast) this.energy -= (this.boost ? this.gear.boost : this.gear.cruise) * this.wear * dt;
     for (const it of this.items) { this.touch(it, from, dt); if (this.over) return; }
-    this.items = this.items.filter(i => !i.gone && i.at + (i.len ?? 0) > this.dist - 14);
+    const keep = i => !i.gone && i.at + (i.len ?? 0) > this.dist - 14; if (!this.items.every(keep)) this.items = this.items.filter(keep);
 
     // An empty cell coasts for a few seconds. A capsule caught in that time brings it back.
     if (this.energy <= 0) {
@@ -129,6 +130,7 @@ export class Run {
       if (ahead < reach && ahead > -3) { const k = 1 - Math.exp(-dt * 10); it.x += (this.x - it.x) * k; it.y += (this.y - it.y) * k; }
     }
     if (it.gone || it.at > this.dist + 1.2) return;
+    it.met ??= this.time;                    // when its front reached the ship
     const near = Math.abs(it.x - this.x), end = it.at + (it.len ?? 0);
     if (end < from - 1.2) { if (isHard(it) && !it.passed) { it.passed = true; if (!it.done) this.miss(it, near); } return; }
     if (it.done) return;
@@ -152,7 +154,7 @@ export class Run {
 
   // Dodging at the last moment, leaping a barrier or slipping through a dark beam extends the chain.
   miss(it, near) {
-    const lane = LANES.indexOf(it.x), late = lane >= 0 && lane !== this.lane && this.time - this.leftLane[lane] < CLOSE + (it.at + (it.len ?? 0) < this.dist ? 1.2 / this.speed : 0);
+    const lane = LANES.indexOf(it.x), late = lane >= 0 && lane !== this.lane && it.met - this.leftLane[lane] < CLOSE;
     const over = near < 1.75 && (it.kind === 'low' || it.kind === 'pulse');
     if (this.safe || !(late || over || (it.kind === 'drone' && near < 2.5))) return;
     if (over && it.kind === 'low' && this.power !== 'jump') return;     // a launch pad already gave its link

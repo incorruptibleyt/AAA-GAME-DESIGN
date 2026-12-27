@@ -166,7 +166,7 @@ export function createWorld(renderer) {
     const s = ship.root, lean = LANES[run.lane] - run.x;
     s.position.set(run.x, .95 + run.y + Math.sin(t * 2.6) * .06 - (run.over ? Math.min(pull += dt, 1) * .5 : (pull = 0)), 0);
     roll = lerp(roll, -lean * .22, ease(dt, 14)); s.rotation.set(run.y ? -run.vy * .018 : 0, -lean * .07, roll);
-    s.visible = !(run.safe > 0 && playing && Math.sin(t * 44) > .35);
+    s.visible = calm || !(run.safe > 0 && playing && !run.over && Math.sin(t * 17) > .5);      // under three blinks a second
     ship.set(run.full * 100, boost ? 'boost' : 'cruise', t, run.coast > 0 || run.over); ship.shield.visible = run.power === 'shield'; ship.shield.rotation.y = t;
     pads.position.set(run.x, .04, .1); pads.material.uniforms.c.value.set(HUE[boost ? 'boost' : 'cruise']); pads.scale.setScalar(1 / (1 + run.y * .3));
 

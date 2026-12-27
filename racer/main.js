@@ -53,11 +53,13 @@ const tuner = {
 
 /* ---------- screens ---------- */
 let keyed = false; addEventListener('keydown', () => { keyed = true; }, true); addEventListener('pointerdown', () => { keyed = false; sound.wake(); }, true);
-let state = 'menu', run = idle(), hold = 0, counting = 0, today = null, lastLow = -9, told = [];
+let state = 'menu', run = idle(), hold = 0, counting = 0, today = null, lastLow = -9, told = [], beat = false;
 function idle() { const r = new Run({ seed: 1 }); r.items = []; r.next = 1e9; return r; }     // empty road behind the menus
+const fade = () => { const v = $('veil'); v.classList.remove('on'); void v.offsetWidth; v.classList.add('on'); };      // hides the jump between two places
 let shut = 0; addEventListener('click', e => { if (state === 'over' && performance.now() < shut && e.isTrusted) { e.stopPropagation(); e.preventDefault(); } }, true);
 const SCREENS = { menu: 'menu', race: 'hud', pause: 'rest', over: 'end', cell: 'cellview', garage: 'garage', options: 'options' };
 function go(s) {
+  if (state === 'over' && s !== 'race') fade();
   state = s; for (const k in SCREENS) $(SCREENS[k]).hidden = k !== s;
   world.stage = s === 'garage' ? 'garage' : s === 'menu' || s === 'options'; world.inspect(s === 'cell'); sound.racing = s === 'race' && !counting;
   if (s !== 'race' && s !== 'pause') { sound.boost = false; sound.zone = 0; if (s !== 'over') run = idle(); }
@@ -67,25 +69,29 @@ function go(s) {
   if (keyed) ({ menu: $('race'), pause: $('resume'), over: $('again'), cell: $('eject'), garage: $('leave'), options: $('shut') })[s]?.focus({ preventScroll: true });
 }
 function race(day = null) {
-  sound.start(); sound.play('tap'); today = day; counting = 0; hold = 0; spare = 0; lastLow = -9; told = []; grabs.clear();
+  sound.start(); sound.play('tap'); today = day; counting = 0; hold = 0; spare = 0; lastLow = -9; told = []; beat = false; grabs.clear(); fade();
   run = new Run({ lesson: !taught && !day, gear: P.gearFor(save), ...(day && { seed: P.daySeed(day) }) });
   world.best = day ? 0 : save.far; $('count').hidden = true; hint(''); pop(''); banner(''); world.snap(); tuner.gaps.length = 0; go('race'); canvas.focus({ preventScroll: true });
 }
-function results() {
+// If the phone closes the page while it is in the background, the race so far still counts.
+function bank() { if ((state === 'race' || state === 'pause') && run.dist > 1) { const copy = structuredClone(save); P.finish(copy, run, today); store.set('save', copy); } }
+function results(early = false) {
+  if (early) { run.over = true; run.boost = false; }
   const r = P.finish(save, run, today); keep();
-  $('verdict').textContent = r.daily ? (r.record ? 'Today’s best!' : 'Daily course') : r.record ? 'New best!' : 'Cell empty';
+  $('verdict').textContent = r.daily ? (r.record ? 'Today’s best!' : 'Daily course') : r.record ? 'New best!' : early ? 'Race ended' : 'Cell empty';
   $('final').textContent = fmt(r.score); $('fDist').textContent = fmt(run.dist) + ' m'; $('fChain').textContent = '×' + run.stats.mult; $('fClose').textContent = run.stats.close; $('fSparks').textContent = '+' + fmt(r.sparks + r.bonus);
   $('fBestName').textContent = r.daily ? 'Today’s best' : 'Best score'; $('fBest').textContent = fmt(r.daily ? save.daily.best : save.best);
-  $('extra').innerHTML = r.done.map(m => `<li class="done"><span>Mission done: ${m.text}</span><b>+${m.reward}</b></li>`).join('') + (r.first ? `<li class="done"><span>First daily course today</span><b>+${P.DAILY_BONUS}</b></li>` : '');
+  $('extra').innerHTML = r.done.map(m => `<li class="done"><span>Done: ${m.text}</span><b>+${m.reward}</b></li>`).join('') + (r.first ? `<li class="done"><span>First daily course today</span><b>+${P.DAILY_BONUS}</b></li>` : '');
   const next = Object.keys(P.SHIPS).find(k => !save.ships.includes(k)); $('fact').textContent = !next ? `${fmt(save.sparks)} sparks saved.` : save.sparks >= P.SHIPS[next].cost ? `You can unlock ${P.SHIPS[next].name} in the garage.` : `${fmt(save.sparks)} of ${fmt(P.SHIPS[next].cost)} sparks for ${P.SHIPS[next].name}.`;
   go('over'); shut = performance.now() + 600;      // a last tap to boost must not press a button
 }
 const pause = () => { if (state === 'race' && !run.over) { counting = 0; $('count').hidden = true; missions($('live'), run); go('pause'); } };
-const resume = () => { sound.start(); counting = 1.8; go('race'); canvas.focus({ preventScroll: true }); };
+const resume = () => { sound.start(); counting = 1.8; $('count').textContent = ''; go('race'); canvas.focus({ preventScroll: true }); };
 
 $('race').onclick = () => race(); $('daily').onclick = () => race(P.dayKey()); $('again').onclick = () => race(today && P.dayKey()); $('pause').onpointerdown = e => { e.preventDefault(); pause(); }; $('pause').onclick = pause;   // at first touch: browsers can swallow a tap that follows a fast swipe
  $('resume').onclick = resume;
-for (const id of ['quit', 'home', 'back', 'leave']) $(id).onclick = () => { sound.play('tap'); go('menu'); };
+$('quit').onclick = () => { sound.play('tap'); results(true); };
+for (const id of ['home', 'back', 'leave']) $(id).onclick = () => { sound.play('tap'); go('menu'); };
 $('toOptions').onclick = () => { sound.start(); sound.play('tap'); options(); go('options'); }; $('shut').onclick = () => { sound.play('tap'); go('menu'); };
 for (const id of ['toGarage', 'endGarage']) $(id).onclick = () => { sound.start(); sound.play('tap'); peek = save.ship; go('garage'); };
 
@@ -135,7 +141,8 @@ function options(focus) {
   $('opts').innerHTML = LIST.map(([n, v], i) => `<button data-i="${i}">${n}<span>${v()}</span></button>`).join(''); if (focus !== undefined && keyed) $('opts').children[focus].focus();
 }
 $('opts').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; if (i !== LIST.length - 1) sure = false; LIST[i][2](); apply(); sound.play('tap'); options(i); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); sound.sleep(document.hidden); tuner.gaps.length = 0; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); bank(); } sound.sleep(document.hidden); tuner.gaps.length = 0; });
+addEventListener('blur', () => { if (!touchy) pause(); });       // keys go elsewhere once another window has the focus
 canvas.addEventListener('webglcontextlost', pause);
 
 /* ---------- controls ---------- */
@@ -145,7 +152,7 @@ canvas.onpointerdown = e => { try { canvas.setPointerCapture(e.pointerId); } cat
 canvas.onpointermove = e => {
   const g = grabs.get(e.pointerId); if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
   if (state === 'cell') { world.view.yaw -= dx * .009; world.view.pitch = Math.min(1.2, Math.max(-.7, world.view.pitch + dy * .007)); g.x = e.clientX; g.y = e.clientY; return; }
-  if (!live()) return;
+  if (!live()) { g.x = e.clientX; g.y = e.clientY; return; }       // moves made during the countdown do not count
   // measured from the last swipe, so one long drag can cross two lanes
   if (Math.abs(dx) > SWIPE * (g.used ? 1.7 : 1) && Math.abs(dx) > Math.abs(dy)) { run.steer(Math.sign(dx)); g.used = true; g.x = e.clientX; g.y = e.clientY; }
   else if (dy < -SWIPE * 1.3 && -dy > Math.abs(dx)) { run.jump(); g.used = true; g.x = e.clientX; g.y = e.clientY; }
@@ -158,13 +165,13 @@ addEventListener('keydown', e => {
   if (state === 'race') {
     const f = { arrowleft: () => run.steer(-1), a: () => run.steer(-1), arrowright: () => run.steer(1), d: () => run.steer(1), arrowup: () => run.jump(), w: () => run.jump(), ' ': () => run.toggleBoost(), p: pause, escape: pause }[k];
     if (f && !(k === ' ' && document.activeElement?.closest?.('#hud button'))) { e.preventDefault(); if (f === pause || !counting) f(); }
-  } else if (state === 'pause' && (k === 'escape' || k === 'p')) resume(); else if (['cell', 'garage', 'options'].includes(state) && k === 'escape') go('menu');
+  } else if (state === 'pause' && (k === 'escape' || k === 'p')) resume(); else if (k === 'escape' && (['cell', 'garage', 'options'].includes(state) || (state === 'over' && performance.now() > shut))) go('menu');
 });
 
 /* ---------- heads-up display ---------- */
 const bars = [...$('bars').querySelectorAll('b')], put = (id, t) => { const el = $(id); if (el.textContent !== t) el.textContent = t; }; let said = '', saidFor = 0, popped = 0, shown = 0;
 function hint(t, time = 0) { if (t !== said) $('hint').textContent = said = t; saidFor = time; }
-function pop(t, col = '#fff') { $('pop').textContent = t; $('pop').style.color = col; popped = t ? 1 : 0; }
+function pop(t, col = '#fff', time = 1) { if (t && popped > 1 && time <= 1) return; $('pop').textContent = t; $('pop').style.color = col; popped = t ? time : 0; }     // long messages are not cut short by quick ones
 function banner(t, col = '#fff') { $('banner').textContent = t; $('banner').style.color = col; shown = t ? 2 : 0; }
 const FIRST = { pulse: ['Beams blink. Go through while they’re dark'], freight: ['Long hauler! Take another lane'], pad: ['Hit the launch pad!'], drone: ['Drones drift side to side'] };
 function once(k, t, time = 2.6) { if (seen[k]) return; seen[k] = 1; store.set('seen', seen); hint(t, time); }
@@ -175,16 +182,18 @@ function hud(dt) {
   const p = $('power'); p.hidden = !run.power;
   if (run.power) { if (p.dataset.k !== run.power) { p.dataset.k = run.power; p.innerHTML = `${POWERS[run.power].name}<span>${run.power !== 'jump' ? POWERS[run.power].tip : opt.buttons ? 'Leaps low barriers' : touchy ? POWERS.jump.tip : 'Up arrow leaps low barriers'}</span><u></u>`; p.style.color = HUE[run.power]; } p.lastChild.style.transform = `scaleX(${Math.min(1, run.left / (POWERS[run.power].time * run.gear.power))})`; } else p.dataset.k = '';
   if (opt.buttons) { $('bJump').hidden = run.power !== 'jump'; if ($('bBoost').getAttribute('aria-pressed') !== String(run.boost)) press('bBoost', run.boost); }
-  popped = Math.max(0, popped - dt * 1.1); $('pop').style.opacity = Math.min(1, popped * 2); $('pop').style.transform = opt.calm ? '' : `translateY(${(1 - popped) * -36}px)`;
-  shown = Math.max(0, shown - dt); $('banner').style.opacity = Math.min(1, shown * 2, (2 - shown) * 5 + .01);
+  popped = Math.max(0, popped - dt * 1.1); if (!popped) put('pop', ''); $('pop').style.opacity = Math.min(1, popped * 2); $('pop').style.transform = opt.calm ? '' : `translateY(${(1 - Math.min(1, popped)) * -30}px)`;
+  shown = Math.max(0, shown - dt); if (!shown) put('banner', ''); $('banner').style.opacity = Math.min(1, shown * 2, (2 - shown) * 5 + .01);
   const low = run.full < .18 && !run.over; if (low && !run.coast && run.time - lastLow > 1.5) { lastLow = run.time; sound.play('low'); }
   const f = world.flash, fx = $('fx'); fx.style.setProperty('--fx', run.safe > 0 ? '#ff3a2c' : run.coast ? '#0a0618' : low ? '#ff8a00' : HUE.boost); fx.style.opacity = Math.max(run.safe * .55, run.coast ? .8 : 0, f * (opt.calm ? .15 : .5), low ? .28 + (opt.calm ? 0 : .14 * Math.sin(run.time * 7)) : 0);
   if (saidFor && (saidFor -= dt) <= 0) hint('');
   if (run.coast && !run.over) hint('Cell empty! Grab a capsule');
   else if (said.startsWith('Cell empty')) hint('');
   else if (!taught && !today && !run.over) lesson(run.dist);
-  else if (!run.over && !said) for (const it of run.items) if (FIRST[it.kind] && !seen[it.kind] && it.at > run.dist + 20 && it.at < run.dist + 95) { once(it.kind, FIRST[it.kind][0]); break; }
-  for (const a of save.active) if (!told.includes(a.k) && P.mission(save, a, run).done) { told.push(a.k); pop('Mission done!', '#ffc23d'); sound.play('zone'); }
+  else if (!run.over && !taught && run.dist < 60) hint(opt.buttons ? 'Left and right dodge. Boost breaks glass' : touchy ? 'Swipe to dodge. Tap to boost' : 'Arrows dodge. Space boosts', 2.5);
+  else if (!run.over && !said && !shown) for (const it of run.items) if (FIRST[it.kind] && !seen[it.kind] && it.at > run.dist + 20 && it.at < run.dist + 95) { once(it.kind, FIRST[it.kind][0]); break; }
+  for (const a of save.active) if (!told.includes(a.k) && P.mission(save, a, run).done) { told.push(a.k); pop(`Mission done!\n${P.mission(save, a, run).text}`, '#ffc23d', 2.4); sound.play('zone'); }
+  if (!today && save.best && !beat && run.score > save.best) { beat = true; pop('New best!', HUE.cruise, 1.8); sound.play('buy'); }
 }
 function lesson(d) {
   const b = opt.buttons, say = (t, k, btn) => b ? btn : touchy ? t : k;

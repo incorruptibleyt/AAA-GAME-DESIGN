@@ -63,6 +63,10 @@ c.toggleBoost(true); assert(!c.boost); c.add('capsule', 1, c.dist + 3, { power: 
 // 6. Close calls: leaving late counts, being two lanes away does not.
 const dodge = late => { const r = new Run({ seed: 1 }); r.items = []; r.next = 1e9; r.add('tall', 1, 60); while (r.dist < 64) { if (r.lane === 1 && r.dist > (late ? 52 : 20)) r.steer(1); r.step(1 / 60); } return r.stats; };
 assert.deepEqual([dodge(true).close, dodge(true).crash, dodge(false).close], [1, 0, 0]);
+// Haulers too: leaving their lane at the last moment counts, at any pace.
+for (const at of [2900, 5000, 9000]) for (const late of [true, false]) { const r = new Run({ seed: 3 }); r.items = []; r.next = 1e9; r.dist = at; r.zone = Math.floor(at / ZONE); r.speed = r.cruise; r.add('freight', 1, at + 120, { len: 26 }); while (r.dist < at + 170) { r.energy = 100; if (r.lane === 1 && at + 120 - r.dist < r.speed * (late ? .35 : .9)) r.steer(1); r.step(1 / 120); } assert.deepEqual([r.stats.close, r.stats.crash], [late ? 1 : 0, 0]); }
+// The lesson can be cleared from any lane: nobody can miss the jump that its last barriers need.
+for (const lane of [0, 1, 2]) { const r = new Run({ lesson: true, seed: 5 }); while (r.dist < 345) { const want = lane === 1 && r.dist > 40 && r.dist < 100 ? 2 : lane; if (r.lane !== want) r.steer(Math.sign(want - r.lane)); if (r.dist > 170) r.toggleBoost(r.dist < 218); if (r.dist > 309) r.jump(); r.step(1 / 120); } assert.equal(r.stats.crash, 0, 'lesson from lane ' + lane); }
 console.log('idle run lasts', idle.time.toFixed(0), 's');
 };
 
