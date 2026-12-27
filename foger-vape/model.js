@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 
 export const DIM = {
-  H: 80, xl: -30.8, xr: -5.2, zb: 13.2, chamferTop: 6, chamferBottom: 5.5, chamferX: 5.2,
-  px: 5.4, rx: 15.7, rz: 15.1, n: 2.4, baseTop: 35.6, bandBottom: 70.1, rim: 82.2, top: 98,
+  H: 80, xl: -30.8, xr: -5.2, zb: 12.5, chamferTop: 6, chamferBottom: 5.5, chamferX: 5.2,
+  px: 5.4, rx: 15.7, rz: 14.8, n: 2.4, baseTop: 35.6, bandBottom: 70.1, rim: 82.2, top: 98,
 };
 const D = DIM;
 const SEG = 112;
@@ -122,7 +122,7 @@ function podPatch(w, y0, y1, side) {
 
 /* ---------- battery outline ---------- */
 
-const SLOT_Z = 3.2, SCREEN_Z = 11.3;
+const SLOT_Z = 3.2, SCREEN_Z = 10.2;
 const leftZ = (() => {
   const s = [];
   for (let i = 0; i <= 18; i++) s.push(D.zb * Math.sin((i / 18) * Math.PI / 2));
@@ -214,6 +214,81 @@ const podBackTexture = () => canvas(1024, 256, (c, w) => {
   c.fillText('REPLACEMENT', w / 2, 74, w - 40); c.fillText('CARTRIDGE', w / 2, 186, w - 240);
 });
 
+/* ---------- screen ----------
+   Laid out on a 480 x 1500 grid measured from straightened photos of the real display. */
+const SW = 480, SH = 1500, SY0 = D.chamferBottom + .1, SY1 = D.H - D.chamferTop - .4;
+const BTN = { x: 240, y: 110, w: 80, h: 50, r: 30 }, PORT = { x: 238, y: 1408, w: 112, h: 34 };
+const boxDist = (x, y, b, r) => { const a = Math.abs(x - b.x) - b.w + r, c = Math.abs(y - b.y) - b.h + r; return Math.hypot(Math.max(a, 0), Math.max(c, 0)) + Math.min(Math.max(a, c), 0) - r; };
+
+const screenFace = () => canvas(SW, SH, c => {
+  c.fillStyle = '#121217'; c.fillRect(0, 0, SW, SH);
+  c.strokeStyle = '#000'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); // hinge groove round the button
+  c.moveTo(166, 232); c.lineTo(166, 176); c.arcTo(137, 160, 137, 120, 40); c.arcTo(137, 46, 200, 46, 46); c.lineTo(280, 46); c.arcTo(343, 46, 343, 110, 46); c.arcTo(343, 160, 316, 176, 40); c.lineTo(316, 232); c.stroke();
+  const pill = (w, h, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(PORT.x - w, PORT.y - h, w * 2, h * 2, h); c.fill(); };
+  pill(PORT.w, PORT.h, '#15151a'); pill(PORT.w - 10, PORT.h - 10, '#000'); pill(74, 7, '#34343a');
+});
+
+// Normal map for the moulded detail: the button's hinge groove and the lip of the charging port.
+const screenRelief = () => {
+  const groove = d => -Math.exp(-((d / 5) ** 2));
+  const height = (x, y) => {
+    let h = 0;
+    if (y < 260) {
+      const ring = boxDist(x, y, { ...BTN, w: 103, h: 64 }, 46), inGap = y > 160 && x > 176 && x < 304;
+      h += inGap ? 0 : groove(ring);
+      for (const lx of [166, 316]) h += groove(Math.hypot(x - lx, y - Math.min(Math.max(y, 176), 232)));
+    } else if (y > 1340) h -= 3 / (1 + Math.exp((boxDist(x, y, PORT, PORT.h) + 6) / 2.5));
+    return h;
+  };
+  const t = canvas(SW, SH, c => {
+    const im = c.createImageData(SW, SH), q = im.data;
+    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+      const k = (y * SW + x) * 4, busy = y < 260 || y > 1340;
+      const gx = busy ? (height(x + 1, y) - height(x - 1, y)) * 3.6 : 0, gy = busy ? (height(x, y + 1) - height(x, y - 1)) * 3.6 : 0, l = Math.hypot(gx, gy, 1);
+      q[k] = 127.5 - 127.5 * gx / l; q[k + 1] = 127.5 + 127.5 * gy / l; q[k + 2] = 127.5 + 127.5 / l; q[k + 3] = 255;
+    }
+    c.putImageData(im, 0, 0);
+  });
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+};
+
+// Seven-segment digits with the wide gaps and pointed ends of the real display.
+const DIGITS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+function digit(c, n, x, y, w, h) {
+  const seg = { a: [.5, 0, 0], g: [.5, .5, 0], d: [.5, 1, 0], f: [0, .27, 1], b: [1, .27, 1], e: [0, .73, 1], c: [1, .73, 1] };
+  for (const k of DIGITS[n]) {
+    const [u, v, up] = seg[k], L = up ? h * .19 : w * .33, t = 10.5;
+    c.save(); c.translate(x + u * w, y + v * h); if (up) c.rotate(Math.PI / 2);
+    c.beginPath(); c.moveTo(-L, 0); c.lineTo(-L + 9, -t); c.lineTo(L - 9, -t); c.lineTo(L, 0); c.lineTo(L - 9, t); c.lineTo(-L + 9, t); c.closePath(); c.fill(); c.restore();
+  }
+}
+
+// state: mode 'NORM' | 'BOOST', bars 0-4, count (upper number), value (lower number), labels / digits: shown or not
+function drawDisplay(c, { mode, bars, count, value, labels = true, digits = true }) {
+  c.shadowBlur = 0; c.fillStyle = '#000'; c.fillRect(0, 0, SW, SH);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 40px Arial, Helvetica, sans-serif';
+  const glow = (col, b) => { c.shadowColor = col; c.shadowBlur = b; };
+  if (labels) for (const [name, y, col] of [['BOOST', 600, '#ff0f3a'], ['NORM', 700, '#0fe56c']]) {
+    if (name !== mode) continue;
+    glow(col, 16); c.fillStyle = col; c.beginPath(); c.roundRect(117, y - 35, 238, 70, 9); c.fill();
+    glow('transparent', 0); c.fillStyle = '#04100a'; c.save(); c.translate(236, y + 2); c.scale((name === 'NORM' ? 164 : 184) / c.measureText(name).width, .84); c.fillText(name, 0, 0); c.restore();
+  }
+  glow('#6a6cff', 12); c.strokeStyle = '#9a9cff'; c.lineWidth = 8; c.beginPath(); c.roundRect(118, 776, 234, 296, 30); c.stroke();
+  ['#0cf07c', '#06d6ea', '#f208f6', '#ff1238'].forEach((col, i) => {
+    if (i >= bars) return;
+    const y = 1014 - i * 60, g = c.createLinearGradient(143, 0, 327, 0), hot = ['#5affb4', '#4aeeff', '#ff3cff', '#ff5560'][i];
+    for (const [p, k] of [[0, col], [.3, hot], [.5, col], [.7, hot], [1, col]]) g.addColorStop(p, k);
+    glow(col, 20); c.fillStyle = g; c.beginPath(); c.roundRect(143, y - 18, 184, 36, 18); c.fill();
+  });
+  if (!digits) return;
+  glow('#7f86ff', 16); c.fillStyle = '#f4f4ff';
+  String(count).split('').reverse().forEach((n, i) => digit(c, +n, 284 - i * 98, 409, 68, 108));
+  const [a, b] = value.toFixed(1).split('.');
+  digit(c, +a.at(-1), 120, 1122, 68, 120); digit(c, +b, 281, 1122, 68, 120);
+  c.beginPath(); c.roundRect(225, 1233, 18, 18, 4); c.fill();
+}
+
 /* ---------- materials ---------- */
 
 export function createMaterials() {
@@ -224,7 +299,8 @@ export function createMaterials() {
     shell: P({ map: grad, roughness: .3, clearcoat: .55, clearcoatRoughness: .18 }),
     panel: P({ map: grad, roughness: .52, sheen: .15 }),
     slot: P({ color: '#3d3a4c', roughness: .75, side: THREE.DoubleSide }),
-    screen: P({ color: '#040406', roughness: .1, clearcoat: 1, clearcoatRoughness: .04, specularIntensity: .7 }),
+    screen: P({ color: '#ffffff', map: screenFace(), normalMap: screenRelief(), roughness: .09, specularIntensity: .8, emissive: '#ffffff', emissiveIntensity: 0 }),
+    button: P({ color: '#15151a', roughness: .16, specularIntensity: .9 }),
     logo: decal(logoTexture()), podLogo: decal(podLogoTexture()), podBack: decal(podBackTexture()),
     base: P({ color: '#ee5aa4', emissive: '#6a1040', emissiveIntensity: .35, roughness: .38, clearcoat: 1, clearcoatRoughness: .08 }),
     band: P({ color: '#ea2c86', roughness: .42, clearcoat: .4 }),
@@ -242,7 +318,7 @@ export function createMaterials() {
     mouth: P({ ...clear, color: '#ffb9cb', emissive: '#4a1a28', emissiveIntensity: .4, transmission: .9, attenuationColor: '#ff6a98', attenuationDistance: 9 }),
   };
   // Depth offset: stops edge-on triangles on the pod's silhouette bleeding through the panel in front of them.
-  for (const k in M) if (k !== 'panel' && k !== 'screen' && !M[k].polygonOffset) Object.assign(M[k], { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 1 });
+  for (const k in M) if (k !== 'panel' && k !== 'screen' && k !== 'button' && !M[k].polygonOffset) Object.assign(M[k], { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 1 });
   return M;
 }
 
@@ -263,11 +339,18 @@ function reflectMouthpiece(m) {
   return m;
 }
 
+// LEDs should keep their pure colour, so their light is added after the scene's tone mapping.
+function pureLight(m) {
+  m.onBeforeCompile = s => {
+    s.fragmentShader = s.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb=max(gl_FragColor.rgb-totalEmissiveRadiance,0.);\n#include <tonemapping_fragment>\ngl_FragColor.rgb+=totalEmissiveRadiance;');
+  };
+}
+
 /* ---------- assembly ---------- */
 
 export function createDevice({ shaderEffects = true } = {}) {
   const M = createMaterials();
-  if (shaderEffects) reflectMouthpiece(M.disc);
+  if (shaderEffects) { reflectMouthpiece(M.disc); pureLight(M.screen); }
   const root = new THREE.Group(), battery = new THREE.Group(), pod = new THREE.Group();
   root.name = 'device'; battery.name = 'battery'; pod.name = 'pod';
   root.add(battery, pod);
@@ -292,18 +375,27 @@ export function createDevice({ shaderEffects = true } = {}) {
   add(battery, 'slot-face', slot([[cx(sy[0]), sy[0], -SLOT_Z], [cx(sy[1]), sy[1], -SLOT_Z], [cx(sy[1]), sy[1], SLOT_Z], [cx(sy[0]), sy[0], SLOT_Z]],
     new THREE.Vector3(.76, -.65, 0), 1.8), M.slot, false);
 
+  let button;
   /* screen: a sheet of black glass following the curved face */
   {
-    const g = new THREE.PlaneGeometry(1, 1, 40, 1), p = g.attributes.position, y0 = D.chamferBottom + .1, y1 = hc - .4;
+    const g = new THREE.PlaneGeometry(1, 1, 40, 40), p = g.attributes.position, u = g.attributes.uv, R = 1.7, len = SY1 - SY0;
     for (let i = 0; i < p.count; i++) {
-      const z = p.getX(i) * 2 * SCREEN_Z;
-      p.setXYZ(i, D.xl - .07 + bulge(z, 4.6), y0 + (p.getY(i) + .5) * (y1 - y0), z);
+      // rows bunch up near the ends so the corners come out round
+      const t = p.getY(i) * 2, d = (1 - Math.abs(t)) ** 2 * len / 2, y = (SY0 + SY1) / 2 + Math.sign(t) * (len / 2 - d);
+      const inset = d < R ? R - Math.sqrt(R * R - (R - d) ** 2) : 0, z = p.getX(i) * 2 * (SCREEN_Z - inset);
+      p.setXYZ(i, D.xl - .07 + bulge(z, 4.6), y, z); u.setXY(i, z / SCREEN_Z / 2 + .5, (y - SY0) / len);
     }
     g.computeVertexNormals(); add(battery, 'screen', g, M.screen, false);
+
+    // the push button above the display
+    const k = 2 * SCREEN_Z / SW, m = len / SH;
+    const pad = (h, e) => Array.from({ length: 40 }, (_, i) => { const t = i / 40 * Math.PI * 2; return [(BTN.h * m - e) * spow(Math.cos(t), .5), h, (BTN.w * k - e) * spow(Math.sin(t), .5)]; });
+    button = add(battery, 'button', loft([pad(0, 0), pad(.16, .04), pad(.28, .16), pad(.32, .4)], { capTop: true }).rotateZ(Math.PI / 2), M.button, false);
+    button.position.set(D.xl - .06, SY1 - BTN.y * m, 0);
   }
 
   /* side panels: matte skins with a clipped corner top and bottom */
-  const outline = [[-6.7, 1], [-6.7, 79], [-20.6, 79], [-27.7, hc - .7], [-27.7, 6.4], [-22.4, 1]];
+  const outline = [[-7.2, 1], [-7.2, 79], [-20.6, 79], [-27.7, hc - .7], [-27.7, 6.4], [-22.4, 1]];
   const panelGeo = flip => { // lofted flat, then stood up; the back one is mirrored and turned round
     const poly = roundedPoly(outline.map(([x, y]) => [x * flip, y]), [1.6, 1.6, .9, .9, .9, .9]).getPoints(8);
     if (poly[0].distanceTo(poly.at(-1)) < 1e-6) poly.pop();
@@ -369,5 +461,19 @@ export function createDevice({ shaderEffects = true } = {}) {
   mould.addGroup(0, cut * SEG * 6, 0); mould.addGroup(cut * SEG * 6, (rows - cut) * SEG * 6, 1);
   add(pod, 'clear-moulding', mould, [M.glass, M.mouth], false);
 
-  return { root, battery, pod, materials: M };
+  /* display control */
+  const face = Object.assign(document.createElement('canvas'), { width: SW, height: SH }), ink = face.getContext('2d');
+  const tex = new THREE.CanvasTexture(face); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  M.screen.emissiveMap = tex;
+  const state = { on: false, mode: 'NORM', bars: 4, count: 1, value: 0 };
+  const screen = {
+    state, button,
+    set(next = {}) {
+      Object.assign(state, next); M.screen.emissiveIntensity = state.on ? 1 : 0;
+      drawDisplay(ink, state); tex.needsUpdate = true;
+    },
+    press(v) { button.position.x = D.xl - .06 + v * .24; }, // 0 up, 1 pushed in
+  };
+  screen.set();
+  return { root, battery, pod, screen, materials: M };
 }

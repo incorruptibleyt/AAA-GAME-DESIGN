@@ -96,7 +96,7 @@ setLight('bar');
 /* ---------- control: drag spins the device on the table; dragging up past level lifts and tips it ---------- */
 const cur = { yaw: 24, pitch: 30, zoom: 1, split: 0 }, goal = { ...cur };
 let spin = !still, idle = 0;
-const VIEWS = [['Front', 14, 24], ['Logo', 180, 20], ['Screen', 90, 24], ['Pod', -82, 30], ['Top', 20, 74], ['Underside', 14, -62]];
+const VIEWS = [['Front', 14, 24], ['Logo', 180, 20], ['Screen', 90, 14], ['Pod', -82, 30], ['Top', 20, 74], ['Underside', 14, -62]];
 const near = (a, b) => b + Math.round((a - b) / 360) * 360;
 const setSpin = on => { spin = on; $('spin').setAttribute('aria-pressed', on); };
 $('views').innerHTML = VIEWS.map(([n], i) => `<button data-i="${i}">${n}</button>`).join('');
@@ -106,13 +106,50 @@ $('split').onclick = () => { goal.split = goal.split ? 0 : 1; $('split').setAttr
 $('light').onclick = () => setLight(mode === 'bar' ? 'studio' : 'bar');
 setSpin(spin);
 
-const touch = new Map(); let gap = 0;
+/* ---------- the screen: on-page buttons, or tap the device itself ---------- */
+const lcd = device.screen; let boot = 9, press = 0;
+function setScreen(on, mode = lcd.state.mode) {
+  const waking = on && !lcd.state.on;
+  boot = waking && !still ? 0 : 9;
+  lcd.set({ on, mode, bars: boot ? 4 : 0, labels: !!boot, digits: !!boot }); dirty = true;
+  $('power').textContent = on ? 'Turn screen off' : 'Turn screen on'; $('power').setAttribute('aria-pressed', on);
+  $('mode').disabled = !on; $('mode').setAttribute('aria-pressed', on && mode === 'BOOST');
+}
+const flip = () => lcd.state.mode === 'BOOST' ? 'NORM' : 'BOOST';
+const faceScreen = () => { setSpin(false); goal.yaw = near(goal.yaw, 90); goal.pitch = 14; };
+$('power').onclick = () => { const on = !lcd.state.on; if (on) faceScreen(); press = 1; setScreen(on); };
+$('mode').onclick = () => { faceScreen(); press = 1; setScreen(true, flip()); };
+const ray = new THREE.Raycaster(), at = new THREE.Vector2();
+function overScreen(e) {
+  at.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(at, camera);
+  const hit = ray.intersectObject(device.root, true)[0];
+  return !!hit && (hit.object.name === 'screen' || hit.object.name === 'button');
+}
+// Wake-up: bars fill from the bottom, then the mode label, then the numbers.
+function stepScreen(dt) {
+  if (boot < 1) {
+    boot += dt / .8;
+    const bars = Math.min(4, Math.floor(boot * 6)), labels = boot > .75, digits = boot >= 1, s = lcd.state;
+    if (bars !== s.bars || labels !== s.labels || digits !== s.digits) { lcd.set({ bars, labels, digits }); dirty = true; }
+  }
+  if (press > 0) { press = Math.max(0, press - dt / .22); lcd.press(Math.sin(press * Math.PI)); dirty = true; }
+}
+
+const touch = new Map(); let down = null, gap = 0;
+
 const zoomBy = k => goal.zoom = THREE.MathUtils.clamp(goal.zoom * k, .42, 1.5);
 const nudge = (x, y) => { goal.yaw += x; goal.pitch = THREE.MathUtils.clamp(goal.pitch + y, -85, 86); idle = 1.2; };
-el.onpointerdown = e => { el.setPointerCapture(e.pointerId); touch.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; };
-el.onpointerup = el.onpointercancel = e => { touch.delete(e.pointerId); gap = 0; };
+el.onpointerdown = e => { el.setPointerCapture(e.pointerId); touch.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; down = touch.size === 1 ? [e.clientX, e.clientY] : null; };
+el.onpointerup = el.onpointercancel = e => {
+  touch.delete(e.pointerId); gap = 0;
+  if (e.type === 'pointerup' && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7 && overScreen(e)) {
+    press = 1; setSpin(false); lcd.state.on ? setScreen(true, flip()) : setScreen(true);
+  }
+  down = null;
+};
 el.onpointermove = e => {
-  const p = touch.get(e.pointerId); if (!p) return;
+  const p = touch.get(e.pointerId);
+  if (!p) { if (e.pointerType === 'mouse') el.style.cursor = overScreen(e) ? 'pointer' : ''; return; }
   if (touch.size === 1) nudge((e.clientX - p[0]) * .42, (e.clientY - p[1]) * .32);
   touch.set(e.pointerId, [e.clientX, e.clientY]);
   if (touch.size === 2) { const [a, b] = [...touch.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoomBy(gap / d); gap = d; idle = 1.2; }
@@ -127,7 +164,7 @@ const MIN = 9; // lowest camera angle before the device itself tips
 const mid = new THREE.Vector3(), axis = new THREE.Vector3(1, 0, 0), centre = new THREE.Vector3(0, 4.9, 0);
 function frame() {
   const elv = Math.max(cur.pitch, MIN), tip = Math.min(cur.pitch - MIN, 0), a = camera.aspect;
-  const dist = Math.max(25 + cur.split * 2, (3.9 + cur.split * 2) / (.3057 * a)) * cur.zoom;
+  const dist = Math.max((18.4 + cur.split * 1.5) / free, (3.9 + cur.split * 2) / (.3057 * a)) * cur.zoom;
   const lift = Math.min(-tip / 40, 1) * 3.2;
   turn.rotation.y = rad(cur.yaw);
   // tip about the middle of the device, then raise it clear of the table
@@ -136,10 +173,13 @@ function frame() {
   device.pod.position.x = cur.split * 26; device.battery.position.x = cur.split * -12;
   if (scene.fog) { scene.fog.near = dist + 9; scene.fog.far = dist + 49; }
   const ty = 4.75 + lift * .96;
-  camera.position.set(0, ty + dist * Math.sin(rad(elv)), dist * Math.cos(rad(elv))); camera.lookAt(0, ty - (a < .75 ? .3 : .55), 0);
+  camera.position.set(0, ty + dist * Math.sin(rad(elv)), dist * Math.cos(rad(elv))); camera.lookAt(0, ty, 0);
 }
+let free = 1; // share of the height left between the title and the controls
 function resize() {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true;
+  const w = innerWidth, h = innerHeight, foot = document.querySelector('nav').offsetHeight + 22, head = 74;
+  free = Math.max(.35, (h - foot - head) / h);
+  camera.setViewOffset(w, h, 0, (foot - head) / 2, w, h); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true;
 }
 addEventListener('resize', resize); resize();
 
@@ -149,6 +189,7 @@ function tick(now) {
   const gap = now - last, dt = Math.min(gap / 1000, .05); last = now; idle = Math.max(0, idle - dt);
   if (spin && !idle && !touch.size) goal.yaw += dt * 22;
   const k = still ? 1 : 1 - Math.exp(-dt * 9);
+  stepScreen(dt);
   let moving = dirty;
   for (const q in cur) { const d = goal[q] - cur[q]; if (Math.abs(d) > 1e-3) { cur[q] += d * k; moving = true; } }
   if (!moving) { slow = 0; return; }                    // nothing changed: leave the last picture up
@@ -162,6 +203,6 @@ $('note').textContent = 'Drag to turn it, scroll or pinch to zoom.';
 
 // Hook for rendering from an exact camera, used to check the model against the video frames.
 export const debug = window.viewer = {
-  THREE, scene, camera, renderer, device, rig, pose, turn, goal, cur, setLight, setSpin, VIEWS,
+  THREE, scene, camera, renderer, device, rig, pose, turn, goal, cur, setLight, setSpin, setScreen, VIEWS,
   hold(v = true) { held = v; }, frame, render: () => renderer.render(scene, camera),
 };
