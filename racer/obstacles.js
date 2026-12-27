@@ -1,6 +1,6 @@
 // Everything the ship meets on the road. Each kind is modelled once and shared by all its copies.
 // Colour rule: orange stripes are solid, red light is about to hurt, green and pink are for you.
-import * as THREE from 'three';
+import * as THREE from './lib/three.module.min.js';
 import { createCapsule, glow, HUE, BEND } from './cell.js';
 import { bend, body, slab, box, ring, lathe, prism, paint, flat, fuse } from './shapes.js';
 import { pulseOn } from './rules.js';

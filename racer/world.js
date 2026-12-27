@@ -1,11 +1,11 @@
 // Everything you see: sky, city, track, obstacles, effects and the camera. Reads a Run, never changes it.
-import * as THREE from 'three';
+import * as THREE from './lib/three.module.min.js';
 import { LANES, LANE, VIEW, ZONE, ZONES, zoneAt } from './rules.js';
 import { createCell, glow, HUE, BEND } from './cell.js';
 import { createShip } from './ships.js';
 import { createObstacles } from './obstacles.js';
 import { createCity } from './city.js';
-import { bend, slab, box, fuse } from './shapes.js';
+import { bend, slab, box, fuse, tidy } from './shapes.js';
 
 const NIGHT = '#140a33', STEP = 62;
 // One look per district: two neon colours, the sky from top to horizon, and the haze.
@@ -118,7 +118,7 @@ export function createWorld(renderer) {
   const sun = new THREE.DirectionalLight('#d9ccff', 2.1); sun.position.set(-7, 15, 8); sun.target.position.set(0, 0, -6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 14, bottom: -34, near: 1, far: 60 }); sun.shadow.bias = -.001; sun.shadow.normalBias = .04;
   scene.add(sun, sun.target, new THREE.HemisphereLight('#8f86ff', '#40204f', .9));
 
-  const ships = {}; let ship; const setShip = k => { if (ship) scene.remove(ship.root); ship = ships[k] ??= createShip(k, studio); ship.cell.panel.redraw(); scene.add(ship.root); }; setShip('comet');
+  const ships = {}; let ship; const setShip = k => { if (ship) scene.remove(ship.root); ship = ships[k] ??= createShip(k, studio); tidy(); ship.cell.panel.redraw(); scene.add(ship.root); }; setShip('comet');
 
   /* things that span the road: scenery for three of the districts, a gate at each border, a line at the player's best */
   const P = makeSpans(scene);
@@ -216,6 +216,6 @@ export function createWorld(renderer) {
     scene, camera, update, react, view, setShip, get ship() { return ship; }, set best(m) { P.best = m; }, set shadows(v) { sun.castShadow = v; }, get flash() { return flash; },
     set calm(v) { calm = v; }, set stage(v) { stage = v; }, inspect(on) { showcase.root.visible = on; view.ejectTo = view.eject = 0; if (!on) ship.root.visible = true; },
     snap() { eye.set(0, camera.aspect < .8 ? 5.6 : 4.5, 10); look.set(0, 1.15, -9); shake = flash = 0; shards.length = 0; if (!stage) { scene.fog.near = 60; scene.fog.far = VIEW + 20; sun.position.set(-7, 15, 8); sun.intensity = 2.1; } zone = 0; paint(1); }, refreshText() { ship.cell.panel.redraw(); showcase.panel.redraw(); P.redraw(); },
-    resize(w, h) { short = h <= 520; camera.aspect = w / h; camera.updateProjectionMatrix(); }, pool, warm() { for (const k in pool) { const o = take(k); o.position.set(0, 0, -30); renderer.compile(scene, camera); give(k, o); } },
+    resize(w, h) { short = h <= 520; camera.aspect = w / h; camera.updateProjectionMatrix(); }, pool, warm() { for (const k in pool) { const o = take(k); o.position.set(0, 0, -30); renderer.compile(scene, camera); give(k, o); } tidy(); },
   };
 }

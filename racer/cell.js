@@ -1,6 +1,6 @@
 // The power cell: an original sci-fi battery. A glowing energy capsule lies across an armoured cradle with
 // carry bars, clamps and an angled status panel. Also the loose capsules. The ships that carry it are in ships.js.
-import * as THREE from 'three';
+import * as THREE from './lib/three.module.min.js';
 
 export const HUE = { cruise: '#35ffb0', boost: '#ff3d7f', shield: '#38c8ff', magnet: '#ff4fd0', jump: '#c6ff3d' };
 

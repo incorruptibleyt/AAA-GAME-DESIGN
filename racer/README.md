@@ -16,4 +16,4 @@ A one-thumb neon hover racer in three.js. All models, textures, sounds and music
 
 Everything is earned by playing. Nothing is sold and no reward is random. Progress is kept in the browser on that device.
 
-Serve the folder over HTTP to play, for example `npx serve racer`. three.js (MIT licence) loads from jsDelivr and the Oxanium font (Open Font License) from Google Fonts.
+Serve the folder over HTTP to play, for example `npx serve racer`. three.js 0.178 (MIT licence) is included in `lib/`; the Oxanium font (Open Font License) loads from Google Fonts.

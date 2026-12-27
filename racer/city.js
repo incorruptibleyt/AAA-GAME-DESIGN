@@ -1,5 +1,5 @@
 // The city on both sides of the road. It is laid out from the distance alone, so it never repeats and never jumps.
-import * as THREE from 'three';
+import * as THREE from './lib/three.module.min.js';
 import { glow, BEND } from './cell.js';
 import { bend, slab, box, lathe, prism, flat, fuse } from './shapes.js';
 import { zoneAt } from './rules.js';

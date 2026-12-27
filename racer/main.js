@@ -1,9 +1,9 @@
 // Ties the rules, the world, the sound and the screens together.
-import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import * as THREE from './lib/three.module.min.js';
+import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
+import { RenderPass } from './lib/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from './lib/postprocessing/OutputPass.js';
 import { Run, POWERS, ZONES, GEAR } from './rules.js';
 import * as P from './progress.js';
 import { createWorld } from './world.js';
@@ -18,13 +18,16 @@ const touchy = matchMedia('(pointer: coarse)').matches;
 const save = P.repair(store.get('save', null)); if (!store.get('save', null)) save.best = Math.max(0, Math.floor(+store.get('best', 0)) || 0);   // carry over a best score from the first version
 const keep = () => store.set('save', save);
 const opt = { sound: store.get('sound', true) !== false, music: true, buzz: true, buttons: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, graphics: 'auto', ...store.get('options', {}) };
+// A phone that runs out of memory simply closes the page. If that happened last time, open with simple graphics.
+const rescued = !!store.get('opening', false); store.set('opening', true); const opened = () => store.set('opening', false); addEventListener('pagehide', opened);
+if (rescued) opt.graphics = 'low';
 let taught = !!store.get('taught', false); const seen = { ...store.get('seen', {}) };
 
 // Signs and racing numbers are painted once, so wait briefly for the lettering to arrive.
 try { await Promise.race([Promise.all(['800 46px Oxanium', 'italic 800 46px Oxanium'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]); } catch { /* system lettering will do */ }
 
 /* ---------- renderer ---------- */
-const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const canvas = $('view'), renderer = (() => { try { return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch { return new THREE.WebGLRenderer({ canvas, antialias: false }); } })();
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const world = createWorld(renderer), sound = createSound();
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
@@ -74,7 +77,7 @@ function race(day = null) {
   world.best = day ? 0 : save.far; $('count').hidden = true; hint(''); pop(''); banner(''); world.snap(); tuner.gaps.length = 0; go('race'); canvas.focus({ preventScroll: true });
 }
 // If the phone closes the page while it is in the background, the race so far still counts.
-function bank() { if ((state === 'race' || state === 'pause') && run.dist > 1) { const copy = structuredClone(save); P.finish(copy, run, today); store.set('save', copy); } }
+function bank() { if ((state === 'race' || state === 'pause') && run.dist > 1) { const copy = JSON.parse(JSON.stringify(save)); P.finish(copy, run, today); store.set('save', copy); } }
 function results(early = false) {
   if (early) { run.over = true; run.boost = false; }
   const r = P.finish(save, run, today); keep();
@@ -143,7 +146,8 @@ function options(focus) {
 $('opts').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; if (i !== LIST.length - 1) sure = false; LIST[i][2](); apply(); sound.play('tap'); options(i); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); bank(); } sound.sleep(document.hidden); tuner.gaps.length = 0; });
 addEventListener('blur', () => { if (!touchy) pause(); });       // keys go elsewhere once another window has the focus
-canvas.addEventListener('webglcontextlost', pause);
+canvas.addEventListener('webglcontextlost', () => { pause(); trouble('The graphics stopped working.', true); });
+canvas.addEventListener('webglcontextrestored', () => { $('load').hidden = true; });
 
 /* ---------- controls ---------- */
 // Every finger is followed on its own, so a resting thumb never blocks the other one.
@@ -182,7 +186,7 @@ function hud(dt) {
   const p = $('power'); p.hidden = !run.power;
   if (run.power) { if (p.dataset.k !== run.power) { p.dataset.k = run.power; p.innerHTML = `${POWERS[run.power].name}<span>${run.power !== 'jump' ? POWERS[run.power].tip : opt.buttons ? 'Leaps low barriers' : touchy ? POWERS.jump.tip : 'Up arrow leaps low barriers'}</span><u></u>`; p.style.color = HUE[run.power]; } p.lastChild.style.transform = `scaleX(${Math.min(1, run.left / (POWERS[run.power].time * run.gear.power))})`; } else p.dataset.k = '';
   if (opt.buttons) { $('bJump').hidden = run.power !== 'jump'; if ($('bBoost').getAttribute('aria-pressed') !== String(run.boost)) press('bBoost', run.boost); }
-  popped = Math.max(0, popped - dt * 1.1); if (!popped) put('pop', ''); $('pop').style.opacity = Math.min(1, popped * 2); $('pop').style.transform = opt.calm ? '' : `translateY(${(1 - Math.min(1, popped)) * -30}px)`;
+  popped = Math.max(0, popped - dt * 1.1); if (!popped) put('pop', ''); $('pop').style.opacity = Math.min(1, popped * 2); $('pop').style.transform = opt.calm ? '' : `translateY(${(1 - Math.min(1, popped)) * -6}px)`;
   shown = Math.max(0, shown - dt); if (!shown) put('banner', ''); $('banner').style.opacity = Math.min(1, shown * 2, (2 - shown) * 5 + .01);
   const low = run.full < .18 && !run.over; if (low && !run.coast && run.time - lastLow > 1.5) { lastLow = run.time; sound.play('low'); }
   const f = world.flash, fx = $('fx'); fx.style.setProperty('--fx', run.safe > 0 ? '#ff3a2c' : run.coast ? '#0a0618' : low ? '#ff8a00' : HUE.boost); fx.style.opacity = Math.max(run.safe * .55, run.coast ? .8 : 0, f * (opt.calm ? .15 : .5), low ? .28 + (opt.calm ? 0 : .14 * Math.sin(run.time * 7)) : 0);
@@ -230,7 +234,8 @@ function tick(now) {
 setLevel({ high: 0, low: 3 }[opt.graphics] ?? 0); apply(); world.setShip(save.ship); if (glowOn) renderer.setRenderTarget(composer.readBuffer);   // prepare shaders for the way they will be drawn
 world.warm(); renderer.setRenderTarget(null); go('menu'); world.snap();
 document.fonts?.ready.then(() => world.refreshText()); document.fonts?.load?.('800 46px Oxanium').then(() => world.refreshText()).catch(() => {});
-$('load').remove(); renderer.setAnimationLoop(tick);
+$('load').hidden = true; if (rescued) $('best').textContent += ' Opened with simple graphics because it did not start last time. You can change this in Settings.';
+renderer.setAnimationLoop(tick); setTimeout(opened, 4000);
 
 // For automated checks.
 window.game = { world, renderer, setLevel, save, opt, tuner, go, race, results, hud, hear, draw, garage, get level() { return level; }, get run() { return run; }, set run(r) { run = r; }, get state() { return state; }, set peek(k) { peek = k; }, set tab(t) { tab = t; }, hold(v = true) { held = v; }, set taught(v) { taught = v; }, bloom: v => { glowOn = v; } };

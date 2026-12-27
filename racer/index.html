@@ -48,7 +48,7 @@ h1{margin:0;font:italic 800 clamp(52px,16vw,104px)/.86 Oxanium,sans-serif;letter
 .card h2{margin:0 0 4px;font:800 30px/1.05 Oxanium,sans-serif}.card .big{font:800 64px/1 Oxanium,sans-serif;color:var(--mint);font-variant-numeric:tabular-nums;margin:8px 0 2px}
 .card dl{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:16px 0 20px}.card dt{color:var(--soft)}.card dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .cell{display:flex;flex-direction:column;justify-content:space-between;gap:12px}.cell h2{margin:0;font:800 34px/1 Oxanium,sans-serif}.cell p{margin:6px 0 0;color:#e8e0ff}
-#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--deep);font-size:20px;text-align:center;padding:24px}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:var(--deep);font-size:20px;text-align:center;padding:24px}
 button:disabled{opacity:.55;cursor:default}
 #chain{display:inline-block;margin-left:10px;vertical-align:top;color:#ffe08a;font-weight:800;font-size:26px;line-height:1.05}#chain.hot{color:var(--hot)}
 #chain u{display:block;height:4px;margin-top:3px;background:currentColor;transform-origin:left}
@@ -83,8 +83,8 @@ button{min-height:46px}button.go{min-height:50px}
 #garage{flex-direction:row}#garage::before{height:96px}#garage .panel{max-width:min(400px,54vw);max-height:100%;align-self:stretch;align-content:start;order:2}#garage .top{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between}#garage .row{flex-direction:column;align-items:flex-start;justify-content:space-between;height:100%}#garage .panel{gap:9px;padding:12px 14px}.tabs button{min-height:44px}.about{min-height:0;font-size:15px}.stats{gap:3px 14px;font-size:14px}.set{gap:8px}#sGo{min-height:46px}.pick button{min-height:44px}.ups{gap:7px}.pips{margin-top:3px}
 #hint{font-size:clamp(18px,3.3vw,26px)}#banner{font-size:clamp(26px,5vw,40px)}#pop{font-size:clamp(18px,3.3vw,24px)}#touch{grid-template-columns:92px 92px 1fr 150px}#touch button{min-height:68px}#bRight{grid-column:2}#bBoost,#bJump{grid-column:4}}
 @media(min-width:900px) and (min-height:521px){.pad{padding:28px 40px}.menu{justify-content:center;gap:36px}.menu::before,.cell::before{inset:0 auto 0 0;height:auto;width:56%;background:linear-gradient(90deg,rgba(20,10,51,.85) 20%,rgba(20,10,51,0))}#garage{justify-content:center;gap:22px}#garage::before{height:auto;width:46%;opacity:1}#garage .row{max-width:460px}}
+#load p{margin:0;max-width:22em}#load button{font-size:18px}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.178.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="Race view"></canvas>
@@ -123,8 +123,21 @@ button{min-height:46px}button.go{min-height:50px}
 
 <section id="cellview" class="pad cell" hidden><div><h2>Power cell</h2><p>Drag to turn it.</p></div><div class="acts"><div class="two"><button id="eject" aria-pressed="false">Eject capsule</button><button id="mode" aria-pressed="false">Boost mode</button></div><button id="back">Back</button></div></section>
 
-<div id="load"><span id="loadText">Charging the cell…</span></div>
-<script>addEventListener("error",()=>{if(!window.game)document.getElementById("loadText").textContent="The game could not load. Check the connection and that WebGL is on, then reload."},true)</script>
+<div id="load"><p id="loadText" role="status">Charging the cell…</p><button id="loadLow" class="go" hidden>Open with simple graphics</button></div>
+<script>
+// Says what went wrong instead of waiting for ever, and offers a lighter way in. Kept to old syntax so that it runs anywhere.
+var loadText = document.getElementById("loadText"), loadLow = document.getElementById("loadLow");
+function trouble(text, light) { document.getElementById("load").hidden = false; loadText.textContent = text; loadLow.hidden = !light; }
+loadLow.onclick = function () { try { localStorage.setItem("cellrush.opening", "true"); } catch (e) {} window.onpagehide = function () { try { localStorage.setItem("cellrush.opening", "true"); } catch (e) {} }; location.reload(); };
+function failed(e) {
+  if (window.game || (e.target && e.target.tagName && e.target.tagName !== "SCRIPT")) return;      // the game runs fine without its lettering
+  var why = String((e.reason && e.reason.message) || e.message || "");
+  if (/webgl/i.test(why)) trouble("This browser has 3D graphics (WebGL) turned off, so the game can’t start here. Try another browser.");
+  else trouble(why ? "The game could not start: " + why : "Part of the game did not download. Check the connection, then try again.", true);
+}
+addEventListener("error", failed, true); addEventListener("unhandledrejection", failed);
+setTimeout(function () { if (!window.game) trouble("Still loading. If nothing happens, try the lighter version.", true); }, 12000);
+</script>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // The four ships. Every hull and wing is a lofted surface with its own painted livery; nothing is imported.
-import * as THREE from 'three';
+import * as THREE from './lib/three.module.min.js';
 import { createCell, glow, glassMat, HUE } from './cell.js';
 import { body, wing, seam, slab, box, ring, lathe, both, paint, flat, fuse } from './shapes.js';
 

@@ -1,5 +1,5 @@
 // Tools shared by everything that is modelled: lofted surfaces, simple solids, painted panels, and the bend of the world.
-import * as THREE from 'three';
+import * as THREE from './lib/three.module.min.js';
 import { BEND } from './cell.js';
 
 // Curve the world away over the horizon. Applied to every material on the road so that nothing floats free of it.
@@ -70,9 +70,11 @@ export const both = f => [f(1), f(-1)].flat();
 
 /* ---------- paint ---------- */
 // One canvas for colour, one for the panel grooves. `sym` draws on both sides of the ship at once.
+const desk = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }));      // two sheets, used for every painting
+export const tidy = () => { for (const c of desk) c.width = c.height = 1; };      // give their memory back
 export function paint(base, draw, { rough = .34, metal = .25, bump = 1.1, size = 512, upright = false, shine = 0 } = {}) {
   const w = 1024, h = 1024;   // painted large, then stored smaller to spare a phone's memory
-  const make = () => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); return c.getContext('2d'); }, c = make(), b = make();
+  const [c, b] = desk.map(d => { d.width = w; d.height = h; return d.getContext('2d'); });
   c.fillStyle = base; c.fillRect(0, 0, w, h); b.fillStyle = '#808080'; b.fillRect(0, 0, w, h);
   const P = {
     c, poly(col, pts, sym = true) { for (const m of sym ? [0, 1] : [0]) { c.fillStyle = col; c.beginPath(); for (const [u, v] of pts) c.lineTo((m ? 1 - u : u) * w, v * h); c.closePath(); c.fill(); } },
@@ -85,7 +87,7 @@ export function paint(base, draw, { rough = .34, metal = .25, bump = 1.1, size =
     // soft shading into the belly and a little wear, so that big areas are not one flat colour
     age(k = .16) { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, `rgba(10,8,40,${k * 2.4})`); g.addColorStop(.25, 'rgba(10,8,40,0)'); g.addColorStop(.75, 'rgba(10,8,40,0)'); g.addColorStop(1, `rgba(10,8,40,${k * 2.4})`); c.fillStyle = g; c.fillRect(0, 0, w, h); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(${r() > .5 ? '255,255,255' : '10,8,40'},${r() * k * .35})`; c.fillRect(r() * w, r() * h, 20 + r() * 130, 8 + r() * 90); } },
   };
-  draw(P); const tex = (ctx, srgb, px) => { let o = ctx.canvas; if (px < w) { o = Object.assign(document.createElement('canvas'), { width: px, height: px }); const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(ctx.canvas, 0, 0, px, px); } const t = new THREE.CanvasTexture(o); t.flipY = upright; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  draw(P); const tex = (ctx, srgb, px) => { const o = Object.assign(document.createElement('canvas'), { width: px, height: px }), x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(ctx.canvas, 0, 0, px, px); const t = new THREE.CanvasTexture(o); t.flipY = upright; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const map = tex(c, true, size); return new THREE.MeshStandardMaterial({ map, bumpMap: tex(b, false, size / 2), bumpScale: bump, roughness: rough, metalness: metal, ...(shine && { emissiveMap: map, emissive: '#ffffff', emissiveIntensity: shine }) });
 }
 export const flat = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .45, metalness: .3, ...o });
