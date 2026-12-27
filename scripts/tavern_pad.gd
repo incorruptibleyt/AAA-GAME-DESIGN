@@ -9,12 +9,15 @@ extends Control
 signal used                     # the gold button
 signal play_tapped              # the green button
 signal tapped(pos: Vector2)     # a quick touch on the room
+signal tip_read                 # (that a tap walks there: told once)
 
 const RADIUS := 70.0
 const TAP_TIME := 280           # ms
 const TAP_MOVE := 16.0
 const BTN := Vector2(214, 84)
 const EDGE := 20.0
+const STICK_FROM := 0.42        # of the height: below this on the thumb's half it walks (at .68 a thumb resting halfway
+                                # up an unfolded phone only looked)
 
 var stick := Vector2.ZERO       # x turns and sidesteps, y walks (-1 is ahead)
 var look := Vector2.ZERO        # pixels dragged since it was last read (take_look)
@@ -41,6 +44,8 @@ var _note_until := 0.0
 var note_new := false           # (TavernWalk notes where it was read)
 var _hint: Label
 var _hints := false
+var tap_tip := false
+var _tip_t := 0.0
 var _uses := 0                  # (things used: after two, the hints have nothing left to teach)
 var _t := 0.0
 
@@ -95,6 +100,12 @@ func used_one() -> void:
 	_uses += 1
 	if _uses >= 2:
 		_hints = false
+
+
+func tip_done() -> void:
+	if tap_tip:
+		tap_tip = false
+		tip_read.emit()
 
 
 ## The gold button: what is faced (its name over the button) and what using it does; "" for none.
@@ -157,6 +168,14 @@ func take_look() -> Vector2:
 	return l
 
 
+## A finger is on the room, looking.
+func looking() -> bool:
+	for id: int in _touches:
+		if id != _stick_id:
+			return true
+	return false
+
+
 func drop() -> void:
 	_stick_id = -1
 	_touches.clear()
@@ -178,6 +197,11 @@ func _process(delta: float) -> void:
 	if stick.length() > 0.2:
 		moved += delta
 	var step := "" if not _hints else ("Put a thumb here and push up to walk" if moved < 0.7 else ("Drag here to look around" if looked < 160.0 else ""))
+	if step == "" and tap_tip and moved >= 0.7 and not _note.visible:
+		step = "Tap anything and you walk to it"
+		_tip_t += delta
+		if _tip_t > 7.0:
+			tip_done()
 	_hint.text = step
 	_hint.visible = step != "" and not _note.visible
 	queue_redraw()
@@ -206,7 +230,7 @@ func _layout() -> void:
 	_note_l.custom_minimum_size.x = minf(tw, wide - 32.0)
 	_note.size = Vector2.ZERO
 	_note.position = Vector2((size.x - _note.size.x) * 0.5, m.y + 104.0)
-	var hw := minf(size.x * 0.5, 260.0)
+	var hw := minf(size.x * 0.64, 344.0)
 	_hint.size = Vector2(hw, 60)
 	if moved < 0.7:
 		_hint.position = _rest() + Vector2(-hw * 0.5, -RADIUS - 78.0)
@@ -238,12 +262,25 @@ func _draw() -> void:
 		draw_arc(c, RADIUS * (1.2 + 0.12 * sin(_t * 5.0)), 0, TAU, 48, Color(1.0, 0.8, 0.3, 0.9), 4.0, true)
 	# (what is faced is ringed as the eyes find it; then the ring goes, off its face and words)
 	var see := clampf((1.3 - (_t - _ring_at)) / 0.4, 0.0, 1.0)
+	if _hint.visible:
+		var hw := _hint.get_minimum_size().x + 28.0 if _hint.autowrap_mode == TextServer.AUTOWRAP_OFF else _hint.size.x + 12.0
+		draw_style_box(_hint_box(), Rect2(_hint.position + Vector2((_hint.size.x - hw) * 0.5, (_hint.size.y - _hint.get_line_count() * 30.0) * 0.5 - 7.0), Vector2(hw, _hint.get_line_count() * 30.0 + 14.0)))
 	if ring != Vector2.INF and see > 0.0:
 		var p := ring - global_position
 		var r := 15.0 + 16.0 * smoothstep(0.25, 0.0, _t - _ring_at)
 		draw_arc(p, r, 0, TAU, 32, Color(0.1, 0.05, 0.02, 0.7 * see), 7.0, true)
 		draw_arc(p, r, 0, TAU, 32, Color(1.0, 0.82, 0.36, see), 3.5, true)
 		draw_circle(p, 3.5, Color(1.0, 0.9, 0.6, see))
+
+
+var _hint_back: StyleBoxFlat
+
+func _hint_box() -> StyleBoxFlat:
+	if _hint_back == null:
+		_hint_back = StyleBoxFlat.new()
+		_hint_back.bg_color = Color(0.07, 0.04, 0.02, 0.78)
+		_hint_back.set_corner_radius_all(14)
+	return _hint_back
 
 
 ## True where another of the title's buttons takes the touch.
@@ -266,7 +303,7 @@ func _input(event: InputEvent) -> void:
 				return
 			_touches[t.index] = [t.position, Time.get_ticks_msec(), true]
 			var side := t.position.x < size.x * 0.46 if not lefty else t.position.x > size.x * 0.54
-			if _stick_id == -1 and side and t.position.y > size.y * 0.68:
+			if _stick_id == -1 and side and t.position.y > size.y * STICK_FROM:
 				_stick_id = t.index
 				_origin = t.position
 				_knob = Vector2.ZERO

@@ -61,7 +61,10 @@ signal shake_changed(level: int)
 signal flashes_changed(level: int)
 signal left_hand_toggled(on: bool)
 signal tavern_walk_toggled(on: bool)
+signal tavern_turn_changed(level: int)   # (Dec 26 2026: how fast the eyes turn in there: slow, normal, fast)
 var _walk_button: Button
+var _turn_button: Button
+var _turn_level := 1
 signal button_size_changed(level: int)
 signal darkness_toggled(light: bool)
 signal vibration_toggled(on: bool)
@@ -4954,9 +4957,12 @@ func _build_pause() -> void:
 	# Dec 22 2026: walk round the tavern through the hero's eyes, or see it as one still picture
 	# with its buttons (for anyone a moving view makes queasy, or who just wants to play).
 	_walk_button = button("Tavern: Walk around", 18)
-	_walk_button.custom_minimum_size = Vector2(372, 66)
+	_walk_button.custom_minimum_size = Vector2(250, 66)
 	_walk_button.pressed.connect(func(): tavern_walk_toggled.emit(not BoneTavern.walk_in))
-	sc.add_child(_centered(_walk_button))
+	_turn_button = button("Turning: Normal", 18)
+	_turn_button.custom_minimum_size = Vector2(180, 66)
+	_turn_button.pressed.connect(func(): tavern_turn_changed.emit((_turn_level + 1) % 3))
+	sc.add_child(_pair(_walk_button, _turn_button))
 	_pause_rows.append(sc.get_child(sc.get_child_count() - 1))
 	if Events.can_preview():   # (the test app only: play the coming event before its date)
 		var pb := button("Preview Lantern Night: " + ("On" if Events.previewing != "" else "Off"), 18)
@@ -10926,6 +10932,13 @@ func set_flashes_label(level: int) -> void:
 
 func set_tavern_walk_label(on: bool) -> void:
 	_walk_button.text = "Tavern: Walk around" if on else "Tavern: Still picture"
+	_walk_button.custom_minimum_size.x = 250.0 if on else 372.0
+	_turn_button.visible = on
+
+
+func set_tavern_turn_label(level: int) -> void:
+	_turn_level = level
+	_turn_button.text = "Turning: " + ["Slow", "Normal", "Fast"][level]
 
 
 func set_left_hand(on: bool) -> void:

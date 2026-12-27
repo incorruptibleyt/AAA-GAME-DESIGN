@@ -10,10 +10,16 @@ extends Node
 ## asks for (Game._walk_use) and takes the camera from `pose`.
 
 const EYE := 1.32               # the eyes over the floor (a person here is about 1.6 m)
-const SPEED := 2.6              # m/s
-const TURN := 1.5               # rad/s with the stick right over
+const SPEED := 2.9              # m/s
+const BACKWARD := 0.65          # of it, stepping back
+const TURN := [1.1, 2.3]        # rad/s with the stick right over: at first, and once it is held there
+const TURN_GROWS := 0.55        # seconds from the one to the other (a nudge is exact, a held push swings round)
+const STRAIGHT := 14.0          # degrees off straight up that still walk dead ahead (a thumb is never quite straight)
+static var turning := 1.0       # (Settings, Turning: slow, normal, fast)
+const SOFT := 11.0              # how fast the feet and the turn pick up and stop (they jerked)
 const SPIN := 4.4               # rad/s, the fastest the eyes turn by themselves (a quicker whip round is sickening)
 const LOOK := 0.0027            # rad a pixel (at the menu's own scale; .0046 threw five first-time players past what they wanted)
+const FLICK := 1.8              # times LOOK, for a quick swipe (slow ones stay exact)
 const START := Vector3(0.0, 0, 4.25)   # (from 3.8 the MODES sign's end was off a tall screen)
 const BODY := 0.32
 # how far the feet may go (the doors' signs and the walls stay whole)
@@ -50,6 +56,18 @@ var _told := ""                 # the trophy looked at just now, and the floor o
 var _told_floor := 0
 var _told_age := 0.0
 var _by_mirror := false
+# (Dec 26 2026, Jesse: "Is there a way to make walk around controls easier to use and control")
+var _vel := Vector3.ZERO
+var _swing := 0.0               # how fast the stick is turning the eyes
+var _held := 0.0                # how long it has been pushed over
+var _glide := 0.0               # what is left of a swipe after the finger is up
+var _pressed := 0.0             # how long it has been pushed against that stop
+var _own_look := 9.0            # seconds since a finger moved the eyes: they are left where it put them
+var _walked := 9.0              # seconds since the stick was let go
+var _drawn := ""                # the thing the eyes are easing to
+var _crossed := ""              # the last thing the eyes were on, and how long ago: let go just past it, they go back
+var _crossed_age := 9.0
+var _way_round := 0.0           # the side taken round what is in the way
 
 
 func setup(tavern: BoneTavern, controls: TavernPad) -> void:
@@ -122,39 +140,161 @@ func _leave_note(delta: float) -> void:
 func _steer(delta: float) -> void:
 	var k := get_viewport().get_visible_rect().size.x / 540.0
 	var l := pad.take_look() / maxf(minf(k, 1.6), 0.6)
-	yaw -= l.x * LOOK
-	pitch = clampf(pitch - l.y * LOOK, -0.75, 0.8)
+	_look_by(l, delta)
 	var st := (pad.stick + Game.keyboard_move()).limit_length(1.0)
-	if st.length() < 0.12:
-		return
-	# (one thumb does it all: across the stick turns, and sidesteps a little)
-	var turn := signf(st.x) * smoothstep(0.18, 1.0, absf(st.x))
-	yaw -= turn * TURN * delta
+	var push := st.length()
+	if push < 0.12:
+		st = Vector2.ZERO
+		push = 0.0
+	_walked = 0.0 if push > 0.0 else _walked + delta
+	# (one thumb does it all. Up walks dead ahead, a little off it too; to the side turns, on the spot)
+	var off := absf(rad_to_deg(atan2(st.x, absf(st.y)))) if push > 0.0 else 0.0
+	var over := smoothstep(STRAIGHT, 72.0, off) * push
+	_held = _held + delta if over > 0.55 else 0.0
+	var goal := -signf(st.x) * over * lerpf(TURN[0], TURN[1], smoothstep(0.0, TURN_GROWS, _held)) * turning
+	var near := _draw_eyes(st, over, delta)
+	if near != 0.0 and absf(near) < 0.4:
+		goal *= lerpf(0.35, 1.0, absf(near) / 0.4)   # (the turn slows over a thing, so it is not swung past)
+	var soft := 1.0 - exp(-SOFT * delta)
+	_swing = lerpf(_swing, goal, soft)
+	if absf(_swing) > 0.002:
+		yaw += _swing * delta
 	var ahead := Vector3(-sin(yaw), 0, -cos(yaw))
 	var side := Vector3(cos(yaw), 0, -sin(yaw))
-	var v := (ahead * -st.y + side * st.x * 0.45) * SPEED
-	_bob += v.length() * delta * 2.6
-	pos = clear(pos + v * delta)
+	var fore := -st.y if st.y < 0.0 else -st.y * BACKWARD
+	var room_left := _room_left(_drawn) if fore > 0.0 and over < 0.35 and _drawn != "" else 1.0
+	_pressed = _pressed + delta if room_left < 0.5 else 0.0
+	fore *= lerpf(room_left, 1.0, smoothstep(0.45, 0.8, _pressed))   # (still pushed: then on it goes)
+	var v := (ahead * fore + side * st.x * 0.4 * smoothstep(0.2, 0.7, absf(st.y))) * SPEED
+	_vel = _vel.lerp(v, soft)
+	if push == 0.0 and _vel.length() < 0.05:
+		_vel = Vector3.ZERO
+		_way_round = 0.0
+		return
+	_bob += _vel.length() * delta * 2.6
+	_step(delta)
 	# (walked on into the open doorway of ARMORY or HEROES: in you go, no button needed)
 	var way := "armory" if absf(pos.x + 1.8) < 0.6 else ("heroes" if absf(pos.x - 1.8) < 0.6 else "")
-	if way != "" and pos.z < BoneTavern.BACK + 1.6 and ahead.z < -0.75 and st.y < -0.5:
+	if way != "" and pos.z < BoneTavern.BACK + 1.6 and ahead.z < -0.8 and st.y < -0.5 and over < 0.35 and _way_round == 0.0:
 		_push += delta
 		if _push > 0.25:
 			_push = 0.0
 			use(way)
 	else:
 		_push = 0.0
-	# (the eyes come level again on the way, unless a finger is looking)
-	if l == Vector2.ZERO and absf(st.y) > 0.4:
+	# (the eyes come level again on the way, unless a finger is looking or a thing has them)
+	if l == Vector2.ZERO and absf(st.y) > 0.4 and _drawn == "":
 		pitch = lerpf(pitch, -0.03, 1.0 - exp(-1.1 * delta))
+
+
+## How freely the feet still go toward the thing the eyes are on, 1 to 0: they stop where it is seen
+## best (walked on, the MODES board or a face filled the whole screen). A doorway is walked through.
+func _room_left(id: String) -> float:
+	if id in ["armory", "heroes", "door"]:
+		return 1.0
+	var s: Dictionary = _spots[id]
+	var far := Vector2(s.at.x - pos.x, s.at.z - pos.z).length()
+	var best := Vector2(s.at.x - s.stand.x, s.at.z - s.stand.z).length()
+	return smoothstep(0.62, 0.95, far / maxf(best, 0.4))
+
+
+## A finger's drag. Slow, it is exact; quick, it goes further and the view glides on a little, so one
+## swipe or two looks right round (it took three or four).
+func _look_by(l: Vector2, delta: float) -> void:
+	_own_look += delta
+	if l != Vector2.ZERO:
+		_own_look = 0.0
+		var by := -l.x * LOOK * turning * lerpf(1.0, FLICK, smoothstep(700.0, 2400.0, l.length() / maxf(delta, 0.001)))
+		yaw += by
+		pitch = clampf(pitch - l.y * LOOK, -0.75, 0.8)
+		_glide = lerpf(_glide, clampf(by / maxf(delta, 0.001), -SPIN * 0.75, SPIN * 0.75), 0.5)
+	elif pad.looking() or pad.stick != Vector2.ZERO or absf(_glide) < 0.7:
+		_glide = 0.0
+	else:
+		yaw += _glide * delta
+		_glide *= exp(-5.0 * delta)
+
+
+## Walking up to a thing, or stopping by one, the eyes ease onto it by themselves, so its button is
+## there without any aiming. Never against a finger, nor while the stick turns away.
+## Returns how far off it is (radians, + to the left), 0 for nothing near.
+func _draw_eyes(st: Vector2, over: float, delta: float) -> float:
+	var was := _drawn
+	_drawn = ""
+	_crossed_age += delta
+	if faced != "":
+		_crossed = faced
+		_crossed_age = 0.0
+	var still := st == Vector2.ZERO
+	var back := _crossed if still and _crossed_age < 0.7 else ""
+	if pad.looking() or _own_look < 0.8 or _walked > 0.9:
+		return 0.0
+	var best_c := INF
+	var by := 0.0
+	var up := 0.0
+	for id: String in _spots:
+		if float(_spots[id].near) < 0.0 or (pitch < 0.22 and id != back and (id.begins_with("plaque_") or id.begins_with("feat_") or id == "skull")):
+			continue   # (what hangs high is for eyes already up)
+		if not still and id in ["continue", "play", "quick", "start", "pass"]:
+			continue   # (walked past, the signs by the stairs would pull the eyes down)
+		var s: Dictionary = _spots[id]
+		var d: Vector3 = s.at - (pos + Vector3(0, EYE, 0))
+		var far := Vector2(d.x, d.z).length()
+		if far > float(s.near) or far < 0.3 or not _in_front(s, pos):
+			continue
+		var off := wrapf(atan2(-d.x, -d.z) - yaw, -PI, PI)
+		if absf(off) > (1.0 if id == back else (0.62 if id == was else 0.5)):
+			continue
+		var c := absf(off) + far * 0.12 - (0.35 if id == back else (0.15 if id == was else 0.0))
+		if c < best_c:
+			best_c = c
+			_drawn = id
+			by = off
+			up = clampf(atan2(d.y, far), -0.5, 0.45) * (0.6 if id in ["armory", "heroes", "modes", "keeper"] else 1.0)
+	if _drawn == "":
+		return 0.0
+	if over > 0.4:   # (the thumb is turning: it knows where)
+		_drawn = "" if signf(by) == signf(st.x) else _drawn
+		return by
+	yaw += clampf(by * (1.0 - exp(-(7.0 if still else 3.0) * delta)), -1.7 * delta, 1.7 * delta)
+	pitch = lerpf(pitch, up, 1.0 - exp(-(6.0 if still else 3.0) * delta))
+	return by
+
+
+## One step. What stands in the way is walked round, by its nearer side (the feet stuck to it).
+func _step(delta: float) -> void:
+	var by := _vel * delta
+	var to := clear(pos + by)
+	var out := to - (pos + by)
+	out.y = 0.0
+	if out.length() < 0.0005 or (to - pos).length() > by.length() * 0.8:
+		pos = to
+		if out.length() < 0.0005:
+			_way_round = 0.0
+		return
+	var along := Vector3(-out.z, 0, out.x).normalized()
+	if _way_round == 0.0:
+		var lean := along.dot(by.normalized())
+		var ways := [0.0, 0.0]   # (how far on a step to either side would let the feet go)
+		for i in 2:
+			var from := clear(pos + along * (0.9 if i == 0 else -0.9))
+			ways[i] = (clear(from + by.normalized() * 0.5) - from).dot(by.normalized())
+		var side := (0 if lean > 0.0 else 1) if absf(lean) > 0.2 else (0 if ways[0] >= ways[1] else 1)
+		if ways[side] < 0.35 and absf(lean) < 0.85 and ways[1 - side] >= 0.35:
+			side = 1 - side   # (a dead end that way, as behind the MODES board: back out round the other)
+		if ways[side] < 0.35:   # (a wall, the long bar: no way past, so no gliding along it)
+			pos = to
+			return
+		_way_round = 1.0 if side == 0 else -1.0
+	pos = clear(to + along * _way_round * by.length() * 0.85)
 
 
 # what is walked round: [x, z, half width, half depth]
 const SOLID := [
 	[0.0, -4.0, 1.0, 1.05], [1.62, -1.9, 0.42, 0.13], [-4.35, -3.2, 2.0, 0.35], [4.45, -4.6, 1.25, 0.4],
-	[-1.0, -0.6, 0.62, 0.5], [-1.0, -1.3, 0.85, 0.08], [-2.02, -0.55, 0.2, 0.12], [0.14, -0.95, 0.2, 0.12],
+	[-1.0, -0.6, 0.62, 0.5], [-1.0, -1.3, 0.85, 0.08],   # (the little signs by the stairs are stepped over)
 	[-3.3, 1.2, 0.68, 0.46], [3.3, 1.0, 0.68, 0.46], [3.9, 3.5, 0.68, 0.46],
-	[0.74, -0.3, 0.2, 0.12], [-5.4, -0.35, 0.5, 0.5], [-5.1, 4.55, 0.8, 0.45], [5.2, 4.45, 0.75, 0.5], [5.55, 0.35, 0.35, 0.5], [-6.0, -1.3, 0.25, 0.6],
+	[-5.4, -0.35, 0.5, 0.5], [-5.1, 4.55, 0.8, 0.45], [5.2, 4.45, 0.75, 0.5], [5.55, 0.35, 0.35, 0.5], [-6.0, -1.3, 0.25, 0.6],
 ]
 
 ## `p` moved out of the walls, the furniture and the people.
@@ -336,6 +476,7 @@ func _on_tap(p: Vector2) -> void:
 				best = id
 	if best != "":
 		Sfx.play("click")
+		pad.tip_done()
 		await go(best)
 		if arrived and not busy:
 			use(best)
@@ -393,6 +534,7 @@ func _walk(to: Vector3, to_yaw: float, to_pitch: float, secs: float) -> void:
 	_seq += 1
 	var my := _seq
 	busy = true
+	_still()
 	pad.drop()
 	var from := pos
 	var y0 := yaw
@@ -487,8 +629,19 @@ func step_back(id: String) -> void:
 		home()
 
 
+## The feet and the eyes at rest.
+func _still() -> void:
+	_vel = Vector3.ZERO
+	_swing = 0.0
+	_glide = 0.0
+	_way_round = 0.0
+	_drawn = ""
+	_walked = 9.0
+
+
 ## Where the game opens: just in from the door, the whole room ahead.
 func home() -> void:
+	_still()
 	pos = clear(START)
 	yaw = 0.0
 	pitch = -0.03

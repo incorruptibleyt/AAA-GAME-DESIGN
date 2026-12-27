@@ -120,7 +120,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zg"
+const BUILD := "2026-12-20zh"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1245,6 +1245,7 @@ func _setup() -> void:
 	hud.flashes_changed.connect(_set_flashes)
 	hud.left_hand_toggled.connect(_set_left_hand)
 	hud.tavern_walk_toggled.connect(_set_tavern_walk)
+	hud.tavern_turn_changed.connect(_set_tavern_turn)
 	hud.button_size_changed.connect(_set_button_size)
 	hud.darkness_toggled.connect(_set_darkness)
 	hud.pass_lost_restore.connect(func():
@@ -1376,6 +1377,7 @@ func _setup() -> void:
 	_set_flashes(clampi(int(cfg.get_value("settings", "flashes", int(cfg.get_value("settings", "shake", 2)))), 0, 2), false)
 	_set_left_hand(bool(cfg.get_value("settings", "left_hand", false)), false)
 	_set_tavern_walk(bool(cfg.get_value("settings", "tavern_walk", false)) and not "tavernstill" in OS.get_cmdline_user_args(), false)   # (lab arg)
+	_set_tavern_turn(int(cfg.get_value("settings", "tavern_turn", 1)), false)
 	_set_button_size(int(cfg.get_value("settings", "button_size", 0)), false)
 	_set_darkness(bool(cfg.get_value("settings", "darkness_light", false)), false)
 	_set_vibration(bool(cfg.get_value("settings", "vibration", true)), false)
@@ -2592,6 +2594,9 @@ func _tavern_update() -> void:
 			_walk.arrive(_tavern_seen)
 			_tavern_sweep()
 			hud.pad.hints(visits <= TAVERN_HELP)
+			if not hud.pad.tip_read.is_connected(_tap_tip_read):
+				hud.pad.tip_read.connect(_tap_tip_read)
+			hud.pad.tap_tip = not bool(cfg.get_value(BoneTavern.SECTION, "tap_tip", false))
 			_walk_arrive(fresh, _tavern_seen)
 		else:
 			if not fresh.is_empty():
@@ -11257,6 +11262,20 @@ func _set_tavern_walk(on: bool, save := true) -> void:
 	_save_setting("tavern_walk", on, save)
 	if on != was and _tavern != null and is_instance_valid(_tavern):
 		_tavern_close()
+
+
+func _set_tavern_turn(level: int, save := true) -> void:
+	level = clampi(level, 0, 2)
+	TavernWalk.turning = [0.75, 1.0, 1.4][level]
+	hud.set_tavern_turn_label(level)
+	_save_setting("tavern_turn", level, save)
+
+
+## "Tap anything and you walk to it" has been seen, or done.
+func _tap_tip_read() -> void:
+	var cfg := _load_save()
+	cfg.set_value(BoneTavern.SECTION, "tap_tip", true)
+	write_save(cfg)
 
 
 func _set_button_size(level: int, save := true) -> void:
