@@ -4,119 +4,218 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { Run, POWERS, BAR } from './rules.js';
+import { Run, POWERS, ZONES, GEAR } from './rules.js';
+import * as P from './progress.js';
 import { createWorld } from './world.js';
 import { createSound } from './sound.js';
 import { HUE } from './cell.js';
 
 const $ = id => document.getElementById(id), fmt = n => Math.floor(n).toLocaleString();
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('cellrush.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('cellrush.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
-const touchy = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touchy = matchMedia('(pointer: coarse)').matches;
+
+/* ---------- saved things ---------- */
+const save = P.repair(store.get('save', null)); if (!store.get('save', null)) save.best = Math.max(0, Math.floor(+store.get('best', 0)) || 0);   // carry over a best score from the first version
+const keep = () => store.set('save', save);
+const opt = { sound: store.get('sound', true) !== false, music: true, buzz: true, buttons: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, graphics: 'auto', ...store.get('options', {}) };
+let taught = !!store.get('taught', false); const seen = { ...store.get('seen', {}) };
 
 /* ---------- renderer ---------- */
 const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const world = createWorld(renderer), sound = createSound(); world.calm = calm;
-const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), composer = new EffectComposer(renderer, target);
+const world = createWorld(renderer), sound = createSound();
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .55, .55, .82);
 composer.addPass(new RenderPass(world.scene, world.camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
-let scale = Math.min(devicePixelRatio, 1.8);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(scale); renderer.setSize(w, h, false); composer.setPixelRatio(scale); composer.setSize(w, h); bloom.setSize(w * scale / 2, h * scale / 2); world.resize(w, h); }
+
+const dpr = devicePixelRatio || 1, LEVELS = [{ s: Math.min(dpr, 1.8), glow: true, shadow: true }, { s: Math.min(dpr, 1.35), glow: true, shadow: true }, { s: Math.min(dpr, 1), glow: true, shadow: false }, { s: Math.min(dpr, 1), glow: false, shadow: false }, { s: .75, glow: false, shadow: false }];
+let level = 0, glowOn = true, size = [0, 0];
+function resize() { const { s } = LEVELS[level], w = innerWidth, h = innerHeight; size = [w, h]; renderer.setPixelRatio(s); renderer.setSize(w, h, false); composer.setPixelRatio(s); composer.setSize(w, h); bloom.setSize(w * s / 2, h * s / 2); world.resize(w, h); }
+function setLevel(n) { level = n; glowOn = LEVELS[n].glow; world.shadows = LEVELS[n].shadow; resize(); }
 addEventListener('resize', resize);
+// Drops quality only when that really makes the game smoother. A phone held at 30 frames a second by its battery
+// saver gains nothing from a blurry picture, so then it goes back to where it started.
+const tuner = {
+  gaps: [], from: 0, base: 0, settled: false,
+  reset() { this.gaps.length = 0; this.base = 0; this.settled = opt.graphics !== 'auto'; },
+  add(gap) {
+    if (this.settled || gap > 400) return; this.gaps.push(gap); if (this.gaps.length < 60) return;
+    const mid = this.gaps.slice(10).sort((a, b) => a - b)[25]; this.gaps.length = 0;
+    if (this.base && mid < this.base * .85) this.base = 0;                       // that helped: keep it
+    if (mid < 21) { this.base = 0; return; }
+    if (level === LEVELS.length - 1) { this.settled = true; if (this.base) setLevel(this.from); return; }
+    if (!this.base) { this.base = mid; this.from = level; } setLevel(level + 1);
+  },
+};
 
 /* ---------- screens ---------- */
-let keyed = false; addEventListener('keydown', () => { keyed = true; }, true); addEventListener('pointerdown', () => { keyed = false; }, true);
-let state = 'menu', run = idle(), best = store.get('best', 0), taught = store.get('taught', false), hold = 0;
-function idle() { const r = new Run({ seed: 1 }); r.items = []; r.next = 1e9; return r; }     // empty road behind the menu
-const SCREENS = { menu: 'menu', race: 'hud', pause: 'rest', over: 'end', cell: 'cellview' };
+let keyed = false; addEventListener('keydown', () => { keyed = true; }, true); addEventListener('pointerdown', () => { keyed = false; sound.wake(); }, true);
+let state = 'menu', run = idle(), hold = 0, counting = 0, today = null, lastLow = -9, told = [];
+function idle() { const r = new Run({ seed: 1 }); r.items = []; r.next = 1e9; return r; }     // empty road behind the menus
+const SCREENS = { menu: 'menu', race: 'hud', pause: 'rest', over: 'end', cell: 'cellview', garage: 'garage', options: 'options' };
 function go(s) {
-  state = s; for (const k in SCREENS) $(SCREENS[k]).hidden = k !== s && !(k === 'race' && s === 'pause');
-  world.stage = s === 'menu'; world.inspect(s === 'cell'); sound.racing = s === 'race';
-  if (s === 'menu') { run = idle(); $('best').textContent = best ? `Best: ${fmt(best)}.` : ''; }
+  state = s; for (const k in SCREENS) $(SCREENS[k]).hidden = k !== s;
+  world.stage = s === 'garage' ? 'garage' : s === 'menu' || s === 'options'; world.inspect(s === 'cell'); sound.racing = s === 'race' && !counting;
+  if (s !== 'race' && s !== 'pause') { sound.boost = false; sound.zone = 0; if (s !== 'over') run = idle(); }
+  if (s === 'menu') $('best').textContent = save.best ? `Best: ${fmt(save.best)}.` : '';
+  if (s === 'garage') garage(); else if (s !== 'over') world.setShip(save.ship);
   if (s !== 'race') $('fx').style.opacity = 0;
-  if (keyed) ({ menu: $('race'), pause: $('resume'), over: $('again'), cell: $('eject') })[s]?.focus({ preventScroll: true });
+  if (keyed) ({ menu: $('race'), pause: $('resume'), over: $('again'), cell: $('eject'), garage: $('leave'), options: $('shut') })[s]?.focus({ preventScroll: true });
 }
-function race() { sound.start(); sound.play('tap'); run = new Run({ lesson: !taught }); hint(''); pop(''); world.snap(); go('race'); canvas.focus({ preventScroll: true }); }
-function finish() {
-  const record = run.score > best; if (record) { best = Math.floor(run.score); store.set('best', best); }
-  $('verdict').textContent = record ? 'New best!' : 'Cell empty'; $('final').textContent = fmt(run.score); $('fDist').textContent = fmt(run.dist) + ' m'; $('fSparks').textContent = fmt(run.sparks); $('fGlass').textContent = run.smashed; $('fBest').textContent = fmt(best);
+function race(day = null) {
+  sound.start(); sound.play('tap'); today = day; counting = 0; hold = 0; spare = 0; lastLow = -9; told = []; grabs.clear();
+  run = new Run({ lesson: !taught && !day, gear: P.gearFor(save), ...(day && { seed: P.daySeed(day) }) });
+  world.best = day ? 0 : save.far; $('count').hidden = true; hint(''); pop(''); banner(''); world.snap(); tuner.gaps.length = 0; go('race'); canvas.focus({ preventScroll: true });
+}
+function results() {
+  const r = P.finish(save, run, today); keep();
+  $('verdict').textContent = r.daily ? (r.record ? 'Today’s best!' : 'Daily course') : r.record ? 'New best!' : 'Cell empty';
+  $('final').textContent = fmt(r.score); $('fDist').textContent = fmt(run.dist) + ' m'; $('fChain').textContent = '×' + run.stats.mult; $('fClose').textContent = run.stats.close; $('fSparks').textContent = '+' + fmt(r.sparks + r.bonus);
+  $('fBestName').textContent = r.daily ? 'Today’s best' : 'Best score'; $('fBest').textContent = fmt(r.daily ? save.daily.best : save.best);
+  $('extra').innerHTML = r.done.map(m => `<li class="done"><span>Mission done: ${m.text}</span><b>+${m.reward}</b></li>`).join('') + (r.first ? `<li class="done"><span>First daily course today</span><b>+${P.DAILY_BONUS}</b></li>` : '');
+  const next = Object.keys(P.SHIPS).find(k => !save.ships.includes(k)); $('fact').textContent = !next ? `${fmt(save.sparks)} sparks saved.` : save.sparks >= P.SHIPS[next].cost ? `You can unlock ${P.SHIPS[next].name} in the garage.` : `${fmt(save.sparks)} of ${fmt(P.SHIPS[next].cost)} sparks for ${P.SHIPS[next].name}.`;
   go('over');
 }
-const pause = () => { if (state === 'race' && !run.over) { go('pause'); } }, resume = () => { sound.start(); go('race'); canvas.focus({ preventScroll: true }); };
+const pause = () => { if (state === 'race' && !run.over) { counting = 0; $('count').hidden = true; missions($('live'), run); go('pause'); } };
+const resume = () => { sound.start(); counting = 1.8; go('race'); canvas.focus({ preventScroll: true }); };
 
-$('race').onclick = $('again').onclick = race; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('home').onclick = $('back').onclick = () => { sound.play('tap'); go('menu'); };
-$('inspect').onclick = () => { sound.start(); sound.play('tap'); world.view.mode = 'cruise'; press('eject', false); press('mode', false); go('cell'); };
+$('race').onclick = () => race(); $('daily').onclick = () => race(P.dayKey()); $('again').onclick = () => race(today && P.dayKey()); $('pause').onclick = pause; $('resume').onclick = resume;
+for (const id of ['quit', 'home', 'back', 'leave']) $(id).onclick = () => { sound.play('tap'); go('menu'); };
+$('toOptions').onclick = () => { sound.start(); sound.play('tap'); options(); go('options'); }; $('shut').onclick = () => { sound.play('tap'); go('menu'); };
+for (const id of ['toGarage', 'endGarage']) $(id).onclick = () => { sound.start(); sound.play('tap'); peek = save.ship; go('garage'); };
+
+/* the power cell, up close */
 const press = (id, v) => $(id).setAttribute('aria-pressed', v);
-$('eject').onclick = () => { const v = !world.view.ejectTo; world.view.ejectTo = v ? 1 : 0; press('eject', v); $('eject').textContent = v ? 'Insert capsule' : 'Eject capsule'; sound.play(v ? 'jump' : 'land'); };
+function showEject(v) { world.view.ejectTo = v ? 1 : 0; press('eject', v); $('eject').textContent = v ? 'Insert capsule' : 'Eject capsule'; }
+$('inspect').onclick = () => { sound.start(); sound.play('tap'); world.view.mode = 'cruise'; press('mode', false); go('cell'); showEject(false); };
+$('eject').onclick = () => { const v = !world.view.ejectTo; showEject(v); sound.play(v ? 'jump' : 'land'); };
 $('mode').onclick = () => { const v = world.view.mode !== 'boost'; world.view.mode = v ? 'boost' : 'cruise'; press('mode', v); sound.play(v ? 'boost' : 'cruise'); };
-function setSound(v) { sound.on = v; store.set('sound', v); $('sound').textContent = v ? 'Sound on' : 'Sound off'; }
-$('sound').onclick = () => { sound.start(); setSound(!sound.on); sound.play('tap'); }; $('sound').removeAttribute('aria-pressed'); setSound(store.get('sound', true));
-$('keys').textContent = touchy ? 'Swipe sideways to steer. Tap to boost or slow down. Swipe up to jump when you have the Jump capsule.' : 'Arrow keys or A and D steer. Space boosts. Up arrow jumps when you have the Jump capsule. You can also swipe and click.';
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); sound.sleep(document.hidden); });
+
+/* garage */
+const SHIPS = Object.keys(P.SHIPS); let peek = save.ship, tab = 'Ships';
+function missions(ul, r) {
+  ul.innerHTML = save.active.map(m => { const v = P.mission(save, m, r); return `<li><span>${v.text}</span><b>+${v.reward}</b><div class="bar"><i style="transform:scaleX(${v.have / v.goal})"></i></div>${v.goal > 1 && (r || !v.once) ? `<small>${v.done ? 'Done' : `${fmt(v.have)} of ${fmt(v.goal)}`}</small>` : ''}</li>`; }).join('');
+}
+function garage() {
+  world.setShip(peek); $('wallet').textContent = fmt(save.sparks);
+  for (const t of ['Ships', 'Ups', 'Goals']) { $('t' + t).setAttribute('aria-selected', t === tab); $('p' + t).hidden = t !== tab; }
+  const s = P.SHIPS[peek], g = { ...GEAR, ...s.gear }, own = save.ships.includes(peek), b = $('sGo');
+  $('sName').textContent = s.name; $('sAbout').textContent = s.about;
+  $('sStats').innerHTML = [['Handling', g.quick / 26], ['Charge', g.max / 115], ['Boost', 4.6 / g.boost], ['Toughness', 13 / g.hit]].map(([k, v]) => `<dt>${k}</dt><dd><i style="transform:scaleX(${Math.min(1, v)})"></i></dd>`).join('');
+  b.disabled = own ? save.ship === peek : save.sparks < s.cost; b.textContent = own ? (save.ship === peek ? 'Your ship' : 'Fly this ship') : `Unlock for ${fmt(s.cost)}`;
+  $('pUps').innerHTML = Object.entries(P.UPGRADES).map(([k, u]) => { const at = save.up[k] ?? 0, cost = P.COSTS[at]; return `<div><div><h3>${u.name}</h3><p>${u.about}</p><div class="pips" role="img" aria-label="Level ${at} of 4">${[0, 1, 2, 3].map(i => `<i class="${i < at ? 'on' : ''}"></i>`).join('')}</div></div><button data-up="${k}" aria-label="${cost ? `Upgrade ${u.name} for ${cost} sparks` : `${u.name} is full`}" ${!cost || save.sparks < cost ? 'disabled' : ''}>${cost ? fmt(cost) : 'Full'}</button></div>`; }).join('');
+  missions($('pGoals'));
+}
+for (const t of ['Ships', 'Ups', 'Goals']) $('t' + t).onclick = () => { tab = t; sound.play('tap'); garage(); };
+const flick = d => { peek = SHIPS[(SHIPS.indexOf(peek) + d + SHIPS.length) % SHIPS.length]; sound.play('steer'); garage(); }; $('prev').onclick = () => flick(-1); $('nextShip').onclick = () => flick(1);
+$('sGo').onclick = () => { if (save.ships.includes(peek)) { save.ship = peek; sound.play('tap'); } else if (P.buyShip(save, peek)) sound.play('buy'); keep(); garage(); };
+$('pUps').onclick = e => { const k = e.target.closest('button')?.dataset.up; if (k && P.buyUpgrade(save, k)) { sound.play('buy'); keep(); garage(); if (keyed) $('pUps').querySelector(`[data-up=${k}]`)?.focus(); } };
+
+/* settings */
+let sure = false;
+function apply() {
+  sound.on = opt.sound; sound.music = opt.music; world.calm = opt.calm; $('touch').hidden = !opt.buttons; store.set('sound', opt.sound); store.set('options', opt);
+  const want = { high: 0, low: 3 }[opt.graphics]; if (want !== undefined && want !== level) setLevel(want); tuner.reset();
+}
+const YES = v => v ? 'On' : 'Off', LIST = [
+  ['Sound', () => YES(opt.sound), () => { opt.sound = !opt.sound; }], ['Music', () => YES(opt.music), () => { opt.music = !opt.music; }],
+  ...(navigator.vibrate && touchy ? [['Vibration', () => YES(opt.buzz), () => { opt.buzz = !opt.buzz; }]] : []),
+  ['Controls', () => opt.buttons ? 'On‑screen buttons' : touchy ? 'Swipe and tap' : 'Keys or swipe', () => { opt.buttons = !opt.buttons; }],
+  ['Graphics', () => ({ auto: 'Automatic', high: 'High', low: 'Low' })[opt.graphics], () => { opt.graphics = { auto: 'high', high: 'low', low: 'auto' }[opt.graphics]; if (opt.graphics === 'auto') setLevel(0); }],
+  ['Less motion', () => YES(opt.calm), () => { opt.calm = !opt.calm; }],
+  ['Erase progress', () => sure ? 'Tap again to erase' : '', () => { if (sure) { Object.assign(save, P.fresh()); keep(); taught = false; store.set('taught', false); for (const k in seen) delete seen[k]; store.set('seen', seen); store.set('best', 0); peek = save.ship; world.setShip(save.ship); sure = false; } else sure = true; }],
+];
+function options(focus) {
+  if (focus === undefined) sure = false;
+  $('opts').innerHTML = LIST.map(([n, v], i) => `<button data-i="${i}">${n}<span>${v()}</span></button>`).join(''); if (focus !== undefined && keyed) $('opts').children[focus].focus();
+}
+$('opts').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; if (i !== LIST.length - 1) sure = false; LIST[i][2](); apply(); sound.play('tap'); options(i); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); sound.sleep(document.hidden); tuner.gaps.length = 0; });
+canvas.addEventListener('webglcontextlost', pause);
 
 /* ---------- controls ---------- */
-const SWIPE = 26; let grab = null;
-canvas.onpointerdown = e => { if (grab) return; try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ } grab = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), used: false }; };
+// Every finger is followed on its own, so a resting thumb never blocks the other one.
+const SWIPE = 26, TAP = 14, grabs = new Map(), live = () => state === 'race' && !counting;
+canvas.onpointerdown = e => { try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ } grabs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now(), used: false }); };
 canvas.onpointermove = e => {
-  if (!grab || e.pointerId !== grab.id) return; const dx = e.clientX - grab.x, dy = e.clientY - grab.y;
-  if (state === 'cell') { world.view.yaw -= dx * .009; world.view.pitch = Math.min(1.2, Math.max(-.7, world.view.pitch + dy * .007)); grab.x = e.clientX; grab.y = e.clientY; return; }
-  if (state !== 'race') return;
+  const g = grabs.get(e.pointerId); if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
+  if (state === 'cell') { world.view.yaw -= dx * .009; world.view.pitch = Math.min(1.2, Math.max(-.7, world.view.pitch + dy * .007)); g.x = e.clientX; g.y = e.clientY; return; }
+  if (!live()) return;
   // measured from the last swipe, so one long drag can cross two lanes
-  if (Math.abs(dx) > SWIPE * (grab.used ? 1.7 : 1) && Math.abs(dx) > Math.abs(dy)) { run.steer(Math.sign(dx)); grab.used = true; grab.x = e.clientX; grab.y = e.clientY; }
-  else if (dy < -SWIPE * 1.3 && -dy > Math.abs(dx)) { run.jump(); grab.used = true; grab.x = e.clientX; grab.y = e.clientY; }
+  if (Math.abs(dx) > SWIPE * (g.used ? 1.7 : 1) && Math.abs(dx) > Math.abs(dy)) { run.steer(Math.sign(dx)); g.used = true; g.x = e.clientX; g.y = e.clientY; }
+  else if (dy < -SWIPE * 1.3 && -dy > Math.abs(dx)) { run.jump(); g.used = true; g.x = e.clientX; g.y = e.clientY; }
 };
-canvas.onpointerup = e => { if (grab?.id === e.pointerId) { if (state === 'race' && !grab.used && performance.now() - grab.at < 350) run.toggleBoost(); grab = null; } };
-canvas.onpointercancel = () => { grab = null; };
+canvas.onpointerup = e => { const g = grabs.get(e.pointerId); grabs.delete(e.pointerId); if (g && live() && !opt.buttons && !g.used && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < TAP && performance.now() - g.at < 350) run.toggleBoost(); };
+canvas.onpointercancel = e => { grabs.delete(e.pointerId); };
+for (const [id, f] of [['bLeft', () => run.steer(-1)], ['bRight', () => run.steer(1)], ['bBoost', () => run.toggleBoost()], ['bJump', () => run.jump()]]) { $(id).onpointerdown = e => { e.preventDefault(); if (live()) f(); }; $(id).onclick = e => { if (!e.detail && live()) f(); }; }
 addEventListener('keydown', e => {
-  if (e.repeat || e.metaKey || e.ctrlKey) return; const k = e.key.toLowerCase();
-  if (state === 'race') { const f = { arrowleft: () => run.steer(-1), a: () => run.steer(-1), arrowright: () => run.steer(1), d: () => run.steer(1), arrowup: () => run.jump(), w: () => run.jump(), ' ': () => run.toggleBoost(), p: pause, escape: pause }[k]; if (f) { e.preventDefault(); f(); } }
-  else if (state === 'pause' && (k === 'escape' || k === 'p')) resume(); else if (state === 'cell' && k === 'escape') go('menu');
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase();
+  if (state === 'race') {
+    const f = { arrowleft: () => run.steer(-1), a: () => run.steer(-1), arrowright: () => run.steer(1), d: () => run.steer(1), arrowup: () => run.jump(), w: () => run.jump(), ' ': () => run.toggleBoost(), p: pause, escape: pause }[k];
+    if (f && !(k === ' ' && document.activeElement?.closest?.('#hud button'))) { e.preventDefault(); if (f === pause || !counting) f(); }
+  } else if (state === 'pause' && (k === 'escape' || k === 'p')) resume(); else if (['cell', 'garage', 'options'].includes(state) && k === 'escape') go('menu');
 });
 
 /* ---------- heads-up display ---------- */
-const bars = [...$('bars').querySelectorAll('b')]; let said = '', lastLow = 0, popped = 0;
-function hint(t) { if (t !== said) $('hint').textContent = said = t; }
+const bars = [...$('bars').querySelectorAll('b')], put = (id, t) => { const el = $(id); if (el.textContent !== t) el.textContent = t; }; let said = '', saidFor = 0, popped = 0, shown = 0;
+function hint(t, time = 0) { if (t !== said) $('hint').textContent = said = t; saidFor = time; }
 function pop(t, col = '#fff') { $('pop').textContent = t; $('pop').style.color = col; popped = t ? 1 : 0; }
+function banner(t, col = '#fff') { $('banner').textContent = t; $('banner').style.color = col; shown = t ? 2 : 0; }
+const FIRST = { pulse: ['Beams blink. Go through while they’re dark'], freight: ['Long hauler! Take another lane'], pad: ['Hit the launch pad!'], drone: ['Drones drift side to side'] };
+function once(k, t, time = 2.6) { if (seen[k]) return; seen[k] = 1; store.set('seen', seen); hint(t, time); }
 function hud(dt) {
-  $('score').textContent = fmt(run.score); $('metres').textContent = fmt(run.dist) + ' m'; $('times').hidden = !run.boost;
-  bars.forEach((b, i) => { b.style.transform = `scaleX(${Math.min(1, Math.max(0, run.energy / BAR - i))})`; }); $('bars').className = run.bars <= 1 ? 'low' : run.boost ? 'boost' : '';
+  put('score', fmt(run.score)); put('metres', `${fmt(run.dist)} m`);
+  const m = run.mult * (run.boost ? 2 : 1), c = $('chain'); c.hidden = m < 2 && !run.chain; c.className = run.boost ? 'hot' : ''; if (!c.hidden) { const t = '×' + m; if (c.firstChild.textContent !== t) c.firstChild.textContent = t; c.lastChild.style.transform = `scaleX(${run.chain ? Math.max(0, run.chainLeft / 6.5) : 0})`; }
+  bars.forEach((b, i) => { b.style.transform = `scaleX(${Math.min(1, Math.max(0, run.full * 4 - i))})`; }); $('bars').className = run.full <= .25 ? 'low' : run.boost ? 'boost' : ''; $('hud').className = run.coast ? 'pad dead' : 'pad';
   const p = $('power'); p.hidden = !run.power;
-  if (run.power) { if (p.dataset.k !== run.power) { p.dataset.k = run.power; p.innerHTML = `${POWERS[run.power].name}<span>${run.power === 'jump' && !touchy ? 'Up arrow leaps low barriers' : POWERS[run.power].tip}</span><u></u>`; p.style.color = HUE[run.power]; } p.lastChild.style.transform = `scaleX(${run.left / POWERS[run.power].time})`; } else p.dataset.k = '';
-  popped = Math.max(0, popped - dt * 1.1); $('pop').style.opacity = Math.min(1, popped * 2); $('pop').style.transform = calm ? '' : `translateY(${(1 - popped) * -36}px)`;
-  const low = run.energy < BAR * .7; if (low && run.time - lastLow > 1.5) { lastLow = run.time; sound.play('low'); }
-  const f = world.flash, fx = $('fx'); fx.style.setProperty('--fx', run.safe > 0 ? '#ff3a2c' : low ? '#ff8a00' : HUE.boost); fx.style.opacity = Math.max(run.safe * .55, f * .5, low ? .28 + .14 * Math.sin(run.time * 7) : 0);
-  if (!taught && !run.over) {
-    const d = run.dist;
-    hint(d < 74 ? (touchy ? 'Swipe sideways to dodge' : 'Left and right arrows to dodge') : d < 116 ? 'Sparks add a little energy' : d < 124 ? 'Capsules refill a whole bar' : d < 150 ? '' : d < 212 ? (run.boost ? 'Hold on…' : touchy ? 'Tap to boost through glass!' : 'Space to boost through glass!') : d < 262 ? (run.boost ? (touchy ? 'Tap again to save energy' : 'Space again to save energy') : 'Boosting drains energy fast') : d < 316 ? (run.power === 'jump' ? (d > 288 ? (touchy ? 'Swipe up to jump!' : 'Up arrow to jump!') : 'You can jump now') : 'Watch out') : d < 400 ? 'You’re on your own. Go!' : '');
-    if (d > 420) { taught = true; store.set('taught', true); hint(''); }
-  }
+  if (run.power) { if (p.dataset.k !== run.power) { p.dataset.k = run.power; p.innerHTML = `${POWERS[run.power].name}<span>${run.power !== 'jump' ? POWERS[run.power].tip : opt.buttons ? 'Leaps low barriers' : touchy ? POWERS.jump.tip : 'Up arrow leaps low barriers'}</span><u></u>`; p.style.color = HUE[run.power]; } p.lastChild.style.transform = `scaleX(${Math.min(1, run.left / (POWERS[run.power].time * run.gear.power))})`; } else p.dataset.k = '';
+  if (opt.buttons) { $('bJump').hidden = run.power !== 'jump'; if ($('bBoost').getAttribute('aria-pressed') !== String(run.boost)) press('bBoost', run.boost); }
+  popped = Math.max(0, popped - dt * 1.1); $('pop').style.opacity = Math.min(1, popped * 2); $('pop').style.transform = opt.calm ? '' : `translateY(${(1 - popped) * -36}px)`;
+  shown = Math.max(0, shown - dt); $('banner').style.opacity = Math.min(1, shown * 2, (2 - shown) * 5 + .01);
+  const low = run.full < .18 && !run.over; if (low && !run.coast && run.time - lastLow > 1.5) { lastLow = run.time; sound.play('low'); }
+  const f = world.flash, fx = $('fx'); fx.style.setProperty('--fx', run.safe > 0 ? '#ff3a2c' : run.coast ? '#0a0618' : low ? '#ff8a00' : HUE.boost); fx.style.opacity = Math.max(run.safe * .55, run.coast ? .8 : 0, f * (opt.calm ? .15 : .5), low ? .28 + (opt.calm ? 0 : .14 * Math.sin(run.time * 7)) : 0);
+  if (saidFor && (saidFor -= dt) <= 0) hint('');
+  if (run.coast && !run.over) hint('Cell empty! Grab a capsule');
+  else if (said.startsWith('Cell empty')) hint('');
+  else if (!taught && !today && !run.over) lesson(run.dist);
+  else if (!run.over && !said) for (const it of run.items) if (FIRST[it.kind] && !seen[it.kind] && it.at > run.dist + 20 && it.at < run.dist + 95) { once(it.kind, FIRST[it.kind][0]); break; }
+  for (const a of save.active) if (!told.includes(a.k) && P.mission(save, a, run).done) { told.push(a.k); pop('Mission done!', '#ffc23d'); sound.play('zone'); }
 }
+function lesson(d) {
+  const b = opt.buttons, say = (t, k, btn) => b ? btn : touchy ? t : k;
+  hint(d < 74 ? say('Swipe sideways to dodge', 'Left and right arrows to dodge', 'Left and right buttons dodge') : d < 116 ? 'Sparks add a little energy' : d < 124 ? 'Capsules refill a whole bar' : d < 150 ? '' : d < 212 ? (run.boost ? 'Hold on…' : say('Tap to boost through glass!', 'Space to boost through glass!', 'Press Boost to smash the glass!'))
+    : d < 262 ? (run.boost ? say('Tap again to save energy', 'Space again to save energy', 'Press Boost again to save energy') : 'Boosting drains energy fast') : d < 316 ? (run.power === 'jump' ? (d > 288 ? say('Swipe up to jump!', 'Up arrow to jump!', 'Press Jump!') : 'You can jump now') : 'Watch out') : d < 390 ? 'Risky moves build your chain. Go!' : '');
+  if (d > 400) { taught = true; store.set('taught', true); hint(''); }
+}
+const buzz = n => { if (opt.buzz) try { navigator.vibrate?.(n); } catch { /* not allowed */ } };
 function hear(e) {
   world.react(e); if (e.type !== 'over') sound.play(e.type);
-  if (e.type === 'boost' || e.type === 'cruise' || e.type === 'crash') sound.boost = e.type === 'boost';
-  if (e.type === 'smash') pop('Smash! +100', '#ffb3cd'); if (e.type === 'crash') { pop('−1 bar', '#ff9a7a'); navigator.vibrate?.(60); } if (e.type === 'blocked') pop('Shield saved you', HUE.shield);
-  if (e.type === 'over') { hold = 1.5; hint(''); sound.play('over'); sound.boost = false; }
+  if (['boost', 'cruise', 'crash', 'empty'].includes(e.type)) sound.boost = e.type === 'boost';
+  if (e.type === 'smash') { pop('Smash! +100', '#ffb3cd'); buzz(25); } if (e.type === 'crash') { pop('Crash!', '#ff9a7a'); buzz(70); } if (e.type === 'blocked') { pop('Shield saved you', HUE.shield); buzz(40); }
+  if (e.type === 'close') { pop('Close call! +25', '#ffe08a'); buzz(12); } if (e.type === 'chain') pop(`Chain ×${e.mult}`, '#ffe08a'); if (e.type === 'saved') { pop('Back from empty! +150', HUE.cruise); buzz([20, 40, 20]); }
+  if (e.type === 'zone') { sound.zone = e.zone; banner(ZONES[e.zone % 4].name); }
+  if (e.type === 'over') { hold = 1.4; hint(''); sound.play('over'); sound.boost = false; }
 }
 
 /* ---------- loop ---------- */
-let last = performance.now(), slow = 0, bloomOn = true, spare = 0, held = false;
-const draw = () => bloomOn ? composer.render() : renderer.render(world.scene, world.camera);
+let last = performance.now(), spare = 0, held = false;
+const draw = () => glowOn ? composer.render() : renderer.render(world.scene, world.camera);
 function tick(now) {
   if (held) return; const gap = now - last, dt = Math.min(gap / 1000, .05); last = now;
-  if (state === 'race') {
+  if (innerWidth !== size[0] || innerHeight !== size[1]) resize();          // some phones rotate without a resize event
+  if (state === 'race' && counting) {
+    const was = Math.ceil(counting / .6); counting = Math.max(0, counting - dt); const n = Math.ceil(counting / .6), el = $('count'); el.hidden = !n; if (n && el.textContent !== String(n)) { el.textContent = n; sound.play('count'); } if (!n && was) { sound.racing = true; el.textContent = ''; }
+  } else if (state === 'race') {
     for (spare += dt; spare >= 1 / 120; spare -= 1 / 120) run.step(1 / 120);
-    for (const e of run.events) hear(e); run.events.length = 0; hud(dt);
-    if (run.over && (hold -= dt) <= 0) finish();
-  } else if (state === 'menu') { run.dist += 26 * dt; run.time += dt; }
-  if (state !== 'pause') world.update(run, dt, state === 'race');
-  draw();
-  // Keep it smooth on weaker phones: lower the resolution first, then switch the glow off.
-  slow = gap > 24 && gap < 400 ? slow + 1 : Math.max(0, slow - .5);
-  if (slow > 45) { slow = 0; if (scale > 1.05) { scale = Math.max(1, scale - .4); resize(); } else if (bloomOn) { bloomOn = false; } else if (scale > .7) { scale = .7; resize(); } }
+    const heard = run.events; run.events = []; for (const e of heard) hear(e); hud(dt);
+    if (run.over && (hold -= dt) <= 0) results();
+  } else if (state === 'menu' || state === 'options' || state === 'garage') { run.dist = (run.dist + 26 * dt) % 1100; run.time += dt; }
+  if (state !== 'pause' && !counting) world.update(run, dt, state === 'race');
+  draw(); if (state === 'race') tuner.add(gap);
 }
-resize(); world.warm(); go('menu'); world.snap();
-document.fonts?.ready.then(() => world.refreshText()); document.fonts?.load?.('700 46px Oxanium').then(() => world.refreshText()).catch(() => {});
+setLevel({ high: 0, low: 3 }[opt.graphics] ?? 0); apply(); world.setShip(save.ship); world.warm(); go('menu'); world.snap();
+document.fonts?.ready.then(() => world.refreshText()); document.fonts?.load?.('800 46px Oxanium').then(() => world.refreshText()).catch(() => {});
 $('load').remove(); renderer.setAnimationLoop(tick);
 
 // For automated checks.
-window.game = { world, go, race, hud, get run() { return run; }, set run(r) { run = r; }, get state() { return state; }, hold(v = true) { held = v; }, set taught(v) { taught = v; }, draw, bloom: v => { bloomOn = v; }, hear };
+window.game = { world, setLevel, save, opt, tuner, go, race, results, hud, hear, draw, garage, get level() { return level; }, get run() { return run; }, set run(r) { run = r; }, get state() { return state; }, set peek(k) { peek = k; }, set tab(t) { tab = t; }, hold(v = true) { held = v; }, set taught(v) { taught = v; }, bloom: v => { glowOn = v; } };

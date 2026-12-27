@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cell Rush</title>
-<meta name="claude:search" content="Playable 3D arcade racer for phone and desktop. Steer a hover ship down a neon night road, dodge barriers, tap to boost through glass walls and grab energy capsules before the power cell runs flat. Aurora sky, glowing city, synth music. Also has a close-up view of the power cell. Endless runner, lane dodger, three.js game.">
+<meta name="claude:search" content="Playable 3D arcade racer for phone and desktop. Steer a hover ship down a neon night road, dodge barriers, tap to boost through glass walls and grab energy capsules before the power cell runs flat. Aurora sky, glowing city, synth music. Four districts, four ships, upgrades, missions and a daily course. Endless runner, lane dodger, three.js game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#140a33">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;700;800&display=swap">
@@ -43,16 +43,41 @@ h1{margin:0;font:italic 800 clamp(52px,16vw,104px)/.86 Oxanium,sans-serif;letter
 #best{color:var(--mint);font-weight:700}
 .mid{display:grid;place-items:center}.card{width:min(400px,100%);background:rgba(20,10,51,.9);padding:26px 24px;clip-path:polygon(22px 0,100% 0,100% calc(100% - 22px),calc(100% - 22px) 100%,0 100%,0 22px)}
 .card h2{margin:0 0 4px;font:800 30px/1.05 Oxanium,sans-serif}.card .big{font:800 64px/1 Oxanium,sans-serif;color:var(--mint);font-variant-numeric:tabular-nums;margin:8px 0 2px}
-.card dl{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:16px 0 20px}.card dt{color:var(--soft)}.card dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
-.cell{display:flex;flex-direction:column;justify-content:space-between}.cell h2{margin:0;font:800 34px/1 Oxanium,sans-serif}.cell p{margin:6px 0 0;color:#e8e0ff}
+.card dl{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:16px 0 20px}.card dt{color:var(--soft)}.card dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.cell{display:flex;flex-direction:column;justify-content:space-between;gap:12px}.cell h2{margin:0;font:800 34px/1 Oxanium,sans-serif}.cell p{margin:6px 0 0;color:#e8e0ff}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:var(--deep);font-size:20px;text-align:center;padding:24px}
+button:disabled{opacity:.55;cursor:default}
+#chain{display:inline-block;margin-left:10px;vertical-align:top;color:#ffe08a;font-weight:800;font-size:26px;line-height:1.05}#chain.hot{color:var(--hot)}
+#chain u{display:block;height:4px;margin-top:3px;background:currentColor;transform-origin:left}
+#hud.dead #bars i{box-shadow:inset 0 0 0 1.5px #ffb020}
+#banner{position:absolute;left:0;right:0;top:20%;text-align:center;font:italic 800 clamp(34px,9.4vw,60px)/1 Oxanium,sans-serif;opacity:0;text-shadow:0 3px 24px #140a33}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:800 120px/1 Oxanium,sans-serif;text-shadow:0 4px 30px #140a33}
+#touch{position:absolute;left:14px;right:14px;bottom:max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:10px}
+#touch button{min-height:84px;padding:0 4px;touch-action:none}#touch svg{width:34px;height:34px;fill:currentColor;display:block;margin:auto}#bJump{grid-column:2;grid-row:1;background:#4c6a10}#bLeft{grid-column:1;grid-row:2}#bBoost{grid-column:2;grid-row:2}#bRight{grid-column:3;grid-row:2}
+.missions{list-style:none;margin:0;padding:0;display:grid;gap:12px}.missions li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:16px;line-height:1.3}.missions small{font-size:14px;color:var(--soft)}
+.missions b{color:#ffc23d;white-space:nowrap}.missions .bar{grid-column:1/-1;height:6px;background:rgba(255,255,255,.14)}.missions .bar i{display:block;height:100%;background:var(--mint);transform-origin:left}
+.missions .done{color:var(--mint)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.wallet{color:#ffc23d;font-weight:800;font-size:20px;white-space:nowrap;text-shadow:0 1px 8px #140a33}
+.panel{pointer-events:auto;background:rgba(20,10,51,.9);padding:14px 16px 16px;clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);display:grid;gap:14px;width:100%;max-width:460px;overflow-y:auto;overscroll-behavior:contain;max-height:62vh}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tabs button{padding:0 4px;font-size:16px;min-height:46px}.tabs button[aria-selected=true]{background:var(--ink);color:var(--deep)}
+.pick{display:grid;grid-template-columns:52px 1fr 52px;gap:10px;align-items:center;text-align:center}.pick h3{margin:0;font:800 28px/1.1 Oxanium,sans-serif}.about{margin:0;color:#e8e0ff;font-size:16px;min-height:2.9em}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;align-items:center;margin:0;font-size:15px}.stats dt{color:var(--soft)}.stats dd{margin:0;height:8px;background:rgba(255,255,255,.14)}.stats i{display:block;height:100%;background:var(--mint);transform-origin:left}
+.ups{display:grid;gap:12px}.ups>div{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center}.ups h3{margin:0;font:700 17px/1.2 Oxanium,sans-serif}.ups p{margin:0;color:var(--soft);font-size:14px;line-height:1.3}.ups button{padding:0 14px;font-size:16px;min-height:46px;min-width:86px}
+.pips{display:flex;gap:4px;margin-top:5px}.pips i{width:22px;height:6px;background:rgba(255,255,255,.18)}.pips i.on{background:var(--mint)}
+.set{display:grid;gap:10px}.set button{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:16px;min-height:48px;text-align:left}.set button.icon{display:grid;place-content:center;padding:0}#sGo{font-size:19px;min-height:54px}#garage::before{height:96px;opacity:.85}.set span{color:var(--mint);white-space:nowrap}
+#extra{margin:0 0 14px}#extra:empty{display:none}.card .acts .two button{font-size:16px}
+#fact{margin:0 0 14px;color:var(--soft);font-size:15px}
+@media(max-height:700px) and (orientation:portrait){.panel{max-height:58vh;gap:10px}.about{min-height:0}.stats{gap:5px 14px}.card{padding:18px 20px}.card .big{font-size:48px;margin:2px 0}.card dl{margin:8px 0 12px}h1{font-size:56px}}
 @media(max-height:520px) and (orientation:landscape){
 .pad{padding-top:12px;padding-bottom:12px}h1{font-size:46px}h1 br{display:none}.menu p{font-size:16px}
 button{min-height:46px}button.go{min-height:50px}
-.card{width:min(640px,100%);padding:18px 22px;display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;align-items:center}.card dl{margin:0;grid-row:2}.card .acts{grid-row:1/3;grid-column:2}.card .big{font-size:50px;margin:2px 0}#rest .card p{margin:0;grid-row:2}
+.card{width:min(680px,100%);padding:16px 22px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:6px 26px;align-items:center;max-height:100%;overflow-y:auto}.card dl{margin:0;grid-row:2;gap:2px 14px}.card .acts{grid-row:2;grid-column:2;align-self:end}.card .big{font-size:46px;margin:0}.card .side{grid-column:2;grid-row:1}
+#rest .missions{grid-row:2}#options .card{display:block;max-width:460px}
 .menu .acts,.cell .acts{align-self:flex-end;max-width:380px}.menu::before,.cell::before{height:70%}
-#hint{top:34%;font-size:26px}}
-@media(min-width:900px) and (min-height:521px){.menu::before,.cell::before{inset:0 auto 0 0;height:auto;width:56%;background:linear-gradient(90deg,rgba(20,10,51,.85) 20%,rgba(20,10,51,0))}.pad{padding:28px 40px}.menu{justify-content:center;gap:36px}}
+#garage{flex-direction:row}#garage::before{height:96px}#garage .panel{max-width:min(400px,54vw);max-height:100%;align-self:stretch;align-content:start;order:2}#garage .top{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between}#garage .row{flex-direction:column;align-items:flex-start;justify-content:space-between;height:100%}#garage .panel{gap:9px;padding:12px 14px}.tabs button{min-height:44px}.about{min-height:0;font-size:15px}.stats{gap:3px 14px;font-size:14px}.set{gap:8px}#sGo{min-height:46px}.pick button{min-height:44px}.ups{gap:7px}.pips{margin-top:3px}
+#hint{top:34%;font-size:26px}#banner{top:24%}#touch{grid-template-columns:92px 92px 1fr 150px}#touch button{min-height:68px}#bRight{grid-column:2}#bBoost,#bJump{grid-column:4}}
+@media(min-width:900px) and (min-height:521px){.pad{padding:28px 40px}.menu{justify-content:center;gap:36px}.menu::before,.cell::before{inset:0 auto 0 0;height:auto;width:56%;background:linear-gradient(90deg,rgba(20,10,51,.85) 20%,rgba(20,10,51,0))}#garage{justify-content:center;gap:22px}#garage::before{height:auto;width:46%;opacity:1}#garage .row{max-width:460px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.178.0/examples/jsm/"}}</script>
 </head>
@@ -62,21 +87,34 @@ button{min-height:46px}button.go{min-height:50px}
 
 <section id="hud" class="pad" hidden>
   <div class="top">
-    <div><div><span id="score">0</span><span id="times" hidden>×3</span></div><div id="metres">0 m</div><div id="bars" role="img" aria-label="Energy"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+    <div><div><span id="score">0</span><span id="chain" hidden><span></span><u></u></span></div><div id="metres">0 m</div><div id="bars" role="img" aria-label="Energy"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
       <div id="power" hidden></div></div>
     <button id="pause" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
   </div>
-  <div id="hint" role="status"></div><div id="pop"></div>
+  <div id="banner"></div><div id="hint" role="status"></div><div id="pop"></div><div id="count" hidden></div>
+  <div id="touch" hidden>
+    <button id="bJump" hidden>Jump</button>
+    <button id="bLeft" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M16 3 5 12l11 9z"/></svg></button><button id="bBoost" aria-pressed="false">Boost</button><button id="bRight" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m8 3 11 9-11 9z"/></svg></button>
+  </div>
 </section>
 
 <section id="menu" class="pad menu" hidden>
   <div><h1>Cell <br>Rush</h1><p>Dodge, boost and grab capsules before your power cell runs flat. <span id="best"></span></p></div>
-  <div class="acts"><button id="race" class="go">Race</button><div class="two"><button id="inspect">See the power cell</button><button id="sound" aria-pressed="false">Sound on</button></div></div>
+  <div class="acts"><button id="race" class="go">Race</button><div class="two"><button id="daily">Daily course</button><button id="toGarage">Garage</button><button id="inspect">Power cell</button><button id="toOptions">Settings</button></div></div>
 </section>
 
-<section id="rest" class="pad mid" hidden><div class="card"><h2>Paused</h2><p id="keys"></p><div class="acts"><button id="resume" class="go">Resume</button><button id="quit">Quit to menu</button></div></div></section>
+<section id="rest" class="pad mid" hidden><div class="card"><h2>Paused</h2><ul id="live" class="missions" style="margin:14px 0 18px"></ul><div class="acts"><button id="resume" class="go">Resume</button><button id="quit">Quit to menu</button></div></div></section>
 
-<section id="end" class="pad mid" hidden><div class="card"><div><h2 id="verdict">Cell empty</h2><div class="big" id="final">0</div></div><dl><dt>Distance</dt><dd id="fDist"></dd><dt>Sparks</dt><dd id="fSparks"></dd><dt>Glass walls smashed</dt><dd id="fGlass"></dd><dt>Best score</dt><dd id="fBest"></dd></dl><div class="acts"><button id="again" class="go">Race again</button><button id="home">Menu</button></div></div></section>
+<section id="end" class="pad mid" hidden><div class="card"><div><h2 id="verdict">Cell empty</h2><div class="big" id="final">0</div></div><dl><dt>Distance</dt><dd id="fDist"></dd><dt>Longest chain</dt><dd id="fChain"></dd><dt>Close calls</dt><dd id="fClose"></dd><dt>Sparks earned</dt><dd id="fSparks"></dd><dt id="fBestName">Best score</dt><dd id="fBest"></dd></dl><div class="side"><ul id="extra" class="missions"></ul><p id="fact"></p></div><div class="acts"><button id="again" class="go">Race again</button><div class="two"><button id="endGarage">Garage</button><button id="home">Menu</button></div></div></div></section>
+
+<section id="garage" class="pad cell" hidden>
+  <div class="top"><div class="row"><div><h2>Garage</h2><span class="wallet"><span id="wallet">0</span> sparks</span></div><button id="leave">Back</button></div></div>
+  <div class="panel"><div class="tabs" role="tablist"><button role="tab" id="tShips" aria-controls="pShips">Ships</button><button role="tab" id="tUps" aria-controls="pUps">Upgrades</button><button role="tab" id="tGoals" aria-controls="pGoals">Missions</button></div>
+    <div id="pShips" role="tabpanel" class="set"><div class="pick"><button id="prev" class="icon" aria-label="Previous ship"><svg viewBox="0 0 24 24"><path d="M16 3 5 12l11 9z"/></svg></button><h3 id="sName"></h3><button id="nextShip" class="icon" aria-label="Next ship"><svg viewBox="0 0 24 24"><path d="m8 3 11 9-11 9z"/></svg></button></div><p id="sAbout" class="about"></p><dl class="stats" id="sStats"></dl><button id="sGo" class="go" style="justify-content:center"></button></div>
+    <div id="pUps" role="tabpanel" class="ups" hidden></div><ul id="pGoals" role="tabpanel" class="missions" hidden></ul></div>
+</section>
+
+<section id="options" class="pad mid" hidden><div class="card"><h2>Settings</h2><div class="set" id="opts" style="margin:14px 0"></div><button id="shut" class="go" style="width:100%">Done</button></div></section>
 
 <section id="cellview" class="pad cell" hidden><div><h2>Power cell</h2><p>Drag to turn it.</p></div><div class="acts"><div class="two"><button id="eject" aria-pressed="false">Eject capsule</button><button id="mode" aria-pressed="false">Boost mode</button></div><button id="back">Back</button></div></section>
 
