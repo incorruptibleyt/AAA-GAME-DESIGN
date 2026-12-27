@@ -1,7 +1,8 @@
 // Everything you see: sky, city, track, obstacles, effects and the camera. Reads a Run, never changes it.
 import * as THREE from 'three';
 import { LANES, LANE, VIEW, ZONE, ZONES, zoneAt, pulseOn } from './rules.js';
-import { createShip, createCell, createCapsule, glow, glassMat, HUE, BEND } from './cell.js';
+import { createCell, createCapsule, glow, HUE, BEND } from './cell.js';
+import { createShip } from './ships.js';
 
 const NIGHT = '#140a33', STEP = 62;
 // One look per district: two neon colours, the sky from top to horizon, the haze, and how the city stands.
@@ -195,10 +196,14 @@ export function createWorld(renderer) {
   const pm = new THREE.PMREMGenerator(renderer), er = new THREE.Scene(); er.background = new THREE.Color('#1a1040');
   for (const [x, y, z, w, h, c, k] of [[0, 9, -2, 9, 5, '#bfffe6', 4], [-9, 2, 0, 3, 7, '#35ffb0', 3], [9, 2, 0, 3, 7, '#ff4fd0', 3], [0, 3, 9, 8, 3, '#ffffff', 2.2]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: 2 })); p.position.set(x, y, z); p.lookAt(0, 0, 0); er.add(p); }
   scene.environment = pm.fromScene(er, .03).texture; scene.environmentIntensity = .75;
+  // the ships get a studio of their own: big soft white lights, so paint keeps its colour and gloss shows
+  const st = new THREE.Scene(); st.background = new THREE.Color('#2a2348');
+  for (const [x, y, z, w, h, c, k] of [[0, 9, 0, 7, 12, '#ffffff', 4.2], [-9, 3, -2, 5, 3, '#c9ffec', 3], [9, 3, -2, 5, 3, '#ffd0f0', 2.6], [0, 4, 10, 9, 2.4, '#ffffff', 3], [0, 3, -10, 9, 2, '#cfd6ff', 2.4], [0, -8, 0, 9, 9, '#35ffb0', .35]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: 2 })); p.position.set(x, y, z); p.lookAt(0, 0, 0); st.add(p); }
+  const studio = pm.fromScene(st, .02).texture;
   const sun = new THREE.DirectionalLight('#d9ccff', 2.1); sun.position.set(-7, 15, 8); sun.target.position.set(0, 0, -6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 14, bottom: -34, near: 1, far: 60 }); sun.shadow.bias = -.001; sun.shadow.normalBias = .04;
   scene.add(sun, sun.target, new THREE.HemisphereLight('#8f86ff', '#40204f', .9));
 
-  const ships = {}; let ship; const setShip = k => { if (ship) scene.remove(ship.root); ship = ships[k] ??= createShip(k); ship.cell.panel.redraw(); scene.add(ship.root); }; setShip('comet');
+  const ships = {}; let ship; const setShip = k => { if (ship) scene.remove(ship.root); ship = ships[k] ??= createShip(k, studio); ship.cell.panel.redraw(); scene.add(ship.root); }; setShip('comet');
 
   /* things that span the road: scenery for three of the districts, a gate at each border, a line at the player's best */
   const P = makeSpans(scene);
@@ -271,6 +276,10 @@ export function createWorld(renderer) {
     for (let i = shards.length - 1; i >= 0; i--) { const p = shards[i]; p.life -= dt * 1.3; if (p.life <= 0) { shards.splice(i, 1); continue; } p.vy -= 20 * dt; p.x += p.vx * dt; p.y = Math.max(.1, p.y + p.vy * dt); p.z += p.vz * dt; p.r += dt * 9; }
     shards.forEach((p, i) => { E.set(p.r, p.r * .7, 0); bits.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromEuler(E), Z.setScalar(p.s * p.life))); bits.setColorAt(i, W.set(p.color)); }); bits.count = shards.length; bits.instanceMatrix.needsUpdate = true; if (bits.instanceColor) bits.instanceColor.needsUpdate = true;
 
+    // on show, a brighter light follows the camera and mist holds the city back
+    const show = stage && !showcase.root.visible; if (show) V.copy(eye).setY(0).normalize().multiplyScalar(9).applyAxisAngle(camera.up, .8).setY(12); else V.set(-7, 15, 8);
+    const kl = ease(dt, 3); sun.position.lerp(V, kl); sun.intensity = lerp(sun.intensity, show ? 3.1 : 2.1, kl); scene.fog.near = lerp(scene.fog.near, show ? 16 : 60, kl); scene.fog.far = lerp(scene.fog.far, show ? 120 : VIEW + 20, kl);
+
     // camera
     const a = camera.aspect, tallScreen = a < .8, want = (tallScreen ? 72 : 58) + (boost && !calm ? 13 : 0); fov = lerp(fov, want, ease(dt, 4));
     if (showcase.root.visible) {
@@ -279,10 +288,10 @@ export function createWorld(renderer) {
     } else {
       pads.visible = true;
       if (stage === 'garage') {   // turntable; the ship sits clear of the panel
-        const w = t * .45, r = tallScreen ? 12.5 : short ? 14 : 11; V.set(Math.sin(w) * r, 4, Math.cos(w) * r); Z.set(0, tallScreen ? -1.9 - Math.max(0, a - .47) * 7 : .6, 0); if (a > 1) Z.add(V.clone().setY(0).normalize().cross(camera.up).multiplyScalar(short ? -5.4 : 2.9));
+        const w = t * .45, r = tallScreen ? 14.5 : short ? 15 : 12; V.set(Math.sin(w) * r, 4.4, Math.cos(w) * r - 1.1); Z.set(0, tallScreen ? -1.9 - Math.max(0, a - .47) * 7 : .6, -1.1); if (a > 1) Z.add(V.clone().setY(0).normalize().cross(camera.up).multiplyScalar(short ? -5.4 : 2.9));
       } else if (stage) { // menu: a slow three-quarter pass around the ship
         const w = Math.sin(t * .22) * .35 + .62, r = tallScreen ? 10.6 : 10.5; V.set(Math.sin(w) * r, 3.7, Math.cos(w) * r); Z.set(0, tallScreen ? 1.2 : 1.7, -.6); if (a > 1) Z.add(eye.clone().setY(0).normalize().cross(camera.up).multiplyScalar(Math.min(3.2, a * 1.7)));
-      } else { V.set(run.x * .62, (tallScreen ? 6.3 : 5) + run.y * .35, tallScreen ? 10 : 8.8); Z.set(run.x * .5, 1.15 + run.y * .3, -9); }
+      } else { V.set(run.x * (tallScreen ? .86 : .62), (tallScreen ? 6.3 : 5) + run.y * .35, tallScreen ? 10 : 8.8); Z.set(run.x * (tallScreen ? .74 : .5), 1.15 + run.y * .3, -9); }
       const k = ease(dt, stage === 'garage' ? 7 : stage ? 3 : 9); eye.lerp(V, k); look.lerp(Z, k); shake = Math.max(0, shake - dt * 2.6); const j = calm ? 0 : shake * shake * .5;
       camera.position.set(eye.x + (Math.random() - .5) * j, eye.y + (Math.random() - .5) * j, eye.z); camera.up.set(calm ? 0 : -lean * .012, 1, 0); camera.lookAt(look); camera.fov = fov;
     }
@@ -291,7 +300,7 @@ export function createWorld(renderer) {
   return {
     scene, camera, update, react, view, setShip, get ship() { return ship; }, set best(m) { P.best = m; }, set shadows(v) { sun.castShadow = v; }, get flash() { return flash; },
     set calm(v) { calm = v; }, set stage(v) { stage = v; }, inspect(on) { showcase.root.visible = on; view.ejectTo = view.eject = 0; if (!on) ship.root.visible = true; },
-    snap() { eye.set(0, camera.aspect < .8 ? 5.6 : 4.5, 10); look.set(0, 1.15, -9); shake = flash = 0; shards.length = 0; zone = 0; paint(1); }, refreshText() { ship.cell.panel.redraw(); showcase.panel.redraw(); P.redraw(); },
+    snap() { eye.set(0, camera.aspect < .8 ? 5.6 : 4.5, 10); look.set(0, 1.15, -9); shake = flash = 0; shards.length = 0; if (!stage) { scene.fog.near = 60; scene.fog.far = VIEW + 20; sun.position.set(-7, 15, 8); sun.intensity = 2.1; } zone = 0; paint(1); }, refreshText() { ship.cell.panel.redraw(); showcase.panel.redraw(); P.redraw(); },
     resize(w, h) { short = h <= 520; camera.aspect = w / h; camera.updateProjectionMatrix(); }, pool, warm() { for (const k in pool) { const o = take(k); o.position.set(0, 0, -30); renderer.compile(scene, camera); give(k, o); } },
   };
 }

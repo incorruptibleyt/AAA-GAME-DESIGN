@@ -4,7 +4,8 @@ A one-thumb neon hover racer in three.js. All models, textures, sounds and music
 
 - `rules.js` – the race: movement, energy, districts, hazards, chains, collisions. No graphics.
 - `progress.js` – sparks, ships, upgrades, missions, the daily course and saved data. Costs and mission targets live here.
-- `cell.js` – the power cell, the four ships and the energy capsules.
+- `cell.js` – the power cell and the loose energy capsules.
+- `ships.js` – the four ships: hulls, wings, engines, painted liveries and flames.
 - `world.js` – sky, city, road, obstacles, effects, camera.
 - `sound.js` – synthesised music and effects.
 - `main.js`, `index.html` – controls, screens, main loop.

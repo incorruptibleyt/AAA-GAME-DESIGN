@@ -25,7 +25,7 @@ const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const world = createWorld(renderer), sound = createSound();
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .55, .55, .82);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .5, .55, .95);
 composer.addPass(new RenderPass(world.scene, world.camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
 
 const dpr = devicePixelRatio || 1, LEVELS = [{ s: Math.min(dpr, 1.8), glow: true, shadow: true }, { s: Math.min(dpr, 1.35), glow: true, shadow: true }, { s: Math.min(dpr, 1), glow: true, shadow: false }, { s: Math.min(dpr, 1), glow: false, shadow: false }, { s: .75, glow: false, shadow: false }];
