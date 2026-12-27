@@ -168,7 +168,7 @@ func clear(p: Vector3) -> Vector3:
 				d = (d if d.length() > 0.01 else Vector2(0, 1)).normalized() * 0.62
 				p.x = c.x + d.x
 				p.z = c.z + d.y
-		for b: Array in SOLID:
+		for b: Array in SOLID + room.stands():
 			var dx: float = p.x - b[0]
 			var dz: float = p.z - b[1]
 			var ox: float = b[2] + BODY - absf(dx)
@@ -215,11 +215,19 @@ func _list_spots() -> void:
 	_spots.heroes.sign = Vector3(1.8, BoneTavern.SIGN_Y, -4.55)
 	add.call("modes", BoneTavern.MODES_IN + Vector3(0, 0.9, 0.1), BoneTavern.MODES_IN + Vector3(-0.15, 0, 1.75), "OTHER WAYS TO PLAY", "READ", 2.6, 0.5)
 	add.call("fire", Vector3(0, 0.5, -4.5), Vector3(-0.4, 0, -1.85), "THE FIRE", "STOKE", 3.1, 0.6)
+	add.call("skull", BoneTavern.SKULL_AT, Vector3(-0.45, 0, -1.9), "THE CARVED SKULL", "ASK", 3.1, 0.3)
 	add.call("cat", Vector3(-0.45, 1.5, -4.25), Vector3(-0.2, 0, -2.45), "THE CAT", "PET", 2.8, 0.42)
 	add.call("keeper", Vector3(-2.5, 1.15, -3.75), Vector3(-2.2, 0, -1.65), "BARKEEP", "TALK", 2.8, 0.5)
 	add.call("tally", BoneTavern.CHALK_AT, Vector3(-3.98, 0, -2.45), "THE TALLY", "RECORDS", 2.9, 0.75)
 	add.call("mirror", Vector3(BoneTavern.HALF_W, 1.15, BoneTavern.MIRROR_Z), Vector3(4.2, 0, BoneTavern.MIRROR_Z), Heroes.hero_name(Heroes.get_hero(str(Game.hero.hero_id))).to_upper(), "MY LOOK", 2.8, 0.6)
 	add.call("door", Vector3(0, 1.1, BoneTavern.FRONT_IN), Vector3(0, 0, 2.7), "THE WAY OUT", "OPEN", 3.0, 0.75)
+	if room.has_book():
+		add.call("book", BoneTavern.BOOK_IN + Vector3(0, 0.95, 0), BoneTavern.BOOK_IN + _aside(BoneTavern.BOOK_IN), "BOOK OF FORMS", "READ", 2.7, 0.46)
+	if room.has_relic():
+		add.call("relic", BoneTavern.RELIC_IN + Vector3(0, 0.95, 0), BoneTavern.RELIC_IN + _aside(BoneTavern.RELIC_IN), "RELICS", "CHOOSE", 2.7, 0.46)
+	if room.feast != null:
+		var tb := TavernFront.TABLES[2] as Vector3
+		add.call("feast", tb + Vector3(0, 0.95, 0), tb + Vector3(-1.7, 0, 0.2), "BONE FEAST", "JOIN", 2.4, 0.6)
 	for k: String in BoneTavern.TROPHIES:
 		var c := room.plaque_place(k)
 		if c != Vector3.INF:
@@ -231,6 +239,11 @@ func _list_spots() -> void:
 	add.call("feats", BoneTavern.CABINET_AT + Vector3(0, 1.35, 0), Vector3(4.4, 0, -2.1), "FEATS", "LOOK", -1.0, 1.0)
 	for g: Array in room.guest_places():
 		add.call("guest_" + str(g[0]), g[1] + Vector3(0, 0.85, 0), g[1] + _toward(g[1]) * 1.65, Heroes.hero_name(Heroes.get_hero(str(g[0]))).to_upper(), "PLAY AS", 2.5, 0.45)
+
+
+## Before a stand by the way in: the side it is turned to (BoneTavern._stand_in).
+func _aside(at: Vector3) -> Vector3:
+	return (Vector3(0, 0, 4.0) - at).normalized() * 1.95
 
 
 ## From a seat toward the room's open middle.

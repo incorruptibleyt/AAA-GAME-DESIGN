@@ -34,7 +34,9 @@ func build(t: BoneTavern) -> void:
 	_banners()
 	_bunting()
 	_turn_spit()
-	if not BoneTavern.walk_in:   # (there you walk where the long one stands)
+	if BoneTavern.walk_in:   # (there you walk where the long one stands)
+		_walk_tables()
+	else:
 		_side_tables()
 		_long_table()
 
@@ -226,6 +228,17 @@ func _side_tables() -> void:
 	_put(self, "FCheese", Vector3(-3.95, BoneTavern.BAR_TOP, -3.12), 0.95, 2.4)
 	for s: float in [-1.0, 1.0]:
 		_put(self, "FKegs", Vector3(s * 5.2, 0, 2.6), 1.1, -s * 0.7)
+
+
+## The tables of the room walked in, each laid with something else round its candles.
+func _walk_tables() -> void:
+	var food := ["FCake", "FCheese", "FRoast"]
+	for i in TavernFront.TABLES.size():
+		var p: Vector3 = TavernFront.TABLES[i]
+		_put(self, food[i], p + Vector3(-0.24, 0.83, -0.08), 0.9, 0.5 + i)
+		_put(self, "FPlate", p + Vector3(0.12, 0.83, 0.26), 0.9, i)
+		_put(self, "FGoblet", p + Vector3(0.46, 0.83, 0.24), 1.0, i)
+	_put(self, "FBread", Vector3(-3.95, BoneTavern.BAR_TOP, -3.12), 0.95, 0.4)
 
 
 func _process(delta: float) -> void:

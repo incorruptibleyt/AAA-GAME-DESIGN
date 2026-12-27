@@ -223,7 +223,7 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 	_laid = TavernFeast.due()
 	_font = load("res://fonts/LilitaOne-Regular.ttf") as Font
 	_medals = Weekly.mugs(cfg)
-	_has_book = not walk_in and FinalForms.book_out(cfg)
+	_has_book = FinalForms.book_out(cfg)
 	_floor_and_walls()
 	_hearth(Vector3(0, 0, BACK))
 	_wood_door("armory")
@@ -252,10 +252,12 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 	_alive()
 	if walk_in:
 		_set_hole(CRYPT_IN, CRYPT_IN_SIZE)
-	elif _has_book:
+	if _has_book:
 		_make_book(FinalForms.found(cfg), FinalForms.has_news(cfg))
-	if not walk_in and Relics.won(cfg) > 0:
+	if Relics.won(cfg) > 0:
 		_make_relic(cfg)
+	if walk_in:
+		_stand_in()
 
 
 ## The room is a few hundred boxes, beams and rings; drawn one by one they cost a cheap phone
@@ -1168,9 +1170,10 @@ func _table(at: Vector3, stools := [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, -0.
 		for k in 3:
 			var a := TAU * k / 3.0
 			_box(Vector3(0.05, 0.46, 0.05), at + s + Vector3(cos(a) * 0.13, 0.23, sin(a) * 0.13), beam)
-	if _laid:
+	if _laid and not walk_in:
 		return   # (TavernFeast lays it)
-	_mug(at + Vector3(-0.25, 0.83, 0.1))
+	if not _laid:
+		_mug(at + Vector3(-0.25, 0.83, 0.1))
 	_prop("candle_triple", at + Vector3(0.25, 0.83, -0.05), 0.24)
 
 
@@ -3739,6 +3742,43 @@ func relic_at(cam: Camera3D, pos: Vector2) -> bool:
 	var b := cam.unproject_position(_relic.to_global(Vector3(0, RELIC_HIGH, -0.2)))
 	var half := maxf(cam.unproject_position(_relic.global_position + cam.global_transform.basis.x * RELIC_WIDE * 0.5 * _relic_k).distance_to(cam.unproject_position(_relic.global_position)), 24.0)
 	return Rect2(minf(a.x, b.x) - half, b.y, absf(a.x - b.x) + half * 2.0, a.y - b.y).grow(5.0).has_point(pos)
+
+
+## Dec 26 2026 (Jesse: "Why are forms and relics in the walkaround mode"): both stood only in the
+## still picture, and nothing else opens their screens. In the room walked in they stand one each
+## side of the way in, turned to whoever comes through the door.
+const BOOK_IN := Vector3(-1.64, 0, 1.75)
+const RELIC_IN := Vector3(1.5, 0, 1.65)
+const STAND_K := 0.86   # (seen from two steps away, not across the room)
+
+func _stand_in() -> void:
+	for s: Array in [[_book, BOOK_IN], [_relic, RELIC_IN]]:
+		var n: Node3D = s[0]
+		if n == null:
+			continue
+		var to: Vector3 = Vector3(0, 0, 4.0) - (s[1] as Vector3)
+		n.position = s[1]
+		n.scale = Vector3.ONE * STAND_K
+		n.rotation.y = atan2(to.x, to.z) * 0.85
+		n.visible = true
+
+
+## The two of them, for whoever walks round them: [x, z, half width, half depth].
+func stands() -> Array:
+	var out := []
+	if walk_in and _book != null:
+		out.append([BOOK_IN.x, BOOK_IN.z, 0.44, 0.4])
+	if walk_in and _relic != null:
+		out.append([RELIC_IN.x, RELIC_IN.z, 0.4, 0.4])
+	return out
+
+
+func has_book() -> bool:
+	return _book != null
+
+
+func has_relic() -> bool:
+	return _relic != null
 
 
 ## How high the hop back over the main sign goes (0 with no sign in the way).

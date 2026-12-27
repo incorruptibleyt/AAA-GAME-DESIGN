@@ -120,7 +120,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20ze"
+const BUILD := "2026-12-20zf"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2531,6 +2531,15 @@ func _walk_use(id: String) -> void:
 		"tally":
 			Sfx.play("click")
 			_open_records()
+		"skull":
+			_tavern.poke("skull")
+			hud.title_note(_skull_line(), 6.0)
+		"book":
+			_open_form_book()
+		"relic":
+			_open_relics()
+		"feast":
+			_open_light()
 		"feats":
 			hud.title_note("One prize for every Feat you win. Tap one.", 3.5)
 		"keeper":
@@ -2639,7 +2648,10 @@ func _walk_arrive(fresh: Array, from_crypt: bool) -> void:
 		return
 	hud.walk_clear_top(0.6 if from_crypt else 2.4)
 	await w.come_in(from_crypt)
-	if not _walk_same(w) or state != State.TITLE or fresh.is_empty() or hud.covers_world():
+	if not _walk_same(w) or state != State.TITLE or hud.covers_world():
+		return
+	if fresh.is_empty():
+		_walk_stands_note()
 		return
 	hud.walk_clear_top(0.0)   # (the note takes the logo's place)
 	var k := str(fresh[0])
@@ -2655,6 +2667,23 @@ func _walk_arrive(fresh: Array, from_crypt: bool) -> void:
 			Sfx.play("slam", 0.9)
 			Sfx.play("upgrade", 0.8)
 			_room_note("NEW TROPHY! " + _plaque_note(k), 5.0)
+
+
+## The Book of Forms and the relics stand at the sides of the way in, outside a tall screen's
+## view: told once each, and again when something new waits there.
+func _walk_stands_note() -> void:
+	var cfg := _load_save()
+	var here := (1 if _tavern.has_book() else 0) + (2 if _tavern.has_relic() else 0)
+	var told := int(cfg.get_value(BoneTavern.SECTION, "stands_told", 0))
+	if here & ~told:
+		cfg.set_value(BoneTavern.SECTION, "stands_told", here | told)
+		write_save(cfg)
+		hud.title_note(["", "The Book of Forms stands on your left.", "Your relics are on your right.",
+				"The Book of Forms stands on your left, your relics on your right."][here], 5.0)
+	elif _tavern.has_book() and FinalForms.has_news(cfg):
+		hud.title_note("The Book of Forms has a new page. It stands on your left.", 4.0)
+	elif _tavern.has_relic() and Relics.has_news(cfg):
+		hud.title_note("A new relic waits on the stand on your right.", 4.0)
 
 
 ## A new player's first visits: where PLAY went (an arrow bobs over its sign too).
