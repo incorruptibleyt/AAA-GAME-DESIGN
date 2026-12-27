@@ -20,6 +20,9 @@ const keep = () => store.set('save', save);
 const opt = { sound: store.get('sound', true) !== false, music: true, buzz: true, buttons: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, graphics: 'auto', ...store.get('options', {}) };
 let taught = !!store.get('taught', false); const seen = { ...store.get('seen', {}) };
 
+// Signs and racing numbers are painted once, so wait briefly for the lettering to arrive.
+try { await Promise.race([Promise.all(['800 46px Oxanium', 'italic 800 46px Oxanium'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]); } catch { /* system lettering will do */ }
+
 /* ---------- renderer ---------- */
 const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -52,6 +55,7 @@ const tuner = {
 let keyed = false; addEventListener('keydown', () => { keyed = true; }, true); addEventListener('pointerdown', () => { keyed = false; sound.wake(); }, true);
 let state = 'menu', run = idle(), hold = 0, counting = 0, today = null, lastLow = -9, told = [];
 function idle() { const r = new Run({ seed: 1 }); r.items = []; r.next = 1e9; return r; }     // empty road behind the menus
+let shut = 0; addEventListener('click', e => { if (state === 'over' && performance.now() < shut && e.isTrusted) { e.stopPropagation(); e.preventDefault(); } }, true);
 const SCREENS = { menu: 'menu', race: 'hud', pause: 'rest', over: 'end', cell: 'cellview', garage: 'garage', options: 'options' };
 function go(s) {
   state = s; for (const k in SCREENS) $(SCREENS[k]).hidden = k !== s;
@@ -74,12 +78,13 @@ function results() {
   $('fBestName').textContent = r.daily ? 'Today’s best' : 'Best score'; $('fBest').textContent = fmt(r.daily ? save.daily.best : save.best);
   $('extra').innerHTML = r.done.map(m => `<li class="done"><span>Mission done: ${m.text}</span><b>+${m.reward}</b></li>`).join('') + (r.first ? `<li class="done"><span>First daily course today</span><b>+${P.DAILY_BONUS}</b></li>` : '');
   const next = Object.keys(P.SHIPS).find(k => !save.ships.includes(k)); $('fact').textContent = !next ? `${fmt(save.sparks)} sparks saved.` : save.sparks >= P.SHIPS[next].cost ? `You can unlock ${P.SHIPS[next].name} in the garage.` : `${fmt(save.sparks)} of ${fmt(P.SHIPS[next].cost)} sparks for ${P.SHIPS[next].name}.`;
-  go('over');
+  go('over'); shut = performance.now() + 600;      // a last tap to boost must not press a button
 }
 const pause = () => { if (state === 'race' && !run.over) { counting = 0; $('count').hidden = true; missions($('live'), run); go('pause'); } };
 const resume = () => { sound.start(); counting = 1.8; go('race'); canvas.focus({ preventScroll: true }); };
 
-$('race').onclick = () => race(); $('daily').onclick = () => race(P.dayKey()); $('again').onclick = () => race(today && P.dayKey()); $('pause').onclick = pause; $('resume').onclick = resume;
+$('race').onclick = () => race(); $('daily').onclick = () => race(P.dayKey()); $('again').onclick = () => race(today && P.dayKey()); $('pause').onpointerdown = e => { e.preventDefault(); pause(); }; $('pause').onclick = pause;   // at first touch: browsers can swallow a tap that follows a fast swipe
+ $('resume').onclick = resume;
 for (const id of ['quit', 'home', 'back', 'leave']) $(id).onclick = () => { sound.play('tap'); go('menu'); };
 $('toOptions').onclick = () => { sound.start(); sound.play('tap'); options(); go('options'); }; $('shut').onclick = () => { sound.play('tap'); go('menu'); };
 for (const id of ['toGarage', 'endGarage']) $(id).onclick = () => { sound.start(); sound.play('tap'); peek = save.ship; go('garage'); };
@@ -136,7 +141,7 @@ canvas.addEventListener('webglcontextlost', pause);
 /* ---------- controls ---------- */
 // Every finger is followed on its own, so a resting thumb never blocks the other one.
 const SWIPE = 26, TAP = 14, grabs = new Map(), live = () => state === 'race' && !counting;
-canvas.onpointerdown = e => { try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ } grabs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now(), used: false }); };
+canvas.onpointerdown = e => { try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ } grabs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp, used: false }); };
 canvas.onpointermove = e => {
   const g = grabs.get(e.pointerId); if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
   if (state === 'cell') { world.view.yaw -= dx * .009; world.view.pitch = Math.min(1.2, Math.max(-.7, world.view.pitch + dy * .007)); g.x = e.clientX; g.y = e.clientY; return; }
@@ -145,7 +150,7 @@ canvas.onpointermove = e => {
   if (Math.abs(dx) > SWIPE * (g.used ? 1.7 : 1) && Math.abs(dx) > Math.abs(dy)) { run.steer(Math.sign(dx)); g.used = true; g.x = e.clientX; g.y = e.clientY; }
   else if (dy < -SWIPE * 1.3 && -dy > Math.abs(dx)) { run.jump(); g.used = true; g.x = e.clientX; g.y = e.clientY; }
 };
-canvas.onpointerup = e => { const g = grabs.get(e.pointerId); grabs.delete(e.pointerId); if (g && live() && !opt.buttons && !g.used && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < TAP && performance.now() - g.at < 350) run.toggleBoost(); };
+canvas.onpointerup = e => { const g = grabs.get(e.pointerId); grabs.delete(e.pointerId); if (g && live() && !opt.buttons && !g.used && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < TAP && e.timeStamp - g.at < 350) run.toggleBoost(); };
 canvas.onpointercancel = e => { grabs.delete(e.pointerId); };
 for (const [id, f] of [['bLeft', () => run.steer(-1)], ['bRight', () => run.steer(1)], ['bBoost', () => run.toggleBoost()], ['bJump', () => run.jump()]]) { $(id).onpointerdown = e => { e.preventDefault(); if (live()) f(); }; $(id).onclick = e => { if (!e.detail && live()) f(); }; }
 addEventListener('keydown', e => {
@@ -209,13 +214,14 @@ function tick(now) {
     for (spare += dt; spare >= 1 / 120; spare -= 1 / 120) run.step(1 / 120);
     const heard = run.events; run.events = []; for (const e of heard) hear(e); hud(dt);
     if (run.over && (hold -= dt) <= 0) results();
-  } else if (state === 'menu' || state === 'options' || state === 'garage') { run.dist = (run.dist + 26 * dt) % 1100; run.time += dt; }
+  } else if (state === 'menu' || state === 'options' || state === 'garage') { run.dist += (state === 'garage' ? 9 : 26) * dt; run.time += dt; }
   if (state !== 'pause' && !counting) world.update(run, dt, state === 'race');
   draw(); if (state === 'race') tuner.add(gap);
 }
-setLevel({ high: 0, low: 3 }[opt.graphics] ?? 0); apply(); world.setShip(save.ship); world.warm(); go('menu'); world.snap();
+setLevel({ high: 0, low: 3 }[opt.graphics] ?? 0); apply(); world.setShip(save.ship); if (glowOn) renderer.setRenderTarget(composer.readBuffer);   // prepare shaders for the way they will be drawn
+world.warm(); renderer.setRenderTarget(null); go('menu'); world.snap();
 document.fonts?.ready.then(() => world.refreshText()); document.fonts?.load?.('800 46px Oxanium').then(() => world.refreshText()).catch(() => {});
 $('load').remove(); renderer.setAnimationLoop(tick);
 
 // For automated checks.
-window.game = { world, setLevel, save, opt, tuner, go, race, results, hud, hear, draw, garage, get level() { return level; }, get run() { return run; }, set run(r) { run = r; }, get state() { return state; }, set peek(k) { peek = k; }, set tab(t) { tab = t; }, hold(v = true) { held = v; }, set taught(v) { taught = v; }, bloom: v => { glowOn = v; } };
+window.game = { world, renderer, setLevel, save, opt, tuner, go, race, results, hud, hear, draw, garage, get level() { return level; }, get run() { return run; }, set run(r) { run = r; }, get state() { return state; }, set peek(k) { peek = k; }, set tab(t) { tab = t; }, hold(v = true) { held = v; }, set taught(v) { taught = v; }, bloom: v => { glowOn = v; } };
