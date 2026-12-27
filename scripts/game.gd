@@ -120,7 +120,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zf"
+const BUILD := "2026-12-20zg"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -2534,6 +2534,11 @@ func _walk_use(id: String) -> void:
 		"skull":
 			_tavern.poke("skull")
 			hud.title_note(_skull_line(), 6.0)
+		"cat":
+			_tavern.poke("cat")
+			_cat_taps += 1
+			if _cat_taps > 1:
+				hud.title_note("The cat bites. The barkeep warned you.", 3.0)
 		"book":
 			_open_form_book()
 		"relic":
@@ -6013,7 +6018,7 @@ func run_report(result: String, was_first := false) -> String:
 		lines.append("Mode: Crypt Race vs %s (bot, %s) | trophies %d | kit %s | t %.1f s | rival at %.2f | surges sent %d got %d | falls %d (rival %d)" % [
 			_race.rival.name, _race.rival.skill, _race.trophies, Race.kit_text(_race.kit), _race.t, _race.them(), _race.sent, _race.got, _race.falls, _race.rival.falls])
 	if daily or not curses.is_empty():
-		lines.append("Mode: %s | %s: %s (Curse Level %d, score x%s)" % ["Daily Crypt #%d %s%s" % [Curses.day_number(_daily_date), _daily_date, " practice" if _daily_practice else (" second try" if _daily_second else "")] if daily else "Normal",
+		lines.append("Mode: %s | %s: %s (Curse Level %d, score x%s)" % ["Daily Crypt #%d %s%s" % [Curses.day_number(_daily_date), _daily_date, " practice" if _daily_practice else (" second try" if _daily_second else "")] if daily else "Normal" if light < 0 else str(LightEvents.get_n(light).get("name", "Event")),
 			"Rules" if daily else "Curses", Curses.names(curses) if curses else "none", Curses.level_of(curses), _mult_text(_score_mult)])
 	if floor_num > Loops.FLOORS or not omens.is_empty():
 		lines.append("Loop %d | Omens: %s" % [Loops.loop_of(floor_num), Loops.names(omens) if omens else "none"])
@@ -6048,6 +6053,8 @@ func run_report(result: String, was_first := false) -> String:
 			arm.append("%s %d" % [u.title, lv])
 	lines.append("Armory: " + (", ".join(arm) if arm else "none"))
 	lines.append("Rooms: " + ", ".join(_rep.get("rooms", [])))
+	if not (_rep.get("feast", []) as Array).is_empty():
+		lines.append("Feast: " + ", ".join(_rep.feast))
 	if not (_rep.get("armor", []) as Array).is_empty():
 		lines.append("Boss armor: " + ", ".join(_rep.armor))   # (Dec 23 2026: how thick, as a share of the boss's health)
 	if int(_rep.get("stuck_n", 0)) > 0:
@@ -8648,6 +8655,13 @@ func _close_beaten(cfg: ConfigFile) -> String:
 		if cfg.has_section_key(CLOSE, k):
 			cfg.erase_section_key(CLOSE, k)
 	return "Revenge! It had %d%% left last time." % was if was > 0 else ""
+
+
+## (Dec 26 2026: a run report said nothing of the feast, so whether the Glutton is a fight at all
+## could only be read from who had hurt the hero)
+func note_feast(what: String) -> void:
+	if not _rep.is_empty():
+		(_rep.get_or_add("feast", []) as Array).append("F%d %s" % [floor_num, what])
 
 
 func note_armor(what: String) -> void:

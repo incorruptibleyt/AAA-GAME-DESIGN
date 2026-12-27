@@ -142,6 +142,7 @@ static func _grow(hero: Hero) -> void:
 	Game.shake(0.35)
 	_hit(hero, hero.global_position, 4.2, 0.8, 15.0)
 	print("[feast] the hero is a giant")
+	Game.note_feast("giant")
 
 
 static func _shrink(hero: Hero) -> void:

@@ -22,7 +22,11 @@ const NEW_AIM := 0.7      # a new player's floor-1 boss, while the floor-1 help 
 # only that: _refit sizes the plates that are left each time one breaks.
 const PACE := 1.0
 const MOST := 4.0         # at most this many whole health bars, as it goes on
-const REFIT := [0.5, 1.75]   # how much thinner or thicker than planned the later plates may get
+# Dec 26 2026: a Warden with Wrecking Moon felled the floor-1 boss in 8 s and a Rogue with Bone Ballista
+# the floor-2 boss in 11 s (their own reports): a Final Form breaks plates by the pair, some of them in the
+# first second, when no refit was made, and 1.75 was too thin for the rest.
+const REFIT := [0.5, 3.0]   # how much thinner or thicker than planned the later plates may get
+const REFIT_SOON := 0.8     # seconds: plates gone quicker than this count as this long
 const LEAST := 0.15       # thinner than this isn't worth putting on
 const REEL := 1.7         # seconds a boss reels when the last plate breaks
 const COINS := 0.5        # of the boss's own coins, for breaking it
@@ -201,9 +205,9 @@ func hit(amount: float, dir: Vector3) -> void:
 ## armor itself, so the fight ends near its AIM however much quicker (or slower) that is than the
 ## first half was. The bar over the boss's health doesn't jump: it counts plates.
 func _refit() -> void:
-	var secs := boss._fight_t - _from
-	if secs < 1.0 or Game.bosses_up() > 1:
+	if Game.bosses_up() > 1:
 		return
+	var secs := maxf(boss._fight_t - _from, REFIT_SOON)
 	var rate := _taken / secs
 	var part := left / full
 	# (what is left of its health goes quicker than the armor did: it reels when the last plate breaks)

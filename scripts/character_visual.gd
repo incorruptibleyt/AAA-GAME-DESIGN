@@ -1195,6 +1195,19 @@ func set_visible_blink(v: bool) -> void:
 		_set_flash(false)
 
 
+## Dec 26 2026: a body that is the last to hold its painted materials let go of them before its
+## meshes, and the engine asked for each of them once more: four "material is null" errors after a
+## boss fell, which used up a session's error reports (Telemetry sends five) before a real one came.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			if mi.get_surface_override_material(i) != null:
+				mi.set_surface_override_material(i, null)
+
+
 # ---------------------------------------------------------------- internals
 
 func _play(action: String, restart := false) -> void:

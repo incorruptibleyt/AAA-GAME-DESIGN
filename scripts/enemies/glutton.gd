@@ -31,10 +31,18 @@ const BURP_TIME := 0.75
 const ENTER_TIME := 1.05
 const FIT := [0.25, 3.0]
 const LASTS := [13.0, 21.0]  # seconds the fight should take (_pace)
-const PACE_AT := [2.5, 5.0, 8.0, 12.0, 17.0, 22.0, 26.0, 30.0, 35.0]   # seconds into it when that is looked at
+const PACE_AT := [1.5, 3.0, 4.5, 6.5, 9.0, 12.0, 17.0, 22.0, 26.0, 30.0, 35.0]   # seconds into it when that is looked at
+# Dec 26 2026: in a five-floor feast run on a real phone he landed nothing at all: a strong hero felled him
+# in about 9 s, and he had spent most of them walking to his meals (one or two attacks a fight, counted
+# with the robot). So he opens with a belly flop, strikes between two meals, and once he has eaten
+# he bounces: a second flop right after the first, at where the hero went.
+const FLOP_REST := 4.2       # seconds between two flops
+const FULL_TIME := 3.8       # seconds after a meal before he looks for the next
+const BOUNCE_AT := 1         # sizes
+const BOUNCE_TIME := 0.38    # crouched before the bounce (and his time in the air comes on top)
 const LEAP := 10.0           # metres his belly flop reaches
-const SPECIAL_MOST := 0.22   # of his health, the most one special takes
-const SECOND_MOST := 0.10    # of his health in one second: blows past it do a third
+const SPECIAL_MOST := 0.16   # of his health, the most one special takes
+const SECOND_MOST := 0.075   # of his health in one second: blows past it do a quarter
 const COLOR := Color(1.0, 0.52, 0.2)
 const GIRTH := 1.0          # how wide he stands, in metres from his middle
 
@@ -42,8 +50,10 @@ var size := 0
 var _mode := Mode.ENTER
 var _t := 0.0
 var _cool := 0.6
-var _full := 0.0             # seconds before he looks for bones again
-var _flop_wait := 3.0
+var _full := 3.4             # seconds before he looks for bones (again): he strikes first
+var _flop_wait := 0.0
+var _bounced := false
+var _landed := 0              # his blows that found the hero
 var _first_health := HEALTH
 var _big := 1.0              # how big he is drawn (it swells after a meal)
 var _swell := 0.0
@@ -81,6 +91,7 @@ func _setup() -> void:
 	_spawn_timer = 0.0
 	visual = PartVisual.new()
 	visual.foe = true
+	visual.soft_flash = true   # (struck nearly every frame: a bosses' glow at his edge. The skeletons' solid white frame made a grey clay statue of him)
 	add_child(visual)
 	_body = build(visual as PartVisual)
 	_add_blob()
@@ -159,7 +170,7 @@ func _pace() -> void:
 	if whole > LASTS[1]:
 		k = clampf(maxf(3.0, LASTS[1] - _fight) / (whole - _fight), 0.4, 1.0)
 	elif whole < LASTS[0]:
-		k = minf(1.6 if _paced == 1 and whole > 6.0 else 2.5, (LASTS[0] - _fight) / maxf(0.5, whole - _fight))
+		k = minf(1.6 if _paced == 1 else 2.5, (LASTS[0] - _fight) / maxf(0.5, whole - _fight))
 	if absf(k - 1.0) < 0.05:
 		return
 	max_health *= k
@@ -228,8 +239,11 @@ func _think(hero: Hero, delta: float) -> void:
 			global_position = _from.lerp(_to, k)
 			(visual as PartVisual).lift.position.y = sin(k * PI) * (1.2 + 1.3 * _air)
 			if _t <= 0.0:
-				_mode = Mode.DOWN
-				_t = DOWN_TIME
+				if size >= BOUNCE_AT and not _bounced and not hero.dead:
+					_flop(hero, true)
+				else:
+					_mode = Mode.DOWN
+					_t = DOWN_TIME
 		Mode.DOWN:
 			stand(delta)
 			if _t <= 0.0:
@@ -356,7 +370,7 @@ func _grow() -> void:
 	max_health += _first_health * MEAL_HEALTH
 	health = minf(max_health, health + _first_health * (MEAL_HEALTH + MEAL_HEAL))
 	_girth()
-	_full = 2.6
+	_full = FULL_TIME
 	Sfx.play("gulp", 0.8, 1.0 - 0.05 * size)
 	Fx.shockwave(global_position, COLOR, 2.2, 0.35)
 	Fx.magic(center(), Color(1.0, 0.7, 0.3), 14)
@@ -441,11 +455,14 @@ func _stabbed(at: Vector3, dir: Vector3, long: float, wide: float) -> void:
 	d.y = 0.0
 	var ahead := d.dot(dir)
 	if ahead > -0.2 and ahead < long + hero.radius * 0.5 and absf(d.cross(dir).y) < wide * 0.5 + hero.radius * 0.5:
+		_landed += 1
 		Game.hit_source = kind_name()
 		hero.take_damage(15.0 + 1.5 * size, dir, 9.0)
 
 
-func _flop(hero: Hero) -> void:
+func _flop(hero: Hero, again := false) -> void:
+	_bounced = again
+	(visual as PartVisual).lift.position.y = 0.0
 	var way := hero.global_position - global_position
 	way.y = 0.0
 	var at := global_position + way.limit_length(LEAP)
@@ -456,10 +473,11 @@ func _flop(hero: Hero) -> void:
 	_to = at
 	_air = AIR_TIME + 0.035 * maxf(0.0, at.distance_to(global_position) - 4.0)
 	_mode = Mode.FLOP
-	_t = FLOP_TIME
-	_flop_wait = 5.5
+	var crouch := BOUNCE_TIME if again else FLOP_TIME
+	_t = crouch
+	_flop_wait = FLOP_REST
 	var r := 2.1 + 0.24 * size
-	track(Telegraph.circle(at, r, FLOP_TIME + _air, _land.bind(at, r, 20.0 + 2.0 * size), 0.5))
+	track(Telegraph.circle(at, r, crouch + _air, _land.bind(at, r, 20.0 + 2.0 * size), 0.5))
 
 
 func _land(at: Vector3, r: float, hurt: float) -> void:
@@ -476,6 +494,7 @@ func _land(at: Vector3, r: float, hurt: float) -> void:
 		var d := hero.global_position - at
 		d.y = 0.0
 		if d.length() < r + hero.radius * 0.5:
+			_landed += 1
 			Game.hit_source = kind_name()
 			hero.take_damage(hurt, d, 13.0)
 
@@ -504,6 +523,7 @@ func _burped(at: Vector3, dir: Vector3, long: float) -> void:
 	var d := hero.global_position - at
 	d.y = 0.0
 	if d.length() < long + hero.radius * 0.5 and (d.length() < 0.6 or absf(d.signed_angle_to(dir, Vector3.UP)) < 0.5 + 0.06):
+		_landed += 1
 		Game.hit_source = kind_name()
 		hero.take_damage(12.0 + 1.5 * size, dir, 15.0)
 
@@ -523,8 +543,10 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		if _fight - _second_at > 1.0:
 			_second_at = _fight
 			_second_took = 0.0
-		if _second_took > max_health * SECOND_MOST:
-			amount /= 3.0
+		# (one huge blow, like Wrecking Moon's, is cut the same way past that line)
+		var room := maxf(0.0, max_health * SECOND_MOST - _second_took)
+		if amount > room:
+			amount = room + (amount - room) / 4.0
 		_second_took += amount
 	var had := health
 	super(amount, direction, push, crit)
@@ -545,6 +567,7 @@ func _on_death() -> void:
 	if is_instance_valid(_meal):
 		_meal.claimed = false
 	super()
+	Game.note_feast("Glutton %.0f s size %d landed %d" % [_fight, size, _landed])
 	Sfx.play("burp", 0.9, 0.62)
 	Fx.shockwave(at, COLOR, 4.5, 0.55)
 	Fx.slam_wave(at, Color(1.0, 0.7, 0.3), 3.6, 0.5)
