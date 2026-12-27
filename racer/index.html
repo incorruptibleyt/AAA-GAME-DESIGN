@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cell Rush</title>
+<meta name="claude:search" content="Playable 3D arcade racer for phone and desktop. Steer a hover ship down a neon night road, dodge barriers, tap to boost through glass walls and grab energy capsules before the power cell runs flat. Aurora sky, glowing city, synth music. Also has a close-up view of the power cell. Endless runner, lane dodger, three.js game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#140a33">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;700;800&display=swap">
+<style>
+:root{--mint:#35ffb0;--hot:#ff3d7f;--orange:#ff7a3c;--ink:#fff;--soft:#cfc4ee;--deep:#140a33;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--deep);color:var(--ink);font:500 16px/1.45 Oxanium,"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+[hidden]{display:none!important}
+#fx{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 55%,transparent 45%,var(--fx,#ff3d7f))}
+.pad{position:fixed;inset:0;pointer-events:none;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.pad button,.pad .card{pointer-events:auto}
+button{font:700 18px/1 Oxanium,"Segoe UI",sans-serif;min-height:52px;padding:0 24px;border:0;color:var(--ink);background:rgba(60,42,120,.78);cursor:pointer;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+button:hover{background:rgba(86,62,160,.9)}button:active{transform:translateY(2px)}
+button.go{background:var(--mint);color:#04231a;font-size:22px;min-height:62px}button.go:hover{background:#7bffcd}
+button[aria-pressed=true]{background:var(--hot);color:#2b0010}
+:focus-visible{outline:3px solid #fff;outline-offset:-5px}canvas:focus-visible{outline:none}
+#hud::before{content:"";position:absolute;inset:0 0 auto;height:230px;z-index:-1;background:linear-gradient(rgba(20,10,51,.72),rgba(20,10,51,0))}#hud .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#score{font:800 clamp(34px,9vw,52px)/1 Oxanium,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 2px 14px #140a33}
+#metres{color:var(--soft);font-size:16px;font-variant-numeric:tabular-nums}
+#times{display:inline-block;margin-left:8px;color:var(--hot);font-weight:800;font-size:22px;vertical-align:top}
+#bars{display:flex;gap:5px;margin-top:10px}
+#bars i{width:38px;height:16px;transform:skewX(-18deg);background:rgba(20,10,51,.75);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);overflow:hidden}
+#bars i b{display:block;height:100%;background:var(--mint);transform-origin:left}
+#bars.boost b{background:var(--hot)}#bars.low b{background:#ffb020}
+.icon{width:52px;padding:0;display:grid;place-items:center}.icon svg{width:22px;height:22px;fill:currentColor}
+#power{margin-top:12px;display:inline-block;padding:7px 12px;background:rgba(20,10,51,.72);font-weight:700}
+#power span{color:var(--soft);font-weight:500;font-size:15px;margin-left:6px}
+#power u{display:block;height:4px;margin-top:6px;background:currentColor;transform-origin:left}
+#hint{position:absolute;left:18px;right:18px;top:27%;text-align:center;font:800 clamp(24px,6.4vw,38px)/1.12 Oxanium,sans-serif;text-shadow:0 2px 18px #140a33,0 0 4px #140a33}
+#pop{position:absolute;left:0;right:0;top:40%;text-align:center;font:800 30px/1 Oxanium,sans-serif;opacity:0;text-shadow:0 2px 14px #140a33}
+.menu{display:flex;flex-direction:column;justify-content:space-between}
+h1{margin:0;font:italic 800 clamp(52px,16vw,104px)/.86 Oxanium,sans-serif;letter-spacing:-.02em;text-shadow:0 4px 30px #140a33}
+.menu::before,.cell::before{content:"";position:absolute;inset:0 0 auto;height:46%;z-index:-1;background:linear-gradient(rgba(20,10,51,.88) 25%,rgba(20,10,51,0))}.menu p{margin:10px 0 0;max-width:24em;color:#e8e0ff;font-size:18px;text-shadow:0 1px 10px #140a33}
+.acts{display:grid;gap:10px;max-width:420px;width:100%}.acts .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts .two button{padding:0 8px;font-size:16px}
+#best{color:var(--mint);font-weight:700}
+.mid{display:grid;place-items:center}.card{width:min(400px,100%);background:rgba(20,10,51,.9);padding:26px 24px;clip-path:polygon(22px 0,100% 0,100% calc(100% - 22px),calc(100% - 22px) 100%,0 100%,0 22px)}
+.card h2{margin:0 0 4px;font:800 30px/1.05 Oxanium,sans-serif}.card .big{font:800 64px/1 Oxanium,sans-serif;color:var(--mint);font-variant-numeric:tabular-nums;margin:8px 0 2px}
+.card dl{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:16px 0 20px}.card dt{color:var(--soft)}.card dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.cell{display:flex;flex-direction:column;justify-content:space-between}.cell h2{margin:0;font:800 34px/1 Oxanium,sans-serif}.cell p{margin:6px 0 0;color:#e8e0ff}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--deep);font-size:20px;text-align:center;padding:24px}
+@media(max-height:520px) and (orientation:landscape){
+.pad{padding-top:12px;padding-bottom:12px}h1{font-size:46px}h1 br{display:none}.menu p{font-size:16px}
+button{min-height:46px}button.go{min-height:50px}
+.card{width:min(640px,100%);padding:18px 22px;display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;align-items:center}.card dl{margin:0;grid-row:2}.card .acts{grid-row:1/3;grid-column:2}.card .big{font-size:50px;margin:2px 0}#rest .card p{margin:0;grid-row:2}
+.menu .acts,.cell .acts{align-self:flex-end;max-width:380px}.menu::before,.cell::before{height:70%}
+#hint{top:34%;font-size:26px}}
+@media(min-width:900px) and (min-height:521px){.menu::before,.cell::before{inset:0 auto 0 0;height:auto;width:56%;background:linear-gradient(90deg,rgba(20,10,51,.85) 20%,rgba(20,10,51,0))}.pad{padding:28px 40px}.menu{justify-content:center;gap:36px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.178.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Race view"></canvas>
+<div id="fx"></div>
+
+<section id="hud" class="pad" hidden>
+  <div class="top">
+    <div><div><span id="score">0</span><span id="times" hidden>×3</span></div><div id="metres">0 m</div><div id="bars" role="img" aria-label="Energy"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+      <div id="power" hidden></div></div>
+    <button id="pause" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
+  </div>
+  <div id="hint" role="status"></div><div id="pop"></div>
+</section>
+
+<section id="menu" class="pad menu" hidden>
+  <div><h1>Cell <br>Rush</h1><p>Dodge, boost and grab capsules before your power cell runs flat. <span id="best"></span></p></div>
+  <div class="acts"><button id="race" class="go">Race</button><div class="two"><button id="inspect">See the power cell</button><button id="sound" aria-pressed="false">Sound on</button></div></div>
+</section>
+
+<section id="rest" class="pad mid" hidden><div class="card"><h2>Paused</h2><p id="keys"></p><div class="acts"><button id="resume" class="go">Resume</button><button id="quit">Quit to menu</button></div></div></section>
+
+<section id="end" class="pad mid" hidden><div class="card"><div><h2 id="verdict">Cell empty</h2><div class="big" id="final">0</div></div><dl><dt>Distance</dt><dd id="fDist"></dd><dt>Sparks</dt><dd id="fSparks"></dd><dt>Glass walls smashed</dt><dd id="fGlass"></dd><dt>Best score</dt><dd id="fBest"></dd></dl><div class="acts"><button id="again" class="go">Race again</button><button id="home">Menu</button></div></div></section>
+
+<section id="cellview" class="pad cell" hidden><div><h2>Power cell</h2><p>Drag to turn it.</p></div><div class="acts"><div class="two"><button id="eject" aria-pressed="false">Eject capsule</button><button id="mode" aria-pressed="false">Boost mode</button></div><button id="back">Back</button></div></section>
+
+<div id="load"><span id="loadText">Charging the cell…</span></div>
+<script>addEventListener("error",()=>{if(!window.game)document.getElementById("loadText").textContent="The game could not load. Check the connection and that WebGL is on, then reload."},true)</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
