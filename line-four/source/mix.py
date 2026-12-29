@@ -3,7 +3,7 @@ from itertools import combinations
 from scipy.signal import butter,sosfilt,fftconvolve,resample_poly
 from kokoro_onnx.tokenizer import Tokenizer
 SR=48000;DUR=102.;N=int(SR*DUR);rng=np.random.default_rng(7)
-T=dict(g1=6.85,g2=11.3,g3=14.3,b1=17.3,g4=18.97,b2=21.74,b3=26.55,g5=29.35,c1=31.62,g6=35.55,c2=37.5,c3=39.0,g7=42.38,c4=44.25,g8=46.6,b4=48.2,c5=50.7,g9=52.62,c6=54.25,m1=58.4,m2=59.9,m3=61.4,m4=63.42,b5=70.3,g10=73.1,b6=77.2,g11=79.95)
+T=dict(g1=6.85,g2=11.3,g3=14.3,b1=17.3,g4=18.97,b2=21.74,b3=26.55,g5=29.35,c1=31.62,g6=35.55,c2=37.5,c3=39.0,g7=42.38,c4=44.25,g8=46.6,b4=48.2,c5=50.7,g9=52.62,c6=54.25,m1=58.4,m2=59.9,m3=61.4,m4=63.42,b5=70.3,g10=72.4,b6=77.2,g11=79.95)
 meta=json.load(open('voice/text.json'));txt={k:v['text'] for k,v in meta.items()};pre={k:v['pre'] for k,v in meta.items()};tok=Tokenizer()
 M={'M':'mbp','F':'fv','A':'ɑaæʌɐ','E':'ɛeəɜɚʔA','I':'iɪjIY','O':'oɔOW','U':'uʊwɹrQ','L':'lθðnd','S':'szʃʒtkɡgŋhɾTʤʧ'}
 vis=lambda p:next((k for k,s in M.items() if p in s),None);Wt=dict(M=.8,F=.9,A=1.5,E=1.1,I=1.1,O=1.5,U=1.0,L=.7,S=.8)
@@ -134,9 +134,9 @@ for t,m,d,v in((57.0,67,.7,72),(57.6,72,.7,76),(58.2,76,1.2,82),(59.3,74,1.5,78)
 for i in range(14):S.n(TIMP,63.7+i*.12,45,.2,26+i*4)
 S.n('dr',65.4,49,2,72)
 # only one of them still has her
-for t,m,d,v in((74.4,67,1,50),(75.15,72,1,54),(75.9,76,2,58),(77.0,74,2.4,50),(79.0,71,1,46),(79.8,72,2,50)):S.n(PNO,t,m,d+.8,v)
-for t,ch in((74.4,(48,55,64)),(75.9,(45,52,60)),(77.0,(41,53,60)),(79.0,(43,53,59))):[S.n(PNO,t+i*.07,m,2.4,36) for i,m in enumerate(ch)]
-S.swell(STR,74.5,79,0,60);[S.n(STR,t,m,2,44) for t,ch in((75.9,(57,60,64)),(77.6,(57,60,65)),(79.2,(55,59,65))) for m in ch]
+for t,m,d,v in((74.88,67,1,50),(75.15,72,1,54),(75.9,76,2,58),(77.0,74,2.4,50),(79.0,71,1,46),(79.8,72,2,50)):S.n(PNO,t,m,d+.8,v)
+for t,ch in((74.88,(48,55,64)),(75.9,(45,52,60)),(77.0,(41,53,60)),(79.0,(43,53,59))):[S.n(PNO,t+i*.07,m,2.4,36) for i,m in enumerate(ch)]
+S.swell(STR,74.9,79,0,60);[S.n(STR,t,m,2,44) for t,ch in((75.9,(57,60,64)),(77.6,(57,60,65)),(79.2,(55,59,65))) for m in ch]
 F=Cue();leadF=[(q,m,d,v+10) for q,m,d,v in leadA if q<8]+[(8,69,.6,84),(8.66,72,.6,88),(9.5,76,1.2,94),(10.66,74,1.3,88),(12,79,1.4,98),(13.5,76,.5,86),(14,74,1.6,88)]
 combo(F,82.2,4,leadF,1.0,full=True);e=82.2+16*b
 for m in(36,48,55,59,64,67,74,79):F.n(PNO,e,m,5,86);F.n(STR,e,m,3.8,70) if m>50 else None
@@ -153,7 +153,7 @@ rev=lambda x,d,fq,w:x+np.stack([fftconvolve(x[:,k],unit(ir(d,fq)))[:N] for k in(
 # tape stop on the ring
 i=int(24.15*SR);L=int(.42*SR);src=a[i-int(1*SR):i].copy();ph=np.cumsum(np.linspace(1,0,L)**1.3);ph=ph[ph<len(src)-2];stop=np.stack([np.interp(ph,np.arange(len(src)),src[:,k]) for k in(0,1)],1)*np.linspace(1,.2,len(ph))[:,None];a[i:]=0;a[i:i+len(stop)]=stop
 w=at((0,0),(7,0),(10.3,1))[:,None];a=lp(a,650)*(1-w)*1.2+a*w;a*=at((5.4,0),(8,.7),(10.6,1),(11.2,.75),(24,.75))[:,None]
-s=rev(s,2.4,4200,.42);s[int(68.62*SR):int(74.2*SR)]*=at((0,1),(68.62,1),(68.72,0),(74.1,0),(74.2,1))[int(68.62*SR):int(74.2*SR),None]
+s=rev(s,2.4,4200,.42);s[int(68.62*SR):int(74.88*SR)]*=at((0,1),(68.62,1),(68.72,0),(74.78,0),(74.88,1))[int(68.62*SR):int(74.88*SR),None]
 s*=at((0,1),(46.2,1),(46.4,.12),(49.2,.12),(49.5,1))[:,None]
 f=rev(f,1.1,5200,.24);e2=rev(e2,2.2,4000,.4)
 norm=lambda x,l:x/np.percentile(np.abs(x[np.abs(x).max(1)>1e-4]),99)*l
