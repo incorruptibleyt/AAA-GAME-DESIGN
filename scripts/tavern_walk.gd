@@ -348,6 +348,9 @@ func _list_spots() -> void:
 		var verb: String = {"continue": "GO DOWN", "play": "GO DOWN" if main else ("NEW RUN" if str(p.look) != "armed" else "ABANDON?"), "quick": "QUICK RUN", "start": "CHANGE", "pass": "LOOK"}.get(id, "USE")
 		var title: String = {"continue": "CONTINUE", "play": "THE CRYPT" if main else "START OVER", "quick": "2 MINUTES", "start": "STARTING FLOOR", "pass": "CRYPT PASS"}.get(id, "")
 		add.call(id, at if not main else BoneTavern.CRYPT_IN + Vector3(0, 0.2, -0.3), foot + Vector3(sin(room.sign_turn(id)), 0, cos(room.sign_turn(id))) * 1.7 if not main else BoneTavern.CRYPT_IN + Vector3(0.1, 0, 1.75), title, verb, 2.6 if main else 2.3, 0.7 if main else 0.34)
+	if room.hard_open:
+		var lamp: Vector3 = room.lamp_place()
+		add.call("hard", lamp + Vector3(0, 0.42, 0), lamp + Vector3(1.0, -lamp.y, 1.45), "HARD MODE: %s" % ("ON" if room.hard_on else "OFF"), "TURN OFF" if room.hard_on else "TURN ON", 2.4, 0.42)
 	add.call("armory", Vector3(-1.8, 1.15, -4.9), Vector3(-1.62, 0, -2.2), "ARMORY", "GO IN", 3.2, 0.62)
 	add.call("heroes", Vector3(1.8, 1.15, -4.9), Vector3(1.95, 0, -2.4), "HEROES", "GO IN", 3.1, 0.62)
 	# (their hanging signs take a tap too: they are what is seen of a door from across the room)

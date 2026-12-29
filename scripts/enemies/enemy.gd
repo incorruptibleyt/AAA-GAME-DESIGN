@@ -216,7 +216,7 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 	# the floor 20 King took 18 minutes). The tutorial's King has 50% (version 169, was 70%).
 	# (Game.strength_floor(): floor 3's strength in the Free Dive's floor 6, version 280.)
 	var boss_scale := minf(2.2, 1.0 + 0.3 * (Game.strength_floor() - 1)) * (0.5 if Game.first_run else 1.0)
-	e.init_health(e.max_health * Game.health_scale() * (boss_scale if e.is_boss else 1.0))
+	e.init_health(e.max_health * Game.health_scale() * (boss_scale if e.is_boss else (1.0 if kind == "J" else 1.0 + Game.wake(Game.Wakes.TOUGH))))
 	e.move_speed *= Game.speed_scale()
 	e._bar = HealthBar.attach(e)
 	Fx.dust(pos, 18)
@@ -3313,6 +3313,8 @@ func _boss_windup(delta: float) -> void:
 func take_damage(amount: float, direction: Vector3, push: float, crit := false) -> void:
 	if not can_be_hit():
 		return
+	if not is_boss and not special_hit:
+		push *= 1.0 - Game.wake(Game.Wakes.HEAVY)
 	if _ward_hits > 0 and amount < Actor.KILL:
 		# Version 546 (review of 539, fix 4, "the Meteor's payoff was BLOCKED"): a special goes
 		# through the bubble: it shatters with its own burst and the blow lands.
@@ -3499,7 +3501,7 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		# boss from up close stops time for two frames too, at most about three times a second)
 		_pause_ms = Time.get_ticks_msec()
 		Game.hit_stop(0.05)
-	if not dead and not is_boss and (amount >= max_health * 0.25 or special_hit):
+	if not dead and not is_boss and (amount >= max_health * (0.25 + Game.wake(Game.Wakes.STEADY)) or special_hit):
 		# (v612, review of 609 fix 1: "the pack survives the special and keeps hitting her": a
 		# special's blow staggers whatever it doesn't kill, so it is seen to land)
 		_flinch_left = maxf(_flinch_left, FLINCH_TIME * (2.5 if special_hit else 1.0))

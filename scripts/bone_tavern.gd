@@ -857,7 +857,8 @@ func _trapdoor() -> void:
 	# room"; "a shallow brick box, no stairs") all sculpted: a rim of old flagstones, worn steps
 	# going down from the right into the crypt's cold light, seen from their side so that they
 	# read as stairs, and the lid thrown back on its hinges with a lantern stood on it
-	_loose(_crypt, "stairs", "stairs", _sheet("stairs", false))
+	_stairs_mat = _sheet("stairs", false)
+	_loose(_crypt, "stairs", "stairs", _stairs_mat)
 	var own := _sheet("play", true, 0.34)
 	_loose(_crypt, "play", "rim", own)
 	var lid := Vector3(-w * 0.5 - 0.1, 0.02, 0)
@@ -879,6 +880,8 @@ func _trapdoor() -> void:
 		disc.rotation.x = g[2]
 		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_crypt.add_child(disc)
+		_lamp_glow.append(dm)
+	_lamp_at = lamp
 	_crypt_light = OmniLight3D.new()
 	_crypt_light.light_color = Color(0.25, 0.85, 0.9)
 	_crypt_light.light_energy = 1.0   # (19zt: 2.4 over 3.4 m turned the oak signs olive)
@@ -893,6 +896,7 @@ func _trapdoor() -> void:
 	var gm := U.unlit(Color(0.25, 0.9, 0.95, 0.5), U.soft_circle()).duplicate() as StandardMaterial3D
 	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glow.material_override = gm
+	_hole_glow = gm
 	glow.position = Vector3(-w * 0.28, -0.42, -0.05)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_crypt.add_child(glow)
@@ -917,6 +921,65 @@ func _trapdoor() -> void:
 	motes.color = Color(0.45, 1.0, 1.0, 0.9)
 	motes.position = Vector3(0, -0.2, 0)
 	_crypt.add_child(motes)
+	_hole_motes = motes
+
+
+## Dec 29 2026 (thirty new players: "a free hard mode after the first win"): the lantern on the
+## trapdoor's lid is Heroic's switch, once the floor 2 boss has fallen. Lit red, the way down
+## glows like a furnace: the crypt rages from the first room.
+var _lamp_at := Vector3.ZERO
+var _lamp_glow: Array[StandardMaterial3D] = []
+var _hole_glow: StandardMaterial3D
+var _stairs_mat: StandardMaterial3D
+var _hole_motes: CPUParticles3D
+var _hard_words: Node3D
+var _hard_state: Label3D
+var _hard_tag: Label3D
+var hard_open := false
+var hard_on := false
+
+func set_hard(open: bool, on: bool, news := false) -> void:
+	if _crypt == null or (open == hard_open and on == hard_on and (_hard_tag == null or _hard_tag.visible == news)):
+		return
+	hard_open = open
+	hard_on = on
+	if open and _hard_words == null:
+		_hard_words = Node3D.new()
+		# (from the title's high view the words lie before the lantern; walked up to, they hang over it)
+		_hard_words.position = _lamp_at + (Vector3(0, 0.56, 0) if walk_in else Vector3(0.04, 0.0, 0.34))
+		_crypt.add_child(_hard_words)
+		var l := _book_words(64, 0.0034, Vector3(0, 0.13, 0), Color(1.0, 0.97, 0.88), _hard_words)
+		l.text = "HARD"
+		_hard_state = _book_words(64, 0.0030, Vector3(0, -0.02, 0), Color.WHITE, _hard_words)
+		_hard_tag = _tag_label()
+		_hard_tag.text = "NEW!"
+		_hard_tag.position = Vector3(0, 0.32 if walk_in else 0.62, 0)
+		_hard_words.add_child(_hard_tag)
+		_unstretch()
+	if _hard_words != null:
+		_hard_words.visible = open
+		_hard_state.text = "ON" if on else "OFF"
+		_hard_state.modulate = Color(1.0, 0.42, 0.25) if on else Color(1.0, 0.82, 0.35)
+		_hard_tag.visible = news
+	var red := open and on
+	for i in _lamp_glow.size():
+		var a: float = [0.42, 0.3][i]
+		_lamp_glow[i].albedo_color = Color(1.0, 0.16, 0.08, minf(1.0, a * 2.0)) if red else Color(1.0, 0.62, 0.24, a)
+	_stairs_mat.albedo_color = Color(1.9, 0.62, 0.36) if red else Color.WHITE
+	_crypt_light.light_color = Color(1.0, 0.28, 0.12) if red else Color(0.25, 0.85, 0.9)
+	_hole_glow.albedo_color = Color(1.0, 0.3, 0.1, 0.62) if red else Color(0.25, 0.9, 0.95, 0.5)
+	_hole_motes.color = Color(1.0, 0.5, 0.22, 0.9) if red else Color(0.45, 1.0, 1.0, 0.9)
+
+
+## (the trapdoor is stretched to its gap on the screen; the words on it are not)
+func _unstretch() -> void:
+	if _hard_words != null:
+		_hard_words.scale = Vector3(1.0 / _crypt.scale.x, 1.0, 1.0 / _crypt.scale.z) * (0.62 if walk_in else 1.0)
+
+
+## Where the lantern stands in the room.
+func lamp_place() -> Vector3:
+	return _crypt.transform * _lamp_at
 
 
 ## The floor: four boards round the trapdoor's hole, moved when the hole moves.
@@ -939,6 +1002,7 @@ func _set_hole(at: Vector3, size := Vector2(HOLE_W, HOLE_D)) -> void:
 	_hole_size = size
 	_crypt.position = at
 	_crypt.scale = Vector3(size.x / HOLE_W, 1.0, size.y / HOLE_D)
+	_unstretch()
 	var hw := size.x * 0.5
 	var hd := size.y * 0.5
 	var zc := (FRONT + BACK) * 0.5
@@ -1620,7 +1684,7 @@ func _process(delta: float) -> void:
 		(_sign_mats.main as StandardMaterial3D).emission_energy_multiplier = SIGN_OWN.main + 0.16 * (0.5 + 0.5 * sin(_t * 3.0))
 	if _lamp_mat:
 		var lk := 0.94 + 0.05 * sin(_t * 8.3) + 0.03 * sin(_t * 19.0)
-		_lamp_mat.albedo_color = Color(lk, lk, lk)
+		_lamp_mat.albedo_color = Color(lk * 1.5, lk * 0.42, lk * 0.3) if hard_open and hard_on else Color(lk, lk, lk)
 
 
 # ---------------------------------------------------------------- life (five critics on 19w:

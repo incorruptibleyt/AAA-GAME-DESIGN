@@ -42,6 +42,7 @@ signal resume_pressed
 signal quit_run_pressed
 signal retry_pressed
 signal start_floor_pressed   # version 309: the title's start-floor button
+signal heroic_pressed   # Dec 29 2026: the hard mode's switch on the title's PLAY
 signal quick_pressed   # version 310: the title's QUICK PLAY button
 signal title_world_tapped(pos: Vector2)   # Dec 21 2026: a tap on the Bone Tavern round the title's buttons
 signal title_world_swiped(dir: int)   # a sideways swipe there: -1 the finger went left, 1 right
@@ -173,7 +174,10 @@ var _hp_shown := Vector2i(-1, -1)
 var _hp_fill: Control
 var _hp_label: Label
 var _room_label: Label
+var _wake_flames: Control
 var _heroic_crest: Label   # version 152: a gold HEROIC under the pause button while Heroic is on
+var _title_heroic: Button
+var _title_lamp: Button
 var _title_play_badge: Label   # HEROIC on PLAY while it's switched on
 const BOSS_BADGE_ROOM := 52.0
 ## Version 695 (review of 686, fix 2, critic E: "a one-line boss bar, the name inside it, a
@@ -1479,7 +1483,7 @@ func _build_hud() -> void:
 	_bless_row.visible = false
 	root.add_child(_bless_row)
 
-	_heroic_crest = label("HEROIC", 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_heroic_crest = label("HARD", 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	chunky(_heroic_crest.label_settings)
 	_heroic_crest.label_settings.outline_size = 5
 	_heroic_crest.label_settings.outline_color = Color(0.25, 0.14, 0.0)
@@ -1491,6 +1495,13 @@ func _build_hud() -> void:
 	_heroic_crest.offset_bottom = 94
 	_heroic_crest.visible = false
 	root.add_child(_heroic_crest)
+	_wake_flames = Game.Wakes.Flames.new()   # (Dec 29 2026: how awake the crypt is, crypt_wakes.gd)
+	_wake_flames.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_wake_flames.offset_left = -14 - Game.Wakes.Flames.W * Game.Wakes.MOST
+	_wake_flames.offset_right = -14
+	_wake_flames.offset_top = 72
+	_wake_flames.offset_bottom = 94
+	root.add_child(_wake_flames)
 	_room_label = label("", 24, Color(1, 0.97, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)   # v388: 22 -> 24
 	chunky(_room_label.label_settings)
 	_room_label.label_settings.outline_size = 6
@@ -3506,7 +3517,7 @@ func title_props() -> Array:
 	var add := func(id: String, b: Control, text: String, sub: String, tag: Label) -> void:
 		if b.is_visible_in_tree():
 			out.append({"id": id, "rect": b.get_global_rect(), "text": text, "sub": sub,
-					"tag": tag.text if tag != null and tag.visible else ""})
+					"tag": tag.text.trim_suffix(" MODE") if tag != null and tag.visible and not tag.text.begins_with("NEW: HARD") else ""})   # (that news is the lantern's here)
 	add.call("continue", _title_cont_btn, "CONTINUE", _continue_where.text, null)
 	var floor_line := _title_play_floor.text if _title_play_floor.visible else ""
 	add.call("play", _title_play, _title_play.text, floor_line, _title_play_badge)
@@ -3526,6 +3537,15 @@ func title_props() -> Array:
 				if ": " in t and str(e.sub) == "":   # (19zg: "NEW RUN: FLOOR 3" was a line of small words)
 					e.sub = t.get_slice(": ", 1).capitalize()
 	return out
+
+
+## The hard mode's switch for the tavern's lantern: [open yet, on, not looked at yet].
+var _hard_open := false
+var _hard_on := false
+var _hard_news := false
+
+func title_hard() -> Array:
+	return [tavern_on and _hard_open, _hard_on, _hard_news]
 
 
 ## Where the hero's name stands over the title's signs (the Book of Forms stands beside it), or none.
@@ -3584,6 +3604,17 @@ func _tavern_layout() -> void:
 		if not by_hole:
 			want.move_child(_title_pass_row, 0)
 	_hatch_gap.visible = tavern_on
+	if _title_lamp.get_parent() == null:
+		_hatch_gap.add_child(_title_lamp)
+	_title_lamp.visible = tavern_on and _hard_open and not walking()
+	_title_lamp.anchor_left = 0.5
+	_title_lamp.anchor_right = 0.5
+	_title_lamp.anchor_top = 1.0
+	_title_lamp.anchor_bottom = 1.0
+	_title_lamp.offset_left = -MAIN_SIGN.x * 0.5 - 24.0
+	_title_lamp.offset_right = _title_lamp.offset_left + 112.0
+	_title_lamp.offset_top = -80.0
+	_title_lamp.offset_bottom = 6.0
 	_title_play.clip_text = tavern_on and cont   # (unseen: its long words must not widen NEW RUN's sign)
 	_title_cont_btn.custom_minimum_size = MAIN_SIGN if tavern_on else Vector2(300, 86)
 	var side := (SIDE_SIGN if TextSize.scale <= 1.0 else SIDE_SIGN_BIG) if tavern_on else Vector2(104, 92)
@@ -3939,9 +3970,29 @@ void fragment() {
 	play.custom_minimum_size = Vector2(300, 92)
 	play.pressed.connect(func(): _guarded(play, play_pressed))
 	_title_play = play
-	_title_play_badge = _badge_pill("HEROIC")
+	_title_play_badge = _badge_pill("HARD MODE")
 	_title_play_badge.offset_left = -84
 	play.add_child(_title_play_badge)
+	# Dec 29 2026 (thirty new players: "a free hard mode after the first win"): Heroic was only
+	# in MODES, behind the floor 5 boss. Its switch sits on PLAY itself from the floor 2 boss on.
+	_title_heroic = Game.Wakes.Switch.new()
+	_title_heroic.anchor_left = 1.0
+	_title_heroic.anchor_right = 1.0
+	_title_heroic.anchor_top = 0.5
+	_title_heroic.anchor_bottom = 0.5
+	_title_heroic.offset_left = -Game.Wakes.Switch.SIZE - 10
+	_title_heroic.offset_right = -10
+	_title_heroic.offset_top = -Game.Wakes.Switch.SIZE * 0.5 - 1
+	_title_heroic.offset_bottom = Game.Wakes.Switch.SIZE * 0.5 - 1
+	_title_heroic.visible = false
+	_title_heroic.pressed.connect(func(): heroic_pressed.emit())
+	play.add_child(_title_heroic)
+	# (in the tavern it is the lantern by the trapdoor, and this, unseen, takes its tap)
+	_title_lamp = Button.new()
+	_title_lamp.focus_mode = Control.FOCUS_NONE
+	_title_lamp.modulate.a = 0.0
+	_title_lamp.visible = false
+	_title_lamp.pressed.connect(func(): heroic_pressed.emit())
 	# Version 309: which floor a new run starts on, once floor 3 has been reached (a tap
 	# goes on to the next open floor, then back to floor 1).
 	# Version 623 (12-critic review of 609, fix 4: "cut the buttons to PLAY plus one row"): it
@@ -4271,7 +4322,7 @@ func show_modes(v: bool) -> void:
 		_mode_race_tag.text = "LOCKED"
 	# (v562, review of 552 fix 8: "free and open" here, "No curses on" there: Heroic is one
 	# Curse among the others, said the same way on every screen)
-	_mode_curses_line.text = ("Heroic is a free Curse: stronger skeletons,\n+50% coins. Each Curse adds to your score." if Curses.unlocked("heroic", cfg)
+	_mode_curses_line.text = ("Hard Mode is a free Curse: stronger skeletons,\n+%d%% coins. Each Curse adds to your score." % roundi(Curses.num("heroic", 1)) if Curses.unlocked("heroic", cfg)
 			else "Turn on curses for harder runs, more score\nand rewards for your hero.")
 
 
@@ -8059,6 +8110,7 @@ func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 	_room_at = Vector2i(index, total)
 	var heroic := Game.curses.has("heroic")
 	_heroic_crest.visible = heroic
+	_wake_flames.set_level(0 if heroic else Game.wake_level())
 	_room_col = Color(1.0, 0.86, 0.5) if heroic else Color(1, 0.95, 0.85)
 	_room_label.label_settings.font_color = _room_col
 	if floor_num >= 1:   # (v594, review of 582 fix 6: floor 1 and the Daily said "Room 1/5" with no floor tag; every floor says it now)
@@ -8998,7 +9050,7 @@ func hud_boxes(with_notices := false) -> Array[Rect2]:
 	if _safe == null or not _safe.visible or _safe.modulate.a < 0.05 or _hud_away > 0.5:
 		return out
 	for c: Control in [_hp_fill.get_parent().get_parent() as Control, _coins_box, _shard_box, _bless_row, _room_label, _wave_pips,
-			_timer_label, _pause_button, _heroic_crest, race_bar, _boss_box]:
+			_timer_label, _pause_button, _heroic_crest, _wake_flames, race_bar, _boss_box]:
 		if c == null or not c.is_visible_in_tree() or c.modulate.a < 0.05:
 			continue
 		var r := c.get_global_rect()
@@ -10075,7 +10127,7 @@ func _trim_title_badges() -> void:
 		return
 	var deal := not Store.deal_now().is_empty()
 	var up := _title_armory_badge.text == "UPGRADE"
-	var heroic := _title_play_badge.text == "HEROIC"
+	var heroic := _title_play_badge.text in ["HARD MODE", "NEW: HARD MODE"]
 	# Most important first: Heroic is switched on, a deal that ends, things to collect,
 	# coins that can buy an upgrade, today's coin bonus, then the rest.
 	var order: Array = []
@@ -10670,8 +10722,14 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 		_title_spacer.visible = false
 	if start_line != "" and _title_continue.visible and Game.chosen_start(tcfg) > 1:
 		_title_play.text = "NEW RUN: FLOOR %d" % Game.chosen_start(tcfg)
-	_title_play_badge.text = "HEROIC" if heroic else "+%d%% COINS" % roundi(Game.DAY_BONUS * 100)
-	_tb(_title_play_badge, heroic or day_tag)
+	var heroic_new := v and not locked and Game.heroic_new()
+	_title_heroic.visible = v and not locked and Curses.unlocked("heroic", tcfg) and _title_play.text.length() <= 8
+	_title_heroic.lit = heroic
+	_hard_open = v and not locked and Curses.unlocked("heroic", tcfg)
+	_hard_on = heroic
+	_hard_news = heroic_new
+	_title_play_badge.text = "HARD MODE" if heroic else ("NEW: HARD MODE" if heroic_new and _title_heroic.visible and not tavern_on else "+%d%% COINS" % roundi(Game.DAY_BONUS * 100))
+	_tb(_title_play_badge, heroic or day_tag or (heroic_new and not tavern_on))
 	_trim_title_badges()
 	_title_play.add_theme_font_size_override("font_size", (26 if _title_play.text.length() > 8 else 32) if _title_continue.visible else (32 if show_start else 38))
 	# (round-2 review) with the floor under it, PLAY's word sits a little higher
@@ -10732,12 +10790,11 @@ func _place_title_chip() -> void:
 ## (Archero 2 review fix 3: the free Daily is the day's habit)
 ## (round-2 review fix 3) the Daily has its own tile on the lobby now, so MODES only tells news
 func _modes_news(tcfg: ConfigFile) -> void:
-	var heroic_new := Curses.unlocked("heroic", tcfg) and not bool(tcfg.get_value(Curses.SAVE_SECTION, "heroic_seen", false))
 	var race_new := Race.unlocked(tcfg) and Race.stat(tcfg, "races") == 0
 	var daily_left := Curses.official_open(tcfg) and not _title_daily.visible
 	var chest_left := not _title_daily.visible and WeekChest.reveal_waiting(tcfg)   # (first, as on the tile)
-	_title_modes_badge.text = "CHEST READY" if chest_left else ("DAILY READY" if daily_left else ("HEROIC!" if heroic_new else ("NEW: RACE" if race_new else "DAILY READY")))
-	_tb(_title_modes_badge, heroic_new or race_new or daily_left or chest_left)
+	_title_modes_badge.text = "CHEST READY" if chest_left else ("DAILY READY" if daily_left else ("NEW: RACE" if race_new else "DAILY READY"))
+	_tb(_title_modes_badge, race_new or daily_left or chest_left)   # (Heroic's news is on PLAY, by its switch)
 
 
 ## Bone Tavern (Dec 21 2026): where the trophy wall is on screen (game.gd, each frame; empty

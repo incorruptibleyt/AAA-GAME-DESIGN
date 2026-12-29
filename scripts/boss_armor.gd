@@ -17,6 +17,7 @@ const PLATES := 6
 const AIM: Array[float] = [18.0, 21.0, 24.0, 27.0, 30.0]   # seconds a boss should last, by floor
 const FORM_AIM := 0.85    # a hero in their Final Form (final_forms.gd) should feel it here too
 const NEW_AIM := 0.7      # a new player's floor-1 boss, while the floor-1 help is on
+const NEXT_AIM := 0.85    # and the floor-2 boss right after the tutorial (it fell in 14 s: too easy, 29 of 30)
 # Dec 25 2026: the second half is mostly quicker than the first, by nothing or by 1.8 times (80 robot
 # fights: the chain, burns and specials build up in some and not in others), so this first guess is
 # only that: _refit sizes the plates that are left each time one breaks.
@@ -67,7 +68,7 @@ static func size_for(e: Enemy, secs: float) -> float:
 static func aim() -> float:
 	var secs := AIM[clampi(Game.strength_floor(), 1, AIM.size()) - 1]
 	if Game.newcomer_mult() < 1.0:
-		secs *= NEW_AIM
+		secs *= NEW_AIM if Game.floor_num == 1 else NEXT_AIM
 	if Game.hero.form != null:
 		secs *= FORM_AIM
 	return secs

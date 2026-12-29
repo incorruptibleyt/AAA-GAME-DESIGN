@@ -10,6 +10,7 @@ const MEDIUM_ROOMS := 2
 const HARD_ROOMS := 1
 ## Dec 24 2026 (review of 968, fix 1): those five layouts make four longer rooms (LongFloor).
 const LongFloor := preload("res://scripts/long_floor.gd")
+const Wakes := preload("res://scripts/crypt_wakes.gd")
 const TUTORIAL_ROOMS := 2   # version 169: room 1 move and shoot, room 2 dash, then the boss
 const SAVE_PATH := "user://save.cfg"
 const SAVE_BACKUP := "user://save.cfg.bak"
@@ -120,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zi"
+const BUILD := "2026-12-20zj"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1294,6 +1295,7 @@ func _setup() -> void:
 	hud.title_world_swiped.connect(_tavern_swiped)
 	hud.tavern_corner_pressed.connect(_tavern_look)
 	hud.tavern_rematch_pressed.connect(_tavern_rematch)
+	hud.heroic_pressed.connect(_switch_heroic)
 	hud.quick_pressed.connect(start_quick)   # version 310
 	hud.rush_pressed.connect(start_rush)   # Dec 16 2026: Boss Rush
 	hud.weekly_pressed.connect(start_weekly)   # Dec 16 2026: the Weekly Crypt
@@ -2015,7 +2017,78 @@ func damage_scale() -> float:
 	# deadly through danger instead of long fights.)
 	return (1.0 + 0.35 * (f - 1) + 0.15 * maxi(f - 5, 0) + 0.3 * maxi(f - 15, 0)) * (1.0 + Curses.num("hourglass", 2) / 100.0 if _hourglass_out else 1.0) \
 		* pow(1.0 + Loops.pct("blades"), _omen("blades")) * newcomer_mult() * heroic_mult() \
-		* (1.0 + STAND_SHARP * (_stand_wave - 1) if quick and not weekly else 1.0)
+		* (1.0 + STAND_SHARP * (_stand_wave - 1) if quick and not weekly else 1.0) * (1.0 + (0.0 if _in_boss_room() else wake(Wakes.HARD)))
+	# (Dec 29 2026: a boss is not made harder by it: bosses already cost a new player half their
+	# health, the rooms next to none)
+
+
+## How awake the crypt is in this run (crypt_wakes.gd, Dec 29 2026): 0 asleep to Wakes.MOST.
+var wakes := 0
+var _wake_told := false
+var _wake_news := false   # it woke a step just now, not yet said
+var _room_health := 0.0   # health lost in this room so far
+
+
+## Whether the crypt wakes at all in this run.
+func can_wake() -> bool:
+	return not (first_run or daily or weekly or race or event != "" or bench or _side_run())
+
+
+## What the crypt's step adds on this floor, from one of Wakes' lists.
+func wake(list: Array) -> float:
+	var n := wake_level()
+	return float(list[n]) * Wakes.share(floor_num) if n > 0 else 0.0
+
+
+## Heroic has it raging from the first room on.
+func wake_level() -> int:
+	if not can_wake() or Wakes.share(floor_num) <= 0.0:
+		return 0
+	return Wakes.MOST if curses.has("heroic") else wakes
+
+
+## How many small skeletons may spring at the hero at the same time (skeleton_minion.gd).
+func springs() -> int:
+	if first_run:
+		return 0
+	if hero != null and hero.health < hero.max_health * 0.3:
+		return 1   # (nearly down: one at a time)
+	return int(Wakes.SPRINGS[wake_level() if can_wake() and Wakes.share(floor_num) > 0.0 else 1])
+
+
+## How far it may wake here (not at all for someone who keeps falling on floor 1).
+func _wake_most() -> int:
+	return 0 if floor_num == 1 and _struggling else Wakes.MOST
+
+
+## The first room after the crypt woke a step says so: a banner in place of the room's number
+## (the corner has that) and what it means.
+func _wake_said() -> void:
+	var n := wake_level()
+	hud.banner(Wakes.WORDS[n], Wakes.COLS[n])
+	hud._wake_flames.pop()
+	Sfx.play("roar", 0.35, 0.7)
+	var pct := roundi(100.0 * wake(Wakes.COINS))
+	if not taught("wakes"):
+		mark_taught("wakes")
+		_wake_told = true
+		hud.tip("That was too easy for you, so the crypt stirs: tougher skeletons, but +%d%% coins" % pct, 5.0, 0.8)
+	elif Doors.room_tip(_door) == "":
+		hud.tip(str(Wakes.NOTES[n]) % pct, 3.0, 0.8)
+
+
+## A room (or a boss) is won: the crypt wakes a step, settles a step, or stays as it is.
+func _wake_step() -> void:
+	if not can_wake() or hero == null or curses.has("heroic"):
+		return
+	var was := wakes
+	wakes = Wakes.after(wakes, _room_health / maxf(hero.max_health, 1.0), hero.health / maxf(hero.max_health, 1.0), _wake_most())
+	_wake_news = wakes > was
+	if not _rep.is_empty():
+		(_rep.get_or_add("wakes", []) as Array).append("%d" % wakes)
+	if wakes != was:
+		print("[wakes] F%dR%d lost %d, %d left: %d to %d" % [floor_num, _room_index + 1, roundi(_room_health), roundi(hero.health), was, wakes])
+	_room_health = 0.0
 
 
 ## Heroic (a free curse after the floor 5 boss, version 151): skeletons and bosses have 35%
@@ -2027,7 +2100,7 @@ func heroic_mult() -> float:
 
 ## "  (Heroic +50%)" after the run's coins on the end screens.
 func _heroic_tag() -> String:
-	return "  (Heroic +%d%%)" % roundi(Curses.num("heroic", 1)) if curses.has("heroic") else ""
+	return "  (Hard Mode +%d%%)" % roundi(Curses.num("heroic", 1)) if curses.has("heroic") else ""
 
 
 ## Version 152 (Heroic polish): is Heroic switched on for the next run? (The title's PLAY
@@ -2129,14 +2202,14 @@ func _note_floor_one(cfg: ConfigFile, won: bool) -> void:
 
 
 func speed_scale() -> float:
-	return minf(1.3, 1.0 + 0.05 * (strength_floor() - 1)) * (1.0 + Curses.pct("restless") if curses.has("restless") else 1.0) * (1.0 + Curses.pct("frenzy") if curses.has("frenzy") else 1.0)
+	return minf(1.3, 1.0 + 0.05 * (strength_floor() - 1)) * (1.0 + Curses.pct("restless") if curses.has("restless") else 1.0) * (1.0 + Curses.pct("frenzy") if curses.has("frenzy") else 1.0) * (1.0 + (0.0 if _in_boss_room() else wake(Wakes.QUICK)))
 
 
 ## Daily Crypt rules and Omens that change coins and hearts.
 func coin_mult() -> float:
 	var treasure := 1.0 + Doors.TREASURE_COINS if _door.get("kind", "") == "treasure" else 1.0
 	return (1.0 + Curses.pct("rich") if curses.has("rich") else 1.0) * (1.0 + Curses.pct("heroic", 1) if curses.has("heroic") else 1.0) * pow(1.0 + Loops.pct("gold"), _omen("gold")) * treasure \
-		* (1.0 + Doors.CURSED_COINS if _curse_omen != "" else 1.0) * _wave_worth(LongFloor.COINS)
+		* (1.0 + Doors.CURSED_COINS if _curse_omen != "" else 1.0) * _wave_worth(LongFloor.COINS) * (1.0 + (0.0 if curses.has("heroic") else wake(Wakes.COINS)))   # (Heroic pays its own)
 
 
 ## Hearts heal 20% more per floor, so they keep up with skeletons that hit harder deeper
@@ -2529,6 +2602,8 @@ func _walk_use(id: String) -> void:
 		"continue", "play", "quick", "start", "pass":
 			Sfx.play("click")
 			hud.press_title(id)
+		"hard":
+			_switch_heroic()
 		"armory", "heroes", "modes":
 			hud.title_door(id)
 		"mirror":
@@ -2625,6 +2700,7 @@ func _tavern_update() -> void:
 		_walk.hero = hero
 		if state == State.TITLE:
 			_tavern.stand_props(hud.title_props())
+			_tavern.set_hard.callv(hud.title_hard())
 			_tavern.set_door_tags({"heroes": hud.title_door_tag("heroes"), "armory": hud.title_door_tag("armory"), "modes": hud.title_door_tag("modes")})
 			hud.walk_play_words()
 		_walk.update(get_process_delta_time())
@@ -2640,6 +2716,7 @@ func _tavern_update() -> void:
 		_tavern.turn_bubbles(cam)
 	if cam != null and state == State.TITLE and _view_k <= 0.0 and _tavern_view == "":
 		_tavern.place_props(cam, hud.title_props(), hud.title_hatch())
+		_tavern.set_hard.callv(hud.title_hard())
 		_tavern.place_book(cam, hud.title_name_rect())
 		_tavern.place_relic(cam, hud.title_name_rect())
 		if not _tavern_walking:
@@ -3144,7 +3221,7 @@ func _plaque_note(k: String, cfg: ConfigFile = null) -> String:
 	var i := BoneTavern.TROPHIES.find(k)
 	var out := DoorHall.boss_title(k) + (" · floor %d" % (i + 1) if i >= 0 and i < 10 else " · event")
 	if f & BoneTavern.FLAG_HEROIC:
-		out += " · Heroic"
+		out += " · Hard Mode"
 	var by := str(cfg.get_value(BoneTavern.SECTION, "by_" + k, ""))
 	var timed := false
 	for rematch: bool in [false, true]:
@@ -3301,6 +3378,7 @@ func _tavern_hero_poke() -> void:
 
 ## A boss beaten: its trophy for the tavern (any mode but the race; the tutorial's King too).
 func _boss_trophy() -> void:
+	_wake_step()
 	if race or hero == null:
 		return
 	var cfg := _load_save()
@@ -5630,6 +5708,7 @@ func _start_run() -> void:
 	_best_floor_seen = -1
 	_tutorial_requested = false
 	_after_tutorial = false
+	wakes = 0
 	_gift_names = []
 	var stage_now := unlock_stage()
 	if stage_now < 99 and stage_now > int(_load_save().get_value("taught", "stage_seen", 1)):
@@ -5902,8 +5981,8 @@ func _mode_banner() -> void:
 		hud.tip("%s  ·  one-week event\n%s" % [LightEvents.name_of(light), Curses.names(curses)], 5.0, 1.8)
 	elif not curses.is_empty():
 		var others := curses.filter(func(c): return c != "heroic")
-		hud.tip("%sCURSE LEVEL %d  ·  Score x%s\n%s" % ["HEROIC  ·  " if curses.has("heroic") else "", Curses.level_of(curses), _mult_text(_score_mult),
-			Curses.names(others) if others else "Tougher skeletons, +50% coins"], 4.0, 1.8)
+		hud.tip("%sCURSE LEVEL %d  ·  Score x%s\n%s" % ["HARD MODE  ·  " if curses.has("heroic") else "", Curses.level_of(curses), _mult_text(_score_mult),
+			Curses.names(others) if others else "The crypt rages, +%d%% coins" % roundi(Curses.num("heroic", 1))], 4.0, 1.8)
 	elif rush:
 		hud.tip("BOSS RUSH  ·  %d bosses back to back\n%d blessings to start, one more after each boss!" % [BossRush.last_floor(Store.owned()), BossRush.GIFTS], 4.5, 1.8)
 	elif duel:
@@ -5939,6 +6018,7 @@ func _reset_report() -> void:
 
 func report_damage(amount: float) -> void:
 	if amount > 0.0:
+		_room_health += amount
 		chain_hit()   # (fix 4: a hit costs some of the chain)
 	if _rep.is_empty() or amount <= 0.0:
 		return
@@ -6068,6 +6148,8 @@ func run_report(result: String, was_first := false) -> String:
 		lines.append("Feast: " + ", ".join(_rep.feast))
 	if not (_rep.get("armor", []) as Array).is_empty():
 		lines.append("Boss armor: " + ", ".join(_rep.armor))   # (Dec 23 2026: how thick, as a share of the boss's health)
+	if not (_rep.get("wakes", []) as Array).is_empty():
+		lines.append("Crypt awake: " + " ".join(_rep.wakes))   # (Dec 29 2026: its step after each room, crypt_wakes.gd)
 	if int(_rep.get("stuck_n", 0)) > 0:
 		var more := int(_rep.stuck_n) - (_rep.stuck as Array).size()
 		lines.append("Stuck: %d time%s%s" % [int(_rep.stuck_n), "" if int(_rep.stuck_n) == 1 else "s", " (first %d below)" % STUCK_KEEP if more > 0 else ""])
@@ -6300,6 +6382,7 @@ func _restart() -> void:
 		_back_to_title(true)   # version 280: the Free Dive is used up, so no second one
 		return
 	_after_tutorial = false
+	wakes = 0
 	_gift_names = []
 	_set_state(State.TRANSITION)
 	# Version 164: a tutorial retry starts in the room the player fell in, with the same rooms
@@ -6932,6 +7015,7 @@ func _continue_rush() -> void:
 	first_run = false
 	_tutorial_requested = false
 	_after_tutorial = false
+	wakes = 0
 	_gift_names = []
 	race = false
 	dive = false
@@ -7823,6 +7907,7 @@ func _own_swaps(kinds: Array, theme_kind: String) -> Array:
 func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 	_room_index = index
 	_boss_adds_paid = 0
+	_room_health = 0.0
 	if hud != null:
 		hud.hero_quiet()   # (Dec 17: no bubble carried into a new room)
 	_room_serial += 1
@@ -7923,11 +8008,17 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		if index == 0:
 			_floor_hits = int(_rep.hits)
 	if not _in_boss_room() and not (race and index == 0) and not (quick and not weekly):   # (a race's first room has its 3-2-1)
-		hud.banner("Room %d" % (index + 1) if not Room.is_hall() else "The Feast Hall" if FeastHall.active else "The Long Hall")
+		if _wake_news and wake_level() > 0 and not FeastHall.active:
+			_wake_said()
+		else:
+			hud.banner("Room %d" % (index + 1) if not Room.is_hall() else "The Feast Hall" if FeastHall.active else "The Long Hall")
+	_wake_news = false
 	# A new run (not the tutorial): the hero says something as they step in (version 129).
 	# (Version 211, Tweaks report #3: no "hello" line in room 1 any more. Its speech card sat
 	# right over the first wave; the hero still speaks on the title.)
-	if Doors.room_tip(_door) != "" and _door_tip_left(str(_door.get("kind", ""))):
+	if _wake_told:
+		_wake_told = false   # (the crypt's own news, the first time, has the tip's place)
+	elif Doors.room_tip(_door) != "" and _door_tip_left(str(_door.get("kind", ""))):
 		hud.tip(Doors.room_tip(_door), 3.5, 1.4)
 	_form_as_room_opens()
 	if first_run:
@@ -8161,6 +8252,7 @@ func _checkpoint(next_floor := false, loop_end := false, won := {}) -> void:
 		"plan_seed": _plan_seed,   # (fix 4: this floor's room plans, in their shuffled order)
 		# version 211: the softer floor 2 after the tutorial, and its gifts' banner, survive CONTINUE
 		"after_tutorial": _after_tutorial, "gifts": _gift_names.duplicate(),
+		"wakes": wakes,
 		"relic_counted": _relic_counted,   # (or every CONTINUE would let one run count toward a relic again)
 		# hard-pass fix 3a: saved at a floor's end (nothing in it to play again), not inside one
 		"floor_end": next_floor or loop_end})
@@ -8391,6 +8483,7 @@ func _continue_run() -> void:
 		_rep.healed = float(fc.get("healed", 0.0))
 	_continued_floor = floor_num
 	_after_tutorial = bool(s.get("after_tutorial", false))
+	wakes = clampi(int(s.get("wakes", 0)), 0, Wakes.MOST)
 	_gift_names = (s.get("gifts", []) as Array).duplicate()
 	# The same rooms as before the game was closed. Building new ones would change the rest
 	# of the floor (and of a Daily Crypt) and use up five more rooms each time.
@@ -9422,17 +9515,21 @@ func _wave_spots(count: int, form := "any") -> Array:
 			if room.blocks_shot(p, 0.7) or not room.is_walkable(p, 0.7):
 				continue   # (v507: not in a pit either)
 			var far := p.distance_to(hero.global_position) if hero else 9.0
-			if far < 4.5:
+			if far < 4.5 - wake(Wakes.NEAR):
 				continue
 			if p.z > past or (past != INF and form != "beyond" and far > HALL_REACH):
 				continue   # (never so far off that they are a walk away)
 			spots.append(p)
 	spots.shuffle()
-	if form != "any" and hero:
+	if (form != "any" or wake_level() > 0) and hero:
 		var at := hero.global_position
 		var fit := {}
+		var reach: float = Wakes.REACH[wake_level()]
 		for p: Vector3 in spots:
-			fit[p] = randf() * 1.6 + (p.distance_to(at) if form == "beyond" else LongFloor.suits(form, p, at, Room.HALF_W))
+			var off := p.distance_to(at)
+			fit[p] = randf() * 1.6 + (off if form == "beyond" else (LongFloor.suits(form, p, at, Room.HALF_W) if form != "any" else 0.0))
+			if form != "beyond" and off > reach:
+				fit[p] += 6.0 + off - reach   # (an awake crypt sends them up close by)
 		spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return fit[a] < fit[b])
 	return spots.slice(0, count)
 
@@ -9441,6 +9538,7 @@ const HALL_REACH := 12.0
 
 
 func _room_cleared() -> void:
+	_wake_step()
 	if not _rep.is_empty() and floor_num >= 2:
 		if _run_time - float(_rep.room_start) < 10.0:
 			_feat("rusher")
@@ -10063,6 +10161,8 @@ func _win() -> void:
 	if was_first:
 		Telemetry.step("won")
 		_after_tutorial = true
+		wakes = 1            # (the King is down: the crypt stirs)
+		_wake_news = true
 		# Version 211 (Tweaks report #1): the gifts are given here, before _checkpoint(true)
 		# saves the run, so a player who goes to the title and presses CONTINUE keeps them too.
 		_tutorial_gifts()
@@ -10114,8 +10214,6 @@ func _win() -> void:
 	var news := []
 	if race_new:
 		news.append("CRYPT RACE unlocked! Find it in MODES.")
-	if heroic_new:
-		news.append("Heroic Curse unlocked: +%d%% coins!" % roundi(Curses.num("heroic", 1)))
 	for m: Dictionary in rewards:
 		news.append("New reward: %s!" % m.title)
 	var today := _today_lines().strip_edges()
@@ -10126,6 +10224,8 @@ func _win() -> void:
 	# (v688) What the chest's Bone Drop gave, when it is more than coins, is the biggest news.
 	if str(drop.get("kind", "coins")) != "coins":
 		news.push_front(str(drop.text).replace("\n", " "))
+	if heroic_new:   # (once in a player's life: before the drop, which the chest has shown)
+		news.push_front("HARD MODE unlocked!\nIts switch is right by PLAY.")
 	if not news.is_empty():
 		extra += "\n\n" + str(news[0])
 	# The chest bursts in front of the hero; then the hero's moment before the end screen
@@ -12468,6 +12568,24 @@ func _toggle_curse(id: String) -> void:
 	write_save(cfg)
 	Sfx.play("hurt" if on else "click", 0.6)
 	_show_curses()
+
+
+## The switch on the title's PLAY: the hard mode on or off, and what that means.
+func _switch_heroic() -> void:
+	if state != State.TITLE:
+		return
+	var cfg := _load_save()
+	if not Curses.unlocked("heroic", cfg):
+		return
+	var on := not bool(cfg.get_value(Curses.SAVE_SECTION, "heroic", false))
+	cfg.set_value(Curses.SAVE_SECTION, "heroic", on)
+	cfg.set_value(Curses.SAVE_SECTION, "heroic_seen", true)
+	write_save(cfg)
+	Sfx.play("roar" if on else "click", 0.5)
+	hud.show_title(true, _best_text(), coins)
+	var saved := continue_text() != ""   # (a saved run stays as it was begun)
+	hud.title_note(("%s\n+%d%% coins and more points!" % ["HARD MODE for your next new run:" if saved else "HARD MODE ON: the crypt rages from room 1.",
+			roundi(Curses.num("heroic", 1))]) if on else "Hard mode off: a normal run.", 4.0)
 
 
 ## The Daily Crypt screen: today's theme, hero and rules, and START (or how to get it).

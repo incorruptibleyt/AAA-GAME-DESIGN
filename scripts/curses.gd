@@ -11,7 +11,7 @@ class_name Curses
 ## after it come with the Crypt Pass.
 
 const LIST := [
-	{"id": "heroic", "title": "Heroic", "text": "Skeletons {0}% stronger, +{1}% coins", "n": [35, 50], "short": "Skeletons {0}% stronger, +{1}% coins", "level": 2, "free": true, "unlock_boss": 5},
+	{"id": "heroic", "title": "Hard Mode", "text": "The crypt rages, skeletons {0}% stronger, +{1}% coins", "n": [35, 75], "short": "Skeletons {0}% stronger, +{1}% coins", "level": 2, "free": true, "unlock_boss": 2},
 	{"id": "restless", "title": "Restless Dead", "text": "Skeletons move {0}% faster", "n": [20], "short": "Skeletons {0}% faster", "level": 1, "free": true},
 	{"id": "gilded", "title": "Gilded Horde", "text": "Twice as many elites", "short": "Twice the elites", "level": 1},
 	{"id": "narrow", "title": "Narrow Path", "text": "Pick from two blessings, no rerolls", "short": "Two blessing picks, no rerolls", "level": 1},
