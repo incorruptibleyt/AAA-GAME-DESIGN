@@ -72,6 +72,7 @@ signal button_size_changed(level: int)
 signal darkness_toggled(light: bool)
 signal vibration_toggled(on: bool)
 signal colorblind_toggled(on: bool)
+signal calm_toggled(on: bool)   # (build 982: Calm fights)
 signal text_big_toggled(on: bool)   # (Dec 19 2026: the Text size setting, TextSize)
 signal reports_toggled(on: bool)
 signal dash_flicked(dir: Vector2)
@@ -256,7 +257,7 @@ var _pause_rows: Array[Control] = []
 var _pause_col: VBoxContainer   # (v692: the wide layout below)
 var _pause_card: Control
 var _pause_sc: VBoxContainer
-var _pause_pairs: Array = []    # [music/sounds, shake/flashes, vibration/colour-blind, trio, reports/reminders]
+var _pause_pairs: Array = []    # [music/sounds, shake/flashes, vibration/colour-blind, left hand/buttons, reports/reminders, dark rooms/calm]
 var _pause_wide := false
 var _pause_act: HBoxContainer   # (v692: RESUME and QUIT RUN side by side on a wide phone)
 var _more_button: Button
@@ -357,6 +358,7 @@ var _shake_button: Button
 var _shake_level := 2
 var _flashes_button: Button
 var _flashes_level := 2
+var _calm_button: Button
 var _left_button: Button
 var _left_on := false
 var _size_button: Button
@@ -5115,23 +5117,28 @@ func _build_pause() -> void:
 	_pause_rows.append(vpair)
 	# Version 219 (review 4 fix 32): DASH and the special on the left, bigger fight buttons,
 	# and a lighter Eclipse.
-	_left_button = button("Left hand: Off", 16)
-	_left_button.custom_minimum_size = Vector2(140, 66)
+	# Build 982: two rows of two (it was three small ones), with Calm fights by Dark rooms: a
+	# packed fight steps back by itself (Calm); this keeps it that way all the time.
+	_left_button = button("Left hand: Off", 18)
+	_left_button.custom_minimum_size = Vector2(212, 66)
 	_left_button.pressed.connect(func(): left_hand_toggled.emit(not _left_on))
-	_size_button = button("Buttons: Normal", 16)
-	_size_button.custom_minimum_size = Vector2(140, 66)
+	_size_button = button("Buttons: Normal", 18)
+	_size_button.custom_minimum_size = Vector2(212, 66)
 	_size_button.pressed.connect(func(): button_size_changed.emit((_size_level + 1) % 3))
-	_dark_button = button("Dark rooms: Full", 16)   # (v693: "Darkness" read as a mode)
-	_dark_button.custom_minimum_size = Vector2(140, 66)
+	_dark_button = button("Dark rooms: Full", 18)   # (v693: "Darkness" read as a mode)
+	_dark_button.custom_minimum_size = Vector2(212, 66)
 	_dark_button.pressed.connect(func(): darkness_toggled.emit(not _dark_light))
-	var trio := HBoxContainer.new()
-	trio.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	trio.alignment = BoxContainer.ALIGNMENT_CENTER
-	trio.add_theme_constant_override("separation", 8)
-	for b: Button in [_left_button, _size_button, _dark_button]:
-		trio.add_child(b)
+	_calm_button = button("Calm fights: Off", 18)
+	_calm_button.custom_minimum_size = Vector2(212, 66)
+	_calm_button.pressed.connect(func(): calm_toggled.emit(not Calm.always))
+	var trio := _pair(_left_button, _size_button)
+	trio.add_theme_constant_override("separation", 12)
 	sc.add_child(trio)
 	_pause_rows.append(trio)
+	var dpair := _pair(_dark_button, _calm_button)
+	dpair.add_theme_constant_override("separation", 12)
+	sc.add_child(dpair)
+	_pause_rows.append(dpair)
 	# Reports and reminders share a row (version 143), so the menu still fits a 16:9 phone.
 	_reports_button = button("Send reports: Off", 18)
 	_reports_button.custom_minimum_size = Vector2(212, 66)
@@ -5143,7 +5150,7 @@ func _build_pause() -> void:
 	pair.add_theme_constant_override("separation", 12)
 	sc.add_child(pair)
 	_pause_rows.append(pair)
-	_pause_pairs = [mpair, spair, vpair, trio, pair]
+	_pause_pairs = [mpair, spair, vpair, trio, pair, dpair]
 	# Three small buttons side by side, so the menu still fits a 16:9 phone.
 	var small := HBoxContainer.new()
 	small.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -11040,6 +11047,11 @@ func set_shake_label(level: int) -> void:
 	_shake_button.text = "Shake: " + ["Off", "Reduced", "Full"][clampi(level, 0, 2)]
 
 
+func set_calm_label(on: bool) -> void:
+	_calm_button.text = "Calm fights: " + ("On" if on else "Off")
+	_toggle_look(_calm_button, on)
+
+
 func set_flashes_label(level: int) -> void:
 	_flashes_level = level
 	_flashes_button.text = "Flashes: " + ["Off", "Reduced", "Full"][clampi(level, 0, 2)]
@@ -13996,6 +14008,7 @@ func _show_pause_rows() -> void:
 		r.visible = all
 	if _pause_wide:
 		(_pause_pairs[2] as Control).visible = false   # (its two switches stand in the rows above)
+		(_pause_pairs[5] as Control).visible = false   # (Dark rooms is by Buttons, Calm fights by Reminders)
 	if _pause_run:
 		(_pause_run.get_parent() as Control).visible = not (_settings_only or _pause_more)   # (the long list needs the room)
 	if _more_button:
@@ -14003,9 +14016,9 @@ func _show_pause_rows() -> void:
 
 
 ## Three switches a row on a wide phone (Vibration joins Music and Sounds, Colour-blind joins
-## Shake and Flashes), two a row (three small ones) on any other.
+## Shake and Flashes), two a row on any other.
 func _lay_pause(wide: bool) -> void:
-	if _pause_pairs.size() < 5:
+	if _pause_pairs.size() < 6:
 		return
 	var vpair := _pause_pairs[2] as HBoxContainer
 	if wide != _pause_wide:
@@ -14015,11 +14028,15 @@ func _lay_pause(wide: bool) -> void:
 		if wide:
 			_vibration_button.reparent(_pause_pairs[0], false)
 			_colorblind_button.reparent(_pause_pairs[1], false)
+			_dark_button.reparent(_pause_pairs[3], false)
+			_calm_button.reparent(_pause_pairs[4], false)
 			res_h.reparent(_pause_act, false)
 			quit_h.reparent(_pause_act, false)
 		else:
 			_vibration_button.reparent(vpair, false)
 			_colorblind_button.reparent(vpair, false)
+			_dark_button.reparent(_pause_pairs[5], false)
+			_calm_button.reparent(_pause_pairs[5], false)
 			res_h.reparent(_pause_col, false)
 			_pause_col.move_child(res_h, _pause_act.get_index() + 1)
 			quit_h.reparent(_pause_col, false)
@@ -14032,7 +14049,7 @@ func _lay_pause(wide: bool) -> void:
 	for p in _pause_pairs:
 		for b in (p as Node).get_children():
 			if b is Button:
-				(b as Button).custom_minimum_size = Vector2(bw if p != _pause_pairs[3] or wide else 140.0, bh)
+				(b as Button).custom_minimum_size = Vector2(bw, bh)
 	_pause_sc.add_theme_constant_override("separation", 8 if wide else 10)
 	_pause_col.add_theme_constant_override("separation", 10 if wide else 12)
 	_more_button.custom_minimum_size.y = bh
@@ -14064,6 +14081,8 @@ func _fit_pause() -> void:
 		return
 	var top := float(_safe.get_theme_constant("margin_top")) + 8.0
 	var room := _pause_box.size.y - top - float(_safe.get_theme_constant("margin_bottom")) - 8.0
+	if _settings_only:
+		room -= 104.0   # (build 982: one row more; on a 16:9 phone SPEED TEST ran under BACK)
 	var need := _pause_col.get_combined_minimum_size().y
 	var k := minf(1.0, room / maxf(need, 1.0))
 	if k >= 1.0 and _pause_col.scale.x >= 1.0:

@@ -204,7 +204,7 @@ static func danger_outline(parent: Node3D, size: Vector2, oval := false, width :
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.no_depth_test = false
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	m.render_priority = 2
+	m.render_priority = 7   # (build 982: 2; danger marks over the hero's own effects)
 	m.albedo_color = Color(1, 1, 1, 0)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -289,7 +289,7 @@ static func danger_mat(style: String) -> ShaderMaterial:
 		# and the Colossus's magma, read as orange candy flowers, is the hot comet.
 		m.set_shader_parameter("kind", 0 if sk in ["ice", "moon"] or style in BOSS_COMET else SHOT_KIND[sk])
 		m.set_shader_parameter("glowc", danger_col())
-		m.render_priority = 1
+		m.render_priority = 8   # (build 982: 1)
 		_danger_mats[style] = m
 	return _danger_mats[style]
 static var _floor_mats := {}
@@ -375,7 +375,7 @@ void fragment() {
 		float t = sat((p.y + 1.0) / 2.0);
 		float w = mix(0.75, 0.08, t);
 		float g = 1.0 - smoothstep(0.0, w, abs(p.x));
-		c = col.rgb * g * pow(1.0 - t, 1.5);
+		c = col.rgb * g * pow(1.0 - t, 1.5) * (1.0 - 0.5 * busy);   // (build 982: trails step back in a packed fight)
 	}
 	ALBEDO = c * col.a * near_hero(wpos);   // (v539: half as bright over the hero)
 }
@@ -640,7 +640,7 @@ void fragment() {
 	_danger_mat = ShaderMaterial.new()
 	_danger_mat.shader = _danger_shader
 	_danger_mat.set_shader_parameter("col", danger_col())
-	_danger_mat.render_priority = 1
+	_danger_mat.render_priority = 8
 
 
 static var _volley_shader: Shader

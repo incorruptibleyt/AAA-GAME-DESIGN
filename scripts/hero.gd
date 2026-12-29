@@ -284,6 +284,7 @@ var relic_fight: RelicFight
 
 
 static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
+	U.hero_at_param()   # (hero_at and busy, before any shader that reads them is made)
 	var cfg := Game._load_save()
 	var def := HeroStyle.styled(cfg, Heroes.get_hero(id))   # the looks picked on the Style screen
 	var h := Hero.new()
@@ -326,6 +327,7 @@ static func spawn(parent: Node, pos: Vector3, id := "rogue") -> Hero:
 	# looked like one more skeleton. Now a deep gold under the hard white edge every hero has.)
 	h.xray_tint = def.get("sil", def.ring)
 	h.make_visual(_run_look(def))
+	HeadFit.put(h.visual, _run_look(def))   # (build 982: a big hat is smaller in a fight)
 	h._build_key_light()
 	h._add_chin(0.0)   # (off on the title, which has its own: _hero_lights_tick)
 	# (Version 182: with an aura on, the glow's ring is fainter, so the two don't stack into
@@ -418,6 +420,7 @@ func wear_now(def: Dictionary, slot: String) -> void:
 	if slot == "glow":
 		xray_tint = def.get("sil", def.ring)   # (the colour seen through walls: set before the body is made)
 	make_visual(_run_look(def))
+	HeadFit.put(visual, _run_look(def))
 	if old and is_instance_valid(old):
 		visual.transform = old.transform
 		old.queue_free()   # (the old chin goes with it)
@@ -2356,6 +2359,7 @@ static func _swoosh_mat(col: Color) -> ShaderMaterial:
 const SWOOSH_CODE := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+global uniform float busy;
 uniform vec4 col : source_color = vec4(1.0, 0.7, 0.3, 1.0);
 varying vec2 lp;
 void vertex() { lp = VERTEX.xz; }
@@ -2374,7 +2378,7 @@ void fragment() {
 	float a = max(band * 0.8, edge * step(inner, r)) * fade;
 	float ai = ink * fade * 0.8;
 	ALBEDO = mix(vec3(0.06, 0.03, 0.02), c, a / max(a + ai, 0.001));
-	ALPHA = clamp(a + ai, 0.0, 1.0);
+	ALPHA = clamp(a + ai, 0.0, 1.0) * (1.0 - 0.45 * busy);
 }
 """
 
@@ -2394,6 +2398,7 @@ func _blades_show(on: bool) -> void:
 			sh.code = """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;
+global uniform float busy;
 uniform vec4 col : source_color = vec4(1.0, 0.82, 0.55, 1.0);
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -2423,7 +2428,7 @@ void fragment() {
 	float al = max(band * tail * 0.9, head);
 	float ai = max(inkb * tail * 0.7, back * 0.95);
 	ALBEDO = mix(vec3(0.06, 0.03, 0.03), c, al / max(al + ai, 0.001));
-	ALPHA = clamp(al + ai, 0.0, 1.0);
+	ALPHA = clamp(al + ai, 0.0, 1.0) * (1.0 - 0.45 * busy);
 }
 """
 			_blades_mat = ShaderMaterial.new()
@@ -2447,6 +2452,7 @@ func _storm_show(on: bool) -> void:
 			sh.code = """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+global uniform float busy;
 uniform vec4 col : source_color = vec4(1.0, 0.82, 0.55, 1.0);
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -2464,7 +2470,7 @@ void fragment() {
 	float ai = ink * body * 0.55;
 	vec3 c = mix(col.rgb * 1.15, vec3(1.0), (1.0 - smoothstep(0.08, 0.2, blade)) * 0.35 * body);
 	ALBEDO = mix(vec3(0.05, 0.03, 0.03), c, a1 / max(a1 + ai, 0.001));
-	ALPHA = clamp(a1 + ai, 0.0, 1.0);
+	ALPHA = clamp(a1 + ai, 0.0, 1.0) * (1.0 - 0.45 * busy);
 }
 """
 			_storm_mat = ShaderMaterial.new()
@@ -2721,6 +2727,7 @@ func _funnel_show(on: bool) -> void:
 			sh.code = """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_front, shadows_disabled;
+global uniform float busy;
 uniform vec4 col : source_color = vec4(0.4, 1.0, 0.5, 1.0);
 void fragment() {
 	float a = UV.x;
@@ -2733,7 +2740,7 @@ void fragment() {
 	vec3 dust = vec3(0.8, 0.74, 0.66);
 	vec3 c = mix(dust, mix(col.rgb, vec3(1.0), 0.3), streak * (1.0 - smoothstep(0.02, 0.2, s1)) + streak * 0.55);
 	ALBEDO = c;
-	ALPHA = clamp((streak * 0.85 + wisp * 0.45) * fade, 0.0, 1.0);
+	ALPHA = clamp((streak * 0.85 + wisp * 0.45) * fade, 0.0, 1.0) * (1.0 - 0.45 * busy);
 }
 """
 			_funnel_mat = ShaderMaterial.new()
@@ -2873,6 +2880,7 @@ func _update_brim() -> void:
 func _process(delta: float) -> void:
 	if Game.hero == self:
 		U.set_hero_at(global_position)   # (v539: the shared sparks and shots dim over the hero)
+		Calm.tick(delta, Game.alive_enemies, Game.state == Game.State.PLAYING and not dead)
 		_hide_watch(delta)
 	if DamageNumber.hush_left > 0.0:
 		DamageNumber.hush_left -= delta   # (game time: a slow frame never cuts the hush short)

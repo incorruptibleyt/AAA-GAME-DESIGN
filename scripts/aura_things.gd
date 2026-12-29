@@ -1415,6 +1415,7 @@ func _pos(it: Array, t: float, tc: Vector3) -> Array:
 				at.y += RUN_OVER * over
 			if _move in [0, 4]:
 				at.y += 0.2
+		k *= 1.0 - 0.45 * Calm.busy   # (build 982: smaller while the fight is packed)
 		return [at, k, roll, yaw, top]
 	# in front of the face? under it, or away (see FACE_Y). (Halos, trails and circlets are
 	# placed clear of it already.)

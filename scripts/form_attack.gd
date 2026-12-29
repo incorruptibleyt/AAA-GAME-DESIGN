@@ -369,14 +369,18 @@ func _ballista_wall(b: Dictionary) -> void:
 
 const SHADE_SHARE := 0.24
 const SHADE_AT := [Vector3(-1.35, 0, 0.55), Vector3(1.35, 0, 0.55), Vector3(0, 0, 1.7)]   # (screen left, right and below her, so none stands over her)
+const SHADE_FADE := 0.62   # (build 982: 1.0; three bright violet shadows drowned her in a big fight)
+const SHADE_SIZE := 0.86
 var _shades: Array = []
+var _shade_mat: ShaderMaterial
 
 func _shadows_make() -> void:
 	var look := Heroes.look(Heroes.get_hero(h.hero_id))
 	for k in ["rim", "rim2", "rim_power"]:
 		look.erase(k)
 	var mat := ShadowStep.material()
-	mat.set_shader_parameter("fade", 1.0)
+	mat.set_shader_parameter("fade", SHADE_FADE)
+	_shade_mat = mat
 	for i in SHADE_AT.size():
 		var n := Node3D.new()
 		add_child(n)
@@ -384,11 +388,13 @@ func _shadows_make() -> void:
 		var v := CharacterVisual.new()
 		n.add_child(v)
 		v.build(look)
+		HeadFit.put(v, look)
+		v.scale = Vector3.ONE * SHADE_SIZE
 		for g: GeometryInstance3D in v._meshes:
 			if is_instance_valid(g):
 				g.material_override = mat
 				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_glow(n, 1.5, Color(0.5, 0.32, 1.0, 0.4), Vector3(0, 0.04, 0))
+		_glow(n, 1.2, Color(0.5, 0.32, 1.0, 0.2), Vector3(0, 0.04, 0))
 		_shades.append({"node": n, "vis": v, "t": 0.2 + 0.18 * i})
 
 
@@ -396,6 +402,8 @@ func _shadows_tick(delta: float) -> void:
 	var foes: Array[Actor] = []
 	if _fighting():
 		foes = _foes_near(h.global_position, 13.0)
+	if _shade_mat:
+		_shade_mat.set_shader_parameter("fade", SHADE_FADE * (1.0 - 0.35 * Calm.busy))
 	for i in _shades.size():
 		var s: Dictionary = _shades[i]
 		var n: Node3D = s.node

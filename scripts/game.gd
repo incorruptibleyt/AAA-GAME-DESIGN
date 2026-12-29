@@ -121,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zk"
+const BUILD := "2026-12-20zl"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1258,6 +1258,7 @@ func _setup() -> void:
 	hud.vibration_toggled.connect(_set_vibration)
 	hud.colorblind_toggled.connect(_set_colorblind)
 	hud.text_big_toggled.connect(_set_text_big)
+	hud.calm_toggled.connect(_set_calm)
 	hud.reports_toggled.connect(_set_reports)
 	hud.dash_flicked.connect(func(d: Vector2): if hero: hero.dash(Vector3(d.x, 0, d.y)))
 	hud.pass_pressed.connect(_open_pass)
@@ -1387,6 +1388,7 @@ func _setup() -> void:
 	_set_darkness(bool(cfg.get_value("settings", "darkness_light", false)), false)
 	_set_vibration(bool(cfg.get_value("settings", "vibration", true)), false)
 	_set_colorblind(bool(cfg.get_value("settings", "colorblind", false)) or "colorblind" in OS.get_cmdline_user_args(), false)   # (lab arg colorblind)
+	_set_calm(bool(cfg.get_value("settings", "calm", false)), false)
 	_set_text_big(bool(cfg.get_value("settings", "text_big", false)) or "textbig" in OS.get_cmdline_user_args(), false)   # (lab arg "textbig")
 	_auto_graphics = (bool(cfg.get_value("settings", "graphics_auto", false)) or not (cfg.has_section_key("settings", "graphics")
 			or cfg.has_section_key("settings", "high_graphics"))) and not "autoplay" in OS.get_cmdline_user_args()
@@ -11538,6 +11540,17 @@ func _rush_split_line() -> String:
 	for t in _rush_splits:
 		parts.append(BossRush.clock(float(t)))
 	return "\nBoss times  " + " · ".join(parts)
+
+
+## Build 982: Settings > Calm fights: short trails, few numbers and soft sparks all the time.
+func _set_calm(on: bool, save := true) -> void:
+	Calm.always = on
+	hud.set_calm_label(on)
+	if save:
+		Sfx.play("click")
+		var cfg := _load_save()
+		cfg.set_value("settings", "calm", on)
+		write_save(cfg)
 
 
 func _set_text_big(on: bool, save := true) -> void:

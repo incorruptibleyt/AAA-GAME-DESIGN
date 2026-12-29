@@ -341,12 +341,13 @@ const TAIL_FROM_TIP := 0.2
 
 func _grow_tails(delta: float) -> void:
 	_flown += speed * delta
+	var calm := Calm.trail()   # (build 982: shorter trails in a packed fight)
 	for t: Array in _tails:
 		var mi: MeshInstance3D = t[0]
 		var full_len: float = t[1]
 		var full_z: float = t[2]
 		var back := full_z + full_len * 0.5
-		var k := clampf((_flown + TAIL_FROM_TIP) / maxf(back, 0.01), 0.06, 1.0)
+		var k := clampf((_flown + TAIL_FROM_TIP) / maxf(back, 0.01), 0.06, 1.0) * calm
 		mi.scale.z = full_len * k
 		mi.position.z = full_z * k
 
@@ -363,6 +364,8 @@ func _process(delta: float) -> void:
 	delta = minf(delta, MAX_STEP)   # v282 (Tweaks report #7): a long frame is a short slow-down, never a jump
 	if _spent:
 		return
+	if owner_team == Actor.Team.HERO:
+		Calm.shot()
 	life -= delta
 	if _age < 0.12:
 		_age += delta

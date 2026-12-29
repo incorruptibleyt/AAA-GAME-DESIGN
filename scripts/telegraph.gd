@@ -232,6 +232,7 @@ static func _material(size: Vector2, is_line: bool) -> ShaderMaterial:
 		_shader.code = SHADER
 	var m := ShaderMaterial.new()
 	m.shader = _shader
+	m.render_priority = 6   # (build 982: over the hero's own swings, trails and whirl, which were drawn over it)
 	m.set_shader_parameter("core", _core(1.0))
 	m.set_shader_parameter("area", _area(0.3))
 	m.set_shader_parameter("size", size)

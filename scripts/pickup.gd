@@ -20,6 +20,11 @@ var _speed := 0.0
 var _vel := Vector3.ZERO
 var _hop := 0.0   # how high a dropped coin hops (m); 0 = no hop
 const HOP_TIME := 0.42
+const PILES := 6      # this many coins lie about before new ones join them
+const JOIN := 3.2     # ...the nearest one, this close (m)
+var _disc: MeshInstance3D
+var _star: MeshInstance3D
+var _lie := 0.0       # 0 standing and spinning, 1 flat on the floor
 const LEAF := Color(0.22, 0.95, 0.18)
 
 
@@ -35,7 +40,24 @@ static func drop(pos: Vector3) -> void:
 static func drop_coins(pos: Vector3, total: int) -> void:
 	if Room.current == null or total <= 0:
 		return
-	var pieces := clampi(total, 1, 4)
+	# Build 982 (thirty new players: "so full of coins I can't see my hero"): two or three
+	# coins a skeleton instead of four, and once some lie about, new ones join the nearest.
+	# (A coin is worth what it was: the same money in fewer pieces.)
+	var lying := all.filter(func(p: Pickup) -> bool: return p.coin and not p._homing)
+	if lying.size() >= PILES:
+		var near: Pickup = null
+		var best := JOIN
+		for p: Pickup in lying:
+			var d := Vector2(p.global_position.x - pos.x, p.global_position.z - pos.z).length()
+			if d < best:
+				best = d
+				near = p
+		if near != null:
+			near.value += total
+			near._grow()
+			Fx.glints(Vector3(pos.x, 0.9, pos.z), Color(1.0, 0.84, 0.3), 3)
+			return
+	var pieces := clampi(total, 1, 3 if lying.size() < 3 else 2)
 	for i in pieces:
 		var p := Pickup.new()
 		p.coin = true
@@ -149,8 +171,19 @@ void fragment() {
 	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	star.position = Vector3(0.1, 0.12, 0.06)
 	_gem.add_child(star)
-	var shine := U.floor_quad(self, Vector2(0.9, 0.9), U.unlit(Color(1, 0.8, 0.3, 0.45), U.soft_circle()), Vector3(0, 0.04, 0))
+	_disc = c
+	_star = star
+	var shine := U.floor_quad(self, Vector2(0.7, 0.7), U.unlit(Color(1, 0.8, 0.3, 0.3), U.soft_circle()), Vector3(0, 0.04, 0))
 	shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grow()
+
+
+## A coin worth more is a bigger coin (a quarter bigger at most), and it hops as it grows.
+func _grow() -> void:
+	_gem.scale = Vector3.ONE * lerpf(0.85, 1.25, clampf((value - 1) / 8.0, 0.0, 1.0))
+	if _t > HOP_TIME:
+		_t = 0.0
+		_hop = 0.5
 
 
 ## What one heart heals. Treasure Magnet's hearts heal 30% more.
@@ -178,11 +211,19 @@ static func collect_all() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_gem.position.y = (0.55 if coin else 0.75) + sin(_t * 3.0) * 0.12
+	# (Build 982: a coin that has landed lies flat on the floor, under everyone's feet, and
+	# stops spinning; it stood and bobbed at knee height, dozens of them in front of the fight)
+	if coin:
+		_lie = move_toward(_lie, 1.0 if _t > HOP_TIME and not _homing and _speed <= 0.0 else 0.0, delta * 5.0)
+		_disc.rotation.x = lerpf(PI / 2 - 0.55, 0.0, _lie)
+		_star.visible = _lie < 0.5
+		_gem.position.y = lerpf(0.55 + sin(_t * 3.0) * 0.12, 0.1, _lie)
+	else:
+		_gem.position.y = 0.75 + sin(_t * 3.0) * 0.12
 	if _hop > 0.0 and _t < HOP_TIME:
 		var u := _t / HOP_TIME
 		_gem.position.y += 4.0 * _hop * u * (1.0 - u)
-	_gem.rotation.y = _t * (5.0 if coin else 2.0)
+	_gem.rotation.y += delta * (5.0 * (1.0 - _lie) if coin else 2.0)
 	if _vel.length_squared() > 0.01:
 		# Coins skid out a little when they drop.
 		var p := global_position + _vel * delta

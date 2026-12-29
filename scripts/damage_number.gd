@@ -221,7 +221,7 @@ const CHAIN_SIZE := [1.15, 1.3]
 ## A skeleton-damage number still adding up near `at` (the closest), or null.
 static func _nearby(at: Vector3) -> DamageNumber:
 	var best: DamageNumber = null
-	var best_d := CLUSTER
+	var best_d := CLUSTER * (1.0 + 0.7 * Calm.busy)   # (build 982)
 	for o in _live.values():
 		if is_instance_valid(o) and o._foe and o._age < FOE_MERGE and o._shown < CLUSTER_TIME:
 			var d: float = o._base.distance_to(at)
@@ -246,10 +246,11 @@ static func _trim() -> void:
 	for o in _live.values():
 		if is_instance_valid(o) and o._age < LIFE * 0.6:
 			bright.append(o)
-	if bright.size() < MAX_LIVE:
+	var most := roundi(lerpf(MAX_LIVE, 4.0, Calm.busy))   # (build 982: fewer in a packed fight)
+	if bright.size() < most:
 		return
 	bright.sort_custom(func(a, b): return a._age > b._age)
-	for i in bright.size() - MAX_LIVE + 1:
+	for i in bright.size() - most + 1:
 		bright[i]._age = LIFE * 0.6
 
 
@@ -299,7 +300,7 @@ func _process(delta: float) -> void:
 	# most stills caught a see-through grey number on the metal floors).
 	var hold := 0.8
 	var out := clampf((k - hold) / (1.0 - hold), 0.0, 1.0)
-	scale = Vector3.ONE * _size * pop * lerpf(1.0, 0.55, out * out)
+	scale = Vector3.ONE * _size * pop * lerpf(1.0, 0.55, out * out) * (1.0 - 0.22 * Calm.busy if _foe and not _boss else 1.0)   # (build 982)
 	_cap_size(pop)
 	modulate.a = 1.0 - clampf((k - 0.9) / 0.1, 0.0, 1.0)
 	# (Version 386 made a number by the hero see-through, v389 only a quarter; v391 floats

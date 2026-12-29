@@ -622,7 +622,9 @@ func _turn_to(n: Node3D, d: Vector3, sharp: float, delta: float) -> void:
 
 # --- 2. the Rolling Skull ---
 
-const BALL_R := 0.78
+const BALL_R := 0.56       # (build 982: 0.78; as big as the hero, it rolled over them and hid them)
+const BALL_REACH := 0.9    # what it knocks into: as wide as it was
+const BALL_CLEAR := 1.45   # it rolls round the hero, never through them
 const BALL_SPEED := 6.8
 const BALL_HIT := 0.85
 const BALL_EVERY := 0.9
@@ -638,7 +640,7 @@ func _skull_make() -> void:
 	_ball_mesh = Node3D.new()
 	_ball.add_child(_ball_mesh)
 	_piece("RSkull", BALL_R / 0.52, _ball_mesh)
-	_glow(_ball, 2.3, Color(0.55, 0.95, 0.25, 0.45), Vector3(0, 0.05 - BALL_R, 0))
+	_glow(_ball, 1.7, Color(0.55, 0.95, 0.25, 0.35), Vector3(0, 0.05 - BALL_R, 0))
 
 
 func _skull_tick(delta: float) -> void:
@@ -677,8 +679,13 @@ func _skull_tick(delta: float) -> void:
 		_ball_aim(back)
 		_ball_far = minf(_ball_far, 1.2)
 		next = Room.current.resolve_move(at, _ball_dir * speed * delta, BALL_R - 0.1) if Room.current else at
+	var off := next - _flat(h.global_position)
+	if off.length() < BALL_CLEAR and off.length() > 0.01:
+		var round_it := _flat(h.global_position) + off.normalized() * BALL_CLEAR
+		if Room.current and Room.current.is_walkable(round_it, BALL_R - 0.1):
+			next = round_it
 	_ball_roll(next - at)
-	for a in _foes_near(next, BALL_R + 0.12):
+	for a in _foes_near(next, BALL_REACH):
 		if not _ready_for(a, BALL_EVERY):
 			continue
 		_ball_far = 0.0
