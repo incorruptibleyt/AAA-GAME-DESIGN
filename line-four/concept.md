@@ -2,6 +2,8 @@
 
 *Every life you didn’t live has your number.*
 
+The short film is `line-four.mp4` (`line-four-small.mp4` is the same film, sized for texting).
+
 ## The hook
 
 Gil Pruitt hosts a public-access call-in show at two in the morning. Nobody has called in eleven years. Then line four rings on a phone that isn’t plugged in, and the caller is Gil: the one who took the job in Cleveland.
@@ -15,7 +17,7 @@ In Dead Air, people watch their unlived lives. Watching is passive, and Rick and
 ## The rules
 
 1. Calls come between 2:00 and 3:00 a.m., on air. Everyone in town can hear them.
-2. Phone only. No portals, no visits, no pictures. The viewer sees the caller’s world; the characters never do.
+2. Phone only. They can watch the show; Gil and Bev can only hear them. No portals, no visits. The viewer sees the caller’s world; the characters never do.
 3. A caller is always you, from the far side of one decision.
 4. Take a caller’s advice and you trade: you get something of theirs, and they get something of yours. Nobody tells you what you gave up.
 
