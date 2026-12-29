@@ -6,8 +6,8 @@ ${fs.readFileSync(D+'/lives.js')}
 ${fs.readFileSync(D+'/shots.js')}
 async function ready(){for(const f of['Shrikhand','Bungee','"Patrick Hand"'])await document.fonts.load('40px '+f)}
 async function shot(t,q){draw(t);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}</script>`;
-(async()=>{const br=await chromium.launch(),p=await br.newPage();p.on('pageerror',e=>{console.error('ERR',e.stack);process.exit(1)});await p.setContent(html);await p.evaluate(()=>ready());
- if(mode=='stills'){for(const t of a)fs.writeFileSync(`${D}/st/${(+t).toFixed(2).padStart(5,'0')}.jpg`,Buffer.from(await p.evaluate(t=>shot(t,.9),+t),'base64'))}
+process.on('unhandledRejection',e=>{console.error('ERR',e.message);process.exit(1)});(async()=>{const br=await chromium.launch(),p=await br.newPage();p.on('pageerror',e=>{console.error('ERR',e.stack);process.exit(1)});await p.setContent(html);await p.evaluate(()=>ready());
+ if(mode=='stills'){for(const t of a)fs.writeFileSync(`${D}/${process.env.STDIR||"st"}/${(+t).toFixed(2).padStart(6,'0')}.jpg`,Buffer.from(await p.evaluate(t=>shot(t,.9),+t),'base64'))}
  else{const[f0,f1,out]=[+a[0],+a[1],a[2]];const ff=spawn('ffmpeg',['-y','-loglevel','error','-f','image2pipe','-c:v','mjpeg','-r','24','-i','-','-c:v','libx264','-preset','veryfast','-crf','12','-threads','1','-pix_fmt','yuv420p',out],{stdio:['pipe','inherit','inherit']});
   for(let f=f0;f<f1;f++){const b=Buffer.from(await p.evaluate(t=>shot(t,.95),f/24),'base64');if(!ff.stdin.write(b))await new Promise(r=>ff.stdin.once('drain',r))}ff.stdin.end();await new Promise(r=>ff.on('close',r))}
  await br.close()})();

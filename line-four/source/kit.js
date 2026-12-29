@@ -21,7 +21,7 @@ function lit(fn,{shade='#241a4d',sa=.42,sx=-26,sy=-12,rim=null,ra=.8,rx=9,ry=5,t
   LQ=sx<0?1:-1;const M=X.getTransform(),out=X,g=get();g.setTransform(M);X=g;fn();const k=Math.hypot(M.a,M.b);
   const side=(c,a,dx,dy,bl)=>{const e=get();e.fillStyle=c;e.fillRect(0,0,W,H);e.globalCompositeOperation='destination-out';e.drawImage(g.canvas,dx*k,dy*k);e.globalCompositeOperation='source-over';const ph=Math.ceil(Math.abs(dy*k))+1,pw=Math.ceil(Math.abs(dx*k))+1;e.clearRect(0,H-ph,W,ph);e.clearRect(0,0,pw,H);e.clearRect(W-pw,0,pw,H);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-atop';g.globalAlpha=a;if(bl*k>.7)g.filter=`blur(${(bl*k).toFixed(1)}px)`;g.drawImage(e.canvas,0,0);g.filter='none';depth--};
   if(k>.3){g.setTransform(M);g.globalCompositeOperation='source-atop';const d=Math.sign(sx)||-1,q=g.createLinearGradient(d*250,-150,-d*250,330);q.addColorStop(0,key+'00');q.addColorStop(0,key);q.addColorStop(.42,key+'00');g.globalAlpha=ka*1.1;g.fillStyle=q;g.fillRect(-1400,-900,2800,2600)}
-  side(shade,sa*.72,sx*1.15,sy*.8,.5);if(rim){const l=Math.hypot(rx,ry)||1,q=7.5*k,ux=rx/l*q,uy=ry/l*q,e=get();e.fillStyle=rim;e.fillRect(0,0,W,H);e.globalCompositeOperation='destination-in';e.drawImage(g.canvas,ux,uy);e.drawImage(g.canvas,0,0);e.globalCompositeOperation='destination-out';e.drawImage(g.canvas,ux+rx*k,uy+ry*k);e.globalCompositeOperation='source-over';const ph=Math.ceil(Math.abs(uy+ry*k))+2,pw=Math.ceil(Math.abs(ux+rx*k))+2;e.clearRect(0,H-ph,W,ph);e.clearRect(0,0,pw,H);e.clearRect(W-pw,0,pw,H);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='overlay';g.globalAlpha=Math.min(1,ra*1.1);g.filter=`blur(${Math.max(.4,.6*k).toFixed(1)}px)`;g.drawImage(e.canvas,0,0);g.filter='none';depth--}
+  side(shade,sa*.72,sx*1.15,sy*.8,3.2);if(rim){const l=Math.hypot(rx,ry)||1,q=7.5*k,ux=rx/l*q,uy=ry/l*q,e=get();e.fillStyle=rim;e.fillRect(0,0,W,H);e.globalCompositeOperation='destination-in';e.drawImage(g.canvas,ux,uy);e.drawImage(g.canvas,0,0);e.globalCompositeOperation='destination-out';e.drawImage(g.canvas,ux+rx*k,uy+ry*k);e.globalCompositeOperation='source-over';const ph=Math.ceil(Math.abs(uy+ry*k))+2,pw=Math.ceil(Math.abs(ux+rx*k))+2;e.clearRect(0,H-ph,W,ph);e.clearRect(0,0,pw,H);e.clearRect(W-pw,0,pw,H);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='overlay';g.globalAlpha=Math.min(1,ra*1.1);g.filter=`blur(${Math.max(.4,.6*k).toFixed(1)}px)`;g.drawImage(e.canvas,0,0);g.filter='none';depth--}
   if(tint){g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-atop';g.globalAlpha=ta;g.fillStyle=tint;g.fillRect(0,0,W,H)}
   X=out;X.save();X.setTransform(1,0,0,1,0,0);
   if(cast&&k>.3&&castOn){const e=get();e.drawImage(g.canvas,0,0);e.globalCompositeOperation='source-in';e.fillStyle='#04101a';e.fillRect(0,0,W,H);X.globalAlpha=cast;X.filter=`blur(${(17*k).toFixed(1)}px)`;X.drawImage(e.canvas,-Math.sign(sx)*62*k,26*k);X.filter='none';X.globalAlpha=1;depth--}
@@ -36,7 +36,7 @@ const TX={};function cloth(kind){if(!TX[kind]){const c=new OffscreenCanvas(64,64
 function dress(p,kind,a=.5){X.save();X.clip(p);X.globalAlpha=a;X.fillStyle=cloth(kind);X.fillRect(-420,60,840,860);X.restore()}
 // ---- mouths
 const VIS={_:[1,.0,0],M:[.82,.0,0],F:[.8,.2,1],A:[.95,1,1],E:[1.02,.62,1],I:[1.15,.42,1],O:[.62,.92,0],U:[.45,.55,0],L:[.9,.5,1],S:[1,.3,1]};
-function speak(name,t){const l=LINES[name];if(!l)return['_',0];let cur='_',en=0,w=0,W0=0,H0=0,T0=0;const R=.052;for(const v of l.v){if(t>=v[0]-.03&&t<v[1]-.03){cur=v[2];en=v[3]}const o=Math.min(t+.03+R,v[1])-Math.max(t+.03-R,v[0]);if(o>0){const q=VIS[v[2]];w+=o;W0+=q[0]*o;H0+=q[1]*(.42+.7*v[3])*o;T0+=q[2]*o}}const g=2*R-w;if(g>0){W0+=g;w+=g}return[cur,en,[W0/w,H0/w,T0/w>.45?1:0],H0/w]}
+function speak(name){const t=rtd,l=LINES[name];if(!l)return['_',0];let cur='_',en=0,w=0,W0=0,H0=0,T0=0;const R=.052;for(const v of l.v){if(t>=v[0]-.03&&t<v[1]-.03){cur=v[2];en=v[3]}const o=Math.min(t+.03+R,v[1])-Math.max(t+.03-R,v[0]);if(o>0){const q=VIS[v[2]];w+=o;W0+=q[0]*o;H0+=q[1]*(.42+.7*v[3])*o;T0+=q[2]*o}}const g=2*R-w;if(g>0){W0+=g;w+=g}return[cur,en,[W0/w,H0/w,T0/w>.45?1:0],H0/w]}
 function mouth(x,y,s,V,smile=0,lip='#7a2f35',veneer=0){
   const[v,en]=V,q=V[2]||VIS[v],w=46*q[0]*(1+Math.max(0,smile)*.25),h=V[2]?46*V[3]*1.12:46*q[1]*(.45+.75*en),c=-smile*13;
   at(x,y,s,0,()=>{
@@ -51,7 +51,7 @@ function eye(x,y,a,b,px,py,lid,skin,low=0){const L=cl(lid);if(L>.93){E(x,y,a*.94
   clipd(p,()=>{const ix=x+px*a*.55,iy=y+py*b*.5;E(ix,iy,14.5,15.5,'#5a7f86','#24383f',3);E(ix,iy+4,10,8,'rgba(150,205,205,.55)',null,0);E(ix,iy,7.6,8.4,'#120a14',null,0);E(ix+4.5,iy-5.5,4,4.4,'#fff',null,0);E(ix-4.5,iy+5.5,1.9,1.9,'rgba(255,255,255,.75)',null,0);
     const ly=y-b+2*b*L;X.fillStyle=lin(0,ly,0,ly+20,'rgba(50,22,44,.55)','rgba(50,22,44,0)');X.fillRect(x-a-6,ly,2*a+12,20);
     X.fillStyle=lin(0,y-b-6,0,ly,'#b9744f',skin);X.beginPath();X.moveTo(x-a-8,y-b-12);X.lineTo(x+a+8,y-b-12);X.lineTo(x+a+8,ly+2);X.quadraticCurveTo(x,ly-5+L*12,x-a-8,ly+2);X.fill();X.strokeStyle=INK;X.lineWidth=6;X.beginPath();X.moveTo(x-a-8,ly+2);X.quadraticCurveTo(x,ly-5+L*12,x+a+8,ly+2);X.stroke();if(low){X.fillStyle=skin;X.beginPath();X.moveTo(x-a-6,y+b+30);X.lineTo(x-a-6,y+b-2*b*low+5);X.quadraticCurveTo(x,y+b-2*b*low-8,x+a+6,y+b-2*b*low+5);X.lineTo(x+a+6,y+b+30);X.fill()}});
-  X.strokeStyle=INK;X.lineWidth=4.5;X.stroke(p)}
+  X.save();if(L>.55){X.beginPath();X.rect(x-a-20,y-b+2*b*L-2,2*a+40,3*b);X.clip()}X.strokeStyle=INK;X.lineWidth=4.5;X.stroke(p);X.restore()}
 const blink=(t,s)=>{for(let k=0;k<37;k++){const b=k*2.9+hsh(k,s)*1.7+.6,u=t-b;if(u>=0&&u<.27)return u<.075?u/.075:u<.125?1:1-(u-.125)/.145}return 0};
 const wob=(t,s,f=1)=>(Math.sin(t*f*1.13+s*3.1)+Math.sin(t*f*1.87+s*7.7)*.6+Math.sin(t*f*3.1+s*1.3)*.3)/1.9;
 // ---- arms and hands: strokes twice, so the outline merges
@@ -81,3 +81,6 @@ function post(o={}){const g=X;if(!small){small=new OffscreenCanvas(240,135);grai
   if(o.lo){g.globalCompositeOperation='soft-light';g.globalAlpha=(o.ga??.35)*.7;g.fillStyle=lin(0,0,0,H,o.hi||'#fff',o.lo);g.fillRect(0,0,W,H)}
   g.globalCompositeOperation='overlay';g.globalAlpha=.065;const k=boilF%4;g.drawImage(grain,-k*31,-k*17,W+130,H+80);g.restore();
   g.save();g.globalAlpha=(o.vig??.7)*.55;const v=g.createRadialGradient(W/2,H*.46,H*.4,W/2,H*.5,H*1.1);v.addColorStop(0,'rgba(8,4,20,0)');v.addColorStop(1,'#080414');g.fillStyle=v;g.fillRect(0,0,W,H);g.restore()}
+
+// many strokes, softened once so they melt together like wet paint
+function softly(w,h,r,fn){const c=new OffscreenCanvas(w,h),o=X;X=c.getContext('2d');X.lineCap=X.lineJoin='round';fn();X=o;X.save();X.filter=`blur(${r}px)`;X.drawImage(c,0,0);X.restore()}

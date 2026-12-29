@@ -2,8 +2,11 @@ import json,subprocess,numpy as np,soundfile as sf,mido,sys
 from itertools import combinations
 from scipy.signal import butter,sosfilt,fftconvolve,resample_poly
 from kokoro_onnx.tokenizer import Tokenizer
-SR=48000;DUR=102.;N=int(SR*DUR);rng=np.random.default_rng(7)
+SR=48000;DUR=105.;N=int(SR*DUR);rng=np.random.default_rng(7)
+# the score was written to a 102 second cut. Z moves a moment in that cut to its place in this one
+ZP=((0,0),(59.9,59.9),(61.4,61.9),(63.42,64.1),(65.4,66.1),(68.62,70.82),(98.92,101.12),(100.05,102.5),(102,105));Z=lambda t:float(np.interp(t,[p[0] for p in ZP],[p[1] for p in ZP])) if t<102 else t+3
 T=dict(g1=6.85,g2=11.3,g3=14.3,b1=17.3,g4=18.97,b2=21.74,b3=26.55,g5=29.35,c1=31.62,g6=35.55,c2=37.5,c3=39.0,g7=42.38,c4=44.25,g8=46.6,b4=48.2,c5=50.7,g9=52.56,c6=54.25,m1=58.4,m2=59.9,m3=61.4,m4=63.42,b5=70.3,g10=72.4,b6=77.5,g11=80.15)
+T={k:Z(v) for k,v in T.items()}
 meta=json.load(open('voice/text.json'));txt={k:v['text'] for k,v in meta.items()};pre={k:v['pre'] for k,v in meta.items()};tok=Tokenizer()
 M={'M':'mbp','F':'fv','A':'ɑaæʌɐ','E':'ɛeəɜɚʔA','I':'iɪjIY','O':'oɔOW','U':'uʊwɹrQ','L':'lθðnd','S':'szʃʒtkɡgŋhɾTʤʧ'}
 vis=lambda p:next((k for k,s in M.items() if p in s),None);Wt=dict(M=.8,F=.9,A=1.5,E=1.1,I=1.1,O=1.5,U=1.0,L=.7,S=.8)
@@ -40,7 +43,7 @@ bp=lambda x,lo,hi,o=3:sosfilt(butter(o,[lo,hi],'band',fs=SR,output='sos'),x,axis
 lp=lambda x,f,o=2:sosfilt(butter(o,f,fs=SR,output='sos'),x,axis=0)
 hp=lambda x,f,o=2:sosfilt(butter(o,f,'high',fs=SR,output='sos'),x,axis=0)
 def ir(d,f):n=int(d*SR);return lp(rng.standard_normal(n)*np.exp(-np.arange(n)/SR*6.9/d),f)
-unit=lambda x:x/np.sqrt((x**2).sum());tm=np.arange(N)/SR;at=lambda *p:np.interp(tm,[q[0] for q in p],[q[1] for q in p])
+unit=lambda x:x/np.sqrt((x**2).sum());tm=np.arange(N)/SR;at=lambda *p:np.interp(tm,[Z(q[0]) for q in p],[q[1] for q in p])
 vo=np.zeros((N,2));far=np.zeros((N,2))
 def voice(b,a,t,g,pan):
     i=int(t*SR);a=a[:N-i];b[i:i+len(a),0]+=a*g*min(1,1-pan);b[i:i+len(a),1]+=a*g*min(1,1+pan)
@@ -62,8 +65,8 @@ class Cue:
     def __init__(s):s.ev=[];s.ch={}
     def n(s,p,t,m,d,v=80):
         if p not in s.ch:s.ch[p]=9 if p=='dr' else [c for c in range(16) if c!=9][len([q for q in s.ch if q!='dr'])]
-        c=s.ch[p];j=rng.normal(0,.006);t=max(0,t+j);s.ev+=[(t,1,c,m,int(np.clip(v+rng.normal(0,3),1,127))),(t+d,0,c,m,0)]
-    def cc(s,p,t,v,c=11):s.n(p,t,1,.01,1) if p not in s.ch else None;s.ev.append((t,2,s.ch[p],c,int(v)))
+        c=s.ch[p];j=rng.normal(0,.006);t,d=Z(t),Z(t+d)-Z(t);t=max(0,t+j);s.ev+=[(t,1,c,m,int(np.clip(v+rng.normal(0,3),1,127))),(t+d,0,c,m,0)]
+    def cc(s,p,t,v,c=11):s.n(p,t,1,.01,1) if p not in s.ch else None;s.ev.append((Z(t),2,s.ch[p],c,int(v)))
     def swell(s,p,t0,t1,a,b):[s.cc(p,t0+(t1-t0)*k/16,a+(b-a)*k/16) for k in range(17)]
     def render(s,name,gain=.55):
         mf=mido.MidiFile(ticks_per_beat=500);tr=mido.MidiTrack();mf.tracks.append(tr)
@@ -153,7 +156,7 @@ rev=lambda x,d,fq,w:x+np.stack([fftconvolve(x[:,k],unit(ir(d,fq)))[:N] for k in(
 # tape stop on the ring
 i=int(24.15*SR);L=int(.42*SR);src=a[i-int(1*SR):i].copy();ph=np.cumsum(np.linspace(1,0,L)**1.3);ph=ph[ph<len(src)-2];stop=np.stack([np.interp(ph,np.arange(len(src)),src[:,k]) for k in(0,1)],1)*np.linspace(1,.2,len(ph))[:,None];a[i:]=0;a[i:i+len(stop)]=stop
 w=at((0,0),(7,0),(10.3,1))[:,None];a=lp(a,650)*(1-w)*1.2+a*w;a*=at((5.4,0),(8,.7),(10.6,1),(11.2,.75),(24,.75))[:,None]
-s=rev(s,2.4,4200,.42);s[int(68.62*SR):int(74.88*SR)]*=at((0,1),(68.62,1),(68.72,0),(74.78,0),(74.88,1))[int(68.62*SR):int(74.88*SR),None]
+s=rev(s,2.4,4200,.42);s*=at((0,1),(68.62,1),(68.72,0),(74.78,0),(74.88,1))[:,None]
 s*=at((0,1),(46.2,1),(46.4,.12),(49.2,.12),(49.5,1))[:,None]
 f=rev(f,1.1,5200,.24);e2=rev(e2,2.2,4000,.4)
 norm=lambda x,l:x/np.percentile(np.abs(x[np.abs(x).max(1)>1e-4]),99)*l
@@ -163,7 +166,7 @@ mus=norm(a,.30)+norm(s,.42)+norm(f,.42)+norm(e2,.22)
 fx=np.zeros((N,2))
 def pf(x,t,g,pan=0):
     if x.ndim==1:x=np.stack([x*min(1,1-pan),x*min(1,1+pan)],1)
-    i=int(t*SR);x=x[:max(0,N-i)];fx[i:i+len(x)]+=x*g
+    i=int(Z(t)*SR);x=x[:max(0,N-i)];fx[i:i+len(x)]+=x*g
 nz=lambda d:rng.standard_normal(int(d*SR));tt=lambda d:np.arange(int(d*SR))/SR
 def rainy(lo,hi):
     x=np.stack([bp(rng.standard_normal(N),lo,hi,2) for _ in(0,1)],1);d=np.zeros((N,2));k=rng.integers(0,N-500,9000)
@@ -203,7 +206,7 @@ for q,d in((95.3,.62),(96.9,.62),(98.5,.34)):
     x=ring(d,1180);c=int(.42*SR)
     if d<.5:x[c:]*=np.exp(-np.arange(len(x)-c)/SR*60)
     pf(x,q,.034,.05)
-pf(click(1000),98.92,.5);pf(thump(110,.1),98.92,.25)
+pf(click(1000),98.92,.5);u=tt(3.4);pf(bp(nz(3.4),500,2600)*np.minimum(1,u/.05)*np.minimum(1,(3.4-u)/1.2)*(1+.4*np.sin(u*7)),99.0,.011);pf(thump(110,.1),98.92,.25)
 fx+=lp(np.stack([rng.standard_normal(N)]*2,1),300)*.0025
 duck=1/(1+np.convolve(np.abs(vo).sum(1)+far.sum(1).__abs__()*.6,np.ones(9600)/9600,'same')*6)
 mixd=speech*1.0+mus*duck[:,None]*.95+fx
