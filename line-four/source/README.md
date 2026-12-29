@@ -6,6 +6,7 @@ The finished dialogue is in `voice/`, one file per line, so you can start at ste
 
 1. To replace a line with your own recording, save it over the file in `voice/` (mono, 24 kHz WAV). If the words change, update them in `voice/text.json`.
 2. To cast or record new synthetic takes, get the Qwen3-TTS 1.7B VoiceDesign and Base models (Apache 2.0) into `models/`, then `pip install qwen-tts`. `casting.py` creates the character voices from a description, `takes.py` records takes of each line using `refs.json`, and `voices.py` picks and trims the best ones.
+   Very short lines sound better cut from the end of a longer sentence. “Wrong number” (`g10.wav`) was recorded as “It was nobody. Wrong number.”, so running `voices.py` again would replace it.
 3. `python mix.py` builds the score, effects and mouth timing (`mix.wav`, `lines.json`, `env.json`).
 4. `node render.js video 0 2448 picture.mp4` draws every frame. Split the range across processes to go faster.
 5. `ffmpeg -i picture.mp4 -i mix.wav -c:v copy -c:a aac line-four.mp4`
