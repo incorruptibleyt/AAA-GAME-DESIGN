@@ -3516,17 +3516,10 @@ func title_props() -> Array:
 	add.call("pass", _title_pass_row, "CRYPT\nPASS", "", _title_pass_badge)
 	for e: Dictionary in out:
 		e["look"] = e.id
-		if e.id == "pass" and str(e.tag).begins_with("TRY "):
-			e.tag = str(e.tag).substr(4)   # ("FLOOR 6 FREE")
 		if e.id == "play":
 			# (five critics on 19w: "NEW RUN is the biggest green slab and it throws the saved
-			# run away"; "the second-tap warning is tiny"): beside CONTINUE it is plain oak, and
-			# armed it turns red and says what it does
-			if _title_play.has_meta("armed"):
-				e["look"] = "armed"
-				e.text = "ABANDON\nRUN?"   # (19zr: NEW RUN is a small sign now; two short lines, and the gold line says it in full)
-				e.sub = "Tap again"   # (19zg: short enough to be big; "to start over" made it unreadable)
-			elif _title_continue.visible:
+			# run away"): beside CONTINUE it is plain oak, and it asks first (ask_give_up)
+			if _title_continue.visible:
 				e["look"] = "plain"
 				var t := str(e.text)
 				e.text = "NEW\nRUN"
@@ -4243,7 +4236,6 @@ func show_modes(v: bool) -> void:
 	# The title's own buttons would show faintly through; hide them while MODES is open.
 	_title_box.get_child(0).visible = not v
 	if not v:
-		_disarm(_modes_tutorial)
 		return
 	var owned := Store.owned()
 	var cfg := Game._load_save()
@@ -4615,28 +4607,76 @@ func _build_heroes() -> void:
 	_heroes_box.feats.connect(func(id: String): feats_hero_pressed.emit(id))
 
 
-## With a saved run waiting, starting a new one asks first: the first tap warns, and a
-## second tap within 3 seconds starts it (giving up the saved run).
-func _guarded(b: Button, sig: Signal) -> void:
-	if not _title_continue.visible or b.has_meta("armed"):
-		_disarm(b)
+## With a saved run waiting, starting a new one asks first, on a card of its own.
+## (Build 979: it was the button itself saying "Tap again: new run" for 3 seconds. Three of
+## thirty new players took the button for broken, and one lost a run on floor 3 to the Daily.)
+func _guarded(_b: Button, sig: Signal) -> void:
+	if not _title_continue.visible:
 		sig.emit()
 		return
-	b.set_meta("armed", [b.text, b.get_theme_font_size("font_size")])
-	if tavern_on and b == _title_play:
-		title_note("Tap the red sign again to give up your saved run", 3.0)
-	b.text = "Tap again: new run"
-	b.add_theme_font_size_override("font_size", 20)
-	get_tree().create_timer(3.0, true, false, true).timeout.connect(_disarm.bind(b))
+	Sfx.play("click")
+	if sig == daily_start:
+		ask_give_up(sig.emit, "Starting today's Daily Crypt", "START THE DAILY")
+	elif sig == tutorial_pressed:
+		ask_give_up(sig.emit, "Starting the tutorial", "START THE TUTORIAL")
+	else:
+		ask_give_up(sig.emit, "Starting a new run", "START A NEW RUN")
 
 
-## Puts a `_guarded` button's own text and size back.
-func _disarm(b: Button) -> void:
-	if b.has_meta("armed"):
-		var was: Array = b.get_meta("armed")
-		b.text = was[0]
-		b.add_theme_font_size_override("font_size", was[1])
-		b.remove_meta("armed")
+var _give_box: ColorRect
+var _give_text: Label
+var _give_yes: Button
+var _give_then := Callable()
+
+func ask_give_up(then: Callable, what: String, yes: String) -> void:
+	if _give_box == null:
+		_give_box = overlay(Color(0.02, 0.01, 0.03, 0.94))
+		add_child(_give_box)
+		var col := VBoxContainer.new()
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		col.offset_left = 30
+		col.offset_right = -30
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 20)
+		_give_box.add_child(col)
+		var head := label("GIVE UP YOUR RUN?", 40, GOLD)
+		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(head)
+		_give_text = label("", 24, Color(0.95, 0.92, 0.86))
+		_give_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(_give_text)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 10)
+		col.add_child(gap)
+		var keep := button("KEEP MY RUN", 30)
+		paint(keep, "green")
+		keep.custom_minimum_size = Vector2(380, 92)
+		keep.pressed.connect(func():
+			Sfx.play("click")
+			_give_box.visible = false)
+		col.add_child(_centered(keep))
+		_give_yes = button("", 24)
+		paint(_give_yes, "red")
+		_give_yes.custom_minimum_size = Vector2(380, 76)
+		_give_yes.pressed.connect(func():
+			_give_box.visible = false
+			_give_then.call())
+		col.add_child(_centered(_give_yes))
+	_give_then = then
+	_give_text.text = "Your saved run is waiting:\n%s\n\n%s ends it for good. You keep its coins." % [Game.continue_text(), what]
+	_give_yes.text = yes
+	move_child(_give_box, get_child_count() - 1)
+	_give_box.visible = true
+
+
+func give_up_visible() -> bool:
+	return _give_box != null and _give_box.visible
+
+
+func close_give_up() -> void:
+	if _give_box != null:
+		_give_box.visible = false
 
 
 ## Two buttons side by side, centred.
@@ -6080,7 +6120,7 @@ func show_pass_card(v: bool, def := {}) -> void:
 	# v218: on the free-end offer the big priced button below is the only way to the Pass.
 	_pass_card_btn.visible = not _end_offer.visible
 	if _pass_card.visible:
-		_pass_card_line.text = "Endless floors and every hero"
+		_pass_card_line.text = "Floors 6 to 10 and every hero"
 		var deal := Store.deal_now()
 		if not deal.is_empty():   # version 279
 			_pass_card_line.text = "%d%% OFF for a short time!" % int(deal.pct)
@@ -6492,7 +6532,6 @@ func _build_daily() -> void:
 ## info: {title, theme, theme_text, hero, mult, rules: [{title, text, kind}], status, open, practice, next}
 func show_daily(v: bool, info := {}) -> void:
 	_daily_box.visible = v
-	_disarm(_daily_go)   # a first tap from before (then BACK) mustn't make the next tap start
 	var def: Dictionary = info.get("hero_def", {})
 	_daily_hero.set_active(v and not def.is_empty())
 	if not v:
@@ -7314,7 +7353,7 @@ func _overlay_open() -> bool:
 	return _cards_box.visible or _doors_box.visible or form_visible() or _title_box.visible or _end_box.visible or _pause_box.visible or _armory_box.visible or _pass_box.visible \
 		or _daily_box.visible or _omen_box.visible or _ask_box.visible or _rem_box.visible or _modes_box.visible or _heroes_box.visible \
 		or _fb_box.visible or _records_box.visible or (_today_box != null and _today_box.visible) or _drops.visible or _road.visible or _mastery.visible or _style.visible \
-		or _rewards_box.visible or _feats.visible or _form_book.visible or _relics.visible or _relic_won.visible or _event.visible or _splash.visible or _leaders.visible or race_screen.visible or light_visible() or pass_lost_visible()
+		or _rewards_box.visible or _feats.visible or _form_book.visible or _relics.visible or _relic_won.visible or _event.visible or _splash.visible or _leaders.visible or race_screen.visible or light_visible() or pass_lost_visible() or give_up_visible()
 
 
 func _input(event: InputEvent) -> void:
@@ -7337,7 +7376,8 @@ func _input(event: InputEvent) -> void:
 					and not _copy_button.get_global_rect().has_point(t.position) \
 					and not (_end_title_button.visible and _end_title_btn.get_global_rect().has_point(t.position)) \
 					and not (_share_button.visible and _share_button.get_global_rect().has_point(t.position)) \
-					and not (_pass_card.visible and _pass_card_btn.is_visible_in_tree() and _pass_card_btn.get_global_rect().has_point(t.position)):
+					and not (_pass_card.visible and _pass_card_btn.is_visible_in_tree() and _pass_card_btn.get_global_rect().has_point(t.position)) \
+					and (not _end_tap_button or not _end_tap.is_visible_in_tree() or _end_tap.get_global_rect().grow(14.0).has_point(t.position)):
 				screen_tapped.emit()
 				return
 			# The pause button looks small but answers a little way around it too. Version 282
@@ -7779,8 +7819,9 @@ func _process(delta: float) -> void:
 	if _tip_delay > 0.0:
 		_tip_delay -= 0.0 if danger_caption_up() else delta   # (v471: a waiting tip waits for a danger line)
 		_tip.visible = _tip_delay <= 0.0
-		if _tip.visible and Game.state == Game.State.PLAYING and Game.boss_fight_on():
-			# (v510: a tip asked for before a boss fight never shows up once it has begun)
+		if _tip.visible and Game.state == Game.State.PLAYING and Game.boss_fight_on() and not Game.first_run:
+			# (v510: a tip asked for before a boss fight never shows up once it has begun. Build
+			# 979: but for the tutorial's: a quick phone never showed the special's lesson.)
 			_tip.visible = false
 			_tip_time = 0.0
 		if _tip.visible:
@@ -8027,7 +8068,7 @@ func set_room(index: int, total: int, boss: bool, floor_num := 1) -> void:
 	_wave_total = 0   # (the room's waves come with set_wave)
 	_room_line()
 	_boss_box.visible = boss
-	_boss_phase.visible = true
+	_boss_phase.visible = false   # (build 979: 973 showed the old PHASE 1 words over the boss's name; two pips say it)
 	_phase_link.visible = true
 	_place_score_race()
 
@@ -10007,7 +10048,7 @@ func _fill_deal_pill(l: Label) -> void:
 	if d.is_empty():
 		# Version 280: without a deal, the title's tag points at the Free Dive while it's there.
 		if l == _title_pass_badge and Game.dive_ready():
-			l.text = "TRY FLOOR 6 FREE"
+			l.text = "1 FREE TRY"   # (build 979: "FLOOR 6 FREE" read as if floor 6 cost nothing)
 			l.visible = true
 		return
 	var end := int(d.get("end_ms", 0))
@@ -10166,6 +10207,7 @@ func _build_rewards() -> void:
 	col.add_child(gap)
 	var close := button("BACK", 26)
 	close.pressed.connect(func(): show_rewards(false))
+	_rw_close = close
 	_frame(_rewards_box, col, close)
 	_rewards_box.visible = false
 
@@ -10381,7 +10423,7 @@ func show_rewards(v: bool) -> void:
 		_fit_rewards_tall()
 	_rewards_box.visible = v
 	if v:
-		explain_once("rewards", _rewards_box)
+		explain_once("rewards", _rewards_box, _rw_close)
 	_rw_leaders.visible = Leaders.available()
 
 
@@ -10637,7 +10679,6 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 		var sb := _title_play.get_theme_stylebox(st) as PlateBox
 		if sb:
 			sb.second_line(22.0 if show_start else 0.0)
-	_title_play.remove_meta("armed")
 	_tavern_layout()
 
 
@@ -12725,18 +12766,32 @@ var _end_close: CloseCall
 var end_big: Array = []   # [the big number, the line under it, whether it is a new best], for the next show_end
 
 ## The end screen's line after an event run (Game: any tap goes back to the event screen).
+## Build 979: a look put on while the win screen is up (WEAR IT on a Feat) shows on it at once.
+func dress_end_hero(def: Dictionary) -> void:
+	if _end_box.visible and _end_hero_box.visible:
+		_end_hero.show_hero(def)
+		_end_hero.emote(def.get("emote", ["Cheer"]))
+
+
 const EVENT_TAP := "Tap to return to the event"
 
 
-## The end screen's "tap anywhere" line. Going deeper after a win is the main way on, so it
-## looks like a bright button (DESCEND TO FLOOR 3) instead of a faint line; any tap still works.
+## What the green button at the end of a win says, for each "Tap to ..." line of Game's.
+const END_TAPS := {EVENT_TAP: "BACK TO EVENT", "Tap to fight again": "FIGHT AGAIN", "Tap to rush again": "RUSH AGAIN",
+	"Tap for another Quick Play": "PLAY AGAIN", "Tap to try for a better score": "PLAY AGAIN", "Tap to return to the title": "BACK TO TITLE"}
+var _end_tap_button := false   # (it is a button: only a tap on it goes on)
+
+## The end screen's way on. Going deeper after a win is the main way on, so it looks like a
+## bright button (DESCEND TO FLOOR 3) instead of a faint line.
+## Build 979 (thirty new players: a tap 10 px above OPEN 2 BONE DROPS began another Quick
+## Play): it is a button in every win now, and only a tap on it goes on.
 func _set_end_tap(tap_text: String) -> void:
 	# Version 221 (v219 review): the end of a Queen Hunt or a Blood Moon run had only a faint
 	# "Tap to return to the title"; it is now a green BACK TO EVENT button (to the road and
-	# the next Hunt). Any tap still works, and goes there too.
-	var to_event := tap_text == EVENT_TAP
-	var deeper := tap_text.begins_with("Tap to descend") or to_event or tap_text == "Tap to fight again"
-	_end_tap.text = ("BACK TO EVENT" if to_event else tap_text.replace("Tap to descend", "DESCEND").trim_prefix("Tap to ").to_upper()) if deeper else tap_text
+	# the next Hunt).
+	var deeper := tap_text.begins_with("Tap to descend") or END_TAPS.has(tap_text)
+	_end_tap_button = deeper
+	_end_tap.text = str(END_TAPS.get(tap_text, tap_text.replace("Tap to descend", "DESCEND").to_upper())) if deeper else tap_text
 	(_end_tap as Pulse).low = 0.85 if deeper else 0.1
 	# Version 147: the green DESCEND button is the main way on, so it is big (about 96 px,
 	# 73 dp on a phone; was about 66) with bigger letters.
@@ -12846,7 +12901,7 @@ func covers_world() -> bool:
 			or (_rewards_box != null and _rewards_box.visible) or _armory_box.visible or _records_box.visible or (_today_box != null and _today_box.visible) \
 			or _pass_box.visible or _modes_box.visible or _daily_box.visible or _omen_box.visible \
 			or _fb_box.visible or _road.visible or _ask_box.visible or _rem_box.visible or _event.visible or _splash.visible \
-			or (_leaders != null and _leaders.visible) or light_visible() or pass_lost_visible()
+			or (_leaders != null and _leaders.visible) or light_visible() or pass_lost_visible() or give_up_visible()
 
 
 func feats_visible() -> bool:
@@ -13065,7 +13120,12 @@ static func explain_text(key: String) -> Array:
 
 ## Shows screen `key`'s card if this player hasn't seen it yet. `screen`: the screen it
 ## belongs to (the card goes when that screen is hidden).
-func explain_once(key: String, screen: Control) -> void:
+## `over`: the card comes up from below and stands just over this button instead (build 979:
+## at the top of Rewards it lay over the screen's own name and the tops of its tiles).
+var _explain_over: Control = null
+var _rw_close: Button
+
+func explain_once(key: String, screen: Control, over: Control = null) -> void:
 	var t := Hud.explain_text(key)
 	if t.is_empty():
 		return
@@ -13107,10 +13167,13 @@ func explain_once(key: String, screen: Control) -> void:
 	_explain_for = screen
 	_explain_at = Time.get_ticks_msec()
 	_explain_title.text = str(t[0])
+	_explain_title.visible = over == null   # (the screen's own name stands clear of it)
 	_explain_line.text = str(t[1])
+	_explain_over = over
+	# (over a button of the screen's, a tap on the card is a tap on the card)
+	_explain.mouse_filter = Control.MOUSE_FILTER_STOP if over != null else Control.MOUSE_FILTER_IGNORE
 	_fit_explain()
-	var top := float(_safe.get_theme_constant("margin_top")) if _safe else 0.0
-	_explain.position.y = -_explain.size.y - 8.0
+	_explain_slide(0.0)
 	_explain.visible = true
 	_explain.modulate.a = 0.0
 	if _explain_tw:
@@ -13119,7 +13182,7 @@ func explain_once(key: String, screen: Control) -> void:
 	_explain_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_explain_tw.tween_interval(0.35)   # (after the screen's own opening)
 	_explain_tw.tween_property(_explain, "modulate:a", 1.0, 0.15)
-	_explain_tw.parallel().tween_property(_explain, "position:y", top + 14.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_explain_tw.parallel().tween_method(_explain_slide, 0.0, 1.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_explain_tw.tween_interval(EXPLAIN_TIME)
 	_explain_tw.tween_property(_explain, "modulate:a", 0.0, 0.3)
 	_explain_tw.tween_callback(func(): _explain.visible = false)
@@ -13128,6 +13191,16 @@ func explain_once(key: String, screen: Control) -> void:
 	await get_tree().process_frame
 	if is_instance_valid(_explain):
 		_explain.reset_size()
+
+
+## The card `k` of the way (0 to 1) from off the screen to its place.
+func _explain_slide(k: float) -> void:
+	if is_instance_valid(_explain_over):
+		var vh := get_viewport().get_visible_rect().size.y
+		_explain.position.y = lerpf(vh + 8.0, _explain_over.get_global_rect().position.y - 12.0 - _explain.size.y, k)
+		return
+	var top := float(_safe.get_theme_constant("margin_top")) if _safe else 0.0
+	_explain.position.y = lerpf(-_explain.size.y - 8.0, top + 14.0, k)
 
 
 ## The card as wide as the screen allows, in its middle.
@@ -13268,7 +13341,14 @@ func _fit_end() -> void:
 		_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT   # (a centred label ignores its margins)
 
 
+var _end_covered := false
+
 func _update_end_count(delta: float) -> void:
+	# Build 979: coins spent (or won) on a screen opened over the end screen show in its purse.
+	var covered := _end_box.visible and covers_world()
+	if _end_covered and not covered and _end_box.visible:
+		_payout.settle(Game.coins)
+	_end_covered = covered
 	if _end_count < 0.0 or not _end_box.visible:
 		return
 	var was := _end_count

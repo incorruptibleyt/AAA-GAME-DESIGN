@@ -120,7 +120,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zh"
+const BUILD := "2026-12-20zi"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -400,6 +400,7 @@ var _pick_family := ""
 var _pick_better := false
 ## Version 242: a Dark Room was won, so one more blessing pick follows this one.
 var _extra_pick := false
+var _cards_line := ""   # the line over the blessing cards (kept in the save, _checkpoint_won)
 ## In the Daily Crypt these are seeded, so everyone gets the same blessing cards (and
 ## rerolls), elites and waves; in other runs they're random (_pick_rng null).
 var _pick_rng: RandomNumberGenerator
@@ -1812,6 +1813,9 @@ func _notification(what: int) -> void:
 			if Telemetry.instance:
 				Telemetry.instance.session_open(false)
 			get_tree().quit()   # a version days out of date can't be played, so back leaves
+			return
+		if hud.give_up_visible():
+			hud.close_give_up()   # (Back keeps the saved run)
 			return
 		if hud.pass_lost_visible():
 			hud.show_pass_lost(false)   # (Dec 24: Back on this box used to leave the game)
@@ -5784,6 +5788,8 @@ func _end_closed_daily(cfg: ConfigFile, giving_up := false) -> void:
 		return
 	if not giving_up and bool(s.get("floor_end", (s.get("rooms", []) as Array).is_empty())):
 		return
+	if not giving_up and not (s.get("won", {}) as Dictionary).is_empty():
+		return   # (build 979: its room is won, so there is nothing to play again)
 	var date := str(s.get("daily_date", ""))
 	var sc := int(s.get("score", 0))
 	# Dec 19 2026 (80-critic review bug 8, commuter and cheap-phone seats): a phone call or the
@@ -7649,6 +7655,8 @@ func _go_to_room(index: int) -> void:
 		await _fade(1.0, 0.0, 0.35)
 	_room_veil = null
 	room_shown.emit()
+	if not _back_at.is_empty():
+		_show_where_left()
 
 
 ## Dec 19 2026 (80-critic review, fix 2): the slowest room change of the run, for the run
@@ -7903,6 +7911,9 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		Telemetry.step(_step_room())   # version 157: how far new players get
 	elif index == 0 and floor_num == 2 and not race and event == "":
 		Telemetry.step("floor2")
+	if not _back_at.is_empty():
+		_room_back(room)
+		return
 	if not _rep.is_empty():
 		_rep.room_start = _run_time
 		_rep.room_chain = chain
@@ -8114,7 +8125,11 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 ## Saves the run as it is at the start of this room (or of the next floor, after a boss),
 ## so it can be continued if the game is closed. Not during the first run or the Queen Hunt.
 ## `loop_end`: saved on the end-of-loop screen, which CONTINUE comes back to.
-func _checkpoint(next_floor := false, loop_end := false) -> void:
+## `won` (build 979): this room is won, and where the player is after it: {"at": "cards"} with
+## the cards dealt, "picked" (a Final Form is being shown), "doors" with the doors on offer, or
+## "go" (on the way to the next room). Before, a game closed on the cards or the doors came
+## back to a room full of skeletons, and the blessing just picked was gone.
+func _checkpoint(next_floor := false, loop_end := false, won := {}) -> void:
 	if first_run or race or _side_run() or event == "hunt" or hero == null or hero.dead:
 		return
 	var h := RunSave.hero_state(hero)
@@ -8124,8 +8139,8 @@ func _checkpoint(next_floor := false, loop_end := false) -> void:
 		# floor weaker than one played straight through.
 		var back := hero.max_health if Loops.loop_end(floor_num) else maxf(hero.max_health * 0.3, hero.max_health * 0.6 - hero.health)
 		h.health = minf(hero.max_health, hero.health + back)
-	RunSave.write({"floor": floor_num + (1 if next_floor else 0), "room": 0 if next_floor else _room_index,
-		"hero_id": hero.hero_id, "hero": h, "taken": _taken.duplicate(), "score": score,
+	RunSave.write({"floor": floor_num + (1 if next_floor else 0), "room": 0 if next_floor else _room_index + (1 if won.get("at", "") == "go" else 0),
+		"won": won, "hero_id": hero.hero_id, "hero": h, "taken": _taken.duplicate(), "score": score,
 		"rerolls": rerolls + (1 if next_floor and not curses.has("narrow") else 0),   # as _descend adds
 		"run_coins": run_coins, "banked": run_coins, "kills": _kills, "time": _run_time, "curses": curses.duplicate(),
 		"daily": daily, "daily_date": _daily_date, "practice": _daily_practice, "run_hero": _run_hero_id,
@@ -8152,6 +8167,79 @@ func _checkpoint(next_floor := false, loop_end := false) -> void:
 	_mark_daily_try()
 
 
+## Saves where the player stands after a won room (see _checkpoint), with the same cards or
+## doors, so that closing the game never deals new ones.
+func _checkpoint_won(at: String) -> void:
+	var won := {"at": at, "picked": str(_picked.get("id", "")), "extra": _extra_pick}
+	if at == "cards":
+		won.cards = _choices.map(func(c): return str(c.id))
+		won.line = _cards_line
+		won.family = _pick_family
+		won.better = _pick_better
+	elif at == "doors":
+		won.doors = _doors.duplicate(true)
+	if _pick_rng != null:
+		won.rng = _pick_rng.state   # (a Daily's second pick is still the one everybody gets)
+	_checkpoint(false, false, won)
+
+
+## Build 979: a run continued after a won room. Its room stands open and empty (_load_room),
+## and once it shows, the same cards or doors come back.
+var _back_at := {}
+
+func _room_back(room: Room) -> void:
+	_cleared_serial = _room_serial   # (it was won: the watchdog leaves it alone)
+	_wave_kinds.clear()
+	_packs = []
+	_far_packs = []
+	_long = LongFloor.is_long(_run) and not _in_boss_room()
+	_wave_total = 1
+	_waves_left = 0
+	_wave_pending = false
+	_danger_said.clear()
+	hud.set_wave(0, 0)
+	hud.show_hint("")
+	Music.play("dungeon")
+	room.open_gate()
+	room.open_door()
+	note_spot()
+
+
+func _show_where_left() -> void:
+	var at := _back_at
+	_back_at = {}
+	if state != State.TRANSITION or hero == null or hero.dead:
+		return
+	_picked = Upgrades.get_def(str(at.get("picked", "")))
+	_extra_pick = bool(at.get("extra", false))
+	_pick_family = str(at.get("family", ""))
+	_pick_better = bool(at.get("better", false))
+	_pick_rng = null
+	if at.has("rng"):
+		_pick_rng = RandomNumberGenerator.new()
+		_pick_rng.state = int(at.rng)
+	_set_state(State.UPGRADE)
+	get_tree().paused = true
+	hud.clear_banner()
+	print("[run] back at the %s of floor %d room %d" % [at.at, floor_num, _room_index + 1])
+	match str(at.at):
+		"cards":
+			_choices = (at.get("cards", []) as Array).map(func(id): return Upgrades.get_def(str(id))).filter(func(c): return not c.is_empty())
+			if _choices.is_empty():
+				_choices = Upgrades.roll(_taken, 2 if curses.has("narrow") else 3, false, _pick_family, _pick_better, _pick_rng)
+			_cards_line = str(at.get("line", ""))
+			hud.show_cards(_choices, rerolls, true, _cards_line, _taken)
+			DoorHall.fetch()
+		"doors":
+			_doors = (at.get("doors", []) as Array).duplicate(true)
+			if _doors.is_empty():
+				_after_pick()
+			else:
+				_show_doors()
+		_:
+			_after_pick()
+
+
 ## The saved run's hero, by name, when it isn't the one standing on the title ("" when it is).
 func continue_hero() -> String:
 	var s := RunSave.read()
@@ -8169,6 +8257,8 @@ func continue_text() -> String:
 	if _event_save_stale(s):
 		return ""   # a Blood Moon run whose event has ended (the next run replaces it)
 	var where := "Floor %d · %s" % [s.floor, "Boss" if s.room > 0 and s.room >= (s.get("rooms", []) as Array).size() - 1 else "Room %d" % (s.room + 1)]
+	if str((s.get("won", {}) as Dictionary).get("at", "go")) != "go":
+		where += " won"   # (build 979: back at its cards or its doors)
 	if s.get("loop_end", false):
 		where = "Loop %d cleared" % Loops.loop_of(int(s.floor))
 		if not Store.owned() and int(s.floor) <= Store.FREE_FLOORS:
@@ -8210,7 +8300,7 @@ func _on_continue_pressed() -> void:
 	_tavern_go("play", _continue_run)   # (down the stairs first)
 
 
-## Back into the saved run, at the start of its room.
+## Back into the saved run, at the start of its room (or after it, once the room is won).
 func _continue_run() -> void:
 	var s := RunSave.read()
 	if s.is_empty() or state != State.TITLE:
@@ -8314,6 +8404,13 @@ func _continue_run() -> void:
 	if s.get("loop_end", false):
 		_resume_loop_end()
 	else:
+		var won: Dictionary = s.get("won", {})
+		if str(won.get("at", "go")) != "go":
+			_back_at = won.duplicate(true)
+			_door = {}
+			_go_to_room(int(s.room))
+			print("[run] continued floor %d after room %d hp %d/%d score %d" % [floor_num, int(s.room) + 1, hero.health, hero.max_health, score])
+			return
 		_go_to_room(int(s.room))
 		_show_gifts()
 		hud.tip(((str(Events.ev().name).capitalize() + " run continued: floor %d") if event != "" else "Run continued: floor %d") % floor_num, 3.0, 1.2)
@@ -8352,7 +8449,8 @@ func _ftue_room_intro() -> void:
 			_nudge_left = TUTORIAL_DASH_PULSE
 		3:
 			hero.special_charge = 1.0
-			hud.tip("Star button = special move!", 4.0, 3.5, false, "hero")
+			# (build 979: it said "Star button", but each hero's button has a sign of its own)
+			hud.tip("NEW: tap the glowing %s button!" % str(Heroes.get_hero(hero.hero_id).special).to_upper(), 4.0, 3.5, false, "hero")
 		_: hud.tip("", 0.0)
 
 
@@ -8880,7 +8978,7 @@ func on_enemy_died(e: Enemy) -> void:
 		if first_run and not _chain_shown:
 			_chain_moment()
 	if hero and special_unlocked() and hero.special_ready():
-		_teach("special", "SPECIAL: star button ready. Tap it!")
+		_teach("special", "%s is ready. Tap its button!" % str(Heroes.get_hero(hero.hero_id).special).to_upper())
 	if before < chain_max() and chain >= chain_max():
 		Sfx.play("vo_combo", 0.8)
 	if not _rep.is_empty():
@@ -9413,9 +9511,13 @@ func _room_cleared() -> void:
 		mark_taught("synergy")
 		lv_line = "GOLD CARD: two of your blessings join into a SYNERGY!"
 		print("[teach] " + lv_line)
-	if _choices.is_empty():
-		Pickup.grant_all()
+	# (What still lies on the floor counts now: the save below is made with it.)
+	var before := coins
+	Pickup.grant_all()
+	if coins != before:
 		_save_coins()
+	if _choices.is_empty():
+		_checkpoint_won("go")
 		enter_next_room()
 		if lv_line != "":
 			hud.banner(lv_line.get_slice("\n", 0), Color(1.0, 0.82, 0.3))
@@ -9424,6 +9526,8 @@ func _room_cleared() -> void:
 	get_tree().paused = true
 	hud.clear_banner()
 	hud.show_cards(_choices, rerolls if step >= 3 else 0, step >= 2, lv_line, _taken)
+	_cards_line = lv_line
+	_checkpoint_won("cards")
 	DoorHall.fetch()   # (what stands behind the two doors that come next)
 	if _warm_second and not _win_warmed:
 		_win_warmed = true
@@ -9443,6 +9547,7 @@ func _on_reroll() -> void:
 	_choices = Upgrades.roll(_taken, 2 if curses.has("narrow") else 3, false, _pick_family, _pick_better, _pick_rng)
 	Sfx.play("click")
 	hud.show_cards(_choices, rerolls, true, null, _taken)
+	_checkpoint_won("cards")
 
 
 func _on_card_picked(i: int) -> void:
@@ -9462,6 +9567,7 @@ func _on_card_picked(i: int) -> void:
 	if not form.is_empty():
 		_picked = form
 		_form_then = _after_pick
+		_checkpoint_won("picked")
 		hud.show_form(form, _form_first, FinalForms.found_now())
 		return
 	_after_pick()
@@ -9530,33 +9636,42 @@ func _after_pick() -> void:
 		_extra_pick = false
 		_choices = Upgrades.roll(_taken, 2 if curses.has("narrow") else 3, false, "", false, _pick_rng)
 		if not _choices.is_empty():
-			print("[run] second pick after %s" % _picked.id)
-			hud.show_cards(_choices, rerolls, true, "%s: pick one more blessing!" % ("FEAST HALL" if FeastHall.active else "LONG HALL" if Room.is_hall() else "DARK ROOM"), _taken)
+			print("[run] second pick after %s" % _picked.get("id", ""))
+			_cards_line = "%s: pick one more blessing!" % ("FEAST HALL" if FeastHall.active else "LONG HALL" if Room.is_hall() else "DARK ROOM")
+			hud.show_cards(_choices, rerolls, true, _cards_line, _taken)
+			_checkpoint_won("cards")
 			return
 	# Then two doors to the next room (still paused), except in the first run.
 	_doors = _door_offer()
 	if not _doors.is_empty():
-		var shown := _doors.map(func(d): return Doors.describe(d, rerolls))
-		# Version 374: the doors stand in the passage beyond this room (DoorHall), and the
-		# camera looks at them there until the next room is built.
-		var boss_next := _room_index + 2 >= _run.size()
-		# Version 616 (12-critic review of 609, fix 2: "room to door hall is still a fade up from
-		# near black, with no camera move"): the camera flies from the cleared room, over its
-		# far wall and down the passage, to the doors (_dolly_blend); the words come up as it
-		# lands. Before a boss the hall is the boss's own (DoorHall._boss).
-		var from := _camera.global_transform
-		var hall := DoorHall.open(Room.current, shown.map(func(d): return d.color), _doors.map(func(d): return str(d.get("kind", "")) + (":" + str(d.family) if str(d.get("family", "")) != "" else "")),
-			boss_kind() if boss_next else "")
-		if hall != null:
-			_dolly_from = from
-			_dolly_k = 0.0
-			_dolly_done = func(): hud.show_doors(shown, boss_next, true)
-			_place_camera()
-			return
-		_place_camera()
-		hud.show_doors(shown, boss_next)
+		_checkpoint_won("doors")
+		_show_doors()
 		return
+	_checkpoint_won("go")
 	_leave_room()
+
+
+## Two doors to the next room, in the passage beyond this one.
+func _show_doors() -> void:
+	var shown := _doors.map(func(d): return Doors.describe(d, rerolls))
+	# Version 374: the doors stand in the passage beyond this room (DoorHall), and the
+	# camera looks at them there until the next room is built.
+	var boss_next := _room_index + 2 >= _run.size()
+	# Version 616 (12-critic review of 609, fix 2: "room to door hall is still a fade up from
+	# near black, with no camera move"): the camera flies from the cleared room, over its
+	# far wall and down the passage, to the doors (_dolly_blend); the words come up as it
+	# lands. Before a boss the hall is the boss's own (DoorHall._boss).
+	var from := _camera.global_transform
+	var hall := DoorHall.open(Room.current, shown.map(func(d): return d.color), _doors.map(func(d): return str(d.get("kind", "")) + (":" + str(d.family) if str(d.get("family", "")) != "" else "")),
+		boss_kind() if boss_next else "")
+	if hall != null:
+		_dolly_from = from
+		_dolly_k = 0.0
+		_dolly_done = func(): hud.show_doors(shown, boss_next, true)
+		_place_camera()
+		return
+	_place_camera()
+	hud.show_doors(shown, boss_next)
 
 
 ## The two doors after this room's blessing. The Daily Crypt offers everyone the same ones.
@@ -9587,6 +9702,7 @@ func _on_door_picked(i: int) -> void:
 			rerolls += 1
 		"cursed":
 			_curse_omen = str(_door.get("omen", "blades"))
+	_checkpoint_won("go")   # (the next room, with this door's promise)
 	print("[run] door: %s%s" % [Doors.describe(_door).title, (" (%s)" % _curse_omen) if _curse_omen != "" else ""])
 	# Version 506 (review of 499, fix 7): the hero walks through the chosen doorway first.
 	if DoorHall.showing():
@@ -9705,7 +9821,7 @@ func _chest_look(chest: BossChest, drop: Dictionary) -> void:
 	HeroStyle.wear(cfg, id, slot, key)
 	write_save(cfg)
 	print("[style] %s wears %s %s (boss chest)" % [id, slot, key])
-	drop.text = "NEW LOOK: %s\nYou're wearing it!" % HeroStyle.item_label(id, slot, key)
+	drop.text = "NEW LOOK: %s.\nYou're wearing it!" % HeroStyle.item_label(id, slot, key)
 	drop.worn = true
 	chest.give_look(HeroStyle.styled(cfg, Heroes.get_hero(id)), slot)
 	_look_shown = true
@@ -12105,16 +12221,34 @@ func _wear_look(id: String, slot: String, key: String) -> void:
 		HeroStyle.wear(cfg, id, slot, key)
 	write_save(cfg)
 	hud.open_style(cfg, id)
-	if state != State.TITLE:
-		hud.style_note("Saved: your hero wears it from the next run")   # the hero in a run keeps its look
+	if _wear_in_run(id, ["glow", "aura"] if slot == "set" else [slot], cfg):
+		hud.style_note("Your hero wears it now")
+	elif state != State.TITLE:
+		hud.style_note("Saved: your hero wears it from the next run")   # (a fallen hero keeps its look)
 	if hud._heroes_box.visible:
 		hud.show_heroes(true, _hero_rows(), coins)
 	if state == State.TITLE and hero and hero.hero_id == id and _swap_hero(id, true):
 		Fx.magic(hero.center(), hero.bolt_color, 24)
 
 
-## WEAR IT on a found or earned look (the drop screen): worn from now on (from the next run
-## when one is on), without leaving the screen.
+## Build 979 (thirty new players: "picked the new outfit and pressed done, but the victory
+## screen right after still showed the old blue hood"): the hero in a run puts it on at once,
+## as a look out of a boss's chest does (_chest_look). False: no run's hero to put it on.
+func _wear_in_run(id: String, slots: Array, cfg: ConfigFile) -> bool:
+	if not state in [State.VICTORY, State.PAUSED] or hero == null or not is_instance_valid(hero) or hero.dead or hero.hero_id != id:
+		return false
+	for slot: String in slots:
+		hero.wear_now(HeroStyle.styled(cfg, Heroes.get_hero(id)), slot)
+	Fx.magic(hero.center(), hero.bolt_color, 24)
+	if state == State.VICTORY and hero.visual:
+		hero.visual.emote(["Cheer"])
+	hud.dress_end_hero(HeroStyle.styled(cfg, Heroes.get_hero(id)))
+	print("[style] %s puts it on in the run" % id)
+	return true
+
+
+## WEAR IT on a found or earned look (the drop screen): worn from now on, by the hero in a run
+## too, without leaving the screen.
 func _wear_found(id: String, slot: String, key: String) -> void:
 	if slot == "legend":
 		_legend_wear(key)
@@ -12131,6 +12265,8 @@ func _wear_found(id: String, slot: String, key: String) -> void:
 	print("[style] %s wears %s %s" % [id, slot, key])
 	if state == State.TITLE and hero and hero.hero_id == id:
 		_swap_hero(id, true)
+	else:
+		_wear_in_run(id, [slot], cfg)
 
 
 ## After a run's end screen: each Feat won in it gets the big reveal, with WEAR IT.

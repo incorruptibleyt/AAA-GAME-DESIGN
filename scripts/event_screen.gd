@@ -199,7 +199,7 @@ func _build_main() -> void:
 	Hud.paint(_run_btn, "gold")
 	_run_btn.custom_minimum_size = Vector2(440, 86)
 	_run_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_run_btn.pressed.connect(func(): _confirm(_run_btn, run_pressed.emit))
+	_run_btn.pressed.connect(func(): _confirm(run_pressed.emit))
 	# (v436: room above and below for the Queen's big medal, which reaches out of the button)
 	var room := MarginContainer.new()
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1373,25 +1373,18 @@ func _tier_row(cfg: ConfigFile, e: Dictionary, t: int, open_n: int, live: bool) 
 		Hud.paint(b, "gold" if not won and not beaten else "slate")
 		b.custom_minimum_size = Vector2(112, 62)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.pressed.connect(func(): _confirm(b, hunt_pressed.emit.bind(t + 1)))
+		b.pressed.connect(func(): _confirm(hunt_pressed.emit.bind(t + 1)))
 		h.add_child(b)
 	return panel
 
 
-## A saved run is given up by starting the event, so with one waiting the first tap asks.
-func _confirm(b: Button, f: Callable) -> void:
-	if Game.continue_text() == "" or b.has_meta("armed"):
-		if b.has_meta("armed"):
-			b.text = str(b.get_meta("armed"))
-			b.remove_meta("armed")
+## A saved run is given up by starting the event, so with one waiting a card asks first.
+func _confirm(f: Callable) -> void:
+	if Game.continue_text() == "":
 		f.call()
 		return
-	b.set_meta("armed", b.text)
-	b.text = "TAP AGAIN" if b.custom_minimum_size.x < 200 else "TAP AGAIN: ENDS SAVED RUN"
-	get_tree().create_timer(3.0, true, false, true).timeout.connect(func():
-		if is_instance_valid(b) and b.has_meta("armed"):
-			b.text = str(b.get_meta("armed"))
-			b.remove_meta("armed"))
+	Sfx.play("click")
+	Game.hud.ask_give_up(f, "Starting this event run", "START THE EVENT RUN")
 
 
 func _fill_road(cfg: ConfigFile) -> void:

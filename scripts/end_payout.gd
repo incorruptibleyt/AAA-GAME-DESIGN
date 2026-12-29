@@ -144,6 +144,15 @@ func pay(from: Vector2, amount: int) -> void:
 	Sfx.play("coin", 0.75, 1.0)
 
 
+## Build 979: the purse shows `coins`, spent or won on another screen since (928 stayed up
+## after most of it went in the Armory).
+func settle(coins: int) -> void:
+	if not _purse.visible:
+		return
+	_to = maxi(coins, 0)
+	land_all()
+
+
 ## Every coin lands now (the screen is closing or being tapped through).
 func land_all() -> void:
 	_flying.clear()
