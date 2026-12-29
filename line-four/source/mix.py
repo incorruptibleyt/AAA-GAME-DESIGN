@@ -3,7 +3,7 @@ from itertools import combinations
 from scipy.signal import butter,sosfilt,fftconvolve,resample_poly
 from kokoro_onnx.tokenizer import Tokenizer
 SR=48000;DUR=102.;N=int(SR*DUR);rng=np.random.default_rng(7)
-T=dict(g1=6.9,g2=11.3,g3=14.3,b1=17.3,g4=19.0,b2=21.4,b3=26.6,g5=29.35,c1=31.7,g6=35.5,c2=37.5,c3=39.0,g7=42.5,c4=44.2,g8=46.6,b4=48.2,c5=50.7,g9=52.65,c6=54.3,m1=58.4,m2=59.9,m3=61.4,m4=64.0,b5=70.4,g10=73.1,b6=77.2,g11=79.95)
+T=dict(g1=6.85,g2=11.3,g3=14.3,b1=17.3,g4=18.97,b2=21.74,b3=26.55,g5=29.35,c1=31.62,g6=35.55,c2=37.5,c3=39.0,g7=42.38,c4=44.25,g8=46.6,b4=48.2,c5=50.7,g9=52.62,c6=54.25,m1=58.4,m2=59.9,m3=61.4,m4=63.42,b5=70.3,g10=73.1,b6=77.2,g11=79.95)
 meta=json.load(open('voice/text.json'));txt={k:v['text'] for k,v in meta.items()};pre={k:v['pre'] for k,v in meta.items()};tok=Tokenizer()
 M={'M':'mbp','F':'fv','A':'ɑaæʌɐ','E':'ɛeəɜɚʔA','I':'iɪjIY','O':'oɔOW','U':'uʊwɹrQ','L':'lθðnd','S':'szʃʒtkɡgŋhɾTʤʧ'}
 vis=lambda p:next((k for k,s in M.items() if p in s),None);Wt=dict(M=.8,F=.9,A=1.5,E=1.1,I=1.1,O=1.5,U=1.0,L=.7,S=.8)
@@ -157,7 +157,7 @@ s=rev(s,2.4,4200,.42);s[int(68.62*SR):int(74.2*SR)]*=at((0,1),(68.62,1),(68.72,0
 s*=at((0,1),(46.2,1),(46.4,.12),(49.2,.12),(49.5,1))[:,None]
 f=rev(f,1.1,5200,.24);e2=rev(e2,2.2,4000,.4)
 norm=lambda x,l:x/np.percentile(np.abs(x[np.abs(x).max(1)>1e-4]),99)*l
-for q0,q1,g in((35.3,36.45,.38),(58.25,59.35,.6),(59.75,60.9,.6),(61.25,62.8,.55),(63.85,65.35,.36)):s*=at((q0-.35,1),(q0,g),(q1,g),(q1+.45,1))[:,None]
+for q0,q1,g in((35.4,36.95,.2),(58.25,59.35,.6),(59.75,60.9,.6),(61.25,62.8,.55),(63.3,65.4,.36)):s*=at((q0-.35,1),(q0,g),(q1,g),(q1+.45,1))[:,None]
 mus=norm(a,.30)+norm(s,.42)+norm(f,.42)+norm(e2,.22)
 # ================= sound effects
 fx=np.zeros((N,2))

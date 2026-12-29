@@ -1,9 +1,11 @@
 # Rebuilding the film
 
-Run from this folder. Needs Node with Playwright, ffmpeg, fluidsynth with the FluidR3 GM soundfont, and Python with `kokoro-onnx soundfile scipy mido`.
+Run from this folder. Needs Node with Playwright, ffmpeg, fluidsynth with the FluidR3 GM soundfont, and Python with `kokoro-onnx soundfile scipy mido` (kokoro-onnx is only used to work out mouth shapes).
 
-1. Put `kokoro-v1.0.onnx` and `voices-v1.0.bin` (from the kokoro-onnx GitHub releases, `model-files-v1.0`) in `kok/`.
-2. `mkdir -p voice && python voices.py` records the dialogue: one unprocessed voice per character, a set pace for each line, and breaths between thoughts.
+The finished dialogue is in `voice/`, one file per line, so you can start at step 3.
+
+1. To replace a line with your own recording, save it over the file in `voice/` (mono, 24 kHz WAV). If the words change, update them in `voice/text.json`.
+2. To cast or record new synthetic takes, get the Qwen3-TTS 1.7B VoiceDesign and Base models (Apache 2.0) into `models/`, then `pip install qwen-tts`. `casting.py` creates the character voices from a description, `takes.py` records takes of each line using `refs.json`, and `voices.py` picks and trims the best ones.
 3. `python mix.py` builds the score, effects and mouth timing (`mix.wav`, `lines.json`, `env.json`).
 4. `node render.js video 0 2448 picture.mp4` draws every frame. Split the range across processes to go faster.
 5. `ffmpeg -i picture.mp4 -i mix.wav -c:v copy -c:a aac line-four.mp4`
