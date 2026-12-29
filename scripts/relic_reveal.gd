@@ -23,6 +23,7 @@ var _words: VBoxContainer
 var _words_size := Vector2.ZERO
 var _white: ColorRect
 var _age := 0.0
+var quick := false   # looked at again from the end screen's shelf: closes at once (build 981)
 var _tw: Tween
 
 
@@ -203,7 +204,7 @@ func _process(delta: float) -> void:
 
 
 func _choose(go: bool) -> void:
-	if not visible or _age < TAP_AFTER:
+	if not visible or _age < (0.3 if quick else TAP_AFTER):
 		return
 	Sfx.play("click")
 	close()

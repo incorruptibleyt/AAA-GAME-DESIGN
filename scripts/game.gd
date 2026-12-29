@@ -121,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zj"
+const BUILD := "2026-12-20zk"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -1217,6 +1217,8 @@ func _setup() -> void:
 	hud.style_pressed.connect(_open_style)
 	hud.feats_pressed.connect(_open_feats)
 	hud.feats_hero_pressed.connect(func(id: String): _open_feats(id))
+	hud.prize_worn.connect(_on_prize_worn)
+	hud.prize_opened.connect(_on_prize_opened)
 	hud.see_looks.connect(func(id: String, lv: int):
 		_open_style(id)
 		hud.style_show_new(lv))
@@ -10209,25 +10211,20 @@ func _win() -> void:
 	elif _quick_done:
 		var paid := _quick_text(cfg)
 		extra += "\n\n" + paid if paid != "" else ""
-	# v389 (review v388 fix 1): the win screen gives one piece of news, the biggest, in a
-	# short line (up to five paragraphs stacked under the counts before).
-	var news := []
-	if race_new:
-		news.append("CRYPT RACE unlocked! Find it in MODES.")
-	for m: Dictionary in rewards:
-		news.append("New reward: %s!" % m.title)
 	var today := _today_lines().strip_edges()
+	# Build 981: with prizes to show, the news are cards among them (_run_prizes); they
+	# were one line of text before.
+	var cards := []
+	if heroic_new:
+		cards.append({"kind": "news", "name": "Hard Mode is open", "words": "Hard Mode: its switch is right by PLAY. Tougher from the first room, +75% coins!", "flame": true})
+	if race_new:
+		cards.append({"kind": "news", "name": "Crypt Race is open", "words": "Crypt Race: race a rival through the crypt. Find it in MODES!", "prize": "league_1"})
+	for m: Dictionary in rewards:
+		cards.append({"kind": "news", "name": str(m.title), "words": "New Curse reward: %s!" % m.title, "prize": "feats"})
 	if today.contains("Today Chest"):
-		news.append("All 3 goals done: open the Today Chest!")
+		cards.append({"kind": "coins", "name": "Today Chest is ready", "words": "All three goals done: open the Today Chest in REWARDS!", "prize": "goals"})
 	elif today != "":
-		news.append("Today's goal done  +%d coins" % (Today.GOAL_COINS * today.count("Today's goal done")))
-	# (v688) What the chest's Bone Drop gave, when it is more than coins, is the biggest news.
-	if str(drop.get("kind", "coins")) != "coins":
-		news.push_front(str(drop.text).replace("\n", " "))
-	if heroic_new:   # (once in a player's life: before the drop, which the chest has shown)
-		news.push_front("HARD MODE unlocked!\nIts switch is right by PLAY.")
-	if not news.is_empty():
-		extra += "\n\n" + str(news[0])
+		cards.append({"kind": "coins", "name": "Goal done: +%d" % (Today.GOAL_COINS * today.count("Today's goal done")), "words": today.get_slice("\n", 0), "prize": "coins"})
 	# The chest bursts in front of the hero; then the hero's moment before the end screen
 	# covers them (version 129).
 	if chest:
@@ -10304,7 +10301,11 @@ func _win() -> void:
 		hud.end_hero_def = HeroStyle.styled(_load_save(), Heroes.get_hero(hero.hero_id))   # v388: the hero cheers on the win screen
 		if str(drop.get("kind", "")) == "look" and str(drop.get("hero", "")) == hero.hero_id:
 			hud.end_hero_def = drop.preview   # (v688: in the look the chest just gave)
-	hud.show_end(true, true, "%s\n\nTime  %s\nSkeletons destroyed  %d\nCoins this run  %s%s\nBone Road  +%d bones%s%s" % [fallen, _format_time(_run_time), _kills, Hud.thousands(run_coins), _heroic_tag(), bones, _skill_line(), extra],
+	var prizes := _run_prizes(cards, drop, mastery)
+	var told := "%s\n\nTime  %s\nSkeletons destroyed  %d\nCoins this run  %s%s\nBone Road  +%d bones%s%s" % [fallen, _format_time(_run_time), _kills, Hud.thousands(run_coins), _heroic_tag(), bones, _skill_line() if prizes.is_empty() else "", extra]
+	if _free_end:   # (build 981: its counts in one line, so the prizes fit above the Crypt Pass)
+		told = "%s\n%s  ·  %d skeleton%s  ·  +%s coins  ·  +%d bones" % [fallen, _format_time(_run_time), _kills, "" if _kills == 1 else "s", Hud.thousands(run_coins), bones + day_bonus]
+	hud.show_end(true, true, told,
 		tap, false, score if not duel and not (quick and not weekly) else -1, best, offer)
 	if _dive_done:
 		hud.set_offer_back("BACK TO TITLE")   # (nothing of the dive is saved)
@@ -10313,6 +10314,7 @@ func _win() -> void:
 	if hero:
 		hero.visible = false
 		_still_tick()
+	hud.show_prizes(prizes, "YOU WON")
 	hud.show_mastery(mastery)
 	# Version 122: once, after the first boss win past the tutorial, the Pass card shows the
 	# hero in the Crypt King set (a win is when the set means most).
@@ -10320,7 +10322,7 @@ func _win() -> void:
 	# was hidden exactly there).
 	if _free_end or (_dive_done and not Store.owned()):
 		hud.show_pass_card(true, pass_hero_def())
-	elif not Store.owned() and not was_first and not daily and event == "":
+	elif not Store.owned() and floor_num >= 3 and not daily and event == "":   # (build 981: not on the first big win, floor 2's)
 		var pcfg := _load_save()
 		if not bool(pcfg.get_value("shown", "pass_card_win", false)):
 			pcfg.set_value("shown", "pass_card_win", true)
@@ -10471,6 +10473,7 @@ func on_hero_died() -> void:
 	hud.end_hide_best = _side_run() and not weekly
 	hud.show_end(true, false, "You fell in %s.%s\n\nTime  %s\nSkeletons destroyed  %d%s\n%s" % [where, why, _format_time(_run_time), _kills, _skill_line(), coin_line],
 		"Tap to try again" if again or not dive else "Tap to return to the title", again, score if not quick or weekly else 0, best)
+	hud.show_prizes(_run_prizes([], {}, mastery), "YOU STILL WON")
 	hud.show_mastery(mastery)
 	hud.set_retry_floor(_retry_floor() if again else 1)
 	if second:
@@ -11248,6 +11251,8 @@ func _open_one_drop() -> Dictionary:
 
 func _drops_closed() -> void:
 	hud.set_drops(Drops.waiting(_load_save()))
+	if hud.prizes_shown():
+		_prizes_worn()   # (a look put on in there)
 	if hud.armory_visible():
 		hud.show_armory(true, _armory_rows(), coins)   # (v606: opened from the Armory's Bone Drop row)
 	hud.refresh_event()
@@ -11640,6 +11645,8 @@ func _ask_reports() -> void:
 	await get_tree().create_timer(1.6, true, false, true).timeout
 	while (hud.relic_won_visible() or not _relic_due.is_empty()) and state in [State.DEAD, State.VICTORY]:
 		await get_tree().create_timer(0.4, true, false, true).timeout   # (build 962: a new relic first)
+	if hud.prizes_shown():
+		return   # (build 981: never over what the run won; the title asks)
 	if state in [State.DEAD, State.VICTORY] and not hud.armory_visible() and not hud.pass_visible() and not hud.heroes_visible() \
 			and not hud.drops_visible() and not _load_save().has_section_key("settings", "reports"):
 		hud.show_reports_ask(true)
@@ -12369,7 +12376,127 @@ func _wear_found(id: String, slot: String, key: String) -> void:
 		_wear_in_run(id, [slot], cfg)
 
 
+## Build 981 (thirty new players on 978: "nine taps and a minute" from the floor 2 boss to the
+## next fight, a full screen for every Feat and one for the relic): everything the run won, for
+## the cards on its end screen, the best first. `cards` are the screen's own news.
+func _run_prizes(cards: Array, drop: Dictionary, mastery: Dictionary) -> Array:
+	var cfg := _load_save()
+	var id := hero.hero_id if hero else str(cfg.get_value("heroes", "selected", "rogue"))
+	_prize_was = {}
+	var out := []
+	if not _relic_due.is_empty():
+		var r := _relic_due
+		_relic_due = {}
+		RelicFight.fetch_relics()   # (its sculpt, for the run that comes next)
+		out.append({"kind": "relic", "name": str(r.title), "words": Relics.words(r) + "!", "relic": r, "n": Relics.won(cfg)})
+	out.append_array(cards.filter(func(c): return c.kind == "news"))
+	if str(drop.get("kind", "")) == "look" and (drop.get("look", []) as Array).size() >= 2:
+		var l: Array = drop.look
+		var who := str(drop.get("hero", id))
+		out.append({"kind": "look", "name": HeroStyle.item_label(who, str(l[0]), str(l[1])), "look": l, "hero": who, "text": "Out of the boss's chest",
+			"feat": "Bone Drop", "worn": who == id and HeroStyle.worn(cfg, id, str(l[0])) == str(l[1])})
+	elif not str(drop.get("kind", "coins")) in ["coins", "look"]:
+		# (its own first line, "LUCKY START" or "FREE ARMORY UPGRADE"; its rarity says nothing)
+		var got := str(drop.text).split("\n")
+		out.append({"kind": "coins", "name": "Lucky Start" if got[0].begins_with("LUCKY") else "Free upgrade", "words": ("%s: %s" % [got[0].capitalize(), " ".join(got.slice(1))]).strip_edges(), "prize": "drop"})
+	var looks := []
+	if not first_run:
+		for fid: String in _feats_run:
+			var f := Feats.get_feat(fid)
+			if not f.is_empty():
+				looks.append({"kind": "look", "name": Feats.reward_label(f), "look": f.look, "hero": id, "text": f.text, "feat": f.name,
+					"worn": HeroStyle.worn(cfg, id, str(f.look[0])) == str(f.look[1])})
+		_feats_run.clear()
+	# (whole outfits and heads before the rings and glows at the feet)
+	var order := ["outfit", "head", "hold", "aura", "glow"]
+	looks.sort_custom(func(a, b): return order.find(str(a.look[0])) < order.find(str(b.look[0])))
+	var n := Drops.waiting(cfg)
+	if n > 0:
+		out.append({"kind": "drops", "name": EndPrizes.drops_name(n), "n": n, "prize": "drop"})
+	for l: Dictionary in looks:   # (never the same look twice: a Feat's can come out of the chest too)
+		if not out.any(func(o): return o.kind == "look" and str(o.look) == str(l.look)):
+			out.append(l)
+	for lv: Dictionary in mastery.get("levels", []):
+		var won := HeroStyle.level_items(str(mastery.id), int(lv.level))
+		if not won.is_empty():
+			out.append({"kind": "mastery", "name": "%d look%s from Mastery %d" % [won.size(), "" if won.size() == 1 else "s", int(lv.level)],
+				"look": [str(won[0].slot), str(won[0].key)], "hero": str(mastery.id), "level": int(lv.level)})
+	out.append_array(cards.filter(func(c): return c.kind != "news"))
+	print("[prizes] ", out.map(func(it): return str(it.kind) + ":" + str(it.name)))
+	return out
+
+
+var _prize_was := {}   # what the hero wore before a card of the shelf was tapped, for taking it off again
+
+
+## A look on the shelf, tapped: the hero on the same screen puts it on, or takes it off again.
+func _on_prize_worn(it: Dictionary, on: bool) -> void:
+	var id := str(it.hero)
+	var slot := str(it.look[0])
+	var key := str(it.look[1])
+	if not hud.end_hero_shown() or hero == null or id != hero.hero_id:
+		_show_prize(it)   # (nobody on this screen to dress: its own picture, with WEAR IT)
+		return
+	var cfg := _load_save()
+	if not HeroStyle.has_look(cfg, id, slot, key):
+		_flush_feats(cfg)
+	if _prize_was.is_empty():
+		for s in ["outfit", "head", "hold", "aura", "glow"]:
+			_prize_was[s] = HeroStyle.worn(cfg, id, s)
+	if on:
+		_wear_found(id, slot, key)
+	else:
+		cfg = _load_save()
+		var back := str(_prize_was.get(slot, ""))
+		HeroStyle.wear(cfg, id, slot, "" if back == key else back)
+		if slot == "outfit" and HeroStyle.worn(cfg, id, "head") == "":
+			cfg.set_value(HeroStyle.SECTION, "%s_head" % id, str(_prize_was.get("head", "")))
+		write_save(cfg)
+		_wear_in_run(id, [slot, "head"] if slot == "outfit" else [slot], cfg)
+	Sfx.play("upgrade" if on else "click", 0.8)
+	_prizes_worn("%s: on! Tap it again to take it off." % str(it.name) if on else "")
+
+
+func _prizes_worn(said := "") -> void:
+	var cfg := _load_save()
+	hud.refresh_prizes(func(it: Dictionary) -> bool:
+		return HeroStyle.worn(cfg, str(it.hero), str(it.look[0])) == str(it.look[1]), said)
+
+
+## A look's own big picture, with WEAR IT: for a card with no hero beside it to dress.
+func _show_prize(it: Dictionary) -> void:
+	hud.reveal_feats([_reveal_of(it)])
+
+
+func _reveal_of(it: Dictionary) -> Dictionary:
+	var cfg := _load_save()
+	var id := str(it.hero)
+	var picks := HeroStyle.picks(cfg, id)
+	for slot: String in HeroStyle.PASS_SLOTS:
+		if picks.get(slot, "") == HeroStyle.pass_key(slot):
+			picks[slot] = ""
+	picks[str(it.look[0])] = str(it.look[1])
+	return {"name": it.feat, "text": it.text, "look": it.look, "hero": id, "label": it.name,
+		"preview": HeroStyle.dressed(Heroes.get_hero(id), picks)}
+
+
+func _on_prize_opened(it: Dictionary) -> void:
+	match str(it.kind):
+		"relic":
+			_relic_then = Callable()
+			_relic_replay = false
+			var note := "It is with you from the next floor on." if state == State.VICTORY and not _relic_again() else "It is with you in the next run."
+			hud.show_relic_won(it.relic, int(it.n), false, note if int(it.n) < 2 else note + "\nSwap relics at their stand in the tavern.", "DONE")
+		"more":
+			var looks: Array = (it.rest as Array).filter(func(x): return x.kind == "look")
+			if not looks.is_empty():
+				hud.reveal_feats(looks.map(_reveal_of))
+			hud.refresh_prizes(func(x: Dictionary) -> bool: return bool(x.get("worn", false)),
+				"Also yours: " + ", ".join((it.rest as Array).map(func(x): return str(x.name))))
+
+
 ## After a run's end screen: each Feat won in it gets the big reveal, with WEAR IT.
+## (Build 981: only where there is no shelf of prizes: the race, and the end of the free floors.)
 func _reveal_feats_soon() -> void:
 	if _feats_run.is_empty() or first_run:
 		return

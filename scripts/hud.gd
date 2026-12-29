@@ -34,6 +34,8 @@ signal feats_pressed
 signal found_wear(id: String, slot: String, key: String)
 signal feats_hero_pressed(id: String)
 signal see_looks(id: String, level: int)
+signal prize_worn(item: Dictionary, on: bool)   # build 981: a look on the end screen's shelf put on or taken off
+signal prize_opened(item: Dictionary)
 signal style_wear(id: String, slot: String, key: String)
 signal style_closed(id: String)   # the Style screen shut: its new looks have been seen
 signal hero_pick(id: String)
@@ -466,6 +468,9 @@ var _end_hero_box: Control
 var _end_tiles: HBoxContainer
 var _end_tile_vals: Array = []   # [value Label, note Label] per tile
 var _end_after: Label   # the lines under the tiles (tips, unlocks)
+var _end_prizes: EndPrizes
+var _end_foot: HBoxContainer
+var _mastery_wanted := false   # (the bar gives way to a tall shelf of prizes on a short screen)
 var _end_extras: HFlowContainer   # SEE NEW LOOKS, OPEN BONE DROP and SHARE, side by side (v389: wraps)
 var _tile_of := {}   # tally line index -> tile index (this end screen)
 const END_TILES := {"Time": "TIME", "Skeletons destroyed": "SKELETONS", "Coins this run": "COINS", "Coins kept": "COINS KEPT", "Bone Road": "BONES", "Best chain": "BEST CHAIN"}
@@ -4093,6 +4098,9 @@ func set_drops(n: int) -> void:
 	for b in [_title_drops, _end_drop]:
 		b.visible = n > 0
 		b.text = "OPEN BONE DROP" if n == 1 else "OPEN %d BONE DROPS" % n
+	if _end_prizes.has_kind("drops"):
+		_end_drop.visible = false
+		_end_prizes.set_drops(n)
 	if _rewards_box and (_rewards_box.visible or _title_box.visible):
 		refresh_rewards()
 	_fit_end_soon()
@@ -4825,6 +4833,10 @@ func _build_end() -> void:
 	_end_tiles.add_theme_constant_override("separation", 10)
 	_end_tiles.visible = false
 	col.add_child(_end_tiles)
+	_end_prizes = EndPrizes.new()   # (build 981: everything the run won, on this one screen)
+	_end_prizes.worn.connect(func(it: Dictionary, on: bool): prize_worn.emit(it, on))
+	_end_prizes.opened.connect(_open_prize)
+	col.add_child(_end_prizes)
 	_end_after = label("", 22, Color(0.95, 0.93, 0.88))
 	_end_after.visible = false
 	col.add_child(_end_after)
@@ -4925,7 +4937,12 @@ func _build_end() -> void:
 	_end_title_btn.pressed.connect(func():
 		Sfx.play("click")
 		title_pressed.emit())
-	_end_title_button = _centered(_end_title_btn)
+	_end_foot = HBoxContainer.new()   # (build 981: after a win SHARE stands here too, so the green button stands alone)
+	_end_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_end_foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	_end_foot.add_theme_constant_override("separation", 14)
+	_end_foot.add_child(_end_title_btn)
+	_end_title_button = _end_foot
 	_end_title_button.visible = false
 	col.add_child(_end_title_button)
 	# After the last free floor: the Crypt Pass, or back to the title.
@@ -12703,6 +12720,7 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 	_show_deal(_end_deal)
 	_end_deal.visible = _end_deal.visible and v and offer
 	_end_loop.visible = false
+	_end_prizes.clear()
 	var big := v and victory and not offer and not end_hero_def.is_empty()
 	_end_hero_box.visible = big
 	_end_hero.set_active(big)
@@ -12814,6 +12832,7 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 	_start_tally(stats, score >= 0 and victory and not offer)
 	_end_goal.visible = false
 	_end_mastery.visible = false
+	_mastery_wanted = false
 	_end_looks.visible = false
 	_fit_end_soon()
 
@@ -12889,7 +12908,8 @@ func show_mastery(info: Dictionary) -> void:
 			var n := HeroStyle.level_items(str(info.id), int(l.level)).size()
 			if n > 0:
 				_end_looks_for = {"id": info.id, "level": int(l.level), "n": n}
-	_end_looks.visible = not _end_looks_for.is_empty()
+	_mastery_wanted = _end_mastery.visible
+	_end_looks.visible = not _end_looks_for.is_empty() and not _end_prizes.has_kind("mastery")
 	if _end_looks.visible:
 		var n := int(_end_looks_for.n)
 		_end_looks.text = "SEE %d NEW LOOK%s" % [n, "" if n == 1 else "S"]
@@ -12924,6 +12944,39 @@ func reveal_feats(list: Array) -> void:
 	_drops.reveal_feats(list)
 	if not _toast_busy and not _toast_queue.is_empty():
 		_next_toast()
+
+
+## Build 981: everything this run won, as cards on its end screen (end_prizes.gd).
+func show_prizes(list: Array, heading: String) -> void:
+	var names := []
+	for it: Dictionary in list:
+		names.append(str(it.get("feat", "")))
+	_toast_queue = _toast_queue.filter(func(q): return not str(q[0]) in names)   # (as in reveal_feats)
+	_park_toast(names)
+	_end_prizes.show_list(list, heading, _end_hero_box.visible, _end_box.size.x >= 720.0)
+	_fit_end_soon()
+
+
+func _open_prize(it: Dictionary) -> void:
+	if it.kind == "drops":
+		drops_pressed.emit()
+	elif it.kind == "mastery":
+		see_looks.emit(str(it.hero), int(it.level))
+	else:
+		prize_opened.emit(it)
+
+
+func prizes_shown() -> bool:
+	return _end_prizes.visible and _end_box.visible
+
+
+func refresh_prizes(is_on: Callable, said := "") -> void:
+	_end_prizes.refresh(is_on, said)
+
+
+## Whether the end screen has its hero standing on it (a look can be tried on right there).
+func end_hero_shown() -> bool:
+	return _end_box.visible and _end_hero_box.visible
 
 
 ## A light event's own outfit, claimed on its screen: the same big reveal, then that screen again.
@@ -12999,10 +13052,13 @@ func close_relics() -> void:
 	_relics.close()
 
 
-func show_relic_won(r: Dictionary, n: int, again: bool, note := "") -> void:
+func show_relic_won(r: Dictionary, n: int, again: bool, note := "", go := "") -> void:
 	hero_quiet()
 	_relic_won.move_to_front()
 	_relic_won.open_for(r, n, again, note)
+	_relic_won.quick = go != ""
+	if go != "":
+		_relic_won._go.text = go   # (looked at from the end screen's shelf: it is the player's already)
 
 
 func relic_won_visible() -> bool:
@@ -13370,11 +13426,17 @@ func _fit_end() -> void:
 	# their buttons were centred off the screen.
 	_end_col.scale = Vector2.ONE
 	_end_col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shown := 0
-	for c in _end_col.get_children():
-		if (c as Control).visible:
-			shown += 1
 	var room := _end_box.size.y - 32.0
+	var shown_n := func() -> int: return _end_col.get_children().filter(func(c): return (c as Control).visible).size()
+	# (build 981: with a tall shelf of prizes on a short screen the Mastery bar gives its room)
+	var bar := _end_mastery.get_parent() as Control
+	bar.visible = true
+	if _end_prizes.visible:
+		_end_mastery.visible = _mastery_wanted
+		var tight: float = _end_col.get_combined_minimum_size().y - (float(_end_col.get_theme_constant("separation")) - 10.0) * (shown_n.call() - 1)
+		_end_mastery.visible = _mastery_wanted and tight <= room
+		bar.visible = _end_mastery.visible
+	var shown: int = shown_n.call()
 	var need := _end_col.get_combined_minimum_size().y - float(_end_col.get_theme_constant("separation")) * (shown - 1)
 	var gap := 24.0 if need + 24.0 * (shown - 1) <= room else 10.0
 	_end_col.add_theme_constant_override("separation", int(gap))
@@ -13795,6 +13857,12 @@ func show_share(v: bool, rows := [], caption := "") -> void:
 		_share_card.show_rows(rows, caption)
 	_share_button.text = "SHARE RESULT"
 	_share_button.add_theme_font_size_override("font_size", 20)
+	var foot := _end_title_button.visible and _end_tap.visible and _end_tap_button
+	var home: Container = _end_foot if foot else _end_extras
+	if _share_button.get_parent() != home:
+		_share_button.reparent(home, false)
+		if foot:
+			home.move_child(_share_button, 0)
 	_copy_button.custom_minimum_size.x = 240.0 if v else 300.0
 	_fit_end_soon()
 
