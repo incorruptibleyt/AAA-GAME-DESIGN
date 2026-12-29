@@ -3,7 +3,7 @@ from itertools import combinations
 from scipy.signal import butter,sosfilt,fftconvolve,resample_poly
 from kokoro_onnx.tokenizer import Tokenizer
 SR=48000;DUR=102.;N=int(SR*DUR);rng=np.random.default_rng(7)
-T=dict(g1=6.85,g2=11.3,g3=14.3,b1=17.3,g4=18.97,b2=21.74,b3=26.55,g5=29.35,c1=31.62,g6=35.55,c2=37.5,c3=39.0,g7=42.38,c4=44.25,g8=46.6,b4=48.2,c5=50.7,g9=52.56,c6=54.25,m1=58.4,m2=59.9,m3=61.4,m4=63.42,b5=70.3,g10=72.4,b6=77.2,g11=79.95)
+T=dict(g1=6.85,g2=11.3,g3=14.3,b1=17.3,g4=18.97,b2=21.74,b3=26.55,g5=29.35,c1=31.62,g6=35.55,c2=37.5,c3=39.0,g7=42.38,c4=44.25,g8=46.6,b4=48.2,c5=50.7,g9=52.56,c6=54.25,m1=58.4,m2=59.9,m3=61.4,m4=63.42,b5=70.3,g10=72.4,b6=77.5,g11=80.15)
 meta=json.load(open('voice/text.json'));txt={k:v['text'] for k,v in meta.items()};pre={k:v['pre'] for k,v in meta.items()};tok=Tokenizer()
 M={'M':'mbp','F':'fv','A':'ɑaæʌɐ','E':'ɛeəɜɚʔA','I':'iɪjIY','O':'oɔOW','U':'uʊwɹrQ','L':'lθðnd','S':'szʃʒtkɡgŋhɾTʤʧ'}
 vis=lambda p:next((k for k,s in M.items() if p in s),None);Wt=dict(M=.8,F=.9,A=1.5,E=1.1,I=1.1,O=1.5,U=1.0,L=.7,S=.8)
@@ -195,7 +195,7 @@ hum=np.sin(2*np.pi*60*tm)+.4*np.sin(2*np.pi*180*tm);fx+=(hum*.004*at((0,0),(36.8
 u=tt(9);pf(lp(nz(9),500)*np.sin(np.pi*u/9)**1.5,56.8,.09)
 pf(click(700,.05),68.62,.6);pf(thump(100,.08),68.62,.3)
 for q in(69.05,69.5):u=tt(.26);pf((np.sin(2*np.pi*480*u)+np.sin(2*np.pi*620*u))*np.minimum(1,np.minimum(u,.26-u)/.01),q,.022)
-pf(bp(nz(.7),400,4000)*np.sin(np.pi*tt(.7)/.7)**2,74.9,.09,.3);pf(bp(nz(.4),300,2500)*np.sin(np.pi*tt(.4)/.4)**2,75.5,.09,.3);pf(thump(75,.3),77.12,.28,.2);pf(bp(nz(.34),500,3800)*np.sin(np.pi*tt(.34)/.34)**2,76.3,.13,.35);pf(thump(210,.09),76.7,.16,.55);pf(thump(300,.06),78.8,.2,.2)
+pf(bp(nz(.7),400,4000)*np.sin(np.pi*tt(.7)/.7)**2,76.7,.09,.3);pf(bp(nz(.4),300,2500)*np.sin(np.pi*tt(.4)/.4)**2,77.05,.09,.3);pf(thump(75,.3),78.4,.28,.2);pf(bp(nz(.34),500,3800)*np.sin(np.pi*tt(.34)/.34)**2,77.5,.13,.35);pf(thump(210,.09),77.92,.18,.55);pf(thump(300,.06),79.1,.24,.2)
 TL=[82.2,82.88,83.56,84.24,84.92,85.26,85.6]
 for j,q in enumerate(TL):pf(click(2100),q,.3);pf(ring(.32,[784,1047,1319,1175,1568,1976,2093][j]),q,.03,(-1)**j*.5)
 u=tt(2.4);pf(bp(nz(2.4),200,2500)*np.sin(np.pi*u/2.4)**2,85.9,.10);pf(thump(46,1.1),e,.55)
