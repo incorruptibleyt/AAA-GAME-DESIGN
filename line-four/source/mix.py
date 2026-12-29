@@ -3,7 +3,7 @@ from itertools import combinations
 from scipy.signal import butter,sosfilt,fftconvolve,resample_poly
 from kokoro_onnx.tokenizer import Tokenizer
 SR=48000;DUR=102.;N=int(SR*DUR);rng=np.random.default_rng(7)
-T=dict(g1=6.85,g2=11.3,g3=14.3,b1=17.3,g4=18.97,b2=21.74,b3=26.55,g5=29.35,c1=31.62,g6=35.55,c2=37.5,c3=39.0,g7=42.38,c4=44.25,g8=46.6,b4=48.2,c5=50.7,g9=52.62,c6=54.25,m1=58.4,m2=59.9,m3=61.4,m4=63.42,b5=70.3,g10=72.4,b6=77.2,g11=79.95)
+T=dict(g1=6.85,g2=11.3,g3=14.3,b1=17.3,g4=18.97,b2=21.74,b3=26.55,g5=29.35,c1=31.62,g6=35.55,c2=37.5,c3=39.0,g7=42.38,c4=44.25,g8=46.6,b4=48.2,c5=50.7,g9=52.56,c6=54.25,m1=58.4,m2=59.9,m3=61.4,m4=63.42,b5=70.3,g10=72.4,b6=77.2,g11=79.95)
 meta=json.load(open('voice/text.json'));txt={k:v['text'] for k,v in meta.items()};pre={k:v['pre'] for k,v in meta.items()};tok=Tokenizer()
 M={'M':'mbp','F':'fv','A':'ɑaæʌɐ','E':'ɛeəɜɚʔA','I':'iɪjIY','O':'oɔOW','U':'uʊwɹrQ','L':'lθðnd','S':'szʃʒtkɡgŋhɾTʤʧ'}
 vis=lambda p:next((k for k,s in M.items() if p in s),None);Wt=dict(M=.8,F=.9,A=1.5,E=1.1,I=1.1,O=1.5,U=1.0,L=.7,S=.8)
