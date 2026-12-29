@@ -3,13 +3,13 @@ from itertools import combinations
 from scipy.signal import butter,sosfilt,fftconvolve,resample_poly
 from kokoro_onnx.tokenizer import Tokenizer
 SR=48000;DUR=102.;N=int(SR*DUR);rng=np.random.default_rng(7)
-T=dict(g1=6.9,g2=11.3,g3=14.3,b1=17.3,g4=19.0,b2=21.6,b3=27.0,g5=29.35,c1=31.7,g6=35.5,c2=37.5,c3=39.0,g7=42.5,c4=44.2,g8=46.6,b4=48.2,c5=50.7,g9=52.65,c6=54.3,m1=58.4,m2=59.9,m3=61.4,m4=64.0,b5=70.4,g10=73.1,b6=77.2,g11=79.6)
-txt=json.load(open('voice/text.json'));tok=Tokenizer()
+T=dict(g1=6.9,g2=11.3,g3=14.3,b1=17.3,g4=19.0,b2=21.4,b3=26.6,g5=29.35,c1=31.7,g6=35.5,c2=37.5,c3=39.0,g7=42.5,c4=44.2,g8=46.6,b4=48.2,c5=50.7,g9=52.65,c6=54.3,m1=58.4,m2=59.9,m3=61.4,m4=64.0,b5=70.4,g10=73.1,b6=77.2,g11=79.95)
+meta=json.load(open('voice/text.json'));txt={k:v['text'] for k,v in meta.items()};pre={k:v['pre'] for k,v in meta.items()};tok=Tokenizer()
 M={'M':'mbp','F':'fv','A':'ɑaæʌɐ','E':'ɛeəɜɚʔA','I':'iɪjIY','O':'oɔOW','U':'uʊwɹrQ','L':'lθðnd','S':'szʃʒtkɡgŋhɾTʤʧ'}
 vis=lambda p:next((k for k,s in M.items() if p in s),None);Wt=dict(M=.8,F=.9,A=1.5,E=1.1,I=1.1,O=1.5,U=1.0,L=.7,S=.8)
 lines={};dry={}
 for n,t in T.items():
-    a,r=sf.read(f'voice/{n}.wav');e=np.convolve(np.abs(a),np.ones(720)/720,'same');E=e[::r//100];v=E>.02;segs=[];i=0
+    full,r=sf.read(f'voice/{n}.wav');a=full[int(pre[n]*r):];e=np.convolve(np.abs(a),np.ones(720)/720,'same');E=e[::r//100];v=E>.02;segs=[];i=0
     while i<len(v):
         if v[i]:
             j=i
@@ -33,7 +33,7 @@ for n,t in T.items():
     for s,p in zip(best[1],best[2]):
         w=np.array([Wt[q] for q in p]);b=np.concatenate([[0],np.cumsum(w)/w.sum()])*(s[1]-s[0])+s[0]
         for q,x,y in zip(p,b,b[1:]):out.append([round(t+x,3),round(t+y,3),q,round(float(E[int(x*100):max(int(x*100)+1,int(y*100))].max()/E.max()),2)])
-    lines[n]=dict(t=t,end=round(t+len(a)/r,3),v=out);dry[n]=resample_poly(a,2,1)
+    lines[n]=dict(t=t,end=round(t+len(a)/r,3),v=out);dry[n]=resample_poly(full,2,1)
 json.dump(lines,open('lines.json','w'))
 def put(b,s,t,g=1.):i=int(t*SR);s=s[:max(0,N-i)];b[i:i+len(s)]+=s*g
 bp=lambda x,lo,hi,o=3:sosfilt(butter(o,[lo,hi],'band',fs=SR,output='sos'),x,axis=0)
@@ -45,6 +45,7 @@ vo=np.zeros((N,2));far=np.zeros((N,2))
 def voice(b,a,t,g,pan):
     i=int(t*SR);a=a[:N-i];b[i:i+len(a),0]+=a*g*min(1,1-pan);b[i:i+len(a),1]+=a*g*min(1,1+pan)
 for n,a in dry.items():
+    T[n]-=pre[n]
     pan={'g':-.12,'b':.22,'c':0,'m':0}[n[0]]
     if n[0] in 'cm':
         a=bp(a,320,3300,4);a=np.tanh(a*3.2)/2.2;a+=bp(rng.standard_normal(len(a)),600,2600)*.006
@@ -52,7 +53,7 @@ for n,a in dry.items():
     elif n=='g1':   # from inside the building, clearing as we come through the glass
         k=np.clip((np.arange(len(a))/SR+T[n]-7.2)/2.6,0,1);voice(vo,(lp(a,900)*(1-k)*1.5+a*k)*(.75+.25*k),T[n],1,-.05)
     else:voice(vo,a,T[n],1.5 if n=='g6' else 1.05,pan)
-room=np.stack([fftconvolve(vo[:,k],unit(ir(.32,5200)))[:N] for k in(0,1)],1)*.12
+room=np.stack([fftconvolve(vo[:,k],unit(ir(.26,6200)))[:N] for k in(0,1)],1)*.15
 big=np.stack([fftconvolve(far[:,k],unit(ir(2.8,3600)))[:N] for k in(0,1)],1)*.5
 speech=vo+room+far+big
 env=np.convolve(np.abs(vo.sum(1)+far.sum(1)),np.ones(960)/960,'same')[::960];json.dump([round(float(x/env.max()),3) for x in env],open('env.json','w'))

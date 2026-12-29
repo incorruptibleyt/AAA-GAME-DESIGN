@@ -1,44 +1,45 @@
-import json,re,numpy as np,soundfile as sf,parselmouth
-from parselmouth.praat import call
+import json,numpy as np,soundfile as sf
 from kokoro_onnx import Kokoro
-k=Kokoro('kok/kokoro-v1.0.onnx','kok/voices-v1.0.bin');V=k.get_voice_style
-G=.55*V('am_fenrir')+.25*V('am_puck')+.20*V('am_michael')
-B=.55*V('af_heart')+.45*V('af_kore')
-# name, voice, speed, pitch shift, pitch range, text
-L=[('g1',G,1.0,1.03,1.25,"It's two A.M., and you're watching Night Owls! I'm Gil Pruitt."),
-('g2',G,1.0,1.04,1.3,"Phones are open!"),
-('g3',G,.88,1.0,1.1,"Phones are still open."),
-('b1',B,1.0,.95,1.05,"Gil. I sold the tower."),
-('g4',G,1.02,1.04,1.3,"My sister Bev, everybody! Huge fan."),
-('b2',B,1.0,.95,1.05,"Nobody has called this show in eleven years."),
-('b3',B,.92,.96,1.1,"That phone isn't plugged in."),
-('g5',G,1.05,1.05,1.3,"Line four! You're on the air!"),
-('c1',G,.88,.95,.95,"Hi, Gil. Long-time listener. First-time caller."),
-('g6',G,1.0,1.05,1.3,"Great voice!"),
-('c2',G,.88,.95,.95,"Thanks. It's yours."),
-('c3',G,.90,.95,1.0,"I'm the Gil who took the job in Cleveland."),
-('g7',G,.86,1.0,1.1,"Oh. How is Cleveland?"),
-('c4',G,.90,.95,1.0,"I have a network show, and two boats."),
-('g8',G,1.0,1.06,1.35,"Bev! I have two boats!"),
-('b4',B,1.0,.95,1.05,"You get seasick."),
-('c5',G,.80,.95,1.05,"Wait. Was that Bev?"),
-('g9',G,1.0,1.0,1.1,"Yeah?"),
-('c6',G,.76,.94,.95,"She still talks to you?"),
-('m1',G,.85,.88,1.0,"Is she there?"),
-('m2',G,.82,1.0,1.0,"How is she?"),
-('m3',G,.80,.91,1.0,"Is she still funny?"),
-('m4',G,.76,.95,.9,"Tell her I'm sorry."),
-('b5',B,.98,.95,1.05,"Who was it?"),
-('g10',G,.80,.98,.95,"Wrong number."),
-('b6',B,.86,.95,1.0,"Fine. One more hour."),
-('g11',G,.95,1.02,1.2,"Folks, we're back.")]
-def shape(a,r,sh,rg):
-    s=parselmouth.Sound(a.astype('float64'),r);m=call(s,'To Manipulation',.01,65,420);p=call(m,'Extract pitch tier')
-    med=call(s.to_pitch(.01,65,420),'Get quantile',0,0,.5,'Hertz')
-    call(p,'Formula',f'{med*sh}*(self/{med})^{rg}');call([p,m],'Replace pitch tier');return call(m,'Get resynthesis (overlap-add)').values[0]
-for n,v,s,sh,rg,t in L:
-    a,r=k.create(t,voice=v,speed=s);a=shape(a,r,sh,rg)
-    e=np.convolve(np.abs(a),np.ones(480)/480,'same');i=np.where(e>.006)[0];a=a[max(0,i[0]-480):i[-1]+1400]
-    a=a/np.sqrt(np.mean(a[np.abs(a)>.02]**2))*.13;a=np.tanh(a*1.2)/1.2
-    a[-600:]*=np.linspace(1,0,600);sf.write(f'voice/{n}.wav',a,r);print(n,round(len(a)/r,2),end='  ')
-json.dump({l[0]:l[5] for l in L},open('voice/text.json','w'))
+from scipy.signal import butter,sosfilt
+k=Kokoro('kok/kokoro-v1.0.onnx','kok/voices-v1.0.bin');G='am_fenrir';B='af_heart';rng=np.random.default_rng(5)
+# name, voice, speed, breath in before the line (0-1), text the way a person would say it
+L=[('g1',G,1.0,0,"It's two A.M., and you're watching Night Owls! I'm Gil Pruitt."),
+('g2',G,1.0,.5,"Phones are open!"),
+('g3',G,.86,0,"Phones... are still open."),
+('b1',B,.97,.8,"Gil. I sold the tower."),
+('g4',G,1.03,0,"My sister Bev, everybody! Huge fan."),
+('b2',B,.98,.6,"Gil, nobody has called this show in eleven years."),
+('b3',B,.9,0,"Um... that phone isn't plugged in."),
+('g5',G,1.08,.7,"Line four! You're on the air!"),
+('c1',G,.88,.7,"Hi, Gil. Uh, long-time listener. First-time caller."),
+('g6',G,1.0,0,"Oh, great voice!"),
+('c2',G,.9,0,"Thanks. It's yours."),
+('c3',G,.92,.5,"I'm the Gil who took the job in Cleveland."),
+('g7',G,.86,0,"Oh. How is Cleveland?"),
+('c4',G,.95,.4,"I've got a network show. Two boats."),
+('g8',G,1.04,0,"Bev! I have two boats!"),
+('b4',B,.94,0,"You get seasick."),
+('c5',G,.84,.6,"Wait. Was that Bev?"),
+('g9',G,.95,0,"Yeah?"),
+('c6',G,.76,.9,"She still talks to you?"),
+('m1',G,.84,0,"Is she there?"),
+('m2',G,.8,0,"How is she?"),
+('m3',G,.8,0,"Is she still funny?"),
+('m4',G,.74,.6,"Tell her I'm sorry."),
+('b5',B,.98,0,"Who was it?"),
+('g10',G,.8,.9,"Wrong number."),
+('b6',B,.86,1.,"Okay, fine. One more hour."),
+('g11',G,.92,.6,"Folks, we're back.")]
+bp=lambda x,a,b,r:sosfilt(butter(2,[a,b],'band',fs=r,output='sos'),x)
+def breath(r,amt,fem):
+    d=.26+.16*amt;n=int(d*r);u=np.arange(n)/n;x=rng.standard_normal(n);q=1.18 if fem else 1.
+    y=bp(x,350*q,1100*q,r)*.55+bp(x,1500*q,2700*q,r)*.9+bp(x,3200*q,5200*q,r)*.35
+    return y/np.abs(y).max()*np.sin(np.pi*u**.75)**1.6*(.012+.024*amt)
+T={}
+for n,v,s,br,t in L:
+    a,r=k.create(t,voice=v,speed=s);e=np.convolve(np.abs(a),np.ones(480)/480,'same');i=np.where(e>.005)[0];a=a[max(0,i[0]-360):i[-1]+1900]
+    a=a/np.sqrt(np.mean(a[np.abs(a)>.02]**2))*.125;hi=np.tanh(sosfilt(butter(2,3800,'high',fs=r,output='sos'),a)*6)/6;a=a+hi*.18   # a little air back on top
+    a[-900:]*=np.linspace(1,0,900)**1.5;pre=0
+    if br:b=breath(r,br,v==B);g=np.zeros(int(.05*r));a=np.concatenate([b,g,a]);pre=(len(b)+len(g))/r
+    sf.write(f'voice/{n}.wav',a,r);T[n]=dict(text=t,pre=round(pre,3));print(n,round(len(a)/r-pre,2),round(pre,2),end=' | ')
+json.dump(T,open('voice/text.json','w'))
