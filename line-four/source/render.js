@@ -2,6 +2,7 @@ const{chromium}=require('playwright'),fs=require('fs'),{spawn}=require('child_pr
 const[,,mode,...a]=process.argv,b64=f=>fs.readFileSync(D+'/fonts/'+f).toString('base64');
 const font=(n,p)=>`@font-face{font-family:"${n}";src:url(data:font/woff2;base64,${b64(`${p}/package/files/${p}-latin-400-normal.woff2`)})}`;
 const html=`<style>${font('Shrikhand','shrikhand')}${font('Bungee','bungee')}${font('Patrick Hand','patrick-hand')}</style><canvas id=c width=1920 height=1080></canvas><script>const LINES=${fs.readFileSync(D+'/lines.json')};const C=document.getElementById('c').getContext('2d',{willReadFrequently:true});const ENV=${fs.readFileSync(D+'/env.json')},HIT=90.36;${fs.readFileSync(D+'/kit.js')}\n${fs.readFileSync(D+'/rig.js')}\n${fs.readFileSync(D+'/scenes.js')}\n${fs.readFileSync(D+'/sets.js')}
+${fs.readFileSync(D+'/lives.js')}
 ${fs.readFileSync(D+'/shots.js')}
 async function ready(){for(const f of['Shrikhand','Bungee','"Patrick Hand"'])await document.fonts.load('40px '+f)}
 async function shot(t,q){draw(t);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}</script>`;

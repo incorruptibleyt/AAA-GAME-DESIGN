@@ -4,7 +4,7 @@ const W=1920,H=1080,PI=Math.PI,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,
 const hsh=(a,b=0,c=0)=>{let h=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return h-Math.floor(h)};
 const kf=(t,ks)=>{if(t<=ks[0][0])return ks[0][1];for(let i=1;i<ks.length;i++)if(t<ks[i][0])return mix(ks[i-1][1],ks[i][1],ez((t-ks[i-1][0])/(ks[i][0]-ks[i-1][0])));return ks[ks.length-1][1]};
 let boilAmt=.55;
-function geo(d,seed=1){let n=0;return new Path2D(d.replace(/-?\d+(\.\d+)?/g,m=>(+m+(hsh(++n,boilF%3,seed)-.5)*2*boilAmt).toFixed(2)))}
+function geo(d,seed=1){let n=0;return new Path2D(d.replace(/-?\d+(\.\d+)?(e[-+]?\d+)?/g,m=>(+m+(hsh(++n,boilF%3,seed)-.5)*2*boilAmt).toFixed(2)))}
 function P(d,f,s=INK,w=6,seed=1){const p=geo(d,seed);if(f){X.fillStyle=f;X.fill(p)}if(s&&w){X.strokeStyle=s;X.lineWidth=w;X.lineCap=X.lineJoin='round';X.stroke(p)}return p}
 function clipd(p,fn){X.save();X.clip(p);fn();X.restore()}
 function E(x,y,a,b,f,s=INK,w=6,r=0){X.beginPath();X.ellipse(x,y,Math.max(.1,a),Math.max(.1,b),r,0,7);if(f){X.fillStyle=f;X.fill()}if(s&&w){X.strokeStyle=s;X.lineWidth=w;X.stroke()}}

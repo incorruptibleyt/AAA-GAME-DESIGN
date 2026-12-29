@@ -4,16 +4,16 @@ const COST={
  cle:{hw:.95,hh:1.03,bw:.93,co:'#dfe0f2',cd:'#aeb0d4',hi:'#ffffff',turtle:'#23213a',hair:'slick',ven:1},
  chef:{hw:1.17,hh:.95,bw:1.24,nz:1.12,co:'#f4efe4',cd:'#c9c0ae',turtle:'#f4efe4',hat:'chef',st:1,hair:'comb'},
  cow:{hw:.87,hh:1.08,bw:.88,sk:['#d99a68','#b9744a'],curl:1,co:'#a86a34',cd:'#7a4720',sh:'#c9d8d4',tie:'#b83a34',hat:'cow',st:1,hair:'slick'},
- astro:{hw:.97,hh:1,bw:1.12,co:'#e8edf0',cd:'#a9b8c4',turtle:'#e8edf0',hat:'astro',hair:'slick'},
+ astro:{nl:'suit',hw:.97,hh:1,bw:1.12,co:'#e8edf0',cd:'#a9b8c4',turtle:'#e8edf0',hat:'astro',hair:'slick'},
  magic:{hw:.85,hh:1.07,bw:.85,goat:1,hc:['#3a2a30','#1c1218','#6a4a50'],sw:.7,co:'#2c2540',cd:'#151022',sh:'#f0e4c8',tie:'#c23b4b',hat:'top',st:1,hair:'slick'},
  rock:{hw:.92,hh:1.05,bw:.86,co:'#3a2a52',cd:'#20142f',turtle:'#d8b04a',hair:'long',st:0},
  mayor:{hw:1.12,hh:1,bw:1.16,hc:['#a89a92','#6f625e','#e0d6cc'],sw:1.15,co:'#34507a',cd:'#22365a',sh:'#f0e4c8',tie:'#c23b3b',sash:1,st:1,hair:'slick'},
  capt:{hw:1.06,hh:1,bw:1.12,hc:['#cfc6b8','#8f8678','#fff6e8'],co:'#2b4566',cd:'#1b2d48',sh:'#f0e4c8',tie:'#e0a02e',hat:'capt',beard:1,st:1,hair:'slick'},
  box:{hw:.93,hh:.94,bw:1.32,nz:1.2,bruise:1,co:'#c23b3b',cd:'#8a2430',turtle:'#e6a878',hair:'slick',band:1,st:0},
- nurse:{hw:.93,hh:1.04,bw:.92,tired:1,co:'#6fb0a8',cd:'#4b8a86',turtle:'#6fb0a8',hat:'scrub',st:1,hair:'comb'},
+ nurse:{nl:'vee',hw:.93,hh:1.04,bw:.92,tired:1,co:'#6fb0a8',cd:'#4b8a86',turtle:'#6fb0a8',hat:'scrub',st:1,hair:'comb'},
  clown:{hw:1.08,hh:.96,bw:1.02,co:'#e0a02e',cd:'#b5702a',sh:'#f0e4c8',tie:'#4a8ab0',hair:'clown',nose:'#e0302e',st:0},
- king:{hw:1.05,hh:1.02,bw:1.2,co:'#7a2f6a',cd:'#4a1c44',turtle:'#f0e8d8',hat:'crown',beard:1,st:1,hair:'long',hc:['#b9623a','#8f4428','#e09a63']},
- diver:{hw:1,hh:1,bw:1.16,co:'#d8803a',cd:'#9a5424',turtle:'#c9a24a',hat:'dive',st:1,hair:'slick'},
+ king:{nl:'fur',hw:1.05,hh:1.02,bw:1.2,co:'#7a2f6a',cd:'#4a1c44',turtle:'#f0e8d8',hat:'crown',beard:1,st:1,hair:'long',hc:['#b9623a','#8f4428','#e09a63']},
+ diver:{nl:'suit',hw:1,hh:1,bw:1.16,co:'#d8803a',cd:'#9a5424',turtle:'#c9a24a',hat:'dive',st:1,hair:'slick'},
  prof:{hw:.88,hh:1.08,bw:.86,co:'#7a6a4a',cd:'#54472f',sh:'#f0e4c8',tie:'#4f7a5a',gl:1,hair:'clown',hc:['#c9c0b4','#8f867a','#f4ece0'],sw:1.1},
  gard:{hw:1.04,hh:.97,bw:1.05,sk:['#dd9a6a','#bb744c'],co:'#5f7f4a',cd:'#425c34',sh:'#e8c98a',tie:'#5f7f4a',hat:'straw',st:1,hair:'comb'}};
 let LQ=1; // which side is in shadow
@@ -47,7 +47,7 @@ function gilHead(o){const c=COST[o.k||'home'],{turn=0,brow=0,sad=0,px=0,py=0,v=[
   else if(c.hair=='comb'){P('M -98 -16 C -130 -24 -126 -88 -98 -100 C -90 -70 -92 -46 -98 -16 Z',hr);P('M 100 -16 C 130 -28 126 -88 98 -100 C 90 -70 94 -46 100 -16 Z',hr);
     P(`M -104 -92 C -112 -170 -10 -208 64 -172 C 96 -156 112 -122 98 -94 C 78 -122 44 -132 2 -130 C -44 -130 -80 -116 -104 -92 Z`,hr);clipd(geo(`M -104 -92 C -112 -170 -10 -208 64 -172 C 96 -156 112 -122 98 -94 C 78 -122 44 -132 2 -130 C -44 -130 -80 -116 -104 -92 Z`),()=>{strands(26,(q,i)=>{const k=q*3.4,z=(hsh(i,402)-.5)*7;X.moveTo(-95+k*9,-100-k*14+z);X.bezierCurveTo(-50+k*10,-142-k*12+z,20+k*10,-150-k*9,82+k*1.5,-110-k*15+z)},[hd,hl,'#d9824e',hd,'#f0b27a'])});
     const b=(o.lag||0);P(`M 36 -178 C ${54+b*20} -214 ${78+b*50} -214 ${88+b*64} ${-196+Math.abs(b)*10}`,null,INK,7);P(`M 36 -178 C ${54+b*20} -214 ${78+b*50} -214 ${88+b*64} ${-196+Math.abs(b)*10}`,null,hr,3)}
-  const h=c.hat;
+  const h=c.hat;if(HATX[h])HATX[h](fx,j,c);
   if(h=='chef'){P('M -90 -120 L -96 -190 C -170 -210 -140 -310 -70 -286 C -40 -340 50 -340 70 -286 C 140 -306 166 -212 96 -190 L 92 -120 Z','#fbf7ee');P('M -92 -140 C -40 -124 40 -124 92 -140',null,'#c9c0ae',6)}
   if(h=='cow'){P('M -80 -128 C -90 -260 -50 -270 0 -244 C 50 -270 94 -260 82 -128 Z','#8a5228');P('M -210 -150 C -130 -90 130 -90 212 -150 C 150 -128 90 -140 0 -140 C -90 -140 -150 -128 -210 -150 Z','#a86a34');P('M -82 -146 C -30 -132 30 -132 84 -146',null,'#3a1f14',12)}
   if(h=='top'){P('M -80 -140 L -92 -320 C -40 -336 40 -336 92 -320 L 82 -140 Z','#2c2540');P('M -84 -168 C -30 -156 30 -156 86 -168',null,'#c23b4b',18);P('M -140 -136 C -60 -110 60 -110 142 -136 C 80 -156 -80 -156 -140 -136 Z','#2c2540')}
@@ -82,7 +82,7 @@ function gil(o){o=alive(o,o.k?COST[o.k].co.length+o.k.length:1);const c=COST[o.k
   dress(p,(!o.k||o.k=='home')?'cord':'weave',(!o.k||o.k=='home')?.5:.28);clipd(p,()=>{sh_(-170,330,150,'#ffffff',.10);sh_(190,560,260,'#1a0820',.42);sh_(-60,620,220,'#1a0820',.25)});
   X.save();X.translate(nx,ny);if(c.turtle){P('M -62 112 L -74 192 C -30 216 30 216 74 192 L 62 112 Z',c.turtle);P(`M -64 188 L -8 430 L 0 860 L 8 430 L 64 188 C 30 214 -30 214 -64 188 Z`,c.turtle)}
   else{P('M -50 116 L -56 192 L 56 192 L 50 116 Z','#c98058');P('M -64 174 L 0 430 L 64 174 L 40 178 L 0 230 L -40 178 Z',c.sh);const tw=(o.lag||0)*14;P(`M -17 220 L 17 220 L 11 250 L ${34+tw} 404 L ${tw} 446 L ${-34+tw} 404 L -11 250 Z`,c.tie);if(!o.k||o.k=='home')for(let i=0;i<4;i++)E((i%2?9:-9)+tw*i/4,278+i*36,6,6,'#93403a',null,0)}
-  P(`M -72 170 L -106 222 L -78 246 L -96 272 L -8 452 C -30 344 -52 240 -54 178 Z`,c.co,INK,5.5);P(`M 72 170 L 106 222 L 78 246 L 96 272 L 8 452 C 30 344 52 240 54 178 Z`,c.co,INK,5.5);
+  if(c.nl)NOLAPEL(c);else{P(`M -72 170 L -106 222 L -78 246 L -96 272 L -8 452 C -30 344 -52 240 -54 178 Z`,c.co,INK,5.5);P(`M 72 170 L 106 222 L 78 246 L 96 272 L 8 452 C 30 344 52 240 54 178 Z`,c.co,INK,5.5);}
   if(c.sash)P('M -170 206 L -120 192 L 180 760 L 100 800 Z','#e0b03e');
   X.save();X.beginPath();X.rect(-64,120,128,120);X.clip();E(LQ*12,146,86,58,'rgba(66,16,40,.46)',null,0);X.restore();X.restore();X.restore();
   const st=1+(o.sq||0);X.save();X.translate(B.hx,150+B.hy+(o.bob||0));X.rotate(o.tilt||0);X.scale((c.hw||1)/Math.sqrt(st),(c.hh||1)*st);X.translate((o.hx||0),-150);gilHead(o);X.restore()}

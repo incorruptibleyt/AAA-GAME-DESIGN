@@ -2,7 +2,7 @@
 const wash=(a,b,cols,o={})=>{X.fillStyle=lin(0,0,0,H,a,b);X.fillRect(0,0,W,H);strokes(0,0,W,H,o.n||420,cols,{len:o.len||240,wd:o.wd||54,ang:o.ang||0,va:o.va??.25,a:o.a||.16,seed:o.seed||5})};
 const box=(x,y,w,h,c,cols,o={})=>paint(rect(x,y,w,h),c,cols||[c],{n:o.n||60,box:[x,y,w,h],len:o.len||120,wd:o.wd||16,ang:o.ang||0,va:o.va??.08,a:.28,lw:o.lw||6,seed:o.seed||4});
 const drop=(x,y,w,h,a=.4)=>{X.save();X.filter='blur(14px)';X.globalAlpha=a;X.fillStyle='#06030f';X.fillRect(x+14,y+18,w,h);X.restore();X.filter='none'};
-const hang=(x,y,s)=>{drop(x-92*s,y-104*s,184*s,206*s);photo(x,y,s)};
+let noHang=0;const hang=(x,y,s)=>{if(noHang)return;drop(x-92*s,y-104*s,184*s,206*s);photo(x,y,s)};
 const lampGlow=(x,y,r,c,a)=>glow(x,y,r,c,a);
 const SETS={
  king(){wash('#6a6480','#38324c',['#7a7492','#565070','#2e2840'],{seed:31});for(let y=0;y<1080;y+=90)for(let x=(y/90%2)*-90;x<1940;x+=180){X.strokeStyle='rgba(20,14,36,.42)';X.lineWidth=5;X.strokeRect(x,y,180,90)}

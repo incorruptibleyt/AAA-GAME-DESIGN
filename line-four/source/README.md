@@ -14,7 +14,7 @@ The finished dialogue is in `voice/`, one file per line, so you can start at ste
 - `kit.js`: drawing and painting tools
 - `rig.js`: the characters and their costumes
 - `scenes.js`: the sets
-- `sets.js`: the fourteen other lives in the wall of windows
+- `sets.js` and `lives.js`: the other lives in the wall of windows, and the four callers seen up close
 - `shots.js`: the cut list, camera moves and acting
 
 To check single frames: `mkdir -p st && node render.js stills 7 27 63.9`.
