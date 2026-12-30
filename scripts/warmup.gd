@@ -298,6 +298,7 @@ static func run(core := false, from := 0, part := Part.ALL) -> bool:
 			foes.append(e)
 			n += 1
 		CentrePiece.build(holder, at + Vector3(0, 0, -5.2), "ember")
+		BossArena.warm(holder, at + Vector3(-0.6, 0, -4.4))   # (build 987)
 		ChainLash.lash(hero, Vector3.BACK, 3.0, Color(0.55, 0.85, 1.0)))
 
 	# The Heroes/Style pedestal and the Bone Drop chest: each has its own little 3D world with

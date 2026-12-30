@@ -1,0 +1,40 @@
+src/king_throne_3_1.npz king_seat out --turn -90 --h 3.3 --tris 6000 --tex 768 --noback
+src/king_arch_2_1.npz king_gate out --tris 6000 --tex 768 --noback --mirror --w 5.8 --h 4.6 --squash .7
+src/king_hand_2_1.npz king_side out --h 2.3 --tris 4200 --tex 640 --noback
+src/king_pillar_1_1.npz king_pillar out --turn -90 --h 2.7 --tris 4200 --tex 512 --noback
+src/lich_altar_2_1.npz lich_seat out --turn 20 --h 2.7 --tris 6000 --tex 768 --noback --glow 38,88,75,130
+src/lich_arch_2_1.npz lich_gate out --tris 6000 --tex 768 --noback --mirror --w 5.8 --h 4.6 --squash .6 --glow 38,88,75,130
+src/lich_lantern_1_1.npz lich_side out --h 3.2 --tris 3400 --tex 512 --noback --glow 38,88,75,130
+src/lich_obelisk_1_1.npz lich_pillar out --h 3.2 --tris 3400 --tex 512 --noback --glow 38,88,75,130
+src/ember_skull_2_1.npz ember_seat out --w 3.6 --tris 6000 --tex 768 --noback --glow 2,24,95,185
+src/ember_arch_1_1.npz ember_gate out --tris 6000 --tex 768 --noback --mirror --w 5.8 --h 4.6 --squash .7 --glow 2,24,95,185
+src/ember_fist_2_1.npz ember_side out --turn -12 --h 2.3 --tris 4200 --tex 640 --noback --glow 2,24,95,185
+src/ember_pillar_2_1.npz ember_pillar out --h 2.3 --tris 3400 --tex 512 --noback --glow 2,24,95,185
+src/grotto_mother_1_1.npz grotto_seat out --h 3.2 --tris 6000 --tex 768 --noback --glow 76,98,110,140
+src/grotto_arch_2_1.npz grotto_gate out --tris 6000 --tex 768 --noback --mirror --w 5.8 --h 4.6 --squash .8 --cut .06 --glow 76,98,110,140
+src/grotto_pods_2_1.npz grotto_side out --h 2.1 --tris 4200 --tex 640 --noback --glow 74,100,90,150
+src/grotto_trunk_1_1.npz grotto_pillar out --h 3.0 --tris 3400 --tex 512 --noback
+src/sand_throne_2_1.npz sand_seat out --h 3.5 --tris 6000 --tex 768 --noback
+src/sand_arch_1_1.npz sand_gate out --tris 6000 --tex 768 --noback --mirror --w 5.8 --h 4.6 --turn -90 --squash .7
+src/sand_sphinx_2_1.npz sand_side out --turn -40 --h 1.9 --tris 4200 --tex 640 --noback --cut .02
+src/sand_pillar_1_1.npz sand_pillar out --h 2.9 --tris 3400 --tex 512 --noback
+src/tide_shell_2_1.npz tide_seat out --w 3.4 --tris 6000 --tex 768 --noback --cut .045
+src/tide_arch_1_1.npz tide_gate out --tris 6000 --tex 768 --noback --mirror --w 5.8 --h 4.6 --turn -90 --squash .7 --cut .01 --part 1700
+src/tide_anchor_2_1.npz tide_side out --turn -60 --h 2.5 --tris 4200 --tex 640 --noback
+src/tide_pillar_2_1.npz tide_pillar out --h 2.6 --tris 3400 --tex 512 --noback
+src/mine_geode_1_1.npz mine_seat out --turn 0 --w 3.4 --tris 6000 --tex 768 --noback --glow 120,165,60,205
+src/mine_arch_2_1.npz mine_gate out --tris 6000 --tex 768 --noback --mirror --w 5.8 --h 4.6 --turn -90 --squash .7 --glow 120,160,110,140
+src/mine_cart_1_1.npz mine_side out --turn -35 --h 1.9 --tris 4200 --tex 640 --noback --glow 115,170,50,190
+src/mine_pillar_1_1.npz mine_pillar out --h 2.8 --tris 3400 --tex 512 --noback --glow 115,170,50,205
+src/library_shelf_2_1.npz library_seat out --turn -90 --w 4.0 --tris 6000 --tex 768 --noback --cut .015 --part 2600
+src/library_arch_2_1.npz library_gate out --tris 6000 --tex 768 --noback --mirror --w 5.8 --h 4.6 --turn -90 --squash .7
+src/library_heap_3_1.npz library_side out --turn -70 --h 1.8 --tris 4200 --tex 640 --noback
+src/library_pillar_2_1.npz library_pillar out --turn 30 --h 2.8 --tris 3400 --tex 512 --noback
+src/forge_furnace_1_1.npz forge_seat out --turn -90 --h 3.2 --tris 6000 --tex 768 --noback --cut .06 --glow 2,17,130,190
+src/forge_arch_2_1.npz forge_gate out --tris 7000 --tex 768 --noback --w 5.8 --h 4.6 --turn -90 --squash .7 --glow 2,14,150,190
+src/forge_anvil_2_1.npz forge_side out --turn -65 --h 2.0 --tris 4200 --tex 640 --noback --glow 0,10,170,190
+src/forge_pillar_2_1.npz forge_pillar out --turn -60 --h 2.6 --tris 3400 --tex 512 --noback --glow 2,24,120,190
+src/star_core_1_1.npz star_seat out --h 3.2 --tris 6000 --tex 768 --noback --glow 0,180,0,120,75
+src/star_portal_2_1.npz star_gate out --tris 6000 --tex 768 --noback --mirror --w 5.8 --h 5.7 --turn -90 --only --squash .8 --glow 12,35,120,185
+src/star_meteor_2_1.npz star_side out --turn 90 --h 1.9 --tris 4200 --tex 640 --noback --glow 76,98,110,140 --cut .03
+src/star_pillar_1_1.npz star_pillar out --h 3.1 --tris 3400 --tex 512 --noback --glow 18,36,110,150

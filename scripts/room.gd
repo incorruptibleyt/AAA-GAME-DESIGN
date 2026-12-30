@@ -101,6 +101,7 @@ static func near_dz() -> float:
 
 static func build(parent: Node, layout: Array, label: String) -> Room:
 	set_size(layout)
+	layout = BossArena.begin(layout)   # (build 987: a boss's own room is its arena)
 	if current and is_instance_valid(current):
 		current.queue_free()
 	var room := Room.new()
@@ -131,6 +132,7 @@ static func build(parent: Node, layout: Array, label: String) -> Room:
 ## changes under the black screen or the door's light (Game._go_to_room and _descend).
 static func build_staged(parent: Node, layout: Array, label: String) -> Room:
 	set_size(layout)
+	layout = BossArena.begin(layout)
 	var tree := parent.get_tree()
 	if current and is_instance_valid(current):
 		current.queue_free()
@@ -2920,6 +2922,7 @@ const GALLERY_DIM := 0.9   # (v507: 0.72 read as a dark band under the buttons)
 func apply_graphics(high: bool) -> void:
 	_apply_low(not high)
 	FloorShade.apply(self)
+	BossArena.graphics(self, high)
 	for i in _torch_lights.size():
 		# (a long hall has three pairs in each part: the far part's come on as the gate opens,
 		# and then the pair at the hero's back goes out, so no more than usual are ever in sight)
@@ -2934,6 +2937,7 @@ func apply_graphics(high: bool) -> void:
 
 ## Version 366 (boss entrances): the wall torches blaze up in `col` and settle back.
 func flare(col: Color, seconds := 1.2) -> void:
+	BossArena.flare(self, seconds)
 	for l in _torch_lights:
 		if not is_instance_valid(l) or not (l is Flicker):
 			continue
@@ -2952,6 +2956,8 @@ func flare(col: Color, seconds := 1.2) -> void:
 ## stone arch of cut blocks under its lintel, plinths and caps on its posts, a keystone
 ## with the crypt's skull, and two iron brackets with flames (no lights: those cost).
 func _dress_gate(door: Node3D, trim: Material, dark: Material) -> void:
+	if BossArena.on():
+		return   # (its own gate stands round the way out)
 	if LanternDress.on():
 		LanternDress.gate(door)
 		return
@@ -3010,6 +3016,8 @@ func _build_door(trim: Material, dark: Material) -> void:
 	var door := Node3D.new()
 	door.position = Vector3(0, 0, -HALF_L)
 	add_child(door)
+	if BossArena.on():
+		trim = U.mat((Floors.current().trim as Color).darkened(0.6), 0.95)   # (the plain frame steps back behind the arena's own gate)
 	U.box(door, Vector3(0.5, 3.2, 1.3), trim, Vector3(-DOOR_HALF - 0.2, 1.6, -0.4))
 	U.box(door, Vector3(0.5, 3.2, 1.3), trim, Vector3(DOOR_HALF + 0.2, 1.6, -0.4))
 	U.box(door, Vector3(DOOR_HALF * 2 + 0.9, 0.5, 1.3), trim, Vector3(0, 3.2, -0.4))
@@ -3271,6 +3279,7 @@ func _read_layout(layout: Array) -> void:
 					(far_spawns if is_hall() and p.z < 0.0 else spawns).append({"kind": ch, "pos": p})
 	if not pit_cells.is_empty():
 		_build_pits(pit_cells, bridge_cells)
+	BossArena.lay(self)
 
 
 ## The place's own pillar standing at `p` (each crypt has its own, version 134).
@@ -3283,6 +3292,8 @@ func _pillar_at(p: Vector3, stone: Material) -> void:
 
 
 func _pillar_body(p: Vector3, stone: Material) -> void:
+	if BossArena.pillar(self, p):
+		return
 	# Each crypt has its own pillars (version 134); Frostfall Hall's timber posts,
 	# the Sandfall Tomb's lotus columns, the Amethyst Mine's rock columns, the
 	# Whispering Library's bookcases, the Clockwork Foundry's iron columns and the
@@ -4627,6 +4638,12 @@ func open_door() -> void:
 	if door_open:
 		return
 	door_open = true
+	BossArena.sink(self)
+	_raise_door()
+
+
+## The portcullis goes up and the way out glows.
+func _raise_door() -> void:
 	Sfx.play("door")
 	Game.shake(0.15)
 	Fx.dust(Vector3(0, 0, -HALF_L), 30)

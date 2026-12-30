@@ -121,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zp"
+const BUILD := "2026-12-20zq"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -9127,6 +9127,8 @@ func on_enemy_died(e: Enemy) -> void:
 			print("[run] one boss down, %d to go" % _bosses.size())
 			return
 		_boss_room_won = true
+		if Room.current != null:
+			BossArena.fall(Room.current)   # (build 987: its throne goes down with it)
 		# Any minions left crumble with their master, even ones still climbing out of the floor
 		# or swimming under the water (those used to be left standing on the victory screen).
 		for a: Actor in Actor.all.duplicate():

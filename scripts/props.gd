@@ -19,6 +19,8 @@ static var _baked := {}
 
 
 static func dress(room: Room, layout: Array) -> void:
+	var first := room.get_child_count()
+	var first_block := room.obstacles.size()
 	var kind: String = Floors.current().get("props", "")
 	if kind == "feast":
 		FeastHall.dress(room, layout)   # (the Bone Feast's hall is dressed by its own hand)
@@ -41,6 +43,8 @@ static func dress(room: Room, layout: Array) -> void:
 		var row: String = layout[c.y] if c.y < layout.size() else ""
 		if c.x < row.length() and row[c.x] != ".":
 			continue
+		if c.y == 0 and BossArena.on():
+			continue   # (the arena's own big pieces stand in the far corners)
 		var p := Room.cell_to_world(c.x, c.y)
 		p += Vector3(signf(p.x), 0, signf(p.z)) * 0.12   # snug into the corner
 		var n := _place(room, p)
@@ -197,6 +201,7 @@ static func dress(room: Room, layout: Array) -> void:
 				n.rotation.y = -PI / 2
 				_add_monolith(n)
 				room._add_obstacle(Vector3(x * 1.2, 0, -Room.HALF_L + 0.3), 0.45)
+	BossArena.tidy(room, first, first_block)
 
 
 ## One corner's own piece (see dress), for the place `kind`.
@@ -334,6 +339,8 @@ static func _dress_kit(room: Room, layout: Array, kind: String) -> void:
 		var zs := Room.along(KIT_Z)
 		for i in zs.size():
 			var z: float = zs[i]
+			if z < -6.0 and BossArena.on():
+				continue   # (a boss's arena has its own big pieces at that end)
 			var row := roundi(z / Room.CELL + (Room.rows - 1) * 0.5)
 			var line: String = layout[row] if row >= 0 and row < layout.size() else ""
 			if col < line.length() and line[col] != ".":
