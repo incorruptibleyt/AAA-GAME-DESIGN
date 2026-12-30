@@ -38,3 +38,14 @@ The extra packs are fetched by `.github/workflows/fetch-audio-extra.yml` to the
 - Lantern Night (Dec 2026): `roar_dragon_*`, `dance_*`, `cracker_*`, `rocket_*`, `clack_*` and
   `swing_*` are made by `tools/audio/voices.py` (part `lantern`) from rubberduck's creature
   sounds and Kenney's Impact Sounds with made drums, cymbals, a gong, whistles and whooshes.
+
+## Build 988: Higgsfield sound pack (Dec 30 2026)
+Made with Higgsfield's Mirelo SFX model (text to sound), owned by the game. Finished by
+`tools/audio/higgsfield/` (layer.py, hitlayer.py, fin.py):
+- Twelve boss roars (`roar_king`, `roar_lich`, `roar_colossus`, `roar_tide`, `roar_spore`, `roar_star`,
+  `roar_pharaoh`, `roar_tyrant`, `roar_archivist`, `roar_forge`, `roar_dragon`, `roar_glutton`): the old roar
+  stays as the body (soft-saturated so a phone speaker plays it) with a new recorded roar layered on top for bite.
+- `hit_*`: the hits Jesse picked, with a short bone crack layered on top (they had no sound above 1 kHz).
+- New: `bones` (Ghost Hound), `magic` (boss chest), `block`, `cast`, `catch`, `zap`, `book_slam`, `gust`
+  (these were code-made beeps), and two more takes each of `chest_rattle`, `chest_lid`, `chest_coins`.
+- `coin_0`, `door_0`, `door_1`, `chest_snap_0`, `chest_coins_0` turned down to -1.5 dB peak (they crackled).

@@ -218,6 +218,9 @@ func _load_samples() -> void:
 			"dance", "cracker", "rocket", "clack", "swing", "roar_dragon", "roar_glutton", "burp", "chomp", "gulp", "choke",
 			# Hunter's Week (build 984, tools/blender/code_sculpt/hunt/sounds.py): the Bone Stag, its hooves, trees, the horn, the hounds.
 			"bellow", "hoof", "antler_hit", "treefall", "horn", "hound",
+			# Higgsfield sound pack (build 988): the Ghost Hound's bones (it had no sound at all), the boss
+			# chest's magic (it fell back to "pickup"), and recorded versions of six code-made beeps.
+			"bones", "magic", "block", "cast", "catch", "zap", "book_slam", "gust",
 			"roar_king", "roar_lich", "roar_colossus", "roar_tide", "roar_spore", "roar_queen", "roar_krampus", "roar_star", "roar_pharaoh", "roar_tyrant", "roar_archivist", "roar_forge"]:
 		var found := []
 		for i in 10:
