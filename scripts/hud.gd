@@ -471,6 +471,7 @@ var _end_tiles: HBoxContainer
 var _end_tile_vals: Array = []   # [value Label, note Label] per tile
 var _end_after: Label   # the lines under the tiles (tips, unlocks)
 var _end_prizes: EndPrizes
+var _end_bones: BonesBar
 var _end_foot: HBoxContainer
 var _mastery_wanted := false   # (the bar gives way to a tall shelf of prizes on a short screen)
 var _end_extras: HFlowContainer   # SEE NEW LOOKS, OPEN BONE DROP and SHARE, side by side (v389: wraps)
@@ -3140,8 +3141,8 @@ func set_tavern(on: bool, walk := false) -> void:
 	if on and _corner_l == null:
 		_make_corners()
 	if _corner_l != null:
-		_corner_l.visible = on and not walk
-		_corner_r.visible = on and not walk
+		_corner_l.visible = on and not walk and _corners_on
+		_corner_r.visible = on and not walk and _corners_on
 	if not on:
 		tavern_corner("")
 	for c: Control in [_title_play, _title_quick, _title_start, _title_cont_btn, _continue_where, _title_pass_row]:
@@ -3234,6 +3235,7 @@ var _close_note: Label
 var _corner_back: Button
 var _corner_rematch: Button
 var corner := ""
+var _corners_on := true   # (build 983: the fifth thing to open at home, home_steps.gd)
 
 
 ## (19zr, "calmer buttons": the bright orange tabs lay over the resting heroes) TALLY and FEATS
@@ -3552,7 +3554,7 @@ var _hard_on := false
 var _hard_news := false
 
 func title_hard() -> Array:
-	return [tavern_on and _hard_open, _hard_on, _hard_news]
+	return [tavern_on and _hard_open, _hard_on, _hard_news and loud == "hard"]
 
 
 ## Where the hero's name stands over the title's signs (the Book of Forms stands beside it), or none.
@@ -3739,7 +3741,7 @@ func title_door(id: String) -> void:
 	elif id == "heroes" or id == "armory":
 		title_note("Finish the tutorial to open Heroes and the Armory", 3.0)
 	elif id == "modes":
-		title_note("Finish the tutorial to open the other ways to play", 3.0)
+		title_note("Finish the tutorial to open the other ways to play" if Game.first_run_pending() else "More ways to play go up here soon. Play one more run!", 3.0)
 
 
 ## A finger on the tavern: lifted where it came down it is a tap, drawn sideways it is a swipe.
@@ -4293,6 +4295,7 @@ func _mode_card(pic: String, title: String, col: Color, on_press: Callable) -> A
 func show_modes(v: bool) -> void:
 	if v and not _modes_box.visible:
 		Sfx.play("click")
+		Game.home_seen(HomeSteps.MODES)
 	_modes_box.visible = v
 	# The title's own buttons would show faintly through; hide them while MODES is open.
 	_title_box.get_child(0).visible = not v
@@ -4835,6 +4838,8 @@ func _build_end() -> void:
 	_end_tiles.add_theme_constant_override("separation", 10)
 	_end_tiles.visible = false
 	col.add_child(_end_tiles)
+	_end_bones = BonesBar.new()   # (build 983: what the run's bones are for)
+	col.add_child(_end_bones)
 	_end_prizes = EndPrizes.new()   # (build 981: everything the run won, on this one screen)
 	_end_prizes.worn.connect(func(it: Dictionary, on: bool): prize_worn.emit(it, on))
 	_end_prizes.opened.connect(_open_prize)
@@ -10144,7 +10149,12 @@ func _tb(l: Label, on: bool) -> void:
 	l.visible = on
 
 
-const TITLE_TAGS := 2
+## Build 983 (thirty new players: the book, the relics and the lantern wore tags of their own on
+## top of these two, five or six in all): one tag in the whole room, on the thing worth a tap
+## most; the next one shows when that is done. PLAY's own (Hard Mode on, today's bonus) is
+## about PLAY and stays, once the home is all open.
+const TITLE_TAGS := 1
+var loud := ""   # the thing in the room itself that has it: "book", "relic", "hard", or none
 func _trim_title_badges() -> void:
 	if _title_play_badge == null or _title_modes_badge == null or _rewards_badge == null \
 			or _title_armory_badge == null or _title_heroes_badge == null or _title_pass_badge == null:
@@ -10155,8 +10165,13 @@ func _trim_title_badges() -> void:
 	# Most important first: Heroic is switched on, a deal that ends, things to collect,
 	# coins that can buy an upgrade, today's coin bonus, then the rest.
 	var order: Array = []
-	if heroic:
-		order.append(_title_play_badge)
+	var cfg := Game._load_save()
+	var fresh := str(HomeSteps.TAG.get(HomeSteps.step(cfg), "")) if HomeSteps.news(cfg) != "" and not Store.owned(cfg) else ""
+	if fresh != "":   # (what has just opened at home comes before all)
+		var nl: Label = {"rewards": _rewards_badge, "modes": _title_modes_badge, "pass": _title_pass_badge}[fresh]
+		nl.text = "NEW!"
+		nl.set_meta("want", true)
+		order.append(nl)
 	if deal:
 		order.append(_title_pass_badge)
 	order.append(_rewards_badge)
@@ -10166,23 +10181,43 @@ func _trim_title_badges() -> void:
 	if daily_ready:
 		order.append(_title_modes_badge)
 	# (Version 400: the one-time free floor-6 try outranks the daily coin tag.)
+	if Relics.has_news(cfg):
+		order.append("relic")
+	if FinalForms.has_news(cfg) and FinalForms.book_out(cfg):
+		order.append("book")
+	if _hard_news and _hard_open:
+		order.append("hard")
 	if not deal:
 		order.append(_title_pass_badge)
 	if up:
 		order.append(_title_armory_badge)
-	if not heroic:
-		order.append(_title_play_badge)
 	if not daily_ready:
 		order.append(_title_modes_badge)
 	order.append(_title_heroes_badge)
 	if not up:
 		order.append(_title_armory_badge)
 	var shown := 0
-	for l: Label in order:
-		var on: bool = bool(l.get_meta("want", false)) and shown < TITLE_TAGS
-		l.visible = on
-		if on:
+	loud = ""
+	var done := []
+	for l in order:
+		if l is String:
+			if shown < TITLE_TAGS and tavern_on:
+				loud = l
+				shown += 1
+			continue
+		if l in done:
+			continue
+		done.append(l)
+		l.visible = bool(l.get_meta("want", false)) and shown < TITLE_TAGS
+		if l.visible:
 			shown += 1
+	_title_play_badge.visible = bool(_title_play_badge.get_meta("want", false)) and (heroic \
+			or HomeSteps.news(cfg) == "" and (not _title_continue.visible or Game.unlock_stage(cfg) >= HomeSteps.ALL))   # (not on NEW RUN beside a new player's saved run)
+
+
+## The tags again, after the thing in the room that wore one was looked at.
+func retag() -> void:
+	_trim_title_badges()
 
 
 ## The title's NEW LOOKS tag: shown while any hero has looks the Style screen hasn't shown.
@@ -10495,6 +10530,7 @@ func _reward_row(b: Control, sub: Variant) -> Control:
 func show_rewards(v: bool) -> void:
 	if v:
 		Sfx.play("click")
+		Game.home_seen(HomeSteps.ROAD)
 		refresh_rewards()
 		_fit_rewards_tall()
 	_rewards_box.visible = v
@@ -10649,11 +10685,12 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	_title_shop_row.visible = _shop_open
 	# Version 218 (review 4): the Pass shows from the second run (it hid until the fourth),
 	# and a Pass owner always reaches the Daily Crypt and Curses they bought (MODES).
-	_title_pass_row.visible = stage >= 2 and not has_pass
+	_title_pass_row.visible = (stage >= HomeSteps.PASS or int(tcfg.get_value("stats", "best_floor", 0)) >= Store.FREE_FLOORS) and not has_pass
 	_fill_deal_pill(_title_pass_badge)
 	_tb(_title_pass_badge, _title_pass_badge.visible)
-	_title_modes_row.visible = stage >= 3 or has_pass
-	_title_records.visible = stage >= 3
+	_title_modes_row.visible = stage >= HomeSteps.MODES or has_pass
+	_title_records.visible = stage >= HomeSteps.ROAD
+	_corners_on = stage >= HomeSteps.CORNERS
 	# (v623: four in the row narrower, three or fewer as before)
 	var low := 0
 	for b: Button in _title_lowrow:
@@ -10663,7 +10700,7 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 		b.custom_minimum_size.x = 118.0 if low >= 4 else 152.0
 		b.add_theme_font_size_override("font_size", 19 if low >= 4 else 21)
 	_place_title_buttons()
-	_title_road.visible = stage >= 2
+	_title_road.visible = stage >= HomeSteps.ROAD
 	if v:
 		var cfg := tcfg
 		set_drops(0 if locked else Drops.waiting(cfg))
@@ -10684,7 +10721,7 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 		_splash.visible = false
 		if not _end_box.visible:
 			_drops.visible = false
-	_title_free.visible = not has_pass and stage >= 4   # not before the Pass row shows (version 170)
+	_title_free.visible = not has_pass and stage >= HomeSteps.PASS   # not before the Pass row shows (version 170)
 	refresh_event_banner()
 	if _title_event.visible:
 		_title_free.visible = false   # (the banner takes its line; the Pass screen still says it)
@@ -10727,6 +10764,7 @@ func show_title(v: bool, best := "", coins := 0) -> void:
 	_continue_words(where)
 	_title_spacer.visible = not _title_continue.visible
 	_title_play.text = "NEW RUN" if _title_continue.visible else "PLAY"
+	_title_play.visible = not _title_continue.visible or stage > HomeSteps.DOORS   # (build 983: the first visit home has one way down)
 	# Version 309: the start-floor button under PLAY. With a saved run's CONTINUE there is no
 	# room for it (the hero would be hidden), so NEW RUN names the floor instead.
 	var start_line := Game.start_text() if v and not locked else ""
@@ -10852,6 +10890,7 @@ func _place_title_daily() -> void:
 		_daily_off_wall = off
 		refresh_title_daily()
 		_modes_news(Game._load_save())
+		_trim_title_badges()
 
 
 ## The Daily tile's day, week and tag: PLAY while today's Official run waits (or its second
@@ -10860,7 +10899,7 @@ func refresh_title_daily() -> void:
 	if _title_daily == null:
 		return
 	var cfg := Game._load_save()
-	var on := not Game.first_run_pending() and (Game.unlock_stage(cfg) >= 3 or Store.owned())
+	var on := not Game.first_run_pending() and (Game.unlock_stage(cfg) >= HomeSteps.MODES or Store.owned())
 	_title_daily.visible = on and not _daily_off_wall
 	if not on:
 		return
@@ -12733,6 +12772,7 @@ func show_end(v: bool, victory := false, stats := "", tap_text := "Tap to try ag
 	_end_deal.visible = _end_deal.visible and v and offer
 	_end_loop.visible = false
 	_end_prizes.clear()
+	_end_bones.stop()
 	var big := v and victory and not offer and not end_hero_def.is_empty()
 	_end_hero_box.visible = big
 	_end_hero.set_active(big)
@@ -13516,6 +13556,9 @@ func _start_tally(stats: String, after_score: bool) -> void:
 			# (759 review fix 4: COINS KEPT 0 still shows when bonus lines under it bring coins home)
 			if num.is_valid_int() and int(num) == 0 and not (line.begins_with("Coins kept") and _bonus_coins(stats)):
 				continue
+			if line.begins_with("Bone Road") and _end_tiles.visible:   # (build 983: a bar toward their next prize)
+				_play_bones(int(num))
+				continue
 		_tally.append(line)
 	_tally_wait = after_score
 	_tally_i = -1 if after_score else 0
@@ -13533,6 +13576,16 @@ func _start_tally(stats: String, after_score: bool) -> void:
 				_end_tile_vals.append(_end_tile(str(END_TILES[line.substr(0, cut)])))
 	_end_tiles.visible = not _tile_of.is_empty()
 	_show_tally(_tally_text(-1, 0.0))
+
+
+func _play_bones(got: int) -> void:
+	var cfg := Game._load_save()
+	var told := int(cfg.get_value("home", "bones_told", 0))
+	var tell := told < BonesBar.TELL and BoneRoad.bones(cfg) < 100
+	if tell:
+		cfg.set_value("home", "bones_told", told + 1)
+		Game.write_save(cfg)
+	_end_bones.play(cfg, got, tell)
 
 
 ## One of the win screen's number tiles: a dark gold-edged card, the number big, its name under.
@@ -14341,7 +14394,6 @@ func refresh_event_banner() -> void:
 		if ready == 0 and int(nl[0]) >= 0 and Events.seconds_left(e) >= 86400:
 			sub = "%s %s/%s" % [Events.next_look_name(cfg, true, e), Hud.thousands(Events.shards(cfg, e)), Hud.thousands(int((nl[1] as Dictionary).at))]
 	else:
-		badge = "SOON"
 		sub = "Begins in %s" % Events.time_text(Events.seconds_left(e))
 	_title_event.set_light(Color(0, 0, 0, 0))
 	_title_event.set_info(str(e.name), sub, badge, live and Events.eclipse(e))
@@ -14358,10 +14410,10 @@ func _light_chip() -> void:
 		_title_event.visible = false
 		return
 	_title_event.visible = true
-	var badge := "SOON"
+	var badge := ""
 	var sub := "Begins in %s" % Events.time_text(LightEvents.seconds_left(le))
 	if live:
-		badge = "CLAIM!" if LightEvents.ready_count(Game._load_save(), le) > 0 else "1 WEEK"
+		badge = "CLAIM!" if LightEvents.ready_count(Game._load_save(), le) > 0 else ""   # (build 983: the line under it says how long)
 		sub = "Ends in %s" % Events.time_text(LightEvents.seconds_left(le))
 	_title_event.set_light(le.color as Color, str((le.rules as Array)[0]))
 	_title_event.set_info(str(le.name), sub, badge, false)

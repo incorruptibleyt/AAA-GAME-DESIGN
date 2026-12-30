@@ -121,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zl"
+const BUILD := "2026-12-20zm"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -825,6 +825,10 @@ func unlock_stage(cfg: ConfigFile = null) -> int:
 		return 0
 	if cfg == null:
 		cfg = _load_save()
+	# Build 983: a step a visit (home_steps.gd). Two boss wins opened everything, and the
+	# tutorial's King is one: the floor 2 boss put the whole tavern up at once.
+	if HomeSteps.step(cfg) > 0:
+		return HomeSteps.ALL if Store.owned(cfg) else HomeSteps.open(cfg)
 	if str(cfg.get_value(RECORDS, "since", "")) != "" or int(cfg.get_value("stats", "wins", 0)) >= 2:
 		return 99
 	return maxi(1, roundi(record(cfg, "runs")))
@@ -834,20 +838,35 @@ func unlock_stage(cfg: ConfigFile = null) -> int:
 ## splash or title banner and no reminders question until the third run (the reports
 ## question comes on the tutorial's win screen from version 568)
 ## has begun (unlock_stage counts runs started, the tutorial included).
-const CALM_RUNS := 3
+const CALM_RUNS := HomeSteps.EVENT
 
 
 ## A gold title line the first time a new part opens (version 170).
 func unlock_note(cfg: ConfigFile) -> String:
-	var stage := unlock_stage(cfg)
-	var seen := int(cfg.get_value("taught", "stage_seen", 1))
-	if stage >= 99 or stage <= seen:
-		return ""
-	if stage >= 3 and seen < 3:
-		return "NEW: MODES are open: try the Daily Crypt!"
-	if stage >= 2 and seen < 2:
-		return "NEW: the BONE ROAD: bones from every run earn rewards!"
-	return ""
+	return "" if Store.owned(cfg) else HomeSteps.news(cfg)
+
+
+## A visit home (the title after a run, or at the launch): the next thing opens.
+func _home_visit() -> void:
+	if first_run_pending():
+		return
+	var cfg := _load_save()
+	if HomeSteps.visit(cfg, unlock_stage(cfg), _event_near()):
+		write_save(cfg)
+		print("[home] step %d" % HomeSteps.step(cfg))
+
+
+func _event_near() -> bool:
+	return Events.active() or LightEvents.live() or not Events.coming().is_empty() or not LightEvents.coming().is_empty()
+
+
+## The thing that was new at home was opened: its tag and line are done.
+func home_seen(s: int) -> void:
+	var cfg := _load_save()
+	if HomeSteps.seen(cfg, s):
+		write_save(cfg)
+		if state == State.TITLE and hud.title_visible():
+			hud.show_title.call_deferred(true, _best_text(), coins)   # (its line and its tag go)
 
 
 ## Archero 2 review repairs (Dec 10): a player who comes back after three days or more finds a
@@ -936,6 +955,7 @@ func _finish_first_run() -> void:
 		return
 	var cfg := _load_save()
 	cfg.set_value("stats", "first_run_done", true)
+	HomeSteps.begin(cfg)
 	write_save(cfg)
 	# Version 298: the tutorial already showed archers and the star button, so the next
 	# run does not explain them again.
@@ -1405,7 +1425,7 @@ func _setup() -> void:
 	if _straight_wanted():
 		_straight_in()
 		return
-	Floors.lobby = Events.active() and not first_run_pending() and unlock_stage() >= 3
+	Floors.lobby = Events.active() and not first_run_pending() and unlock_stage() >= CALM_RUNS
 	_build_run()
 	_load_room(0, false)
 	hero.place_at(Vector3(0, 0, 2))
@@ -1421,6 +1441,7 @@ func _setup() -> void:
 		wcfg = _load_save()
 		Warmup.mark_full(wcfg, warmed)   # v221: only a finished one; else where it stopped
 		write_save(wcfg)
+	_home_visit()
 	hud.show_title(true, _best_text(), coins)
 	Telemetry.step("title")   # (version 157: loading finished on a new install)
 	_settle_events()
@@ -2705,6 +2726,7 @@ func _tavern_update() -> void:
 		if state == State.TITLE:
 			_tavern.stand_props(hud.title_props())
 			_tavern.set_hard.callv(hud.title_hard())
+			_tavern.set_loud(hud.loud)
 			_tavern.set_door_tags({"heroes": hud.title_door_tag("heroes"), "armory": hud.title_door_tag("armory"), "modes": hud.title_door_tag("modes")})
 			hud.walk_play_words()
 		_walk.update(get_process_delta_time())
@@ -2721,6 +2743,7 @@ func _tavern_update() -> void:
 	if cam != null and state == State.TITLE and _view_k <= 0.0 and _tavern_view == "":
 		_tavern.place_props(cam, hud.title_props(), hud.title_hatch())
 		_tavern.set_hard.callv(hud.title_hard())
+		_tavern.set_loud(hud.loud)
 		_tavern.place_book(cam, hud.title_name_rect())
 		_tavern.place_relic(cam, hud.title_name_rect())
 		if not _tavern_walking:
@@ -2786,6 +2809,8 @@ func _tavern_help() -> void:
 	await get_tree().create_timer(1.4).timeout
 	if _tavern == null or state != State.TITLE or not hud.title_visible() or hud.covers_world():
 		return
+	if HomeSteps.news(_load_save()) != "" and not Store.owned():
+		return   # (the line says what is new at home)
 	hud.title_note("Tap %s by the trapdoor to go down into the crypt!" % ("CONTINUE" if _tavern.is_main("continue") else "PLAY"), 4.5)
 
 
@@ -3273,6 +3298,8 @@ func _tavern_look(side: String, quiet := false) -> void:
 	if side == _tavern_view:
 		return
 	_tavern_view = side
+	if side in ["bar", "feats"]:
+		home_seen(HomeSteps.CORNERS)
 	_look_poke = side if BoneTavern.is_close(side) else ""
 	_tavern.hush()
 	_cat_taps = 0
@@ -5714,11 +5741,6 @@ func _start_run() -> void:
 	_after_tutorial = false
 	wakes = 0
 	_gift_names = []
-	var stage_now := unlock_stage()
-	if stage_now < 99 and stage_now > int(_load_save().get_value("taught", "stage_seen", 1)):
-		var scfg := _load_save()
-		scfg.set_value("taught", "stage_seen", mini(stage_now, 3))
-		write_save(scfg)
 	daily = _daily_requested and Curses.can_play(Store.owned(), _load_save()) and not first_run and not _side_run()
 	_daily_requested = false
 	_daily_done = false
@@ -6690,7 +6712,7 @@ func _back_to_title(keep_run := false) -> void:
 		hero.queue_free()
 		hero = null
 	floor_num = 1
-	Floors.lobby = Events.active() and not first_run_pending() and unlock_stage() >= 3
+	Floors.lobby = Events.active() and not first_run_pending() and unlock_stage() >= CALM_RUNS
 	_build_run()
 	_drop_old_room()   # (hard pass fix 1c)
 	FoeSculpt.forget()   # (and the last floor's skeleton kinds aren't kept at the title)
@@ -6711,6 +6733,7 @@ func _back_to_title(keep_run := false) -> void:
 	hud.show_hud(false)
 	hud.hide_boss()
 	hud.show_hint("")
+	_home_visit()
 	hud.show_title(true, _best_text(), coins)
 	if mastery_note != "":
 		hud.set_drops(Drops.waiting(_load_save()))
@@ -6957,7 +6980,7 @@ func _begin_duel(f: int) -> void:
 
 ## Version 310: Quick Play opens with the second run (unlock stage 2), as the Pass row does.
 func quick_open(cfg: ConfigFile = null) -> bool:
-	return not first_run_pending() and unlock_stage(cfg) >= 2
+	return not first_run_pending() and unlock_stage(cfg) >= HomeSteps.MODES
 
 
 ## MODES > BOSS RUSH starts one (Dec 16 2026).
@@ -10135,12 +10158,14 @@ func _win() -> void:
 		boss_points = maxi(boss_points, int(HeroMastery.LEVELS[1]) - have)
 	_add_mastery(boss_points)
 	var bones := _bank_bones(cfg)
+	_take_road(cfg, bones)
 	var mastery := _bank_mastery(cfg)
 	var best := _save_score(cfg)
 	_save_best(cfg, _run.size())
 	var heroic_new := prev_boss < Curses.unlock_boss("heroic") and Curses.unlocked("heroic", cfg)
 	# The floor-1 win that opens the Crypt Race says so, once.
-	var race_new := floor_num == 1 and not race and not daily and event == "" and Race.unlocked(cfg) \
+	# (build 983: not before the MODES board it sends them to is up at home)
+	var race_new := unlock_stage(cfg) >= HomeSteps.MODES and not race and not daily and event == "" and Race.unlocked(cfg) \
 		and not duel and Race.stat(cfg, "races") == 0 and not bool(cfg.get_value(Race.SECTION, "told", false))
 	if race_new:
 		cfg.set_value(Race.SECTION, "told", true)
@@ -10384,6 +10409,7 @@ func on_hero_died() -> void:
 	if not first_run and event != "hunt" and not quick and not rush and not duel and (_room_index >= 2 or (floor_num > 1 and not dive)):
 		_earn_drop(cfg)   # (version 310: never for a Quick Play fall, only its wins)
 	var bones := _bank_bones(cfg)
+	_take_road(cfg, bones)
 	var shards := _bank_shards(cfg)
 	var mastery := _bank_mastery(cfg)
 	# (round-2 Archero 2 review fix 3: "the Official run can end in 9 seconds, no retry") a fall
@@ -10794,6 +10820,27 @@ func _bank_bones(cfg: ConfigFile) -> int:
 	return n
 
 
+## Build 983 (thirty new players: "what are bones for?"): the Bone Road's prizes this run's
+## `n` bones reached are the player's at once, as cards on the end screen; they waited behind
+## REWARDS, BONE ROAD and CLAIM. (The road's last prize, a look, is still taken there.)
+func _take_road(cfg: ConfigFile, n: int) -> void:
+	_road_won = []
+	var now := BoneRoad.bones(cfg)
+	for i in BoneRoad.next_index(cfg):
+		var s := BoneRoad.step(i)
+		if int(s.at) <= now - n or s.has("prize") or BoneRoad.claim(cfg, i).is_empty():
+			continue
+		if s.kind == "coins":
+			coins += int(s.n)
+			cfg.set_value("stats", "coins", coins)
+			record_add("coins", s.n)
+		_road_won.append(s)
+		print("[road] won %d: %s" % [i, BoneRoad.reward_text(s)])
+
+
+var _road_won: Array = []   # for the end screen's shelf
+
+
 ## Moon Shards (events.gd), boosted on double days and with the Crypt Pass. Shown on the
 ## HUD as they come in.
 func _add_shards(n: int) -> void:
@@ -10901,6 +10948,7 @@ func _settle_events() -> bool:
 
 
 func _open_event() -> void:
+	home_seen(HomeSteps.EVENT)
 	if state == State.TITLE and (Events.active() or (not Events.coming().is_empty() and not LightEvents.live())):
 		hud.show_event(true)
 	else:
@@ -11629,7 +11677,7 @@ func _ask_reminders_on_title() -> void:
 		return
 	var wins := int(cfg.get_value("stats", "wins", 0))
 	var event_near := not Events.current().is_empty() or not Events.coming().is_empty()
-	if wins < 2 and not (event_near and wins >= 1 and unlock_stage(cfg) >= CALM_RUNS) and not "remindask" in OS.get_cmdline_user_args():
+	if unlock_stage(cfg) < HomeSteps.MODES or wins < 2 and not (event_near and wins >= 1 and unlock_stage(cfg) >= CALM_RUNS) and not "remindask" in OS.get_cmdline_user_args():
 		return
 	await get_tree().create_timer(2.2, true, false, true).timeout
 	if state != State.TITLE or not hud.title_visible() or hud.covers_world() or hud.reports_ask_visible() \
@@ -12290,6 +12338,7 @@ func _open_relics() -> void:
 		write_save(cfg)
 	if _tavern != null:
 		_tavern.set_relic(cfg)
+		hud.retag()
 	Sfx.play("pickup", 0.8, 0.8)
 	hud.open_relics(cfg)
 
@@ -12312,6 +12361,7 @@ func _open_form_book() -> void:
 		write_save(cfg)
 	if _tavern != null:
 		_tavern.set_book(FinalForms.found(cfg), false)
+		hud.retag()
 	Sfx.play("flutter", 0.9, 0.8)
 	hud.open_form_book(cfg, hero.hero_id)
 
@@ -12412,6 +12462,11 @@ func _run_prizes(cards: Array, drop: Dictionary, mastery: Dictionary) -> Array:
 		# (its own first line, "LUCKY START" or "FREE ARMORY UPGRADE"; its rarity says nothing)
 		var got := str(drop.text).split("\n")
 		out.append({"kind": "coins", "name": "Lucky Start" if got[0].begins_with("LUCKY") else "Free upgrade", "words": ("%s: %s" % [got[0].capitalize(), " ".join(got.slice(1))]).strip_edges(), "prize": "drop"})
+	for s: Dictionary in _road_won:
+		if s.kind != "drop":   # (those are on the Bone Drops' card)
+			out.append({"kind": "road", "name": "Bone Road: " + (BoneRoad.reward_text(s) if s.kind != "coins" else "+%s" % BoneRoad.reward_text(s)), "prize": "coins" if s.kind == "coins" else "lucky",
+				"words": "Your bones won this on the Bone Road!" if s.kind == "coins" else "Your bones won this: your next new run starts with a free blessing!"})
+	_road_won = []
 	var looks := []
 	if not first_run:
 		for fid: String in _feats_run:
@@ -12619,7 +12674,7 @@ func _deal_pop() -> void:
 		return
 	_deal_checked = key   # (the save is read once per key and launch, not every second)
 	var cfg := _load_save()
-	if unlock_stage(cfg) < 2:
+	if unlock_stage(cfg) < HomeSteps.PASS:
 		return
 	if bool(cfg.get_value("shown", key, false)):
 		return
@@ -12644,6 +12699,7 @@ func _open_pass() -> void:
 		return
 	Sfx.play("click")
 	Store.instance.refresh()
+	home_seen(HomeSteps.PASS)
 	if not Store.owned():
 		Telemetry.step("pass_open")   # v219 (review 4 fix 22): opened the Crypt Pass card
 	hud.show_pass(true, Store.owned(), Store.instance.price, Store.instance.status)
@@ -13951,6 +14007,7 @@ func title_goal() -> String:
 	var fresh := unlock_note(cfg)
 	if fresh != "":
 		lines.append(fresh)
+		return "\n".join(lines)   # (build 983: what is new at home says it alone)
 	var days := Curses.streak(cfg)
 	var played := not Curses.official_open(cfg)   # (hard-pass fix 3a: a try used counts as played here)
 	# (Round-2 Archero 2 review fix 3) the Daily has its own tile on the lobby, with the Week

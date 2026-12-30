@@ -252,6 +252,8 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 	_alive()
 	if walk_in:
 		_set_hole(CRYPT_IN, CRYPT_IN_SIZE)
+	if Game.unlock_stage(cfg) < HomeSteps.MODES:   # (build 983: the board's sign goes up with it)
+		(find_child("Sign_modes", true, false) as Node3D).visible = false
 	if _has_book:
 		_make_book(FinalForms.found(cfg), FinalForms.has_news(cfg))
 	if Relics.won(cfg) > 0:
@@ -1344,6 +1346,8 @@ func _plaque(kind: String, f: int, by: String, at: Vector3, fresh: bool, goal :=
 			_piece(mount, "shields", "orn", _shield_mat)
 		if heroic:
 			_piece(mount, "shields", "gems", _shield_mat)
+	if not beaten and not goal and not walk_in:
+		return holder   # (build 983: "FLOOR 7", "FLOOR 8", "EVENT": eight names of nothing yet)
 	_piece(holder, "shields", "plate" if beaten else "plate_dim", _shield_mat, Vector3(0, -0.475, 0.07))
 	(holder.get_child(holder.get_child_count() - 1) as Node3D).scale.y = 1.3
 	var name_l := Label3D.new()
@@ -3547,7 +3551,6 @@ const BOOK_NEAR := 0.46   # (how far its front claws reach)
 var _book: Node3D
 var _has_book := false
 var _book_glow: StandardMaterial3D
-var _book_count: Label3D
 var _book_tag: Label3D
 var _book_k := 1.0
 var _book_name := Rect2()
@@ -3604,15 +3607,28 @@ func _make_book(found: int, news: bool) -> void:
 	plank.scale = Vector3(0.80 / 0.7, 0.44 / 0.64, 0.8)
 	plank.position = Vector3(0, 0.30, 0.36)
 	_book.add_child(plank)
-	var l := _book_words(64, 0.0036, Vector3(0, 0.60, 0.46), Color(1.0, 0.97, 0.88))
+	var l := _book_words(64, 0.0036, Vector3(0, 0.52, 0.46), Color(1.0, 0.97, 0.88))
 	l.text = "FORMS"
-	_book_count = _book_words(64, 0.0028, Vector3(0, 0.44, 0.46), Color(1.0, 0.82, 0.35))
 	_book_tag = _tag_label()
 	_book_tag.text = "NEW PAGE!"
 	_book_tag.position = Vector3(0, BOOK_HIGH + 0.18, 0)
 	_book.add_child(_book_tag)
 	set_book(found, news)
 	_book.visible = false   # (until it is placed)
+
+
+## Build 983: one thing in the room wears a tag (hud.gd _trim_title_badges): "book", "relic" or none
+## of these two (the lantern's comes with set_hard).
+var loud := ""
+
+func set_loud(id: String) -> void:
+	if id == loud:
+		return
+	loud = id
+	if _book != null:
+		_book_tag.visible = id == "book"
+	if _relic != null:
+		_relic_tag.visible = id == "relic"
 
 
 func _book_words(px: int, size: float, at: Vector3, col: Color, under: Node3D = null) -> Label3D:
@@ -3630,11 +3646,10 @@ func _book_words(px: int, size: float, at: Vector3, col: Color, under: Node3D = 
 	return l
 
 
-func set_book(found: int, news: bool) -> void:
+func set_book(_found: int, news: bool) -> void:
 	if _book == null:
 		return
-	_book_count.text = "%d/%d" % [found, FinalForms.LIST.size()]
-	_book_tag.visible = news
+	_book_tag.visible = news and loud == "book"
 
 
 ## Stands the book on free floor at the lower left: `hero_name` is where the hero's name is
@@ -3696,7 +3711,6 @@ var _relic_on: Node3D       # what lies on the cushion
 var _relic_id := ""
 var _relic_mat: StandardMaterial3D
 var _relic_glow: StandardMaterial3D
-var _relic_count: Label3D
 var _relic_tag: Label3D
 var _relic_k := 1.0
 
@@ -3728,9 +3742,8 @@ func _make_relic(cfg: ConfigFile) -> void:
 	plank.scale = Vector3(0.84 / 0.7, 0.44 / 0.64, 0.8)
 	plank.position = Vector3(0, 0.16, 0.40)
 	_relic.add_child(plank)
-	var l := _book_words(64, 0.0036, Vector3(0, 0.475, 0.50), Color(1.0, 0.97, 0.88), _relic)
+	var l := _book_words(64, 0.0036, Vector3(0, 0.38, 0.50), Color(1.0, 0.97, 0.88), _relic)
 	l.text = "RELICS"
-	_relic_count = _book_words(64, 0.0028, Vector3(0, 0.285, 0.50), Color(1.0, 0.82, 0.35), _relic)
 	_relic_tag = _tag_label()
 	_relic_tag.text = "NEW!"
 	_relic_tag.position = Vector3(0, RELIC_HIGH + 0.12, 0)
@@ -3743,8 +3756,7 @@ func _make_relic(cfg: ConfigFile) -> void:
 func set_relic(cfg: ConfigFile) -> void:
 	if _relic == null:
 		return
-	_relic_count.text = "%d/%d" % [Relics.won(cfg), Relics.LIST.size()]
-	_relic_tag.visible = Relics.has_news(cfg)
+	_relic_tag.visible = Relics.has_news(cfg) and loud == "relic"
 	var id := Relics.worn(cfg)
 	if id == _relic_id:
 		return

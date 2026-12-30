@@ -177,7 +177,7 @@ static func mode_open(id: String, cfg: ConfigFile) -> bool:
 		"quick":
 			return Game.quick_open(cfg)
 		"daily":
-			return Game.unlock_stage(cfg) >= 3 or Store.owned(cfg)
+			return Game.unlock_stage(cfg) >= HomeSteps.MODES or Store.owned(cfg)
 		"race":
 			return Race.unlocked(cfg)
 		"event":   # a big event's run, or a light event's rules (light_events.gd)

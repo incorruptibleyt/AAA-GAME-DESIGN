@@ -21,7 +21,7 @@ const ROWS := 2
 const FIRST := 0.45                  # seconds until the first card, then one every STEP
 const STEP := 0.17
 const TINT := {"relic": Color(1.0, 0.62, 0.22), "look": Color(0.5, 0.95, 1.0), "drops": Color(1.0, 0.82, 0.35),
-	"mastery": Color(0.55, 0.75, 1.0), "news": Color(1.0, 0.5, 0.3), "coins": Color(1.0, 0.82, 0.35), "more": Color(0.75, 0.72, 0.85)}
+	"mastery": Color(0.55, 0.75, 1.0), "road": Color(0.96, 0.9, 0.72), "news": Color(1.0, 0.5, 0.3), "coins": Color(1.0, 0.82, 0.35), "more": Color(0.75, 0.72, 0.85)}
 
 var items: Array = []
 var row := ROW
