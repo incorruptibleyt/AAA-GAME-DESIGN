@@ -194,6 +194,7 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 		"c": e = LionDancer.new()
 		"R": e = Rocketeer.new()
 		"E": e = Glutton.new()   # the Bone Feast's own (feast_hall.gd, build 973)
+		"H": e = BoneStag.new()   # Hunter's Week's own (hunt_hall.gd, build 984)
 		_: e = SkeletonMinion.new()
 	e.team = Team.UNDEAD
 	parent.add_child(e)

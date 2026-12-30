@@ -29,6 +29,7 @@ var _half := 0.0
 var _radius := 0.0
 var _width := 0.0
 var _length := 0.0
+var _own_quad := false
 var _fired := false
 ## A marker that never hurts (the Lich showing where it will reappear): no PERFECT for it.
 var harmless := false
@@ -173,6 +174,23 @@ static func line(origin: Vector3, direction: Vector3, length: float, width: floa
 	if volume > 0.0:
 		Sfx.play("warn", volume)
 	return t
+
+
+## A strip that is still taking aim (the Bone Stag's charge, build 984) lies along another line now.
+func lay(origin: Vector3, direction: Vector3, length: float) -> void:
+	direction.y = 0.0
+	global_position = Vector3(origin.x, 0.03, origin.z)
+	rotation.y = atan2(-direction.x, -direction.z)
+	if absf(length - _length) < 0.02:
+		return
+	_length = length
+	_mat.set_shader_parameter("size", Vector2(_width, length))
+	var quad := get_child(0) as MeshInstance3D
+	if not _own_quad:
+		_own_quad = true
+		quad.mesh = PlaneMesh.new()   # (U's quads are shared by every strip of that size)
+	(quad.mesh as PlaneMesh).size = Vector2(_width + 0.4, length + 0.4)
+	quad.position.z = -length / 2
 
 
 ## Hard-pass fix 4b: a wedge from `pos`, `r` long, `half_angle` either side of `direction`

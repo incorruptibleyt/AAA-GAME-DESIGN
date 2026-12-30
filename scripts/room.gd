@@ -174,7 +174,7 @@ static func build_staged(parent: Node, layout: Array, label: String) -> Room:
 
 ## Whose rim light the skeletons wear: the place's (the feast hall is timber, as Frostfall's).
 static func _rim_place() -> String:
-	return "Frostfall Hall" if FeastHall.active else str(Floors.THEMES[Floors.index(Game.floor_num)].get("name", ""))
+	return "Frostfall Hall" if FeastHall.active else "Glowcap Grotto" if HuntHall.active else str(Floors.THEMES[Floors.index(Game.floor_num)].get("name", ""))
 
 
 ## The room being built in parts is still the one wanted (not dropped by a quit to the title).
@@ -458,7 +458,7 @@ static func _floor_material(look: Dictionary, style := -1) -> Material:
 
 ## Version 337: the usual brightness of each floor style's stone (see the shader's first
 ## colour in each style), and the styles whose stone is multiplied by the place's floor tint.
-const CALM_MID := {0: 0.34, 1: 0.2, 2: 0.157, 3: 0.196, 4: 0.14, 5: 0.103, 6: 0.17, 7: 0.23, 8: 0.25, 9: 0.19, 10: 0.22, 11: 0.27, 12: 0.25, 13: 0.09, 14: 0.19, 15: 0.16}
+const CALM_MID := {0: 0.34, 1: 0.2, 2: 0.157, 3: 0.196, 4: 0.14, 5: 0.103, 6: 0.17, 7: 0.23, 8: 0.25, 9: 0.19, 10: 0.22, 11: 0.27, 12: 0.25, 13: 0.09, 14: 0.19, 15: 0.16, 16: 0.11}
 const CALM_TINTED := [0, 1, 5, 7, 8, 10, 11]
 const CALM_DEPTH := 0.3
 const CALM_GRIME := 0.55
@@ -1090,6 +1090,69 @@ void fragment() {
 	// A little greyer, so heroes, skeletons and their shots stand out.
 	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.88);
 	n = normalize(vec3((r - 0.5) * 0.04, 1.0, (h(vec2(pl, pid + 1.7)) - 0.5) * 0.04));
+#elif STYLE == 16
+	// The Wildwood (Hunter's Week, hunt_hall.gd): no stone laid by anyone. Dark earth and moss,
+	// flat rocks sunk in it, a deer trail of split hoofprints winding down the middle, the
+	// year's last leaves lying about, and here and there a thread of foxfire in the moss.
+	float earth = texture(grain, pos * 0.31).r;
+	float mo = texture(blobs_a, pos * 0.42 + 0.3).r;
+	r = h(floor(pos * 1.7));
+	c = mix(vec3(0.075, 0.062, 0.05), vec3(0.135, 0.108, 0.08), earth) * (0.8 + 0.4 * fine);
+	rough = 0.95;
+	gap = 0.0;
+	float way = pos.x - 0.7 * sin(pos.y * 0.42 + 0.6) - 0.25 * sin(pos.y * 1.1);   // (the trail)
+	float trod = 1.0 - smoothstep(0.35, 1.25, abs(way) + 0.5 * (mo - 0.5));
+	float moss = smoothstep(0.4, 0.62, mo + 0.35 * (fine - 0.5)) * (1.0 - 0.85 * trod);
+	c = mix(c, vec3(0.045, 0.115, 0.078) * (0.65 + 0.75 * fine), moss);
+	// Sunken rocks, moss round their edges.
+	vec2 sid;
+	vec2 sd = cells(pos * vec2(0.62, 0.7) + 3.7, sid);
+	float rk = sd.x + 0.10 * (fine - 0.5) - 0.13 * h(sid + 5.1);
+	float stone = (1.0 - smoothstep(0.24, 0.27, rk)) * step(0.52, h(sid + 8.8)) * (1.0 - trod);
+	c *= 1.0 - 0.45 * (1.0 - smoothstep(0.24, 0.36, rk)) * step(0.52, h(sid + 8.8)) * (1.0 - trod) * (1.0 - stone);
+	c = mix(c, vec3(0.155, 0.17, 0.165) * (0.7 + 0.5 * texture(grain, pos * 1.1).r), stone * (1.0 - 0.6 * smoothstep(0.55, 0.75, mo)));
+	rough = mix(rough, 0.75, stone);
+	// Split hoofprints down the trail, left and right.
+	{
+		float st = pos.y / 0.62;
+		float si = floor(st);
+		float lr = mod(si, 2.0) < 1.0 ? -1.0 : 1.0;
+		float cy = (si + 0.5) * 0.62;
+		float wx = 0.7 * sin(cy * 0.42 + 0.6) + 0.25 * sin(cy * 1.1) + lr * 0.2 + 0.1 * (h(vec2(si, 2.0)) - 0.5);
+		vec2 q = vec2(pos.x - wx, pos.y - cy);
+		q = vec2(abs(q.x) - 0.052 - 0.02 * q.y / 0.12, q.y);
+		float hoof = length(q * vec2(2.5, 1.0)) - 0.115;
+		c *= 1.0 - 0.6 * (1.0 - smoothstep(-0.012, 0.012, hoof)) * (1.0 - ledge);
+		c += vec3(0.05, 0.042, 0.03) * (1.0 - smoothstep(0.0, 0.03, abs(hoof - 0.022)));
+	}
+	// Leaves: two layers of them, each turned its own way, thicker by the walls.
+	for (int k = 0; k < 2; k++) {
+		float sz = k == 0 ? 0.42 : 0.33;
+		vec2 lp = pos + vec2(0.17, 0.31) * float(k);
+		vec2 li = floor(lp / sz);
+		float hv = h(li + 11.0 * float(k));
+		float many = 0.16 + 0.45 * (1.0 - smoothstep(0.3, 2.2, wall)) + 0.14 * smoothstep(0.5, 0.7, big);
+		if (hv < many) {
+			vec2 q = (fract(lp / sz) - 0.5) * sz - (vec2(h(li + 1.3), h(li + 4.7)) - 0.5) * sz * 0.4;
+			float a = h(li + 7.7) * 6.2831853;
+			q = vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a));
+			float w = 0.042 * (1.0 - pow(abs(q.y) / 0.105, 2.0)) * (1.0 + 0.35 * sin(q.y * 95.0));
+			float lf = abs(q.x) - w;
+			float laa = fwidth(q.x) + 0.002;
+			float leaf = (1.0 - smoothstep(-laa, laa, lf)) * step(abs(q.y), 0.105);
+			float tone = h(li + 9.1);
+			vec3 lc = tone < 0.45 ? vec3(0.36, 0.155, 0.045) : tone < 0.75 ? vec3(0.27, 0.075, 0.035) : vec3(0.34, 0.24, 0.07);
+			lc *= 0.75 + 0.5 * h(li + 3.9);
+			lc *= 1.0 - 0.35 * (1.0 - smoothstep(0.003, 0.008, abs(q.x)));
+			c = mix(c, c * 0.6, (1.0 - smoothstep(0.0, 0.03, lf)) * step(abs(q.y), 0.12) * (1.0 - leaf) * 0.6);
+			c = mix(c, lc, leaf);
+		}
+	}
+	// Foxfire: thin threads in the thickest moss, breathing.
+	float vein = 1.0 - smoothstep(0.006, 0.03, abs(texture(blobs_b, pos * 0.8).r - 0.5));
+	vein *= moss * smoothstep(0.58, 0.72, mo) * (1.0 - trod);
+	em += vec3(0.1, 0.55, 0.33) * vein * (0.45 + 0.25 * sin(TIME * 0.9 + pos.y * 0.8 + pos.x));
+	n = normalize(vec3((fine - 0.5) * 0.25, 1.0, (earth - 0.5) * 0.25));
 #elif STYLE == 7
 	// The Sandfall Tomb (floor 5, version 247): great squared blocks of sandstone, every
 	// other column shifted by half a block, about one in four carved with a sign (an eye, a
@@ -2341,6 +2404,22 @@ void fragment() {
 		em += vec3(1.0, 0.7, 0.3) * moon * 0.25;
 	}
 	rough = mix(0.25, 0.4, joint);
+#elif STYLE == 16
+	// The Wildwood: the crypt's old wall, its blocks pushed about by roots, moss running down
+	// from the top and up from the foot.
+	const vec2 BL = vec2(0.86, 0.46);
+	float brow = floor(uv.y / BL.y + 0.08 * (texture(blobs, uv * 0.35).r - 0.5));
+	float bxs = uv.x / BL.x + 0.5 * mod(brow, 2.0) + 0.06 * (texture(blobs, uv * 0.5 + 0.4).r - 0.5);
+	vec2 bf = vec2(fract(bxs), fract(uv.y / BL.y));
+	float br = h(vec2(floor(bxs), brow));
+	c = vec3(0.115, 0.135, 0.13) * (0.65 + 0.6 * br) * (0.7 + 0.6 * fine);
+	float joint = 1.0 - smoothstep(0.015, 0.055, min(min(bf.x, 1.0 - bf.x) * BL.x, min(bf.y, 1.0 - bf.y) * BL.y));
+	c *= 1.0 - 0.75 * joint;
+	float mb = texture(blobs, vec2(uv.x * 0.55, uv.y * 0.2)).r;
+	float mossy = max(smoothstep(2.05, 2.55, height + 1.5 * (mb - 0.5)), 1.0 - smoothstep(0.1, 0.75, height - 1.1 * (mb - 0.35)));
+	mossy = max(mossy, top);
+	c = mix(c, vec3(0.045, 0.125, 0.08) * (0.55 + 0.9 * texture(grain, uv * 1.6).r), clamp(mossy, 0.0, 1.0) * 0.92);
+	rough = 0.95;
 #elif STYLE == 15
 	// The Feast Hall: burgundy cloth with a gold bone-lily woven in it over oak panels, a gold
 	// rail between the two.
@@ -3185,6 +3264,8 @@ func _read_layout(layout: Array) -> void:
 						_build_gate(row, col, end)
 				FeastHall.TABLE, FeastHall.KEGS, FeastHall.POT, FeastHall.THRONE:
 					FeastHall.piece(self, ch, row, col, layout)
+				HuntHall.TREE, HuntHall.STONE, HuntHall.GREEN, HuntHall.STAG:
+					HuntHall.piece(self, ch, row, col)
 				"m", "w", "a", "g", "K", "L", "x", "t", "s":
 					# (a long hall's far part holds its skeletons back until the gate opens)
 					(far_spawns if is_hall() and p.z < 0.0 else spawns).append({"kind": ch, "pos": p})
@@ -3215,6 +3296,8 @@ func _pillar_body(p: Vector3, stone: Material) -> void:
 		Props.add_furnace_column(_anchor(p))   # (v417: floor 12's own)
 	elif kind == "drift":
 		Props.add_drift_column(_anchor(p))
+	elif kind == "stone":
+		HuntHall.put(self, "WStone", p, 1.35)   # (Hunter's Week: a standing stone each side of the gate)
 	elif kind == "timber" or kind == "feast" or kind == "lotus" or kind == "rock" or kind == "shelf" or kind == "sunpost":
 		var post := MeshInstance3D.new()
 		match kind:
@@ -4503,6 +4586,15 @@ func shut_gate() -> void:
 		far_z = _gate.position.z + 0.5
 
 
+## What stands in the room changed (the gate went down, a tree fell): the skeletons' map of it
+## is made again when next asked for.
+func forget_ways() -> void:
+	_nav_open = PackedByteArray()
+	_big_open = PackedByteArray()
+	_nav_goal = -1
+	_big_goal = -1
+
+
 ## The gate goes down into the floor and the whole hall is open: the skeletons past it, its
 ## torches and the way out.
 func open_gate() -> void:
@@ -4512,10 +4604,7 @@ func open_gate() -> void:
 	far_z = -HALF_L
 	var z := _gate.position.z
 	obstacles = obstacles.filter(func(o: Dictionary) -> bool: return not o.has("gate"))
-	_nav_open = PackedByteArray()   # (the skeletons' map of the room, made again)
-	_big_open = PackedByteArray()
-	_nav_goal = -1
-	_big_goal = -1
+	forget_ways()
 	Sfx.play("door")
 	Game.shake(0.3)
 	for x: float in [-1.4, 0.0, 1.4]:

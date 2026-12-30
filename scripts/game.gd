@@ -121,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zm"
+const BUILD := "2026-12-20zn"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -516,8 +516,8 @@ var _danger_said := {}
 ## The floor's own danger (hard review fix 5, versions 284-293): quicksand, mine gas, rolling
 ## shelves, magnets, loose plates, black ice, fire seams, bounce caps or the tide.
 func _lay_floor_danger(room: Room) -> void:
-	if FeastHall.active:
-		return   # (the feast has its own danger: he sits at the head of the table)
+	if EventHall.on():
+		return   # (an event's hall has its own danger: he waits at the far end)
 	_lay_danger_of(Floors.index(floor_num), room)
 	# Version 299: from loop 3 a second place's danger joins (not in the boss room, where the
 	# boss calls in only its own floor's).
@@ -705,6 +705,7 @@ const MEET_LINES := {
 	"GiftThief": "GIFT THIEF: runs off with gifts. Catch it!",
 	"Glutton": "THE GLUTTON eats bones and grows. Step on the bones first!",
 	"FeastFood": "DISHES: eat six and you turn GIANT!",
+	"BoneStag": "THE BONE STAG: make it charge into a tree!",
 	"LionDancer": "LION DANCER: leaps on you. Hit it as it poses!",
 	"Rocketeer": "ROCKETEER: its rockets go off when it falls. Step away!",
 }
@@ -6459,7 +6460,7 @@ func _restart() -> void:
 		event = ""   # the event ended while on the end screen: a normal run
 	if light >= 0 and not LightEvents.live_n(light):
 		light = -1   # (round-6 fix 6: a light event that ended: a normal run, its own curses)
-		FeastHall.forget()
+		EventHall.forget()
 	_event_done = false
 	if daily and _daily_date != Curses.today():
 		# A new day started while on the end screen: retry on today's Daily Crypt.
@@ -6678,7 +6679,7 @@ func _back_to_title(keep_run := false) -> void:
 	_daily_done = false
 	event = ""
 	light = -1
-	FeastHall.forget()
+	EventHall.forget()
 	_event_done = false
 	race = false
 	dive = false
@@ -7052,7 +7053,7 @@ func _continue_rush() -> void:
 	daily = false
 	event = ""
 	light = -1
-	FeastHall.forget()
+	EventHall.forget()
 	_run_hero_id = ""
 	rush = true
 	_rush_done = false
@@ -7850,10 +7851,10 @@ func _room_plan(index: int) -> Array:
 	_room_index = index
 	var lay: Array = _run[index]
 	var plan := ""
-	FeastHall.open(LongFloor.is_hall(lay) and FeastHall.due() and state != State.TITLE)
-	if FeastHall.active:
+	EventHall.open(LongFloor.is_hall(lay) and state != State.TITLE)
+	if EventHall.on():
 		plan = "hall"
-		lay = FeastHall.layout(lay.slice(0, Layouts.ROWS), lay.slice(Layouts.ROWS))   # (Bone Feast, build 973)
+		lay = EventHall.layout(lay.slice(0, Layouts.ROWS), lay.slice(Layouts.ROWS))   # (Bone Feast, build 973; Hunter's Week, 984)
 	elif LongFloor.is_hall(lay):
 		# (two of the floor's five plans, one in each part)
 		plan = "hall"
@@ -8035,10 +8036,10 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		if index == 0:
 			_floor_hits = int(_rep.hits)
 	if not _in_boss_room() and not (race and index == 0) and not (quick and not weekly):   # (a race's first room has its 3-2-1)
-		if _wake_news and wake_level() > 0 and not FeastHall.active:
+		if _wake_news and wake_level() > 0 and not EventHall.on():
 			_wake_said()
 		else:
-			hud.banner("Room %d" % (index + 1) if not Room.is_hall() else "The Feast Hall" if FeastHall.active else "The Long Hall")
+			hud.banner("Room %d" % (index + 1) if not Room.is_hall() else EventHall.title() if EventHall.on() else "The Long Hall")
 	_wake_news = false
 	# A new run (not the tutorial): the hero says something as they step in (version 129).
 	# (Version 211, Tweaks report #3: no "hello" line in room 1 any more. Its speech card sat
@@ -8406,6 +8407,8 @@ func _save_needs_pass(s: Dictionary) -> bool:
 		return false   # the free end: CONTINUE shows it again, with its Pass offer
 	if int(s.floor) > Store.FREE_FLOORS:
 		return true
+	if int(s.get("light", -1)) >= 0:
+		return false   # (build 984) a one-week event is free, its rules too: a free player who left one was sent to the Pass
 	for c in s.curses:
 		if not Curses.available(str(c), false):
 			return true
@@ -9123,8 +9126,8 @@ func on_enemy_died(e: Enemy) -> void:
 			if a != e and a is Enemy and not a.dead:
 				(a as Enemy).crumble()
 		_win()
-	elif e is Glutton:
-		_feast_over(e)
+	elif e is HallFoe:
+		_hall_over(e as HallFoe)
 	elif stand_on():
 		pass   # (Quick Play: its own clock sends the next wave)
 	elif not _in_boss_room() and _wave_due():
@@ -9134,8 +9137,8 @@ func on_enemy_died(e: Enemy) -> void:
 		_finish_room(e.global_position)
 
 
-## The Glutton fell: no more waves, and those who served him crumble (Bone Feast's hall).
-func _feast_over(e: Enemy) -> void:
+## The foe of an event's hall fell: no more waves, and those who served him crumble.
+func _hall_over(e: HallFoe) -> void:
 	mini_foe = null
 	hud.hide_boss()
 	_waves_left = 0
@@ -9145,12 +9148,13 @@ func _feast_over(e: Enemy) -> void:
 			(a as Enemy).crumble()
 	for h: BoneHeap in BoneHeap.all.duplicate():
 		h.eaten()
-	hud.callout("THE FEAST IS OVER!", Color(1.0, 0.78, 0.36), true)
-	print("[feast] the Glutton falls at size %d, %.1f s after the gate" % [(e as Glutton).size, _part_t])
+	hud.callout(e.over_line(), Color(1.0, 0.78, 0.36), true)
+	note_feast(e.report())
+	print("[%s] %s falls, %.1f s after the gate (%s)" % [e.tag(), e.display_name(), _part_t, e.report()])
 	_finish_room(e.global_position)
 
 
-## A foe that is no boss but fights with its health at the top of the screen (the Glutton).
+## A foe that is no boss but fights with its health at the top of the screen (the Glutton, the Bone Stag).
 var mini_foe: Enemy = null
 
 func show_mini_foe(e: Enemy) -> void:
@@ -9160,9 +9164,9 @@ func show_mini_foe(e: Enemy) -> void:
 
 
 ## He ate, or choked: his bar says how big he is now.
-func glutton_grew(e: Glutton) -> void:
+func mini_foe_changed(e: HallFoe) -> void:
 	if hud != null and mini_foe == e:
-		hud.show_mini(e, e.display_name() + (" · SIZE %d" % (e.size + 1) if e.size > 0 else ""))
+		hud.show_mini(e, e.bar_name())
 
 
 func _finish_room(at: Vector3) -> void:
@@ -9277,7 +9281,7 @@ func _next_wave() -> void:
 	hud.set_wave(wave, _wave_total if not _long else (Hud.LAST_WAVE if last else Hud.OPEN_WAVES))
 	Sfx.play("warn")
 	# (the last wave of a floor's long hall and of its last room is led by an elite)
-	var led := last and _room_index >= LongFloor.HALL and _elites_here() and not FeastHall.active
+	var led := last and _room_index >= LongFloor.HALL and _elites_here() and not EventHall.on()
 	_wave_elites = 1 if led else 0
 	var kinds: Array = (_wave_kinds if _packs.is_empty() else _packs[(wave - _part_wave) % _packs.size()]).duplicate()
 	U.shuffle(kinds, _room_rng)
@@ -9303,8 +9307,8 @@ func _next_wave() -> void:
 			if kinds[i] == "g" and i != first:
 				kinds[i] = "m"
 	_mix_pack(kinds)
-	if FeastHall.active and Room.zone == 1:
-		kinds = kinds.slice(0, FeastHall.PACK)   # (few enough to see, enough to feed him)
+	if EventHall.on() and Room.zone == 1:
+		kinds = kinds.slice(0, EventHall.pack())   # (few enough to see him, enough to feed the Glutton)
 	var spots := _wave_spots(kinds.size(), form)
 	for p in spots:
 		Fx.dust(p, 10)
@@ -9381,9 +9385,9 @@ func _plan_wave(wave: int) -> bool:
 		_part_t = 0.0
 		_wave_form = "beyond"
 		return false
-	if FeastHall.active:
-		if FeastHall.more(n):
-			return false   # (his servants keep coming while the Glutton lives)
+	if EventHall.on():
+		if EventHall.more(n):
+			return false   # (his servants keep coming while he lives)
 	elif not LongFloor.last(n, _part_t, rules[0], rules[1], rules[2]):
 		return false
 	_wave_total = wave
@@ -9401,8 +9405,8 @@ func _open_gate() -> void:
 	_lay_floor_danger(room)
 	_packs = _far_packs
 	_wave_kinds = _packs[0].duplicate()
-	if FeastHall.active:
-		FeastHall.begin(room, _part_dealt / maxf(_part_t, 4.0))
+	if EventHall.on():
+		EventHall.begin(room, _part_dealt / maxf(_part_t, 4.0))
 	hero.new_room()
 	if hero.perks.has("opening_volley"):
 		hero.special_charge = 1.0
@@ -9412,7 +9416,7 @@ func _open_gate() -> void:
 		_hourglass_out = false
 		_hourglass_left = Curses.num("hourglass")
 		hud.set_timer(_hourglass_left)
-	if not FeastHall.active:   # (there the name of who sits past it comes up instead)
+	if not EventHall.on():   # (there the name of who sits past it comes up instead)
 		hud.banner("The gate opens!", Color(1.0, 0.82, 0.45))
 	buzz(40)
 	print("[run] the hall's gate opens after %d waves, %.1f s" % [_wave_total - _waves_left, _part_t])
@@ -9620,7 +9624,7 @@ func _room_cleared() -> void:
 	if hall:
 		_extra_pick = true
 		if _mastery_callout == "":
-			_mastery_callout = "%s WON: pick two blessings!" % ("FEAST" if FeastHall.active else "LONG HALL")
+			_mastery_callout = "%s WON: pick two blessings!" % (EventHall.won() if EventHall.on() else "LONG HALL")
 	_door = {}
 	_pick_rng = Curses.daily_rng(500 + floor_num * 10 + _room_index, _daily_date) if daily or race or weekly else null
 	_choices = Upgrades.roll_first(_taken) if step == 1 else Upgrades.roll(_taken, 2 if curses.has("narrow") else 3, step == 4, _pick_family, _pick_better, _pick_rng)
@@ -9762,7 +9766,7 @@ func _after_pick() -> void:
 		_choices = Upgrades.roll(_taken, 2 if curses.has("narrow") else 3, false, "", false, _pick_rng)
 		if not _choices.is_empty():
 			print("[run] second pick after %s" % _picked.get("id", ""))
-			_cards_line = "%s: pick one more blessing!" % ("FEAST HALL" if FeastHall.active else "LONG HALL" if Room.is_hall() else "DARK ROOM")
+			_cards_line = "%s: pick one more blessing!" % (EventHall.place() if EventHall.on() else "LONG HALL" if Room.is_hall() else "DARK ROOM")
 			hud.show_cards(_choices, rerolls, true, _cards_line, _taken)
 			_checkpoint_won("cards")
 			return

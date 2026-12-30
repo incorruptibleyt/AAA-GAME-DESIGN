@@ -46,7 +46,9 @@ const THEMES := [
 			["res://art/ui/feast_plate.png", "FILL YOUR PLATE", "The dead drop food. Eat six dishes and you turn giant for a few seconds."]]},
 	{"id": "hunters_week", "name": "HUNTER'S WEEK", "color": Color(0.55, 0.95, 0.5),
 		"story": "Elites roam every hall, each worth triple points. Free rerolls and a longer Chain to hunt them.",
-		"rules": ["hunt", "dice", "longlinks"], "curse": "restless", "look": ["head", "antlers"]},
+		"rules": ["hunt", "dice", "longlinks"], "curse": "restless", "look": ["head", "antlers"],
+		"play": "JOIN THE HUNT", "news": [
+			["res://art/ui/bosses/BoneStag.png", "THE BONE STAG", "Third room of every floor. Make it charge into a tree, then hit it while its antlers are stuck."]]},
 	{"id": "glass_nights", "name": "GLASS NIGHTS", "color": Color(0.62, 0.55, 1.0),
 		"story": "You hit half again as hard, but you break like glass and the Chain burns out fast.",
 		"rules": ["glass", "quick", "hearty"], "curse": "fragile", "look": ["glow", "eclipse"]},

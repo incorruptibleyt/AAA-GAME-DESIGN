@@ -81,8 +81,9 @@ func _take() -> void:
 	Fx.bone_chunks(global_position + Vector3.UP * 0.2, 5)
 	Fx.glints(global_position + Vector3.UP * 0.5, Color(1.0, 0.82, 0.4), 6)
 	Sfx.play("chomp", 0.5, 1.35)
-	if claimed and is_instance_valid(FeastHall.glutton):
-		FeastHall.glutton.robbed()
+	var g := EventHall.foe as Glutton if is_instance_valid(EventHall.foe) else null
+	if claimed and g != null:
+		g.robbed()
 	queue_free()
 
 

@@ -1,5 +1,5 @@
 class_name Glutton
-extends Enemy
+extends HallFoe
 ## The Glutton (Bone Feast's own foe, in the Feast Hall, feast_hall.gd): a huge skeleton king
 ## of the table. He is no boss, but he fights with a bar at the top of the screen.
 ##
@@ -29,9 +29,6 @@ const AIR_TIME := 0.62
 const DOWN_TIME := 1.25
 const BURP_TIME := 0.75
 const ENTER_TIME := 1.05
-const FIT := [0.25, 3.0]
-const LASTS := [13.0, 21.0]  # seconds the fight should take (_pace)
-const PACE_AT := [1.5, 3.0, 4.5, 6.5, 9.0, 12.0, 17.0, 22.0, 26.0, 30.0, 35.0]   # seconds into it when that is looked at
 # Dec 26 2026: in a five-floor feast run on a real phone he landed nothing at all: a strong hero felled him
 # in about 9 s, and he had spent most of them walking to his meals (one or two attacks a fight, counted
 # with the robot). So he opens with a belly flop, strikes between two meals, and once he has eaten
@@ -41,8 +38,6 @@ const FULL_TIME := 3.8       # seconds after a meal before he looks for the next
 const BOUNCE_AT := 1         # sizes
 const BOUNCE_TIME := 0.38    # crouched before the bounce (and his time in the air comes on top)
 const LEAP := 10.0           # metres his belly flop reaches
-const SPECIAL_MOST := 0.16   # of his health, the most one special takes
-const SECOND_MOST := 0.075   # of his health in one second: blows past it do a quarter
 const COLOR := Color(1.0, 0.52, 0.2)
 const GIRTH := 1.0          # how wide he stands, in metres from his middle
 
@@ -53,8 +48,6 @@ var _cool := 0.6
 var _full := 3.4             # seconds before he looks for bones (again): he strikes first
 var _flop_wait := 0.0
 var _bounced := false
-var _landed := 0              # his blows that found the hero
-var _first_health := HEALTH
 var _big := 1.0              # how big he is drawn (it swells after a meal)
 var _swell := 0.0
 var _dir := Vector3.FORWARD
@@ -63,15 +56,8 @@ var _to := Vector3.ZERO
 var _meal: Node3D        # a BoneHeap or a FeastFood
 var _meals := 0
 var _air := AIR_TIME
-var _fight := 0.0
-var _paced := 0
-var _taken := 0.0            # blows he took, all told
 var _eat_hurt := 0.0
 var _bite := 0
-var _special_at := -9.0
-var _special_took := 0.0
-var _second_at := -9.0
-var _second_took := 0.0
 var _ph := 0.0
 var _step := 0.0
 var _body := {}
@@ -124,6 +110,22 @@ func kind_name() -> String:
 	return "Glutton"
 
 
+func tag() -> String:
+	return "feast"
+
+
+func report() -> String:
+	return "Glutton %.0f s size %d landed %d" % [_fight, size, _landed]
+
+
+func over_line() -> String:
+	return "THE FEAST IS OVER!"
+
+
+func bar_name() -> String:
+	return display_name() + (" · SIZE %d" % (size + 1) if size > 0 else "")
+
+
 func boss_color() -> Color:
 	return COLOR
 
@@ -132,17 +134,8 @@ func chunk_col() -> Color:
 	return Color(1.0, 0.9, 0.7)
 
 
-## No special finishes him off whatever health he has left.
-func one_shots() -> bool:
-	return false
-
-
 func coin_value() -> int:
 	return 8 + 5 * size + 2 * Game.strength_floor()
-
-
-func freeze_solid(seconds: float) -> void:
-	chill(seconds + 1.0)     # (cold slows him, but there is too much of him to freeze)
 
 
 func can_be_hit() -> bool:
@@ -151,36 +144,8 @@ func can_be_hit() -> bool:
 
 # ---------------------------------------------------------------- the fight
 
-## His health for this hero: `want`, kept between a third and three times his usual.
-func fit(want: float) -> void:
-	var usual := max_health
-	init_health(clampf(want, usual * FIT[0], usual * FIT[1]))
-	_first_health = max_health
-	print("[feast] health %d (usual %d, asked %d)" % [max_health, usual, want])
-
-
-## How hard this hero hits him shows only once they fight: his health, full and left alike (so
-## the bar at the top stays where it is), moves so that the fight takes about LASTS seconds.
-func _pace() -> void:
-	if dead or health <= 0.0:
-		return
-	var rate := _taken / _fight
-	var whole := _fight + (health / rate if rate > 0.0 else 999.0)   # (at this rate, first blow to last)
-	var k := 1.0
-	if whole > LASTS[1]:
-		k = clampf(maxf(3.0, LASTS[1] - _fight) / (whole - _fight), 0.4, 1.0)
-	elif whole < LASTS[0]:
-		k = minf(1.6 if _paced == 1 else 2.5, (LASTS[0] - _fight) / maxf(0.5, whole - _fight))
-	if absf(k - 1.0) < 0.05:
-		return
-	max_health *= k
-	health *= k
-	_first_health *= k
-	print("[feast] pace at %.0f s: heading for %.0f s, health x%.2f" % [_fight, whole, k])
-
-
 ## He leaves the high seat in one leap over the table and lands by the gate.
-func leap_in(to: Vector3) -> void:
+func come_in(to: Vector3) -> void:
 	_mode = Mode.ENTER
 	_t = ENTER_TIME
 	_from = global_position
@@ -198,10 +163,7 @@ func _think(hero: Hero, delta: float) -> void:
 	_full -= delta
 	_flop_wait -= delta
 	if _mode != Mode.ENTER:
-		_fight += delta
-		if _paced < PACE_AT.size() and _fight >= PACE_AT[_paced]:
-			_paced += 1
-			_pace()
+		_fight_tick(delta)
 	match _mode:
 		Mode.ENTER:
 			var k := clampf(1.0 - _t / ENTER_TIME, 0.0, 1.0)
@@ -291,25 +253,6 @@ func _choose(hero: Hero, to: Vector3, delta: float) -> void:
 		face(to, 6.0, delta)
 
 
-## Walks to `goal` round the tables.
-func _go(goal: Vector3, delta: float, k: float) -> void:
-	var dir := goal - global_position
-	dir.y = 0.0
-	if Room.current:
-		var r := minf(radius, 0.75)
-		var way: Vector3 = Room.current.route(global_position, goal, r)
-		dir = way if not Room.current.last_clear else Room.current.steer(global_position, dir.normalized(), r)
-	dir.y = 0.0
-	if dir.length_squared() < 0.0001:
-		stand(delta)
-		return
-	if _slow_left > 0.0:
-		k *= 0.6
-	move_by(dir.normalized() * move_speed * k * delta, delta)
-	face(dir, 7.0, delta)
-	visual.set_moving(true)
-
-
 func _nearest_meal() -> Node3D:
 	var best: Node3D = null
 	var best_d := 11.0
@@ -376,7 +319,7 @@ func _grow() -> void:
 	Fx.magic(center(), Color(1.0, 0.7, 0.3), 14)
 	DamageNumber.word(self, "BIGGER!" if size < MOST else "STUFFED!", Color(1.0, 0.72, 0.3))
 	Game.shake(0.12)
-	Game.glutton_grew(self)
+	Game.mini_foe_changed(self)
 	print("[feast] he eats, size %d, health %d / %d" % [size, health, max_health])
 	var hero := Game.hero
 	if hero and not hero.dead and hero.global_position.distance_to(global_position) < _gas() + 1.0:
@@ -416,7 +359,7 @@ func _choke() -> void:
 	Fx.bone_chunks(center() + Vector3.UP * 0.5, 9)
 	Pickup.drop_coins(global_position - global_basis.z * 0.9, 3)
 	DamageNumber.word(self, "CHOKES!", Color(0.65, 1.0, 0.6), 1.0)
-	Game.glutton_grew(self)
+	Game.mini_foe_changed(self)
 	print("[feast] he chokes, size %d, health %d" % [size, health])
 
 
@@ -531,27 +474,8 @@ func _burped(at: Vector3, dir: Vector3, long: float) -> void:
 func take_damage(amount: float, direction: Vector3, push: float, crit := false) -> void:
 	if _mode == Mode.CHOKE and amount < Actor.KILL:
 		amount *= CHOKE_DAMAGE
-	if special_hit and amount < Actor.KILL:
-		# (a special's many blades all find so big a body at once: together they take a share)
-		if _fight - _special_at > 1.5:
-			_special_at = _fight
-			_special_took = 0.0
-		amount = clampf(max_health * SPECIAL_MOST - _special_took, 1.0, amount)
-		_special_took += amount
-	elif amount < Actor.KILL:
-		# (nor does a storm of blades end the feast before he has eaten a thing)
-		if _fight - _second_at > 1.0:
-			_second_at = _fight
-			_second_took = 0.0
-		# (one huge blow, like Wrecking Moon's, is cut the same way past that line)
-		var room := maxf(0.0, max_health * SECOND_MOST - _second_took)
-		if amount > room:
-			amount = room + (amount - room) / 4.0
-		_second_took += amount
 	var had := health
-	super(amount, direction, push, crit)
-	_taken += maxf(0.0, had - health)
-	_flinch_left = 0.0       # (too much of him to flinch: only choking stops him)
+	super(amount, direction, push, crit)   # (only choking stops him)
 	if dead or _mode != Mode.EAT:
 		return
 	_eat_hurt += maxf(0.0, had - health)
@@ -567,7 +491,6 @@ func _on_death() -> void:
 	if is_instance_valid(_meal):
 		_meal.claimed = false
 	super()
-	Game.note_feast("Glutton %.0f s size %d landed %d" % [_fight, size, _landed])
 	Sfx.play("burp", 0.9, 0.62)
 	Fx.shockwave(at, COLOR, 4.5, 0.55)
 	Fx.slam_wave(at, Color(1.0, 0.7, 0.3), 3.6, 0.5)
@@ -657,7 +580,7 @@ static func pose(v: PartVisual, b: Dictionary, p: Dictionary, ph: float, step: f
 ## Before the gate opens he sits at the head of the table and eats (nothing can touch him).
 static func seat(room: Room, at: Vector3) -> void:
 	var s := Seated.new()
-	s.name = "GluttonSeat"
+	s.name = "HallSeat"
 	room.add_child(s)
 	s.position = at
 

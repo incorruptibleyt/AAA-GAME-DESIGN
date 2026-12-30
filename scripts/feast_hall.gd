@@ -60,7 +60,6 @@ const WAVES := [2, 5]        # fewest and most waves past the gate while he live
 const PACK := 4              # skeletons in each of them
 
 static var active := false
-static var glutton: Glutton = null   # him, once the gate has opened
 static var _parts := {}
 static var _mats := {}
 
@@ -81,11 +80,9 @@ static func live() -> bool:
 	return str(LightEvents.current().get("id", "")) == "bone_feast"
 
 
-## The next room is the feast (or is not): its look stands in for the crypt's.
+## The next room is the feast (or is not; EventHall.open asks).
 static func open(on: bool) -> void:
 	active = on
-	glutton = null
-	Floors.own = LOOK if on else {}
 
 
 ## Oak, burgundy and gold by firelight.
@@ -157,10 +154,9 @@ static func dish_mat() -> StandardMaterial3D:
 	return _mats["dish"]
 
 
-## Back at the title: the crypt's own look again. The art goes once the event is over (kept
-## until then: the first dish of a run must not wait for it to load).
+## Back at the title: the art goes once the event is over (kept until then: the first dish of
+## a run must not wait for it to load).
 static func forget() -> void:
-	open(false)
 	if live():
 		return
 	_parts.clear()
@@ -310,43 +306,11 @@ static func dress(room: Room, _layout: Array) -> void:
 			put(room, "FGoblet" if i % 3 == 0 else "FPlate", p + Vector3(0, 0.08 if i % 3 == 0 else 0.0, 0), 1.0, rng.randf() * TAU).rotation.z = PI * 0.5 if i % 3 == 0 else 0.0
 
 
-# ---------------------------------------------------------------- the fight
-
-## The gate opened: he leaves the table and lands on its near side, between it and the hero.
-## `rate`: the damage a second this hero dealt in the hall's near part. He is as tough as that
-## hero needs for the fight to last, as a boss's armor is (boss_armor.gd): never a two-second
-## foe for a strong hero, nor a five-minute one for a weak one.
-static func begin(room: Room, rate: float) -> void:
-	var from := Room.cell_to_world(4, 2) + Vector3(0, 0, 0.35)
-	var seated := room.get_node_or_null("GluttonSeat")
-	if seated != null:
-		from = (seated as Node3D).global_position
-		seated.queue_free()
-	var g := Game.spawn_enemy("E", from) as Glutton
-	glutton = g
-	if g._bar != null:
-		g._bar.queue_free()   # (his health is at the top of the screen)
-		g._bar = null
-	g.fit(rate * AIM * (0.8 if Game.newcomer_mult() < 1.0 else 1.0))
-	var x := clampf(Game.hero.global_position.x, -2.0, 2.0) if Game.hero else 0.0
-	var z: float = room.gate_z() - 3.4
-	if Game.hero:
-		z = maxf(z, minf(Game.hero.global_position.z - 5.2, Room.HALF_L - 6.0))   # (in front of a hero who hangs back)
-	g.leap_in(Vector3(x, 0, z))
-	Game.show_mini_foe(g)
-	Game.hud.banner("THE GLUTTON", Color(1.0, 0.72, 0.32))
-
-
-## Whether another wave of his servants should come after this one (the `n`th past the gate).
-static func more(n: int) -> bool:
-	return n < WAVES[0] or (n < WAVES[1] and is_instance_valid(glutton) and not glutton.dead)
-
-
 # ---------------------------------------------------------------- the fallen
 
 ## A skeleton fell while the Glutton lives: its bones stay, for him or for you.
 static func fell(e: Enemy) -> void:
-	if not active or not is_instance_valid(glutton) or glutton.dead or e == glutton or e.is_boss or Room.current == null:
+	if not active or not is_instance_valid(EventHall.foe) or EventHall.foe.dead or e == EventHall.foe or e.is_boss or Room.current == null:
 		return
 	var p := Room.current.resolve_move(e.global_position, Vector3.ZERO, 0.55)
 	if BoneHeap.all.size() >= HEAPS:

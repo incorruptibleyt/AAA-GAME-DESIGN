@@ -46,6 +46,13 @@ func _process(delta: float) -> void:
 				continue
 			if not hb.intersects(_drawn_box(cam, en)):
 				continue
+			if en is HallFoe:
+				# (build 984: the Glutton and the Bone Stag are as big as bosses, and faded away
+				# whenever they stood near the hero, even caught in a tree with their backs open:
+				# they fade only when they truly hide the hero, and only half)
+				if _covers(cam.global_position, h.global_position, en):
+					on[en] = HALF
+				continue
 			var ed := cam.global_position.distance_squared_to(en.global_position + Vector3.UP * 0.9)
 			if ed < hd:
 				on[en] = FULL

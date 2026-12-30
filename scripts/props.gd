@@ -23,6 +23,9 @@ static func dress(room: Room, layout: Array) -> void:
 	if kind == "feast":
 		FeastHall.dress(room, layout)   # (the Bone Feast's hall is dressed by its own hand)
 		return
+	if kind == "hunt":
+		HuntHall.dress(room)   # (and Hunter's Week's wood)
+		return
 	# The Blood Moon crypt (the event) is dressed like the Bone Crypt, with its own banners
 	# and a pool of blood light round each corner's candles.
 	var moon := kind == "moon"

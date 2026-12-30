@@ -609,6 +609,13 @@ static func run(core := false, from := 0, part := Part.ALL) -> bool:
 			e._spawn_timer = 0.0
 			foes.append(e)
 			FeastHall.warm(holder, [spots[23], spots[24], spots[25]]))
+	# And Hunter's Week's (build 984): the Bone Stag, the wood, its floor and wall, the ghosts.
+	if HuntHall.live() and not Game.first_run_pending() and not second:
+		steps.append(func():
+			var e := Enemy.create("H", holder, spots[22])
+			e._spawn_timer = 0.0
+			foes.append(e)
+			HuntHall.warm(holder, [spots[23], spots[24], spots[25]]))
 
 	steps.append_array(soon)
 	steps.append_array(later)
