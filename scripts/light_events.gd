@@ -48,7 +48,8 @@ const THEMES := [
 		"story": "Elites roam every hall, each worth triple points. Free rerolls and a longer Chain to hunt them.",
 		"rules": ["hunt", "dice", "longlinks"], "curse": "restless", "look": ["head", "antlers"],
 		"play": "JOIN THE HUNT", "news": [
-			["res://art/ui/bosses/BoneStag.png", "THE BONE STAG", "Third room of every floor. Make it charge into a tree, then hit it while its antlers are stuck."]]},
+			["res://art/ui/bosses/BoneStag.png", "THE BONE STAG", "Third room of every floor. Make it charge into a tree, then hit it while its antlers are stuck."],
+			["res://art/ui/hunt_horn.png", "THE HUNTING HORN", "Elites and Jackalopes fill it, but Jackalopes run from you. Full, it calls ghost hounds that hunt with you."]]},
 	{"id": "glass_nights", "name": "GLASS NIGHTS", "color": Color(0.62, 0.55, 1.0),
 		"story": "You hit half again as hard, but you break like glass and the Chain burns out fast.",
 		"rules": ["glass", "quick", "hearty"], "curse": "fragile", "look": ["glow", "eclipse"]},

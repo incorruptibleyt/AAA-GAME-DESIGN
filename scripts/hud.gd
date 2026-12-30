@@ -9267,6 +9267,13 @@ func callout_at_hero(text: String, col := Color(0.6, 0.95, 1.0), big := false) -
 	_perfect_lbl.label_settings.font_size = 62 if big else 40
 	_perfect_lbl.label_settings.outline_size = 14 if big else 10
 	_perfect_lbl.reset_size()
+	# (985: an event's round meter hangs at the left end of this lane: a long word like THE HUNT
+	# IS ON! gets a little smaller instead of starting on top of it)
+	if big and _plate != null and _plate.is_visible_in_tree():
+		var room := get_viewport().get_visible_rect().size.x - 2.0 * (_plate.get_global_rect().end.x + 10.0)
+		if room > 100.0 and _perfect_lbl.size.x > room:
+			_perfect_lbl.label_settings.font_size = maxi(40, int(62.0 * room / _perfect_lbl.size.x))
+			_perfect_lbl.reset_size()
 	_perfect_lbl.pivot_offset = _perfect_lbl.size * 0.5
 	_place_perfect(0.0)
 	_perfect_lbl.visible = true
@@ -14931,7 +14938,7 @@ func plate_pop() -> void:
 
 
 func _tick_plate(delta: float) -> void:
-	var on := FeastPlate.on() and (Game.state == Game.State.PLAYING or Game.state == Game.State.PAUSED or Game.state == Game.State.TRANSITION)
+	var on := (FeastPlate.on() or HuntHorn.on()) and (Game.state == Game.State.PLAYING or Game.state == Game.State.PAUSED or Game.state == Game.State.TRANSITION)
 	if not on:
 		if _plate != null:
 			_plate.visible = false
@@ -14939,6 +14946,7 @@ func _tick_plate(delta: float) -> void:
 	if _plate == null:
 		_plate = PlateMeter.new()
 		_coins_box.get_parent().add_child(_plate)
+	_plate.be(HuntHorn.on())
 	_plate.visible = true
 	var y := maxf(BLESS_Y, _bless_row.position.y if _bless_row.visible else 0.0) + (BLESS_SIZE + 8.0 if _bless_row.visible else 0.0)
 	_plate.position = Vector2(8.0, lerpf(_plate.position.y, y, minf(1.0, delta * 10.0)) if _plate.position.y > 0.0 else y)
@@ -14963,51 +14971,70 @@ func _event_process(delta: float) -> void:
 ## disc ringed in the boss's own colour.
 ## Bone Feast (build 974): the hero's plate, a roast on a dish in an iron ring with a notch
 ## for each dish. Full, the ring turns gold and drains while the hero is a giant.
+## Hunter's Week (build 985): the hunting horn in the same ring, filled with trophies; it
+## drains while the ghost hounds run.
 class PlateMeter extends Control:
 	const D := 74.0
-	const PIC := "res://art/ui/feast_plate.png"
+	const PICS := ["res://art/ui/feast_plate.png", "res://art/ui/hunt_horn.png"]
+	const INKS := [[Color(1.0, 0.62, 0.2), Color(1.0, 0.86, 0.34), Color(0.17, 0.1, 0.1), Color(0.5, 0.2, 0.08), Color(0.24, 0.16, 0.13)],
+		[Color(1.0, 0.76, 0.28), Color(0.5, 1.0, 0.76), Color(0.07, 0.14, 0.13), Color(0.08, 0.36, 0.28), Color(0.12, 0.2, 0.18)]]   # (filling, running, dish, dish while it runs, empty ring)
 	var pop := 0.0
 	var _shown := 0.0
 	var _pic: Texture2D
+	var _horn := false
 
 	func _init() -> void:
 		size = Vector2(D, D)
 		pivot_offset = size * 0.5
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func _ready() -> void:
-		_pic = load(PIC) as Texture2D
+	## Which of the two it is (the HUD outlives the run).
+	func be(horn: bool) -> void:
+		if _pic == null or horn != _horn:
+			_horn = horn
+			_shown = 0.0
+			_pic = load(PICS[1 if horn else 0]) as Texture2D
+
+	func _runs() -> bool:
+		return HuntHorn.hunting() if _horn else FeastPlate.giant()
+
+	func _full() -> int:
+		return HuntHorn.FULL if _horn else FeastPlate.FULL
+
+	func _has() -> int:
+		return HuntHorn.fill if _horn else FeastPlate.plate
 
 	func tick(delta: float) -> void:
 		pop = move_toward(pop, 0.0, delta * 3.2)
-		var big := FeastPlate.giant()
-		var want := FeastPlate.left / FeastPlate.LASTS if big else float(FeastPlate.plate) / FeastPlate.FULL
+		var big := _runs()
+		var run := HuntHorn.left / HuntHorn.LASTS if _horn else FeastPlate.left / FeastPlate.LASTS
+		var want := run if big else float(_has()) / _full()
 		_shown = want if big else move_toward(_shown, want, delta * 1.6)
-		var beat := 0.05 * absf(sin(Time.get_ticks_msec() * 0.009)) if big or FeastPlate.plate >= FeastPlate.FULL else 0.0
+		var beat := 0.05 * absf(sin(Time.get_ticks_msec() * 0.009)) if big or _has() >= _full() else 0.0
 		scale = Vector2.ONE * (1.0 + 0.28 * sin(pop * PI) + beat)
 		queue_redraw()
 
 	func _draw() -> void:
 		var c := size * 0.5
 		var r := D * 0.5 - 2.0
-		var big := FeastPlate.giant()
+		var big := _runs()
+		var ink: Array = INKS[1 if _horn else 0]
 		draw_circle(c + Vector2(0, 2), r + 1.0, Color(0, 0, 0, 0.45))
 		draw_circle(c, r, HudKit.IRON_LIP)
 		draw_circle(c, r - 2.0, Color(0.06, 0.035, 0.05))
 		var w := 7.0
 		var ring := r - 6.0
-		draw_arc(c, ring, 0.0, TAU, 48, Color(0.24, 0.16, 0.13), w, true)
+		draw_arc(c, ring, 0.0, TAU, 48, ink[4], w, true)
 		if _shown > 0.001:
-			var col := Color(1.0, 0.86, 0.34) if big else Color(1.0, 0.62, 0.2)
-			draw_arc(c, ring, -PI * 0.5, -PI * 0.5 + TAU * minf(_shown, 1.0), 48, col, w, true)
+			draw_arc(c, ring, -PI * 0.5, -PI * 0.5 + TAU * minf(_shown, 1.0), 48, ink[1] if big else ink[0], w, true)
 		if not big:
-			for i in FeastPlate.FULL:
-				var v := Vector2.UP.rotated(TAU * i / FeastPlate.FULL)
+			for i in _full():
+				var v := Vector2.UP.rotated(TAU * i / _full())
 				draw_line(c + v * (ring - w * 0.5 - 0.5), c + v * (ring + w * 0.5 + 0.5), Color(0.06, 0.035, 0.05), 2.4)
-		draw_circle(c, ring - w * 0.5 - 1.0, Color(0.5, 0.2, 0.08) if big else Color(0.17, 0.1, 0.1))
+		draw_circle(c, ring - w * 0.5 - 1.0, ink[3] if big else ink[2])
 		if _pic != null:
 			var k := (ring - w * 0.5) * 2.0 * (1.06 if big else 0.96)
-			var dim := 1.0 if big or FeastPlate.plate > 0 else 0.55
+			var dim := 1.0 if big or _has() > 0 else 0.55
 			draw_texture_rect(_pic, Rect2(c - Vector2(k, k) * 0.5, Vector2(k, k)), false, Color(dim, dim, dim))
 
 

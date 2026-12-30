@@ -96,6 +96,7 @@ var _bubble_mat: StandardMaterial3D
 var _crumbling := false
 
 var _slow_left := 0.0
+var held_left := 0.0   # a ghost hound has it (hunt_horn.gd)
 
 ## Seconds a melee skeleton winds up a swipe before its touch hurts: a small warning circle
 ## fills in front of it, so a step aside or a Grave Dash answers it (and dashing out of it
@@ -195,6 +196,7 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 		"R": e = Rocketeer.new()
 		"E": e = Glutton.new()   # the Bone Feast's own (feast_hall.gd, build 973)
 		"H": e = BoneStag.new()   # Hunter's Week's own (hunt_hall.gd, build 984)
+		"O": e = Jackalope.new()   # Hunter's Week's prey (hunt_horn.gd, build 985)
 		_: e = SkeletonMinion.new()
 	e.team = Team.UNDEAD
 	parent.add_child(e)
@@ -2083,6 +2085,7 @@ func _process(delta: float) -> void:
 		if health < max_health and Game.state == Game.State.PLAYING:
 			_fight_t += delta
 	_slow_left -= delta
+	held_left -= delta
 	if _frozen_left > 0.0:
 		_frozen_left -= delta
 		if _frozen_left <= 0.0 and _ice_block:
@@ -3316,6 +3319,8 @@ func take_damage(amount: float, direction: Vector3, push: float, crit := false) 
 		return
 	if not is_boss and not special_hit:
 		push *= 1.0 - Game.wake(Game.Wakes.HEAVY)
+	if held_left > 0.0 and amount < Actor.KILL:
+		amount *= HuntHorn.HELD
 	if _ward_hits > 0 and amount < Actor.KILL:
 		# Version 546 (review of 539, fix 4, "the Meteor's payoff was BLOCKED"): a special goes
 		# through the bubble: it shatters with its own burst and the blow lands.

@@ -121,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zn"
+const BUILD := "2026-12-20zo"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -706,6 +706,7 @@ const MEET_LINES := {
 	"Glutton": "THE GLUTTON eats bones and grows. Step on the bones first!",
 	"FeastFood": "DISHES: eat six and you turn GIANT!",
 	"BoneStag": "THE BONE STAG: make it charge into a tree!",
+	"Jackalope": "JACKALOPE: it runs! Catch it to fill your horn.",
 	"LionDancer": "LION DANCER: leaps on you. Hit it as it poses!",
 	"Rocketeer": "ROCKETEER: its rockets go off when it falls. Step away!",
 }
@@ -4923,6 +4924,8 @@ func _update_camera(real_delta: float) -> void:
 			pull_goal += GATE_PULL * _gate_k
 			if FeastPlate.giant():
 				pull_goal += GIANT_PULL
+			elif HuntHorn.hunting():
+				pull_goal += HuntHorn.PULL
 		else:
 			_crowd_k = 0.0
 	# (out quickly, so a face never waits under the bar; back in slowly, so it doesn't pump)
@@ -6217,6 +6220,7 @@ func _score_race_text() -> String:
 
 func _reset_run_stats() -> void:
 	FeastPlate.reset()
+	HuntHorn.reset()
 	_stand_left = STAND_SECONDS
 	_weekly_clean = 0
 	_stand_wave = 1
@@ -8276,6 +8280,7 @@ func _checkpoint(next_floor := false, loop_end := false, won := {}) -> void:
 		"event": event, "event_id": str(Events.current().get("id", "")) if event != "" else "",
 		"light": light,   # round-6 fix 6
 		"plate": FeastPlate.plate,
+		"horn": HuntHorn.fill,
 		"start_floor": start_floor,   # (fix 3, Dec 19: Curse Rank counts only runs from floor 1)
 		"plan_seed": _plan_seed,   # (fix 4: this floor's room plans, in their shuffled order)
 		# version 211: the softer floor 2 after the tutorial, and its gifts' banner, survive CONTINUE
@@ -8467,6 +8472,7 @@ func _continue_run() -> void:
 	curses = (s.curses as Array).duplicate()
 	light = int(s.get("light", -1))   # (round-6 fix 6: its rules are the curses just above)
 	FeastPlate.reset(int(s.get("plate", 0)))
+	HuntHorn.reset(int(s.get("horn", 0)))
 	daily = bool(s.daily)
 	_daily_date = str(s.daily_date)
 	_daily_practice = bool(s.practice)
@@ -9033,6 +9039,7 @@ func on_enemy_died(e: Enemy) -> void:
 	if state != State.PLAYING:
 		return
 	FeastPlate.on_kill(e)
+	HuntHorn.on_kill(e)
 	if _omen("graves") > 0 and not e.is_boss:
 		GraveSpikes.mark(e.global_position, _omen("graves"))   # v241: the Omen of Graves
 	if week_rule() == "powder" and not e.is_boss and not e.crumbled():
@@ -9187,6 +9194,7 @@ func _finish_room(at: Vector3) -> void:
 	_clear_enemy_attacks()
 	Pickup.collect_all()
 	FeastPlate.room_over()
+	HuntHorn.room_over()
 	FeastFood.collect_all()
 	_room_cleared()
 
@@ -9339,6 +9347,8 @@ func _next_wave() -> void:
 			led = false
 		if leads or _roll_elite(e, _room_index) or (stand_on() and i == 0 and wave % 4 == 0 and not (e is SkeletonBomber)):
 			e.make_elite()   # (the stand: every fourth wave brings one for sure)
+	if HuntHorn.prey_due(wave) and _cleared_serial != serial and _room_serial == serial and state == State.PLAYING:
+		spawn_enemy("O", _wave_spots(1, "any")[0])   # (Hunter's Week: a Jackalope to catch)
 	if _cleared_serial == serial:
 		_wave_pending = false
 		return   # (0:00 came while they climbed out)

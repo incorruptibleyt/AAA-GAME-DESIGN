@@ -13,7 +13,7 @@ extends HallFoe
 ##  - keep off its flanks: it rears up at whoever stands close,
 ##  - and mind the lanes when it calls: the ghosts of its herd run through them.
 
-enum Mode { ENTER, ROAR, PROWL, AIM, CHARGE, SKID, STUCK, STOMP, CALL }
+enum Mode { ENTER, ROAR, PROWL, AIM, CHARGE, SKID, STUCK, STOMP, CALL, BAY }
 
 const FILE := "stag"
 const K := 1.08              # the sculpt's size (Enemy.create draws every foe 1.2 times bigger)
@@ -28,6 +28,7 @@ const LANE := 1.9            # how wide its charge is
 const NOSE := 1.85           # metres from its middle to the points of its lowered antlers
 const STUCK_TIME := 2.7
 const STUCK_DAMAGE := 1.5
+const BAY_TIME := 2.6        # held by the ghost hounds (hunt_horn.gd)
 const SKID_TIME := 0.5
 const STOMP_TIME := 0.6
 const STOMP_R := 2.7
@@ -228,6 +229,11 @@ func _think(hero: Hero, delta: float) -> void:
 			visual.set_moving(false)
 			if _t <= 0.0 or _stuck_hurt >= max_health * 0.3:
 				_tear_loose()
+		Mode.BAY:
+			visual.set_moving(false)
+			face(to, 1.2, delta)
+			if _t <= 0.0:
+				_rest(0.6)
 		Mode.STOMP:
 			stand(delta)
 			face(to, 3.0, delta)
@@ -445,6 +451,20 @@ func _stick() -> void:
 	DamageNumber.word(self, "STUCK!", Color(1.0, 0.85, 0.35), 1.05)
 
 
+## The ghost hounds hang on to it: it stands and shakes, as good as stuck in a tree.
+func bayed() -> bool:
+	if dead or _mode in [Mode.ENTER, Mode.STUCK, Mode.BAY, Mode.CHARGE, Mode.SKID]:
+		return false
+	_cancel_attacks()
+	_mode = Mode.BAY
+	_t = BAY_TIME
+	_open = 2.2
+	Sfx.play("bellow", 0.8, 1.15)
+	DamageNumber.word(self, "AT BAY!", HuntHorn.MINT, 1.05)
+	print("[hunt] the hounds bring it to bay")
+	return true
+
+
 ## It tears loose: the tree goes over, and an antler goes with it.
 func _tear_loose() -> void:
 	if is_instance_valid(_tree) and _tree.stands():
@@ -572,7 +592,7 @@ func _hooves(delta: float) -> void:
 
 
 func take_damage(amount: float, direction: Vector3, push: float, crit := false) -> void:
-	if _mode == Mode.STUCK and amount < Actor.KILL:
+	if (_mode == Mode.STUCK or _mode == Mode.BAY) and amount < Actor.KILL:
 		amount *= STUCK_DAMAGE
 	var had := health
 	super(amount, direction, push, crit)
@@ -628,6 +648,10 @@ func _liven(delta: float) -> void:
 			var c := sin(_t * 15.0)
 			want.merge({"neck": 0.8 + 0.06 * c, "head": 0.66, "twist": 0.16 * sin(_t * 9.0), "jaw": 0.3 + 0.2 * c, "brace": 0.75 + 0.35 * c, "sink": -0.12}, true)
 			quick = 22.0
+		Mode.BAY:
+			var s := sin(_t * 11.0)
+			want.merge({"neck": 0.15 + 0.25 * s, "head": -0.2 + 0.2 * s, "twist": 0.3 * sin(_t * 8.0), "jaw": 0.45, "brace": 0.5 + 0.3 * s, "rear": 0.10 * absf(s), "sink": -0.08}, true)
+			quick = 20.0
 		Mode.STOMP:
 			if _t > 0.12:
 				want.merge({"rear": 0.85, "neck": -0.1, "head": 0.35, "jaw": 0.4}, true)

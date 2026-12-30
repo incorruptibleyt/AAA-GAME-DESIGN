@@ -1107,6 +1107,7 @@ func _process(delta: float) -> void:
 				return
 			if _plate > 0:
 				FeastPlate.reset(_plate)
+				HuntHorn.reset(_plate)
 				_plate = 0
 			if not _paused_once and Game._room_index == 1 and Game._state_time > 2.0:
 				_paused_once = true

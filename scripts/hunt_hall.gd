@@ -126,15 +126,50 @@ static func sheet(file := "wood") -> StandardMaterial3D:
 		m.emission_energy_multiplier = 1.3
 		if file == "wood":
 			m.albedo_color = Color(0.86, 0.88, 0.9)   # (a step back from the fight in front of it)
+		if file == "pack":
+			m.emission_energy_multiplier = 2.2   # (the prey is lit: it has to be found in a crowd)
+			m.albedo_color = Color(1.1, 1.07, 1.0)
 		_mats[file] = m
 	return _mats[file]
 
 
+## The hounds keep their own colours (pale fur, dark ears, a gold collar), lit from inside,
+## and thin out toward the floor.
+const HOUND := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_always, cull_back, shadows_disabled, fog_disabled;
+uniform sampler2D skin : source_color, filter_linear_mipmap;
+uniform sampler2D lit : source_color, filter_linear_mipmap;
+varying float high;
+void vertex() {
+	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
+void fragment() {
+	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	float top = 0.62 + 0.38 * dot(NORMAL, up);
+	ALBEDO = texture(skin, UV).rgb * vec3(0.72, 1.0, 0.92) * top + texture(lit, UV).rgb * 0.9 + vec3(0.1, 0.75, 0.52) * rim * rim;
+	ALPHA = (0.86 + 0.14 * rim) * smoothstep(-0.05, 0.5, high + 0.05 * sin(TIME * 5.0 + high * 9.0));
+}
+"""
+
 static var _ghost: ShaderMaterial
+static var _hound: ShaderMaterial
+static var _gold: StandardMaterial3D
 
 ## What the wood's ghosts are made of (the herd, the hounds, the stag's ghost antlers): light
 ## at the edges, next to nothing in the middle.
-static func ghost_mat() -> ShaderMaterial:
+static func ghost_mat(hound := false) -> ShaderMaterial:
+	if hound:
+		if _hound == null:
+			var hs := Shader.new()
+			hs.code = HOUND
+			_hound = ShaderMaterial.new()
+			_hound.shader = hs
+			_hound.render_priority = 2
+			_hound.set_shader_parameter("skin", load(DIR % "pack_diffuse.webp"))
+			_hound.set_shader_parameter("lit", load(DIR % "pack_glow.webp"))
+		return _hound
 	if _ghost == null:
 		var sh := Shader.new()
 		sh.code = """
@@ -159,6 +194,18 @@ void fragment() {
 	return _ghost
 
 
+## The antlers of a trophy: gold, and lit.
+static func gold_mat() -> StandardMaterial3D:
+	if _gold == null:
+		_gold = StandardMaterial3D.new()
+		_gold.albedo_color = Color(1.0, 0.74, 0.25)
+		_gold.roughness = 0.35
+		_gold.emission_enabled = true
+		_gold.emission = Color(1.0, 0.62, 0.15)
+		_gold.emission_energy_multiplier = 0.9
+	return _gold
+
+
 ## Back at the title: the art goes once the event is over.
 static func forget() -> void:
 	if live():
@@ -166,6 +213,8 @@ static func forget() -> void:
 	_parts.clear()
 	_mats.clear()
 	_ghost = null
+	_hound = null
+	_gold = null
 
 
 static func put(parent: Node3D, name: String, at := Vector3.ZERO, k := 1.0, turn := 0.0) -> MeshInstance3D:
@@ -253,3 +302,11 @@ static func warm(holder: Node3D, at: Array) -> void:
 	g.position = (at[1] as Vector3) + Vector3(0.5, 0, 0.5)
 	g.scale = Vector3.ONE * 0.4
 	holder.add_child(g)
+	# the horn's: a Jackalope, a hound, a trophy
+	for i in 3:
+		var m := MeshInstance3D.new()
+		m.mesh = part(["JHead", "DHead", "SAnt"][i], "stag" if i == 2 else "pack")
+		m.material_override = [sheet("pack"), ghost_mat(true), gold_mat()][i]
+		m.position = (at[i] as Vector3) + Vector3(-0.5, 0.2, 0.5)
+		m.scale = Vector3.ONE * 0.4
+		holder.add_child(m)

@@ -2893,6 +2893,7 @@ func _process(delta: float) -> void:
 		_lie_down(delta)
 		return
 	FeastPlate.tick(self, delta)
+	HuntHorn.tick(self, delta)
 	_update_ward_bubble()
 	_update_dash_ring()
 	_update_find_ring(delta)
@@ -3010,7 +3011,7 @@ func _process(delta: float) -> void:
 			visual.set_moving(false)
 	var want := Vector3.ZERO
 	if _moving:
-		want = move * move_speed * (1.3 if _spin_left > 0.0 else 1.0) * (0.6 if chill_left > 0.0 else 1.0) * (SandMound.SLOW if mired_left > 0.0 else 1.0) * (1.0 - Blizzard.SLOW * cold)
+		want = move * move_speed * (1.3 if _spin_left > 0.0 else 1.0) * (0.6 if chill_left > 0.0 else 1.0) * (SandMound.SLOW if mired_left > 0.0 else 1.0) * (1.0 - Blizzard.SLOW * cold) * HuntHorn.speed()
 	var on_ice := not IcePatch.all.is_empty() and _dash_left <= 0.0 and snare_left <= 0.0 and IcePatch.under(global_position) != null
 	if on_ice:
 		# v290: on ice the stick only slowly changes the slide, and a slide carries on.
@@ -3110,7 +3111,8 @@ func _pick_target() -> Actor:
 	var near: Array = []
 	for a: Actor in Actor.all:
 		if a.team == Team.UNDEAD and a.can_be_hit():
-			near.append([(a.global_position - global_position).length_squared(), a])
+			# (a Jackalope runs: it is aimed at from further off than what comes by itself)
+			near.append([(a.global_position - global_position).length_squared() * (0.3 if a is Jackalope else 1.0), a])
 	if near.is_empty():
 		return null
 	near.sort_custom(func(x, y): return x[0] < y[0])

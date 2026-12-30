@@ -20,10 +20,14 @@ func _ready() -> void:
 ## Each arrow is two entries: where it sits on the margin, and the way it points.
 var _arrows := PackedVector2Array()
 var _counts := PackedInt32Array()   # how many things each arrow stands for
-var _sum: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
-var _dir: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
-var _count: Array[int] = [0, 0, 0, 0]
-var _near: Array[float] = [INF, INF, INF, INF]   # (v558: how far the nearest one on each side is)
+## (985: the fifth is Hunter's Week's prey, in gold: it is something to catch, not a danger)
+const PREY := 4
+const GOLD := Color(1.0, 0.78, 0.2)
+var _sum: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var _dir: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var _count: Array[int] = [0, 0, 0, 0, 0]
+var _gold := -1   # (which arrow is the gold one)
+var _near: Array[float] = [INF, INF, INF, INF, INF]   # (v558: how far the nearest one on each side is)
 
 
 ## 0 left, 1 top, 2 right, 3 bottom: the edge a point on the margin sits on.
@@ -45,15 +49,25 @@ func _process(_delta: float) -> void:
 	# only redrawn while there are arrows (or to clear the last ones), not every frame.
 	_arrows.clear()
 	_counts.clear()
-	for i in 4:
+	_gold = -1
+	for i in 5:
 		_sum[i] = Vector2.ZERO
 		_dir[i] = Vector2.ZERO
 		_count[i] = 0
 		_near[i] = INF
 	if Game.state == Game.State.PLAYING:
 		_find_arrows()
-		for i in 4:
+		if _count[PREY] > 0:
+			# (beside a red one on the same spot, never over it)
+			for i in 4:
+				if _count[i] > 0 and _sum[i].distance_to(_sum[PREY]) < 46.0:
+					var along := Vector2(0, 1) if i == 0 or i == 2 else Vector2(1, 0)
+					var to_mid := get_viewport_rect().size * 0.5 - _sum[i]
+					_sum[PREY] = _sum[i] + along * 46.0 * (1.0 if along.dot(to_mid) >= 0.0 else -1.0)
+		for i in 5:
 			if _count[i] > 0:
+				if i == PREY:
+					_gold = _counts.size()
 				_arrows.append(_sum[i])
 				_arrows.append(_dir[i].normalized() if _dir[i].length() > 0.01 else Vector2.UP)
 				_counts.append(_count[i])
@@ -63,7 +77,7 @@ func _process(_delta: float) -> void:
 	_had_arrows = has
 
 
-func _add_point(cam: Camera3D, p: Vector3, view: Vector2, mid: Vector2, inner: Rect2) -> void:
+func _add_point(cam: Camera3D, p: Vector3, view: Vector2, mid: Vector2, inner: Rect2, slot := -1) -> void:
 	if cam.is_position_behind(p):
 		return
 	var s := cam.unproject_position(p)
@@ -87,10 +101,11 @@ func _add_point(cam: Camera3D, p: Vector3, view: Vector2, mid: Vector2, inner: R
 	# Version 558 (review of 552, fix 4: "the arrows average their targets, so they land on
 	# scenery pointing at nothing"): it points at the nearest one, from the edge itself.
 	var side := _side_of(at, inner)
-	_count[side] += 1
+	var to := slot if slot >= 0 else side
+	_count[to] += 1
 	var far := p.distance_squared_to(Game.hero.global_position) if Game.hero != null and is_instance_valid(Game.hero) else d.length_squared()
-	if far < _near[side]:
-		_near[side] = far
+	if far < _near[to]:
+		_near[to] = far
 		match side:
 			0: at.x = inner.position.x
 			1: at.y = inner.position.y
@@ -120,8 +135,8 @@ func _add_point(cam: Camera3D, p: Vector3, view: Vector2, mid: Vector2, inner: R
 					moved = true
 			if not moved:
 				break
-		_sum[side] = at
-		_dir[side] = d.normalized()
+		_sum[to] = at
+		_dir[to] = d.normalized()
 
 
 func _find_arrows() -> void:
@@ -153,7 +168,7 @@ func _find_arrows() -> void:
 				var hs := cam.unproject_position(head)
 				if Rect2(Vector2(0.0, inner.position.y - MARGIN), view - Vector2(0.0, inner.position.y - MARGIN)).has_point(hs):
 					continue
-			_add_point(cam, a.global_position, view, mid, inner)
+			_add_point(cam, a.global_position, view, mid, inner, PREY if a is Jackalope else -1)
 	for t: Telegraph in Telegraph.active:
 		if is_instance_valid(t):
 			_add_point(cam, t.global_position, view, mid, inner)
@@ -168,7 +183,7 @@ func _draw() -> void:
 		var side := Vector2(-n.y, n.x)
 		var tip := at + n * 16.0
 		var tri := PackedVector2Array([tip, at - n * 13.0 + side * 16.0, at - n * 13.0 - side * 16.0])
-		draw_colored_polygon(tri, _red())
+		draw_colored_polygon(tri, GOLD if i / 2 == _gold else _red())
 		tri.append(tip)
 		draw_polyline(tri, Color(0.1, 0, 0.03), 6.0)
 		draw_polyline(tri, Color.WHITE, 3.0)
