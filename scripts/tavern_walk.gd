@@ -369,8 +369,8 @@ func _list_spots() -> void:
 	if room.has_relic():
 		add.call("relic", BoneTavern.RELIC_IN + Vector3(0, 0.95, 0), BoneTavern.RELIC_IN + _aside(BoneTavern.RELIC_IN), "RELICS", "CHOOSE", 2.7, 0.46)
 	if room.feast != null:
-		var tb := TavernFront.TABLES[2] as Vector3
-		add.call("feast", tb + Vector3(0, 0.95, 0), tb + Vector3(-1.7, 0, 0.2), "BONE FEAST", "JOIN", 2.4, 0.6)
+		var tb := room.feast.spot()
+		add.call("feast", tb[0], tb[1], room.feast.title(), "JOIN", 2.4, 0.6)
 	for k: String in BoneTavern.TROPHIES:
 		var c := room.plaque_place(k)
 		if c != Vector3.INF:

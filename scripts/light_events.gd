@@ -46,8 +46,8 @@ const THEMES := [
 			["res://art/ui/feast_plate.png", "FILL YOUR PLATE", "The dead drop food. Eat six dishes and you turn giant for a few seconds."]]},
 	{"id": "hunters_week", "name": "HUNTER'S WEEK", "color": Color(0.55, 0.95, 0.5),
 		"story": "Elites roam every hall, each worth triple points. Free rerolls and a longer Chain to hunt them.",
-		"rules": ["hunt", "dice", "longlinks"], "curse": "restless", "look": ["head", "antlers"],
-		"play": "JOIN THE HUNT", "news": [
+		"rules": ["hunt", "dice", "longlinks"], "curse": "restless", "look": ["outfit", "hunt_master"],
+		"scene": "hunt", "play": "JOIN THE HUNT", "news": [
 			["res://art/ui/bosses/BoneStag.png", "THE BONE STAG", "Third room of every floor. Make it charge into a tree, then hit it while its antlers are stuck."],
 			["res://art/ui/hunt_horn.png", "THE HUNTING HORN", "Elites and Jackalopes fill it, but Jackalopes run from you. Full, it calls ghost hounds that hunt with you."]]},
 	{"id": "glass_nights", "name": "GLASS NIGHTS", "color": Color(0.62, 0.55, 1.0),
@@ -161,6 +161,12 @@ static func name_of(n: int) -> String:
 ## "Bone Feast"
 static func title(e: Dictionary) -> String:
 	return str(e.get("name", "")).capitalize().replace("Hunter S", "Hunter's")
+
+
+## The same inside a sentence: "the Bone Feast", but "Hunter's Week".
+static func the(e: Dictionary) -> String:
+	var t := title(e)
+	return t if "'" in t else "the " + t
 
 
 # ---------------------------------------------------------------- the road

@@ -531,7 +531,7 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 			# (Build 958: a costume's own head, the Storm Halo and the Flame Horns stand taller than
 			# a hat, and the card cut their tops off)
 			if extras.any(func(x): return LanternLooks.HATS.has(x) or x in ["storm_halo", "flame_crown"]):
-				var up := 0.16 if extras.has("aurora_crown") or extras.has("feast_hat") else 0.0
+				var up := 0.16 if extras.has("aurora_crown") or extras.has("feast_hat") else (0.26 if extras.has("stag_hood") else 0.0)
 				return [Vector3(0.0, 2.12 + up, 4.5 + up * 4.0), Vector3(0, 1.84 + up, 0)]
 			# (v426, re-review of v420 fix 9: closer, the hat or crown fills the card)
 			# (Version 625, 12-critic review of 609 fix 4: "head cards chop faces at the nose
@@ -610,6 +610,8 @@ func _frame(slot: String, v: CharacterVisual, def: Dictionary) -> Array:
 					return [Vector3(0.0, 1.52, 4.64), Vector3(0, 1.0, 0)]
 	# (Version 397: the whole hero, plume to boots: the Knight's crest was cut off the card.)
 	if tall and slot == "outfit":   # (Dec 23 2026: an outfit with a head of its own: its horns and flames under the badges)
+		if extras.has("stag_hood"):   # (antlers higher than any, whole on Wren too)
+			return [Vector3(0, 1.98, 7.4), Vector3(0, 1.48, 0)]
 		return [Vector3(0, 1.78, 6.5), Vector3(0, 1.3, 0)]
 	return [Vector3(0, 1.5, 5.5), Vector3(0, 1.02, 0)]
 

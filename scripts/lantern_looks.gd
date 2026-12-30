@@ -23,6 +23,10 @@ extends RefCounted
 ## outfits should be better", so they are the ones that MOVE: wings beat, a tail sways, a ring of
 ## moons turns, bulbs twinkle and the northern lights ripple (MOVES, one small shader).
 
+## Dec 30: the Hunt Master (hunter.*), Hunter's Week's own prize: a stag's skull over a green hood,
+## lanterns swinging from its antlers, a cape of leaves, a horn bow and a quiver, and three ghost
+## pups that run after a Jackalope round its owner's feet (HuntChase).
+
 ## Dec 25: the Feast Lord (lord.*), the Bone Feast's own prize (light_events.gd): a roast on a
 ## silver dish for a hat with its candles burning, a tablecloth for a cape, the great knife and
 ## fork crossed on it, and a feast that circles its owner.
@@ -35,7 +39,8 @@ const BACKS := {"lion_dance": ["lion", "LTrain"], "jade_dragon": ["jade", "JBack
 	"ghostwalk": ["ghost", "GBack"], "thunder": ["storm", "SBolt"], "shadowflame": ["shade", "DBack"],
 	"starweave": ["star", "WMoon"], "pacesetter": ["pace", "RJet"], "crystal_sprint": ["sprint", "VFin"],
 	"blood_moon": ["bat", "MWing"], "silver_moon": ["wolf", "YTail", "YRing"], "yule_knit": ["yule", "USack"],
-	"polar_night": ["polar", "OVeil"], "feast_lord": ["lord", "ECape", "EFork", "ERing"]}
+	"polar_night": ["polar", "OVeil"], "feast_lord": ["lord", "ECape", "EFork", "ERing"],
+	"hunt_master": ["hunter", "QCape", "QBow"]}
 ## A whole head to wear (FeatHeads): an outfit's own helmet (HeroStyle.OUTFIT_HEAD) or a head look.
 const HATS := {"jade_helm": ["jade", "JHelm"], "toxic_hood": ["toxic", "THood"], "prism_crown": ["prism", "PCrown"],
 	"abyss_hood": ["abyss", "AHood"], "antlers": ["crowns", "CAntler"], "phantom_horns": ["crowns", "CPhantom"],
@@ -44,22 +49,23 @@ const HATS := {"jade_helm": ["jade", "JHelm"], "toxic_hood": ["toxic", "THood"],
 	"ghost_hood": ["ghost", "GHood"], "storm_hood": ["storm", "SHood"], "shade_helm": ["shade", "DHelm"],
 	"star_hood": ["star", "WHood"], "race_helm": ["pace", "RHelm"], "sprint_helm": ["sprint", "VHelm"],
 	"bat_hood": ["bat", "MBat"], "wolf_hood": ["wolf", "YHood"], "yule_hat": ["yule", "UHat"], "aurora_crown": ["polar", "OCrown"],
-	"feast_hat": ["lord", "EHat"]}
+	"feast_hat": ["lord", "EHat"], "stag_hood": ["hunter", "QHood"]}
 ## How an event outfit's pieces move and how their light does (LIVE's `move` and `light`).
 const MOVES := {"MWing": Vector2i(1, 1), "MBat": Vector2i(0, 1), "YTail": Vector2i(2, 1), "YHood": Vector2i(0, 1), "YRing": Vector2i(3, 1),
 	"USack": Vector2i(0, 2), "UHat": Vector2i(0, 2), "OVeil": Vector2i(4, 3), "OCrown": Vector2i(0, 3),
 	"LTrain": Vector2i(2, 1), "JBack": Vector2i(2, 1), "JHelm": Vector2i(0, 1),   # (Lantern Night's two: the lion's train, the dragon's tail and pearl)
-	"ECape": Vector2i(4, 1), "EHat": Vector2i(0, 4), "ERing": Vector2i(5, 4), "EFork": Vector2i(0, 4)}   # (the Feast Lord's: the cloth, the candles, the dishes that circle)
+	"ECape": Vector2i(4, 1), "EHat": Vector2i(0, 4), "ERing": Vector2i(5, 4), "EFork": Vector2i(0, 4),   # (the Feast Lord's: the cloth, the candles, the dishes that circle)
+	"QCape": Vector2i(4, 1), "QHood": Vector2i(6, 4), "QBow": Vector2i(0, 1)}   # (the Hunt Master's: the cape of leaves, the lanterns on the antlers, the bowstring)
 ## Where a piece that turns stands from the chest bone: the ring of moons, round the back of the head.
 const STANDS := {"YRing": Vector3(0.0, 0.78, -0.27)}   # (nearer the back and it lay across the hood from a run's camera)
 ## The wolf's midnight fur against its silver ruff, deepened: a run's lights washed them to one white.
-const DEEP := {"YHood": 1.6, "YTail": 1.6, "EHat": 1.45, "ECape": 1.4, "EFork": 1.4, "ERing": 1.4}
+const DEEP := {"YHood": 1.6, "YTail": 1.6, "EHat": 1.45, "ECape": 1.4, "EFork": 1.4, "ERing": 1.4, "QCape": 1.15, "QHood": 1.2, "QBow": 1.2}
 const LIVE := """
 shader_type spatial;
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap;
 uniform sampler2D glow : source_color, filter_linear_mipmap;
-uniform int move = 0;     // 1 wings beat, 2 a tail and a cape sway, 3 a ring turns, 4 a curtain ripples, 5 a table of dishes goes round
+uniform int move = 0;     // 1 wings beat, 2 a tail and a cape sway, 3 a ring turns, 4 a curtain ripples, 5 a table of dishes goes round, 6 two lanterns swing
 uniform float deep = 1.0;
 uniform int light = 1;    // 1 breathes, 2 twinkles bulb by bulb, 3 runs like the northern lights, 4 candles flicker
 varying vec3 at;
@@ -95,6 +101,14 @@ void vertex() {
 		v.xz = m * v.xz;
 		NORMAL.xz = m * NORMAL.xz;
 		TANGENT.xz = m * TANGENT.xz;
+	} else if (move == 6) {
+		// what hangs from the hood's antlers, below its hook
+		vec3 hook = vec3(0.779, 1.862, -0.099);
+		vec2 q = vec2(abs(v.x), v.z) - hook.xz;
+		float down = (hook.y - v.y) * step(length(q), 0.095) * step(v.y, hook.y) * step(hook.y - 0.36, v.y);
+		float side = sign(v.x);
+		v.x += down * (0.34 * sin(TIME * 2.3 + side) + 0.10 * sin(TIME * 5.1));
+		v.z += down * 0.26 * sin(TIME * 1.9 + side * 0.7);
 	}
 	VERTEX = v;
 }
@@ -129,7 +143,7 @@ const HELM := {"knight": Vector3(0.0, 0.0, 0.96), "barbarian": Vector3(0.0, 0.0,
 	"rogue": Vector3(0.02, 0.02, 1.05), "warden": Vector3(0.0, 0.0, 0.96)}
 ## Wren's hood is wide at the back, and its two corners came through the closest helmets as dark
 ## dots (measured, Dec 23): those sit a little bigger on her.
-const HELM_ROGUE := {"plague": 1.045, "crowns": 1.03, "storm": 1.045, "toxic": 1.03, "jade": 1.02, "polar": 1.02, "lord": 1.02, "bonek": 1.015, "shade": 1.015, "star": 1.01}
+const HELM_ROGUE := {"plague": 1.045, "crowns": 1.03, "storm": 1.045, "toxic": 1.03, "jade": 1.02, "polar": 1.02, "lord": 1.02, "hunter": 1.02, "bonek": 1.015, "shade": 1.015, "star": 1.01}
 ## The pieces on the chest bone: how far up and how big on each hero.
 const CHEST := {"knight": Vector2(0.0, 1.0), "barbarian": Vector2(0.0, 1.0), "mage": Vector2(-0.02, 0.95),
 	"rogue": Vector2(0.0, 0.95), "warden": Vector2(0.0, 0.95)}
@@ -199,6 +213,8 @@ static func dress(skel: Skeleton3D, key: String, id: String, bare_back := false)
 		var back: Array = BACKS[key]
 		for i in range(1, back.size()):
 			_piece(root, back[i], false, back[0]).position = STANDS.get(back[i], Vector3.ZERO)
+	if key == "hunt_master":
+		skel.add_child(HuntChase.new())
 
 
 ## A head from HATS. An outfit's own helmet comes with it, in place of the hero's own hat (a

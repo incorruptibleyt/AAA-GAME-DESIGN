@@ -230,9 +230,26 @@ func go_home() -> void:
 		_dir = _flat(global_position - Game.hero.global_position).rotated(Vector3.UP, 0.4 * (1 if _i % 2 == 0 else -1))
 
 
+## A running hound's body at `ph` of its stride.
+static func stride(v: PartVisual, b: Dictionary, ph: float) -> void:
+	var s := sin(ph)
+	v.lift.rotation.x = 0.16 * s
+	v._model.position.y = 0.12 * absf(s)
+	(b.head as Node3D).rotation = Vector3(0.18 - 0.12 * s, 0, 0)
+	(b.jaw as Node3D).rotation.x = 0.55
+	for i in 4:
+		var front := i < 2
+		var q := ph + (0.0 if front else PI) + 0.45 * (i % 2)
+		(b.legs[i] as Node3D).rotation.x = -0.95 * sin(q)
+		(b.shins[i] as Node3D).rotation.x = (1.1 if front else -0.9) * maxf(0.0, cos(q))
+
+
 func _pose(delta: float) -> void:
 	var run := 1.0 if _mode != Mode.HOLD else 0.0
 	_ph += delta * 19.0 * run
+	if _mode != Mode.HOLD and _mode != Mode.LEAP:
+		stride(_v, _b, _ph)
+		return
 	var s := sin(_ph)
 	var tug := sin(_tug) * (1.0 - run)
 	_v.lift.rotation.x = 0.16 * s * run - (0.5 if _mode == Mode.LEAP else 0.0) + 0.14 * (1.0 - run) + 0.05 * tug
@@ -241,15 +258,11 @@ func _pose(delta: float) -> void:
 	(_b.jaw as Node3D).rotation.x = 0.45 * run + 0.1
 	for i in 4:
 		var front := i < 2
-		var q := _ph + (0.0 if front else PI) + 0.45 * (i % 2)
 		var leg: Node3D = _b.legs[i]
 		var shin: Node3D = _b.shins[i]
 		if _mode == Mode.LEAP:
 			leg.rotation.x = -1.0 if front else 0.9
 			shin.rotation.x = 0.3 if front else -0.2
-		elif _mode == Mode.HOLD:
+		else:
 			leg.rotation.x = -0.5 if front else 0.45
 			shin.rotation.x = 0.25 if front else -0.25
-		else:
-			leg.rotation.x = -0.95 * sin(q)
-			shin.rotation.x = (1.1 if front else -0.9) * maxf(0.0, cos(q))

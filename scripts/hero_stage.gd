@@ -60,6 +60,7 @@ var _tall := false
 ## its points were cut off by the top of the picture)
 var _taller := false
 var _platter := false   # (the Feast Lord's roast on its dish: as high as a crown, and wide)
+var _antlered := false  # (the Hunt Master's antlers: higher again, their lanterns wider)
 var _wide := false   # holding a great two-handed weapon (version 230)
 ## v583 (review of 582: the Bone Emperor's moment ended cut off at the brow): a hero seated
 ## on the Emperor's throne sits higher and wears a tall crown, framed whole.
@@ -313,6 +314,8 @@ func _framing_far() -> Array:
 		return [Vector3(-0.45, 1.65, 6.7), Vector3(-0.45, 1.0, 0)]
 	if _seated:
 		return [Vector3(0, 2.05, 7.4), Vector3(0, 1.5, 0)]
+	if _antlered:
+		return [Vector3(0, 2.2, 8.5), Vector3(0, 1.62, 0)]
 	if _taller:
 		return [Vector3(0, 1.75, 6.6), Vector3(0, 1.25, 0)]
 	if _tall:
@@ -371,6 +374,8 @@ func _zoomed(slot: String) -> Array:
 			return [Vector3(0, 3.0, 5.5), Vector3(0, 0.55, 0)]
 	if _seated:
 		return [Vector3(0, 2.2, 6.0), Vector3(0, 1.75, 0)]
+	if _antlered:
+		return [Vector3(0, 2.15, 7.9), Vector3(0, 1.62, 0)]
 	if _platter:
 		return [Vector3(0, 1.7, 5.9), Vector3(0, 1.3, 0)]
 	if _tall:
@@ -1343,7 +1348,8 @@ func show_hero(def: Dictionary, gold := false, frame_col := Color(1.0, 0.8, 0.3)
 		tall = tall or extras.has(x)
 	# (version 332: the Bone Wyrm flies its loop above the hero's shoulder: frame it whole too)
 	tall = tall or str(def.get("style", {}).get("legend", {}).get("pet", "")) == "wyrm"
-	_platter = extras.has("feast_hat")
+	_antlered = extras.has("stag_hood")
+	_platter = extras.has("feast_hat") or _antlered
 	_taller = _platter or extras.has("crypt_crown")
 	_visual = CharacterVisual.new()
 	_visual.outline_me = true

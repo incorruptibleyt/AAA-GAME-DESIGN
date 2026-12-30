@@ -257,10 +257,14 @@ func _process(delta: float) -> void:
 func at(cam: Camera3D, pos: Vector2) -> bool:
 	if _table == null or not _table.visible:
 		return false
+	return _under(cam, pos, TABLE_AT, [Vector3(-1.7, 0.75, 0.6), Vector3(1.7, 0.75, 0.6), Vector3(-1.7, 1.45, -0.2), Vector3(1.7, 1.45, -0.2)])
+
+
+func _under(cam: Camera3D, pos: Vector2, from: Vector3, corners: Array) -> bool:
 	var r := Rect2()
 	var first := true
-	for p: Vector3 in [Vector3(-1.7, 0.75, 0.6), Vector3(1.7, 0.75, 0.6), Vector3(-1.7, 1.45, -0.2), Vector3(1.7, 1.45, -0.2)]:
-		var w := _table.to_global(p)
+	for p: Vector3 in corners:
+		var w := to_global(from + p)
 		if cam.is_position_behind(w):
 			return false
 		var s := cam.unproject_position(w)
@@ -269,3 +273,13 @@ func at(cam: Camera3D, pos: Vector2) -> bool:
 			first = false
 		r = r.expand(s)
 	return r.has_point(pos)
+
+
+## Its name over the spot a walker finds it at, and that spot: [what it looks at, where it stands].
+func title() -> String:
+	return "BONE FEAST"
+
+
+func spot() -> Array:
+	var tb: Vector3 = TavernFront.TABLES[2]
+	return [tb + Vector3(0, 0.95, 0), tb + Vector3(-1.7, 0, 0.2)]

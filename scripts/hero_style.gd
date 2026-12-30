@@ -38,7 +38,8 @@ const OUTFIT_HEAD := {"jade_dragon": {"name": "Jade Helm", "hat": false, "extras
 	"crystal_sprint": {"name": "Sprint Helm", "hat": false, "extras": ["sprint_helm"]},
 	"blood_moon": {"name": "Bat Hood", "hat": false, "extras": ["bat_hood"]}, "silver_moon": {"name": "Wolf Hood", "hat": false, "extras": ["wolf_hood"]},
 	"yule_knit": {"name": "Yule Hat", "hat": false, "extras": ["yule_hat"]}, "polar_night": {"name": "Aurora Crown", "hat": false, "extras": ["aurora_crown"]},
-	"feast_lord": {"name": "Feast Hood", "hat": false, "extras": ["feast_hat"]}}
+	"feast_lord": {"name": "Feast Hood", "hat": false, "extras": ["feast_hat"]},
+	"hunt_master": {"name": "Stag Hood", "hat": false, "extras": ["stag_hood"]}}
 ## (Build 958, Jesse: "outfits and heads.. are getting confusing") The head pick of a hero who wears
 ## a costume with a head of its own but their own hood, helmet or hat on it: "" is the costume's
 ## head then (its first card on the HEAD tab), OWN_HEAD the hero's usual one (the second).
@@ -309,6 +310,7 @@ const EXTRA := {
 		"jade_dragon": {"name": "Jade Dragon", "a": Color(0.04, 0.36, 0.27), "b": Color(1.0, 0.8, 0.38), "pat": 40, "own": true, "event": "lantern", "passroad": true},
 		# A one-week event's own outfit (light_events.gd): "light" is the event's id.
 		"feast_lord": {"name": "Feast Lord", "a": Color(0.2, 0.08, 0.42), "b": Color(1.0, 0.78, 0.34), "pat": 21, "own": true, "light": "bone_feast"},
+		"hunt_master": {"name": "Hunt Master", "a": Color(0.13, 0.3, 0.12), "b": Color(0.95, 0.6, 0.2), "pat": 21, "own": true, "light": "hunters_week"},
 		# The Bone Bazaar (bazaar.gd, version 152): "bazaar" is the price in coins.
 		"tidecaller": {"name": "Tidecaller", "a": Color(0.93, 0.7, 0.38), "b": Color(0.08, 0.66, 0.72), "pat": 33, "own": true, "bazaar": 900},
 		"sunforged": {"name": "Sunforged", "a": Color(0.8, 0.42, 0.08), "b": Color(1.0, 0.72, 0.2), "pat": 34, "own": true, "bazaar": 900},
@@ -1407,6 +1409,7 @@ const SCULPT_DYE := {
 	"crypt": {"a": Color(0.16, 0.1, 0.22), "b": Color(1.0, 0.78, 0.3)},
 	"legend": {"a": Color(0.9, 0.84, 0.7), "b": Color(1.0, 0.76, 0.28)},   # (Quill's Sunfire sculpt: ivory hat, gold band)
 	"feast_lord": {"a": Color(0.15, 0.07, 0.34), "b": Color(1.0, 0.76, 0.32)},   # (grape velvet and gold)
+	"hunt_master": {"a": Color(0.1, 0.24, 0.1), "b": Color(1.0, 0.72, 0.3)},   # (moss-green wool and gold thread)
 	"yule_knit": {"a": Color(0.52, 0.06, 0.08), "b": Color(1.0, 0.95, 0.86)},
 	# (Dec 20 sculpts) night blue and moon silver; sun gold and white-hot gold
 	"silver_moon": {"a": Color(0.07, 0.13, 0.34), "b": Color(0.86, 0.9, 1.0)},
@@ -1454,6 +1457,7 @@ const SCULPT_DYE_HERO := {
 	"silver_moon": {"rogue": {"a": Color(0.055, 0.065, 0.13), "b": Color(0.86, 0.9, 1.0)}},
 	"polar_night": {"rogue": {"a": Color(0.03, 0.045, 0.14), "b": Color(0.3, 0.95, 0.75)}},
 	"feast_lord": {"rogue": {"a": Color(0.05, 0.025, 0.12), "b": Color(1.0, 0.76, 0.32)}},
+	"hunt_master": {"rogue": {"a": Color(0.03, 0.08, 0.035), "b": Color(1.0, 0.72, 0.3)}},
 	"yule_knit": {"rogue": {"a": Color(0.025, 0.13, 0.07), "b": Color(1.0, 0.95, 0.86)}},   # (its cap is green inside)
 	"blood_moon": {"rogue": {"a": Color(0.11, 0.045, 0.1), "b": Color(1.0, 0.56, 0.24)}},
 	"frostbite": {"rogue": {"a": Color(0.075, 0.14, 0.21), "b": Color(0.86, 0.94, 1.0)}},

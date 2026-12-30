@@ -140,6 +140,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_always, cull_back, shadows_disabled, fog_disabled;
 uniform sampler2D skin : source_color, filter_linear_mipmap;
 uniform sampler2D lit : source_color, filter_linear_mipmap;
+uniform float foot = 0.5;      // it thins out below this height
 varying float high;
 void vertex() {
 	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
@@ -149,7 +150,7 @@ void fragment() {
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float top = 0.62 + 0.38 * dot(NORMAL, up);
 	ALBEDO = texture(skin, UV).rgb * vec3(0.72, 1.0, 0.92) * top + texture(lit, UV).rgb * 0.9 + vec3(0.1, 0.75, 0.52) * rim * rim;
-	ALPHA = (0.86 + 0.14 * rim) * smoothstep(-0.05, 0.5, high + 0.05 * sin(TIME * 5.0 + high * 9.0));
+	ALPHA = (0.86 + 0.14 * rim) * smoothstep(-0.05, foot, high + 0.05 * sin(TIME * 5.0 + high * 9.0));
 }
 """
 
@@ -215,6 +216,7 @@ static func forget() -> void:
 	_ghost = null
 	_hound = null
 	_gold = null
+	TavernHunt.forget()
 
 
 static func put(parent: Node3D, name: String, at := Vector3.ZERO, k := 1.0, turn := 0.0) -> MeshInstance3D:

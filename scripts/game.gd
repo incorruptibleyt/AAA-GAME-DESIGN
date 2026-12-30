@@ -121,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zo"
+const BUILD := "2026-12-20zp"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -7486,7 +7486,7 @@ func _reveal_light_look(cfg: ConfigFile, e: Dictionary) -> void:
 	picks = HeroStyle.with_look(picks, str(lk[0]), str(lk[1]))   # (its own hood too, as WEAR IT puts it on)
 	hud.reveal_light({"head": str(e.name), "name": HeroStyle.item_label(id, str(lk[0]), str(lk[1])), "look": lk, "hero": id,
 		"text": "All %d rooms cleared" % int(LightEvents.STEPS[-1].at), "label": HeroStyle.item_label(id, str(lk[0]), str(lk[1])),
-		"won": "Only the %s gives it." % str(e.name).capitalize(), "preview": HeroStyle.dressed(Heroes.get_hero(id), picks)})
+		"won": "Only %s gives it." % LightEvents.the(e), "preview": HeroStyle.dressed(Heroes.get_hero(id), picks)})
 
 
 ## Round-6 fix 6 ("reasons to come back"): the reminders question at a happy moment, right

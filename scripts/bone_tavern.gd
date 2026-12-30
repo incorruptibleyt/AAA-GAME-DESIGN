@@ -215,12 +215,14 @@ static func door_place(id: String) -> Vector3:
 
 
 var feast: TavernFeast   # (build 975: the room is laid while the Bone Feast is on)
-var _laid := false
+var _laid := false     # (food on every table)
+var _wild := false     # (build 986: the Wildwood has grown in: Hunter's Week, TavernHunt)
 var front: TavernFront   # (the front half of the room, when it is walked in)
 
 
 func build(cfg: ConfigFile, fresh: Array) -> void:
 	_laid = TavernFeast.due()
+	_wild = TavernHunt.due()
 	_font = load("res://fonts/LilitaOne-Regular.ttf") as Font
 	_medals = Weekly.mugs(cfg)
 	_has_book = FinalForms.book_out(cfg)
@@ -240,8 +242,8 @@ func build(cfg: ConfigFile, fresh: Array) -> void:
 		front = TavernFront.new()
 		add_child(front)
 		front.build(self)
-	if _laid:
-		feast = TavernFeast.new()
+	if _laid or _wild:
+		feast = TavernHunt.new() if _wild else TavernFeast.new()
 		add_child(feast)
 		feast.build(self)
 	_batch()
@@ -1211,7 +1213,7 @@ func _sign(id: String, at: Vector3, turn: float, parent: Node3D, mat: Material) 
 ## Tables, stools and barrels round the room.
 func _furniture() -> void:
 	if walk_in:
-		if not _laid:
+		if not (_laid or _wild):
 			_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
 			_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
 		return   # (tavern_front.gd)
@@ -1219,7 +1221,7 @@ func _furniture() -> void:
 	_table(Vector3(-3.3, 0, 1.4), [Vector3(-0.95, 0, 0.1)] if _has_book else [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, -0.1)])   # (its right stool stood before the Book of Forms)
 	_table(Vector3(3.6, 0, 1.0))
 	_prop("crates_stacked", Vector3(5.3, 0, -0.6), 1.0, 0.2)   # (19zc: out of the way of the Feats cabinet)
-	if not _laid:
+	if not (_laid or _wild):
 		_prop("banner_patternA_red", Vector3(-1.6, 4.15, BACK + 0.06), 1.3)
 		_prop("banner_patternA_red", Vector3(-3.6, 4.15, BACK + 0.06), 1.3)
 
@@ -2892,6 +2894,9 @@ static func _bubble_side_pic(body: Vector2, tail_y: float) -> ImageTexture:
 
 const KEEPER_LINES := ["Another round?", "Mind the trapdoor, hero.", "We don't serve the living. Usually.",
 		"Wipe your boots. Bones everywhere.", "Heads on the wall? Bring me more.", "The cat bites. I don't."]
+## And in Hunter's Week (TavernHunt).
+const HUNT_LINES := ["Leaves in the ale again.", "That hound followed the horn home.", "Something big walks out there. Bones that size...",
+		"Don't chase the hare. Everyone chases the hare.", "The tree? It was here when I woke up.", "Blow the horn outside, hero."]
 ## And while the Bone Feast is on (TavernFeast).
 const FEAST_LINES := ["Eat! You look all bones.", "The Glutton sent the cake. Don't ask.", "Seconds? The dead are on thirds.",
 		"Six plates and you'll hit the roof.", "The cat is NOT on the menu.", "Mind the candles, hero."]
@@ -2982,7 +2987,7 @@ func poke(id: String) -> void:
 			_cat_jump(0.2 if not was_awake else 0.3)
 			say("cat", _cat_head.global_position + Vector3(0.2, 0.1, 0), ["mrrp?", "prrr...", "mew!"][randi() % 3] if not was_awake else "HSS!", true)
 		"keeper":
-			var lines := FEAST_LINES if _laid else KEEPER_LINES
+			var lines := FEAST_LINES if _laid else HUNT_LINES if _wild else KEEPER_LINES
 			_keeper_line = (_keeper_line + 1 + randi() % 2) % lines.size()
 			var up_close := looking == "keeper"
 			say("keeper", _keeper.global_position + (Vector3(0.05, 1.72, 0) if up_close else Vector3(0.3, 1.25, 0)), lines[_keeper_line], not up_close)   # (say() keeps it on screen)

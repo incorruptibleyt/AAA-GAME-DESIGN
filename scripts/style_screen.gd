@@ -566,7 +566,7 @@ func _show_preview() -> void:
 				return
 			if x.has("light"):
 				var lt := LightEvents.theme(str(x.light))
-				_note.text = "Trying on: %s  ·  the last prize on the %s's road, at %d rooms" % [HeroStyle.item_label(_id, slot, key), LightEvents.title(lt), int(LightEvents.STEPS[-1].at)]
+				_note.text = "Trying on: %s  ·  the last prize of %s, at %d rooms" % [HeroStyle.item_label(_id, slot, key), LightEvents.the(lt), int(LightEvents.STEPS[-1].at)]
 				_note.label_settings.font_color = (lt.color as Color).lerp(Color.WHITE, 0.25)
 				return
 			if x.has("road"):

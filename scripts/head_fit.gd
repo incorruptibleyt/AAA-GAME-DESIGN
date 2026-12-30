@@ -10,7 +10,7 @@ extends SkeletonModifier3D
 ## Knight), as measured on the models. Looks that aren't here are small enough as they are.
 const AREA := {"jade_helm": 2.10, "lion_head": 2.09, "antlers": 2.03, "abyss_hood": 1.91, "plague_hat": 1.89, "bloom_hood": 1.82,
 	"mage_hood": 1.79, "wolf_hood": 1.67, "star_hood": 1.64, "storm_halo": 1.4, "prism_crown": 1.60, "bat_hood": 1.59, "aurora_crown": 1.55,
-	"phantom_horns": 1.55, "yeti_hood": 1.51, "storm_hood": 1.42, "dragon_skull": 1.70, "bone_crown": 1.35, "shade_helm": 1.33, "feast_hat": 1.30,
+	"phantom_horns": 1.55, "yeti_hood": 1.51, "storm_hood": 1.42, "dragon_skull": 1.70, "bone_crown": 1.35, "shade_helm": 1.33, "feast_hat": 1.30, "stag_hood": 1.30,
 	"sprint_helm": 1.16, "cinder_crown": 1.13, "yule_hat": 1.10, "race_helm": 1.10, "toxic_hood": 0.99, "ghost_hood": 0.94}
 ## (the dragon skull is one solid dome, 1.39 measured: it hides more than horns that size)
 const HERO_K := {"rogue": 1.4, "knight": 1.0, "barbarian": 1.05, "mage": 0.87, "warden": 1.18}
