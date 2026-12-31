@@ -121,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zr"
+const BUILD := "2026-12-20zs"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -3391,7 +3391,8 @@ func _tavern_hero_poke() -> void:
 			hud.title_note("%s: %s" % [Heroes.hero_name(Heroes.get_hero(hero.hero_id)), line], 3.0)
 		else:
 			_tavern.say("hero", hero.global_position + Vector3(0, HERO_HEAD, 0), line)
-		Sfx.play("voice", 0.7, float(h.get("voice", 1.0)))
+		if not Heroes.speak(h, line):   # (build 989: their own recorded voice)
+			Sfx.play("voice", 0.7, float(h.get("voice", 1.0)))
 	# (19zu, the critics: "taps give only a bubble") and their own cheer
 	if is_instance_valid(hero.visual) and hero.visual.has_method("emote"):
 		hero.visual.emote(["Spellcast_Raise" if hero.hero_id == "mage" else "Cheer"])
@@ -8719,7 +8720,13 @@ func _boss_intro() -> void:
 	_intro_stage = 3
 	Sfx.play(b.roar_sound)   # each boss in its own voice (version 251)
 	Sfx.play("slam")
-	get_tree().create_timer(0.7, true, false, true).timeout.connect(func(): Sfx.play("vo_prepare", 0.8))
+	# Build 989: the boss speaks (one of its two lines) once its roar has died down; a boss
+	# with no lines of its own (the hunt's beasts) gets the announcer, as before.
+	var taunt: String = b.roar_sound.replace("roar", "taunt")
+	if Sfx.has(taunt):
+		get_tree().create_timer(1.1, true, false, true).timeout.connect(func(): Sfx.play(taunt, 1.0))
+	else:
+		get_tree().create_timer(0.7, true, false, true).timeout.connect(func(): Sfx.play("vo_prepare", 0.8))
 	shake(0.6)
 	hud.flash(col, 0.3)
 	Fx.shockwave(spot, col, 9.0)

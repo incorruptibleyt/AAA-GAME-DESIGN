@@ -66,6 +66,7 @@ var _pose := {"lean": 0.0, "arm_r": -0.55, "arm_l": -0.75, "poke": 0.0, "head": 
 
 func _setup() -> void:
 	die_sound = "die"
+	roar_sound = "roar_glutton"   # (build 989: its own roar and taunt as it lands, not the shared roar)
 	# (on deeper floors he keeps pace with their bosses, as Enemy.create does for those)
 	init_health(HEALTH * minf(2.2, 1.0 + 0.3 * (Game.strength_floor() - 1)))
 	move_speed = 2.3

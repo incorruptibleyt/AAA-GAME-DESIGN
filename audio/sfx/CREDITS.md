@@ -49,3 +49,11 @@ Made with Higgsfield's Mirelo SFX model (text to sound), owned by the game. Fini
 - New: `bones` (Ghost Hound), `magic` (boss chest), `block`, `cast`, `catch`, `zap`, `book_slam`, `gust`
   (these were code-made beeps), and two more takes each of `chest_rattle`, `chest_lid`, `chest_coins`.
 - `coin_0`, `door_0`, `door_1`, `chest_snap_0`, `chest_coins_0` turned down to -1.5 dB peak (they crackled).
+
+## Build 989: voices (Higgsfield)
+
+- Every hero line (`audio/voice/*.ogg`), each boss's two taunts (`taunt_*`) and the announcer
+  (`vo_prepare`, `vo_win`, `vo_lose`, `vo_combo`, which were Kenney's Voiceover Pack) are spoken by
+  ElevenLabs v4 preset voices, made through Higgsfield on Dec 31 2026. Lines and voices:
+  `tools/audio/higgsfield/voices.py`; trimming, levelling and the bosses' darker voice:
+  `tools/audio/higgsfield/voices_finish.sh`.

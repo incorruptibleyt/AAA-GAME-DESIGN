@@ -9142,6 +9142,7 @@ func hero_says(kind: String) -> void:
 		add_child(_hero_bubble)
 		move_child(_hero_bubble, 0)
 	_hero_bubble.say(str(def.get("name", def.title)), text, def.ring, float(def.get("voice", 1.0)), h, 2.6)
+	_hero_bubble.voiced = Heroes.speak(def, text)
 
 
 func hero_quiet() -> void:

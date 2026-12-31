@@ -73,6 +73,22 @@ static func has(sound: String) -> bool:
 	return _instance != null and _instance._clips.has(sound)
 
 
+## A hero's recorded line (build 989, Heroes.speak): dry, like the announcer, and only one at a
+## time (a new line cuts the last one off, so two never talk over each other).
+static var _voice_player: AudioStreamPlayer
+
+static func play_voice(stream: AudioStream, volume := 1.0) -> void:
+	if not enabled or _instance == null or stream == null:
+		return
+	if _voice_player == null or not is_instance_valid(_voice_player):
+		_voice_player = AudioStreamPlayer.new()
+		_voice_player.bus = &"Master"
+		_instance.add_child(_voice_player)
+	_voice_player.stream = stream
+	_voice_player.volume_db = linear_to_db(volume)
+	_voice_player.play()
+
+
 ## Plays a sound made elsewhere (the room tone's drips and pops) through the echo.
 static func play_stream(stream: AudioStream, volume := 1.0, pitch := 1.0) -> void:
 	if enabled and _instance != null and stream != null:
@@ -221,6 +237,9 @@ func _load_samples() -> void:
 			# Higgsfield sound pack (build 988): the Ghost Hound's bones (it had no sound at all), the boss
 			# chest's magic (it fell back to "pickup"), and recorded versions of six code-made beeps.
 			"bones", "magic", "block", "cast", "catch", "zap", "book_slam", "gust",
+			# Build 989: each boss says one of two lines as its card comes up (game.gd _boss_intro).
+			"taunt_king", "taunt_lich", "taunt_colossus", "taunt_spore", "taunt_pharaoh", "taunt_tide", "taunt_tyrant",
+			"taunt_archivist", "taunt_forge", "taunt_star", "taunt_dragon", "taunt_glutton", "taunt_krampus", "taunt_queen",
 			"roar_king", "roar_lich", "roar_colossus", "roar_tide", "roar_spore", "roar_queen", "roar_krampus", "roar_star", "roar_pharaoh", "roar_tyrant", "roar_archivist", "roar_forge"]:
 		var found := []
 		for i in 10:

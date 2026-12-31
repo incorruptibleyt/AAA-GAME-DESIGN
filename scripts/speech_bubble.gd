@@ -34,6 +34,9 @@ var _shown := 0.0
 var _sounded := 0
 var _hold := 0.0
 var _pitch := 1.0
+## Build 989: set right after say() when the line has a recorded voice (Heroes.speak); the
+## typing then makes no chatter of its own.
+var voiced := false
 var _border := Color.WHITE
 var _tw: Tween
 var _last_ms := 0
@@ -64,6 +67,7 @@ func _init() -> void:
 func say(who: String, text: String, col: Color, pitch: float, follow: Node3D = null, height := 2.5) -> void:
 	if text == "":
 		return
+	voiced = false
 	_follow = follow
 	_height = height
 	_pitch = pitch
@@ -197,7 +201,8 @@ func _process(_delta: float) -> void:
 				letters += 1
 		if letters >= (_sounded + 1) * LETTERS_PER_SOUND:
 			_sounded = letters / LETTERS_PER_SOUND
-			Sfx.play("voice", 0.55, _pitch * randf_range(0.93, 1.08))
+			if not voiced:
+				Sfx.play("voice", 0.55, _pitch * randf_range(0.93, 1.08))
 	else:
 		_text.visible_characters = -1
 		_hold -= d

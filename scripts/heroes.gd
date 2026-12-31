@@ -144,6 +144,24 @@ static var _last_line := {}
 ## comes once before any comes again, and never the same one twice in a row.
 static var _decks := {}
 
+## Item 2 of the Higgsfield plan (build 989): every hero line has a recorded voice
+## (audio/voice/<hero>_<kind>_<n>.ogg, made by tools/audio/higgsfield/voices.py). Plays the one for
+## `text` and says whether it did, so the speech bubble leaves out its made-up chatter.
+static func speak(def: Dictionary, text: String) -> bool:
+	var id := str(def.get("id", ""))
+	var h := get_hero(id)
+	for kind in ["pick", "hello", "win"]:
+		var i: int = (h.get(kind, []) as Array).find(text)
+		if i < 0:
+			continue
+		var path := "res://audio/voice/%s_%s_%d.ogg" % [id, kind, i]
+		if not ResourceLoader.exists(path):
+			return false
+		Sfx.play_voice(load(path))
+		return true
+	return false
+
+
 static func line(def: Dictionary, kind: String) -> String:
 	var lines: Array = get_hero(str(def.get("id", "rogue"))).get(kind, [])
 	if lines.is_empty():

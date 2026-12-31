@@ -691,7 +691,9 @@ func _greet(def: Dictionary) -> void:
 	# when the hero steps up"): their special, not a stock emote, on the full-size stage.
 	_stage.showcase()
 	_bubble.max_width = clampf(_stage_box.size.x * 0.5 - _bubble_off() - 34.0, 110.0, 150.0)
-	_bubble.say(str(h.get("name", def.title)), Heroes.line(def, "pick"), def.ring, float(h.get("voice", 1.0)))
+	var pick := Heroes.line(def, "pick")
+	_bubble.say(str(h.get("name", def.title)), pick, def.ring, float(h.get("voice", 1.0)))
+	_bubble.voiced = Heroes.speak(def, pick)
 	_place_bubble()
 
 
