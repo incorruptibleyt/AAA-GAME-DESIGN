@@ -1,0 +1,87 @@
+damage|a steel arrowhead being sharpened, with a bright glint on its edge
+speed|a crossbow bolt streaking forward with motion lines
+crit|a glowing golden eye with a red target pupil
+multishot|two arrows flying side by side
+rear|an arrow curving in a U-turn back behind
+pierce|an arrow punching through a wooden board
+diagonal|three arrows fanning out in a spread
+fire|a flaming arrow
+kindling|a pile of small burning twigs
+pyre|a skull bursting in a fiery explosion
+frost|an icy blue arrow with a snowflake tip
+frostbite|a frozen skull encased in frost
+deepfreeze|a cracked block of blue ice
+vitality|a big red heart with a white bone cross
+boots|a winged leather boot
+magnet|a horseshoe magnet pulling small red hearts
+greed|a golden hand with gold coins
+harvest|a bone scythe
+ward|a round bone shield
+links|a long iron chain with extra links
+marrow|a glowing bone with marrow
+bounce|a ball of light bouncing off a stone wall in a zigzag
+spark|a crackling blue lightning spark
+orbit|two curved bone blades circling each other
+blaze_dash|a running footprint leaving a trail of flames
+phantom|a ghostly purple slash
+cold_snap|a burst of icicles exploding outward
+chain_step|a boot stepping on a glowing chain link
+hot_links|red-hot glowing iron chain links
+shadowstep|a dark shadow figure throwing a dagger
+ricochet|a dagger bouncing between two targets
+quiver|a quiver of black throwing knives
+riposte|a sword with a curved shockwave coming off it
+cutting_wind|a wide crescent of wind with a sword
+aftershock|a shield slamming the ground with two shockwave rings
+thunder_catch|a hand catching an axe with a thunderbolt
+buzzsaw|a spinning double-bladed axe like a saw
+whirl|a swirling whirlwind
+burning_ground|a pool of fire on stone
+frost_orbit|three ice orbs circling
+meteors|a meteor with a burning crater
+iron_grip|an iron gauntlet gripping a chain
+flail|a spiked flail swinging in an arc
+cage|a small iron cage with chains
+bloodpact|a dagger dripping a drop of blood onto a scroll
+moonstep|a boot stepping over a crescent moon
+shardhunter|a red moon crystal shard
+eclipse_heart|a heart in front of a dark eclipse
+hearth|a glowing campfire brazier
+furs|a thick fur mitten
+gifthunter|a wrapped present with a ribbon
+winters_heart|a heart made of ice
+lead_dance|a colourful lion dance head
+long_fuse|a string of red firecrackers with a long fuse
+lantern_keeper|a red paper lantern
+new_year_fire|three rockets with sparkling trails
+siphon|a ghostly green soul swirling into a hand
+frozen_ground|a frozen patch of ground with frost cracks
+executioner|an executioner's axe
+flashfire|a critical hit star bursting into flames
+splinters|a burst of bone splinters
+overcharge|a glowing battery-like crystal overflowing with energy
+opening_volley|a bow at full draw with a glowing arrow
+last_stand|a broken sword standing upright, glowing red
+blood_rush|a heart with red speed streaks
+chain_echo|a chain link with echo rings around it
+pact_flame|a flame sealed with a wax seal
+pact_frost|a snowflake sealed with a wax seal
+pact_shot|an arrow sealed with a wax seal
+pact_bone|a bone sealed with a wax seal
+shatter|ice shards flying apart
+bonestorm|a ring of flying bone shards
+ossuary|a skull wearing a small shield
+wildfire|flames jumping between three torches
+glacier|a jagged glacier spike
+deadeye|a crosshair with a glowing arrow through it
+thunder_bones|two bones crackling with lightning
+frost_ghost|a small icy ghost
+storm_bounce|a lightning bolt bouncing off a wall
+deep_power|a glowing purple fist
+deep_vigor|a purple glowing heart
+deep_haste|a purple hourglass with wings
+deep_glass|a glass sword
+deep_pierce|a purple spear tip
+deep_ward|a purple glowing shield
+deep_steady|a purple anchor with a chain
+deep_stride|a purple winged sandal

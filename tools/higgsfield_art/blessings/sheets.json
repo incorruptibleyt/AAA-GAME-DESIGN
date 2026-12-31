@@ -1,0 +1,139 @@
+[
+ {
+  "k": [
+   "damage",
+   "speed",
+   "crit",
+   "multishot",
+   "rear",
+   "pierce",
+   "diagonal",
+   "fire",
+   "kindling"
+  ],
+  "prompt": "A 3 by 3 grid of separate game item icons on a plain pure white background, evenly spaced with wide white gaps, each icon centred in its own cell, no borders, no frames, no text, no letters, no numbers. Painted in exactly the style of the reference sheet: chunky cartoon shapes, bold dark outlines, glossy highlights, soft shading, rich saturated colours, the same hand-painted mobile game look. Read left to right, top to bottom: cell 1: a steel arrowhead being sharpened, with a bright glint on its edge; cell 2: a crossbow bolt streaking forward with motion lines; cell 3: a glowing golden eye with a red target pupil; cell 4: two arrows flying side by side; cell 5: an arrow curving in a U-turn back behind; cell 6: an arrow punching through a wooden board; cell 7: three arrows fanning out in a spread; cell 8: a flaming arrow; cell 9: a pile of small burning twigs."
+ },
+ {
+  "k": [
+   "pyre",
+   "frost",
+   "frostbite",
+   "deepfreeze",
+   "vitality",
+   "boots",
+   "magnet",
+   "greed",
+   "harvest"
+  ],
+  "prompt": "A 3 by 3 grid of separate game item icons on a plain pure white background, evenly spaced with wide white gaps, each icon centred in its own cell, no borders, no frames, no text, no letters, no numbers. Painted in exactly the style of the reference sheet: chunky cartoon shapes, bold dark outlines, glossy highlights, soft shading, rich saturated colours, the same hand-painted mobile game look. Read left to right, top to bottom: cell 1: a skull bursting in a fiery explosion; cell 2: an icy blue arrow with a snowflake tip; cell 3: a frozen skull encased in frost; cell 4: a cracked block of blue ice; cell 5: a big red heart with a white bone cross; cell 6: a winged leather boot; cell 7: a horseshoe magnet pulling small red hearts; cell 8: a golden hand with gold coins; cell 9: a bone scythe."
+ },
+ {
+  "k": [
+   "ward",
+   "links",
+   "marrow",
+   "bounce",
+   "spark",
+   "orbit",
+   "blaze_dash",
+   "phantom",
+   "cold_snap"
+  ],
+  "prompt": "A 3 by 3 grid of separate game item icons on a plain pure white background, evenly spaced with wide white gaps, each icon centred in its own cell, no borders, no frames, no text, no letters, no numbers. Painted in exactly the style of the reference sheet: chunky cartoon shapes, bold dark outlines, glossy highlights, soft shading, rich saturated colours, the same hand-painted mobile game look. Read left to right, top to bottom: cell 1: a round bone shield; cell 2: a long iron chain with extra links; cell 3: a glowing bone with marrow; cell 4: a ball of light bouncing off a stone wall in a zigzag; cell 5: a crackling blue lightning spark; cell 6: two curved bone blades circling each other; cell 7: a running footprint leaving a trail of flames; cell 8: a ghostly purple slash; cell 9: a burst of icicles exploding outward."
+ },
+ {
+  "k": [
+   "chain_step",
+   "hot_links",
+   "shadowstep",
+   "ricochet",
+   "quiver",
+   "riposte",
+   "cutting_wind",
+   "aftershock",
+   "thunder_catch"
+  ],
+  "prompt": "A 3 by 3 grid of separate game item icons on a plain pure white background, evenly spaced with wide white gaps, each icon centred in its own cell, no borders, no frames, no text, no letters, no numbers. Painted in exactly the style of the reference sheet: chunky cartoon shapes, bold dark outlines, glossy highlights, soft shading, rich saturated colours, the same hand-painted mobile game look. Read left to right, top to bottom: cell 1: a boot stepping on a glowing chain link; cell 2: red-hot glowing iron chain links; cell 3: a dark shadow figure throwing a dagger; cell 4: a dagger bouncing between two targets; cell 5: a quiver of black throwing knives; cell 6: a sword with a curved shockwave coming off it; cell 7: a wide crescent of wind with a sword; cell 8: a shield slamming the ground with two shockwave rings; cell 9: a hand catching an axe with a thunderbolt."
+ },
+ {
+  "k": [
+   "buzzsaw",
+   "whirl",
+   "burning_ground",
+   "frost_orbit",
+   "meteors",
+   "iron_grip",
+   "flail",
+   "cage",
+   "bloodpact"
+  ],
+  "prompt": "A 3 by 3 grid of separate game item icons on a plain pure white background, evenly spaced with wide white gaps, each icon centred in its own cell, no borders, no frames, no text, no letters, no numbers. Painted in exactly the style of the reference sheet: chunky cartoon shapes, bold dark outlines, glossy highlights, soft shading, rich saturated colours, the same hand-painted mobile game look. Read left to right, top to bottom: cell 1: a spinning double-bladed axe like a saw; cell 2: a swirling whirlwind; cell 3: a pool of fire on stone; cell 4: three ice orbs circling; cell 5: a meteor with a burning crater; cell 6: an iron gauntlet gripping a chain; cell 7: a spiked flail swinging in an arc; cell 8: a small iron cage with chains; cell 9: a dagger dripping a drop of blood onto a scroll."
+ },
+ {
+  "k": [
+   "moonstep",
+   "shardhunter",
+   "eclipse_heart",
+   "hearth",
+   "furs",
+   "gifthunter",
+   "winters_heart",
+   "lead_dance",
+   "long_fuse"
+  ],
+  "prompt": "A 3 by 3 grid of separate game item icons on a plain pure white background, evenly spaced with wide white gaps, each icon centred in its own cell, no borders, no frames, no text, no letters, no numbers. Painted in exactly the style of the reference sheet: chunky cartoon shapes, bold dark outlines, glossy highlights, soft shading, rich saturated colours, the same hand-painted mobile game look. Read left to right, top to bottom: cell 1: a boot stepping over a crescent moon; cell 2: a red moon crystal shard; cell 3: a heart in front of a dark eclipse; cell 4: a glowing campfire brazier; cell 5: a thick fur mitten; cell 6: a wrapped present with a ribbon; cell 7: a heart made of ice; cell 8: a colourful lion dance head; cell 9: a string of red firecrackers with a long fuse."
+ },
+ {
+  "k": [
+   "lantern_keeper",
+   "new_year_fire",
+   "siphon",
+   "frozen_ground",
+   "executioner",
+   "flashfire",
+   "splinters",
+   "overcharge",
+   "opening_volley"
+  ],
+  "prompt": "A 3 by 3 grid of separate game item icons on a plain pure white background, evenly spaced with wide white gaps, each icon centred in its own cell, no borders, no frames, no text, no letters, no numbers. Painted in exactly the style of the reference sheet: chunky cartoon shapes, bold dark outlines, glossy highlights, soft shading, rich saturated colours, the same hand-painted mobile game look. Read left to right, top to bottom: cell 1: a red paper lantern; cell 2: three rockets with sparkling trails; cell 3: a ghostly green soul swirling into a hand; cell 4: a frozen patch of ground with frost cracks; cell 5: an executioner's axe; cell 6: a critical hit star bursting into flames; cell 7: a burst of bone splinters; cell 8: a glowing battery-like crystal overflowing with energy; cell 9: a bow at full draw with a glowing arrow."
+ },
+ {
+  "k": [
+   "last_stand",
+   "blood_rush",
+   "chain_echo",
+   "pact_flame",
+   "pact_frost",
+   "pact_shot",
+   "pact_bone",
+   "shatter",
+   "bonestorm"
+  ],
+  "prompt": "A 3 by 3 grid of separate game item icons on a plain pure white background, evenly spaced with wide white gaps, each icon centred in its own cell, no borders, no frames, no text, no letters, no numbers. Painted in exactly the style of the reference sheet: chunky cartoon shapes, bold dark outlines, glossy highlights, soft shading, rich saturated colours, the same hand-painted mobile game look. Read left to right, top to bottom: cell 1: a broken sword standing upright, glowing red; cell 2: a heart with red speed streaks; cell 3: a chain link with echo rings around it; cell 4: a flame sealed with a wax seal; cell 5: a snowflake sealed with a wax seal; cell 6: an arrow sealed with a wax seal; cell 7: a bone sealed with a wax seal; cell 8: ice shards flying apart; cell 9: a ring of flying bone shards."
+ },
+ {
+  "k": [
+   "ossuary",
+   "wildfire",
+   "glacier",
+   "deadeye",
+   "thunder_bones",
+   "frost_ghost",
+   "storm_bounce",
+   "deep_power",
+   "deep_vigor"
+  ],
+  "prompt": "A 3 by 3 grid of separate game item icons on a plain pure white background, evenly spaced with wide white gaps, each icon centred in its own cell, no borders, no frames, no text, no letters, no numbers. Painted in exactly the style of the reference sheet: chunky cartoon shapes, bold dark outlines, glossy highlights, soft shading, rich saturated colours, the same hand-painted mobile game look. Read left to right, top to bottom: cell 1: a skull wearing a small shield; cell 2: flames jumping between three torches; cell 3: a jagged glacier spike; cell 4: a crosshair with a glowing arrow through it; cell 5: two bones crackling with lightning; cell 6: a small icy ghost; cell 7: a lightning bolt bouncing off a wall; cell 8: a glowing purple fist; cell 9: a purple glowing heart."
+ },
+ {
+  "k": [
+   "deep_haste",
+   "deep_glass",
+   "deep_pierce",
+   "deep_ward",
+   "deep_steady",
+   "deep_stride"
+  ],
+  "prompt": "A 3 by 3 grid of separate game item icons on a plain pure white background, evenly spaced with wide white gaps, each icon centred in its own cell, no borders, no frames, no text, no letters, no numbers. Painted in exactly the style of the reference sheet: chunky cartoon shapes, bold dark outlines, glossy highlights, soft shading, rich saturated colours, the same hand-painted mobile game look. Read left to right, top to bottom: cell 1: a purple hourglass with wings; cell 2: a glass sword; cell 3: a purple spear tip; cell 4: a purple glowing shield; cell 5: a purple anchor with a chain; cell 6: a purple winged sandal."
+ }
+]

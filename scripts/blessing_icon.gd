@@ -13,6 +13,10 @@ var family := "bolt"
 var color := Color.WHITE
 var synergy := false
 var _form_pic: Texture2D   # (a Final Form's: held here, as a drawing alone doesn't keep it)
+## Build 991: every blessing has a painted picture (art/ui/blessings/<id>.webp, made on
+## Higgsfield in the charms' painted manner); the drawings below stay for doors and anything
+## without one.
+var _paint: Texture2D
 ## Draws the badge bigger (the doors use 1.6). Set before adding it to a container.
 var zoom := 1.0:
 	set(v):
@@ -38,6 +42,7 @@ func show_for(u: Dictionary) -> void:
 	color = Upgrades.color(u)
 	synergy = u.rarity == "synergy"
 	_form_pic = FinalForms.picture(id) if FinalForms.is_form(id) else null
+	_paint = painted(id)
 	queue_redraw()
 
 
@@ -49,11 +54,17 @@ func show_icon(icon_id: String, fam: String, col: Color) -> void:
 	color = col
 	synergy = false
 	_form_pic = null
+	_paint = painted(icon_id)
 	queue_redraw()
 
 
 ## The shaded badge the picture sits on: a dark ball in the blessing's colour, lit from
 ## above (a soft glow high on it and a shine), with an ink edge and a drop shadow.
+static func painted(pic_id: String) -> Texture2D:
+	var path := "res://art/ui/blessings/%s.webp" % pic_id
+	return load(path) as Texture2D if pic_id != "" and ResourceLoader.exists(path) else null
+
+
 func _badge(c: Vector2) -> void:
 	draw_circle(c + Vector2(0, 3), 31.0, Color(0, 0, 0, 0.4))
 	draw_circle(c, 30.0, Hud.INK)
@@ -89,6 +100,10 @@ func _draw() -> void:
 	draw_arc(c, 27.5, 0.0, TAU, 40, color, 2.5, true)
 	_c = c
 	_k = 0.72 if synergy else 1.0
+	if _paint != null:   # (it spills a little past the ring, as the charms do)
+		var half := 31.0 * _k
+		draw_texture_rect(_paint, Rect2(c - Vector2(half, half), Vector2(half, half) * 2.0), false)
+		return
 	match id:
 		"damage", "deep_power": _damage()
 		"speed", "deep_haste": _speed()
