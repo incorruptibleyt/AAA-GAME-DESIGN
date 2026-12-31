@@ -8,7 +8,7 @@ p = argparse.ArgumentParser(); A = p.add_argument
 A("src"); A("name"); A("out"); A("--turn", type=float, default=0); A("--h", type=float); A("--w", type=float)
 A("--tris", type=int, default=6000); A("--tex", type=int, default=512); A("--texh", type=int, default=0)
 A("--mirror", action="store_true"); A("--noback", action="store_true"); A("--glow", default=""); A("--cut", type=float, default=0.0)
-A("--sat", type=float, default=1.12); A("--gain", type=float, default=1.0); A("--squash", type=float, default=1.0); A("--only", action="store_true"); A("--part", type=int, default=0)
+A("--sat", type=float, default=1.12); A("--gain", type=float, default=1.0); A("--squash", type=float, default=1.0); A("--only", action="store_true"); A("--part", type=int, default=0); A("--clean", type=int, default=0)
 a = p.parse_args(sys.argv[1:])
 d = np.load(a.src); v = d["v"].astype(np.float32) / 30000; f = d["f"].astype(np.int64); c = d["c"].astype(np.float32) / 255
 t = math.radians(a.turn); R = np.array([[math.cos(t), -math.sin(t), 0], [math.sin(t), math.cos(t), 0], [0, 0, 1]], np.float32); v = v @ R.T
@@ -67,7 +67,8 @@ def bake(kind, spp, noncol=False):
 col = bake("EMIT", 1)[..., :3]; ao = bake("AO", 24)[..., :1]
 col = np.clip(col, 0, 1) ** (1 / 2.2)
 import cv2
-u = (col * 255).astype(np.uint8)[..., ::-1].copy(); u = cv2.bilateralFilter(u, 5, 22, 3); bl = cv2.GaussianBlur(u, (0, 0), 1.6); u = cv2.addWeighted(u, 1.55, bl, -0.55, 0)
+u = (col * 255).astype(np.uint8)[..., ::-1].copy(); u = cv2.pyrMeanShiftFiltering(u, a.clean, a.clean * 2.2) if a.clean else u; u = cv2.bilateralFilter(u, 5, 22, 3);   # (--clean, Dec 31: flattens the sculpt's speckled colours)
+bl = cv2.GaussianBlur(u, (0, 0), 1.6); u = cv2.addWeighted(u, 1.55, bl, -0.55, 0)
 hsv = cv2.cvtColor(u, cv2.COLOR_BGR2HSV).astype(np.float32); hot = np.zeros(hsv.shape[:2], np.float32)
 if a.glow:
     for g_ in a.glow.split("/"):

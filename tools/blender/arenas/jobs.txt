@@ -38,3 +38,7 @@ src/star_core_1_1.npz star_seat out --h 3.2 --tris 6000 --tex 768 --noback --glo
 src/star_portal_2_1.npz star_gate out --tris 6000 --tex 768 --noback --mirror --w 5.8 --h 5.7 --turn -90 --only --squash .8 --glow 12,35,120,185
 src/star_meteor_2_1.npz star_side out --turn 90 --h 1.9 --tris 4200 --tex 640 --noback --glow 76,98,110,140 --cut .03
 src/star_pillar_1_1.npz star_pillar out --h 3.1 --tris 3400 --tex 512 --noback --glow 18,36,110,150
+# Build 993 (Dec 31 2026): seven pieces remade from cleaner pictures (Z-Image + TRELLIS on the rented desktop,
+# raw sculpts king_throne_12 king_hand_14 mine_geode_12 star_meteor_12 tide_arch_14 ember_skull_12):
+# same flags as above with --clean 6 (colour flattening); the ember seat also --gain 1.8 --sat 1.0 and no fin.py gain.
+# Turns: king_seat -90, king_side 0, mine_seat -90, star_side 90, tide_gate -90, ember_seat 0. (ember_pillar_11 was tried and dropped: it lost the lava.)
