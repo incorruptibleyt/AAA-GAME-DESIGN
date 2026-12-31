@@ -486,6 +486,66 @@ func _dress_model(look: Dictionary) -> void:
 
 static var _anim_templates := {}
 
+## Build 992 (Higgsfield plan item 6): every floor boss its own big moves. Until now all ten
+## played KayKit's stock clips, six of them the same Spellcast_Raise. These clips were made
+## with Higgsfield's rigging (Meshy's motion library) and moved onto the KayKit rig in Blender
+## (tools/blender/boss_moves): a chest-pounding roar, a charged ground slam, a
+## sword judgment, two spells and a knock-down death. Each boss swaps its stock clips for the
+## ones that suit it; wind-up poses (wind_pose / snap_pose) keep their tuned stock clips.
+const BOSS_MOVES := {
+	"K": {"Taunt_Longer": "taunt", "Taunt": "taunt", "2H_Melee_Attack_Chop": "judgment", "@death": "knockdown"},
+	"L": {"Spellcast_Raise": "mage", "Spellcast_Summon": "charge", "Hit_B": "hitreact", "@death": "knockdown"},
+	"C": {"Taunt_Longer": "taunt", "Spellcast_Raise": "slam", "2H_Melee_Attack_Chop": "slam", "Hit_B": "hitreact", "@death": "knockdown"},
+	"S": {"Spellcast_Raise": "charge", "Spellcast_Summon": "mage", "@death": "knockdown"},
+	"P": {"Spellcast_Raise": "mage", "Hit_A": "hitreact", "@death": "knockdown"},
+	"T": {"Spellcast_Raise": "charge", "Spellcast_Summon": "mage", "@death": "knockdown"},
+	"M": {"Taunt_Longer": "taunt", "Spellcast_Raise": "charge", "2H_Melee_Attack_Chop": "slam", "@death": "knockdown"},
+	"B": {"Spellcast_Raise": "mage", "@death": "knockdown"},
+	"F": {"Taunt_Longer": "taunt", "Spellcast_Raise": "charge", "2H_Melee_Attack_Chop": "slam", "@death": "knockdown"},
+	"A": {"Spellcast_Raise": "charge", "@death": "knockdown"},
+}
+static var _move_cache := {}
+var _swap := {}
+
+
+static func _move_anim(n: String) -> Animation:
+	if not _move_cache.has(n):
+		var a: Animation = null
+		var path := "res://art/kaykit/boss_moves/%s.glb" % n
+		var sc := load(path) as PackedScene if ResourceLoader.exists(path) else null
+		if sc:
+			var inst := sc.instantiate()
+			for p in inst.find_children("*", "AnimationPlayer", true, false):
+				var ap := p as AnimationPlayer
+				for nm in ap.get_animation_list():
+					a = ap.get_animation(nm).duplicate(true) as Animation
+					break
+				break
+			inst.free()
+		_move_cache[n] = a
+	return _move_cache[n]
+
+
+## Gives this body the boss's own moves (BOSS_MOVES[kind]); a missing clip keeps the stock one.
+func set_moves(kind: String) -> void:
+	var m: Dictionary = BOSS_MOVES.get(kind, {})
+	if _anim == null or m.is_empty():
+		return
+	if not _anim.has_animation_library("boss"):
+		_anim.add_animation_library("boss", AnimationLibrary.new())
+	var lib := _anim.get_animation_library("boss")
+	for old in m:
+		var nm: String = m[old]
+		if not lib.has_animation(nm):
+			var a := _move_anim(nm)
+			if a == null:
+				continue
+			lib.add_animation(nm, a)
+		if str(old).begins_with("@"):
+			_anim_names[str(old).substr(1)] = "boss/" + nm
+		else:
+			_swap[old] = "boss/" + nm
+
 
 ## A fresh copy of the KayKit body `key`'s AnimationPlayer (null if it has none).
 static func _borrow_anim(key: String) -> AnimationPlayer:
@@ -728,6 +788,7 @@ func is_winding() -> bool:
 ## Plays one of the model's own animations once, by name (a boss's leap or summon).
 ## Returns false when the model doesn't have it.
 func play_named(n: String) -> bool:
+	n = _swap.get(n, n)
 	if _dead or _anim == null or not _anim.has_animation(n):
 		return false
 	if _hold_at >= 0.0:

@@ -202,6 +202,8 @@ static func create(kind: String, parent: Node, pos: Vector3) -> Enemy:
 	parent.add_child(e)
 	e.global_position = pos
 	e._setup()
+	if e.is_boss and e.visual:
+		e.visual.set_moves(kind)   # (build 992: its own big moves)
 	if kind == "N":
 		# (a link of the bone dragon: the dragon dresses it and gives it its health)
 		Fx.dust(pos, 4)

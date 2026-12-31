@@ -4,3 +4,9 @@ released under the CC0 licence (free to use, no credit required, credit apprecia
 - KayKit Character Pack: Skeletons 1.0
 - KayKit Dungeon Remastered 1.0
 Fetched from the official repositories by .github/workflows/fetch-art.yml.
+
+boss_moves/ (build 992): seven boss animations (taunt, slam, judgment, charge, mage, hitreact,
+knockdown) made with Higgsfield's 3D rigging (Meshy motion library, used under the Higgsfield
+plan's commercial terms) on a stand-in model, then moved onto the KayKit skeleton in Blender with
+tools/blender/boss_moves/retarget.py (bones matched, raised arms swung out past the big head,
+spine bends halved, played 1.25x faster).
