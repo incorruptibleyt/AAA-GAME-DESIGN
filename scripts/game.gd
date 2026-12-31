@@ -121,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2026-12-20zs"
+const BUILD := "2026-12-20zt"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8065,7 +8065,7 @@ func _load_room(index: int, spawn_enemies: bool, pre: Array = []) -> void:
 		hud.show_hint(("Drag to move. Lift to %s. Flick to dash." % Heroes.verb(hero.hero_id)) if floor_num == 1 and index == 0 and _newcomer and not _side_run() else "")
 		if floor_num == 1 and index == 0 and _newcomer and not _side_run():
 			hud.show_hand(Heroes.verb(hero.hero_id))
-	var boss_track := Events.word("music") if event != "" and boss_kind() == str(Events.ev().get("boss", "Q")) else "boss"
+	var boss_track := Events.word("music") if event != "" and boss_kind() == str(Events.ev().get("boss", "Q")) else "boss_" + boss_kind()
 	Music.play((boss_track if Music.TRACKS.has(boss_track) else "boss") if _in_boss_room() else "dungeon")
 	if race and _race and not _race.over and _in_boss_room():
 		Sfx.play("race_final", 0.9)   # the last leg (version 155)

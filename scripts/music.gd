@@ -20,6 +20,18 @@ const TRACKS := {
 	"drowned": ["res://audio/music/bc_drowned.ogg", "res://audio/music/bc_drowned_fight.ogg"],
 	"grotto": ["res://audio/music/bc_grotto.ogg", "res://audio/music/bc_grotto_fight.ogg"],
 	"boss": ["res://audio/music/bc_boss.ogg"],
+	# Build 990: each floor boss its own fight, made on Higgsfield (ElevenLabs Music) in its
+	# floor's instruments. Keyed by Game.boss_kind(); "boss" stays for anyone without one.
+	"boss_K": ["res://audio/music/bc_boss_K.ogg"],
+	"boss_L": ["res://audio/music/bc_boss_L.ogg"],
+	"boss_C": ["res://audio/music/bc_boss_C.ogg"],
+	"boss_S": ["res://audio/music/bc_boss_S.ogg"],
+	"boss_P": ["res://audio/music/bc_boss_P.ogg"],
+	"boss_T": ["res://audio/music/bc_boss_T.ogg"],
+	"boss_M": ["res://audio/music/bc_boss_M.ogg"],
+	"boss_B": ["res://audio/music/bc_boss_B.ogg"],
+	"boss_F": ["res://audio/music/bc_boss_F.ogg"],
+	"boss_A": ["res://audio/music/bc_boss_A.ogg"],
 	# The Blood Moon event (version 134): its crypt and the title while it's on, and the Queen.
 	"moon": ["res://audio/music/bc_moon.ogg", "res://audio/music/bc_moon_fight.ogg"],
 	"queen": ["res://audio/music/bc_queen.ogg"],
@@ -82,7 +94,7 @@ var _fight := 0.0
 ## "dungeon" plays the current floor's track, "boss" the boss theme, "title" the title theme.
 static func play(track: String) -> void:
 	if _instance:
-		_instance._play_list(track if track in ["boss", "title", "tavern", "moon", "queen", "frost", "krampus", "lantern", "dragon"] else THEMES[Floors.index(Game.floor_num) % THEMES.size()])
+		_instance._play_list(track if (track.begins_with("boss") and TRACKS.has(track)) or track in ["boss", "title", "tavern", "moon", "queen", "frost", "krampus", "lantern", "dragon"] else THEMES[Floors.index(Game.floor_num) % THEMES.size()])
 
 
 static func set_enabled(on: bool) -> void:

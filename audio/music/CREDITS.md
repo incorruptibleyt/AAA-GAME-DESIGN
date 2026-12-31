@@ -30,3 +30,24 @@ by Frank Wen), so there is nothing to credit beyond that.
 
 Every file is a seamless loop: the piece is rendered twice through and the second pass kept,
 so the end's echo flows into the start.
+
+## Build 990: a boss fight for each floor (Higgsfield)
+
+Made on Higgsfield with ElevenLabs Music v2.5 (instrumental, 90 s each), for this game, in each
+floor's own instruments. Higgsfield's terms give us the use of what we make there. Each was cut
+where it was still at full strength and looped with a 3 s crossfade of its end into its start.
+
+| File | Boss |
+|---|---|
+| bc_boss_K.ogg | The Skeleton King (Bone Crypt): organ, choir, war drums, brass |
+| bc_boss_L.ogg | The Lich (frozen ossuary): celesta, icy strings, choir, timpani |
+| bc_boss_C.ogg | The Colossus (Ember crypt): marimba, low toms, brass, war drums |
+| bc_boss_S.ogg | The Sporemother (Glowcap Grotto): kalimba, ocarina, wood blocks, drums |
+| bc_boss_P.ogg | The Pharaoh (Sandfall Tomb): shehnai, oboe, hand drums, strings |
+| bc_boss_T.ogg | The Tidecaller (Drowned Vault): vibraphone, choir, glassy bells, timpani |
+| bc_boss_M.ogg | The Crystal Tyrant (Amethyst Mine): harmonica, banjo, xylophone, tuba, pick clinks |
+| bc_boss_B.ogg | The Archivist (Whispering Library): harpsichord, flute, harp, cello, ticking clock |
+| bc_boss_F.ogg | The Forgemaster (Clockwork Foundry): clavinet, muted trumpet, trombone, anvils, steam |
+| bc_boss_A.ogg | The Star Eater (Starfall Abyss): crystal glass, celesta, French horns, choir, deep booms |
+
+bc_boss.ogg stays for any boss without its own.
