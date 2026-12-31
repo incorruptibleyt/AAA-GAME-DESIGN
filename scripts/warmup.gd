@@ -68,6 +68,23 @@ static func mark_full(cfg: ConfigFile, finished := true) -> void:
 
 
 ## Where this build's full warm-up carries on from (0: from the start).
+static func _skipped(count: int) -> Array:
+	var cfg := Game._load_save()
+	var parts := str(cfg.get_value("stats", "warm_skip", "")).split("|")
+	var out := []
+	if parts.size() == 2 and parts[0] == "%s:%d" % [Game.BUILD, count]:
+		for k in parts[1].split(",", false):
+			out.append(int(k))
+	var note := str(Telemetry.instance._crumb_read) if Telemetry.instance else ""
+	var re := RegEx.create_from_string("Last step: loading (\\d+)/(\\d+)[^\\n]*NOT finished")
+	var m := re.search(note)
+	if m and int(m.get_string(2)) == count and not out.has(int(m.get_string(1)) - 1):
+		out.append(int(m.get_string(1)) - 1)
+		cfg.set_value("stats", "warm_skip", "%s:%d|%s" % [Game.BUILD, count, ",".join(out.map(func(x): return str(x)))])
+		Game.write_save(cfg)
+	return out
+
+
 static func resume_step(cfg: ConfigFile) -> int:
 	var parts := str(cfg.get_value("stats", "warm_step", "")).split("|")
 	if parts.size() == 2 and parts[0] == Game.BUILD:
@@ -631,7 +648,14 @@ static func run(core := false, from := 0, part := Part.ALL) -> bool:
 	var budget := 8000 if core and Game.first_run_pending() else (SECOND_MS if second else BUDGET_MS)
 	var took: Array[Vector2i] = []   # (each step's ms and its number)
 	var noted := -1000
+	# Dec 31 2026 (Jesse's Fold, build 992: the app died at "loading 67/68" on every launch, so
+	# the game never opened): a step that killed the last launch of this build is skipped from
+	# then on. What it would have prepared is prepared the first time it is drawn instead.
+	var skip := _skipped(steps.size())
 	for n in range(mini(from, steps.size()), steps.size()):
+		if skip.has(n):
+			print("[warmup] skipping step %d: it closed the game last time" % (n + 1))
+			continue
 		# Version 167: never more than 12 s (9 since Dec 23 2026). A phone this slow (or one of Google's test phones,
 		# drawing in software) would wait up to a minute; whatever is left is prepared the
 		# first time it is drawn instead, with a short pause then, or by the next launch
