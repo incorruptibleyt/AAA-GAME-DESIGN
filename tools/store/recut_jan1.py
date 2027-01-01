@@ -20,7 +20,11 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_video   # noqa: E402
 from make_video import W, H, FPS, caption_png, end_png   # noqa: E402
+
+# Jan 1 2027: Jesse found "No ads. No energy. No gacha." hard to understand.
+make_video.END_LINE = os.environ.get("END_LINE", "No ads. No waiting. Just play.")
 
 END = 0.8
 OPEN = ("BOSSES THAT HUNT YOU", "They circle you and strike")
