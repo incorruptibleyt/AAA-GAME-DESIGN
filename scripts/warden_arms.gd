@@ -234,7 +234,15 @@ static func _build(root: Node3D, kind: String, finish: String, glow: Variant, n 
 				Basis.from_euler(Vector3(0, PI * 0.5 * (i % 2), PI * 0.5)).scaled(Vector3(1.0, 1.0, 1.5)))
 		l.name = "Link%d" % i
 	var end := Vector3(0, -0.05 - GAP * n - 0.03, 0.02)
-	match end_shape(kind, finish):
+	var before := root.get_child_count()
+	var shape := end_shape(kind, finish)
+	_end(root, end, shape, iron, brass, glow)
+	# (Jan 1 2027: the Frostforged crystals and the Emberforged lantern are sculpted, ForgedArms.sculpt)
+	ForgedArms.sculpt(root, ForgedArms._solid(root, before), shape, finish, glow)
+
+
+static func _end(root: Node3D, end: Vector3, shape: String, iron: StandardMaterial3D, brass: StandardMaterial3D, glow: Variant) -> void:
+	match shape:
 		"cuff":
 			# an open iron manacle: a thick ring, its hinge, and a brass lock with a keyhole
 			var ring := TorusMesh.new()

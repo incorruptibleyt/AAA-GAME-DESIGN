@@ -127,9 +127,94 @@ static func dress(mi: MeshInstance3D, finish: String) -> void:
 			_cleaver(root)
 		"king_blade", "king_axe", "king_staff", "king_bow", "king_knife":
 			CryptArms.build(root, want)
+	sculpt(root, _solid(root, 0), want, finish, null)
 	for n in root.find_children("*", "GeometryInstance3D", true, false):
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.set_meta("fx", true)   # (the hit flash would turn them white)
+
+
+## Jan 1 2027 (Higgsfield review item 9: "the Frostforged and Emberforged prizes are flat
+## shapes"): each of these is now a sculpted weapon (art/original/forged, made with Higgsfield
+## from a painted design, tools/blender/signature/slim.py), put where the drawn one was and as
+## big as it (its longest side), the drawn one taken away. Its glow, flames and sparks stay, and
+## it wears the finish's own shine (LookFx.weapon: ice facets, molten cracks). Shape -> the
+## sculpt's turn in degrees (the crossbow was painted from above).
+const SCULPTS := {"ice_staff": Vector3.ZERO, "ice_sword": Vector3.ZERO, "ice_shield": Vector3.ZERO,
+	"ice_bow": Vector3(90, 0, 0), "ice_axe": Vector3.ZERO, "crystal": Vector3.ZERO}
+## (The Emberforged ones were sculpted too, but the drawn ones read better: their flames and
+## bright pages beat a dark sculpt, so they stay drawn. Sculpts need a lit, light texture.)
+const SCULPT_DIR := "res://art/original/forged/forged_%s.glb"
+const SCULPT_FINISH := {"crystal": "frost"}
+
+
+## The children of `parent` from `from` on that are solid (not a glow card or a flame).
+static func _solid(parent: Node3D, from: int) -> Array:
+	var out := []
+	for i in range(from, parent.get_child_count()):
+		var c := parent.get_child(i)
+		if not c is Node3D:
+			continue
+		var solid := false
+		for mi in ([c] if c is MeshInstance3D else []) + c.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).mesh and not (mi as MeshInstance3D).mesh is QuadMesh:
+				solid = true
+		if solid:
+			out.append(c)
+	return out
+
+
+## Puts the sculpt for `shape` in the place of `parts` (children of `parent`); false if there is none.
+static func sculpt(parent: Node3D, parts: Array, shape: String, finish: String, glow: Variant) -> bool:
+	if not SCULPTS.has(shape) or parts.is_empty():
+		return false
+	var path := SCULPT_DIR % shape
+	if not ResourceLoader.exists(path):
+		return false
+	var box := _box(parent, parts)
+	if box.size == Vector3.ZERO:
+		return false
+	var wrap := Node3D.new()
+	wrap.name = "Sculpt"
+	var inner := (load(path) as PackedScene).instantiate() as Node3D
+	wrap.add_child(inner)
+	inner.rotation_degrees = SCULPTS[shape]
+	var sb := _box(wrap, [inner])
+	var k := box.size[box.get_longest_axis_index()] / maxf(sb.size[sb.get_longest_axis_index()], 0.001)
+	wrap.scale = Vector3.ONE * k
+	wrap.position = box.get_center() - sb.get_center() * k
+	for p: Node in parts:
+		parent.remove_child(p)
+		p.free()
+	parent.add_child(wrap)
+	var fin: String = SCULPT_FINISH.get(shape, finish)
+	for mi: MeshInstance3D in wrap.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("fx", true)
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s)
+			if src is BaseMaterial3D:
+				mi.set_surface_override_material(s, LookFx.weapon(src, fin, glow))
+	return true
+
+
+## The box round the meshes of `nodes`, in `parent`'s space.
+static func _box(parent: Node3D, nodes: Array) -> AABB:
+	var box := AABB()
+	var first := true
+	for n: Node3D in nodes:
+		for mi in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			if m.mesh == null or m.mesh is QuadMesh:
+				continue
+			var t := Transform3D.IDENTITY
+			var at: Node = m
+			while at != parent and at != null:
+				t = (at as Node3D).transform * t
+				at = at.get_parent()
+			var b: AABB = t * m.mesh.get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+	return box
 
 
 # ---------------------------------------------------------------- Mage
