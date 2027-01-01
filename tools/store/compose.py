@@ -59,7 +59,7 @@ NIGHT = (24, 16, 38)
 # Meteor shot is gone; the boss line says what is true of every boss.
 # (key, caption, sub-caption, Crypt Pass ribbon, rows cut off the top so the hero clears the band)
 SHOTS = [
-    ("fair", "DASH. CHAIN. DESCEND.", "No ads. No energy. No gacha.", False, 0),
+    ("fair", "DASH. CHAIN. DESCEND.", "No ads. No waiting. Just play.", False, 0),
     ("blessings", "A NEW BUILD EVERY RUN", "Pick 1 of 3 blessings after every room", False, 0),
     ("boss", "BRING DOWN THE BOSS", "Ten giant bosses that change at half health", False, 250),
     ("heroes", "FIVE HEROES", "Five ways to fight. Hollis comes with the Pass", False, 0),
