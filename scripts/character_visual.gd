@@ -492,17 +492,19 @@ static var _anim_templates := {}
 ## (tools/blender/boss_moves): a chest-pounding roar, a charged ground slam, a
 ## sword judgment, two spells and a knock-down death. Each boss swaps its stock clips for the
 ## ones that suit it; wind-up poses (wind_pose / snap_pose) keep their tuned stock clips.
+# Jan 1 2027 (review of build 1002, fix 3): the Sporemother, Pharaoh, Archivist and Star Eater each
+# got their own cast, summon, flinch and fall (Higgsfield rigging clips, tools/blender/boss_moves).
 const BOSS_MOVES := {
 	"K": {"Taunt_Longer": "taunt", "Taunt": "taunt", "2H_Melee_Attack_Chop": "judgment", "@death": "knockdown"},
 	"L": {"Spellcast_Raise": "mage", "Spellcast_Summon": "charge", "Hit_B": "hitreact", "@death": "knockdown"},
 	"C": {"Taunt_Longer": "taunt", "Spellcast_Raise": "slam", "2H_Melee_Attack_Chop": "slam", "Hit_B": "hitreact", "@death": "knockdown"},
-	"S": {"Spellcast_Raise": "charge", "Spellcast_Summon": "mage", "@death": "knockdown"},
-	"P": {"Spellcast_Raise": "mage", "Hit_A": "hitreact", "@death": "knockdown"},
+	"S": {"Spellcast_Raise": "spore_cast", "Spellcast_Summon": "spore_summon", "Hit_A": "spore_flinch", "Hit_B": "spore_flinch", "@hit": "spore_flinch", "@death": "spore_fall"},
+	"P": {"Spellcast_Raise": "sand_cast", "Spellcast_Summon": "sand_summon", "Hit_A": "sand_flinch", "Hit_B": "sand_flinch", "@hit": "sand_flinch", "@death": "sand_fall"},
 	"T": {"Spellcast_Raise": "charge", "Spellcast_Summon": "mage", "@death": "knockdown"},
 	"M": {"Taunt_Longer": "taunt", "Spellcast_Raise": "charge", "2H_Melee_Attack_Chop": "slam", "@death": "knockdown"},
-	"B": {"Spellcast_Raise": "mage", "@death": "knockdown"},
+	"B": {"Spellcast_Raise": "lore_cast", "Spellcast_Summon": "lore_summon", "Hit_A": "lore_flinch", "Hit_B": "lore_flinch", "@hit": "lore_flinch", "@death": "lore_fall"},
 	"F": {"Taunt_Longer": "taunt", "Spellcast_Raise": "charge", "2H_Melee_Attack_Chop": "slam", "@death": "knockdown"},
-	"A": {"Spellcast_Raise": "charge", "@death": "knockdown"},
+	"A": {"Spellcast_Raise": "star_cast", "Spellcast_Summon": "star_summon", "Hit_A": "star_flinch", "Hit_B": "star_flinch", "@hit": "star_flinch", "@death": "star_fall"},
 }
 static var _move_cache := {}
 var _swap := {}

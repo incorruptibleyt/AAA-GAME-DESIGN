@@ -22,6 +22,8 @@ act = S.animation_data.action if S.animation_data and S.animation_data.action el
 if act is None:
     act=[a for a in bpy.data.actions if name.split('/')[-1] in a.name or True][0]; S.animation_data_create(); S.animation_data.action=act
 f0,f1 = [int(round(x)) for x in act.frame_range]
+import os
+if os.environ.get("BM_END"): f1 = min(f1, int(os.environ["BM_END"]))   # cut a long clip short (Jan 1 2027: flinches)
 sc=bpy.context.scene; sc.render.fps=30
 # target: drop its own action
 if T.animation_data: T.animation_data.action=None
