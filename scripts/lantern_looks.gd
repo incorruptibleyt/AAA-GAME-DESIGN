@@ -215,6 +215,63 @@ static func dress(skel: Skeleton3D, key: String, id: String, bare_back := false)
 			_piece(root, back[i], false, back[0]).position = STANDS.get(back[i], Vector3.ZERO)
 	if key == "hunt_master":
 		skel.add_child(HuntChase.new())
+	_signature(skel, root, key, id)
+
+
+## Dec 31 2026 (Higgsfield review item 8): each hero's own piece of an event outfit, so the five
+## heroes do not wear one costume five times: outfit -> hero -> [file in sig/, where from the chest
+## bone, turn in degrees (x, y, z), size, and where it goes if not on the back]: "shield" = over the
+## hero's own shield, a bone name = held in that hand.
+const SIGNATURE := {
+	"lion_dance": {
+		"knight": ["lion_shield", Vector3(0.0, 0.0, 0.26), Vector3(0, 0, 0), 0.95, "shield"],
+		"barbarian": ["lion_drum", Vector3(0.0, 0.05, -0.55), Vector3(0, 180, 0), 1.0],
+		"mage": ["lion_lantern", Vector3(0.0, 0.12, 0.05), Vector3(0, 0, -90), 1.05, "handslot.l"],
+		"rogue": ["lion_cymbals", Vector3(-0.5, -0.3, -0.12), Vector3(0, -90, 0), 0.8],
+		"warden": ["lion_fan", Vector3(0.0, 0.62, -0.5), Vector3(-12, 180, 0), 1.6],
+	},
+}
+const SIG_DIR := "res://art/original/lantern/sig/%s.glb"
+
+
+static func _signature(skel: Skeleton3D, root: Node3D, key: String, id: String) -> void:
+	var s: Array = SIGNATURE.get(key, {}).get(id, [])
+	if s.is_empty() or not ResourceLoader.exists(SIG_DIR % s[0]):
+		return
+	var piece: Node3D = (load(SIG_DIR % s[0]) as PackedScene).instantiate()
+	piece.name = "OutfitSig"
+	for m in piece.find_children("*", "MeshInstance3D", true, false):
+		m.set_meta("fx", true)     # (its own colours: not the outfit's dye or the hit flash)
+	piece.rotation_degrees = s[2]
+	piece.scale = Vector3.ONE * float(s[3])
+	piece.position = s[1]
+	if s.size() > 4 and s[4] == "shield":
+		_on_shield.call_deferred(skel, piece)
+	elif s.size() > 4 and skel.find_bone(str(s[4])) >= 0:   # (held: the Mage carries the lantern in the free hand)
+		HeroStyle._attachment(skel, str(s[4])).add_child(piece)
+	else:
+		root.add_child(piece)
+
+
+## The Knight's lion face goes on the front of the shield he holds (it comes with his weapon,
+## after the outfit, hence deferred); with no shield in hand it hangs on his back.
+static func _on_shield(skel: Skeleton3D, piece: Node3D) -> void:
+	if not is_instance_valid(skel):
+		piece.free()
+		return
+	for att in skel.get_children():
+		if att is BoneAttachment3D and str((att as BoneAttachment3D).bone_name) == "handslot.l":
+			for m in att.find_children("*", "MeshInstance3D", true, false):
+				if str(m.name).contains("Shield") and m.visible:
+					m.add_child(piece)
+					return
+	var root := skel.find_child("OutfitLantern", true, false)
+	if root:
+		piece.position = Vector3(0.0, 0.15, -0.3)
+		piece.rotation_degrees = Vector3(0, 180, 0)
+		root.add_child(piece)
+	else:
+		piece.free()
 
 
 ## A head from HATS. An outfit's own helmet comes with it, in place of the hero's own hat (a
