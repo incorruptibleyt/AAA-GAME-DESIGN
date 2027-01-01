@@ -230,6 +230,13 @@ const SIGNATURE := {
 		"rogue": ["lion_cymbals", Vector3(-0.5, -0.3, -0.12), Vector3(0, -90, 0), 0.8],
 		"warden": ["lion_fan", Vector3(0.0, 0.62, -0.5), Vector3(-12, 180, 0), 1.6],
 	},
+	"jade_dragon": {   # (the dragon's helm and frill cover the back, so these are held, worn on a shoulder or rise above it)
+		"knight": ["jade_shield", Vector3(0.0, 0.0, 0.26), Vector3(0, 0, 0), 0.95, "shield"],
+		"barbarian": ["jade_pauldron", Vector3(0.5, 0.12, 0.1), Vector3(0, 20, -30), 0.75],
+		"mage": ["jade_censer", Vector3(0.0, 0.12, 0.05), Vector3(0, 0, -90), 0.9, "handslot.l"],
+		"rogue": ["jade_banner", Vector3(0.3, 1.0, -0.6), Vector3(0, 180, 0), 2.3],
+		"warden": ["jade_staff", Vector3(-0.45, 0.9, -0.6), Vector3(0, 180, 18), 1.8],
+	},
 }
 const SIG_DIR := "res://art/original/lantern/sig/%s.glb"
 
