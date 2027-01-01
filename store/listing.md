@@ -6,11 +6,11 @@ Bone Chain: Dungeon Roguelite
 
 ## Short description (80 characters max)
 
-Action roguelite: dodge bullets, chain skeleton kills. No ads, no energy.
+Action roguelite: dodge bullets, chain skeleton kills. No ads, no waiting.
 
 ## Full description (4000 characters max)
 
-Dash through danger. Chain your kills. Break the crypt. Made by one developer: no ads, no energy timers, no gacha, and one optional purchase that is yours forever.
+Dash through danger. Chain your kills. Break the crypt. Made by one developer: no ads, no waiting to play, and one optional purchase that is yours forever.
 
 Bone Chain is a fast, one-thumb action roguelite that plays offline. Drag to move, lift your thumb to fire, and fight down through a crypt full of skeletons one room at a time. Every run is different, and every floor is harder than the last.
 
