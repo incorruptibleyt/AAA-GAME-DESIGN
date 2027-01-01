@@ -62,6 +62,7 @@ static func run(hud: Hud) -> int:
 		if tl > 2:
 			fails.append("blessing %s: its name needs %d lines" % [c[0], tl])
 	var boxed := _boxes(fails)
+	_voices(fails)
 	for f in fails:
 		print("[words] FAIL ", f)
 	print("[words] %s: %d lines read, %d blessing cards and %d other entries fitted, %d failed" % ["OK" if fails.is_empty() else "FAILED", lines, cards.size(), boxed.size(), fails.size()])
@@ -150,3 +151,28 @@ static func lines_of(text: String, font: Font, px: int, width: float) -> Array[S
 		var r := tp.get_line_range(i)
 		out.append(text.substr(r.x, r.y - r.x).strip_edges())
 	return out
+
+
+## (Jan 1 2027) Every voice line must hold real sound. Builds 989-1002 shipped 102 voice files
+## that were a click and then silence (about 1,900 bytes a second): a spoken line packs about
+## 8,000 or more. A file under MIN_VOICE_BYTES_PER_S fails the build.
+const MIN_VOICE_BYTES_PER_S := 4000.0
+
+
+static func _voices(fails: Array[String]) -> void:
+	var files: Array[String] = []
+	for f in DirAccess.get_files_at("res://audio/voice"):
+		if f.ends_with(".ogg"):
+			files.append("res://audio/voice/" + f)
+	for f in DirAccess.get_files_at("res://audio/sfx"):
+		if f.ends_with(".ogg") and (f.begins_with("taunt_") or f.begins_with("vo_")):
+			files.append("res://audio/sfx/" + f)
+	var quiet := 0
+	for path in files:
+		var st := AudioStreamOggVorbis.load_from_file(path)
+		var sec := st.get_length() if st != null else 0.0
+		var bytes := FileAccess.get_file_as_bytes(path).size()
+		if sec <= 0.0 or bytes / sec < MIN_VOICE_BYTES_PER_S:
+			quiet += 1
+			fails.append("voice %s: almost no sound in it (%d bytes for %.2f s)" % [path.get_file(), bytes, sec])
+	print("[words] voices: %d files checked, %d nearly silent" % [files.size(), quiet])
