@@ -231,7 +231,11 @@ static func _corner(room: Room, n: Node3D, p: Vector3, kind: String) -> void:
 				Fx.flame(n, Vector2(0.7, 0.95), Vector3(0, 0.8, 0))
 				Fx.flame(n, Vector2(0.4, 0.6), Vector3(0.15, 0.8, 0.1))
 		"water":
-			_mesh(n, _kelp_column())
+			# Jan 1 2027 (Higgsfield review item 13): a drowned knight's statue in each far
+			# corner; in the near ones (by the camera) a low sunken chest, both sculpted.
+			n.rotation.y = atan2(-signf(p.x), -signf(p.z)) - PI / 4
+			if not _sculpt(n, "vault_statue" if p.z < 0.0 else "vault_chest", 2.1 if p.z < 0.0 else 0.78):
+				_mesh(n, _kelp_column())
 		"fungus":
 			_mesh(n, _mushroom_clump())
 			_glow_pool(n, 2.6)
@@ -287,7 +291,8 @@ static func _corner(room: Room, n: Node3D, p: Vector3, kind: String) -> void:
 				_add_star_brazier(n)
 				_glow_pool(n, 2.8, Color(0.55, 0.6, 1.0, 0.2))
 			else:
-				_mesh(n, _star_rubble())
+				if not _sculpt(n, "abyss_crater", 0.36):   # (Jan 1 2027: sculpted)
+					_mesh(n, _star_rubble())
 				_glow_pool(n, 1.6, Color(1.0, 0.8, 0.45, 0.16))
 
 
@@ -303,7 +308,7 @@ const KIT := {
 	"bone": {"banner": "banner_patternA_red", "side": [["@candles", 0.0], ["@bones", 0.0], ["@candles", 0.0], ["rubble_half", 0.5]]},
 	"ice": {"banner": "banner_patternB_white", "side": [["box_small", 0.6], ["rubble_half", 0.5], ["barrel_small", 0.8], ["sword_shield_broken", 0.6]]},
 	"ember": {"banner": "banner_patternC_red", "side": [["rubble_half", 0.55], ["barrel_small", 0.8], ["coin_stack_small", 0.35], ["box_small", 0.6]]},
-	"water": {"banner": "banner_patternA_blue", "side": [["rubble_half", 0.5], ["barrel_small", 0.8], ["box_small", 0.6], ["bottle_A_green", 0.4]]},
+	"water": {"banner": "banner_patternA_blue", "side": [["rubble_half", 0.5], ["barrel_small", 0.8], ["box_small", 0.6], ["@coral", 0.0]]},
 	"moon": {"banner": "banner_patternC_red", "side": [["box_small_decorated", 0.62], ["rubble_half", 0.5], ["sword_shield_broken", 0.6], ["barrel_small", 0.8]]},
 	"fungus": {"banner": "banner_patternA_green", "side": [["rubble_half", 0.55], ["box_small", 0.6], ["barrel_small", 0.8], ["bottle_B_brown", 0.4]]},
 	"yule": {"banner": "banner_patternA_red", "side": [["keg", 0.75], ["box_small_decorated", 0.62], ["candle_triple", 0.6], ["barrel_small", 0.8]]},
@@ -312,7 +317,7 @@ const KIT := {
 	"mine": {"banner": "", "side": [["box_small", 0.6], ["@ore", 0.0], ["barrel_small", 0.8], ["@ore", 0.0]]},
 	"library": {"banner": "", "side": [["@books", 0.0], ["candle_triple", 0.6], ["@books", 0.0], ["box_small_decorated", 0.62]]},
 	"foundry": {"banner": "", "side": [["@cogs", 0.0], ["barrel_small", 0.8], ["@cogs", 0.0], ["box_small", 0.6]]},
-	"abyss": {"banner": "", "side": [["@float", 0.0], ["rubble_half", 0.5], ["@star", 0.0], ["rubble_half", 0.55]]},
+	"abyss": {"banner": "", "side": [["@float", 0.0], ["rubble_half", 0.5], ["@star", 0.0], ["@pillar", 0.0]]},
 	"dial": {"banner": "", "side": [["@dial", 0.0], ["rubble_half", 0.5], ["@vase", 0.0], ["rubble_half", 0.55]]},
 }
 const KIT_Z := [-7.8, -4.4, 1.7, 4.4]
@@ -355,7 +360,15 @@ static func _dress_kit(room: Room, layout: Array, kind: String) -> void:
 			# the wall (that made pockets a skeleton couldn't reach, or get out of).
 			if not room.leaves_gap(Vector3(side * Room.HALF_W, 0, z), 0.7):
 				continue
-			if own:
+			if own and OWN_SCULPTS.has(str(pick[0])):
+				var sc: Array = OWN_SCULPTS[str(pick[0])]
+				var sn := _place(room, at)
+				sn.rotation.y = (PI * 0.5 if side < 0 else -PI * 0.5) + float(sc[2])   # (facing into the room)
+				if _sculpt(sn, str(sc[0]), float(sc[1])):
+					_no_shadow_all(sn)
+				elif Art.get_model("rubble_half"):
+					_no_shadow(Art.place_prop(Art.get_model("rubble_half"), sn, 0.5))
+			elif own:
 				var own_mesh := _own_mesh(str(pick[0]))
 				var own_node := _place(room, at)
 				if str(pick[0]) in ["@candles", "@bones"]:
@@ -366,6 +379,55 @@ static func _dress_kit(room: Room, layout: Array, kind: String) -> void:
 			else:
 				_no_shadow(Art.place_prop(scene, _place(room, at), pick[1]))
 			room._add_obstacle(Vector3(side * Room.HALF_W, 0, z), 0.7)
+
+
+## Jan 1 2027 (Higgsfield review item 13, the Drowned Vault and the Abyss looked bare): sculpted
+## pieces (art/original/props, made with Higgsfield from a painted design, then
+## tools/blender/signature/slim.py). "@" names of KIT drawn by a sculpt: [file, height, turn].
+const OWN_SCULPTS := {"@coral": ["vault_coral", 0.85, 0.0], "@pillar": ["abyss_pillar", 1.35, 0.0]}
+const SCULPT_DIR := "res://art/original/props/%s.glb"
+static var _sculpts := {}
+
+
+## Puts sculpt `name` on `n`, `height` tall, standing on the floor at `at`; false if missing.
+static func _sculpt(n: Node3D, name: String, height: float, at := Vector3.ZERO) -> bool:
+	var ps: PackedScene = _sculpts.get(name)
+	if ps == null:
+		var path := SCULPT_DIR % name
+		if not ResourceLoader.exists(path):
+			return false
+		ps = load(path)
+		_sculpts[name] = ps
+	var inner := ps.instantiate() as Node3D
+	var wrap := Node3D.new()
+	wrap.name = "Sculpt"
+	wrap.add_child(inner)
+	var box := AABB()
+	var first := true
+	for mi: MeshInstance3D in inner.find_children("*", "MeshInstance3D", true, false):
+		var t := Transform3D.IDENTITY
+		var up: Node = mi
+		while up != wrap and up != null:
+			t = (up as Node3D).transform * t
+			up = up.get_parent()
+		var b: AABB = t * mi.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	if first or box.size.y <= 0.0:
+		inner.free()
+		wrap.free()
+		return false
+	var k := height / box.size.y
+	wrap.scale = Vector3.ONE * k
+	var c := box.get_center()
+	wrap.position = at - Vector3(c.x, box.position.y, c.z) * k
+	n.add_child(wrap)
+	return true
+
+
+static func _no_shadow_all(n: Node3D) -> void:
+	for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The meshes behind the "@" names in KIT.
@@ -413,6 +475,8 @@ static func dress_gallery(room: Room, kind: String) -> void:
 		if big:
 			n.scale = Vector3.ONE * 0.6
 			_no_shadow(_mesh(n, big))
+		elif OWN_SCULPTS.has(str(pick[0])) and _sculpt(n, str(OWN_SCULPTS[str(pick[0])][0]), float(OWN_SCULPTS[str(pick[0])][1]) * 0.75):
+			_no_shadow_all(n)
 		elif str(pick[0]).begins_with("@"):
 			_no_shadow(_mesh(n, _own_mesh(str(pick[0]))))
 			if str(pick[0]) == "@candles":
@@ -2473,7 +2537,8 @@ static func _add_star_brazier(n: Node3D) -> void:
 			var a := TAU * k / 3.0
 			_rock(ring, Vector3(cos(a) * 0.75, 2.45 + 0.12 * k, sin(a) * 0.75), Vector3(0.16, 0.12, 0.14) * (1.0 + 0.25 * k), Basis(Vector3.UP, a), _drift_mat("stone", 0.08, 1.1, 0.35))
 		_baked["star_brazier_ring"] = _bake(ring)
-	_mesh(n, _baked["star_brazier"])
+	if not _sculpt(n, "abyss_brazier", 1.6, Vector3(0.45, 0, 0.45)):   # (Jan 1 2027: sculpted; its rocks and fire stay)
+		_mesh(n, _baked["star_brazier"])
 	var orbit := Node3D.new()
 	orbit.position = Vector3(0.45, 0, 0.45)
 	n.add_child(orbit)
