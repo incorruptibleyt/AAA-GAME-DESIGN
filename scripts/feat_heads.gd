@@ -84,7 +84,65 @@ static func make(what: String, id: String, y: float, hat: bool, style: Dictionar
 		if what == "moon_crown":
 			for c in h._spin.get_children():
 				c.set_meta("fx", true)
+	if SCULPTS.has(what):
+		h._sculpt(SCULPTS[what])
 	return h
+
+
+## Jan 1 2027 (Higgsfield review item 15): the Skull Helm (a lumpy ball) is a sculpt now (art/original/heads, made with Higgsfield from a painted design, then
+## tools/blender/signature/slim.py), each fitted to the width and the foot of the drawn head it
+## replaces, which stays as the fallback. (A Moon Crown sculpt was tried and dropped: it lost
+## the crescent.)
+const SCULPTS := {"skull_helm": "head_skull_helm"}
+const SCULPT_DIR := "res://art/original/heads/%s.glb"
+
+
+func _sculpt(file: String) -> void:
+	var path := SCULPT_DIR % file
+	if not ResourceLoader.exists(path):
+		return
+	var old := _box(self)
+	if old.size.x <= 0.0:
+		return
+	var inner := (load(path) as PackedScene).instantiate() as Node3D
+	var wrap := Node3D.new()
+	wrap.name = "Sculpt"
+	wrap.add_child(inner)
+	var box := _box(wrap)
+	if box.size.x <= 0.0:
+		wrap.free()
+		return
+	for c in get_children():
+		remove_child(c)
+		c.free()
+	_moon = null
+	_spin = Node3D.new()   # (nothing in it bobs now)
+	add_child(_spin)
+	var k := old.size.x / box.size.x
+	wrap.scale = Vector3.ONE * k
+	var c := box.get_center()
+	wrap.position = Vector3(old.get_center().x, old.position.y, old.get_center().z) - Vector3(c.x, box.position.y, c.z) * k
+	add_child(wrap)
+	for g: GeometryInstance3D in wrap.find_children("*", "GeometryInstance3D", true, false):
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## The box round every mesh under `root`, in `root`'s space.
+static func _box(root: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		var t := Transform3D.IDENTITY
+		var up: Node = mi
+		while up != root and up != null:
+			t = (up as Node3D).transform * t
+			up = up.get_parent()
+		var b: AABB = t * mi.mesh.get_aabb()
+		out = b if first else out.merge(b)
+		first = false
+	return out
 
 
 ## Merges `root`'s own MeshInstance3D children into one mesh, one surface per material, and

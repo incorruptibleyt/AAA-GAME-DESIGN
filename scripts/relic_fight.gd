@@ -90,11 +90,70 @@ static func _lined(n: Node) -> void:
 		m.material_overlay = line()
 
 
+## Jan 1 2027 (Higgsfield review item 15): the Guillotine's blade was the plainest relic; it is
+## a sculpt now (a Cracked Mirror sculpt was tried and dropped: paler than the old one) (art/original/relic_sculpts, made with Higgsfield
+## from a painted design, then tools/blender/signature/slim.py), baked into the old piece's box
+## (same width, same middle), so everything that moves them moves them the same way. The old
+## piece stays as the fallback. [file, turn about y, turn about x]
+const SCULPTS := {"RBlade": ["relic_guillotine", 0.0, -PI * 0.5]}
+static var _smeshes := {}
+
+
+static func sculpt_mesh(piece: String) -> Mesh:
+	if not SCULPTS.has(piece):
+		return null
+	if _smeshes.has(piece):
+		return _smeshes[piece]
+	_smeshes[piece] = null
+	var path := "res://art/original/relic_sculpts/%s.glb" % str(SCULPTS[piece][0])
+	var want := relic_mesh(piece)
+	if want == null or not ResourceLoader.exists(path):
+		return null
+	var root := (load(path) as PackedScene).instantiate() as Node3D
+	var turn := Basis(Vector3.UP, float(SCULPTS[piece][1])) * Basis(Vector3.RIGHT, float(SCULPTS[piece][2]))
+	var parts := []
+	var box := AABB()
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var t := Transform3D.IDENTITY
+		var up: Node = mi
+		while up != root and up != null:
+			t = (up as Node3D).transform * t
+			up = up.get_parent()
+		t = Transform3D(turn, Vector3.ZERO) * t
+		var b: AABB = t * mi.mesh.get_aabb()
+		box = b if parts.is_empty() else box.merge(b)
+		parts.append([mi.mesh, t])
+	if parts.is_empty():
+		root.free()
+		return null
+	var old := want.get_aabb()
+	# (fits inside the old piece's two big sides; its thin side doesn't count)
+	var thin := 0 if old.size.x < old.size.y and old.size.x < old.size.z else (1 if old.size.y < old.size.z else 2)
+	var k := INF
+	for ax in 3:
+		if ax != thin:
+			k = minf(k, old.size[ax] / maxf(box.size[ax], 0.001))
+	var fit := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * k), old.get_center() - box.get_center() * k)
+	var am := ArrayMesh.new()
+	for pm: Array in parts:
+		var m: Mesh = pm[0]
+		for si in m.get_surface_count():
+			var st := SurfaceTool.new()
+			st.append_from(m, si, fit * (pm[1] as Transform3D))
+			st.commit(am)
+			am.surface_set_material(am.get_surface_count() - 1, m.surface_get_material(si))
+	root.free()
+	_smeshes[piece] = am
+	return am
+
+
 ## One sculpt under `under` (the relic screen and the tavern's stand use this as well).
 static func part(piece: String, size: float, under: Node3D, at := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = relic_mesh(piece)
-	mi.material_override = relic_skin()
+	var own := sculpt_mesh(piece)
+	mi.mesh = own if own else relic_mesh(piece)
+	if own == null:
+		mi.material_override = relic_skin()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.scale = Vector3.ONE * size
 	mi.position = at

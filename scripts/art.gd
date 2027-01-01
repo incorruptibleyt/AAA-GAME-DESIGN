@@ -31,7 +31,7 @@ const ALIASES := {
 ## name since build 964: every Treasure Room's chest stood there white and unpainted.)
 const SCULPT_DIRS := ["res://art/original/foes", "res://art/original/king", "res://art/original/heroes", "res://art/original/tavern",
 	"res://art/original/lantern", "res://art/original/armor", "res://art/original/forms", "res://art/original/relics",
-	"res://art/kaykit/boss_moves", "res://art/original/arenas", "res://art/original/forged", "res://art/original/props"]   # (Dec 31: boss_moves/mage.glb took the Mage hero's name from build 992 and he lost his body)
+	"res://art/kaykit/boss_moves", "res://art/original/arenas", "res://art/original/forged", "res://art/original/props", "res://art/original/heads", "res://art/original/relic_sculpts"]   # (Dec 31: boss_moves/mage.glb took the Mage hero's name from build 992 and he lost his body)
 
 static var _index := {}       # lower-case file name (no extension) -> res path
 static var _scanned := false
