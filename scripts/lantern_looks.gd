@@ -237,6 +237,13 @@ const SIGNATURE := {
 		"rogue": ["jade_banner", Vector3(0.3, 1.0, -0.6), Vector3(0, 180, 0), 2.3],
 		"warden": ["jade_staff", Vector3(-0.45, 0.9, -0.6), Vector3(0, 180, 18), 1.8],
 	},
+	"hunt_master": {   # (the cape and bow hang on the back, so these are held, worn at the hip or on a shoulder)
+		"knight": ["hunt_shield", Vector3(0.0, 0.0, 0.26), Vector3(0, 0, 0), 0.95, "shield"],
+		"barbarian": ["hunt_horn", Vector3(-0.6, -0.3, 0.25), Vector3(0, 60, -20), 0.85],
+		"mage": ["hunt_totem", Vector3(0.0, 0.2, 0.05), Vector3(0, 0, -90), 1.25, "handslot.l"],
+		"rogue": ["hunt_falcon", Vector3(0.05, 0.12, 0.7), Vector3(0, 0, 0), 0.85],
+		"warden": ["hunt_spear", Vector3(-0.6, 0.9, -0.4), Vector3(0, 0, 15), 2.4],
+	},
 }
 const SIG_DIR := "res://art/original/lantern/sig/%s.glb"
 
