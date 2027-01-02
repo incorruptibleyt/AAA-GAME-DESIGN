@@ -1141,6 +1141,18 @@ static func _near(out: Array, c: Vector2i, chars: String) -> bool:
 static func long_piece(room: Room, top: Vector3) -> void:
 	var at := top + Vector3(0, 0, Room.CELL * 0.5)
 	var kind := str(Floors.current().get("props", ""))
+	# Jan 2 2027 (fix 7 of the build 1002 review, "floor 5 is the same coffin six times"): in the
+	# Tomb the painted coffin takes turns with two sculpts, the Pharaoh's stepped burial altar
+	# and a toppled giant statue, picked by where each stands so a row never repeats.
+	if kind == "sand":
+		var turn := int(roundf(at.z / Room.CELL) + roundf(at.x / Room.CELL) * 2.0)
+		var pick: int = posmod(turn, LONG_SAND.size())
+		if pick > 0:
+			var sn := P._place(room, at, false)
+			sn.rotation.y = float(LONG_SAND[pick][2]) + (PI if at.x > 0.0 else 0.0)
+			if P._sculpt(sn, str(LONG_SAND[pick][0]), float(LONG_SAND[pick][1])):
+				return
+			sn.queue_free()
 	var key := "long_" + kind
 	if not P._baked.has(key):
 		var parts := []
@@ -1155,6 +1167,10 @@ static func long_piece(room: Room, top: Vector3) -> void:
 	if kind == "library" or kind == "bone" or kind == "moon":
 		var tc: Color = Floors.current().get("torch", Color(1.0, 0.7, 0.35))
 		P._glow_pool(n, 2.6, Color(tc.r, tc.g * 0.85, tc.b * 0.6, 0.16))
+
+
+## The Tomb's long pieces in turn: [sculpt, height, turn]; 0 is the drawn painted coffin.
+const LONG_SAND := [["", 0.0, 0.0], ["tomb_altar", 1.05, PI / 2], ["fallen_pharaoh", 0.85, PI / 2]]
 
 
 ## The Bone Crypt's sarcophagus: a black stone chest on a step, its lid carved with a

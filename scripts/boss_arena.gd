@@ -207,6 +207,8 @@ static func lay(room: Room) -> void:
 		room._add_obstacle(corner, 0.8 + Vector2(1.25, 1.25).length())
 	if _own_place:
 		_carving(room)
+	# Jan 2 2027 (fix 7 of the 1002 review): the arena's own shape on the floor (arena_zone.gd).
+	ArenaZone.lay_for(room, now)
 
 
 ## What glows in the arena's pieces, brighter and dimmer like coals.
@@ -365,4 +367,5 @@ static func warm(holder: Node3D, at: Vector3) -> void:
 		mi.material_override = mats[i]
 		mi.position = at + Vector3(0.3 * i, 0.2, 0)
 		holder.add_child(mi)
+	ArenaZone.warm(holder, at + Vector3(0, 0, 0.6))
 	now = was

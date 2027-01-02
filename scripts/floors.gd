@@ -132,12 +132,15 @@ const THEMES := [
 	# inlay with a winged sun in the middle, sand pouring in through cracks in the walls and
 	# drifting in rippled dunes along them, painted coffins standing guard, obelisks, lotus
 	# columns and jars. Warm sun through the cracks, cool turquoise in the shadows.
-	{"name": "Sandfall Tomb", "wisp": Color(0.62, 0.95, 1.0), "floor": Color(1.0, 1.0, 1.0),
-		"grout": Color(0.06, 0.04, 0.03), "grime": Color(0.5, 0.4, 0.28), "grime_amount": 0.8,
+	# Jan 2 2027 (fix 7 of the 1002 review, "six of the ten floors are warm brown"): the tomb's
+	# stone is cool blue-green limestone under the warm torches, so it reads apart from the
+	# Bone Crypt and the Catacomb, and pale skeletons stand out on it.
+	{"name": "Sandfall Tomb", "wisp": Color(0.62, 0.95, 1.0), "floor": Color(0.56, 0.74, 0.8),
+		"grout": Color(0.02, 0.05, 0.06), "grime": Color(0.2, 0.36, 0.38), "grime_amount": 0.8,
 		"patch_tint": Color(0.95, 0.9, 0.85), "patch_rough": 0.7,
 		"wall": Color(0.3, 0.21, 0.13), "trim": Color(0.42, 0.3, 0.18),
-		"ambient": Color(0.2, 0.21, 0.27), "fog": Color(0.07, 0.045, 0.03), "background": Color(0.035, 0.022, 0.014),
-		"moon": Color(0.92, 0.86, 0.76), "torch": Color(1.0, 0.62, 0.32), "torch_energy": 1.3, "pool": 0.55,
+		"ambient": Color(0.18, 0.24, 0.3), "fog": Color(0.03, 0.06, 0.07), "background": Color(0.012, 0.03, 0.035),
+		"moon": Color(0.8, 0.92, 0.95), "torch": Color(1.0, 0.7, 0.4), "torch_energy": 1.2, "pool": 0.55,
 		# Grains of sand drifting in the light: small and pale, never the shape of a shot.
 		"motes": [Color(1.0, 0.86, 0.6, 0.4), Color(0.92, 0.72, 0.48, 0.2)], "motes_fall": false, "motes_size": 0.4,
 		"pebble": Color(0.9, 0.68, 0.45),   # the colour of loose stones on the floor (props.gd)
@@ -160,12 +163,13 @@ const THEMES := [
 	# (v439, 12-critic review fix 10: "purple on purple", the Crystal Tyrant and the violet
 	# skeletons sank into the room: a warmer floor and a warm lamp-coloured key light now, so
 	# violet things stand out against sandy rock)
-	{"name": "Amethyst Mine", "wisp": Color(0.72, 0.9, 1.0), "floor": Color(1.08, 1.0, 0.9),
+	# Jan 2 2027 (fix 7): cold violet rock lit by the crystals' light, no longer a brown cave.
+	{"name": "Amethyst Mine", "wisp": Color(0.72, 0.9, 1.0), "floor": Color(0.66, 0.62, 0.86),
 		"grout": Color(0.04, 0.035, 0.05), "grime": Color(0.3, 0.29, 0.29), "grime_amount": 0.7,
 		"patch_tint": Color(0.98, 0.92, 0.84), "patch_rough": 0.8, "spores": Color(0.5, 0.42, 1.0, 1.0),   # (the amethyst glow, room.gd; round-2 fix 4: bluer, away from danger pink)
 		"wall": Color(0.16, 0.14, 0.18), "trim": Color(0.26, 0.17, 0.1),
-		"ambient": Color(0.2, 0.21, 0.27), "fog": Color(0.04, 0.035, 0.06), "background": Color(0.016, 0.012, 0.03),
-		"moon": Color(0.82, 0.84, 1.0), "torch": Color(1.0, 0.64, 0.34), "torch_energy": 1.5, "pool": 0.6,
+		"ambient": Color(0.3, 0.27, 0.44), "fog": Color(0.05, 0.035, 0.09), "background": Color(0.02, 0.012, 0.045),
+		"moon": Color(0.78, 0.76, 1.0), "torch": Color(0.74, 0.62, 1.0), "torch_energy": 1.75, "pool": 0.6,
 		# Dust sifting down from the roof, and a few violet glints.
 		"motes": [Color(0.85, 0.8, 0.9, 0.45), Color(0.62, 0.58, 1.0, 0.35)], "motes_fall": true, "motes_size": 0.4,
 		"pebble": Color(0.62, 0.58, 0.66), "guests": "z",   # v272: its own Geode Guards (were "dr"); fix 4c: no borrowed Drowned
@@ -205,12 +209,14 @@ const THEMES := [
 	# glow under long grates, a great brass gear turning in the floor, walls of iron plate run
 	# with copper pipes and gauges, boilers with their fire doors open, gears turning on the
 	# walls, pistons pumping and iron pillars with turning brass collars.
-	{"name": "Clockwork Foundry", "wisp": Color(1.0, 0.82, 0.55), "floor": Color(1.0, 1.0, 1.0),
-		"grout": Color(0.03, 0.03, 0.035), "grime": Color(0.3, 0.15, 0.08), "grime_amount": 0.75,
+	# Jan 2 2027 (fix 7): green-blue steel and copper gone green, with the furnaces' orange
+	# kept for the glow and the warnings, not the whole floor.
+	{"name": "Clockwork Foundry", "wisp": Color(1.0, 0.82, 0.55), "floor": Color(0.66, 0.84, 0.86),
+		"grout": Color(0.02, 0.035, 0.035), "grime": Color(0.12, 0.26, 0.24), "grime_amount": 0.75,
 		"patch_tint": Color(0.9, 0.9, 0.95), "patch_rough": 0.4, "spores": Color(1.0, 0.42, 0.1, 1.0),   # (the furnaces' glow, room.gd)
 		"wall": Color(0.14, 0.15, 0.17), "trim": Color(0.36, 0.27, 0.12),
-		"ambient": Color(0.22, 0.22, 0.27), "fog": Color(0.05, 0.04, 0.035), "background": Color(0.02, 0.018, 0.016),
-		"moon": Color(0.85, 0.88, 0.95), "torch": Color(1.0, 0.6, 0.3), "torch_energy": 1.4, "pool": 0.55,
+		"ambient": Color(0.2, 0.26, 0.3), "fog": Color(0.03, 0.05, 0.05), "background": Color(0.01, 0.022, 0.024),
+		"moon": Color(0.8, 0.92, 0.95), "torch": Color(1.0, 0.66, 0.38), "torch_energy": 1.2, "pool": 0.55,
 		# Sparks drifting up from the furnaces, and wisps of steam.
 		"motes": [Color(1.0, 0.65, 0.3, 0.6), Color(0.85, 0.88, 0.92, 0.3)], "motes_fall": false, "motes_size": 0.4,
 		# Version 270 (hard review fix 3): its own Clockwork Skeletons beside its Cinder

@@ -163,10 +163,15 @@ static func dress(room: Room, layout: Array) -> void:
 				n.rotation.y = -PI / 2
 				_mesh(n, _wreath())
 			"sand":
-				# A painted coffin standing guard either side of the door.
+				# A painted coffin standing guard on one side of the door, a heap of jars on the
+				# other (Jan 2 2027, fix 7 of the build 1002 review: "the same coffin six times").
 				var n := _place(room, Vector3(x * 0.75, 0, -Room.HALF_L + 0.05), false)
 				n.rotation.y = -PI / 2
-				_mesh(n, _sarcophagus())
+				if x < 0.0:
+					_mesh(n, _sarcophagus())
+				else:
+					n.rotation.y = PI * 0.75
+					_mesh(n, _jars())
 				room._add_obstacle(Vector3(x * 0.75, 0, -Room.HALF_L), 0.5)
 			"mine":
 				# Old tunnels, boarded up, a lantern hung on each frame.
@@ -586,6 +591,8 @@ static func _middle(room: Room, layout: Array, kind: String) -> void:
 			spots.push_front(t)
 			break
 	var placed: Array[Vector3] = []
+	if CENTRES.has(kind) and not (kind == "sand" and str(layout).contains("S")):   # (the Tomb's coffin rows have their own)
+		_centres(room, spots, placed, kind, rng)
 	for p in spots:
 		if placed.size() >= MIDDLE_PIECES * Room.zones.size():
 			break
@@ -600,6 +607,50 @@ static func _middle(room: Room, layout: Array, kind: String) -> void:
 			placed.append(p)
 	if OS.has_feature("editor") or "autoplay" in OS.get_cmdline_user_args():
 		print("[props] middle pieces %d of %d spots" % [placed.size(), spots.size()])
+
+
+## Jan 2 2027 (fix 7 of the build 1002 review, "floor 5 is the same coffin six times, floor 7 is
+## dark and bare"): one big sculpted centrepiece in the far half of each part of the room, a spot
+## off the fighting lane: a toppled giant pharaoh statue in the Sandfall Tomb, an old mine
+## hoist with a bucket of amethyst in the Amethyst Mine. [sculpt, height, how wide it blocks].
+const CENTRES := {"sand": ["fallen_pharaoh", 0.95, 1.05], "mine": ["mine_hoist", 2.4, 1.0]}
+
+
+static func _centres(room: Room, spots: Array[Vector3], placed: Array[Vector3], kind: String, rng: RandomNumberGenerator) -> void:
+	var c: Array = CENTRES[kind]
+	for zm: float in Room.zones:
+		var best := -1
+		var best_d := 1e9
+		for i in spots.size():
+			var p: Vector3 = spots[i]
+			if p.z > zm + 2.0 or absf(p.x) > Room.HALF_W - 1.4:
+				continue
+			var d := Vector2(absf(p.x) - 2.6, p.z - (zm - 2.8)).length()
+			if d < best_d:
+				best_d = d
+				best = i
+		if best < 0:
+			continue
+		var at: Vector3 = spots[best]
+		spots.remove_at(best)
+		var n := _place(room, at, false)
+		n.rotation.y = (PI * 0.25 if at.x < 0.0 else -PI * 0.25) + rng.randf_range(-0.2, 0.2)
+		if not _sculpt(n, str(c[0]), float(c[1])):
+			n.queue_free()
+			continue
+		if kind == "mine":
+			# the bucket of amethyst lights the floor round it
+			_glow_pool(n, 3.2, Color(0.52, 0.45, 1.0, 0.28))
+			if Game.graphics_level > 0:
+				var l := OmniLight3D.new()
+				l.light_color = Color(0.66, 0.5, 1.0)
+				l.light_energy = 1.6
+				l.omni_range = 4.5
+				l.shadow_enabled = false
+				l.position = Vector3(0, 1.4, 0)
+				n.add_child(l)
+		room._add_obstacle(at, float(c[2]))
+		placed.append(at)
 
 
 static func _middle_piece(room: Room, p: Vector3, kind: String, rng: RandomNumberGenerator) -> bool:
