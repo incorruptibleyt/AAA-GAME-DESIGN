@@ -51,3 +51,28 @@ where it was still at full strength and looped with a 3 s crossfade of its end i
 | bc_boss_A.ogg | The Star Eater (Starfall Abyss): crystal glass, celesta, French horns, choir, deep booms |
 
 bc_boss.ogg stays for any boss without its own.
+
+## Jan 2027 (fix 4 of the Jan 1 review): the floors, the title and the tavern (Higgsfield)
+
+Made on Higgsfield with ElevenLabs Music v2.5 (instrumental, 90 s each), for this game, in each
+floor's own instruments. Higgsfield's terms give us the use of what we make there. Each floor
+track was split with Demucs (htdemucs, MIT licence) into its drums and the rest: bc_<floor>.ogg is
+the rest (the calm layer) and bc_<floor>_fight.ogg the drums (the fight layer). Each was looped
+where its end sounds most like its start (tools/audio/higgsfield/floor_loop.py).
+
+| File | Place | Instruments |
+|---|---|---|
+| bc_crypt | Bone Crypt | pipe organ, music box, plucked cello, hummed choir, drum kit |
+| bc_ice | Frozen Ossuary | celesta, glass harmonica, icy strings, choir, brushed kit |
+| bc_ember | Ember Catacomb | marimba, brass, low strings, toms, taiko |
+| bc_drowned | Drowned Vault | vibraphone, glassy bells, choir, deep strings, rolling kit |
+| bc_grotto | Glowcap Grotto | kalimba, ocarina, plucked strings, wood blocks, hand drums |
+| bc_tomb | Sandfall Tomb | shehnai, oboe, strings, harp, darbuka, tambourine |
+| bc_mine | Amethyst Mine | harmonica, banjo, guitar, tuba, xylophone, pick clinks |
+| bc_library | Whispering Library | harpsichord, flute, harp, cello, ticking clock, drums |
+| bc_foundry | Clockwork Foundry | clavinet, muted trumpet, trombone, bells, anvils, steam |
+| bc_abyss | Starfall Abyss | crystal glass, celesta, pad, pan flute, French horn, heavy kit |
+| bc_title | Title screen | orchestra, pipe organ, choir, brass, war drums, music box |
+| bc_tavern | The Bone Tavern | fiddle, tin whistle, accordion, nylon guitar, upright bass, bodhran |
+
+bc_moon, bc_frost, bc_lantern (the event halls) are still the earlier tracks below.

@@ -134,6 +134,10 @@ var _target: Actor
 var _retarget := 0.0
 var _invulnerable := 0.0
 var _moving := false
+## Fix 4 of the Jan 1 2027 review ("no footsteps"): metres walked since the last step.
+var _step_left := 0.0
+## Metres between footsteps at walking speed (about three steps a second at 5.2 m/s).
+const STRIDE := 1.7
 
 ## Version 233 (whole-game review, fix 2: the heroes fought the same way). The Knight fights
 ## up close. A skeleton within sword reach (melee_reach) is cut by a SWING: one wide arc in
@@ -3027,6 +3031,8 @@ func _process(delta: float) -> void:
 	if _moving:
 		move_by((_ice_vel if on_ice else want) * delta, delta)
 		face(move, 18.0, delta)
+		if playing and not on_ice:
+			_footsteps(want.length() * delta)
 		# The reload keeps counting while you move (it used to wait), and firing resumes
 		# shortly after you stop.
 		_shot_timer = maxf(_shot_timer - delta, 0.12)
@@ -4622,3 +4628,12 @@ func _may_be_hidden(at: Vector3, ahead: Vector3, eye: Vector3) -> bool:
 			if box.intersects_segment(p, eye) != null:
 				return true
 	return false
+
+
+## A quiet footstep every stride while the hero walks (not while sliding on ice or dashing):
+## one of the ten recorded steps, a little higher or lower each time so they never repeat.
+func _footsteps(metres: float) -> void:
+	_step_left -= metres
+	if _step_left <= 0.0:
+		_step_left = STRIDE * randf_range(0.92, 1.08)
+		Sfx.play("step", 0.22, randf_range(0.9, 1.1))

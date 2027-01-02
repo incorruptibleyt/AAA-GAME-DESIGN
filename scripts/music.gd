@@ -1,10 +1,15 @@
 class_name Music
 extends Node
-## Background music: the game's own soundtrack, one Bone Chain tune played as a spooky music
-## box in a different way for each crypt (made by tools/music/score.py, credits in
-## audio/music/CREDITS.md). Every track loops. Each crypt track has an in-sync fight layer
-## (low strings, cello rhythm, war drums) that swells in while enemies are alive and fades
-## out once the room is clear. Changing track cross-fades.
+## Background music. Every track loops. Each floor track has an in-sync fight layer that
+## swells in while enemies are alive and fades out once the room is clear. Changing track
+## cross-fades.
+##
+## Fix 4 of the Jan 1 2027 review: the ten floors, the title and the tavern are now tracks made
+## for each on Higgsfield (ElevenLabs Music) in the floor's own instruments (the comments below
+## name them). A floor's calm layer is its track without the drums and its fight layer is the
+## drums alone, split apart and cut at the same samples (tools/audio/higgsfield/floor_loop.py),
+## so the beat joins the tune in time. The event halls (Blood Moon, Frostfall, Lantern Night)
+## keep the earlier music-box tracks (tools/music/score.py). Credits in audio/music/CREDITS.md.
 
 ## Fix 1 of the Dec 16 list (cheap phones): the tracks are files, read when a track starts
 ## and let go once another has taken over (all 28 were held in memory from the first frame,

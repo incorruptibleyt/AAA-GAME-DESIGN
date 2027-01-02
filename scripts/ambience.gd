@@ -27,6 +27,9 @@ const FADE := 1.2            # seconds to fade between floors, in and out
 ## The loops sit about 10 dB under the music. Phone speakers barely play anything below
 ## 150 Hz, so each loop also has some sound higher up.
 const VOLUME_DB := -19.0
+## The recorded beds (fix 4, Jan 2027) are all made to one loudness, set here to sit at
+## about the same place under the music as the code-made ones did.
+const REC_DB := -21.0
 ## The bed of each theme, then its one-off sound and how often that comes (seconds).
 const EVERY := [Vector2(3.0, 8.0), Vector2(4.0, 9.0), Vector2(1.2, 3.5), Vector2(2.0, 5.5), Vector2(3.5, 8.0), Vector2(2.5, 5.0), Vector2(5.0, 11.0), Vector2(3.0, 7.0), Vector2(4.0, 9.0), Vector2(4.0, 10.0), Vector2(3.5, 8.0), Vector2(4.0, 9.0), Vector2(4.0, 9.0), Vector2(2.0, 5.0)]
 
@@ -83,7 +86,8 @@ func _process(delta: float) -> void:
 				_player.play(randf() * LOOP_SECONDS * 0.9)
 	else:
 		_level = move_toward(_level, 1.0 if _theme >= 0 else 0.0, delta / FADE)
-	_player.volume_db = VOLUME_DB + linear_to_db(maxf(_level, 0.0001)) + 12.0 * gust
+	var base := REC_DB if _player.stream is AudioStreamOggVorbis else VOLUME_DB
+	_player.volume_db = base + linear_to_db(maxf(_level, 0.0001)) + 12.0 * gust
 	# Now and then a drip, a tick of ice, a popping ember or a bubble, but only while fighting.
 	if (Game.state == Game.State.PLAYING or _theme == TAVERN) and _theme >= 0 and _level > 0.5:
 		_next_one -= delta
@@ -129,6 +133,17 @@ func _build_all() -> void:
 	_ones[Floors.LANTERN] = _one(1.7, _far_firework)
 	_beds[TAVERN] = _loop(_tavern_bed)
 	_ones[TAVERN] = _one(0.35, _pop)
+	# Fix 4 of the Jan 1 2027 review: each room's bed is now a real recording where there is
+	# one (audio/ambience/amb_<theme>.ogg, made on Higgsfield, tools/audio/higgsfield/
+	# room_tone.py); the code-made bed above stays for any theme without one. The drips,
+	# ticks and pops on top are still the code-made ones.
+	for i in _beds.size():
+		var path := "res://audio/ambience/amb_%d.ogg" % i
+		if ResourceLoader.exists(path):
+			var rec := load(path) as AudioStreamOggVorbis
+			if rec:
+				rec.loop = true
+				_beds[i] = rec
 
 
 ## A seamless loop: makes a little more than LOOP_SECONDS and fades the extra into the start.

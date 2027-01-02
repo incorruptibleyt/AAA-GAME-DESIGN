@@ -22,7 +22,7 @@ static var enabled := true
 ## Most copies of one sound allowed to start in a single frame. A big crowd dying at once
 ## used to start ten copies of "die" and cut off every other sound in the 10-player pool.
 const PER_FRAME := {"hit": 2, "shoot": 2, "die": 3, "voice": 1, "cracker": 2, "clack": 1,
-		"shoot_rogue": 2, "shoot_knight": 2, "shoot_barbarian": 2, "shoot_mage": 2}
+		"shoot_rogue": 2, "shoot_knight": 2, "shoot_barbarian": 2, "shoot_mage": 2, "step": 1}
 static var _frame := -1
 static var _started := {}
 
@@ -240,7 +240,10 @@ func _load_samples() -> void:
 			# Build 989: each boss says one of two lines as its card comes up (game.gd _boss_intro).
 			"taunt_king", "taunt_lich", "taunt_colossus", "taunt_spore", "taunt_pharaoh", "taunt_tide", "taunt_tyrant",
 			"taunt_archivist", "taunt_forge", "taunt_star", "taunt_dragon", "taunt_glutton", "taunt_krampus", "taunt_queen",
-			"roar_king", "roar_lich", "roar_colossus", "roar_tide", "roar_spore", "roar_queen", "roar_krampus", "roar_star", "roar_pharaoh", "roar_tyrant", "roar_archivist", "roar_forge"]:
+			"roar_king", "roar_lich", "roar_colossus", "roar_tide", "roar_spore", "roar_queen", "roar_krampus", "roar_star", "roar_pharaoh", "roar_tyrant", "roar_archivist", "roar_forge",
+			# Fix 4 of the Jan 1 2027 review: the hero's footsteps (Hero._footsteps; tools/audio/
+			# higgsfield/room_tone.py), six walking and four running steps on stone.
+			"step"]:
 		var found := []
 		for i in 10:
 			var path := "res://audio/sfx/%s_%d.ogg" % [sound, i]
