@@ -255,6 +255,67 @@ func _with_you_rim(inner: Material) -> Material:
 	return _you_rimmed[inner]
 
 
+## Jan 2 2027 (fix 8 of the build 1002 review, "the hero still gets lost under boss effects":
+## the Mage under the Lich's stars, the Rogue under the Forgemaster's gear marks; Jesse's pick,
+## no outline): in a run the hero's own colours are drawn once more, half see-through, after
+## the boss's clouds, sparks and floor marks (render priority ON_TOP_PRIORITY, under the warm
+## edge at 20), so the hero shows through them. Over the hero alone it lands on the same
+## colours in the same light and changes nothing. Depth-tested: a wall or a boss in front
+## still hides the hero, where the see-through figure takes over.
+const ON_TOP_ALPHA := 0.55
+const ON_TOP_PRIORITY := 19
+static var _on_top_shader: Shader
+
+## Puts the pass after each of `m`'s own materials once (a copy, marked, so a material swapped in
+## later by a dye or an outfit gets its own), and shows it or not (its strength, 0 = hidden).
+func _on_top(m: MeshInstance3D, show: bool) -> void:
+	if m.mesh == null or m.material_override != null:
+		return
+	for i in m.mesh.get_surface_count():
+		var cur := m.get_active_material(i)
+		var base := cur as BaseMaterial3D
+		if base == null:
+			continue
+		var top: ShaderMaterial = base.next_pass as ShaderMaterial if base.has_meta("on_top") else null
+		if top == null:
+			if base.next_pass != null or base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				continue   # (a glass or glowing piece, or one that draws more already)
+			var own := base.duplicate() as BaseMaterial3D
+			top = _on_top_material(base.albedo_texture, Color(base.albedo_color, 1.0))
+			own.next_pass = top
+			own.set_meta("on_top", true)
+			m.set_surface_override_material(i, own)
+		top.set_shader_parameter("k", ON_TOP_ALPHA if show else 0.0)
+
+
+static func _on_top_material(tex: Texture2D, tint: Color) -> ShaderMaterial:
+	if _on_top_shader == null:
+		_on_top_shader = Shader.new()
+		_on_top_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float has_tex = 0.0;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float k = 0.55;
+void fragment() {
+	vec3 own = has_tex > 0.5 ? texture(tex, UV).rgb : vec3(1.0);
+	ALBEDO = own * tint.rgb;
+	ROUGHNESS = 0.85;
+	SPECULAR = 0.2;
+	ALPHA = k;
+}
+"""
+	var top := ShaderMaterial.new()
+	top.shader = _on_top_shader
+	top.render_priority = ON_TOP_PRIORITY
+	if tex != null:
+		top.set_shader_parameter("tex", tex)
+		top.set_shader_parameter("has_tex", 1.0)
+	top.set_shader_parameter("tint", tint)
+	return top
+
+
 static var _foe_rim: ShaderMaterial
 static var _foe_rimmed := {}
 const FOE_RIM := Color(0.78, 0.86, 1.0, 0.55)
@@ -272,17 +333,25 @@ static var _foe_rim_dark := false
 const BUSY_PLACES := ["Sandfall Tomb", "Glowcap Grotto", "Amethyst Mine", "Bone Crypt", "Frozen Ossuary"]
 static var _foe_rim_busy := false
 
+## Jan 2 2027 (fix 8 of the build 1002 review, "white skeletons still vanish on the ice and
+## sand floors"): on the pale floors the bone light on the edge only whitened a pale body on a
+## pale floor. There the ink edge is wider and fully dark and the light inside it is left out.
+const PALE_PLACES := ["Sandfall Tomb", "Frozen Ossuary", "Frostfall Hall"]
+const FOE_INK_PALE := Vector3(0.36, 0.6, 1.0)
+static var _foe_rim_pale := false
+
 static func foe_rim_place(place: String) -> void:
 	_foe_rim_dark = place in DARK_PLACES
 	_foe_rim_busy = place in BUSY_PLACES
+	_foe_rim_pale = place in PALE_PLACES
 	_foe_rim_apply()
 
 
 static func _foe_rim_apply() -> void:
 	if _foe_rim != null:
-		_foe_rim.set_shader_parameter("rim", Color(FOE_RIM, 0.85 if _foe_rim_dark else FOE_RIM.a))
+		_foe_rim.set_shader_parameter("rim", Color(FOE_RIM, 0.0 if _foe_rim_pale else (0.85 if _foe_rim_dark else FOE_RIM.a)))
 		_foe_rim.set_shader_parameter("power", 2.2 if _foe_rim_dark else FOE_RIM_POWER)
-		var ink := FOE_INK_BUSY if _foe_rim_busy else FOE_INK_EDGE
+		var ink := FOE_INK_PALE if _foe_rim_pale else (FOE_INK_BUSY if _foe_rim_busy else FOE_INK_EDGE)
 		_foe_rim.set_shader_parameter("ink", Color(FOE_INK, ink.z))
 		_foe_rim.set_shader_parameter("ink_from", ink.x)
 		_foe_rim.set_shader_parameter("ink_to", ink.y)
@@ -1648,6 +1717,8 @@ func _set_flash(on: bool) -> void:
 			var seen_m: Material = _with_xray(lined, _mesh_look(m)) if _xr else seen
 			var held: Material = arm if str(m.name).contains("Shield") else arm_dark
 			m.material_overlay = (held if m.has_meta("big") else seen_m) if _outline_set.has(m) else plain
+			if team_line and xray and Game.graphics_level >= 1:
+				_on_top(m, not on and not _dead and not _blink_off)
 	for m in _marked:
 		if is_instance_valid(m):
 			m.material_overlay = _xray_mark if _xr else null
