@@ -57,3 +57,8 @@ Made with Higgsfield's Mirelo SFX model (text to sound), owned by the game. Fini
   ElevenLabs v4 preset voices, made through Higgsfield on Dec 31 2026. Lines and voices:
   `tools/audio/higgsfield/voices.py`; trimming, levelling and the bosses' darker voice:
   `tools/audio/higgsfield/voices_finish.sh`.
+- Jan 2 2027 (the rest of fix 4 of the Jan 1 review): `door_0`, `door_1` and `coin_0` softened so
+  they stay under full volume (no crackle); the generic `roar_0` and `roar_2` are the old roar's
+  body (saturated) under a new Mirelo roar, high-passed at 150 Hz (`tools/audio/higgsfield/layer.py`),
+  so a phone speaker plays them; new takes `click_3`-`click_5`, `upgrade_1`, `upgrade_2`,
+  `shimmer_1`, `shimmer_2` from Mirelo text-to-sfx 2 through Higgsfield.

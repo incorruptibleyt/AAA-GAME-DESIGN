@@ -18,9 +18,11 @@ import os, sys
 T = int(sys.argv[1]); OUT_ = sys.argv[2]; HERO = sys.argv[3]; SHOTS = len(sys.argv) > 4
 sys.argv = sys.argv[:1]
 from jade import *     # (which brings in lion's LBODY and everything it uses)
+if OUT_ == 'hunter':
+    from master import *   # (the Hunt Master's QB, its leather, moss, fur and leaf paints)
 
-BASE = LBODY if OUT_ == 'lion' else JBODY
-NAME = 'LBody' if OUT_ == 'lion' else 'JBody'
+BASE = {'lion': LBODY, 'jade': JBODY}.get(OUT_) or QB
+NAME = {'lion': 'LBody', 'jade': 'JBody'}.get(OUT_, 'QBody')
 
 
 def keep(lst, drop):
@@ -163,10 +165,54 @@ def jade_(h):
     return L
 
 
-BODY = lion(HERO) if OUT_ == 'lion' else jade_(HERO)
+def leaf_wing(pts, w, st, seed, wt):
+    return P_(leaflet(lk(pts, w, .022, st, seed, True, (0, .6, 1)), 'FFF2B0', 0., 6, 1.5, .009), wt)
+
+
+def hunter(h):
+    """Hunt Master (Jan 2 2027, the rest of fix 5): knight = leather pauldrons with a stag's tines, barbarian = a great
+    wolf pelt over the shoulders, mage = a long moss robe hemmed in gold leaves, rogue = three great autumn leaves
+    spread on the back, warden = a fur capelet over a moss coat to the knee."""
+    L = list(BASE)
+    if h == 'knight':
+        for i, (dz, dx, s) in enumerate([(0., .02, 1.22), (-.065, .08, 1.30), (-.13, .13, 1.38)]):
+            c = (.300 + dx, 0., 1.075 + dz)
+            def f(p, c=c, s=s):
+                q = mir(p); d = ell(q, c, (.160 * s, .165 * s, .100)); d = S(d, ell(q, (c[0], c[1], c[2] - .035), (.145 * s, .150 * s, .085)), .01)
+                return np.maximum(d, -(q[:, 0] - .19))
+            def col(p, N, A, cv, c=c):
+                k, g = LEH(p, N, A, cv); q = mir(p)
+                k = mix(k, rgb('F4BE48'), sm(.010, .004, np.abs(q[:, 2] - c[2] + .045) - .008))   # a gold band round each lame
+                return mix(k, rgb('2E5E30'), .5 * sm(.02, .0, q[:, 2] - c[2] - .05)), g
+            L.append(Part(f, col, shoulder, 0., (0, 0, 1.0), (.66, .30, .18)))
+        for sx in (1, -1):   # a stag's tines rising off each pauldron
+            for a_, b_ in (((.40, .02, 1.12), (.50, .06, 1.42)), ((.45, .03, 1.26), (.60, .02, 1.36))):
+                A_, B_ = (sx * a_[0], a_[1], a_[2]), (sx * b_[0], b_[1], b_[2])
+                L.append(Part(lambda p, A_=A_, B_=B_: cap(p, A_, B_, .034, .012), lambda p, N, A, cv: (mix(rgb('CDB894'), rgb('FFF4DC'), sm(-.4, .8, N[:, 2])), G0(p)), shoulder))
+    elif h == 'barbarian':
+        sh = pt(SH, EL, .02)
+        for off, r, L_, n, sd, dd in ((.0, .140, .560, 20, 31, (.50, -.86)), (-.02, .125, .440, 18, 33, (.70, -.70)), (-.035, .105, .320, 16, 35, (.88, -.46))):
+            c = pt(sh, EL, off / .24 + .02); L.append(fr(Fringe(c, r, 0, dd, L_, n, (-.02, -.03), .044, RA, seed=sd, mir=True, wide=1.5), FUZ, shoulder, .008, ((0, 0, 1.0), (.78, .40, .36))))
+    elif h == 'mage':
+        L = keep(L, {4, 5, 12, 13, 14, 15})
+        L.append(Part(robe_f(), robe_c(MOS, hem='F4BE48', band='EE9426'), robe_wt, 0., (0, 0, .36), (.47, .42, .30)))
+        L.append(sleeves(MOS))
+    elif h == 'rogue':
+        for i, (pts, w, st) in enumerate([([(.10, .24, 1.08), (.32, .40, 1.22), (.56, .50, 1.20), (.78, .56, 1.08)], .15, L2),
+                                           ([(.10, .25, .98), (.30, .44, .96), (.52, .54, .86), (.68, .58, .70)], .13, L3),
+                                           ([(.08, .24, .88), (.24, .42, .78), (.40, .50, .62), (.50, .52, .46)], .11, L1)]):
+            L.append(leaf_wing(pts, w, st, 140. + i, w1('chest') if i < 2 else torso))
+    elif h == 'warden':
+        L = keep(L, {4})
+        L.append(Part(robe_f(z0=.62, z1=.24, r0=.30, r1=.41, t=.018, wav=.010, n=9), robe_c(MOS, hem='F4BE48', band='4E9A34', z1=.24), robe_wt, 0., (0, 0, .43), (.45, .41, .21)))
+        L.append(capelet(fuz, r1=.48))
+    return L
+
+
+BODY = {'lion': lion, 'jade': jade_}.get(OUT_, hunter)(HERO)
 if __name__ == '__main__':
     alone()
-    base = 'lion' if OUT_ == 'lion' else 'jade'
+    base = OUT_
     q = {NAME: PT(BODY, (-.90, -.60, -.01), (.90, .62, 1.52), .0076, 16000, 1.15, .016, aow=.65, locks=BODY)}
     if T <= 1024:
         for v in q.values(): v['h'] *= 1.35
