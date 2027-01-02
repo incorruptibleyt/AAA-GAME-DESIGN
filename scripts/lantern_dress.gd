@@ -51,7 +51,7 @@ static func _wearing(file: String) -> void:
 ## The rooftop sheet as a material; `lit` for the paper lanterns, which keep all their glow.
 static func sheet(lit := false, file := "roof") -> StandardMaterial3D:
 	var key := file + ("_lit" if lit else "")
-	if file in COSTUMES:
+	if file in COSTUMES or file.get_slice("_", 0) in COSTUMES:
 		_wearing(file)
 	if not _mats.has(key):
 		var m := StandardMaterial3D.new()
@@ -76,7 +76,7 @@ static func part(name: String, file := "roof") -> ArrayMesh:
 		var root: Node = (load(DIR % (file + ".glb")) as PackedScene).instantiate()
 		for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			_parts[str(m.name)] = m.mesh
-			if file in COSTUMES:
+			if file in COSTUMES or file.get_slice("_", 0) in COSTUMES:
 				(_file_parts.get_or_add(file, []) as Array).append(str(m.name))
 		root.free()
 	return _parts.get(name)

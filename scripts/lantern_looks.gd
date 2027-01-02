@@ -227,7 +227,7 @@ const SIGNATURE := {
 		"knight": ["lion_shield", Vector3(0.0, 0.0, 0.26), Vector3(0, 0, 0), 0.95, "shield"],
 		"barbarian": ["lion_drum", Vector3(0.0, 0.05, -0.55), Vector3(0, 180, 0), 1.0],
 		"mage": ["lion_lantern", Vector3(0.0, 0.12, 0.05), Vector3(0, 0, -90), 1.05, "handslot.l"],
-		"rogue": ["lion_cymbals", Vector3(-0.5, -0.3, -0.12), Vector3(0, -90, 0), 0.8],
+		"rogue": ["lion_cymbals", Vector3(-0.56, -0.3, -0.1), Vector3(0, -90, 0), 1.25],
 		"warden": ["lion_fan", Vector3(0.0, 0.62, -0.5), Vector3(-12, 180, 0), 1.6],
 	},
 	"jade_dragon": {   # (the dragon's helm and frill cover the back, so these are held, worn on a shoulder or rise above it)

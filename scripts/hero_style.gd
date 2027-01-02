@@ -264,7 +264,7 @@ const PASS_OUTFIT := {"name": "Crypt Gold", "pass": true,
 	"gold": Color(1.0, 0.77, 0.26), "obsidian": Color(0.1, 0.075, 0.14),
 	"gold_on": {"rogue": "b", "knight": "none", "barbarian": "none", "mage": "b", "warden": "b"}}
 const PASS_HEAD := {"name": "Crypt Crown", "hat": false, "extras": ["crypt_crown"], "pass": true}
-const PASS_GLOW := {"name": "Crypt Gold", "fx": "crown", "ring": Color(1.0, 0.84, 0.38), "bolt": Color(1.0, 0.92, 0.6), "pass": true}
+const PASS_GLOW := {"name": "King's Ring", "fx": "crown", "ring": Color(1.0, 0.84, 0.38), "bolt": Color(1.0, 0.92, 0.6), "pass": true}
 ## The set's weapon (version 198): the hero's grandest weapon in obsidian, edged in gold,
 ## with teal soul fire burning along it. Until then the paid set carried a plain grey weapon.
 ## Version 253: whole weapons of their own instead (CryptArms, built by ForgedArms.dress).
@@ -343,7 +343,7 @@ const EXTRA := {
 		"abyss": {"name": "Abyss", "fx": "wave", "shape": "eye", "ring": Color(0.1, 0.22, 0.85), "ring2": Color(0.35, 1.0, 0.55), "bolt": Color(0.5, 1.0, 0.7), "drop": 2},
 		# Moon-white edges shimmering to blood-moon orange; pale moonlight shots.
 		"moonlight": {"name": "Moonlight", "fx": "beads", "shape": "star4", "ring": Color(1.0, 0.9, 0.65), "ring2": Color(1.0, 0.48, 0.12), "bolt": Color(1.0, 0.94, 0.82), "event": "blood_moon"},
-		"silver_moon": {"name": "Silver Moon", "fx": "eclipse", "shape": "moons2", "ring": Color(0.22, 0.32, 0.95), "ring2": Color(0.9, 0.93, 1.0), "bolt": Color(0.9, 0.95, 1.0), "event": "blood_moon", "passroad": true},
+		"silver_moon": {"name": "Twin Moons", "fx": "eclipse", "shape": "moons2", "ring": Color(0.22, 0.32, 0.95), "ring2": Color(0.9, 0.93, 1.0), "bolt": Color(0.9, 0.95, 1.0), "event": "blood_moon", "passroad": true},
 		# Version 142: the Queen Hunt's ECLIPSE prize (Events.ECLIPSE_LOOK). A dark blood-orange
 		# ring with a night-violet crescent (version 232; it was gold, the Legend glow's colours).
 		"blood_eclipse": {"name": "Blood Eclipse", "fx": "eclipse", "shape": "moons3", "ring": Color(0.72, 0.3, 0.03), "ring2": Color(0.5, 0.22, 0.95), "bolt": Color(1.0, 0.62, 0.28), "event": "blood_moon", "hunt": true},
@@ -351,12 +351,12 @@ const EXTRA := {
 		# ring; the Pass row's northern lights hanging off it; and the Krampus Hunt's WHITEOUT
 		# prize, a blizzard whirling round it.
 		"snowbound": {"name": "Snowbound", "fx": "snowflake", "ring": Color(0.86, 0.95, 1.0), "ring2": Color(1.0, 0.8, 0.42), "bolt": Color(0.92, 0.97, 1.0), "event": "frostfall"},
-		"polar_night": {"name": "Polar Night", "fx": "aurora", "ring": Color(0.55, 0.95, 1.0), "ring2": Color(0.3, 1.0, 0.5), "bolt": Color(0.6, 1.0, 0.8), "event": "frostfall", "passroad": true},
+		"polar_night": {"name": "Northern Lights", "fx": "aurora", "ring": Color(0.55, 0.95, 1.0), "ring2": Color(0.3, 1.0, 0.5), "bolt": Color(0.6, 1.0, 0.8), "event": "frostfall", "passroad": true},
 		"whiteout": {"name": "Whiteout", "fx": "whirl", "ring": Color(1.0, 1.0, 1.0), "ring2": Color(0.3, 0.85, 1.0), "bolt": Color(0.92, 0.98, 1.0), "event": "frostfall", "hunt": true},
 		# Lantern Night: paper lanterns hung round the ring; the Pass row's dragon chasing its
 		# pearl round it; and the Dragon Hunt's NEW YEAR prize, fireworks going off all round.
 		"lanterns": {"name": "Lantern Light", "fx": "lantern", "ring": Color(1.0, 0.62, 0.22), "ring2": Color(1.0, 0.92, 0.62), "bolt": Color(1.0, 0.86, 0.55), "event": "lantern"},
-		"jade_dragon": {"name": "Jade Dragon", "fx": "dragon", "ring": Color(0.12, 0.85, 0.55), "ring2": Color(1.0, 0.86, 0.42), "bolt": Color(0.6, 1.0, 0.78), "event": "lantern", "passroad": true},
+		"jade_dragon": {"name": "Dragon Pearl", "fx": "dragon", "ring": Color(0.12, 0.85, 0.55), "ring2": Color(1.0, 0.86, 0.42), "bolt": Color(0.6, 1.0, 0.78), "event": "lantern", "passroad": true},
 		"new_year": {"name": "New Year", "fx": "fireworks", "ring": Color(1.0, 0.36, 0.62), "ring2": Color(1.0, 0.85, 0.35), "bolt": Color(1.0, 0.8, 0.9), "event": "lantern", "hunt": true},
 		"candle": {"name": "Candlelight", "fx": "flame", "shape": "clover", "ring": Color(1.0, 0.76, 0.32), "ring2": Color(1.0, 0.97, 0.88), "bolt": Color(1.0, 0.95, 0.8), "bazaar": 450},
 		"sulfur": {"name": "Sulfur", "fx": "runes", "shape": "cog", "ring": Color(1.0, 0.93, 0.2), "ring2": Color(0.3, 0.5, 1.0), "bolt": Color(1.0, 1.0, 0.6), "bazaar": 450},
@@ -385,18 +385,18 @@ const EXTRA := {
 		# The set's crown jewel: a swarm of little bats circling the hero, and a blood moon on
 		# the floor under them. (Dec 13 fix 5: "Blood Moon has no red moon": a great red moon
 		# rises behind the head, and the colours are blood orange, not gold.)
-		"blood_moon": {"name": "Blood Moon", "ink": Color(0.9, 0.36, 0.06), "ink2": Color(1.0, 0.7, 0.26), "spark": Color(1.0, 0.62, 0.2), "ring": Color(0.58, 0.34, 0.07), "emblem_sym": true,   # (Re-score 2 repair, all 8 critics: the red ring and red floor circles "read as enemy danger telegraphs": red stays on the moon alone; the ring dark amber, the sparks embers, crescents on the floor, not red discs)
+		"blood_moon": {"name": "Bat Moon", "ink": Color(0.9, 0.36, 0.06), "ink2": Color(1.0, 0.7, 0.26), "spark": Color(1.0, 0.62, 0.2), "ring": Color(0.58, 0.34, 0.07), "emblem_sym": true,   # (Re-score 2 repair, all 8 critics: the red ring and red floor circles "read as enemy danger telegraphs": red stays on the moon alone; the ring dark amber, the sparks embers, crescents on the floor, not red discs)
 			 "motif": "bats", "shine": true, "event": "blood_moon", "charm": {"form": "sun", "pic": "blood_moon", "move": "halo", "n": 1, "r": 0.0, "h": 1.95, "s": 1.0, "v": 1.0, "spin": 0.02, "run_lift": 0.35, "back": 0.35}},   # (Dec 14 fix 4: higher and further back, deep crimson, no rose light)
-		"silver_moon": {"name": "Silver Moon", "ink": Color(0.72, 0.82, 1.0), "ink2": Color(0.95, 0.97, 1.0), "spark": Color(0.85, 0.92, 1.0), "motif": "moonlight", "shine": true, "event": "blood_moon", "passroad": true, "charm": {"form": "crescent", "pic": "silver_moon", "move": "halo", "n": 1, "r": 0.0, "h": 1.95, "s": 1.0, "v": 1.0, "spin": 0.0, "run_lift": 0.35, "back": 0.35}},   # (Dec 14 fix 5: one great silver crescent behind the head and silver bats, the Blood Moon's night twin; its crescents were Nightshade's)
+		"silver_moon": {"name": "Crescent Light", "ink": Color(0.72, 0.82, 1.0), "ink2": Color(0.95, 0.97, 1.0), "spark": Color(0.85, 0.92, 1.0), "motif": "moonlight", "shine": true, "event": "blood_moon", "passroad": true, "charm": {"form": "crescent", "pic": "silver_moon", "move": "halo", "n": 1, "r": 0.0, "h": 1.95, "s": 1.0, "v": 1.0, "spin": 0.0, "run_lift": 0.35, "back": 0.35}},   # (Dec 14 fix 5: one great silver crescent behind the head and silver bats, the Blood Moon's night twin; its crescents were Nightshade's)
 		# Frostfall (version 244): a snow globe round the hero (snowflakes swirling in a glass
 		# dome on a gold base, a snowflake on the floor), and the Pass row's northern lights
 		# hanging round them under a compass star.
 		"snow_globe": {"name": "Snow Globe", "ink": Color(0.78, 0.9, 1.0), "ink2": Color(1.0, 0.82, 0.45), "spark": Color(1.0, 1.0, 1.0), "motif": "globe", "shine": true, "event": "frostfall"},
-		"polar_night": {"name": "Polar Night", "ink": Color(0.3, 1.0, 0.7), "ink2": Color(0.68, 0.45, 1.0), "spark": Color(0.6, 1.0, 0.85), "motif": "aurora", "shine": true, "event": "frostfall", "passroad": true},
+		"polar_night": {"name": "Sky Ribbons", "ink": Color(0.3, 1.0, 0.7), "ink2": Color(0.68, 0.45, 1.0), "spark": Color(0.6, 1.0, 0.85), "motif": "aurora", "shine": true, "event": "frostfall", "passroad": true},
 		# Lantern Night: a little paper dragon that dances round its owner, and the Pass row's
 		# great dragon of jade light, rearing up behind them (LanternLooks).
 		"paper_dragon": {"name": "Dragon Dance", "ink": Color(0.2, 0.85, 0.72), "ink2": Color(1.0, 0.85, 0.45), "spark": Color(1.0, 0.9, 0.6), "motif": "dance", "shine": true, "event": "lantern", "piece": "paper_dragon", "charm": {}, "no_shell": true, "alone": true},
-		"jade_dragon": {"name": "Jade Dragon", "ink": Color(0.1, 0.8, 0.5), "ink2": Color(0.75, 1.0, 0.7), "spark": Color(1.0, 0.9, 0.5), "motif": "jade", "shine": true, "event": "lantern", "passroad": true, "piece": "jade_dragon", "charm": {}, "no_shell": true, "alone": true},
+		"jade_dragon": {"name": "Spirit Dragon", "ink": Color(0.1, 0.8, 0.5), "ink2": Color(0.75, 1.0, 0.7), "spark": Color(1.0, 0.9, 0.5), "motif": "jade", "shine": true, "event": "lantern", "passroad": true, "piece": "jade_dragon", "charm": {}, "no_shell": true, "alone": true},
 		"wisp": {"name": "Coldfire Lanterns", "ink": Color(0.35, 0.75, 1.0), "ink2": Color(0.6, 1.0, 0.95), "spark": Color(0.6, 0.9, 1.0), "motif": "wisp", "bazaar": 1500},   # (v553: its own flame-spirits, LookFx.wisp_ring; it was the Fireflies drop aura in blue)
 		"golden_souls": {"name": "Golden Souls", "ink": Color(1.0, 0.6, 0.2), "ink2": Color(1.0, 0.88, 0.5), "spark": Color(1.0, 0.8, 0.45), "motif": "skulls", "bazaar": 1500},   # (v582: a halo of gold skulls, LookFx.skull_halo; it was Phantom's souls in gold. Re-score 2 fix 5: amber soul-flames with ghost tails that gulp a soul on kills; pale cream read as bone skulls)
 		# Crypt Race auras: a comet's tail of teal glints streaming behind the hero, and the Bone

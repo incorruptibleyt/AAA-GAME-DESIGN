@@ -337,6 +337,7 @@ func open_screen(waiting: int, is_casket := false) -> void:
 	_look.fit_weapon = false
 	_look.hide_shield = false
 	_look.steps = false
+	_look.portrait = false
 	_feat_mode = false
 	_feat_queue.clear()
 	_left = waiting
@@ -370,6 +371,7 @@ func close() -> void:
 	_look.fit_weapon = false
 	_look.hide_shield = false
 	_look.steps = false
+	_look.portrait = false
 	_odds.visible = false
 	_odds_dim.visible = false
 	_feat_mode = false
@@ -484,6 +486,7 @@ func show_offer(o: Dictionary) -> void:
 	# knight's shield stood right over the face and chest it was selling)
 	_look.hide_shield = legend or (o.look.size() >= 1 and str(o.look[0]) != "hold")
 	_look.steps = slot == "steps"
+	_look.portrait = false
 	# Version 606 (12-critic review of 598, fix 8): each look on sale in a place of its own,
 	# the Vault's by price, the Bazaar's by what they are (MenuBackdrop), and the hero on a
 	# pedestal that says the price (HeroStage.set_pedestal).
@@ -1359,6 +1362,8 @@ func _show_look(on: bool) -> void:
 	_chest.visible = not on
 	_look.set_active(on)
 	if on:
+		# (fix 5 of the Jan 1 2027 review) an outfit found in the chest: the hero up close in it
+		_look.portrait = (_result.get("look", []) as Array).size() >= 2 and str(_result.look[0]) == "outfit"
 		_look.show_hero(_result.preview, false)
 		# Version 131: the new look is shown off (a spin, the camera in close on it, the
 		# glow flaring), so a glow or a small hat can't go unnoticed.
@@ -1550,6 +1555,7 @@ func _reel_step() -> void:
 	if held:
 		_chest.swap_look(_result.preview, str(_result.look[0]) if (_result.look as Array).size() >= 1 else "")
 	else:
+		_look.portrait = (_result.look as Array).size() >= 2 and str(_result.look[0]) == "outfit"
 		_look.show_hero(_result.preview, false)
 		if (_result.look as Array).size() >= 2:
 			_look.reveal(str(_result.look[0]), true)

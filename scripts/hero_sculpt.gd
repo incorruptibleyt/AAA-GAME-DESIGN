@@ -130,7 +130,12 @@ static func wear(skel: Node, id: String, key: String) -> Array:
 		return worn
 	var src := {}
 	if has_outfit(id, key):
-		var shared: Array = OUTFIT_SHARED.get(key, [])
+		var shared: Array = OUTFIT_SHARED.get(key, []).duplicate()
+		# Fix 5 of the Jan 1 2027 review: the Lion Dance and the Jade Dragon are cut for each
+		# hero (lion_knight_body.glb ...: tools/blender/code_sculpt/lantern/hero_dress.py), each
+		# with one big piece of its own; the shared body stays for any hero without one.
+		if not shared.is_empty() and ResourceLoader.exists(SHARED_FILE % (str(shared[0]) + "_" + id)):
+			shared[0] = str(shared[0]) + "_" + id
 		var path: String = SHARED_FILE % shared[0] if not shared.is_empty() else OUTFIT_DIR % [id, OUTFIT_FILES[key]]
 		if _outfit_src.has(path):
 			src = _outfit_src[path]

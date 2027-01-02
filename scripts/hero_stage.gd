@@ -220,6 +220,13 @@ var view_h := 0.0
 ## (v721) The hero drawn this share of the picture's width left of its middle (the picture runs
 ## on under the wide Heroes panel, so the hero stands in the middle of the part you see).
 var shift_x := 0.0
+## Fix 5 of the Jan 1 2027 review ("show the hero up close in their look on the victory, chest
+## and results screens"): the camera stands in close, the hero seen from the knees up, the
+## outfit's big piece and the face filling the picture (the win screen, a look found in a
+## chest). Off: the whole hero, feet and all.
+var portrait := false
+const PORTRAIT_K := 0.8
+const PORTRAIT_UP := 0.16
 ## (Dec 23 2026: on the Fold's inner screen the Style stage and a Legend look's page cut the
 ## ring, the hand and the raven's wing in straight lines) Set when the picture runs on past the
 ## part you see (under a panel, or off the screen's edge): how wide the part you see is. The
@@ -260,6 +267,9 @@ func _framing() -> Array:
 	var c := _close_k()
 	var down := Vector3(0, -(1.0 - minf(c, 1.25)) * 0.55, 0)   # (nearer, it looks a little lower: the feet stay in)
 	var r := _shifted([f[1] + (f[0] - f[1]) * c + down, f[1] + down])
+	if portrait and not _duo and not steps:
+		var up := Vector3(0, PORTRAIT_UP, 0)
+		r = _shifted([f[1] + (f[0] - f[1]) * PORTRAIT_K + up * 0.7, f[1] + up])
 	if _browse_k > 0.001:
 		var z := _shifted(_zoomed(browse if browse != "" else "head"))
 		var k := _browse_k * 0.75

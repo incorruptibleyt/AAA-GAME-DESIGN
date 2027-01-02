@@ -4798,14 +4798,16 @@ func _build_end() -> void:
 	col.add_child(_end_close)
 	_end_hero_box = Control.new()
 	_end_hero_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_end_hero_box.custom_minimum_size = Vector2(360, 250)
+	_end_hero_box.custom_minimum_size = Vector2(400, 300)
 	_end_hero_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_end_hero_box.draw.connect(_draw_end_rays)
-	_end_hero = HeroStage.new(Vector2(260, 260))
+	# (fix 5 of the Jan 1 2027 review: the hero up close in their look, bigger, knees up)
+	_end_hero = HeroStage.new(Vector2(320, 320))
 	_end_hero.soft_edge = true
-	_end_hero.custom_minimum_size = Vector2(260, 260)
-	_end_hero.size = Vector2(260, 260)
-	_end_hero.position = Vector2(50, -6)
+	_end_hero.portrait = true
+	_end_hero.custom_minimum_size = Vector2(320, 320)
+	_end_hero.size = Vector2(320, 320)
+	_end_hero.position = Vector2(40, -14)
 	_end_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_end_hero_box.add_child(_end_hero)
 	_end_hero_box.visible = false
@@ -4814,7 +4816,7 @@ func _build_end() -> void:
 	_end_mug.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_end_mug.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_end_mug.size = Vector2(124, 124)
-	_end_mug.position = Vector2(284, 84)
+	_end_mug.position = Vector2(300, 130)
 	_end_mug.pivot_offset = _end_mug.size * Vector2(0.45, 0.95)
 	_end_hero_box.add_child(_end_mug)
 	_end_mug_name = label("", 21)
