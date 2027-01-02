@@ -17,6 +17,10 @@ var _form_pic: Texture2D   # (a Final Form's: held here, as a drawing alone does
 ## Higgsfield in the charms' painted manner); the drawings below stay for doors and anything
 ## without one.
 var _paint: Texture2D
+## Jan 2 2027 (review of 1002, fix 6): at row size (40 px or less) the painted picture sits
+## big on a plain disc of its family's colour with a thick ink edge, instead of the dark lit
+## badge: the small ones were muddy blobs.
+var small := false
 ## Draws the badge bigger (the doors use 1.6). Set before adding it to a container.
 var zoom := 1.0:
 	set(v):
@@ -87,6 +91,15 @@ func _draw() -> void:
 		_badge(c)
 		draw_arc(c, 28.5, 0.0, TAU, 40, Color(1.0, 0.8, 0.3), 4.0, true)
 		draw_texture_rect(_form_pic, Rect2(c - Vector2(36, 36), Vector2(72, 72)), false)
+		return
+	if small and _paint != null and not synergy:
+		draw_circle(c + Vector2(0, 3), 31.0, Color(0, 0, 0, 0.45))
+		draw_circle(c, 31.0, Hud.INK)
+		draw_circle(c, 26.5, color.darkened(0.15))
+		draw_circle(c + Vector2(0, -5), 19.0, color.lightened(0.1))
+		_c = c
+		_k = 1.0
+		draw_texture_rect(_paint, Rect2(c - Vector2(36, 36), Vector2(72, 72)), false)
 		return
 	_badge(c)
 	if synergy:

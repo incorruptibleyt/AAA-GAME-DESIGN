@@ -121,7 +121,7 @@ const KillChainFx := preload("res://scripts/kill_chain.gd")
 ## that script's neighbours all over again. These are only ever fetched by load(): they are
 ## read with the rest at the start. (tools: engine/README.md says how to look for new ones.)
 const LATE_SCRIPTS := [preload("res://scripts/face_camera.gd"), preload("res://scripts/lean_camera.gd"), preload("res://scripts/form_attack.gd"), preload("res://scripts/form_warm.gd"), preload("res://scripts/relic_fight.gd")]
-const BUILD := "2027-01-01k"
+const BUILD := "2027-01-01l"
 var hit_source := ""
 var _last_report := ""
 var _rep := {}
@@ -8762,7 +8762,8 @@ func _boss_intro() -> void:
 			if b.encore_name() != "":
 				sub = "Together  ·  new attack: %s" % b.encore_name()
 			hud.set_boss_name(title)
-	hud.show_boss_card(title, sub, col)
+	var face_pic := "res://art/ui/bosses/%s.png" % str(b.get_script().get_global_name())
+	hud.show_boss_card(title, sub, col, load(face_pic) as Texture2D if ResourceLoader.exists(face_pic) else null)
 	await get_tree().create_timer(1.9 * _intro_pace, true, false, true).timeout
 	hud.hide_boss_card()
 	_end_intro(sigil)

@@ -686,6 +686,8 @@ var _bless_row: HBoxContainer
 var _bless_sig := ""
 var _bless_new := ""
 var _boss_card: Control
+## Jan 2 2027 (review of 1002, fix 6): the boss's own face on its entrance card (it was a text strip).
+var _boss_face: BossBadge
 var _boss_card_title: Label
 var _boss_card_sub: Label
 var _flash: ColorRect
@@ -2108,6 +2110,16 @@ func _build_boss_card() -> void:
 	_boss_card_sub.offset_top = 110
 	_boss_card_sub.offset_bottom = 150
 	_boss_slide.add_child(_boss_card_sub)
+	_boss_face = BossBadge.new()
+	_boss_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_face.set_anchors_preset(Control.PRESET_CENTER)
+	_boss_face.offset_left = -352
+	_boss_face.offset_right = -186
+	_boss_face.offset_top = 12
+	_boss_face.offset_bottom = 178
+	_boss_face.pivot_offset = Vector2(83, 83)
+	_boss_face.visible = false
+	_boss_slide.add_child(_boss_face)
 
 
 ## Version 121: Phase 2 gets its own banner across the screen, on a dark plate so it reads
@@ -2550,6 +2562,14 @@ func _build_cards() -> void:
 		aura.size = CARD_SIZE - Vector2(8, 12)
 		aura.show_behind_parent = true
 		b.add_child(aura)
+		# Jan 2 2027 (review of 1002, fix 6): a painted frame for each kind of blessing
+		# (art/ui/cards/<kind>.webp): bone and skulls, blue steel, charred iron, ice, gold,
+		# bat wings, holly, red lacquer. Drawn at half size so the 360 px picture stays sharp.
+		var paint := NinePatchRect.new()
+		paint.name = "Paint"
+		paint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		paint.visible = false
+		b.add_child(paint)
 		# Version 162: light of the blessing's own colour falls from the top of the card and
 		# glows behind its badge, so even a common card has colour (two tiny shared textures).
 		var sheen := TextureRect.new()
@@ -5183,6 +5203,7 @@ func _build_pause() -> void:
 	_quit_button = button("QUIT RUN", 24, Color(0.1, 0.08, 0.12, 0.9), Color(0.6, 0.55, 0.6, 0.5))
 	_quit_button.pressed.connect(_on_quit_pressed)
 	col.add_child(_centered(_quit_button))
+	_paint_pause(card)
 	_toggle_look(_graphics_button, true)
 	_toggle_look(_shake_button, true)
 	_toggle_look(_flashes_button, true)
@@ -5208,6 +5229,36 @@ func _build_pause() -> void:
 	_settings_back.pressed.connect(_on_resume_pressed)
 	_settings_back.visible = false
 	_pause_box.add_child(_settings_back)
+
+
+## Jan 2 2027 (review of 1002, fix 6: "16 identical blue buttons"): every switch carries its
+## own small painted picture (art/ui/settings), and the switches sit on a painted stone slab
+## with bone edges and skull studs instead of a flat dark box.
+func _paint_pause(card: PanelContainer) -> void:
+	var pics := {_music_button: "music", _sounds_button: "sounds", _more_button: "more",
+		_graphics_button: "graphics", _text_button: "text", _walk_button: "tavern",
+		_turn_button: "tavern", _shake_button: "shake", _flashes_button: "flashes",
+		_vibration_button: "vibration", _colorblind_button: "colorblind", _left_button: "left",
+		_size_button: "buttons", _dark_button: "dark", _calm_button: "calm",
+		_reports_button: "reports", _reminders_button: "reminders"}
+	for b: Button in pics:
+		var path := "res://art/ui/settings/%s.webp" % str(pics[b])
+		if b == null or not ResourceLoader.exists(path):
+			continue
+		b.icon = load(path) as Texture2D
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", 34)
+		b.add_theme_constant_override("h_separation", 5)
+	var slab := "res://art/ui/settings/panel.webp"
+	if card != null and ResourceLoader.exists(slab):
+		var sb := StyleBoxTexture.new()
+		sb.texture = load(slab) as Texture2D
+		sb.set_texture_margin_all(46)
+		sb.content_margin_left = 24
+		sb.content_margin_right = 24
+		sb.content_margin_top = 24
+		sb.content_margin_bottom = 24
+		card.add_theme_stylebox_override("panel", sb)
 
 
 ## The pause menu's run card (version 374): the hero's face and name, where the run stands
@@ -5333,6 +5384,7 @@ func _fill_pause_run() -> void:
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pic.custom_minimum_size = Vector2(31, 31) if named else Vector2(40, 40)
 		var ic := BlessingIcon.new()
+		ic.small = true
 		ic.show_for(u)
 		ic.scale = Vector2(0.48, 0.48) if named else Vector2(0.62, 0.62)
 		pic.add_child(ic)
@@ -7653,6 +7705,7 @@ func _fly_to_tray(i: int) -> void:
 		var sl: Control = wslot.get_ref()
 		if sl != null:
 			var ic := BlessingIcon.new()
+			ic.small = true
 			ic.show_for(u)
 			ic.scale = Vector2(0.62, 0.62)
 			sl.add_child(ic)
@@ -9037,6 +9090,7 @@ func _tick_bless_row() -> void:
 			holder.pivot_offset = Vector2(BLESS_SIZE, BLESS_SIZE) * 0.5
 			holder.set_meta("id", str(ids[i]))
 			var ic := BlessingIcon.new()
+			ic.small = true
 			ic.show_for(u)
 			ic.scale = Vector2(BLESS_SIZE / 64.0, BLESS_SIZE / 64.0)
 			holder.add_child(ic)
@@ -9412,10 +9466,35 @@ func flash(col := Color(1, 1, 1), strength := 0.6) -> void:
 	_flash.visible = _flash.color.a > 0.003
 
 
-func show_boss_card(title: String, subtitle: String, col := Color(1, 0.35, 0.25)) -> void:
+func show_boss_card(title: String, subtitle: String, col := Color(1, 0.35, 0.25), face: Texture2D = null) -> void:
 	clear_banner()   # a blessing banner from the last pick would sit on top of the card
 	_boss_card_title.text = title.to_upper()
 	_boss_card_sub.text = subtitle
+	# Jan 2 2027 (fix 6): with a face the words move right of it, and a long name shrinks to fit.
+	var half_w := get_viewport().get_visible_rect().size.x * 0.5
+	var face_d := clampf(half_w * 0.42, 120.0, 166.0)
+	_boss_face.offset_left = -half_w + 6.0
+	_boss_face.offset_right = -half_w + 6.0 + face_d
+	_boss_face.offset_top = 95.0 - face_d * 0.5
+	_boss_face.offset_bottom = 95.0 + face_d * 0.5
+	_boss_face.pivot_offset = Vector2(face_d, face_d) * 0.5
+	var left_x := -half_w + face_d + 14.0 if face != null else -half_w + 12.0
+	var right_x := minf(half_w - 12.0, 300.0) if face == null else half_w - 12.0
+	var shift := (left_x + right_x) * 0.5 if face != null else 0.0
+	var room := right_x - left_x
+	for l: Control in [_boss_card_title, _boss_card_sub, _boss_tag]:
+		var half := (l.offset_right - l.offset_left) * 0.5
+		l.offset_left = shift - half
+		l.offset_right = shift + half
+	var fs := 50
+	var font := _boss_card_title.label_settings.font if _boss_card_title.label_settings.font else _boss_card_title.get_theme_font("font")
+	while fs > 28 and font.get_string_size(_boss_card_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + _boss_card_title.label_settings.outline_size * 2 > room:
+		fs -= 2
+	_boss_card_title.label_settings.font_size = fs
+	_boss_face.visible = face != null
+	_boss_face.tex = face
+	_boss_face.col = col.lerp(Color.WHITE, 0.18)
+	_boss_face.queue_redraw()
 	var bright := col.lerp(Color.WHITE, 0.18)
 	_boss_card_title.label_settings.font_color = bright
 	_boss_band_sb.border_color = bright
@@ -9442,6 +9521,11 @@ func show_boss_card(title: String, subtitle: String, col := Color(1, 0.35, 0.25)
 	_boss_tw.tween_property(_boss_slide, "position:x", 0.0, 0.32).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	_boss_tw.tween_property(_boss_card_title, "scale", Vector2.ONE, 0.4).set_delay(0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_boss_tw.tween_property(_boss_shine, "position:x", 1000.0, 0.55).set_delay(0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if face != null:
+		_boss_face.scale = Vector2(0.4, 0.4)
+		_boss_face.rotation = -0.5
+		_boss_tw.tween_property(_boss_face, "scale", Vector2.ONE, 0.42).set_delay(0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_boss_tw.tween_property(_boss_face, "rotation", 0.0, 0.42).set_delay(0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func hide_boss_card() -> void:
@@ -9829,10 +9913,11 @@ func show_cards(choices: Array, rerolls := 0, tags := true, mastery: Variant = n
 		back.visible = true
 		var face: Array[Node] = []
 		var tier: int = 0 if not tags else int({"rare": 1, "epic": 2}.get(str(u.rarity), 0))
-		for n in ["Band", "Kind", "Niche", "Icon", "Words", "Rarity", "Combo", "ShineClip", "Sheen", "Halo", "Frame", "Wash", "BurstClip", "Gem"]:
+		for n in ["Band", "Kind", "Niche", "Icon", "Words", "Rarity", "Combo", "ShineClip", "Sheen", "Halo", "Frame", "Wash", "BurstClip", "Gem", "Paint"]:
 			face.append(b.get_node(n))
 		# (what shows once it's face up: set here, as a reroll mid-deal finds them hidden)
-		var face_vis: Array = [true, true, true, true, true, tags, combo.visible, true, true, true, true, tier > 0, tier == 2, tier > 0]
+		var painted := bool(b.get_meta("painted", false))
+		var face_vis: Array = [true, true, true, true, true, tags, combo.visible, true, true, true, not painted, tier > 0, tier == 2, tier > 0, painted]
 		(b.get_node("Wash") as CanvasItem).modulate = Color(col.lightened(0.1), 0.55 if tier == 2 else 0.38)
 		var burst := b.get_node("BurstClip/Burst") as RarityBurst
 		burst.col = col
@@ -9942,6 +10027,7 @@ func _fill_have(taken: Dictionary) -> void:
 		holder.custom_minimum_size = Vector2(40, 40)
 		holder.set_meta("id", str(id))
 		var ic := BlessingIcon.new()
+		ic.small = true
 		ic.show_for(u)
 		ic.scale = Vector2(0.62, 0.62)
 		holder.add_child(ic)
@@ -9981,6 +10067,21 @@ const CARD_KINDS := {
 	"hero": {"frame": Color(1.0, 0.8, 0.3), "face": Color(0.14, 0.1, 0.2)},
 }
 
+## Jan 2 2027 (fix 6): where the painted banner's middle sits in each card picture (px from
+## its top), so the kind's name lands on it.
+const CARD_PAINT := {"bone": 56.0, "bolt": 100.0, "flame": 70.0, "frost": 56.0, "hero": 108.0,
+	"moon": 108.0, "yule": 90.0, "lantern": 50.0}
+static var _card_paints := {}
+
+static func _card_paint(kind_key: String) -> Texture2D:
+	if not CARD_PAINT.has(kind_key):
+		return null
+	if not _card_paints.has(kind_key):
+		var path := "res://art/ui/cards/%s.webp" % kind_key
+		_card_paints[kind_key] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _card_paints[kind_key]
+
+
 func _paint_card(b: Button, col: Color, bright: bool, synergy := false, kind_key := "", hero_col := Color.WHITE) -> void:
 	var look: Dictionary = CARD_KINDS.get(kind_key, {"frame": col, "face": Color(0.13, 0.1, 0.19)})
 	var frame: Color = look.frame
@@ -10009,6 +10110,38 @@ func _paint_card(b: Button, col: Color, bright: bool, synergy := false, kind_key
 	pressed.bg_color = face.lightened(0.08)
 	pressed.border_width_bottom = 5
 	pressed.border_width_top = 9
+	# Jan 2 2027 (fix 6): the painted frame, when the kind has one, takes the place of the
+	# flat face, its border and the drawn ornaments (a synergy card keeps its gold glow).
+	var paint := b.get_node_or_null("Paint") as NinePatchRect
+	var tex := _card_paint(kind_key)
+	b.set_meta("painted", tex != null)
+	if paint:
+		paint.visible = tex != null
+	if tex != null and paint:
+		var bc: float = CARD_PAINT[kind_key]
+		var k := (CARD_SIZE.x + 10.0) / float(tex.get_width())
+		var top := 23.0 - bc * k
+		paint.texture = tex
+		paint.scale = Vector2(k, k)
+		paint.position = Vector2(-5.0, top)
+		paint.size = Vector2(CARD_SIZE.x + 10.0, CARD_SIZE.y + 6.0 - top) / k
+		paint.patch_margin_left = 64
+		paint.patch_margin_right = 64
+		paint.patch_margin_top = int(bc + 64.0)
+		paint.patch_margin_bottom = 96
+		paint.modulate = Color(1.12, 1.12, 1.12) if bright else Color.WHITE
+		if kind_key == "hero":
+			paint.self_modulate = Color.WHITE.lerp(hero_col.lightened(0.3), 0.18)
+		else:
+			paint.self_modulate = Color.WHITE
+		for sb: StyleBoxFlat in [normal, pressed]:
+			sb.bg_color = Color(face, 0.0)
+			sb.set_border_width_all(0)
+			sb.border_color = Color(edge, 0.0)
+		if orn:
+			orn.visible = false
+	elif orn:
+		orn.visible = true
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", normal.duplicate())
 	b.add_theme_stylebox_override("pressed", pressed)
@@ -10020,7 +10153,7 @@ func _paint_card(b: Button, col: Color, bright: bool, synergy := false, kind_key
 	glow.shadow_size = 26 if synergy else 16
 	(b.get_node("Aura") as Panel).add_theme_stylebox_override("panel", glow)
 	var band := StyleBoxFlat.new()
-	band.bg_color = frame.darkened(0.08)
+	band.bg_color = Color(frame.darkened(0.08), 0.0 if tex != null else 1.0)
 	band.corner_radius_top_left = 14
 	band.corner_radius_top_right = 14
 	(b.get_node("Band") as Panel).add_theme_stylebox_override("panel", band)
