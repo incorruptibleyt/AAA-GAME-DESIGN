@@ -2,11 +2,11 @@ import json,subprocess,numpy as np,soundfile as sf,mido,sys
 from itertools import combinations
 from scipy.signal import butter,sosfilt,fftconvolve,resample_poly
 from kokoro_onnx.tokenizer import Tokenizer
-SR=48000;DUR=105.;N=int(SR*DUR);rng=np.random.default_rng(7)
-# the score was written to a 102 second cut. Z moves a moment in that cut to its place in this one
-ZP=((0,0),(59.9,59.9),(61.4,61.9),(63.42,64.1),(65.4,66.1),(68.62,70.82),(98.92,101.12),(100.05,102.5),(102,105));Z=lambda t:float(np.interp(t,[p[0] for p in ZP],[p[1] for p in ZP])) if t<102 else t+3
+SR=48000;DUR=108.;N=int(SR*DUR);rng=np.random.default_rng(7)
+# the score was first written to a shorter cut. Z moves a moment in that cut to its place in this one; times above 1000 are already in this one
+ZP=((0,0),(59.9,59.9),(61.4,61.9),(63.42,64.1),(65.4,66.1),(68.62,70.82),(72,74.2),(74.88,78.25),(81.6,86.3),(102,108));Z=lambda t:float(np.interp(t,[p[0] for p in ZP],[p[1] for p in ZP])) if t<900 else t-1000
 T=dict(g1=6.85,g2=11.3,g3=14.3,b1=17.3,g4=18.97,b2=21.74,b3=26.55,g5=29.35,c1=31.62,g6=35.55,c2=37.5,c3=39.0,g7=42.38,c4=44.25,g8=46.6,b4=48.2,c5=50.7,g9=52.56,c6=54.25,m1=58.4,m2=59.9,m3=61.4,m4=63.42,b5=70.3,g10=72.4,b6=77.5,g11=80.15)
-T={k:Z(v) for k,v in T.items()}
+T={k:Z(v) for k,v in T.items()};T.update(g10=75.6,b6=81.65,g11=84.95)
 meta=json.load(open('voice/text.json'));txt={k:v['text'] for k,v in meta.items()};pre={k:v['pre'] for k,v in meta.items()};tok=Tokenizer()
 M={'M':'mbp','F':'fv','A':'ɑaæʌɐ','E':'ɛeəɜɚʔA','I':'iɪjIY','O':'oɔOW','U':'uʊwɹrQ','L':'lθðnd','S':'szʃʒtkɡgŋhɾTʤʧ'}
 vis=lambda p:next((k for k,s in M.items() if p in s),None);Wt=dict(M=.8,F=.9,A=1.5,E=1.1,I=1.1,O=1.5,U=1.0,L=.7,S=.8)
@@ -83,12 +83,12 @@ PNO,EPN,BASS,STR,TREM,VIB,CEL,HARP,CHO,MARI,HORN,CLAR,CELLO,TIMP,PAD=0,4,32,48,4
 b=60/88
 prog=[(36,[52,55,59,62]),(45,[55,60,64,67]),(38,[53,57,60,64]),(43,[53,57,59,64])] # Cmaj9 Am7 Dm9 G13
 motif=[67,72,76,74]    # the tune: up, up, back a step
-def combo(c,t0,bars,lead,vel=1.,full=False,stop=1e9):
+def combo(c,t0,bars,lead,vel=1.,full=False,stop=1e9,off=0):
     def n(p,t,m,d,v):
         if t<stop:c.n(p,t,m,d,v*vel)
     sw=lambda q:q+(.16 if q%1 else 0)
     for i in range(bars):
-        r,ch=prog[i%4];z=t0+i*4*b;nx=prog[(i+1)%4][0]
+        r,ch=prog[(i+off)%4];z=t0+i*4*b;nx=prog[(i+off+1)%4][0]
         for q,m in((0,r),(1,r+7),(2,r+12),(3,nx+(1 if nx<r else -1))):n(BASS,z+q*b,m if m<50 else m-12,b*.92,88)
         for q in((0,1.5) if i%2 else (.5,2.5)):
             for m in ch:n(EPN,z+sw(q)*b,m,b*(.6 if q else 1.1),54)
@@ -140,28 +140,30 @@ S.n('dr',65.4,49,2,72)
 for t,m,d,v in((74.88,67,1,50),(75.15,72,1,54),(75.9,76,2,58),(77.0,74,2.4,50),(79.0,71,1,46),(79.8,72,2,50)):S.n(PNO,t,m,d+.8,v)
 for t,ch in((74.88,(48,55,64)),(75.9,(45,52,60)),(77.0,(41,53,60)),(79.0,(43,53,59))):[S.n(PNO,t+i*.07,m,2.4,36) for i,m in enumerate(ch)]
 S.swell(STR,74.9,79,0,60);[S.n(STR,t,m,2,44) for t,ch in((75.9,(57,60,64)),(77.6,(57,60,65)),(79.2,(55,59,65))) for m in ch]
-F=Cue();leadF=[(q,m,d,v+10) for q,m,d,v in leadA if q<8]+[(8,69,.6,84),(8.66,72,.6,88),(9.5,76,1.2,94),(10.66,74,1.3,88),(12,79,1.4,98),(13.5,76,.5,86),(14,74,1.6,88)]
-combo(F,82.2,4,leadF,1.0,full=True);e=82.2+16*b
-for m in(36,48,55,59,64,67,74,79):F.n(PNO,e,m,5,86);F.n(STR,e,m,3.8,70) if m>50 else None
-F.n(BASS,e,36,3,96);F.n('dr',e,49,2,84);F.n('dr',e,36,.3,90)
-F.swell(STR,86.5,e,30,110)
-for m in(60,64,67,71):F.n(STR,86.5,m,e-86.5,64)
-for i,m in enumerate(motif):F.n(VIB,e+.9+i*.42,m+12,2.5,58)
-E=Cue()
-for t,m in((95.7,67),(96.5,72),(97.4,76)):E.n(VIB,t,m,2.6,54)
-for m in(48,55,64,74):E.n(PNO,100.05,m,2,52)
-E.n(VIB,100.05,74,2,62)
-a=A.render('cueA');s=S.render('cueS');f=F.render('cueF');e2=E.render('cueE')
+# the phone lights up, and the band plays us out of the building until we are too far away to hear it
+K=1000;F=Cue();combo(F,K+86.6,3,[(q,m,d,v+10) for q,m,d,v in leadA if q<8]+[(8,69,.6,84),(8.66,72,.6,88),(9.5,76,1.2,94),(10.66,74,1.3,88)],1.0,full=True)
+# her own line, then the last bar of the tune carries her smile into the title
+e=102.33;E=Cue()
+for t,m in((94.0,67),(94.8,72),(95.7,76)):E.n(VIB,K+t,m,2.6,54)
+for m in(48,55,64,74):E.n(PNO,K+98.62,m,2,52)
+E.n(VIB,K+98.62,74,2,62);E.n(CEL,K+98.66,86,2,40)
+G=Cue();z=K+e-4*b;h=K+e
+G.swell(STR,K+98.7,h,24,112);[G.n(STR,K+98.75,m,e-98.75,60) for m in(55,59,64,67)];[G.n(CHO,z,m,4*b,52) for m in(59,65,67)]
+combo(G,z,1,[(0,79,1.4,88),(1.5,76,.5,80),(2,74,1.6,86)],1.0,full=True,off=3)
+for m in(36,48,55,59,64,67,74,79):G.n(PNO,h,m,5,86);G.n(STR,h,m,3.8,70) if m>50 else None
+G.n(BASS,h,36,3,96);G.n('dr',h,49,2,84);G.n('dr',h,36,.3,90)
+for i,m in enumerate(motif):G.n(VIB,h+.9+i*.42,m+12,2.5,58)
+a=A.render('cueA');s=S.render('cueS');f=F.render('cueF');e2=E.render('cueE');g9=G.render('cueG')
 rev=lambda x,d,fq,w:x+np.stack([fftconvolve(x[:,k],unit(ir(d,fq)))[:N] for k in(0,1)],1)*w
 # tape stop on the ring
 i=int(24.15*SR);L=int(.42*SR);src=a[i-int(1*SR):i].copy();ph=np.cumsum(np.linspace(1,0,L)**1.3);ph=ph[ph<len(src)-2];stop=np.stack([np.interp(ph,np.arange(len(src)),src[:,k]) for k in(0,1)],1)*np.linspace(1,.2,len(ph))[:,None];a[i:]=0;a[i:i+len(stop)]=stop
 w=at((0,0),(7,0),(10.3,1))[:,None];a=lp(a,650)*(1-w)*1.2+a*w;a*=at((5.4,0),(8,.7),(10.6,1),(11.2,.75),(24,.75))[:,None]
 s=rev(s,2.4,4200,.42);s*=at((0,1),(68.62,1),(68.72,0),(74.78,0),(74.88,1))[:,None]
 s*=at((0,1),(46.2,1),(46.4,.12),(49.2,.12),(49.5,1))[:,None]
-f=rev(f,1.1,5200,.24);e2=rev(e2,2.2,4000,.4)
+f=rev(f,1.1,5200,.24);w=at((0,0),(K+89.5,0),(K+91.4,1),(K+108,1))[:,None];f=f*(1-w)+lp(f,520)*w*1.3;f*=at((0,1),(K+90.6,1),(K+92.9,0),(K+108,0))[:,None];e2=rev(e2,2.2,4000,.4);g9=rev(g9,1.3,5200,.28)
 norm=lambda x,l:x/np.percentile(np.abs(x[np.abs(x).max(1)>1e-4]),99)*l
 for q0,q1,g in((35.4,36.95,.2),(58.25,59.35,.6),(59.75,60.9,.6),(61.25,62.8,.55),(63.3,65.4,.36)):s*=at((q0-.35,1),(q0,g),(q1,g),(q1+.45,1))[:,None]
-mus=norm(a,.30)+norm(s,.42)+norm(f,.42)+norm(e2,.22)
+mus=norm(a,.30)+norm(s,.42)+norm(f,.42)+norm(e2,.22)+norm(g9,.42)
 # ================= sound effects
 fx=np.zeros((N,2))
 def pf(x,t,g,pan=0):
@@ -173,7 +175,7 @@ def rainy(lo,hi):
     for j in k:d[j:j+240,rng.integers(0,2)]+=rng.random()**3*np.exp(-np.arange(240)/40)*np.sin(np.arange(240)*(.12+rng.random()*.3))
     return x*.35+d*.8
 out_,in_=rainy(500,9000),lp(rainy(200,1600),900)
-fx+=out_*at((0,0),(.8,.085),(9.2,.075),(10.5,0),(30.6,0),(31,.05),(33,0),(85.8,0),(87,.012),(90,0))[:,None]
+fx+=out_*at((0,0),(.8,.085),(9.2,.075),(10.5,0),(30.6,0),(31,.05),(33,0))[:,None]
 fx+=in_*at((9.4,0),(10.6,.15),(30.6,.13),(30.8,0),(41.4,0),(41.5,.10),(44,.10),(44.1,0),(46.2,0),(46.3,.1),(49.4,.1),(49.5,0),(68.6,0),(68.8,.09),(80,.05),(86,0))[:,None]
 def thunder(d=5.):x=lp(nz(d),130,3);u=tt(d);return x*(np.exp(-u*1.1)+.7*np.exp(-((u-.9)/.4)**2)+.4*np.exp(-((u-2)/.6)**2))*np.minimum(1,u/.05)
 th=lambda:thunder()/.12
@@ -198,19 +200,23 @@ hum=np.sin(2*np.pi*60*tm)+.4*np.sin(2*np.pi*180*tm);fx+=(hum*.004*at((0,0),(36.8
 u=tt(9);pf(lp(nz(9),500)*np.sin(np.pi*u/9)**1.5,56.8,.09)
 pf(click(700,.05),68.62,.6);pf(thump(100,.08),68.62,.3)
 for q in(69.05,69.5):u=tt(.26);pf((np.sin(2*np.pi*480*u)+np.sin(2*np.pi*620*u))*np.minimum(1,np.minimum(u,.26-u)/.01),q,.022)
-pf(bp(nz(.7),400,4000)*np.sin(np.pi*tt(.7)/.7)**2,76.7,.09,.3);pf(bp(nz(.4),300,2500)*np.sin(np.pi*tt(.4)/.4)**2,77.05,.09,.3);pf(thump(75,.3),78.4,.28,.2);pf(bp(nz(.34),500,3800)*np.sin(np.pi*tt(.34)/.34)**2,77.5,.13,.35);pf(thump(210,.09),77.92,.18,.55);pf(thump(300,.06),79.1,.24,.2)
-TL=[82.2,82.88,83.56,84.24,84.92,85.26,85.6]
-for j,q in enumerate(TL):pf(click(2100),q,.3);pf(ring(.32,[784,1047,1319,1175,1568,1976,2093][j]),q,.03,(-1)**j*.5)
-u=tt(2.4);pf(bp(nz(2.4),200,2500)*np.sin(np.pi*u/2.4)**2,85.9,.10);pf(thump(46,1.1),e,.55)
-for q,d in((95.3,.62),(96.9,.62),(98.5,.34)):
+sw=lambda d,lo,hi:bp(nz(d),lo,hi)*np.sin(np.pi*tt(d)/d)**2
+# the door, and then not the door
+pf(click(900,.05),K+80.3,.25,.5);pf(sw(.5,200,900),K+80.35,.05,.5);pf(thump(70,.3),K+81.5,.32,.5);pf(click(700,.05),K+81.52,.3,.5)
+# the coat: off, up, on the hook. Then a chair and a mug
+pf(sw(.55,400,4000),K+82.25,.10,.3);pf(sw(.45,300,2500),K+82.72,.10,.4);pf(thump(210,.09),K+83.14,.2,.55);pf(sw(.5,500,3000),K+83.15,.05,.55);pf(thump(75,.3),K+83.7,.28,.2);pf(thump(300,.06),K+84.2,.24,.2);pf(thump(95,.16),K+84.98,.4,-.1)
+TL=[86.6,87.28,87.62,87.96,88.3,88.64,88.98]
+for j,q in enumerate(TL):pf(click(2100),K+q,.3);pf(ring(.32,[784,1047,1319,1175,1568,1976,2093][j]),K+q,.03,(-1)**j*.5)
+pf(sw(2.4,200,2500),K+89.2,.10);pf(click(800,.06),K+92.5,.22);pf(thump(46,1.1),h,.55)
+for q,d in((93.6,.62),(95.2,.62),(96.8,.34)):
     x=ring(d,1180);c=int(.42*SR)
     if d<.5:x[c:]*=np.exp(-np.arange(len(x)-c)/SR*60)
-    pf(x,q,.034,.05)
-pf(click(1000),98.92,.5);u=tt(3.4);pf(bp(nz(3.4),500,2600)*np.minimum(1,u/.05)*np.minimum(1,(3.4-u)/1.2)*(1+.4*np.sin(u*7)),99.0,.011);pf(thump(110,.1),98.92,.25)
+    pf(x,K+q,.034,.05)
+pf(click(1000),K+97.22,.5);pf(thump(110,.1),K+97.22,.25);u=tt(3.4);pf(bp(nz(3.4),500,2600)*np.minimum(1,u/.05)*np.minimum(1,(3.4-u)/1.2)*(1+.4*np.sin(u*7)),K+97.3,.011)
 fx+=lp(np.stack([rng.standard_normal(N)]*2,1),300)*.0025
 duck=1/(1+np.convolve(np.abs(vo).sum(1)+far.sum(1).__abs__()*.6,np.ones(9600)/9600,'same')*6)
 mixd=speech*1.0+mus*duck[:,None]*.95+fx
-mixd=hp(mixd,28);mixd*=at((0,0),(.5,1),(100.9,1),(102,0))[:,None]
+mixd=hp(mixd,28);mixd*=at((0,0),(.5,1),(K+106.7,1),(K+108,0))[:,None]
 mixd=np.tanh(mixd*1.35)/1.15;mixd*=.9/np.abs(mixd).max();sf.write('mix.wav',mixd,SR)
 seg=lambda a,b:round(20*np.log10(np.sqrt((mixd[int(a*SR):int(b*SR)]**2).mean())+1e-9),1)
-print('end hit',round(e,2),'levels',{k:seg(*v) for k,v in dict(open=(1,5),lounge=(12.3,14.2),ring=(24.3,25.4),talk=(39,41),wire=(35,36.8),peak=(64,68),hush=(71.2,73),finale=(86,92),sting=(97,99)).items()})
+print('end hit',round(e,2),'levels',{k:seg(*v) for k,v in dict(open=(1,5),lounge=(12.3,14.2),ring=(24.3,25.4),talk=(39,41),wire=(35,36.8),peak=(64,68),hush=(71.2,73),lights=(86.6,89.3),away=(90,92.5),answer=(97.5,99.5),title=(102.3,105)).items()})

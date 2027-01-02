@@ -36,6 +36,7 @@ const TX={};function cloth(kind){if(!TX[kind]){const c=new OffscreenCanvas(64,64
 function dress(p,kind,a=.5){X.save();X.clip(p);X.globalAlpha=a;X.fillStyle=cloth(kind);X.fillRect(-420,60,840,860);X.restore()}
 // ---- mouths
 const VIS={_:[1,.0,0],M:[.82,.0,0],F:[.8,.2,1],A:[.95,1,1],E:[1.02,.62,1],I:[1.15,.42,1],O:[.62,.92,0],U:[.45,.55,0],L:[.9,.5,1],S:[1,.3,1]};
+let wet=1; // the rain stops while she makes up her mind
 function speak(name){const t=rtd,l=LINES[name];if(!l)return['_',0];let cur='_',en=0,w=0,W0=0,H0=0,T0=0;const R=.052;for(const v of l.v){if(t>=v[0]-.03&&t<v[1]-.03){cur=v[2];en=v[3]}const o=Math.min(t+.03+R,v[1])-Math.max(t+.03-R,v[0]);if(o>0){const q=VIS[v[2]];w+=o;W0+=q[0]*o;H0+=q[1]*(.42+.7*v[3])*o;T0+=q[2]*o}}const g=2*R-w;if(g>0){W0+=g;w+=g}return[cur,en,[W0/w,H0/w,T0/w>.45?1:0],H0/w]}
 function mouth(x,y,s,V,smile=0,lip='#7a2f35',veneer=0){
   const[v,en]=V,q=V[2]||VIS[v],w=46*q[0]*(1+Math.max(0,smile)*.25),h=V[2]?46*V[3]*1.12:46*q[1]*(.45+.75*en),c=-smile*13;
