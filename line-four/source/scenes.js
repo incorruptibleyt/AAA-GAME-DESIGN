@@ -114,7 +114,7 @@ function stationArt(){return cache('station',2700,1500,()=>{X.scale(3,3);X.trans
   X.fillStyle=lin(0,SY+40,0,SY+142,'rgba(16,8,32,0)','rgba(16,8,32,.6)');X.fillRect(SX-260,SY+40,560,100)})}
 function ext(c,o){ // c: {x,y,z}
   X.setTransform(1,0,0,1,0,0);const sy=mix(0,-900,cl((c.y-500)/2300));X.drawImage(skyArt(),-240,sy+(o.sky||0));
-  const sa=o.stars||0;if(sa)for(let i=0;i<190;i++)E(hsh(i)*W,hsh(i,1)*H*.8,1+hsh(i,2)*2.2,1+hsh(i,2)*2.2,`rgba(255,240,214,${sa*(.3+.7*Math.abs(Math.sin(t*(.6+hsh(i,3)*1.6)+i)))})`,null,0);
+  const sa=o.stars||0;if(sa)for(let i=0;i<190;i++)if(hsh(i)*W<455||hsh(i)*W>735)E(hsh(i)*W,hsh(i,1)*H*.66,1+hsh(i,2)*2.2,1+hsh(i,2)*2.2,`rgba(255,240,214,${sa*(1-hsh(i,1)*.75)*(.3+.7*Math.abs(Math.sin(t*(.6+hsh(i,3)*1.6)+i)))})`,null,0);
   if(o.moon){X.globalAlpha=o.moon;E(310,215,78,78,'#f8e6bd',null,0);for(const[a,b,r]of[[-30,-18,12],[24,32,17],[30,-26,8],[-14,34,7]])E(310+a,215+b,r,r*.9,'#e3c795',null,0);X.globalAlpha=1;glow(310,215,440,'#f7c98a',.42*o.moon)}
   X.globalAlpha=o.cloud??1;for(const[s,v,y]of[[1,9,-60],[1.3,17,-260]])X.drawImage(cloudArt(),-((t*v)%900)-100,y+sy*.5*s-c.y*.02+120,3000*s,900*s);X.globalAlpha=1;
   if(o.flash){glow(520,200,1300,'#cdd8ff',o.flash);}
