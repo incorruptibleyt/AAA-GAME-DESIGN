@@ -43,3 +43,6 @@ export_credentials.cfg
 
 # Python caches
 __pycache__/
+
+# hero_dress.py working files (the baked bodies are copied to art/original/lantern)
+tools/blender/code_sculpt/lantern/out/
